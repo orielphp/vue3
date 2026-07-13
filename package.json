@@ -1,0 +1,40 @@
+{
+    "name": "@oriel/vue3",
+    "version": "0.0.0",
+    "description": "Vue 3 renderer for the Oriel server driven UI framework",
+    "type": "module",
+    "license": "MIT",
+    "sideEffects": false,
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "dev": "vite build --watch",
+        "build": "vite build",
+        "typecheck": "vue-tsc --noEmit",
+        "test": "vitest run"
+    },
+    "peerDependencies": {
+        "@inertiajs/vue3": "^3",
+        "vue": "^3.5"
+    },
+    "devDependencies": {
+        "@inertiajs/vue3": "^3.6.1",
+        "@types/node": "^26.1.1",
+        "@vitejs/plugin-vue": "^6.0.7",
+        "@vue/test-utils": "^2.4.11",
+        "happy-dom": "^20.10.6",
+        "typescript": "^6.0.3",
+        "vite": "^8.1.4",
+        "vite-plugin-dts": "^5.0.3",
+        "vitest": "^4.1.10",
+        "vue": "^3.5.39",
+        "vue-tsc": "^3.3.7"
+    }
+}
