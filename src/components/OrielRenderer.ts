@@ -1,5 +1,5 @@
 import type { PropType } from "vue";
-import { defineComponent, h, provide } from "vue";
+import { computed, defineComponent, h, provide } from "vue";
 import type { OrielEnvelope } from "../protocol";
 import { SUPPORTED_PROTOCOL, isDev } from "../protocol";
 import type { OrielRegistry } from "../registry";
@@ -21,7 +21,7 @@ export default defineComponent({
         },
     },
     setup(props) {
-        provide(registryKey, props.registry ?? defaultRegistry());
+        provide(registryKey, computed(() => props.registry ?? defaultRegistry()));
 
         return () => {
             if (props.envelope.protocol !== SUPPORTED_PROTOCOL) {

@@ -1,4 +1,4 @@
-import type { Component, InjectionKey } from "vue";
+import type { Component, InjectionKey, Ref } from "vue";
 import OrielBadge from "./components/OrielBadge.vue";
 import OrielCard from "./components/OrielCard.vue";
 import OrielHeading from "./components/OrielHeading.vue";
@@ -39,7 +39,8 @@ export function createDefaultRegistry(components: Record<string, Component> = {}
     });
 }
 
-export const registryKey: InjectionKey<OrielRegistry> = Symbol("oriel-registry");
+/** Provided as a ref so a swapped registry prop re-renders the tree. */
+export const registryKey: InjectionKey<Ref<OrielRegistry>> = Symbol("oriel-registry");
 
 let sharedDefault: OrielRegistry | undefined;
 
