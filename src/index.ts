@@ -1,3 +1,11 @@
+export type { OrielEnvelope, OrielNode } from "./protocol";
+export { SUPPORTED_PROTOCOL } from "./protocol";
+export type { OrielRegistry } from "./registry";
+export { createDefaultRegistry, createRegistry } from "./registry";
+export { default as OrielRenderer } from "./components/OrielRenderer";
+export { default as OrielNodeRenderer } from "./components/OrielNodeRenderer";
+export { default as OrielStack } from "./components/OrielStack.vue";
+export { default as OrielCard } from "./components/OrielCard.vue";
+export { default as OrielHeading } from "./components/OrielHeading.vue";
+export { default as OrielText } from "./components/OrielText.vue";
 export { default as OrielBadge } from "./components/OrielBadge.vue";
-
-export const ORIEL_VUE_VERSION = "0.0.0";
