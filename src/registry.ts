@@ -1,0 +1,49 @@
+import type { Component, InjectionKey } from "vue";
+import OrielBadge from "./components/OrielBadge.vue";
+import OrielCard from "./components/OrielCard.vue";
+import OrielHeading from "./components/OrielHeading.vue";
+import OrielStack from "./components/OrielStack.vue";
+import OrielText from "./components/OrielText.vue";
+
+/**
+ * Exact-match lookup on the full type string per ADR-0002: no fallback,
+ * no fuzzy resolution. Namespaced types (vendor:thing) are ordinary keys.
+ */
+export interface OrielRegistry {
+    register(type: string, component: Component): void;
+    resolve(type: string): Component | undefined;
+}
+
+export function createRegistry(components: Record<string, Component> = {}): OrielRegistry {
+    const entries = new Map(Object.entries(components));
+
+    return {
+        register(type, component) {
+            entries.set(type, component);
+        },
+        resolve(type) {
+            return entries.get(type);
+        },
+    };
+}
+
+/** A registry pre-registered with the five core components; the argument registers or overrides on top. */
+export function createDefaultRegistry(components: Record<string, Component> = {}): OrielRegistry {
+    return createRegistry({
+        stack: OrielStack,
+        card: OrielCard,
+        heading: OrielHeading,
+        text: OrielText,
+        badge: OrielBadge,
+        ...components,
+    });
+}
+
+export const registryKey: InjectionKey<OrielRegistry> = Symbol("oriel-registry");
+
+let sharedDefault: OrielRegistry | undefined;
+
+/** Lazily created shared default used when no registry is provided or injected. */
+export function defaultRegistry(): OrielRegistry {
+    return (sharedDefault ??= createDefaultRegistry());
+}
