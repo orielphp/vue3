@@ -45,6 +45,57 @@ describe("unknown type", () => {
         expect(spies.warn).toHaveBeenCalledOnce();
         spies.warn.mockClear();
     });
+
+    it("does not fuzzy-resolve namespaced types onto core components", () => {
+        const node: OrielNode = { type: "vendor:text", props: { content: "smuggled" } };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-oriel-unknown-type="vendor:text"]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain("smuggled");
+
+        expect(spies.warn).toHaveBeenCalledOnce();
+        spies.warn.mockClear();
+    });
+});
+
+describe("malformed nodes", () => {
+    it("skips malformed entries in children without dropping the tree", () => {
+        const node = {
+            type: "stack",
+            children: [null, textNode("ok"), 42],
+        } as unknown as OrielNode;
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.text()).toBe("ok");
+        expect(spies.warn).toHaveBeenCalledTimes(2);
+        spies.warn.mockClear();
+    });
+
+    it("skips malformed entries in slot arrays", () => {
+        const node = {
+            type: "card",
+            slots: { header: [null] },
+            children: [textNode("body")],
+        } as unknown as OrielNode;
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.text()).toContain("body");
+        expect(spies.warn).toHaveBeenCalledOnce();
+        spies.warn.mockClear();
+    });
+
+    it("renders nothing for a node without a string type", () => {
+        const node = { props: { content: "x" } } as unknown as OrielNode;
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find("*").exists()).toBe(false);
+        expect(spies.warn).toHaveBeenCalledOnce();
+        spies.warn.mockClear();
+    });
 });
 
 describe("unknown props and node keys", () => {
@@ -91,6 +142,19 @@ describe("protocol version mismatch", () => {
         schema: textNode("hello"),
     });
 
+    // The dev throw may make Vue log the unhandled render error; only that
+    // noise is tolerated, anything else stays a test failure.
+    const clearExpectedMismatchNoise = () => {
+        const calls = [...spies.warn.mock.calls, ...spies.error.mock.calls];
+
+        for (const call of calls) {
+            expect(String(call[0])).toMatch(/unsupported protocol|unhandled error/i);
+        }
+
+        spies.warn.mockClear();
+        spies.error.mockClear();
+    };
+
     it("declares protocol 1 support", () => {
         expect(SUPPORTED_PROTOCOL).toBe(1);
     });
@@ -99,8 +163,7 @@ describe("protocol version mismatch", () => {
         expect(() => mount(OrielRenderer, { props: { envelope: envelope(2) } }))
             .toThrowError(/protocol/i);
 
-        spies.warn.mockClear();
-        spies.error.mockClear();
+        clearExpectedMismatchNoise();
     });
 
     it("logs and renders nothing in production on a higher version", () => {
@@ -118,14 +181,25 @@ describe("protocol version mismatch", () => {
         expect(() => mount(OrielRenderer, { props: { envelope: envelope(0) } }))
             .toThrowError(/protocol/i);
 
-        spies.warn.mockClear();
-        spies.error.mockClear();
+        clearExpectedMismatchNoise();
     });
 
     it("renders the supported version without noise", () => {
         const wrapper = mount(OrielRenderer, {
             props: { envelope: envelope(SUPPORTED_PROTOCOL) },
         });
+
+        expect(wrapper.text()).toBe("hello");
+    });
+
+    it("ignores unknown envelope keys added additively within a version", () => {
+        const additive = {
+            protocol: SUPPORTED_PROTOCOL,
+            schema: textNode("hello"),
+            meta: { trace: "abc" },
+        } as OrielEnvelope;
+
+        const wrapper = mount(OrielRenderer, { props: { envelope: additive } });
 
         expect(wrapper.text()).toBe("hello");
     });
