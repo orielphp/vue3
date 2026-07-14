@@ -1,5 +1,17 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The form fixtures mount OrielForm, which builds an Inertia form; stub it
+// so fixture rendering stays hermetic (no Inertia app, no network).
+vi.mock("@inertiajs/vue3", async () => {
+    const { makeStubForm } = await import("./oriel-form-stub");
+
+    return {
+        useForm: (method: string, url: string, data: Record<string, unknown>) =>
+            makeStubForm(method, url, data),
+    };
+});
+
 import type { OrielEnvelope, OrielNode } from "../src";
 import { OrielNodeRenderer, OrielRenderer } from "../src";
 import { installConsoleGuard } from "./console-guard";
@@ -66,6 +78,62 @@ const fixtureAssertions: Record<string, () => void> = {
             .filter((key) => key != null);
         expect(vnodeKeys).toContain("core-version");
         expect(vnodeKeys).toContain("renderer-version");
+    },
+
+    "nodes/text-input.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-input.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const input = wrapper.find('[data-slot="input"]');
+        expect(input.exists()).toBe(true);
+        expect(input.attributes("placeholder")).toBe("you@example.com");
+
+        const label = wrapper.find('[data-slot="field-label"]');
+        expect(label.text()).toContain("Email address");
+        expect(label.text()).toContain("*");
+        expect(wrapper.find('[data-slot="field-description"]').text()).toBe("We never share your email.");
+    },
+
+    "nodes/textarea.json": () => {
+        const node = loadFixture<OrielNode>("nodes/textarea.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const textarea = wrapper.find('[data-slot="textarea"]');
+        expect(textarea.exists()).toBe(true);
+        expect(textarea.attributes("rows")).toBe("6");
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Message");
+    },
+
+    "nodes/checkbox.json": () => {
+        const node = loadFixture<OrielNode>("nodes/checkbox.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const checkbox = wrapper.find('[data-slot="checkbox"]');
+        expect(checkbox.exists()).toBe(true);
+        expect(checkbox.attributes("aria-checked")).toBe("true");
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Subscribe to the newsletter");
+    },
+
+    "nodes/form.json": () => {
+        const node = loadFixture<OrielNode>("nodes/form.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find("form").exists()).toBe(true);
+        expect(wrapper.find('[data-slot="button"]').text()).toBe("Subscribe");
+        expect(wrapper.find('[data-slot="input"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="checkbox"]').exists()).toBe(true);
+    },
+
+    "pages/contact-form.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        expect(wrapper.find('[data-slot="card-header"]').find("h1").text()).toBe("Contact us");
+        expect(wrapper.find("form").exists()).toBe(true);
+        expect(wrapper.find('[data-slot="button"]').text()).toBe("Send message");
+        expect(wrapper.findAll('[data-slot="input"]')).toHaveLength(2);
+        expect(wrapper.find('[data-slot="textarea"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="checkbox"]').exists()).toBe(true);
     },
 };
 

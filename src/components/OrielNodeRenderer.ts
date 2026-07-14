@@ -89,6 +89,13 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
         }
     }
 
+    // Structural components (e.g. OrielForm) that must read their own wire
+    // subtree opt in with a static `orielReceivesNode` and receive the raw
+    // node. It is not a wire prop, so it is injected after prop filtering.
+    if ((component as { orielReceivesNode?: boolean }).orielReceivesNode === true) {
+        componentProps.node = node;
+    }
+
     const toChildVNodes = (children: OrielNode[]) => () =>
         children
             .filter((child) => {

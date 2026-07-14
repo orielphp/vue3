@@ -1,0 +1,129 @@
+import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
+
+vi.mock("@inertiajs/vue3", async () => {
+    const { makeStubForm } = await import("./oriel-form-stub");
+
+    return {
+        useForm: (method: string, url: string, data: Record<string, unknown>) => {
+            const form = makeStubForm(method, url, data);
+            hoisted.forms.push(form);
+
+            return form;
+        },
+    };
+});
+
+import type { OrielNode } from "../src";
+import { OrielNodeRenderer } from "../src";
+import { installConsoleGuard } from "./console-guard";
+import type { StubForm } from "./oriel-form-stub";
+
+installConsoleGuard();
+
+const CONTACT_FORM: OrielNode = {
+    type: "form",
+    props: { action: "/contact", submitLabel: "Send message" },
+    children: [
+        { type: "text-input", props: { name: "name", label: "Name", default: "Ada" } },
+        { type: "text-input", props: { name: "email", label: "Email", live: true } },
+        { type: "textarea", props: { name: "message", label: "Message" } },
+        { type: "checkbox", props: { name: "subscribe", label: "Subscribe", default: true } },
+    ],
+};
+
+function renderForm(node: OrielNode = CONTACT_FORM) {
+    return mount(OrielNodeRenderer, { props: { node } });
+}
+
+function currentForm(): StubForm {
+    return hoisted.forms[hoisted.forms.length - 1] as StubForm;
+}
+
+beforeEach(() => {
+    hoisted.forms.length = 0;
+});
+
+describe("OrielForm", () => {
+    it("collects field names and defaults from the whole subtree into the Inertia form", () => {
+        renderForm();
+        const form = currentForm();
+
+        expect(form.method).toBe("post");
+        expect(form.url).toBe("/contact");
+        expect(form.name).toBe("Ada");
+        expect(form.email).toBe("");
+        expect(form.message).toBe("");
+        expect(form.subscribe).toBe(true);
+        expect(form.timeout).toBe(600);
+    });
+
+    it("collects fields nested inside layout containers", () => {
+        renderForm({
+            type: "form",
+            props: { action: "/x" },
+            children: [
+                {
+                    type: "card",
+                    children: [{ type: "text-input", props: { name: "deep", default: "value" } }],
+                },
+            ],
+        });
+
+        expect(currentForm().deep).toBe("value");
+    });
+
+    it("renders the submit button from submitLabel", () => {
+        const wrapper = renderForm();
+        const button = wrapper.find('[data-slot="button"]');
+
+        expect(button.text()).toBe("Send message");
+        expect(button.attributes("type")).toBe("submit");
+    });
+
+    it("disables the submit button while processing", async () => {
+        const wrapper = renderForm();
+        const button = () => wrapper.find('[data-slot="button"]');
+
+        expect(button().attributes("disabled")).toBeUndefined();
+
+        currentForm().processing = true;
+        await nextTick();
+
+        expect(button().attributes("disabled")).toBeDefined();
+    });
+
+    it("maps error bag entries to the matching field", async () => {
+        const wrapper = renderForm();
+
+        currentForm().errors.email = "The email is invalid.";
+        await nextTick();
+
+        const shown = wrapper.findAll('[data-slot="field-error"]');
+        expect(shown).toHaveLength(1);
+        expect(shown[0].text()).toBe("The email is invalid.");
+    });
+
+    it("submits through the Inertia form", async () => {
+        const wrapper = renderForm();
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(currentForm().submitted).toHaveLength(1);
+    });
+
+    it("runs live validation for a live field only, through the shared form", async () => {
+        const wrapper = renderForm();
+        const inputs = wrapper.findAll('[data-slot="input"]');
+
+        // inputs[0] = name (not live), inputs[1] = email (live)
+        await inputs[1].trigger("blur");
+        expect(currentForm().validated).toEqual(["email"]);
+
+        await inputs[0].trigger("blur");
+        expect(currentForm().validated).toEqual(["email"]);
+    });
+});
