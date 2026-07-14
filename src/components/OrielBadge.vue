@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { Badge } from "@/components/ui/badge";
+import { colorVariant } from "../lib/colorVariant";
 
-// Wire props are undeclared here (the tone/color vocabulary is a pending
-// ADR), so they arrive as attrs; never let them leak onto the DOM.
+// inheritAttrs off so any undeclared wire prop never leaks onto the DOM.
 defineOptions({ inheritAttrs: false });
+
+const props = defineProps<{ color?: string }>();
+
+const variant = computed(() => colorVariant(props.color, "badge"));
 </script>
 
 <template>
-    <Badge><slot /></Badge>
+    <Badge :variant="variant"><slot /></Badge>
 </template>
