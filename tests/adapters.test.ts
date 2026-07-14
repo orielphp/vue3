@@ -7,7 +7,7 @@ import type { OrielNode } from "../src";
 import { OrielBadge, OrielCard, OrielNodeRenderer } from "../src";
 import { installConsoleGuard } from "./console-guard";
 
-installConsoleGuard();
+const spies = installConsoleGuard();
 
 const textNode = (content: string): OrielNode => ({
     type: "text",
@@ -56,6 +56,23 @@ describe("OrielBadge adapter", () => {
 
         expect(wrapper.text()).toBe("label");
         expect(wrapper.html()).not.toContain("tone=");
+    });
+
+    it("maps a supported color to a badge variant", () => {
+        const danger = mount(OrielBadge, { props: { color: "danger" }, slots: { default: "Overdue" } });
+        expect(danger.find('[data-slot="badge"]').attributes("class")).toContain("destructive");
+
+        const gray = mount(OrielBadge, { props: { color: "gray" }, slots: { default: "Draft" } });
+        expect(gray.find('[data-slot="badge"]').attributes("class")).toContain("secondary");
+    });
+
+    it("falls back to the default variant and warns on an unsupported color", () => {
+        const wrapper = mount(OrielBadge, { props: { color: "success" }, slots: { default: "Done" } });
+
+        expect(wrapper.find('[data-slot="badge"]').classes()).toContain("bg-primary");
+        expect(spies.warn).toHaveBeenCalledOnce();
+        expect(spies.warn.mock.calls[0]?.[0]).toContain("success");
+        spies.warn.mockClear();
     });
 });
 

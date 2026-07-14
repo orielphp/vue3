@@ -46,6 +46,16 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(badge.text()).toBe("Rendered by @oriel/vue3");
     },
 
+    "nodes/badge-color.json": () => {
+        const node = loadFixture<OrielNode>("nodes/badge-color.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const badge = wrapper.find('[data-slot="badge"]');
+        expect(badge.exists()).toBe(true);
+        expect(badge.attributes("class")).toContain("destructive");
+        expect(badge.text()).toBe("Overdue");
+    },
+
     "pages/basic-page.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/basic-page.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });

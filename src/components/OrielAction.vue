@@ -3,7 +3,6 @@ import { computed, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
-import type { ButtonVariants } from "@/components/ui/button";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -15,7 +14,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { isDev } from "../protocol";
+import { colorVariant } from "../lib/colorVariant";
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -37,34 +36,7 @@ const props = defineProps<{
     confirm?: ActionConfirm;
 }>();
 
-// ADR-0008: the wire carries a Filament color name; only these three map to a
-// vendored button variant in v1. Anything else falls back to the default
-// variant with a dev warning, per the ADR-0002 tolerant runtime.
-const COLOR_VARIANTS: Record<string, ButtonVariants["variant"]> = {
-    primary: "default",
-    danger: "destructive",
-    gray: "secondary",
-};
-
-const variant = computed<ButtonVariants["variant"]>(() => {
-    const color = props.color;
-
-    if (color === undefined) {
-        return "default";
-    }
-
-    const mapped = COLOR_VARIANTS[color];
-
-    if (mapped !== undefined) {
-        return mapped;
-    }
-
-    if (isDev()) {
-        console.warn(`[oriel] Unsupported action color "${color}"; using the default button variant.`);
-    }
-
-    return "default";
-});
+const variant = computed(() => colorVariant(props.color, "action"));
 
 const processing = ref(false);
 
