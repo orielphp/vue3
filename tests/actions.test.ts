@@ -1,0 +1,153 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The adapter fires through the Inertia router; stub it so tests stay hermetic
+// and can observe the visit calls.
+const visit = vi.fn();
+
+vi.mock("@inertiajs/vue3", () => ({
+    router: {
+        visit: (...args: unknown[]) => visit(...args),
+    },
+}));
+
+import { OrielAction } from "../src";
+import { installConsoleGuard } from "./console-guard";
+
+const spies = installConsoleGuard();
+
+beforeEach(() => {
+    visit.mockReset();
+});
+
+afterEach(() => {
+    document.body.querySelectorAll('[data-slot^="alert-dialog"]').forEach((node) => node.remove());
+});
+
+describe("OrielAction adapter", () => {
+    it("posts to the action url on click, defaulting the method to post", async () => {
+        const wrapper = mount(OrielAction, { props: { label: "Go", action: "/do" } });
+
+        await wrapper.get("button").trigger("click");
+
+        expect(visit).toHaveBeenCalledOnce();
+        expect(visit.mock.calls[0]?.[0]).toBe("/do");
+        expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: "post", preserveScroll: true });
+    });
+
+    it("uses the wire method when it is not the default", async () => {
+        const wrapper = mount(OrielAction, { props: { label: "Del", action: "/x", method: "delete" } });
+
+        await wrapper.get("button").trigger("click");
+
+        expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: "delete" });
+    });
+
+    it("navigates for a url action and opens a new tab when requested", async () => {
+        const open = vi.spyOn(window, "open").mockImplementation(() => null);
+
+        const nav = mount(OrielAction, { props: { label: "Docs", url: "/docs" } });
+        await nav.get("button").trigger("click");
+        expect(visit).toHaveBeenCalledWith("/docs");
+
+        visit.mockClear();
+        const newTab = mount(OrielAction, { props: { label: "Docs", url: "/docs", urlInNewTab: true } });
+        await newTab.get("button").trigger("click");
+        expect(visit).not.toHaveBeenCalled();
+        expect(open).toHaveBeenCalledWith("/docs", "_blank", "noopener");
+
+        open.mockRestore();
+    });
+
+    it("does not fire while disabled", async () => {
+        const wrapper = mount(OrielAction, { props: { label: "Go", action: "/do", disabled: true } });
+
+        expect(wrapper.get("button").attributes("disabled")).toBeDefined();
+        await wrapper.get("button").trigger("click");
+
+        expect(visit).not.toHaveBeenCalled();
+    });
+
+    it("disables the button while a request is in flight", async () => {
+        visit.mockImplementation((_url: string, options: { onStart: () => void }) => {
+            options.onStart();
+        });
+
+        const wrapper = mount(OrielAction, { props: { label: "Go", action: "/do" } });
+        await wrapper.get("button").trigger("click");
+
+        expect(wrapper.get("button").attributes("disabled")).toBeDefined();
+    });
+
+    it("maps supported colors to button variants", () => {
+        const danger = mount(OrielAction, { props: { label: "x", action: "/x", color: "danger" } });
+        expect(danger.get("button").attributes("class")).toContain("destructive");
+
+        const gray = mount(OrielAction, { props: { label: "x", action: "/x", color: "gray" } });
+        expect(gray.get("button").attributes("class")).toContain("secondary");
+    });
+
+    it("falls back to the default variant and warns on an unsupported color", () => {
+        const wrapper = mount(OrielAction, { props: { label: "x", action: "/x", color: "success" } });
+
+        expect(wrapper.get("button").classes()).toContain("bg-primary");
+        expect(spies.warn).toHaveBeenCalledOnce();
+        expect(spies.warn.mock.calls[0]?.[0]).toContain("success");
+        spies.warn.mockClear();
+    });
+});
+
+describe("OrielAction confirmation", () => {
+    const confirmProps = {
+        label: "Reset",
+        action: "/reset",
+        confirm: {
+            heading: "Reset demo data?",
+            description: "This cannot be undone.",
+            submitLabel: "Reset",
+            cancelLabel: "Keep data",
+        },
+    };
+
+    it("opens a dialog on click without firing", async () => {
+        const wrapper = mount(OrielAction, { props: confirmProps, attachTo: document.body });
+
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+
+        expect(visit).not.toHaveBeenCalled();
+        expect(document.body.querySelector('[data-slot="alert-dialog-content"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-slot="alert-dialog-title"]')?.textContent).toContain("Reset demo data?");
+
+        wrapper.unmount();
+    });
+
+    it("fires nothing when cancelled", async () => {
+        const wrapper = mount(OrielAction, { props: confirmProps, attachTo: document.body });
+
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+
+        (document.body.querySelector('[data-slot="alert-dialog-cancel"]') as HTMLElement).click();
+        await flushPromises();
+
+        expect(visit).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+    });
+
+    it("posts the action when confirmed", async () => {
+        const wrapper = mount(OrielAction, { props: confirmProps, attachTo: document.body });
+
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+
+        (document.body.querySelector('[data-slot="alert-dialog-action"]') as HTMLElement).click();
+        await flushPromises();
+
+        expect(visit).toHaveBeenCalledOnce();
+        expect(visit.mock.calls[0]?.[0]).toBe("/reset");
+
+        wrapper.unmount();
+    });
+});

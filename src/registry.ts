@@ -1,4 +1,5 @@
 import type { Component, InjectionKey, Ref } from "vue";
+import OrielAction from "./components/OrielAction.vue";
 import OrielBadge from "./components/OrielBadge.vue";
 import OrielCard from "./components/OrielCard.vue";
 import OrielCheckbox from "./components/OrielCheckbox.vue";
@@ -47,6 +48,7 @@ export function createDefaultRegistry(components: Record<string, Component> = {}
         "checkbox": OrielCheckbox,
         "toggle": OrielToggle,
         "select": OrielSelect,
+        "action": OrielAction,
         ...components,
     });
 }
