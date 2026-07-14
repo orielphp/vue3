@@ -11,7 +11,7 @@ describe("@oriel/vue3 smoke", () => {
         });
 
         expect(wrapper.text()).toBe("Linked");
-        expect(wrapper.element.tagName).toBe("SPAN");
+        expect(wrapper.find('[data-slot="badge"]').exists()).toBe(true);
     });
 
     it("finds the shared fixtures directory", () => {

@@ -5,5 +5,5 @@ defineProps<{ content?: string }>();
 </script>
 
 <template>
-    <span class="text-gray-600">{{ content }}</span>
+    <span class="text-muted-foreground">{{ content }}</span>
 </template>

@@ -22,5 +22,5 @@ const level = computed(() => {
 </script>
 
 <template>
-    <component :is="'h' + level" :class="HEADING_CLASSES[level]">{{ content }}</component>
+    <component :is="'h' + level" class="text-foreground" :class="HEADING_CLASSES[level]">{{ content }}</component>
 </template>
