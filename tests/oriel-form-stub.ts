@@ -15,11 +15,13 @@ export interface StubForm {
     url: string;
     validate: (name: string) => void;
     submit: (options?: unknown) => void;
+    reset: (...fields: string[]) => void;
     setValidationTimeout: (ms: number) => void;
     [key: string]: unknown;
 }
 
 export function makeStubForm(method: string, url: string, data: Record<string, unknown>): StubForm {
+    const initial = { ...data };
     const form = reactive({
         ...data,
         errors: {} as Record<string, string>,
@@ -34,6 +36,14 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         },
         submit: (options?: unknown) => {
             form.submitted.push(options ?? null);
+            (options as { onSuccess?: () => void } | undefined)?.onSuccess?.();
+        },
+        reset: (...fields: string[]) => {
+            const keys = fields.length > 0 ? fields : Object.keys(initial);
+
+            for (const key of keys) {
+                form[key] = initial[key];
+            }
         },
         setValidationTimeout: (ms: number) => {
             form.timeout = ms;
