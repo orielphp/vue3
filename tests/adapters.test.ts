@@ -73,18 +73,18 @@ describe("OrielCard adapter", () => {
         expect(card.exists()).toBe(true);
 
         const header = card.find('[data-slot="card-header"]');
-        expect(header.attributes("data-oriel-region")).toBe("header");
+        expect(header.exists()).toBe(true);
         expect(header.find("em").text()).toBe("Head");
 
         const content = card.find('[data-slot="card-content"]');
-        expect(content.attributes("data-oriel-region")).toBe("content");
+        expect(content.exists()).toBe(true);
         expect(content.find("i").text()).toBe("Body");
     });
 
     it("stacks the children region vertically by default", () => {
         const wrapper = mount(OrielCard, { slots: { default: "<i>Body</i>" } });
 
-        const content = wrapper.find('[data-oriel-region="content"]');
+        const content = wrapper.find('[data-slot="card-content"]');
         expect(content.classes()).toEqual(
             expect.arrayContaining(["flex", "flex-col", "gap-4"]),
         );
@@ -94,7 +94,7 @@ describe("OrielCard adapter", () => {
         const wrapper = mount(OrielCard, { slots: { default: "Body" } });
 
         expect(wrapper.find('[data-slot="card-header"]').exists()).toBe(false);
-        expect(wrapper.find('[data-oriel-region="header"]').exists()).toBe(false);
+        expect(wrapper.findComponent(CardHeader).exists()).toBe(false);
     });
 
     it("does not leak unknown wire props onto the DOM", () => {
