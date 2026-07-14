@@ -1,5 +1,11 @@
+<script setup lang="ts">
+import { Badge } from "@/components/ui/badge";
+
+// Wire props are undeclared here (the tone/color vocabulary is a pending
+// ADR), so they arrive as attrs; never let them leak onto the DOM.
+defineOptions({ inheritAttrs: false });
+</script>
+
 <template>
-    <span class="inline-flex items-center rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-800">
-        <slot />
-    </span>
+    <Badge><slot /></Badge>
 </template>

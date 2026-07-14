@@ -27,9 +27,11 @@ const fixtureAssertions: Record<string, () => void> = {
         const node = loadFixture<OrielNode>("nodes/badge.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        expect(wrapper.element.tagName).toBe("SPAN");
-        expect(wrapper.classes()).toContain("rounded-full");
-        expect(wrapper.text()).toBe("Rendered by @oriel/vue3");
+        const badge = wrapper.find('[data-slot="badge"]');
+        expect(badge.exists()).toBe(true);
+        expect(badge.classes()).toContain("bg-primary");
+        expect(badge.classes()).toContain("text-primary-foreground");
+        expect(badge.text()).toBe("Rendered by @oriel/vue3");
     },
 
     "pages/basic-page.json": () => {
@@ -39,14 +41,19 @@ const fixtureAssertions: Record<string, () => void> = {
         const stack = wrapper.element as HTMLElement;
         expect(stack.style.gap).toBe("1.5rem");
 
-        const headerHeading = wrapper.find('[data-oriel-region="header"] h1');
-        expect(headerHeading.exists()).toBe(true);
-        expect(headerHeading.text()).toBe("Oriel link check");
+        const card = wrapper.find('[data-slot="card"]');
+        expect(card.exists()).toBe(true);
+        expect(card.classes()).toContain("bg-card");
 
-        expect(wrapper.text()).toContain("Core (oriel/oriel): dev-main");
-        expect(wrapper.text()).toContain("Renderer (@oriel/vue3): 0.0.0");
+        const header = wrapper.find('[data-oriel-region="header"][data-slot="card-header"]');
+        expect(header.exists()).toBe(true);
+        expect(header.find("h1").text()).toBe("Oriel link check");
 
-        const badge = wrapper.find("span.rounded-full");
+        const content = wrapper.find('[data-slot="card-content"]');
+        expect(content.text()).toContain("Core (oriel/oriel): dev-main");
+        expect(content.text()).toContain("Renderer (@oriel/vue3): 0.0.0");
+
+        const badge = wrapper.find('[data-slot="badge"]');
         expect(badge.exists()).toBe(true);
         expect(badge.text()).toBe("Rendered by @oriel/vue3");
 

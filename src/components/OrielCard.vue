@@ -1,14 +1,18 @@
+<script setup lang="ts">
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+
+// No wire props on card; anything unknown arrives as attrs and must not
+// leak onto the DOM.
+defineOptions({ inheritAttrs: false });
+</script>
+
 <template>
-    <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div
-            v-if="$slots.header"
-            data-oriel-region="header"
-            class="border-b border-gray-200 px-6 py-4 font-medium"
-        >
+    <Card>
+        <CardHeader v-if="$slots.header" data-oriel-region="header">
             <slot name="header" />
-        </div>
-        <div class="flex flex-col gap-2 px-6 py-4">
+        </CardHeader>
+        <CardContent>
             <slot />
-        </div>
-    </div>
+        </CardContent>
+    </Card>
 </template>
