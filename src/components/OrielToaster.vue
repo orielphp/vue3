@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
-import { computed, watch } from "vue";
+import { computed, onMounted, watch } from "vue";
 import { toast } from "vue-sonner";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -42,26 +42,33 @@ const toastFor = {
 // server-side flash already makes it one-shot.
 const seen = new Set<string>();
 
-watch(
-    notifications,
-    (list) => {
-        for (const notification of list) {
-            if (seen.has(notification.id)) {
-                continue;
-            }
-
-            seen.add(notification.id);
-
-            const fire = notification.status ? toastFor[notification.status] : toast;
-            fire(notification.title, {
-                id: notification.id,
-                description: notification.body,
-                duration: notification.duration,
-            });
+// Raise a toast for each not-yet-seen notification. vue-sonner drops a toast()
+// published before the vendored <Toaster> has mounted and subscribed to its
+// store, so the first flush waits for mount rather than running during setup.
+// onMounted runs after the child <Toaster> has mounted and subscribed, so a
+// notification present at first render (the flash then redirect then remount
+// path, which every Oriel notification takes) is shown rather than lost. The
+// watch then covers notifications that arrive reactively while OrielToaster
+// stays mounted.
+function flush(list: OrielNotification[]): void {
+    for (const notification of list) {
+        if (seen.has(notification.id)) {
+            continue;
         }
-    },
-    { immediate: true },
-);
+
+        seen.add(notification.id);
+
+        const fire = notification.status ? toastFor[notification.status] : toast;
+        fire(notification.title, {
+            id: notification.id,
+            description: notification.body,
+            duration: notification.duration,
+        });
+    }
+}
+
+onMounted(() => flush(notifications.value));
+watch(notifications, flush);
 </script>
 
 <template>
