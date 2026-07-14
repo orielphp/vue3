@@ -1,3 +1,6 @@
+import { Badge, badgeVariants } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "../src";
@@ -22,6 +25,26 @@ describe("OrielBadge adapter", () => {
         expect(badge.text()).toBe("New");
     });
 
+    it("renders through the vendored Badge with its exact default-variant classes", () => {
+        const wrapper = mount(OrielBadge, { slots: { default: "New" } });
+
+        expect(wrapper.findComponent(Badge).exists()).toBe(true);
+        expect(wrapper.find('[data-slot="badge"]').attributes("class")).toBe(cn(badgeVariants()));
+    });
+
+    it("lets the label inherit the badge variant foreground", () => {
+        const node: OrielNode = {
+            type: "badge",
+            children: [textNode("label")],
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const label = wrapper.find('[data-slot="badge"] span');
+        expect(label.text()).toBe("label");
+        expect(label.classes()).toEqual([]);
+    });
+
     it("does not leak unknown wire props onto the DOM", () => {
         const node: OrielNode = {
             type: "badge",
@@ -41,6 +64,10 @@ describe("OrielCard adapter", () => {
         const wrapper = mount(OrielCard, {
             slots: { header: "<em>Head</em>", default: "<i>Body</i>" },
         });
+
+        expect(wrapper.findComponent(Card).exists()).toBe(true);
+        expect(wrapper.findComponent(CardHeader).exists()).toBe(true);
+        expect(wrapper.findComponent(CardContent).exists()).toBe(true);
 
         const card = wrapper.find('[data-slot="card"]');
         expect(card.exists()).toBe(true);
