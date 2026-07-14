@@ -24,6 +24,7 @@ const props = withDefaults(
         method?: string;
         submitLabel?: string;
         id?: string;
+        resetOnSuccess?: boolean;
     }>(),
     { submitLabel: "Submit", method: "post" },
 );
@@ -36,6 +37,7 @@ type FieldValue = string | number | boolean;
 const FIELD_DEFAULTS: Record<string, (node: OrielNode) => FieldValue> = {
     "text-input": (node) => (node.props?.default as string | undefined) ?? "",
     "textarea": (node) => (node.props?.default as string | undefined) ?? "",
+    "select": (node) => (node.props?.default as string | number | undefined) ?? "",
     "checkbox": (node) => (node.props?.default as boolean | undefined) ?? false,
 };
 
@@ -87,7 +89,14 @@ const context: OrielFormContext = {
 provide(orielFormKey, context);
 
 function onSubmit(): void {
-    form.submit({ preserveScroll: true });
+    form.submit({
+        preserveScroll: true,
+        onSuccess: () => {
+            if (props.resetOnSuccess) {
+                form.reset();
+            }
+        },
+    });
 }
 </script>
 

@@ -1,7 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "../src";
-import { OrielCheckbox, OrielNodeRenderer, OrielTextarea, OrielTextInput, orielFormKey } from "../src";
+import { OrielCheckbox, OrielNodeRenderer, OrielSelect, OrielTextarea, OrielTextInput, orielFormKey } from "../src";
+import { Select } from "@/components/ui/select";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -118,6 +119,60 @@ describe("OrielCheckbox adapter", () => {
         await wrapper.find('[data-slot="checkbox"]').trigger("click");
         expect(values.subscribe).toBe(true);
         expect(validated).toEqual(["subscribe"]);
+    });
+});
+
+describe("OrielSelect adapter", () => {
+    const options = [
+        { value: "us", label: "United States" },
+        { value: "gb", label: "United Kingdom" },
+    ];
+
+    it("renders the label, required indicator, and a valid trigger", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "country", label: "Country", placeholder: "Pick a country", required: true, options },
+            ...withForm(context),
+        });
+
+        const label = wrapper.find('[data-slot="field-label"]');
+        expect(label.text()).toContain("Country");
+        expect(label.text()).toContain("*");
+
+        const trigger = wrapper.find('[data-slot="select-trigger"]');
+        expect(trigger.exists()).toBe(true);
+        expect(trigger.attributes("aria-invalid")).toBeUndefined();
+        expect(trigger.attributes("aria-required")).toBe("true");
+    });
+
+    it("writes the chosen value into the form context and validates on change when live", () => {
+        const { context, values, validated } = makeContext();
+        const wrapper = mount(OrielSelect, { props: { name: "country", options, live: true }, ...withForm(context) });
+
+        wrapper.findComponent(Select).vm.$emit("update:modelValue", "gb");
+
+        expect(values.country).toBe("gb");
+        expect(validated).toEqual(["country"]);
+    });
+
+    it("does not validate on change when the field is not live", () => {
+        const { context, values, validated } = makeContext();
+        const wrapper = mount(OrielSelect, { props: { name: "country", options }, ...withForm(context) });
+
+        wrapper.findComponent(Select).vm.$emit("update:modelValue", "us");
+
+        expect(values.country).toBe("us");
+        expect(validated).toEqual([]);
+    });
+
+    it("shows the field error and marks the trigger invalid", () => {
+        const { context, errors } = makeContext();
+        errors.country = "Pick a topic.";
+        const wrapper = mount(OrielSelect, { props: { name: "country", label: "Country", options }, ...withForm(context) });
+
+        expect(wrapper.find('[data-slot="field-error"]').text()).toBe("Pick a topic.");
+        expect(wrapper.find('[data-slot="field"]').attributes("data-invalid")).toBe("true");
+        expect(wrapper.find('[data-slot="select-trigger"]').attributes("aria-invalid")).toBe("true");
     });
 });
 

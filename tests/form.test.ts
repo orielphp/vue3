@@ -126,4 +126,33 @@ describe("OrielForm", () => {
         await inputs[0].trigger("blur");
         expect(currentForm().validated).toEqual(["email"]);
     });
+
+    it("resets to creation-time defaults on success when resetOnSuccess is set", async () => {
+        const wrapper = renderForm({
+            type: "form",
+            props: { action: "/x", resetOnSuccess: true },
+            children: [{ type: "text-input", props: { name: "name", default: "Ada" } }],
+        });
+        const form = currentForm();
+        form.name = "Grace";
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(form.submitted).toHaveLength(1);
+        expect(form.name).toBe("Ada");
+    });
+
+    it("preserves values on success by default", async () => {
+        const wrapper = renderForm({
+            type: "form",
+            props: { action: "/x" },
+            children: [{ type: "text-input", props: { name: "name", default: "Ada" } }],
+        });
+        const form = currentForm();
+        form.name = "Grace";
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(form.name).toBe("Grace");
+    });
 });

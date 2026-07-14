@@ -17,7 +17,7 @@ import { OrielNodeRenderer, OrielRenderer } from "../src";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 
-installConsoleGuard();
+const spies = installConsoleGuard();
 
 /**
  * One rendering assertion per fixture, keyed by path relative to the
@@ -124,6 +124,26 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find('[data-slot="checkbox"]').exists()).toBe(true);
     },
 
+    "nodes/select.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="select-trigger"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Country");
+    },
+
+    "nodes/toggle.json": () => {
+        // The toggle renderer is deferred (ADR-0006). Until it ships, a toggle
+        // node renders the ADR-0002 unknown-type fallback.
+        const node = loadFixture<OrielNode>("nodes/toggle.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-oriel-unknown-type="toggle"]').exists()).toBe(true);
+        expect(spies.warn).toHaveBeenCalledOnce();
+        expect(spies.warn.mock.calls[0]?.[0]).toContain("toggle");
+        spies.warn.mockClear();
+    },
+
     "pages/contact-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
@@ -132,6 +152,7 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find("form").exists()).toBe(true);
         expect(wrapper.find('[data-slot="button"]').text()).toBe("Send message");
         expect(wrapper.findAll('[data-slot="input"]')).toHaveLength(2);
+        expect(wrapper.find('[data-slot="select-trigger"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="textarea"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="checkbox"]').exists()).toBe(true);
     },
