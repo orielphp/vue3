@@ -36,5 +36,13 @@
         "vitest": "^4.1.10",
         "vue": "^3.5.39",
         "vue-tsc": "^3.3.7"
+    },
+    "dependencies": {
+        "@lucide/vue": "^1.24.0",
+        "@vueuse/core": "^14.3.0",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "reka-ui": "^2.10.1",
+        "tailwind-merge": "^3.6.0"
     }
 }

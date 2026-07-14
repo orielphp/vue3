@@ -5,6 +5,9 @@
         "moduleResolution": "bundler",
         "lib": ["ESNext", "DOM"],
         "types": ["node", "vite/client"],
+        "paths": {
+            "@/*": ["./src/*"]
+        },
         "strict": true,
         "noEmit": true,
         "isolatedModules": true,
