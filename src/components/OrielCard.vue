@@ -11,7 +11,7 @@ defineOptions({ inheritAttrs: false });
         <CardHeader v-if="$slots.header" data-oriel-region="header">
             <slot name="header" />
         </CardHeader>
-        <CardContent>
+        <CardContent data-oriel-region="content" class="flex flex-col gap-4">
             <slot />
         </CardContent>
     </Card>

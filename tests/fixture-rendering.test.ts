@@ -49,7 +49,10 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(header.exists()).toBe(true);
         expect(header.find("h1").text()).toBe("Oriel link check");
 
-        const content = wrapper.find('[data-slot="card-content"]');
+        const content = wrapper.find('[data-oriel-region="content"][data-slot="card-content"]');
+        expect(content.classes()).toEqual(
+            expect.arrayContaining(["flex", "flex-col", "gap-4"]),
+        );
         expect(content.text()).toContain("Core (oriel/oriel): dev-main");
         expect(content.text()).toContain("Renderer (@oriel/vue3): 0.0.0");
 

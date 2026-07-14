@@ -76,7 +76,18 @@ describe("OrielCard adapter", () => {
         expect(header.attributes("data-oriel-region")).toBe("header");
         expect(header.find("em").text()).toBe("Head");
 
-        expect(card.find('[data-slot="card-content"]').find("i").text()).toBe("Body");
+        const content = card.find('[data-slot="card-content"]');
+        expect(content.attributes("data-oriel-region")).toBe("content");
+        expect(content.find("i").text()).toBe("Body");
+    });
+
+    it("stacks the children region vertically by default", () => {
+        const wrapper = mount(OrielCard, { slots: { default: "<i>Body</i>" } });
+
+        const content = wrapper.find('[data-oriel-region="content"]');
+        expect(content.classes()).toEqual(
+            expect.arrayContaining(["flex", "flex-col", "gap-4"]),
+        );
     });
 
     it("omits the header region when no header slot is provided", () => {
