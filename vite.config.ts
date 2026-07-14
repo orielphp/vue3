@@ -30,6 +30,7 @@ export default defineConfig({
                 "reka-ui",
                 "@vueuse/core",
                 "@lucide/vue",
+                "vue-sonner",
             ],
         },
     },
