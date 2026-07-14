@@ -8,10 +8,10 @@ defineOptions({ inheritAttrs: false });
 
 <template>
     <Card>
-        <CardHeader v-if="$slots.header" data-oriel-region="header">
+        <CardHeader v-if="$slots.header">
             <slot name="header" />
         </CardHeader>
-        <CardContent data-oriel-region="content" class="flex flex-col gap-4">
+        <CardContent class="flex flex-col gap-4">
             <slot />
         </CardContent>
     </Card>
