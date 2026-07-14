@@ -142,6 +142,46 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Enable notifications");
     },
 
+    "nodes/action.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const button = wrapper.get('[data-slot="button"]');
+        expect(button.text()).toContain("Send test notification");
+        expect(button.classes()).toContain("bg-primary");
+        expect(button.attributes("aria-haspopup")).toBeUndefined();
+    },
+
+    "nodes/action-confirm.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-confirm.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const button = wrapper.get("button");
+        expect(button.text()).toContain("Reset demo data");
+        expect(button.attributes("class")).toContain("destructive");
+        expect(button.attributes("aria-haspopup")).toBe("dialog");
+    },
+
+    "nodes/action-link.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-link.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const button = wrapper.get('[data-slot="button"]');
+        expect(button.text()).toContain("View the docs");
+        expect(button.attributes("aria-haspopup")).toBeUndefined();
+    },
+
+    "pages/actions.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/actions.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        expect(wrapper.find('[data-slot="card-header"]').find("h1").text()).toBe("Actions");
+
+        const labels = wrapper.findAll("button").map((button) => button.text());
+        expect(labels.some((text) => text.includes("Send test notification"))).toBe(true);
+        expect(labels.some((text) => text.includes("Reset demo data"))).toBe(true);
+    },
+
     "pages/contact-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
