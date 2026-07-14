@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "../src";
-import { OrielCheckbox, OrielNodeRenderer, OrielSelect, OrielTextarea, OrielTextInput, orielFormKey } from "../src";
+import { OrielCheckbox, OrielNodeRenderer, OrielSelect, OrielTextarea, OrielTextInput, OrielToggle, orielFormKey } from "../src";
 import { Select } from "@/components/ui/select";
 import { installConsoleGuard } from "./console-guard";
 
@@ -119,6 +119,29 @@ describe("OrielCheckbox adapter", () => {
         await wrapper.find('[data-slot="checkbox"]').trigger("click");
         expect(values.subscribe).toBe(true);
         expect(validated).toEqual(["subscribe"]);
+    });
+});
+
+describe("OrielToggle adapter", () => {
+    it("renders horizontally, writes a boolean, and validates on change when live", async () => {
+        const { context, values, validated } = makeContext();
+        const wrapper = mount(OrielToggle, {
+            props: { name: "notifications", label: "Enable notifications", live: true },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="field"]').attributes("data-orientation")).toBe("horizontal");
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Enable notifications");
+
+        await wrapper.find('[data-slot="switch"]').trigger("click");
+        expect(values.notifications).toBe(true);
+        expect(validated).toEqual(["notifications"]);
+    });
+
+    it("renders standalone with its default when there is no form", () => {
+        const wrapper = mount(OrielToggle, { props: { name: "notifications", default: true } });
+
+        expect(wrapper.find('[data-slot="switch"]').attributes("aria-checked")).toBe("true");
     });
 });
 
