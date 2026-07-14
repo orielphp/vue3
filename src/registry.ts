@@ -9,6 +9,7 @@ import OrielStack from "./components/OrielStack.vue";
 import OrielText from "./components/OrielText.vue";
 import OrielTextarea from "./components/OrielTextarea.vue";
 import OrielTextInput from "./components/OrielTextInput.vue";
+import OrielToggle from "./components/OrielToggle.vue";
 
 /**
  * Exact-match lookup on the full type string per ADR-0002: no fallback,
@@ -44,6 +45,7 @@ export function createDefaultRegistry(components: Record<string, Component> = {}
         "text-input": OrielTextInput,
         "textarea": OrielTextarea,
         "checkbox": OrielCheckbox,
+        "toggle": OrielToggle,
         "select": OrielSelect,
         ...components,
     });

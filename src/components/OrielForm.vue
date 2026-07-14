@@ -39,6 +39,7 @@ const FIELD_DEFAULTS: Record<string, (node: OrielNode) => FieldValue> = {
     "textarea": (node) => (node.props?.default as string | undefined) ?? "",
     "select": (node) => (node.props?.default as string | number | undefined) ?? "",
     "checkbox": (node) => (node.props?.default as boolean | undefined) ?? false,
+    "toggle": (node) => (node.props?.default as boolean | undefined) ?? false,
 };
 
 function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): void {

@@ -133,15 +133,13 @@ const fixtureAssertions: Record<string, () => void> = {
     },
 
     "nodes/toggle.json": () => {
-        // The toggle renderer is deferred (ADR-0006). Until it ships, a toggle
-        // node renders the ADR-0002 unknown-type fallback.
         const node = loadFixture<OrielNode>("nodes/toggle.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        expect(wrapper.find('[data-oriel-unknown-type="toggle"]').exists()).toBe(true);
-        expect(spies.warn).toHaveBeenCalledOnce();
-        expect(spies.warn.mock.calls[0]?.[0]).toContain("toggle");
-        spies.warn.mockClear();
+        const toggle = wrapper.find('[data-slot="switch"]');
+        expect(toggle.exists()).toBe(true);
+        expect(toggle.attributes("aria-checked")).toBe("true");
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Enable notifications");
     },
 
     "pages/contact-form.json": () => {

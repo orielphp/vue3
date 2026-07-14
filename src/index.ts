@@ -13,6 +13,7 @@ export { default as OrielForm } from "./components/OrielForm.vue";
 export { default as OrielTextInput } from "./components/OrielTextInput.vue";
 export { default as OrielTextarea } from "./components/OrielTextarea.vue";
 export { default as OrielCheckbox } from "./components/OrielCheckbox.vue";
+export { default as OrielToggle } from "./components/OrielToggle.vue";
 export { default as OrielSelect } from "./components/OrielSelect.vue";
 export { default as OrielToaster } from "./components/OrielToaster.vue";
 export type { OrielFormContext } from "./composables/orielForm";
