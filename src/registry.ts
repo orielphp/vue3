@@ -1,9 +1,13 @@
 import type { Component, InjectionKey, Ref } from "vue";
 import OrielBadge from "./components/OrielBadge.vue";
 import OrielCard from "./components/OrielCard.vue";
+import OrielCheckbox from "./components/OrielCheckbox.vue";
+import OrielForm from "./components/OrielForm.vue";
 import OrielHeading from "./components/OrielHeading.vue";
 import OrielStack from "./components/OrielStack.vue";
 import OrielText from "./components/OrielText.vue";
+import OrielTextarea from "./components/OrielTextarea.vue";
+import OrielTextInput from "./components/OrielTextInput.vue";
 
 /**
  * Exact-match lookup on the full type string per ADR-0002: no fallback,
@@ -35,6 +39,10 @@ export function createDefaultRegistry(components: Record<string, Component> = {}
         heading: OrielHeading,
         text: OrielText,
         badge: OrielBadge,
+        "form": OrielForm,
+        "text-input": OrielTextInput,
+        "textarea": OrielTextarea,
+        "checkbox": OrielCheckbox,
         ...components,
     });
 }
