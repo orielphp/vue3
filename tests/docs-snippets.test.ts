@@ -5,7 +5,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { computed, defineComponent, h, inject, provide } from "vue";
 import type { OrielEnvelope, OrielFormContext, OrielNode } from "../src";
-import { createDefaultRegistry, OrielRenderer, orielFormKey } from "../src";
+import { createDefaultRegistry, OrielRenderer, orielFormKey, useOrielField } from "../src";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -26,8 +26,34 @@ const StatCard = defineComponent({
         ]),
 });
 
-// docs/09-extending.md — "Registering a custom field": binds one value through the
-// injected OrielFormContext, exactly as the page shows.
+// docs/09-extending.md — "Registering a custom field" (primary path): binds one
+// value through useOrielField, exactly as the page shows.
+const UseOrielFieldTextField = defineComponent({
+    props: {
+        name: { type: String, default: undefined },
+        label: { type: String, default: undefined },
+        default: { type: String, default: undefined },
+    },
+    setup(props) {
+        const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
+
+        return () =>
+            h("div", [
+                h("label", props.label),
+                h("input", {
+                    value: model.value,
+                    onInput: (event: Event) => {
+                        model.value = (event.target as HTMLInputElement).value;
+                    },
+                    onBlur: validate,
+                }),
+                error.value ? h("p", { class: "error" }, error.value) : null,
+            ]);
+    },
+});
+
+// docs/09-extending.md — "Reaching for the form context directly" (escape hatch):
+// injects OrielFormContext through orielFormKey, exactly as the page shows.
 const CustomTextField = defineComponent({
     props: {
         name: { type: String, default: undefined },
@@ -90,7 +116,60 @@ describe("docs/09-extending: custom display component", () => {
     });
 });
 
-describe("docs/09-extending: custom field via the form context", () => {
+describe("docs/09-extending: custom field via useOrielField", () => {
+    function harness(context: OrielFormContext, node: OrielNode) {
+        return defineComponent({
+            setup() {
+                provide(orielFormKey, context);
+                return () => h(UseOrielFieldTextField, node.props as Record<string, unknown>);
+            },
+        });
+    }
+
+    it("reads, writes, validates, and surfaces errors through the form", async () => {
+        const state: Record<string, unknown> = { nickname: "Ada" };
+        const validated: string[] = [];
+        const context: OrielFormContext = {
+            value: (name) => state[name],
+            setValue: (name, value) => {
+                state[name] = value;
+            },
+            errorFor: (name) => (name === "nickname" ? "Too short." : undefined),
+            validate: (name) => {
+                validated.push(name);
+            },
+        };
+
+        const wrapper = mount(
+            harness(context, { type: "acme:custom-input", props: { name: "nickname", label: "Nickname" } }),
+        );
+
+        const input = wrapper.find("input");
+        expect((input.element as HTMLInputElement).value).toBe("Ada"); // reads the bound value
+
+        await input.setValue("Grace");
+        expect(state.nickname).toBe("Grace"); // writes back through the form
+
+        await input.trigger("blur");
+        expect(validated).toEqual(["nickname"]); // triggers live validation
+
+        expect(wrapper.find(".error").text()).toBe("Too short."); // surfaces the error
+    });
+
+    it("falls back to the provided default when rendered outside a form", async () => {
+        const wrapper = mount(UseOrielFieldTextField, {
+            props: { name: "nickname", label: "Nickname", default: "Ada" },
+        });
+
+        const input = wrapper.find("input");
+        expect((input.element as HTMLInputElement).value).toBe("Ada"); // uses the fallback
+
+        await input.setValue("Grace");
+        expect((input.element as HTMLInputElement).value).toBe("Grace"); // holds local state standalone
+    });
+});
+
+describe("docs/09-extending: custom field via the form context (escape hatch)", () => {
     function harness(context: OrielFormContext, node: OrielNode) {
         return defineComponent({
             setup() {
