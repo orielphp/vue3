@@ -171,7 +171,7 @@ function onPerPage(value: unknown): void {
             <div class="flex items-center gap-2 text-sm text-muted-foreground">
                 <span>Rows per page</span>
                 <Select :model-value="String(pagination.perPage)" @update:model-value="onPerPage">
-                    <SelectTrigger class="w-20">
+                    <SelectTrigger class="w-20" aria-label="Rows per page">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
