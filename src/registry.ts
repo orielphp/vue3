@@ -7,35 +7,79 @@ import OrielForm from "./components/OrielForm.vue";
 import OrielHeading from "./components/OrielHeading.vue";
 import OrielSelect from "./components/OrielSelect.vue";
 import OrielStack from "./components/OrielStack.vue";
+import OrielTable from "./components/OrielTable.vue";
 import OrielText from "./components/OrielText.vue";
 import OrielTextarea from "./components/OrielTextarea.vue";
 import OrielTextInput from "./components/OrielTextInput.vue";
 import OrielToggle from "./components/OrielToggle.vue";
+import type { OrielNode } from "./protocol";
+
+/**
+ * Resolves a field type's initial value from its wire node. A field type may
+ * declare one so OrielForm seeds the value when it walks the form subtree
+ * (ADR-0011 D6); a host can register its own alongside a custom field.
+ */
+export type OrielFieldDefault = (node: OrielNode) => unknown;
+
+/** A component paired with its optional field default resolver. */
+export interface OrielRegistryEntry {
+    component: Component;
+    fieldDefault?: OrielFieldDefault;
+}
 
 /**
  * Exact-match lookup on the full type string per ADR-0002: no fallback,
  * no fuzzy resolution. Namespaced types (vendor:thing) are ordinary keys.
  */
 export interface OrielRegistry {
-    register(type: string, component: Component): void;
+    register(type: string, component: Component, fieldDefault?: OrielFieldDefault): void;
     resolve(type: string): Component | undefined;
+    fieldDefault(type: string): OrielFieldDefault | undefined;
 }
 
-export function createRegistry(components: Record<string, Component> = {}): OrielRegistry {
-    const entries = new Map(Object.entries(components));
+function isRegistryEntry(value: Component | OrielRegistryEntry): value is OrielRegistryEntry {
+    return typeof value === "object" && value !== null && "component" in value;
+}
 
-    return {
-        register(type, component) {
-            entries.set(type, component);
+export function createRegistry(components: Record<string, Component | OrielRegistryEntry> = {}): OrielRegistry {
+    const componentsByType = new Map<string, Component>();
+    const fieldDefaultsByType = new Map<string, OrielFieldDefault>();
+
+    const registry: OrielRegistry = {
+        register(type, component, fieldDefault) {
+            componentsByType.set(type, component);
+
+            if (fieldDefault) {
+                fieldDefaultsByType.set(type, fieldDefault);
+            } else {
+                fieldDefaultsByType.delete(type);
+            }
         },
         resolve(type) {
-            return entries.get(type);
+            return componentsByType.get(type);
+        },
+        fieldDefault(type) {
+            return fieldDefaultsByType.get(type);
         },
     };
+
+    for (const [type, entry] of Object.entries(components)) {
+        if (isRegistryEntry(entry)) {
+            registry.register(type, entry.component, entry.fieldDefault);
+        } else {
+            registry.register(type, entry);
+        }
+    }
+
+    return registry;
 }
 
-/** A registry pre-registered with the five core components; the argument registers or overrides on top. */
-export function createDefaultRegistry(components: Record<string, Component> = {}): OrielRegistry {
+/**
+ * A registry pre-registered with the core components; the argument registers or
+ * overrides on top. The field types carry their default-value resolvers, which
+ * OrielForm consults to seed initial state (ADR-0011 D6).
+ */
+export function createDefaultRegistry(components: Record<string, Component | OrielRegistryEntry> = {}): OrielRegistry {
     return createRegistry({
         stack: OrielStack,
         card: OrielCard,
@@ -43,11 +87,12 @@ export function createDefaultRegistry(components: Record<string, Component> = {}
         text: OrielText,
         badge: OrielBadge,
         "form": OrielForm,
-        "text-input": OrielTextInput,
-        "textarea": OrielTextarea,
-        "checkbox": OrielCheckbox,
-        "toggle": OrielToggle,
-        "select": OrielSelect,
+        "table": OrielTable,
+        "text-input": { component: OrielTextInput, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        "textarea": { component: OrielTextarea, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        "select": { component: OrielSelect, fieldDefault: (node) => (node.props?.default as string | number | undefined) ?? "" },
+        "checkbox": { component: OrielCheckbox, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
+        "toggle": { component: OrielToggle, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "action": OrielAction,
         ...components,
     });

@@ -1,6 +1,6 @@
 export type { OrielEnvelope, OrielNode } from "./protocol";
 export { SUPPORTED_PROTOCOL } from "./protocol";
-export type { OrielRegistry } from "./registry";
+export type { OrielFieldDefault, OrielRegistry, OrielRegistryEntry } from "./registry";
 export { createDefaultRegistry, createRegistry } from "./registry";
 export { default as OrielRenderer } from "./components/OrielRenderer";
 export { default as OrielNodeRenderer } from "./components/OrielNodeRenderer";
@@ -15,6 +15,7 @@ export { default as OrielTextarea } from "./components/OrielTextarea.vue";
 export { default as OrielCheckbox } from "./components/OrielCheckbox.vue";
 export { default as OrielToggle } from "./components/OrielToggle.vue";
 export { default as OrielSelect } from "./components/OrielSelect.vue";
+export { default as OrielTable } from "./components/OrielTable.vue";
 export { default as OrielAction } from "./components/OrielAction.vue";
 export { default as OrielToaster } from "./components/OrielToaster.vue";
 export type { OrielField, OrielFormContext } from "./composables/orielForm";

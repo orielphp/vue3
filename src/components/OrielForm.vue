@@ -11,11 +11,12 @@ export default {
 
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
-import { provide } from "vue";
+import { inject, provide } from "vue";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "../composables/orielForm";
 import { orielFormKey } from "../composables/orielForm";
 import type { OrielNode } from "../protocol";
+import { defaultRegistry, registryKey } from "../registry";
 
 const props = withDefaults(
     defineProps<{
@@ -29,25 +30,23 @@ const props = withDefaults(
     { submitLabel: "Submit", method: "post" },
 );
 
-// A text-like field defaults to "", a checkbox to false. The whole subtree
-// is walked because fields may sit inside layout containers (cards, stacks)
-// rather than being direct children of the form.
+// The whole subtree is walked because fields may sit inside layout containers
+// (cards, stacks) rather than being direct children of the form. Each field
+// type's initial value comes from the registry (ADR-0011 D6): the core field
+// types register a resolver ("" for text, false for a checkbox), and a
+// host-registered custom field with its own resolver seeds its value the same
+// way without a package change.
 type FieldValue = string | number | boolean;
 
-const FIELD_DEFAULTS: Record<string, (node: OrielNode) => FieldValue> = {
-    "text-input": (node) => (node.props?.default as string | undefined) ?? "",
-    "textarea": (node) => (node.props?.default as string | undefined) ?? "",
-    "select": (node) => (node.props?.default as string | number | undefined) ?? "",
-    "checkbox": (node) => (node.props?.default as boolean | undefined) ?? false,
-    "toggle": (node) => (node.props?.default as boolean | undefined) ?? false,
-};
+const injectedRegistry = inject(registryKey, undefined);
+const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
 
 function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): void {
-    const collect = FIELD_DEFAULTS[node.type];
+    const resolveDefault = activeRegistry.fieldDefault(node.type);
     const name = node.props?.name;
 
-    if (collect && typeof name === "string") {
-        into[name] = collect(node);
+    if (resolveDefault && typeof name === "string") {
+        into[name] = resolveDefault(node) as FieldValue;
     }
 
     for (const child of node.children ?? []) {

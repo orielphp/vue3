@@ -202,6 +202,40 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(labels.some((text) => text.includes("Reset demo data"))).toBe(true);
     },
 
+    "nodes/table.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+
+        const headers = wrapper.findAll('[data-slot="table-head"]');
+        expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role"]);
+
+        // sort is name ascending, so the Name header announces it and the rest are none
+        expect(headers[0].attributes("aria-sort")).toBe("ascending");
+        expect(headers[1].attributes("aria-sort")).toBe("none");
+
+        // a sortable column gets a header button, a plain one does not
+        expect(headers[0].find("button").exists()).toBe(true);
+        expect(headers[1].find("button").exists()).toBe(false);
+
+        const cells = wrapper.findAll('[data-slot="table-cell"]');
+        expect(cells).toHaveLength(9);
+        expect(wrapper.text()).toContain("Ada Lovelace");
+        expect(wrapper.text()).toContain("grace@example.com");
+        expect(wrapper.text()).toContain("Member");
+    },
+
+    "pages/table.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/table.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        expect(wrapper.find("h1").text()).toBe("Members");
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="table-head"]')).toHaveLength(3);
+        expect(wrapper.text()).toContain("Katherine Johnson");
+    },
+
     "pages/contact-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });

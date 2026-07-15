@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { defineComponent, h, nextTick } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
@@ -17,8 +17,8 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import type { OrielNode } from "../src";
-import { OrielNodeRenderer } from "../src";
+import type { OrielEnvelope, OrielNode } from "../src";
+import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer } from "../src";
 import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
 
@@ -59,6 +59,37 @@ describe("OrielForm", () => {
         expect(form.message).toBe("");
         expect(form.subscribe).toBe(true);
         expect(form.timeout).toBe(600);
+    });
+
+    it("seeds a host-registered custom field's default from the registry (ADR-0011 D6)", () => {
+        const RatingField = defineComponent({
+            props: { name: { type: String, default: undefined }, default: { type: Number, default: undefined } },
+            setup: () => () => h("div"),
+        });
+
+        const registry = createDefaultRegistry({
+            "acme:rating": { component: RatingField, fieldDefault: (node) => (node.props?.default as number | undefined) ?? 3 },
+        });
+
+        const envelope: OrielEnvelope = {
+            protocol: 1,
+            schema: {
+                type: "form",
+                props: { action: "/x" },
+                children: [
+                    { type: "acme:rating", props: { name: "rating", default: 5 } },
+                    { type: "acme:rating", props: { name: "priority" } },
+                ],
+            },
+        };
+
+        mount(OrielRenderer, { props: { envelope, registry } });
+        const form = currentForm();
+
+        // The form consulted the host resolver: the node default (5), and the
+        // resolver fallback (3) where the node carries none. No package change.
+        expect(form.rating).toBe(5);
+        expect(form.priority).toBe(3);
     });
 
     it("collects fields nested inside layout containers", () => {
