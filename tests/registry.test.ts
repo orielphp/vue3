@@ -85,4 +85,30 @@ describe("registry", () => {
 
         expect(wrapper.text()).toBe("hi");
     });
+
+    it("registers a field default with the bundled register signature (ADR-0011 D6)", () => {
+        const registry = createRegistry();
+        const resolver = (node: OrielNode) => (node.props?.default as number | undefined) ?? 0;
+        registry.register("acme:rating", LoudText, resolver);
+
+        expect(registry.resolve("acme:rating")).toBe(LoudText);
+        expect(registry.fieldDefault("acme:rating")).toBe(resolver);
+        expect(registry.fieldDefault("acme:unknown")).toBeUndefined();
+    });
+
+    it("accepts a bundled component-and-default entry in the constructor", () => {
+        const resolver = () => 7;
+        const registry = createDefaultRegistry({ "acme:rating": { component: LoudText, fieldDefault: resolver } });
+
+        expect(registry.resolve("acme:rating")).toBe(LoudText);
+        expect(registry.fieldDefault("acme:rating")).toBe(resolver);
+    });
+
+    it("carries default resolvers for the core field types and none for display types", () => {
+        const registry = createDefaultRegistry();
+
+        expect(registry.fieldDefault("text-input")?.({ type: "text-input", props: { name: "x", default: "seed" } })).toBe("seed");
+        expect(registry.fieldDefault("checkbox")?.({ type: "checkbox", props: { name: "x" } })).toBe(false);
+        expect(registry.fieldDefault("text")).toBeUndefined();
+    });
 });
