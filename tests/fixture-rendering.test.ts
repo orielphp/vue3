@@ -90,6 +90,16 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(vnodeKeys).toContain("renderer-version");
     },
 
+    "nodes/text-color.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-color.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const span = wrapper.find("span");
+        expect(span.exists()).toBe(true);
+        expect(span.text()).toBe("Last updated just now");
+        expect(span.classes()).toContain("text-muted-foreground");
+    },
+
     "nodes/text-input.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-input.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

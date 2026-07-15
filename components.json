@@ -5,7 +5,7 @@
     "typescript": true,
     "tailwind": {
         "config": "",
-        "css": "src/assets/tokens.css",
+        "css": "styles/tokens.css",
         "baseColor": "neutral",
         "cssVariables": true,
         "prefix": ""

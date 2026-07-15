@@ -1,36 +1,98 @@
 import { isDev } from "../protocol";
 
+type SurfaceVariant = "default" | "destructive" | "secondary";
+
 /**
- * The v1 supported subset of the shared Filament color vocabulary (ADR-0008),
- * mapped onto the vendored button and badge cva variants, which share the same
- * variant names.
+ * The ADR-0008 rendered subset of the shared Filament vocabulary, mapped onto
+ * the vendored button and badge cva variants, which share these variant names.
  */
-const COLOR_VARIANTS: Record<string, "default" | "destructive" | "secondary"> = {
+const SURFACE_VARIANT: Record<string, SurfaceVariant> = {
     primary: "default",
     danger: "destructive",
     gray: "secondary",
 };
 
 /**
- * Resolves a wire color name to a vendored variant. An unset color is the
- * `primary` default and renders the `default` variant. An unsupported value
- * (Filament's success, warning, info, or any unknown string) falls back to
- * `default` with a dev-mode warning, per the ADR-0002 tolerant runtime.
+ * The ADR-0010 extended surfaces. These are not cva variants, so they render
+ * as solid overrides applied through the vendored component's own `cn()` merge
+ * on top of the default variant, leaving the vendored cva untouched. The class
+ * literals are spelled out in full so the host's Tailwind scanner finds them in
+ * the built `dist` output (the packaged `@source` scan depends on it).
  */
-export function colorVariant(color: string | undefined, context: string): "default" | "destructive" | "secondary" {
+const SURFACE_CLASS: Record<string, string> = {
+    success: "bg-success text-success-foreground",
+    warning: "bg-warning text-warning-foreground",
+    info: "bg-info text-info-foreground",
+};
+
+/**
+ * The ADR-0010 text-context mapping: a color name to a foreground utility. An
+ * unset color and `primary` inherit (a badge label takes the badge variant's
+ * foreground with no plumbing); the rest map to a semantic text token.
+ */
+const TEXT_CLASS: Record<string, string> = {
+    gray: "text-muted-foreground",
+    danger: "text-destructive",
+    success: "text-success",
+    warning: "text-warning",
+    info: "text-info",
+};
+
+export interface SurfaceColor {
+    variant: SurfaceVariant;
+    class: string;
+}
+
+/**
+ * Resolves a wire color for a badge or an action surface. An unset color is the
+ * `primary` default and renders the default variant. A rendered subset name
+ * maps to its cva variant; an extended surface maps to a solid override class on
+ * the default variant. An unknown string falls back to the default variant with
+ * a dev-mode warning, per the ADR-0002 tolerant runtime.
+ */
+export function surfaceColor(color: string | undefined, context: string): SurfaceColor {
     if (color === undefined) {
-        return "default";
+        return { variant: "default", class: "" };
     }
 
-    const mapped = COLOR_VARIANTS[color];
+    const variant = SURFACE_VARIANT[color];
 
-    if (mapped !== undefined) {
-        return mapped;
+    if (variant !== undefined) {
+        return { variant, class: "" };
+    }
+
+    const surface = SURFACE_CLASS[color];
+
+    if (surface !== undefined) {
+        return { variant: "default", class: surface };
     }
 
     if (isDev()) {
         console.warn(`[oriel] Unsupported ${context} color "${color}"; using the default variant.`);
     }
 
-    return "default";
+    return { variant: "default", class: "" };
+}
+
+/**
+ * Resolves a wire color for text to a foreground utility. An unset color and
+ * `primary` inherit (return no class). An unknown string inherits with a
+ * dev-mode warning, per the ADR-0002 tolerant runtime.
+ */
+export function textColor(color: string | undefined, context: string): string {
+    if (color === undefined || color === "primary") {
+        return "";
+    }
+
+    const text = TEXT_CLASS[color];
+
+    if (text !== undefined) {
+        return text;
+    }
+
+    if (isDev()) {
+        console.warn(`[oriel] Unsupported ${context} color "${color}"; using the inherited color.`);
+    }
+
+    return "";
 }

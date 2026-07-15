@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "../src";
-import { OrielBadge, OrielCard, OrielNodeRenderer } from "../src";
+import { OrielBadge, OrielCard, OrielNodeRenderer, OrielText } from "../src";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
@@ -66,12 +66,51 @@ describe("OrielBadge adapter", () => {
         expect(gray.find('[data-slot="badge"]').attributes("class")).toContain("secondary");
     });
 
-    it("falls back to the default variant and warns on an unsupported color", () => {
+    it("maps an extended-palette color to a solid surface override", () => {
         const wrapper = mount(OrielBadge, { props: { color: "success" }, slots: { default: "Done" } });
+
+        const badge = wrapper.find('[data-slot="badge"]');
+        expect(badge.classes()).toContain("bg-success");
+        expect(badge.classes()).toContain("text-success-foreground");
+        expect(badge.classes()).not.toContain("bg-primary");
+    });
+
+    it("falls back to the default variant and warns on an unknown color", () => {
+        const wrapper = mount(OrielBadge, { props: { color: "chartreuse" }, slots: { default: "Done" } });
 
         expect(wrapper.find('[data-slot="badge"]').classes()).toContain("bg-primary");
         expect(spies.warn).toHaveBeenCalledOnce();
-        expect(spies.warn.mock.calls[0]?.[0]).toContain("success");
+        expect(spies.warn.mock.calls[0]?.[0]).toContain("chartreuse");
+        spies.warn.mockClear();
+    });
+});
+
+describe("OrielText adapter", () => {
+    it("inherits color by default so a badge label takes the variant foreground", () => {
+        const wrapper = mount(OrielText, { props: { content: "plain" } });
+
+        const span = wrapper.find("span");
+        expect(span.text()).toBe("plain");
+        expect(span.classes()).toEqual([]);
+    });
+
+    it("maps a wire color to a foreground utility", () => {
+        const gray = mount(OrielText, { props: { content: "muted", color: "gray" } });
+        expect(gray.find("span").classes()).toContain("text-muted-foreground");
+
+        const danger = mount(OrielText, { props: { content: "bad", color: "danger" } });
+        expect(danger.find("span").classes()).toContain("text-destructive");
+
+        const success = mount(OrielText, { props: { content: "ok", color: "success" } });
+        expect(success.find("span").classes()).toContain("text-success");
+    });
+
+    it("inherits and warns on an unknown color", () => {
+        const wrapper = mount(OrielText, { props: { content: "x", color: "chartreuse" } });
+
+        expect(wrapper.find("span").classes()).toEqual([]);
+        expect(spies.warn).toHaveBeenCalledOnce();
+        expect(spies.warn.mock.calls[0]?.[0]).toContain("chartreuse");
         spies.warn.mockClear();
     });
 });

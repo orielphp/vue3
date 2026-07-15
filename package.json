@@ -4,15 +4,20 @@
     "description": "Vue 3 renderer for the Oriel server driven UI framework",
     "type": "module",
     "license": "MIT",
-    "sideEffects": false,
+    "sideEffects": [
+        "**/*.css"
+    ],
     "files": [
-        "dist"
+        "dist",
+        "styles"
     ],
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
-        }
+        },
+        "./oriel.css": "./styles/oriel.css",
+        "./tokens.css": "./styles/tokens.css"
     },
     "scripts": {
         "dev": "vite build --watch",

@@ -14,7 +14,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { colorVariant } from "../lib/colorVariant";
+import { surfaceColor } from "../lib/colorVariant";
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -36,7 +36,7 @@ const props = defineProps<{
     confirm?: ActionConfirm;
 }>();
 
-const variant = computed(() => colorVariant(props.color, "action"));
+const surface = computed(() => surfaceColor(props.color, "action"));
 
 const processing = ref(false);
 
@@ -75,7 +75,7 @@ function fire(): void {
 <template>
     <AlertDialog v-if="confirm">
         <AlertDialogTrigger as-child>
-            <Button :variant="variant" :disabled="disabled || processing">
+            <Button :variant="surface.variant" :class="surface.class" :disabled="disabled || processing">
                 <LoaderCircle v-if="processing" class="size-4 animate-spin" />
                 {{ label }}
             </Button>
@@ -88,14 +88,14 @@ function fire(): void {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel>{{ confirm.cancelLabel ?? "Cancel" }}</AlertDialogCancel>
-                <AlertDialogAction :variant="variant" @click="fire">
+                <AlertDialogAction :variant="surface.variant" :class="surface.class" @click="fire">
                     {{ confirm.submitLabel ?? "Confirm" }}
                 </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
 
-    <Button v-else :variant="variant" :disabled="disabled || processing" @click="fire">
+    <Button v-else :variant="surface.variant" :class="surface.class" :disabled="disabled || processing" @click="fire">
         <LoaderCircle v-if="processing" class="size-4 animate-spin" />
         {{ label }}
     </Button>
