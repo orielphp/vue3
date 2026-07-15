@@ -1,0 +1,128 @@
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
+
+// OrielTable drives Inertia visits through router.get; spy on it so the URL
+// state changes can be asserted without an Inertia app.
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
+
+import type { OrielNode } from "../src";
+import { OrielNodeRenderer } from "../src";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+const SEARCHABLE_TABLE = {
+    id: "members",
+    columns: [
+        { key: "name", label: "Name", sortable: true, searchable: true },
+        { key: "email", label: "Email", searchable: true },
+    ],
+    rows: [{ _key: "1", name: "Ada Lovelace", email: "ada@example.com" }],
+    search: { enabled: true },
+    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
+};
+
+function renderTable(props: Record<string, unknown>) {
+    return mount(OrielNodeRenderer, { props: { node: { type: "table", props } as OrielNode } });
+}
+
+function firstVisitUrl(): string {
+    return hoisted.get.mock.calls[0][0] as string;
+}
+
+beforeEach(() => {
+    hoisted.get.mockReset();
+    window.history.replaceState({}, "", "/members");
+});
+
+describe("OrielTable search", () => {
+    it("renders a search input only when search is enabled", () => {
+        expect(renderTable(SEARCHABLE_TABLE).find('[data-slot="table-search"]').exists()).toBe(true);
+        expect(renderTable({ ...SEARCHABLE_TABLE, search: undefined }).find('[data-slot="table-search"]').exists()).toBe(false);
+    });
+
+    it("debounces typing into a single navigate carrying the term and a page reset", async () => {
+        vi.useFakeTimers();
+
+        try {
+            const wrapper = renderTable(SEARCHABLE_TABLE);
+            const input = wrapper.find('[data-slot="table-search"] input');
+
+            await input.setValue("ada");
+            await input.setValue("adal");
+
+            expect(hoisted.get).not.toHaveBeenCalled();
+
+            vi.advanceTimersByTime(400);
+
+            expect(hoisted.get).toHaveBeenCalledTimes(1);
+            expect(firstVisitUrl()).toContain("search=adal");
+            expect(firstVisitUrl()).toContain("page=1");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("clears the search param when the input is emptied", async () => {
+        vi.useFakeTimers();
+
+        try {
+            const wrapper = renderTable({ ...SEARCHABLE_TABLE, search: { enabled: true, value: "ada" } });
+            const input = wrapper.find('[data-slot="table-search"] input');
+
+            await input.setValue("");
+            vi.advanceTimersByTime(400);
+
+            expect(hoisted.get).toHaveBeenCalledTimes(1);
+            expect(firstVisitUrl()).not.toContain("search=");
+            expect(firstVisitUrl()).toContain("page=1");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("shows a distinct no-results state with a reset when a search matches nothing", () => {
+        const wrapper = renderTable({
+            ...SEARCHABLE_TABLE,
+            rows: undefined,
+            search: { enabled: true, value: "zzz" },
+            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10, 25, 50] },
+            emptyStateHeading: "No members yet",
+        });
+
+        expect(wrapper.text()).toContain("No records match");
+        expect(wrapper.text()).not.toContain("No members yet");
+        expect(wrapper.find('[data-slot="table-reset-filters"]').exists()).toBe(true);
+    });
+
+    it("keeps the true empty state when nothing is searched", () => {
+        const wrapper = renderTable({
+            ...SEARCHABLE_TABLE,
+            rows: undefined,
+            search: { enabled: true },
+            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10, 25, 50] },
+            emptyStateHeading: "No members yet",
+            emptyStateDescription: "Members you add will appear here.",
+        });
+
+        expect(wrapper.text()).toContain("No members yet");
+        expect(wrapper.find('[data-slot="table-reset-filters"]').exists()).toBe(false);
+    });
+
+    it("resets the search from the no-results state", async () => {
+        const wrapper = renderTable({
+            ...SEARCHABLE_TABLE,
+            rows: undefined,
+            search: { enabled: true, value: "zzz" },
+            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10, 25, 50] },
+        });
+
+        await wrapper.find('[data-slot="table-reset-filters"]').trigger("click");
+
+        expect(hoisted.get).toHaveBeenCalledTimes(1);
+        expect(firstVisitUrl()).not.toContain("search=");
+        expect(firstVisitUrl()).toContain("page=1");
+    });
+});

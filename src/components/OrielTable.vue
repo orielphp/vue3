@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { router } from "@inertiajs/vue3";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
     Pagination,
     PaginationContent,
@@ -15,16 +16,13 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { type TableSearchState, type TableSortState, useOrielTableState } from "../composables/orielTableState";
 
 interface TableColumn {
     key: string;
     label?: string;
     sortable?: boolean;
-}
-
-interface SortState {
-    column: string;
-    direction: "asc" | "desc";
+    searchable?: boolean;
 }
 
 interface TablePagination {
@@ -37,28 +35,45 @@ interface TablePagination {
 
 type TableRowData = Record<string, unknown> & { _key: string };
 
-// The wire props of the ADR-0011 table node. OrielNodeRenderer filters incoming
-// wire props to exactly these, so an unknown prop never reaches the adapter.
+// The wire props of the table node (ADR-0011 plus the ADR-0012 search prop).
+// OrielNodeRenderer filters incoming wire props to exactly these, so an unknown
+// prop never reaches the adapter.
 const props = defineProps<{
     id?: string;
     columns?: TableColumn[];
     rows?: TableRowData[];
-    sort?: SortState;
+    sort?: TableSortState;
+    search?: TableSearchState;
     pagination?: TablePagination;
     emptyStateHeading?: string;
     emptyStateDescription?: string;
 }>();
 
-// Loading is the in-flight moment of a URL-state reload; it drives the skeleton
-// rows and aria-busy (ADR-0011 D7).
-const loading = ref(false);
+// All URL query state (sort, page, per page, search) and the universal page
+// reset rule live in one composable (ADR-0012 D7).
+const { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, resetFilters } = useOrielTableState(props);
 
 const columns = computed<TableColumn[]>(() => props.columns ?? []);
 const displayRows = computed<TableRowData[]>(() => props.rows ?? []);
 const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5, 5));
 
-function isSorted(key: string): boolean {
-    return props.sort?.column === key;
+// A no-results state is distinct from the true empty state (ADR-0012 D6): it
+// appears when a search is active but matched nothing, and it offers a reset.
+const isFiltered = computed(() => (props.search?.value ?? "") !== "");
+
+// The search box is seeded from the server-rendered value and resynced when the
+// server returns a new one; user input navigates through the debounced setter.
+const searchTerm = ref(props.search?.value ?? "");
+watch(
+    () => props.search?.value,
+    (value) => {
+        searchTerm.value = value ?? "";
+    },
+);
+
+function onSearchInput(value: string | number): void {
+    searchTerm.value = String(value);
+    setSearch(String(value));
 }
 
 function ariaSort(key: string): "ascending" | "descending" | "none" {
@@ -76,52 +91,21 @@ function cell(row: TableRowData, key: string): string {
 
     return value === null || value === undefined ? "" : String(value);
 }
-
-// State changes are Inertia-native and live in the URL query string as
-// spatie/laravel-query-builder compatible parameters (ADR-0011 D1). The reload
-// preserves component state and scroll, and toggles the loading flag.
-function navigate(params: Record<string, string | null>): void {
-    const url = new URL(window.location.href);
-
-    for (const [key, value] of Object.entries(params)) {
-        if (value === null) {
-            url.searchParams.delete(key);
-        } else {
-            url.searchParams.set(key, value);
-        }
-    }
-
-    router.get(url.pathname + url.search, {}, {
-        preserveState: true,
-        preserveScroll: true,
-        onStart: () => {
-            loading.value = true;
-        },
-        onFinish: () => {
-            loading.value = false;
-        },
-    });
-}
-
-// A sortable header cycles the sort between ascending and descending, starting
-// at ascending on a new column, and resets to the first page.
-function toggleSort(key: string): void {
-    const nextDirection = isSorted(key) && props.sort?.direction === "asc" ? "desc" : "asc";
-
-    navigate({ sort: nextDirection === "desc" ? `-${key}` : key, page: "1" });
-}
-
-function onPage(page: number): void {
-    navigate({ page: String(page) });
-}
-
-function onPerPage(value: unknown): void {
-    navigate({ per_page: String(value), page: "1" });
-}
 </script>
 
 <template>
     <div :aria-busy="loading || undefined">
+        <div v-if="search?.enabled" data-slot="table-search" class="pb-4">
+            <Input
+                :model-value="searchTerm"
+                type="search"
+                placeholder="Search"
+                aria-label="Search"
+                class="max-w-xs"
+                @update:model-value="onSearchInput"
+            />
+        </div>
+
         <Table>
             <TableHeader>
                 <TableRow>
@@ -150,7 +134,16 @@ function onPerPage(value: unknown): void {
                     </TableRow>
                 </template>
                 <TableEmpty v-else-if="displayRows.length === 0" :colspan="columns.length">
-                    <div class="flex flex-col items-center gap-1 text-center">
+                    <div v-if="isFiltered" class="flex flex-col items-center gap-2 text-center">
+                        <p class="font-medium">No records match</p>
+                        <p class="text-sm text-muted-foreground">
+                            No records match your search. Try clearing it to see every record.
+                        </p>
+                        <Button data-slot="table-reset-filters" variant="outline" size="sm" @click="resetFilters">
+                            Reset
+                        </Button>
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-1 text-center">
                         <p class="font-medium">{{ emptyStateHeading ?? "No records" }}</p>
                         <p v-if="emptyStateDescription" class="text-sm text-muted-foreground">
                             {{ emptyStateDescription }}

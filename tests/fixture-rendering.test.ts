@@ -236,6 +236,29 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.text()).toContain("Katherine Johnson");
     },
 
+    "nodes/table-interactive.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-interactive.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+
+        // search is enabled on the node, so the toolbar search input renders
+        expect(wrapper.find('[data-slot="table-search"] input').exists()).toBe(true);
+
+        const headers = wrapper.findAll('[data-slot="table-head"]');
+        expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role"]);
+        expect(wrapper.text()).toContain("Ada Lovelace");
+    },
+
+    "pages/table-interactive.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/table-interactive.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        expect(wrapper.find("h1").text()).toBe("Members");
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-search"] input').exists()).toBe(true);
+    },
+
     "pages/contact-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
