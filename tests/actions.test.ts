@@ -87,12 +87,21 @@ describe("OrielAction adapter", () => {
         expect(gray.get("button").attributes("class")).toContain("secondary");
     });
 
-    it("falls back to the default variant and warns on an unsupported color", () => {
+    it("maps an extended-palette color to a solid surface override", () => {
         const wrapper = mount(OrielAction, { props: { label: "x", action: "/x", color: "success" } });
+
+        const button = wrapper.get("button");
+        expect(button.classes()).toContain("bg-success");
+        expect(button.classes()).toContain("text-success-foreground");
+        expect(button.classes()).not.toContain("bg-primary");
+    });
+
+    it("falls back to the default variant and warns on an unknown color", () => {
+        const wrapper = mount(OrielAction, { props: { label: "x", action: "/x", color: "chartreuse" } });
 
         expect(wrapper.get("button").classes()).toContain("bg-primary");
         expect(spies.warn).toHaveBeenCalledOnce();
-        expect(spies.warn.mock.calls[0]?.[0]).toContain("success");
+        expect(spies.warn.mock.calls[0]?.[0]).toContain("chartreuse");
         spies.warn.mockClear();
     });
 });

@@ -13,7 +13,12 @@ Reference Vue 3 renderer for the Oriel wire protocol. Two layers: CLI-vendored s
 ## Green bar (all pass before any report)
 - `npm test` (Vitest, happy-dom), `npm run typecheck` (vue-tsc), `npm run build`.
 - Tailwind does not run at build time. Class literals must survive verbatim into `dist/index.js`. After a build, grep new class strings in `dist` and confirm runtime deps stay externalised (`rg -c 'reka-ui' dist/index.js` returns 1).
-- Any renderer change that affects rendered output requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. See `../oriel/docs/adr/0009-testing-strategy.md`.
+- Any renderer change that affects rendered output requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. That suite now gates accessibility at the serious level (axe) on every page in both modes, per the ADR-0009 amendment, so a contrast regression on a rendered surface fails the suite. See `../oriel/docs/adr/0009-testing-strategy.md` and `../oriel/docs/adr/0010-theming.md`.
+
+## Theming (ADR-0010)
+- The vendored shadcn-vue style is pinned to `reka-nova` in `components.json` (`"style": "reka-nova"`). The playground host is deliberately `new-york-v4`, a mixed-style fixture; do not "align" them.
+- Two raw CSS entries ship from `styles/` (added to `files`, exported as `@oriel/vue3/oriel.css` and `@oriel/vue3/tokens.css`). They are authored, never built: their `@source` / `@custom-variant` / `@theme` directives are resolved by the consumer's Tailwind pipeline, so never route them through `vite build`. `oriel.css`'s `@source "../dist"` depends on `styles/` and `dist/` shipping as siblings; verify with `npm pack` after any layout change.
+- The extended palette (`success` / `warning` / `info`) renders as solid class overrides through the vendored `cn()` merge; the vendored `cva` stays untouched. Those class literals (`bg-success`, ...) must survive into `dist/index.js` or the host `@source` scan will not generate them.
 
 ## Notes
 - Runtime deps (`reka-ui`, `@vueuse/core`, `clsx`, `tailwind-merge`, `class-variance-authority`) are externalised in the library build via the `vite.config.ts` rollup `external` array. New reka-ui primitives are already covered by the bare `"reka-ui"` entry; a genuinely new package must be added there by hand.

@@ -1,9 +1,9 @@
-
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap');
-
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn-vue/tailwind.css";
+
+/* Scan the built renderer for class literals, relative to this file (see oriel.css). */
+@source "../dist";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -27,6 +27,12 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -114,6 +120,31 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+ * Oriel-added surfaces (ADR-0010), layered so a host that redefines them the
+ * ordinary way wins. All pairs clear WCAG AA (4.5:1) for normal text in both
+ * modes.
+ */
+@layer oriel-tokens {
+    :root {
+        --success: oklch(0.52 0.14 150);
+        --success-foreground: oklch(0.985 0 0);
+        --warning: oklch(0.8 0.15 80);
+        --warning-foreground: oklch(0.27 0.06 60);
+        --info: oklch(0.54 0.17 250);
+        --info-foreground: oklch(0.985 0 0);
+    }
+
+    .dark {
+        --success: oklch(0.72 0.15 152);
+        --success-foreground: oklch(0.25 0.06 150);
+        --warning: oklch(0.8 0.15 80);
+        --warning-foreground: oklch(0.27 0.06 60);
+        --info: oklch(0.72 0.13 250);
+        --info-foreground: oklch(0.22 0.06 255);
+    }
 }
 
 @layer base {

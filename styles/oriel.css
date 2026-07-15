@@ -1,0 +1,143 @@
+/*
+ * @oriel/vue3 — single-import theming entry for a shadcn-vue (Tailwind v4) host.
+ *
+ * A host consumes the whole package's theming contract with one line:
+ *
+ *     @import "@oriel/vue3/oriel.css";
+ *
+ * This file is raw authored CSS, resolved by the host's Tailwind pipeline; it
+ * never passes through the library build (its directives are meant for the
+ * consumer's compilation, not to be pre-compiled here). It assumes the host
+ * already defines the shadcn base tokens (--primary, --destructive, ...) and
+ * its own `dark` variant; it adds only what is Oriel's to add. A host with no
+ * shadcn base of its own imports "@oriel/vue3/tokens.css" instead. See
+ * ../oriel/docs/adr/0010-theming.md (ADR-0010).
+ */
+
+/*
+ * vue-sonner's structural stylesheet, folded in (ADR-0010 D6) so the single
+ * import also carries the toaster's CSS and a host needs no separate JS import
+ * of it. This bare package specifier resolves through the host's Tailwind/Vite
+ * build the same way `@import "tailwindcss"` does.
+ */
+@import "vue-sonner/style.css";
+
+/*
+ * Scan the built renderer for class literals. Tailwind ignores node_modules by
+ * default; @source is the sanctioned override, resolved relative to this file,
+ * so this points at the shipped dist alongside it. This replaces a host having
+ * to add the content-scan path by hand.
+ */
+@source "../dist";
+
+/*
+ * reka-nova state variants. The vendored shadcn-vue components are sourced in
+ * the reka-nova style, whose class names use the data-checked / data-open
+ * shorthand variants (a switch track is transparent until data-checked:bg-primary
+ * applies). Per ADR-0003 the package ships class names only and the host provides
+ * the definitions those names depend on; shipping them here means a host no
+ * longer hand-copies this block. Sourced verbatim from shadcn-vue's reka-nova
+ * tailwind.css.
+ */
+@custom-variant data-open {
+    &:where([data-state="open"]),
+    &:where([data-open]:not([data-open="false"])) {
+        @slot;
+    }
+}
+
+@custom-variant data-closed {
+    &:where([data-state="closed"]),
+    &:where([data-closed]:not([data-closed="false"])) {
+        @slot;
+    }
+}
+
+@custom-variant data-checked {
+    &:where([data-state="checked"]),
+    &:where([data-checked]:not([data-checked="false"])) {
+        @slot;
+    }
+}
+
+@custom-variant data-unchecked {
+    &:where([data-state="unchecked"]),
+    &:where([data-unchecked]:not([data-unchecked="false"])) {
+        @slot;
+    }
+}
+
+@custom-variant data-selected {
+    &:where([data-selected="true"]) {
+        @slot;
+    }
+}
+
+@custom-variant data-disabled {
+    &:where([data-disabled="true"]),
+    &:where([data-disabled]:not([data-disabled="false"])) {
+        @slot;
+    }
+}
+
+@custom-variant data-active {
+    &:where([data-state="active"]),
+    &:where([data-active]:not([data-active="false"])) {
+        @slot;
+    }
+}
+
+@custom-variant data-horizontal {
+    &:where([data-orientation="horizontal"]) {
+        @slot;
+    }
+}
+
+@custom-variant data-vertical {
+    &:where([data-orientation="vertical"]) {
+        @slot;
+    }
+}
+
+/*
+ * Register the Oriel-added surfaces as Tailwind utilities (bg-success,
+ * text-success-foreground, text-success, ...). `@theme inline` is required
+ * rather than plain `@theme`: the tokens hold a var() reference, so inline bakes
+ * `var(--success)` into the utility and it re-resolves at the element, picking
+ * up the .dark redefinition below; plain @theme would freeze it at :root.
+ */
+@theme inline {
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+}
+
+/*
+ * Fallback values for the added surfaces, in a named cascade layer so any host
+ * that defines these tokens the ordinary (unlayered) way wins regardless of
+ * import order, per the CSS unlayered-beats-layered rule. No !important, so an
+ * ordinary host override — and even a host !important — beats these cleanly.
+ * All pairs clear WCAG AA (4.5:1) for normal text in both modes (ADR-0010 D3).
+ */
+@layer oriel-tokens {
+    :root {
+        --success: oklch(0.52 0.14 150);
+        --success-foreground: oklch(0.985 0 0);
+        --warning: oklch(0.8 0.15 80);
+        --warning-foreground: oklch(0.27 0.06 60);
+        --info: oklch(0.54 0.17 250);
+        --info-foreground: oklch(0.985 0 0);
+    }
+
+    .dark {
+        --success: oklch(0.72 0.15 152);
+        --success-foreground: oklch(0.25 0.06 150);
+        --warning: oklch(0.8 0.15 80);
+        --warning-foreground: oklch(0.27 0.06 60);
+        --info: oklch(0.72 0.13 250);
+        --info-foreground: oklch(0.22 0.06 255);
+    }
+}
