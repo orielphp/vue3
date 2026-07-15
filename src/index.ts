@@ -17,5 +17,5 @@ export { default as OrielToggle } from "./components/OrielToggle.vue";
 export { default as OrielSelect } from "./components/OrielSelect.vue";
 export { default as OrielAction } from "./components/OrielAction.vue";
 export { default as OrielToaster } from "./components/OrielToaster.vue";
-export type { OrielFormContext } from "./composables/orielForm";
-export { orielFormKey } from "./composables/orielForm";
+export type { OrielField, OrielFormContext } from "./composables/orielForm";
+export { orielFormKey, useOrielField } from "./composables/orielForm";
