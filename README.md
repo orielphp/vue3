@@ -2,6 +2,10 @@
 
 The Vue 3 renderer for Oriel, a server driven UI framework for Laravel. It renders the JSON component tree that the oriel PHP package serializes over Inertia.
 
+## Documentation
+
+The canonical guide for using Oriel lives in the core repository, under [`../oriel/docs`](../oriel/docs/README.md). It covers rendering schemas, the components and form fields, actions, notifications, theming, and extending the renderer. This README covers only installing and locally developing the renderer package itself.
+
 ## Installation
 
 The renderer is not yet published to npm; the steps below are the consumer contract it ships. A host application on Tailwind CSS v4 with the shadcn-vue token convention needs three things.
