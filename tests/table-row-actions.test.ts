@@ -55,8 +55,8 @@ describe("substituteRowActionKey", () => {
 
         const result = substituteRowActionKey(group, "a/b");
 
-        expect(result.children![0].props.action).toBe("/members/a%2Fb/remind");
-        expect(result.children![1].children![0].props.action).toBe("/members/a%2Fb/off");
+        expect(result.children![0]!.props.action).toBe("/members/a%2Fb/remind");
+        expect(result.children![1]!.children![0]!.props.action).toBe("/members/a%2Fb/off");
     });
 });
 
@@ -93,10 +93,10 @@ describe("OrielTable record actions", () => {
         const wrapper = renderTable(ACTIONS_TABLE);
         const cells = wrapper.findAll('[data-slot="table-row-actions"]');
 
-        await cells[0].get("button").trigger("click");
+        await cells[0]!.get("button").trigger("click");
         expect(hoisted.visit).toHaveBeenLastCalledWith("/members/7");
 
-        await cells[1].get("button").trigger("click");
+        await cells[1]!.get("button").trigger("click");
         expect(hoisted.visit).toHaveBeenLastCalledWith("/members/9");
     });
 

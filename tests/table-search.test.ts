@@ -29,7 +29,7 @@ function renderTable(props: Record<string, unknown>) {
 }
 
 function firstVisitUrl(): string {
-    return hoisted.get.mock.calls[0][0] as string;
+    return hoisted.get.mock.calls[0]![0] as string;
 }
 
 beforeEach(() => {

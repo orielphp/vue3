@@ -33,7 +33,7 @@ function renderTable(props: Record<string, unknown> = TABLE_PROPS) {
 }
 
 function firstVisitUrl(): string {
-    return hoisted.get.mock.calls[0][0] as string;
+    return hoisted.get.mock.calls[0]![0] as string;
 }
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ beforeEach(() => {
 describe("OrielTable", () => {
     it("navigates to an ascending sort on a previously unsorted column and resets the page", async () => {
         const wrapper = renderTable();
-        const emailHeader = wrapper.findAll('[data-slot="table-head"]')[1];
+        const emailHeader = wrapper.findAll('[data-slot="table-head"]')[1]!;
 
         await emailHeader.get("button").trigger("click");
 
@@ -60,7 +60,7 @@ describe("OrielTable", () => {
 
     it("toggles the active ascending column to descending using the minus prefix", async () => {
         const wrapper = renderTable();
-        const nameHeader = wrapper.findAll('[data-slot="table-head"]')[0];
+        const nameHeader = wrapper.findAll('[data-slot="table-head"]')[0]!;
 
         await nameHeader.get("button").trigger("click");
 
@@ -71,8 +71,8 @@ describe("OrielTable", () => {
         const wrapper = renderTable();
         const headers = wrapper.findAll('[data-slot="table-head"]');
 
-        expect(headers[0].attributes("aria-sort")).toBe("ascending");
-        expect(headers[1].attributes("aria-sort")).toBe("none");
+        expect(headers[0]!.attributes("aria-sort")).toBe("ascending");
+        expect(headers[1]!.attributes("aria-sort")).toBe("none");
     });
 
     it("navigates to the next page from the pagination control", async () => {
@@ -90,7 +90,7 @@ describe("OrielTable", () => {
         });
         const wrapper = renderTable();
 
-        await wrapper.findAll('[data-slot="table-head"]')[1].get("button").trigger("click");
+        await wrapper.findAll('[data-slot="table-head"]')[1]!.get("button").trigger("click");
         await nextTick();
 
         expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(true);
@@ -109,8 +109,8 @@ describe("OrielTable", () => {
 
         const cells = wrapper.findAll('[data-slot="table-cell"]');
         expect(cells).toHaveLength(2);
-        expect(cells[0].text()).toBe("Ada Lovelace");
-        expect(cells[1].text()).toBe("");
+        expect(cells[0]!.text()).toBe("Ada Lovelace");
+        expect(cells[1]!.text()).toBe("");
     });
 
     it("renders the empty state when there are no rows", () => {

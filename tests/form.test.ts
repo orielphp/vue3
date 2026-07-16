@@ -135,7 +135,7 @@ describe("OrielForm", () => {
 
         const shown = wrapper.findAll('[data-slot="field-error"]');
         expect(shown).toHaveLength(1);
-        expect(shown[0].text()).toBe("The email is invalid.");
+        expect(shown[0]!.text()).toBe("The email is invalid.");
     });
 
     it("submits through the Inertia form", async () => {
@@ -151,10 +151,10 @@ describe("OrielForm", () => {
         const inputs = wrapper.findAll('[data-slot="input"]');
 
         // inputs[0] = name (not live), inputs[1] = email (live)
-        await inputs[1].trigger("blur");
+        await inputs[1]!.trigger("blur");
         expect(currentForm().validated).toEqual(["email"]);
 
-        await inputs[0].trigger("blur");
+        await inputs[0]!.trigger("blur");
         expect(currentForm().validated).toEqual(["email"]);
     });
 

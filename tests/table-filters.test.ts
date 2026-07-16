@@ -39,7 +39,7 @@ function renderTable(props: Record<string, unknown>) {
 function lastVisitUrl(): string {
     const calls = hoisted.get.mock.calls;
 
-    return decodeURIComponent(calls[calls.length - 1][0] as string);
+    return decodeURIComponent(calls[calls.length - 1]![0] as string);
 }
 
 beforeEach(() => {

@@ -40,7 +40,7 @@ function renderTable(props: Record<string, unknown>) {
 function lastVisitUrl(): string {
     const calls = hoisted.get.mock.calls;
 
-    return decodeURIComponent(calls[calls.length - 1][0] as string);
+    return decodeURIComponent(calls[calls.length - 1]![0] as string);
 }
 
 beforeEach(() => {
@@ -54,7 +54,7 @@ describe("OrielTable active-filter chips", () => {
         const chips = wrapper.findAll('[data-slot="table-filter-chip"]');
 
         expect(chips).toHaveLength(1);
-        expect(chips[0].text()).toContain("Role: Admin");
+        expect(chips[0]!.text()).toContain("Role: Admin");
     });
 
     it("hides the chip row when no filter is active", () => {
@@ -113,7 +113,7 @@ describe("OrielTable active-filter chips", () => {
 
         expect(removes).toHaveLength(2);
 
-        await removes[0].trigger("click"); // remove the role chip only
+        await removes[0]!.trigger("click"); // remove the role chip only
 
         expect(lastVisitUrl()).not.toContain("filter[role]=");
         expect(lastVisitUrl()).toContain("filter[status]=active");
