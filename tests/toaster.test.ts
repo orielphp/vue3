@@ -51,7 +51,7 @@ describe("OrielToaster (real rendering)", () => {
 
         const toasts = renderedToasts();
         expect(toasts, "a toast element should render on a fresh mount").toHaveLength(1);
-        expect(toasts[0].getAttribute("data-type")).toBe("success");
+        expect(toasts[0]!.getAttribute("data-type")).toBe("success");
         expect(document.body.textContent).toContain("Message sent");
         expect(document.body.textContent).toContain("Thanks");
 

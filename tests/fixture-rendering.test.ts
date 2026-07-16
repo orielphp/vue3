@@ -17,7 +17,7 @@ import { OrielNodeRenderer, OrielRenderer } from "../src";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 
-const spies = installConsoleGuard();
+installConsoleGuard();
 
 /**
  * One rendering assertion per fixture, keyed by path relative to the
@@ -226,12 +226,12 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role"]);
 
         // sort is name ascending, so the Name header announces it and the rest are none
-        expect(headers[0].attributes("aria-sort")).toBe("ascending");
-        expect(headers[1].attributes("aria-sort")).toBe("none");
+        expect(headers[0]!.attributes("aria-sort")).toBe("ascending");
+        expect(headers[1]!.attributes("aria-sort")).toBe("none");
 
         // a sortable column gets a header button, a plain one does not
-        expect(headers[0].find("button").exists()).toBe(true);
-        expect(headers[1].find("button").exists()).toBe(false);
+        expect(headers[0]!.find("button").exists()).toBe(true);
+        expect(headers[1]!.find("button").exists()).toBe(false);
 
         const cells = wrapper.findAll('[data-slot="table-cell"]');
         expect(cells).toHaveLength(9);

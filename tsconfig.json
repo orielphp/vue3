@@ -9,6 +9,11 @@
             "@/*": ["./src/*"]
         },
         "strict": true,
+        "noImplicitReturns": true,
+        "noFallthroughCasesInSwitch": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noUncheckedIndexedAccess": true,
         "noEmit": true,
         "isolatedModules": true,
         "verbatimModuleSyntax": true,
