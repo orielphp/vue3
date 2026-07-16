@@ -14,16 +14,7 @@ export default {
 import type { HTMLAttributes } from "vue";
 import { computed, onMounted, ref } from "vue";
 import { EllipsisVertical, LoaderCircle } from "@lucide/vue";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -38,6 +29,7 @@ import { fireOrielAction, type OrielActionConfirm, type OrielActionProps } from 
 import type { OrielNode } from "../protocol";
 import { isDev } from "../protocol";
 import { surfaceColor } from "../lib/colorVariant";
+import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` is an optional override on the trigger button, so a table can make the
 // row-action trigger compact through the existing cn() merge (ADR-0012 D4). It
@@ -120,16 +112,9 @@ function confirmActive(): void {
     }
 }
 
-const activeConfirmText = computed(() => {
-    const confirm = (activeConfirm.value?.props?.confirm ?? {}) as OrielActionConfirm;
-
-    return {
-        heading: confirm.heading ?? "Are you sure?",
-        description: confirm.description,
-        submitLabel: confirm.submitLabel ?? "Confirm",
-        cancelLabel: confirm.cancelLabel ?? "Cancel",
-    };
-});
+// The active action's confirm chrome, passed raw to OrielConfirmDialog, which
+// owns the English default strings.
+const activeConfirmText = computed(() => (activeConfirm.value?.props?.confirm ?? {}) as OrielActionConfirm);
 
 const activeConfirmSurface = computed(() =>
     surfaceColor(activeConfirm.value ? actionProps(activeConfirm.value).color : undefined, "action"),
@@ -210,24 +195,13 @@ onMounted(() => {
     </DropdownMenu>
 
     <AlertDialog v-model:open="dialogOpen">
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{{ activeConfirmText.heading }}</AlertDialogTitle>
-                <AlertDialogDescription v-if="activeConfirmText.description">
-                    {{ activeConfirmText.description }}
-                </AlertDialogDescription>
-                <AlertDialogDescription v-else class="sr-only">Please confirm this action.</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{{ activeConfirmText.cancelLabel }}</AlertDialogCancel>
-                <AlertDialogAction
-                    :variant="activeConfirmSurface.variant"
-                    :class="activeConfirmSurface.class"
-                    @click="confirmActive"
-                >
-                    {{ activeConfirmText.submitLabel }}
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
+        <OrielConfirmDialog
+            :heading="activeConfirmText.heading"
+            :description="activeConfirmText.description"
+            :submit-label="activeConfirmText.submitLabel"
+            :cancel-label="activeConfirmText.cancelLabel"
+            :surface="activeConfirmSurface"
+            @confirm="confirmActive"
+        />
     </AlertDialog>
 </template>
