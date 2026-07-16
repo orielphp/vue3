@@ -293,6 +293,25 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(triggers.some((button) => button.attributes("aria-haspopup") === "menu")).toBe(true);
     },
 
+    "nodes/table-record-url.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-record-url.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const rows = wrapper.findAll('[data-slot="table-row"]');
+        // rows[0] is the header row; the two data rows follow.
+        const firstDataRow = rows[1]!;
+
+        const link = firstDataRow.get("a");
+        expect(link.attributes("href")).toBe("/members/1");
+        expect(link.attributes("target")).toBe("_blank");
+        expect(link.attributes("rel")).toBe("noopener noreferrer");
+        expect(link.text()).toBe("Ada Lovelace");
+
+        // formatStateUsing uppercased the role at serialization (ADR-0017 D4).
+        expect(wrapper.text()).toContain("OWNER");
+        expect(wrapper.text()).toContain("ADMIN");
+    },
+
     "pages/contact-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });

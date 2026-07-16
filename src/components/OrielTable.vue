@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "@lucide/vue";
 import { computed } from "vue";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import {
     useOrielTableState,
 } from "../composables/orielTableState";
 import type { RowActionNode } from "../lib/rowActions";
+import { isInteractiveDescendant } from "../lib/rowNavigation";
 import type { TableTranslations } from "../lib/tableTranslations";
 import OrielTableFilterChips from "./table/OrielTableFilterChips.vue";
 import OrielTablePagination from "./table/OrielTablePagination.vue";
@@ -32,7 +34,9 @@ interface TablePagination {
     perPageOptions: number[];
 }
 
-type TableRowData = Record<string, unknown> & { _key: string };
+// _url is the reserved ADR-0017 D5 sibling of _key: present only when the
+// table's recordUrl() resolved a url for this row.
+type TableRowData = Record<string, unknown> & { _key: string; _url?: string };
 
 // The wire props of the table node (ADR-0011, the ADR-0012 search prop, and the
 // ADR-0014 translations bag). OrielNodeRenderer filters incoming wire props to
@@ -49,6 +53,7 @@ const props = defineProps<{
     emptyStateHeading?: string;
     emptyStateDescription?: string;
     translations?: TableTranslations;
+    recordUrlOpensInNewTab?: boolean;
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -95,6 +100,46 @@ function cell(row: TableRowData, key: string): string {
     const value = row[key];
 
     return value === null || value === undefined ? "" : String(value);
+}
+
+// Whole-row navigation (ADR-0017 D5): opening in a new tab reuses the exact
+// call fireOrielAction makes for a url-type action's own new-tab path, so the
+// two navigation surfaces behave identically.
+function navigateToRecord(url: string): void {
+    if (props.recordUrlOpensInNewTab) {
+        window.open(url, "_blank", "noopener");
+
+        return;
+    }
+
+    router.visit(url);
+}
+
+// The first cell's anchor click always goes through navigateToRecord() in
+// same-tab mode (intercepting the default full-page anchor navigation for an
+// Inertia visit instead); in new-tab mode the anchor's own href and target
+// already do the right, most robust thing (respecting modifier and middle
+// clicks natively), so the click is left alone entirely.
+function onRecordLinkClick(event: MouseEvent, url: string): void {
+    if (props.recordUrlOpensInNewTab) {
+        return;
+    }
+
+    event.preventDefault();
+    navigateToRecord(url);
+}
+
+// A click anywhere in a navigable row's cells, other than an interactive
+// descendant (the first-cell anchor, a row action button, the kebab trigger,
+// or a menu item), navigates via the same navigateToRecord() path. The
+// dropdown menu's own content is portalled outside the row entirely, so only
+// its trigger button ever reaches this guard in practice.
+function onRowClick(event: MouseEvent, row: TableRowData): void {
+    if (row._url === undefined || isInteractiveDescendant(event.target)) {
+        return;
+    }
+
+    navigateToRecord(row._url);
 }
 </script>
 
@@ -169,9 +214,21 @@ function cell(row: TableRowData, key: string): string {
                     </div>
                 </TableEmpty>
                 <template v-else>
-                    <TableRow v-for="row in displayRows" :key="row._key">
-                        <TableCell v-for="column in columns" :key="column.key">
-                            {{ cell(row, column.key) }}
+                    <TableRow
+                        v-for="row in displayRows"
+                        :key="row._key"
+                        :class="row._url !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined"
+                        @click="onRowClick($event, row)"
+                    >
+                        <TableCell v-for="(column, index) in columns" :key="column.key">
+                            <a
+                                v-if="index === 0 && row._url !== undefined"
+                                :href="row._url"
+                                :target="recordUrlOpensInNewTab ? '_blank' : undefined"
+                                :rel="recordUrlOpensInNewTab ? 'noopener noreferrer' : undefined"
+                                @click="onRecordLinkClick($event, row._url)"
+                            >{{ cell(row, column.key) }}</a>
+                            <template v-else>{{ cell(row, column.key) }}</template>
                         </TableCell>
                         <OrielTableRowActionsCell
                             v-if="hasRecordActions"
