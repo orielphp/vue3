@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronsUpDown, ChevronUp } from "@lucide/vue";
+import { ChevronDown, ChevronsUpDown, ChevronUp, ListFilter } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,10 +13,21 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from "@/components/ui/pagination";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { type TableSearchState, type TableSortState, useOrielTableState } from "../composables/orielTableState";
+import {
+    type TableFilterState,
+    type TableSearchState,
+    type TableSortState,
+    useOrielTableState,
+} from "../composables/orielTableState";
+
+// The sentinel value for a filter's "Any" option: the vendored select forbids
+// an empty item value, so this stands in for "no selection" and maps back to
+// clearing the filter.
+const ANY_VALUE = "__any";
 
 interface TableColumn {
     key: string;
@@ -44,22 +55,34 @@ const props = defineProps<{
     rows?: TableRowData[];
     sort?: TableSortState;
     search?: TableSearchState;
+    filters?: TableFilterState[];
     pagination?: TablePagination;
     emptyStateHeading?: string;
     emptyStateDescription?: string;
 }>();
 
-// All URL query state (sort, page, per page, search) and the universal page
-// reset rule live in one composable (ADR-0012 D7).
-const { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, resetFilters } = useOrielTableState(props);
+// All URL query state (sort, page, per page, search, filters) and the universal
+// page reset rule live in one composable (ADR-0012 D7).
+const { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, resetFilters } =
+    useOrielTableState(props);
 
 const columns = computed<TableColumn[]>(() => props.columns ?? []);
 const displayRows = computed<TableRowData[]>(() => props.rows ?? []);
 const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5, 5));
 
+const filters = computed<TableFilterState[]>(() => props.filters ?? []);
+const activeFilterCount = computed(() => filters.value.filter((filter) => (filter.value ?? "") !== "").length);
+
 // A no-results state is distinct from the true empty state (ADR-0012 D6): it
-// appears when a search is active but matched nothing, and it offers a reset.
-const isFiltered = computed(() => (props.search?.value ?? "") !== "");
+// appears when a search or a filter is active but matched nothing, and it offers
+// a reset.
+const isFiltered = computed(() => (props.search?.value ?? "") !== "" || activeFilterCount.value > 0);
+
+function onFilter(name: string, value: unknown): void {
+    const selected = String(value);
+
+    setFilter(name, selected === ANY_VALUE ? null : selected);
+}
 
 // The search box is seeded from the server-rendered value and resynced when the
 // server returns a new one; user input navigates through the debounced setter.
@@ -95,15 +118,70 @@ function cell(row: TableRowData, key: string): string {
 
 <template>
     <div :aria-busy="loading || undefined">
-        <div v-if="search?.enabled" data-slot="table-search" class="pb-4">
-            <Input
-                :model-value="searchTerm"
-                type="search"
-                placeholder="Search"
-                aria-label="Search"
-                class="max-w-xs"
-                @update:model-value="onSearchInput"
-            />
+        <div
+            v-if="search?.enabled || filters.length > 0"
+            class="flex flex-wrap items-center gap-2 pb-4"
+        >
+            <div v-if="search?.enabled" data-slot="table-search" class="max-w-xs flex-1">
+                <Input
+                    :model-value="searchTerm"
+                    type="search"
+                    placeholder="Search"
+                    aria-label="Search"
+                    class="w-full"
+                    @update:model-value="onSearchInput"
+                />
+            </div>
+
+            <Popover v-if="filters.length > 0">
+                <PopoverTrigger as-child>
+                    <Button variant="outline" size="sm" data-slot="table-filters-trigger">
+                        <ListFilter class="size-4" />
+                        Filters
+                        <span
+                            v-if="activeFilterCount > 0"
+                            data-slot="table-filters-count"
+                            class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs text-primary-foreground"
+                        >
+                            {{ activeFilterCount }}
+                        </span>
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent class="w-72" data-slot="table-filters">
+                    <div class="flex flex-col gap-3">
+                        <div v-for="filter in filters" :key="filter.name" class="flex flex-col gap-1.5">
+                            <label class="text-sm font-medium">{{ filter.label }}</label>
+                            <Select
+                                :model-value="filter.value ?? ANY_VALUE"
+                                @update:model-value="(value) => onFilter(filter.name, value)"
+                            >
+                                <SelectTrigger class="w-full" :aria-label="filter.label">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem :value="ANY_VALUE">Any</SelectItem>
+                                    <SelectItem
+                                        v-for="option in filter.options"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button
+                            v-if="activeFilterCount > 0"
+                            variant="ghost"
+                            size="sm"
+                            data-slot="table-filters-reset"
+                            @click="resetFilters"
+                        >
+                            Reset filters
+                        </Button>
+                    </div>
+                </PopoverContent>
+            </Popover>
         </div>
 
         <Table>
@@ -137,7 +215,7 @@ function cell(row: TableRowData, key: string): string {
                     <div v-if="isFiltered" class="flex flex-col items-center gap-2 text-center">
                         <p class="font-medium">No records match</p>
                         <p class="text-sm text-muted-foreground">
-                            No records match your search. Try clearing it to see every record.
+                            No records match your search or filters. Reset them to see every record.
                         </p>
                         <Button data-slot="table-reset-filters" variant="outline" size="sm" @click="resetFilters">
                             Reset

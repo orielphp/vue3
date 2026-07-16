@@ -12,12 +12,25 @@ export interface TableSearchState {
     value?: string;
 }
 
+export interface TableFilterOption {
+    value: string;
+    label: string;
+}
+
+export interface TableFilterState {
+    name: string;
+    label: string;
+    options: TableFilterOption[];
+    value?: string;
+}
+
 // The reactive table props the state machine reads. It is deliberately narrow:
-// the composable owns URL query state (sort, page, per page, search) and nothing
-// about presentation.
+// the composable owns URL query state (sort, page, per page, search, filters)
+// and nothing about presentation.
 interface TableStateProps {
     sort?: TableSortState;
     search?: TableSearchState;
+    filters?: TableFilterState[];
 }
 
 // Typing debounce before the search navigates, so a keystroke does not fire a
@@ -81,11 +94,23 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ search: term === "" ? null : term, page: "1" });
     }, SEARCH_DEBOUNCE_MS);
 
-    // Clears the search (and, once they land, the filters), returning to page 1.
-    // Backs the no-results reset affordance (ADR-0012 D6).
-    function resetFilters(): void {
-        navigate({ search: null, page: "1" });
+    // A filter travels as the spatie bracket parameter filter[name]=value; an
+    // empty selection removes it.
+    function setFilter(name: string, value: string | null): void {
+        navigate({ [`filter[${name}]`]: value === null || value === "" ? null : value, page: "1" });
     }
 
-    return { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, resetFilters };
+    // Clears the search and every filter, returning to page 1. Backs the
+    // no-results reset affordance (ADR-0012 D6).
+    function resetFilters(): void {
+        const params: Record<string, string | null> = { search: null, page: "1" };
+
+        for (const filter of props.filters ?? []) {
+            params[`filter[${filter.name}]`] = null;
+        }
+
+        navigate(params);
+    }
+
+    return { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, resetFilters };
 }
