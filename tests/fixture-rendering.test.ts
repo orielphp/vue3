@@ -242,8 +242,9 @@ const fixtureAssertions: Record<string, () => void> = {
 
         expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
 
-        // search is enabled on the node, so the toolbar search input renders
+        // search is enabled and a filter is declared, so the toolbar renders both
         expect(wrapper.find('[data-slot="table-search"] input').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
 
         const headers = wrapper.findAll('[data-slot="table-head"]');
         expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role"]);
