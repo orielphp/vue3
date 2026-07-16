@@ -1,0 +1,128 @@
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
+
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
+
+import type { OrielNode } from "../src";
+import { OrielNodeRenderer } from "../src";
+import { useOrielTableState } from "../src/composables/orielTableState";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+const ROLE_FILTER = {
+    name: "role",
+    label: "Role",
+    options: [
+        { value: "admin", label: "Admin" },
+        { value: "member", label: "Member" },
+    ],
+};
+
+const ACTIVE_TABLE = {
+    id: "members",
+    columns: [
+        { key: "name", label: "Name" },
+        { key: "role", label: "Role" },
+    ],
+    rows: [{ _key: "1", name: "Ada", role: "admin" }],
+    search: { enabled: true },
+    filters: [{ ...ROLE_FILTER, value: "admin" }],
+    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
+};
+
+function renderTable(props: Record<string, unknown>) {
+    return mount(OrielNodeRenderer, { props: { node: { type: "table", props } as OrielNode } });
+}
+
+function lastVisitUrl(): string {
+    const calls = hoisted.get.mock.calls;
+
+    return decodeURIComponent(calls[calls.length - 1][0] as string);
+}
+
+beforeEach(() => {
+    hoisted.get.mockReset();
+    window.history.replaceState({}, "", "/members");
+});
+
+describe("OrielTable active-filter chips", () => {
+    it("renders one chip per active filter with the filter and option labels", () => {
+        const wrapper = renderTable(ACTIVE_TABLE);
+        const chips = wrapper.findAll('[data-slot="table-filter-chip"]');
+
+        expect(chips).toHaveLength(1);
+        expect(chips[0].text()).toContain("Role: Admin");
+    });
+
+    it("hides the chip row when no filter is active", () => {
+        const wrapper = renderTable({ ...ACTIVE_TABLE, filters: [ROLE_FILTER] });
+
+        expect(wrapper.find('[data-slot="table-active-filters"]').exists()).toBe(false);
+    });
+
+    it("does not render the search term as a chip", () => {
+        const wrapper = renderTable({ ...ACTIVE_TABLE, search: { enabled: true, value: "ada" } });
+        const chips = wrapper.findAll('[data-slot="table-filter-chip"]');
+
+        expect(chips).toHaveLength(1);
+        expect(wrapper.find('[data-slot="table-active-filters"]').text()).not.toContain("ada");
+    });
+
+    it("removes only that filter when a chip's remove control is clicked, resetting the page", async () => {
+        window.history.replaceState({}, "", "/members?search=ada&filter%5Brole%5D=admin&page=3");
+        const wrapper = renderTable(ACTIVE_TABLE);
+
+        await wrapper.find('[data-slot="table-filter-chip-remove"]').trigger("click");
+
+        expect(lastVisitUrl()).not.toContain("filter[role]=");
+        expect(lastVisitUrl()).toContain("search=ada");
+        expect(lastVisitUrl()).toContain("page=1");
+    });
+
+    it("clears every filter but keeps the search term when clear-all is clicked", async () => {
+        window.history.replaceState({}, "", "/members?search=ada&filter%5Brole%5D=admin&page=2");
+        const wrapper = renderTable(ACTIVE_TABLE);
+
+        await wrapper.find('[data-slot="table-clear-filters"]').trigger("click");
+
+        expect(lastVisitUrl()).not.toContain("filter[role]=");
+        expect(lastVisitUrl()).toContain("search=ada");
+        expect(lastVisitUrl()).toContain("page=1");
+    });
+
+    it("gives each chip remove control an accessible label", () => {
+        const wrapper = renderTable(ACTIVE_TABLE);
+        const remove = wrapper.find('[data-slot="table-filter-chip-remove"]');
+
+        expect(remove.attributes("aria-label")).toBe("Remove Role: Admin filter");
+    });
+});
+
+describe("useOrielTableState clearFilters", () => {
+    it("clears every filter and the page but leaves the search term", () => {
+        window.history.replaceState({}, "", "/members?search=ada&filter%5Brole%5D=admin&page=4");
+        const state = useOrielTableState({ search: { enabled: true, value: "ada" }, filters: [ROLE_FILTER] });
+
+        state.clearFilters();
+
+        expect(lastVisitUrl()).not.toContain("filter[role]=");
+        expect(lastVisitUrl()).toContain("search=ada");
+        expect(lastVisitUrl()).toContain("page=1");
+    });
+});
+
+describe("OrielTable toolbar layout", () => {
+    it("places the search on the left and the filters trigger in a right-aligned group", () => {
+        const wrapper = renderTable(ACTIVE_TABLE);
+
+        expect(wrapper.find('[data-slot="table-search"]').exists()).toBe(true);
+
+        const actions = wrapper.find('[data-slot="table-toolbar-actions"]');
+        expect(actions.exists()).toBe(true);
+        expect(actions.classes()).toContain("ml-auto");
+        expect(actions.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
+    });
+});

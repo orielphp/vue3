@@ -85,4 +85,27 @@ describe("OrielTable record actions", () => {
 
         expect(button.classes()).toContain("h-7");
     });
+
+    it("defaults an uncolored row action to a ghost surface", () => {
+        const button = renderTable(ACTIONS_TABLE).find('[data-slot="table-row-actions"] button');
+
+        // The ghost utilities override the vendored default variant's solid fill.
+        expect(button.classes()).toContain("bg-transparent");
+        expect(button.classes()).not.toContain("bg-primary");
+    });
+
+    it("keeps an explicit color's surface instead of the ghost default", () => {
+        const wrapper = renderTable({
+            ...ACTIONS_TABLE,
+            recordActions: [
+                { type: "action", props: { label: "Deactivate", action: "/members/{key}/off", color: "danger" } },
+            ],
+        });
+        const button = wrapper.find('[data-slot="table-row-actions"] button');
+
+        // Danger keeps the vendored destructive variant, already a soft
+        // destructive, rather than the ghost default.
+        expect(button.classes()).toContain("text-destructive");
+        expect(button.classes()).not.toContain("bg-transparent");
+    });
 });

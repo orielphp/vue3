@@ -112,5 +112,19 @@ export function useOrielTableState(props: TableStateProps) {
         navigate(params);
     }
 
-    return { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, resetFilters };
+    // Clears every filter but leaves the search term in place, returning to
+    // page 1. Backs the active-filter chip row's clear-all, which is scoped to
+    // filters alone because the search term keeps its own input (ADR-0012
+    // amendment A2).
+    function clearFilters(): void {
+        const params: Record<string, string | null> = { page: "1" };
+
+        for (const filter of props.filters ?? []) {
+            params[`filter[${filter.name}]`] = null;
+        }
+
+        navigate(params);
+    }
+
+    return { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, resetFilters, clearFilters };
 }
