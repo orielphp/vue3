@@ -99,6 +99,26 @@ describe("OrielTable active-filter chips", () => {
 
         expect(remove.attributes("aria-label")).toBe("Remove Role: Admin filter");
     });
+
+    it("removes only the clicked filter and leaves the other active", async () => {
+        window.history.replaceState({}, "", "/members?filter%5Brole%5D=admin&filter%5Bstatus%5D=active");
+        const wrapper = renderTable({
+            ...ACTIVE_TABLE,
+            filters: [
+                { name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: "admin" },
+                { name: "status", label: "Status", options: [{ value: "active", label: "Active" }], value: "active" },
+            ],
+        });
+        const removes = wrapper.findAll('[data-slot="table-filter-chip-remove"]');
+
+        expect(removes).toHaveLength(2);
+
+        await removes[0].trigger("click"); // remove the role chip only
+
+        expect(lastVisitUrl()).not.toContain("filter[role]=");
+        expect(lastVisitUrl()).toContain("filter[status]=active");
+        expect(lastVisitUrl()).toContain("page=1");
+    });
 });
 
 describe("useOrielTableState clearFilters", () => {
