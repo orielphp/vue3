@@ -1,0 +1,88 @@
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
+
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit } }));
+
+import type { OrielNode } from "../src";
+import { OrielNodeRenderer } from "../src";
+import { substituteRowActionKey } from "../src/lib/rowActions";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+describe("substituteRowActionKey", () => {
+    it("substitutes the key placeholder in a url", () => {
+        expect(substituteRowActionKey({ type: "action", props: { url: "/users/{key}" } }, "42").props.url).toBe("/users/42");
+    });
+
+    it("substitutes the key placeholder in an action", () => {
+        expect(substituteRowActionKey({ type: "action", props: { action: "/users/{key}/off" } }, "42").props.action).toBe(
+            "/users/42/off",
+        );
+    });
+
+    it("url-encodes a key with reserved characters", () => {
+        expect(substituteRowActionKey({ type: "action", props: { url: "/users/{key}" } }, "a/b c").props.url).toBe(
+            "/users/a%2Fb%20c",
+        );
+    });
+
+    it("leaves a url without a placeholder unchanged", () => {
+        expect(substituteRowActionKey({ type: "action", props: { url: "/docs" } }, "42").props.url).toBe("/docs");
+    });
+
+    it("does not mutate the original action", () => {
+        const action = { type: "action" as const, props: { url: "/users/{key}" } };
+        substituteRowActionKey(action, "42");
+        expect(action.props.url).toBe("/users/{key}");
+    });
+});
+
+const ACTIONS_TABLE = {
+    id: "members",
+    columns: [{ key: "name", label: "Name" }],
+    rows: [
+        { _key: "7", name: "Ada" },
+        { _key: "9", name: "Bob" },
+    ],
+    recordActions: [{ type: "action", props: { label: "View", url: "/members/{key}" } }],
+    pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, perPageOptions: [10, 25, 50] },
+};
+
+function renderTable(props: Record<string, unknown>) {
+    return mount(OrielNodeRenderer, { props: { node: { type: "table", props } as OrielNode } });
+}
+
+beforeEach(() => {
+    hoisted.get.mockReset();
+    hoisted.visit.mockReset();
+    window.history.replaceState({}, "", "/members");
+});
+
+describe("OrielTable record actions", () => {
+    it("renders a row-actions cell per row only when record actions are present", () => {
+        expect(renderTable(ACTIONS_TABLE).findAll('[data-slot="table-row-actions"]')).toHaveLength(2);
+        expect(
+            renderTable({ ...ACTIONS_TABLE, recordActions: undefined }).findAll('[data-slot="table-row-actions"]'),
+        ).toHaveLength(0);
+    });
+
+    it("substitutes each row's key into the action fired from that row", async () => {
+        const wrapper = renderTable(ACTIONS_TABLE);
+        const cells = wrapper.findAll('[data-slot="table-row-actions"]');
+
+        await cells[0].get("button").trigger("click");
+        expect(hoisted.visit).toHaveBeenLastCalledWith("/members/7");
+
+        await cells[1].get("button").trigger("click");
+        expect(hoisted.visit).toHaveBeenLastCalledWith("/members/9");
+    });
+
+    it("renders a compact action button", () => {
+        const button = renderTable(ACTIONS_TABLE).find('[data-slot="table-row-actions"] button');
+
+        expect(button.classes()).toContain("h-7");
+    });
+});
