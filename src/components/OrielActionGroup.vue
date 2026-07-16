@@ -151,7 +151,11 @@ onMounted(() => {
 </script>
 
 <template>
-    <DropdownMenu>
+    <!-- Non-modal so the menu does not aria-hidden the focusable page behind
+    it (reka's modal path calls useHideOthers, which fails axe's
+    aria-hidden-focus). DismissableLayer still handles Escape and outside click,
+    so dismissal is unchanged. -->
+    <DropdownMenu :modal="false">
         <DropdownMenuTrigger as-child>
             <Button
                 v-if="label"
