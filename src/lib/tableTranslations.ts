@@ -1,0 +1,22 @@
+// The node owned chrome strings, resolved on the server and carried on the wire
+// (ADR-0014). Each is optional so the renderer can fall back to an English
+// literal when a prop is absent, which is the tolerance the protocol grants a
+// missing prop rather than a normal path.
+export interface TableTranslations {
+    perPage?: string;
+    search?: string;
+    filters?: string;
+    filterAny?: string;
+    filtersReset?: string;
+    clearFilters?: string;
+    removeFilter?: string;
+    actions?: string;
+    filteredEmptyHeading?: string;
+    filteredEmptyDescription?: string;
+    filteredEmptyReset?: string;
+}
+
+// Resolves a node owned string to its wire value or the English tolerance
+// fallback (ADR-0014). The table owns the single implementation and threads it
+// into its child regions so every chrome string resolves through one place.
+export type TableTr = (key: keyof TableTranslations, fallback: string) => string;

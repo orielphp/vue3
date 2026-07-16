@@ -3,20 +3,11 @@ import type { HTMLAttributes } from "vue";
 import { computed } from "vue";
 import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { type OrielActionConfirm, type OrielActionMethod, useOrielAction } from "../composables/orielAction";
 import { surfaceColor } from "../lib/colorVariant";
+import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` is an optional override on the trigger button so a host context can
 // make the action compact (row actions) through the existing cn() merge,
@@ -50,19 +41,14 @@ const { processing, fire } = useOrielAction(props);
                 {{ label }}
             </Button>
         </AlertDialogTrigger>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{{ confirm.heading ?? "Are you sure?" }}</AlertDialogTitle>
-                <AlertDialogDescription v-if="confirm.description">{{ confirm.description }}</AlertDialogDescription>
-                <AlertDialogDescription v-else class="sr-only">Please confirm this action.</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{{ confirm.cancelLabel ?? "Cancel" }}</AlertDialogCancel>
-                <AlertDialogAction :variant="surface.variant" :class="surface.class" @click="fire">
-                    {{ confirm.submitLabel ?? "Confirm" }}
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
+        <OrielConfirmDialog
+            :heading="confirm.heading"
+            :description="confirm.description"
+            :submit-label="confirm.submitLabel"
+            :cancel-label="confirm.cancelLabel"
+            :surface="surface"
+            @confirm="fire"
+        />
     </AlertDialog>
 
     <Button v-else :variant="surface.variant" :class="cn(surface.class, props.class)" :disabled="disabled || processing" @click="fire">
