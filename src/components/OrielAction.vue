@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
-import { computed, ref } from "vue";
-import { router } from "@inertiajs/vue3";
+import { computed } from "vue";
 import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,16 +15,8 @@ import {
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { type OrielActionConfirm, type OrielActionMethod, useOrielAction } from "../composables/orielAction";
 import { surfaceColor } from "../lib/colorVariant";
-
-type Method = "get" | "post" | "put" | "patch" | "delete";
-
-interface ActionConfirm {
-    heading?: string;
-    description?: string;
-    submitLabel?: string;
-    cancelLabel?: string;
-}
 
 // `class` is an optional override on the trigger button so a host context can
 // make the action compact (row actions) through the existing cn() merge,
@@ -33,49 +24,22 @@ interface ActionConfirm {
 const props = defineProps<{
     label?: string;
     action?: string;
-    method?: Method;
+    method?: OrielActionMethod;
     url?: string;
     urlInNewTab?: boolean;
     color?: string;
     disabled?: boolean;
-    confirm?: ActionConfirm;
+    confirm?: OrielActionConfirm;
     class?: HTMLAttributes["class"];
 }>();
 
 const surface = computed(() => surfaceColor(props.color, "action"));
 
-const processing = ref(false);
-
-// ADR-0008: exactly one of action or url carries the behaviour; if both are
-// set, action wins and url is ignored.
-function fire(): void {
-    if (props.action !== undefined) {
-        router.visit(props.action, {
-            method: props.method ?? "post",
-            preserveScroll: true,
-            onStart: () => {
-                processing.value = true;
-            },
-            onFinish: () => {
-                processing.value = false;
-            },
-        });
-
-        return;
-    }
-
-    if (props.url === undefined) {
-        return;
-    }
-
-    if (props.urlInNewTab) {
-        window.open(props.url, "_blank", "noopener");
-
-        return;
-    }
-
-    router.visit(props.url);
-}
+// The fire/confirm-gate/pending behaviour is owned by the shared composable
+// (ADR-0015 D4); this component is the button presentation over it, and a
+// dropdown menu item is the second presentation. Extracting it must not change
+// this component's observable behaviour, which its test suite pins.
+const { processing, fire } = useOrielAction(props);
 </script>
 
 <template>

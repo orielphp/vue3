@@ -26,6 +26,7 @@ import {
 } from "../composables/orielTableState";
 import { type RowActionNode, substituteRowActionKey } from "../lib/rowActions";
 import OrielAction from "./OrielAction.vue";
+import OrielActionGroup from "./OrielActionGroup.vue";
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids
 // an empty item value, so this stands in for "no selection" and maps back to
@@ -149,7 +150,7 @@ function onFilter(name: string, value: unknown): void {
 
 // An uncolored row action reads as a ghost; an explicit color keeps its surface.
 function rowActionClass(action: RowActionNode): string {
-    return action.props.color === undefined ? `${ROW_ACTION_BASE} ${ROW_ACTION_GHOST}` : ROW_ACTION_BASE;
+    return action.props?.color === undefined ? `${ROW_ACTION_BASE} ${ROW_ACTION_GHOST}` : ROW_ACTION_BASE;
 }
 
 // The search box is seeded from the server-rendered value and resynced when the
@@ -344,12 +345,18 @@ function cell(row: TableRowData, key: string): string {
                         </TableCell>
                         <TableCell v-if="hasRecordActions" data-slot="table-row-actions" class="text-right">
                             <div class="flex justify-end gap-2">
-                                <OrielAction
-                                    v-for="(action, index) in recordActions"
-                                    :key="index"
-                                    v-bind="substituteRowActionKey(action, row._key).props"
-                                    :class="rowActionClass(action)"
-                                />
+                                <template v-for="(action, index) in recordActions" :key="index">
+                                    <OrielActionGroup
+                                        v-if="action.type === 'action-group'"
+                                        :node="substituteRowActionKey(action, row._key)"
+                                        :class="`${ROW_ACTION_BASE} ${ROW_ACTION_GHOST} size-7 px-0`"
+                                    />
+                                    <OrielAction
+                                        v-else
+                                        v-bind="substituteRowActionKey(action, row._key).props"
+                                        :class="rowActionClass(action)"
+                                    />
+                                </template>
                             </div>
                         </TableCell>
                     </TableRow>
