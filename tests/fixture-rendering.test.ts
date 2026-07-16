@@ -191,6 +191,20 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(button.attributes("aria-haspopup")).toBeUndefined();
     },
 
+    "nodes/action-group.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-group.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A labelless top-level group renders the ghost ellipsis trigger, whose
+        // accessible name is the localized openMenu string. The menu content is
+        // portalled and only mounts once opened, so the closed trigger is what a
+        // shallow render asserts; the open menu is covered by the interaction and
+        // browser suites.
+        const trigger = wrapper.get("button");
+        expect(trigger.attributes("aria-haspopup")).toBe("menu");
+        expect(trigger.attributes("aria-label")).toBe("Open menu");
+    },
+
     "pages/actions.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/actions.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
@@ -261,6 +275,22 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find("h1").text()).toBe("Members");
         expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="table-search"] input').exists()).toBe(true);
+    },
+
+    "nodes/table-grouped-actions.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-grouped-actions.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="table-row-actions"]')).toHaveLength(3);
+
+        // Each row keeps the inline View action beside the kebab group trigger.
+        const cell = wrapper.get('[data-slot="table-row-actions"]');
+        expect(cell.text()).toContain("View");
+
+        const triggers = cell.findAll("button");
+        expect(triggers).toHaveLength(2);
+        expect(triggers.some((button) => button.attributes("aria-haspopup") === "menu")).toBe(true);
     },
 
     "pages/contact-form.json": () => {

@@ -1,0 +1,81 @@
+import type { Ref } from "vue";
+import { ref } from "vue";
+import { router } from "@inertiajs/vue3";
+
+export type OrielActionMethod = "get" | "post" | "put" | "patch" | "delete";
+
+export interface OrielActionConfirm {
+    heading?: string;
+    description?: string;
+    submitLabel?: string;
+    cancelLabel?: string;
+}
+
+/**
+ * The wire-facing props an action node carries (ADR-0008), shared by the
+ * standalone button and a dropdown menu item so both fire the same way.
+ */
+export interface OrielActionProps {
+    label?: string;
+    action?: string;
+    method?: OrielActionMethod;
+    url?: string;
+    urlInNewTab?: boolean;
+    color?: string;
+    disabled?: boolean;
+    confirm?: OrielActionConfirm;
+}
+
+/**
+ * Fires an action through the Inertia router (ADR-0008): exactly one of action
+ * or url carries the behaviour, and if both are set action wins and url is
+ * ignored. An action() posts and tracks the pending flag through the router
+ * callbacks; a url() navigates, or opens a new tab when requested. Pending is
+ * client state and never reaches the wire. This is the shared primitive so the
+ * standalone action and a group's menu items run one path, and so a group can
+ * fire a confirmed item against its own pending flag after the menu has closed.
+ */
+export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>): void {
+    if (props.action !== undefined) {
+        router.visit(props.action, {
+            method: props.method ?? "post",
+            preserveScroll: true,
+            onStart: () => {
+                processing.value = true;
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
+        });
+
+        return;
+    }
+
+    if (props.url === undefined) {
+        return;
+    }
+
+    if (props.urlInNewTab) {
+        window.open(props.url, "_blank", "noopener");
+
+        return;
+    }
+
+    router.visit(props.url);
+}
+
+/**
+ * Owns a single action's fire and pending state (ADR-0015 D4). The standalone
+ * OrielAction is a button presentation over this; a dropdown menu item is a
+ * second presentation. Both call fire() to run the same behaviour and disable
+ * their trigger while processing is true.
+ */
+export function useOrielAction(props: OrielActionProps): { processing: Ref<boolean>; fire: () => void } {
+    const processing = ref(false);
+
+    function fire(): void {
+        fireOrielAction(props, processing);
+    }
+
+    return { processing, fire };
+}

@@ -38,6 +38,26 @@ describe("substituteRowActionKey", () => {
         substituteRowActionKey(action, "42");
         expect(action.props.url).toBe("/users/{key}");
     });
+
+    it("substitutes the key placeholder through a group's children and sections, url-encoded", () => {
+        const group = {
+            type: "action-group",
+            props: { translations: { openMenu: "Open menu" } },
+            children: [
+                { type: "action", props: { label: "Remind", action: "/members/{key}/remind" } },
+                {
+                    type: "action-group",
+                    props: { label: "Danger zone" },
+                    children: [{ type: "action", props: { label: "Off", action: "/members/{key}/off" } }],
+                },
+            ],
+        };
+
+        const result = substituteRowActionKey(group, "a/b");
+
+        expect(result.children![0].props.action).toBe("/members/a%2Fb/remind");
+        expect(result.children![1].children![0].props.action).toBe("/members/a%2Fb/off");
+    });
 });
 
 const ACTIONS_TABLE = {

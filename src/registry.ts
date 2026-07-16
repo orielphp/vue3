@@ -1,5 +1,6 @@
 import type { Component, InjectionKey, Ref } from "vue";
 import OrielAction from "./components/OrielAction.vue";
+import OrielActionGroup from "./components/OrielActionGroup.vue";
 import OrielBadge from "./components/OrielBadge.vue";
 import OrielCard from "./components/OrielCard.vue";
 import OrielCheckbox from "./components/OrielCheckbox.vue";
@@ -94,6 +95,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "checkbox": { component: OrielCheckbox, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "toggle": { component: OrielToggle, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "action": OrielAction,
+        "action-group": OrielActionGroup,
         ...components,
     });
 }
