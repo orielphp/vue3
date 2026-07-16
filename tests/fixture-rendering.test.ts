@@ -242,12 +242,15 @@ const fixtureAssertions: Record<string, () => void> = {
 
         expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
 
-        // search is enabled and a filter is declared, so the toolbar renders both
+        // search is enabled, a filter is declared, and record actions are set,
+        // so the toolbar and a per-row actions cell all render
         expect(wrapper.find('[data-slot="table-search"] input').exists()).toBe(true);
         expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="table-row-actions"]')).toHaveLength(3);
+        expect(wrapper.find('[data-slot="table-row-actions"]').text()).toContain("View");
 
         const headers = wrapper.findAll('[data-slot="table-head"]');
-        expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role"]);
+        expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role", "Actions"]);
         expect(wrapper.text()).toContain("Ada Lovelace");
     },
 

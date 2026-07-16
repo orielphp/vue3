@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { HTMLAttributes } from "vue";
 import { computed, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 import { LoaderCircle } from "@lucide/vue";
@@ -14,6 +15,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 import { surfaceColor } from "../lib/colorVariant";
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
@@ -25,6 +27,9 @@ interface ActionConfirm {
     cancelLabel?: string;
 }
 
+// `class` is an optional override on the trigger button so a host context can
+// make the action compact (row actions) through the existing cn() merge,
+// without a size wire API (ADR-0012 D4). It never reaches the dialog buttons.
 const props = defineProps<{
     label?: string;
     action?: string;
@@ -34,6 +39,7 @@ const props = defineProps<{
     color?: string;
     disabled?: boolean;
     confirm?: ActionConfirm;
+    class?: HTMLAttributes["class"];
 }>();
 
 const surface = computed(() => surfaceColor(props.color, "action"));
@@ -75,7 +81,7 @@ function fire(): void {
 <template>
     <AlertDialog v-if="confirm">
         <AlertDialogTrigger as-child>
-            <Button :variant="surface.variant" :class="surface.class" :disabled="disabled || processing">
+            <Button :variant="surface.variant" :class="cn(surface.class, props.class)" :disabled="disabled || processing">
                 <LoaderCircle v-if="processing" class="size-4 animate-spin" />
                 {{ label }}
             </Button>
@@ -95,7 +101,7 @@ function fire(): void {
         </AlertDialogContent>
     </AlertDialog>
 
-    <Button v-else :variant="surface.variant" :class="surface.class" :disabled="disabled || processing" @click="fire">
+    <Button v-else :variant="surface.variant" :class="cn(surface.class, props.class)" :disabled="disabled || processing" @click="fire">
         <LoaderCircle v-if="processing" class="size-4 animate-spin" />
         {{ label }}
     </Button>

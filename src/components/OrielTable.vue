@@ -23,11 +23,18 @@ import {
     type TableSortState,
     useOrielTableState,
 } from "../composables/orielTableState";
+import { type RowActionNode, substituteRowActionKey } from "../lib/rowActions";
+import OrielAction from "./OrielAction.vue";
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids
 // an empty item value, so this stands in for "no selection" and maps back to
 // clearing the filter.
 const ANY_VALUE = "__any";
+
+// Compact utilities for a row action button, denser than the default action so
+// several fit on a row. Passed through OrielAction's class override, not a size
+// wire API (ADR-0012 D4).
+const ROW_ACTION_CLASS = "h-7 gap-1 px-2 text-xs";
 
 interface TableColumn {
     key: string;
@@ -56,6 +63,7 @@ const props = defineProps<{
     sort?: TableSortState;
     search?: TableSearchState;
     filters?: TableFilterState[];
+    recordActions?: RowActionNode[];
     pagination?: TablePagination;
     emptyStateHeading?: string;
     emptyStateDescription?: string;
@@ -69,6 +77,11 @@ const { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, 
 const columns = computed<TableColumn[]>(() => props.columns ?? []);
 const displayRows = computed<TableRowData[]>(() => props.rows ?? []);
 const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5, 5));
+
+const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
+const hasRecordActions = computed(() => recordActions.value.length > 0);
+// The row-action column widens the header, skeleton, and empty-state spans.
+const columnSpan = computed(() => columns.value.length + (hasRecordActions.value ? 1 : 0));
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
 const activeFilterCount = computed(() => filters.value.filter((filter) => (filter.value ?? "") !== "").length);
@@ -201,6 +214,9 @@ function cell(row: TableRowData, key: string): string {
                         </button>
                         <span v-else>{{ column.label ?? column.key }}</span>
                     </TableHead>
+                    <TableHead v-if="hasRecordActions" class="text-right">
+                        <span class="sr-only">Actions</span>
+                    </TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -209,9 +225,12 @@ function cell(row: TableRowData, key: string): string {
                         <TableCell v-for="column in columns" :key="column.key">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
+                        <TableCell v-if="hasRecordActions">
+                            <Skeleton class="h-4 w-full" />
+                        </TableCell>
                     </TableRow>
                 </template>
-                <TableEmpty v-else-if="displayRows.length === 0" :colspan="columns.length">
+                <TableEmpty v-else-if="displayRows.length === 0" :colspan="columnSpan">
                     <div v-if="isFiltered" class="flex flex-col items-center gap-2 text-center">
                         <p class="font-medium">No records match</p>
                         <p class="text-sm text-muted-foreground">
@@ -232,6 +251,16 @@ function cell(row: TableRowData, key: string): string {
                     <TableRow v-for="row in displayRows" :key="row._key">
                         <TableCell v-for="column in columns" :key="column.key">
                             {{ cell(row, column.key) }}
+                        </TableCell>
+                        <TableCell v-if="hasRecordActions" data-slot="table-row-actions" class="text-right">
+                            <div class="flex justify-end gap-2">
+                                <OrielAction
+                                    v-for="(action, index) in recordActions"
+                                    :key="index"
+                                    v-bind="substituteRowActionKey(action, row._key).props"
+                                    :class="ROW_ACTION_CLASS"
+                                />
+                            </div>
                         </TableCell>
                     </TableRow>
                 </template>
