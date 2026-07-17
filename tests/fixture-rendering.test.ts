@@ -12,8 +12,8 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import type { OrielEnvelope, OrielNode } from "../src";
-import { OrielNodeRenderer, OrielRenderer } from "../src";
+import type { OrielEnvelope, OrielNode } from "@/index";
+import { OrielNodeRenderer, OrielRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 

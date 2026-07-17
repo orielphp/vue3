@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn() } }));
 
-import type { OrielNode } from "../src";
-import { OrielNodeRenderer } from "../src";
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

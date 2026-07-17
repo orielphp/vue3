@@ -11,11 +11,11 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { fireOrielBulkAction, type OrielActionModal, type OrielActionProps } from "../../composables/orielAction";
-import type { SelectionPayload } from "../../composables/orielSelection";
-import { surfaceColor } from "../../lib/colorVariant";
-import type { OrielNode } from "../../protocol";
-import OrielConfirmDialog from "../OrielConfirmDialog.vue";
+import { fireOrielBulkAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
+import type { SelectionPayload } from "@/composables/orielSelection";
+import { surfaceColor } from "@/lib/colorVariant";
+import type { OrielNode } from "@/protocol";
+import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 
 // The bulk actions collected behind one "Bulk actions" trigger, top-left of the
 // toolbar (ADR-0020). It mirrors OrielActionGroup: a flat bulk-action node is a

@@ -8,8 +8,8 @@ const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
 // state changes can be asserted without an Inertia app.
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
-import type { OrielNode } from "../src";
-import { OrielNodeRenderer } from "../src";
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

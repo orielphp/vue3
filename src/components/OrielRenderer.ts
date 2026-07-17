@@ -1,9 +1,9 @@
 import type { PropType } from "vue";
 import { computed, defineComponent, h, provide } from "vue";
-import type { OrielEnvelope } from "../protocol";
-import { SUPPORTED_PROTOCOL, isDev } from "../protocol";
-import type { OrielRegistry } from "../registry";
-import { defaultRegistry, registryKey } from "../registry";
+import type { OrielEnvelope } from "@/protocol";
+import { SUPPORTED_PROTOCOL, isDev } from "@/protocol";
+import type { OrielRegistry } from "@/registry";
+import { defaultRegistry, registryKey } from "@/registry";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 
 /**

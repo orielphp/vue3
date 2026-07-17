@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Badge } from "@/components/ui/badge";
-import { surfaceColor } from "../lib/colorVariant";
+import { surfaceColor } from "@/lib/colorVariant";
 
 // inheritAttrs off so any undeclared wire prop never leaks onto the DOM.
 defineOptions({ inheritAttrs: false });

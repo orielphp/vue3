@@ -5,9 +5,9 @@ const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
-import type { OrielNode } from "../src";
-import { OrielNodeRenderer } from "../src";
-import { useOrielTableState } from "../src/composables/orielTableState";
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { useOrielTableState } from "@/composables/orielTableState";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

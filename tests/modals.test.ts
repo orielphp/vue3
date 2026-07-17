@@ -16,9 +16,9 @@ vi.mock("@inertiajs/vue3", () => ({
     usePage: () => ({ props: { oriel } }),
 }));
 
-import type { OrielNode } from "../src";
-import { OrielModalHost, useOrielModals } from "../src";
-import { resolvePrefillUrl } from "../src/composables/orielModals";
+import type { OrielNode } from "@/index";
+import { OrielModalHost, useOrielModals } from "@/index";
+import { resolvePrefillUrl } from "@/composables/orielModals";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();

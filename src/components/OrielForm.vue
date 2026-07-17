@@ -13,11 +13,11 @@ export default {
 import { useForm } from "@inertiajs/vue3";
 import { inject, provide, watchEffect } from "vue";
 import { Button } from "@/components/ui/button";
-import type { OrielFormContext } from "../composables/orielForm";
-import { orielFormKey } from "../composables/orielForm";
-import { orielModalKey } from "../composables/orielModals";
-import type { OrielNode } from "../protocol";
-import { defaultRegistry, registryKey } from "../registry";
+import type { OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
+import { orielModalKey } from "@/composables/orielModals";
+import type { OrielNode } from "@/protocol";
+import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
     defineProps<{

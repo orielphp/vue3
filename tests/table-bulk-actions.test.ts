@@ -8,9 +8,9 @@ const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 // router.visit. Spy on both without an Inertia app.
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit } }));
 
-import type { OrielNode } from "../src";
-import { OrielNodeRenderer } from "../src";
-import { fireOrielBulkAction } from "../src/composables/orielAction";
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { fireOrielBulkAction } from "@/composables/orielAction";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();

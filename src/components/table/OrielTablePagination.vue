@@ -10,7 +10,7 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { TableTr } from "../../lib/tableTranslations";
+import type { TableTr } from "@/lib/tableTranslations";
 
 interface TablePagination {
     page: number;

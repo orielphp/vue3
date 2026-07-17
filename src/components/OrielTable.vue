@@ -11,13 +11,13 @@ import {
     type TableSearchState,
     type TableSortState,
     useOrielTableState,
-} from "../composables/orielTableState";
-import { useOrielSelection } from "../composables/orielSelection";
-import { nodeHasBulkAction } from "../lib/bulkActions";
-import type { RowActionNode } from "../lib/rowActions";
-import { isInteractiveDescendant } from "../lib/rowNavigation";
-import type { TableTranslations } from "../lib/tableTranslations";
-import type { OrielNode } from "../protocol";
+} from "@/composables/orielTableState";
+import { useOrielSelection } from "@/composables/orielSelection";
+import { nodeHasBulkAction } from "@/lib/bulkActions";
+import type { RowActionNode } from "@/lib/rowActions";
+import { isInteractiveDescendant } from "@/lib/rowNavigation";
+import type { TableTranslations } from "@/lib/tableTranslations";
+import type { OrielNode } from "@/protocol";
 import OrielTableFilterChips from "./table/OrielTableFilterChips.vue";
 import OrielTablePagination from "./table/OrielTablePagination.vue";
 import OrielTableRowActionsCell from "./table/OrielTableRowActionsCell.vue";

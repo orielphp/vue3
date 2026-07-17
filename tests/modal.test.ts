@@ -24,8 +24,8 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import type { OrielNode } from "../src";
-import OrielModal from "../src/components/OrielModal.vue";
+import type { OrielNode } from "@/index";
+import OrielModal from "@/components/OrielModal.vue";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

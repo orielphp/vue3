@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { TableCell } from "@/components/ui/table";
-import { type RowActionNode, substituteRowActionKey } from "../../lib/rowActions";
-import OrielAction from "../OrielAction.vue";
-import OrielActionGroup from "../OrielActionGroup.vue";
+import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
+import OrielAction from "@/components/OrielAction.vue";
+import OrielActionGroup from "@/components/OrielActionGroup.vue";
 
 // Compact base utilities for a row action button, denser than the default
 // action so several fit on a row. An uncolored action also reads as a quiet

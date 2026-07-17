@@ -18,7 +18,7 @@ vi.mock("@inertiajs/vue3", () => ({
     usePage: () => ({ props: { oriel: { notifications: state.notifications } } }),
 }));
 
-import OrielToaster from "../src/components/OrielToaster.vue";
+import OrielToaster from "@/components/OrielToaster.vue";
 
 // Let vue-sonner settle: the vendored Toaster subscribes on mount and appends
 // toasts to a reactive list, which renders on the following ticks.

@@ -3,11 +3,11 @@ import { computed, ref } from "vue";
 import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { fireOrielBulkAction, type OrielActionProps } from "../../composables/orielAction";
-import type { SelectionPayload } from "../../composables/orielSelection";
-import { surfaceColor } from "../../lib/colorVariant";
-import type { OrielNode } from "../../protocol";
-import OrielConfirmDialog from "../OrielConfirmDialog.vue";
+import { fireOrielBulkAction, type OrielActionProps } from "@/composables/orielAction";
+import type { SelectionPayload } from "@/composables/orielSelection";
+import { surfaceColor } from "@/lib/colorVariant";
+import type { OrielNode } from "@/protocol";
+import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 
 // A bulk-action node (ADR-0019 D5). It reuses the action chrome and the hoisted
 // confirmation dialog, but fires through fireOrielBulkAction with the current

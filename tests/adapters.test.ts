@@ -3,8 +3,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import type { OrielNode } from "../src";
-import { OrielBadge, OrielCard, OrielNodeRenderer, OrielText } from "../src";
+import type { OrielNode } from "@/index";
+import { OrielBadge, OrielCard, OrielNodeRenderer, OrielText } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();

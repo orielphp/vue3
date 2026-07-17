@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { OrielBadge } from "../src";
+import { OrielBadge } from "@/index";
 import { fixturesDir } from "./fixtures";
 
 describe("@oriel/vue3 smoke", () => {

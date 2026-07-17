@@ -17,10 +17,10 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import type { OrielEnvelope, OrielNode } from "../src";
-import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer } from "../src";
-import type { OrielModalContext } from "../src/composables/orielModals";
-import { orielModalKey } from "../src/composables/orielModals";
+import type { OrielEnvelope, OrielNode } from "@/index";
+import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer } from "@/index";
+import type { OrielModalContext } from "@/composables/orielModals";
+import { orielModalKey } from "@/composables/orielModals";
 import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
 
