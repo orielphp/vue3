@@ -113,7 +113,10 @@ const activeConfirmSurface = computed(() =>
                 {{ props.label }}
             </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <!-- w-auto lets the menu size to its content (the vendored default locks
+        it to the trigger width and clips wider labels); paired with the items'
+        whitespace-nowrap this keeps a long label on one line and fully visible. -->
+        <DropdownMenuContent align="start" class="w-auto">
             <template v-for="(node, index) in props.nodes" :key="node.key ?? `bulk-${index}`">
                 <DropdownMenuSeparator v-if="needsSeparatorBefore(index)" />
 
