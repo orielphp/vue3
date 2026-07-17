@@ -1,0 +1,84 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout renderer
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          path: oriel-vue3
+          persist-credentials: false
+
+      # Fixtures seam (ADR-0001): the renderer's fixture-rendering tests read
+      # Oriel's JSON fixtures, which live in the core package. Check the core out
+      # as a sibling and point ORIEL_FIXTURES_DIR at it (the env-var seam) rather
+      # than relying on the default ../oriel/fixtures relative path. Pinned to
+      # core main pre-1.0.
+      #
+      # Cross-repo token note (same as the playground CI): the default
+      # GITHUB_TOKEN cannot read a different private repo, so while
+      # orielphp/oriel is private this checkout needs a PAT in
+      # secrets.ORIEL_CHECKOUT_TOKEN (which breaks the zero-secret goal), or the
+      # core repo must be made public. See the CLAUDE.md CI section.
+      - name: Checkout oriel (fixtures source)
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: orielphp/oriel
+          ref: main
+          path: oriel
+          token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: oriel-vue3/package-lock.json
+
+      - name: Install dependencies
+        working-directory: oriel-vue3
+        run: npm ci
+
+      - name: Lint
+        working-directory: oriel-vue3
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: oriel-vue3
+        run: npm run typecheck
+
+      - name: Test (Oriel fixtures via the ADR-0001 ORIEL_FIXTURES_DIR seam)
+        working-directory: oriel-vue3
+        env:
+          ORIEL_FIXTURES_DIR: ${{ github.workspace }}/oriel/fixtures
+        run: npm run test
+
+      # Build also runs the dist alias guard (build script is
+      # "vite build && npm run check:alias"), so a leaked @/ into dist fails here.
+      - name: Build and dist alias guard
+        working-directory: oriel-vue3
+        run: npm run build
+
+      # Runtime deps must stay externalised, never bundled into dist. reka-ui is
+      # the sentinel per CLAUDE.md: it appears exactly once, as the external
+      # import, when externalisation is intact.
+      - name: Externalisation check
+        working-directory: oriel-vue3
+        run: |
+          count="$(grep -c 'reka-ui' dist/index.js)"
+          echo "reka-ui occurrences in dist/index.js: $count"
+          test "$count" = "1"

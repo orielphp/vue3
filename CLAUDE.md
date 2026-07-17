@@ -34,6 +34,12 @@ Group design decisions that need the maintainer by dependency and resolve them i
 - Tailwind does not run at build time. Class literals must survive verbatim into `dist/index.js`. After a build, grep new class strings in `dist` and confirm runtime deps stay externalised (`rg -c 'reka-ui' dist/index.js` returns 1).
 - Any renderer change that affects rendered output requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. That suite now gates accessibility at the serious level (axe) on every page in both modes, per the ADR-0009 amendment, so a contrast regression on a rendered surface fails the suite. See `../oriel/docs/adr/0009-testing-strategy.md` and `../oriel/docs/adr/0010-theming.md`.
 
+## Continuous integration
+
+CI mirrors the local green bar. A local green that fails CI is a CI bug to fix, not a gate to skip. `.github/workflows/ci.yml` runs `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build` (which chains the dist alias guard), plus an externalisation check that `reka-ui` stays a single external import in `dist/index.js`.
+
+The fixture-rendering tests read Oriel's JSON fixtures through the ADR-0001 seam, so CI checks the core package out as a sibling and points `ORIEL_FIXTURES_DIR` at `oriel/fixtures` in the workspace. The default `GITHUB_TOKEN` cannot read a different private repo, so while `orielphp/oriel` is private that checkout needs a PAT in `secrets.ORIEL_CHECKOUT_TOKEN` (which breaks the zero-secret goal), or the core repo must be made public. Until then the workflow is actionlint-clean but cannot pass on GitHub.
+
 ## Theming (ADR-0010)
 - The vendored shadcn-vue style is pinned to `reka-nova` in `components.json` (`"style": "reka-nova"`). The playground host is deliberately `new-york-v4`, a mixed-style fixture; do not "align" them.
 - Two raw CSS entries ship from `styles/` (added to `files`, exported as `@oriel/vue3/oriel.css` and `@oriel/vue3/tokens.css`). They are authored, never built: their `@source` / `@custom-variant` / `@theme` directives are resolved by the consumer's Tailwind pipeline, so never route them through `vite build`. `oriel.css`'s `@source "../dist"` depends on `styles/` and `dist/` shipping as siblings; verify with `npm pack` after any layout change.
