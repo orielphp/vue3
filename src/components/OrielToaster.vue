@@ -72,5 +72,11 @@ watch(notifications, flush);
 </script>
 
 <template>
-    <Toaster :theme="theme" rich-colors />
+    <!--
+      No `rich-colors`: vue-sonner's built-in status palette failed WCAG AA in
+      light mode (ADR-0010 amendment). Status surfaces are coloured from the
+      Oriel tokens through vue-sonner's `--normal-*` hooks in oriel.css, keyed on
+      the `data-type` each toastFor entry sets. One theming system.
+    -->
+    <Toaster :theme="theme" />
 </template>
