@@ -177,7 +177,10 @@ onMounted(() => {
                 <EllipsisVertical v-else class="size-4" />
             </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <!-- w-auto lets the menu size to its content (the vendored default locks
+        it to the trigger width and clips wider labels); paired with the items'
+        whitespace-nowrap this keeps a long label on one line and fully visible. -->
+        <DropdownMenuContent align="end" class="w-auto">
             <template v-for="(child, index) in children" :key="index">
                 <DropdownMenuSeparator v-if="needsSeparatorBefore(index)" />
 
