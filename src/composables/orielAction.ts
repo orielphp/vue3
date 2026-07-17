@@ -4,16 +4,23 @@ import { router } from "@inertiajs/vue3";
 
 export type OrielActionMethod = "get" | "post" | "put" | "patch" | "delete";
 
-export interface OrielActionConfirm {
+/**
+ * Modal chrome, unified across a confirmation and a form modal (ADR-0018 D8):
+ * it travels in one `modal` prop, and the separate `confirm` marker selects the
+ * confirmation treatment. Submit and cancel labels are the confirmation's two
+ * buttons; a form modal uses the form's own submit.
+ */
+export interface OrielActionModal {
     heading?: string;
     description?: string;
     submitLabel?: string;
     cancelLabel?: string;
+    width?: string;
 }
 
 /**
- * The wire-facing props an action node carries (ADR-0008), shared by the
- * standalone button and a dropdown menu item so both fire the same way.
+ * The wire-facing props an action node carries (ADR-0008, ADR-0018), shared by
+ * the standalone button and a dropdown menu item so both fire the same way.
  */
 export interface OrielActionProps {
     label?: string;
@@ -23,7 +30,8 @@ export interface OrielActionProps {
     urlInNewTab?: boolean;
     color?: string;
     disabled?: boolean;
-    confirm?: OrielActionConfirm;
+    modal?: OrielActionModal;
+    confirm?: boolean;
 }
 
 /**
@@ -34,6 +42,7 @@ export interface OrielActionProps {
  * client state and never reaches the wire. This is the shared primitive so the
  * standalone action and a group's menu items run one path, and so a group can
  * fire a confirmed item against its own pending flag after the menu has closed.
+ * A form modal is opened rather than fired, so it never reaches here.
  */
 export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>): void {
     if (props.action !== undefined) {

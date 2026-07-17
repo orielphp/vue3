@@ -211,7 +211,8 @@ describe("OrielActionGroup confirmation", () => {
                     label: "Deactivate",
                     action: "/deactivate",
                     color: "danger",
-                    confirm: { heading: "Deactivate this user?", submitLabel: "Yes, deactivate", cancelLabel: "Keep active" },
+                    modal: { heading: "Deactivate this user?", submitLabel: "Yes, deactivate", cancelLabel: "Keep active" },
+                    confirm: true,
                 },
             },
         ]);

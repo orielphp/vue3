@@ -38,7 +38,7 @@ function rowActionClass(action: RowActionNode): string {
                 />
                 <OrielAction
                     v-else
-                    v-bind="substituteRowActionKey(action, props.rowKey).props"
+                    :node="substituteRowActionKey(action, props.rowKey)"
                     :class="rowActionClass(action)"
                 />
             </template>

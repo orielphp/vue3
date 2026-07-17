@@ -12,9 +12,16 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 import { OrielAction } from "../src";
+import type { OrielNode } from "../src";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
+
+// An action now receives its raw wire node (ADR-0018 D2), so its props reach it
+// under node.props rather than as flat component props.
+function actionNode(props: Record<string, unknown>, children?: OrielNode[]): OrielNode {
+    return { type: "action", props, children };
+}
 
 beforeEach(() => {
     visit.mockReset();
@@ -26,7 +33,7 @@ afterEach(() => {
 
 describe("OrielAction adapter", () => {
     it("posts to the action url on click, defaulting the method to post", async () => {
-        const wrapper = mount(OrielAction, { props: { label: "Go", action: "/do" } });
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "Go", action: "/do" }) } });
 
         await wrapper.get("button").trigger("click");
 
@@ -36,7 +43,7 @@ describe("OrielAction adapter", () => {
     });
 
     it("uses the wire method when it is not the default", async () => {
-        const wrapper = mount(OrielAction, { props: { label: "Del", action: "/x", method: "delete" } });
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "Del", action: "/x", method: "delete" }) } });
 
         await wrapper.get("button").trigger("click");
 
@@ -46,12 +53,12 @@ describe("OrielAction adapter", () => {
     it("navigates for a url action and opens a new tab when requested", async () => {
         const open = vi.spyOn(window, "open").mockImplementation(() => null);
 
-        const nav = mount(OrielAction, { props: { label: "Docs", url: "/docs" } });
+        const nav = mount(OrielAction, { props: { node: actionNode({ label: "Docs", url: "/docs" }) } });
         await nav.get("button").trigger("click");
         expect(visit).toHaveBeenCalledWith("/docs");
 
         visit.mockClear();
-        const newTab = mount(OrielAction, { props: { label: "Docs", url: "/docs", urlInNewTab: true } });
+        const newTab = mount(OrielAction, { props: { node: actionNode({ label: "Docs", url: "/docs", urlInNewTab: true }) } });
         await newTab.get("button").trigger("click");
         expect(visit).not.toHaveBeenCalled();
         expect(open).toHaveBeenCalledWith("/docs", "_blank", "noopener");
@@ -60,7 +67,7 @@ describe("OrielAction adapter", () => {
     });
 
     it("does not fire while disabled", async () => {
-        const wrapper = mount(OrielAction, { props: { label: "Go", action: "/do", disabled: true } });
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "Go", action: "/do", disabled: true }) } });
 
         expect(wrapper.get("button").attributes("disabled")).toBeDefined();
         await wrapper.get("button").trigger("click");
@@ -73,22 +80,22 @@ describe("OrielAction adapter", () => {
             options.onStart();
         });
 
-        const wrapper = mount(OrielAction, { props: { label: "Go", action: "/do" } });
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "Go", action: "/do" }) } });
         await wrapper.get("button").trigger("click");
 
         expect(wrapper.get("button").attributes("disabled")).toBeDefined();
     });
 
     it("maps supported colors to button variants", () => {
-        const danger = mount(OrielAction, { props: { label: "x", action: "/x", color: "danger" } });
+        const danger = mount(OrielAction, { props: { node: actionNode({ label: "x", action: "/x", color: "danger" }) } });
         expect(danger.get("button").attributes("class")).toContain("destructive");
 
-        const gray = mount(OrielAction, { props: { label: "x", action: "/x", color: "gray" } });
+        const gray = mount(OrielAction, { props: { node: actionNode({ label: "x", action: "/x", color: "gray" }) } });
         expect(gray.get("button").attributes("class")).toContain("secondary");
     });
 
     it("maps an extended-palette color to a solid surface override", () => {
-        const wrapper = mount(OrielAction, { props: { label: "x", action: "/x", color: "success" } });
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "x", action: "/x", color: "success" }) } });
 
         const button = wrapper.get("button");
         expect(button.classes()).toContain("bg-success");
@@ -97,7 +104,7 @@ describe("OrielAction adapter", () => {
     });
 
     it("falls back to the default variant and warns on an unknown color", () => {
-        const wrapper = mount(OrielAction, { props: { label: "x", action: "/x", color: "chartreuse" } });
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "x", action: "/x", color: "chartreuse" }) } });
 
         expect(wrapper.get("button").classes()).toContain("bg-primary");
         expect(spies.warn).toHaveBeenCalledOnce();
@@ -107,19 +114,23 @@ describe("OrielAction adapter", () => {
 });
 
 describe("OrielAction confirmation", () => {
-    const confirmProps = {
-        label: "Reset",
-        action: "/reset",
-        confirm: {
-            heading: "Reset demo data?",
-            description: "This cannot be undone.",
-            submitLabel: "Reset",
-            cancelLabel: "Keep data",
-        },
-    };
+    // Confirmation is now a bare marker; its chrome lives in the unified modal
+    // prop (ADR-0018 D8).
+    const confirmNode = () =>
+        actionNode({
+            label: "Reset",
+            action: "/reset",
+            modal: {
+                heading: "Reset demo data?",
+                description: "This cannot be undone.",
+                submitLabel: "Reset",
+                cancelLabel: "Keep data",
+            },
+            confirm: true,
+        });
 
     it("opens a dialog on click without firing", async () => {
-        const wrapper = mount(OrielAction, { props: confirmProps, attachTo: document.body });
+        const wrapper = mount(OrielAction, { props: { node: confirmNode() }, attachTo: document.body });
 
         await wrapper.get("button").trigger("click");
         await flushPromises();
@@ -132,7 +143,7 @@ describe("OrielAction confirmation", () => {
     });
 
     it("fires nothing when cancelled", async () => {
-        const wrapper = mount(OrielAction, { props: confirmProps, attachTo: document.body });
+        const wrapper = mount(OrielAction, { props: { node: confirmNode() }, attachTo: document.body });
 
         await wrapper.get("button").trigger("click");
         await flushPromises();
@@ -146,7 +157,7 @@ describe("OrielAction confirmation", () => {
     });
 
     it("posts the action when confirmed", async () => {
-        const wrapper = mount(OrielAction, { props: confirmProps, attachTo: document.body });
+        const wrapper = mount(OrielAction, { props: { node: confirmNode() }, attachTo: document.body });
 
         await wrapper.get("button").trigger("click");
         await flushPromises();

@@ -1,3 +1,13 @@
+<script lang="ts">
+// An action resolves through the registry. It opts into its raw node so it can
+// reach a modal form's field children (ADR-0018 D2); inheritAttrs is off so
+// unknown wire attrs never leak onto the button.
+export default {
+    orielReceivesNode: true,
+    inheritAttrs: false,
+};
+</script>
+
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
 import { computed } from "vue";
@@ -5,7 +15,9 @@ import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { type OrielActionConfirm, type OrielActionMethod, useOrielAction } from "../composables/orielAction";
+import { type OrielActionProps, useOrielAction } from "../composables/orielAction";
+import { useOrielModals } from "../composables/orielModals";
+import type { OrielNode } from "../protocol";
 import { surfaceColor } from "../lib/colorVariant";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
@@ -13,24 +25,34 @@ import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 // make the action compact (row actions) through the existing cn() merge,
 // without a size wire API (ADR-0012 D4). It never reaches the dialog buttons.
 const props = defineProps<{
-    label?: string;
-    action?: string;
-    method?: OrielActionMethod;
-    url?: string;
-    urlInNewTab?: boolean;
-    color?: string;
-    disabled?: boolean;
-    confirm?: OrielActionConfirm;
+    node: OrielNode;
     class?: HTMLAttributes["class"];
 }>();
 
-const surface = computed(() => surfaceColor(props.color, "action"));
+const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
+const label = computed(() => actionProps.value.label);
+const disabled = computed(() => Boolean(actionProps.value.disabled));
+// `confirm` is now a bare marker; the chrome lives in `modal` (ADR-0018 D8).
+const confirm = computed(() => actionProps.value.confirm === true);
+const modal = computed(() => actionProps.value.modal);
+// A form modal is an action with field children (its inline schema).
+const hasForm = computed(() => (props.node.children?.length ?? 0) > 0);
+const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 
-// The fire/confirm-gate/pending behaviour is owned by the shared composable
-// (ADR-0015 D4); this component is the button presentation over it, and a
-// dropdown menu item is the second presentation. Extracting it must not change
-// this component's observable behaviour, which its test suite pins.
-const { processing, fire } = useOrielAction(props);
+const { processing, fire } = useOrielAction(actionProps.value);
+const { open } = useOrielModals();
+
+// A form modal opens on click (the clicked template action fetches its prefill
+// from its own route); every other action fires its visit.
+function onClick(): void {
+    if (hasForm.value) {
+        open(props.node, actionProps.value.action);
+
+        return;
+    }
+
+    fire();
+}
 </script>
 
 <template>
@@ -42,16 +64,16 @@ const { processing, fire } = useOrielAction(props);
             </Button>
         </AlertDialogTrigger>
         <OrielConfirmDialog
-            :heading="confirm.heading"
-            :description="confirm.description"
-            :submit-label="confirm.submitLabel"
-            :cancel-label="confirm.cancelLabel"
+            :heading="modal?.heading"
+            :description="modal?.description"
+            :submit-label="modal?.submitLabel"
+            :cancel-label="modal?.cancelLabel"
             :surface="surface"
             @confirm="fire"
         />
     </AlertDialog>
 
-    <Button v-else :variant="surface.variant" :class="cn(surface.class, props.class)" :disabled="disabled || processing" @click="fire">
+    <Button v-else :variant="surface.variant" :class="cn(surface.class, props.class)" :disabled="disabled || processing" @click="onClick">
         <LoaderCircle v-if="processing" class="size-4 animate-spin" />
         {{ label }}
     </Button>

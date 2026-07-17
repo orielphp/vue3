@@ -19,5 +19,8 @@ export { default as OrielTable } from "./components/OrielTable.vue";
 export { default as OrielAction } from "./components/OrielAction.vue";
 export { default as OrielActionGroup } from "./components/OrielActionGroup.vue";
 export { default as OrielToaster } from "./components/OrielToaster.vue";
+export { default as OrielModalHost } from "./components/OrielModalHost.vue";
 export type { OrielField, OrielFormContext } from "./composables/orielForm";
 export { orielFormKey, useOrielField } from "./composables/orielForm";
+export type { OrielModalInstance, OrielModals } from "./composables/orielModals";
+export { useOrielModals } from "./composables/orielModals";
