@@ -5,6 +5,9 @@ Reference Vue 3 renderer for the Oriel wire protocol. Two layers: CLI-vendored s
 ## Read first
 - The ADRs in the sibling repo `../oriel/docs/adr/**` (0003 sourcing and styling, and 0002 protocol, are load bearing here). Fixtures live at `../oriel/fixtures/**` and are the spec. Never edit a fixture or the protocol schema to make a test pass. Stop and ask.
 
+## Tools
+Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka-ui, Inertia, vue-sonner, spatie). Use the web only for what context7 cannot serve, such as GitHub source trees and live demo sites.
+
 ## Standing rules (project brief)
 2. UI components are CLI-vendored via `npx shadcn-vue@latest add <name>` where the registry has them, never hand reimplemented as a lookalike. Vendored files under `ui/**` stay byte-identical and carry no Oriel imports. All wire semantics live in the `Oriel*` adapters. Any unavoidable vendored edit must be comment-marked, listed, and justified.
 3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate.
