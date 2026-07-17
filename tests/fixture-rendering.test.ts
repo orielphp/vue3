@@ -335,6 +335,24 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(button.text()).toBe("Edit");
         expect(wrapper.find("form").exists()).toBe(false);
     },
+
+    "nodes/table-bulk-actions.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-bulk-actions.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+
+        // The selection checkbox column is renderer injected when a bulk action
+        // exists (ADR-0019 D2): a header select-all and one checkbox per row.
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="table-select-row"]')).toHaveLength(3);
+
+        // A plain toolbar action is always visible; the bulk affordances stay
+        // hidden until a row is selected (ADR-0019 D4).
+        expect(wrapper.text()).toContain("New member");
+        expect(wrapper.find('[data-slot="bulk-action"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-selection-count"]').exists()).toBe(false);
+    },
 };
 
 describe("fixture rendering", () => {
