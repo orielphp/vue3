@@ -14,12 +14,25 @@ export interface RowActionNode {
 const KEY_PLACEHOLDER = "{key}";
 
 /**
- * Returns a copy of the record action with the {key} placeholder in its url and
- * action replaced by the row's key, URL-encoded so a key that carries reserved
- * characters stays a single path segment (for example "a/b" becomes "a%2Fb").
- * A group carries no url or action of its own, so the substitution recurses into
- * its children to reach the grouped and sectioned actions (ADR-0015 D5). The
- * original node is never mutated.
+ * Narrows an action's props.modal (unknown under the index signature) to an
+ * object carrying a string prefill, the shape a custom prefill url takes on
+ * the wire (a modal's prefill is otherwise absent or the bare `true` marker).
+ */
+function hasStringPrefill(modal: unknown): modal is { prefill: string } {
+    return (
+        typeof modal === "object" &&
+        modal !== null &&
+        typeof (modal as { prefill?: unknown }).prefill === "string"
+    );
+}
+
+/**
+ * Returns a copy of the record action with the {key} placeholder in its url,
+ * action, and modal prefill replaced by the row's key, URL-encoded so a key
+ * that carries reserved characters stays a single path segment (for example
+ * "a/b" becomes "a%2Fb"). A group carries no url, action, or modal of its own,
+ * so the substitution recurses into its children to reach the grouped and
+ * sectioned actions (ADR-0015 D5). The original node is never mutated.
  */
 export function substituteRowActionKey(action: RowActionNode, key: string): RowActionNode {
     const encoded = encodeURIComponent(key);
@@ -31,6 +44,10 @@ export function substituteRowActionKey(action: RowActionNode, key: string): RowA
 
     if (typeof props.action === "string") {
         props.action = props.action.replaceAll(KEY_PLACEHOLDER, encoded);
+    }
+
+    if (hasStringPrefill(props.modal)) {
+        props.modal = { ...props.modal, prefill: props.modal.prefill.replaceAll(KEY_PLACEHOLDER, encoded) };
     }
 
     const result: RowActionNode = { ...action, props };
