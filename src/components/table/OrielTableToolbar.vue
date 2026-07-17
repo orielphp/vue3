@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { TableFilterState, TableSearchState } from "../../composables/orielTableState";
 import { nodeHasBulkAction } from "../../lib/bulkActions";
+import type { SelectionPayload } from "../../composables/orielSelection";
 import type { TableTr } from "../../lib/tableTranslations";
 import { isDev, type OrielNode } from "../../protocol";
 import OrielAction from "../OrielAction.vue";
@@ -30,7 +31,7 @@ const props = defineProps<{
     tr: TableTr;
     toolbarActions: OrielNode[];
     selectionCount: number;
-    selectionKeys: string[];
+    selectionPayload: () => SelectionPayload;
 }>();
 
 // The search box is seeded from the server-rendered value and resynced when the
@@ -86,7 +87,7 @@ function onFilter(name: string, value: unknown): void {
         <OrielTableBulkActionsMenu
             v-if="props.selectionCount > 0 && bulkActions.length > 0"
             :nodes="bulkActions"
-            :keys="props.selectionKeys"
+            :payload="props.selectionPayload"
             :count="props.selectionCount"
             :label="props.tr('bulkActions', 'Bulk actions')"
         />
