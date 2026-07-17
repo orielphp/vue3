@@ -58,6 +58,30 @@ describe("substituteRowActionKey", () => {
         expect(result.children![0]!.props.action).toBe("/members/a%2Fb/remind");
         expect(result.children![1]!.children![0]!.props.action).toBe("/members/a%2Fb/off");
     });
+
+    it("substitutes the key placeholder in a modal prefill url, url-encoded", () => {
+        const action = {
+            type: "action" as const,
+            props: { action: "/users/{key}/edit", modal: { prefill: "/users/{key}/edit" } },
+        };
+
+        expect(substituteRowActionKey(action, "a/b").props.modal).toEqual({ prefill: "/users/a%2Fb/edit" });
+    });
+
+    it("leaves a modal without a prefill untouched", () => {
+        const action = {
+            type: "action" as const,
+            props: { action: "/users/{key}/edit", modal: { heading: "Edit user" } },
+        };
+
+        expect(substituteRowActionKey(action, "42").props.modal).toEqual({ heading: "Edit user" });
+    });
+
+    it("does not mutate the original modal prefill", () => {
+        const action = { type: "action" as const, props: { modal: { prefill: "/users/{key}/edit" } } };
+        substituteRowActionKey(action, "42");
+        expect(action.props.modal.prefill).toBe("/users/{key}/edit");
+    });
 });
 
 const ACTIONS_TABLE = {
