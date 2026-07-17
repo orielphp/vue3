@@ -13,6 +13,11 @@ export interface OrielModalInstance {
     id: string;
     node: OrielNode;
     prefillUrl?: string;
+    // Marked when a close has been requested (a user dismissal, a successful
+    // submit, or a server close effect). The entry stays on the stack through
+    // its OrielModal's exit transition and close() removes it once the
+    // transition completes, so every close animates identically (ADR-0018 unified close amendment).
+    closing?: boolean;
 }
 
 // A single client-side stack, shared by every OrielModalHost and by the actions
@@ -25,6 +30,8 @@ let counter = 0;
 export interface OrielModals {
     stack: Ref<OrielModalInstance[]>;
     open: (node: OrielNode, prefillUrl?: string) => string;
+    beginClose: (id?: string) => void;
+    beginCloseAll: () => void;
     close: (id?: string) => void;
     closeAll: () => void;
 }
@@ -87,9 +94,35 @@ export function useOrielModals(): OrielModals {
         stack.value = stack.value.filter((modal) => modal.id !== id);
     }
 
+    // Begins an animated close of one modal (a server close-modal effect,
+    // ADR-0018 D1): marks it closing so its OrielModal runs the same exit
+    // transition as a user dismissal, and close() removes it once the
+    // transition completes, rather than splicing it out instantly (ADR-0018
+    // unified close amendment). No id targets the top of the stack, matching close().
+    function beginClose(id?: string): void {
+        const targetId = id ?? stack.value.at(-1)?.id;
+
+        if (targetId === undefined) {
+            return;
+        }
+
+        stack.value = stack.value.map((modal) => (modal.id === targetId ? { ...modal, closing: true } : modal));
+    }
+
+    // Begins an animated close of every open modal (a server close-all-modals
+    // effect): each entry is marked closing and plays its exit transition
+    // before close() removes it, rather than emptying the stack instantly
+    // (ADR-0018 unified close amendment).
+    function beginCloseAll(): void {
+        stack.value = stack.value.map((modal) => ({ ...modal, closing: true }));
+    }
+
+    // Empties the stack outright, with no transition: the programmatic hard
+    // reset (a route change, a test teardown), distinct from the animated
+    // beginCloseAll() a user or a server effect triggers.
     function closeAll(): void {
         stack.value = [];
     }
 
-    return { stack, open, close, closeAll };
+    return { stack, open, beginClose, beginCloseAll, close, closeAll };
 }

@@ -55,23 +55,30 @@ describe("OrielModalHost effects consumer", () => {
         expect(modals.stack.value[0]?.node.props?.label).toBe("First");
     });
 
-    it("closes the top modal on a bare close-modal effect", () => {
+    // A close effect now marks the target closing so its OrielModal plays the
+    // exit transition before leaving the stack (ADR-0018 unified close amendment); the actual
+    // removal is driven by the mounted modal and asserted with fake timers in
+    // modal.test.ts. Here the host is shallow-mounted, so only the marking is
+    // observable.
+    it("marks the top modal closing on a bare close-modal effect", () => {
         modals.open(editNode("Stay"));
         modals.open(editNode("Go"));
         oriel.effects = [{ id: "c1", type: "close-modal" }];
         shallowMount(OrielModalHost);
 
-        expect(modals.stack.value).toHaveLength(1);
-        expect(modals.stack.value[0]?.node.props?.label).toBe("Stay");
+        expect(modals.stack.value).toHaveLength(2);
+        expect(modals.stack.value[1]?.closing).toBe(true);
+        expect(modals.stack.value[0]?.closing).toBeFalsy();
     });
 
-    it("clears the stack on a close-all-modals effect", () => {
+    it("marks every modal closing on a close-all-modals effect", () => {
         modals.open(editNode("a"));
         modals.open(editNode("b"));
         oriel.effects = [{ id: "c2", type: "close-all-modals" }];
         shallowMount(OrielModalHost);
 
-        expect(modals.stack.value).toHaveLength(0);
+        expect(modals.stack.value).toHaveLength(2);
+        expect(modals.stack.value.every((m) => m.closing === true)).toBe(true);
     });
 
     it("warns once and ignores an unknown effect type", () => {

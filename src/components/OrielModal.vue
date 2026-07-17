@@ -6,7 +6,7 @@ export default { inheritAttrs: false };
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, provide, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { useHttp } from "@inertiajs/vue3";
 import { LoaderCircle, X } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,9 @@ const props = defineProps<{
     node: OrielNode;
     prefillUrl?: string;
     chrome: { close: string; loading: string; fetchError: string; fetchRetry: string };
+    // Set on the stack entry by a server close effect (ADR-0018 unified close amendment); when it
+    // flips true this modal runs the same animated close as a user dismissal.
+    closing?: boolean;
 }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -117,13 +120,31 @@ const processing = ref(false);
 
 // A successful submit closes this modal from its own context (ADR-0018 amendment
 // A1), scoped to this instance so the close is deterministic even when the same
-// response flashes an openModal for the next step. Escape, an outside click, and
-// the close button drive the same path; none fires an effect, since a discarded
-// modal has no server consequence.
+// response flashes an openModal for the next step. Escape, an outside click, the
+// close button, and a server close effect all drive this one path; none fires an
+// effect, since a discarded modal has no server consequence.
+//
+// The close is animated (ADR-0018 unified close amendment): open goes false to play the vendored
+// DialogContent exit transition, and only once it has run does the modal emit
+// close for the host to remove it from the stack. A guard keeps a repeat close
+// (a click plus a flashed close-modal for the same modal) idempotent, and the
+// pending timer is cleared if the modal unmounts for another reason first.
+const CLOSE_TRANSITION_MS = 150;
+
+let closeTimer: ReturnType<typeof setTimeout> | undefined;
+let closeScheduled = false;
+
 function requestClose(): void {
+    if (closeScheduled) {
+        return;
+    }
+
+    closeScheduled = true;
     open.value = false;
-    emit("close");
+    closeTimer = setTimeout(() => emit("close"), CLOSE_TRANSITION_MS);
 }
+
+onBeforeUnmount(() => clearTimeout(closeTimer));
 
 function onOpenChange(next: boolean): void {
     // A close attempt while a submit is on the wire is ignored: dismissing then
@@ -144,6 +165,17 @@ function guardDismiss(event: Event): void {
 }
 
 provide(orielModalKey, { keepOpen: keepOpen.value, processing, close: requestClose });
+
+// A server close effect marks this stack entry closing; run the same animated
+// close as a user dismissal rather than an instant unmount (ADR-0018 unified close amendment).
+watch(
+    () => props.closing,
+    (closing) => {
+        if (closing === true) {
+            requestClose();
+        }
+    },
+);
 
 onMounted(load);
 </script>
@@ -168,7 +200,7 @@ onMounted(load);
             </div>
 
             <div v-else ref="formArea">
-                <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :submit-label="submitLabel">
+                <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :submit-label="submitLabel" :reset-on-success="keepOpen">
                     <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
                 </OrielForm>
             </div>

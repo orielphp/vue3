@@ -23,7 +23,7 @@ interface OrielModalsChrome {
 }
 
 const page = usePage();
-const { stack, open, close, closeAll } = useOrielModals();
+const { stack, open, beginClose, beginCloseAll, close } = useOrielModals();
 
 const effects = computed<OrielEffect[]>(() => {
     const shared = page.props.oriel as { effects?: OrielEffect[] } | undefined;
@@ -70,11 +70,11 @@ function consume(list: OrielEffect[]): void {
 
                 break;
             case "close-modal":
-                close(effect.target);
+                beginClose(effect.target);
 
                 break;
             case "close-all-modals":
-                closeAll();
+                beginCloseAll();
 
                 break;
             default:
@@ -102,6 +102,7 @@ watch(effects, consume);
         :node="modal.node"
         :prefill-url="modal.prefillUrl"
         :chrome="chrome"
+        :closing="modal.closing"
         @close="close(modal.id)"
     />
 </template>
