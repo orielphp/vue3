@@ -6,12 +6,13 @@ export default { inheritAttrs: false };
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, provide, ref, watch } from "vue";
 import { useHttp } from "@inertiajs/vue3";
 import { LoaderCircle, X } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { OrielActionModal } from "../composables/orielAction";
+import { orielModalKey } from "../composables/orielModals";
 import type { OrielNode } from "../protocol";
 import OrielForm from "./OrielForm.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
@@ -34,6 +35,9 @@ const fields = computed<OrielNode[]>(() => props.node.children ?? []);
 const submitUrl = computed(() => props.node.props?.action as string | undefined);
 const method = computed(() => (props.node.props?.method as string | undefined) ?? "post");
 const submitLabel = computed(() => modal.value.submitLabel);
+// A form modal closes on a successful submit by default; keepOpen holds it open
+// for a create-another flow (ADR-0018 amendment A1/A3).
+const keepOpen = computed(() => modal.value.keepOpen === true);
 
 // The Filament width tokens map to the dialog's max-width; tailwind-merge lets
 // this override the vendored default. Absent width falls back to a roomy modal.
@@ -86,36 +90,67 @@ function load(): void {
 
 const formArea = ref<HTMLElement | null>(null);
 
-// While the form is still fetching its prefill, the close button is the only
-// focusable, so reka lands focus there. Move focus to the first field once the
-// form renders, the natural place to start an edit.
-watch(status, (next) => {
-    if (next === "ready") {
-        nextTick(() => {
-            formArea.value?.querySelector<HTMLElement>("input, textarea, select, [role=\"combobox\"]")?.focus();
-        });
-    }
-});
+function focusFirstField(): void {
+    nextTick(() => {
+        formArea.value?.querySelector<HTMLElement>("input, textarea, select, [role=\"combobox\"]")?.focus();
+    });
+}
+
+// Focus the first field once the form renders, the natural place to start an
+// edit. immediate covers a modal that opens already in the ready state (a
+// chained modal with no prefill), which a change-only watch never focused; a
+// prefetching modal focuses on the loading to ready transition instead.
+watch(
+    status,
+    (next) => {
+        if (next === "ready") {
+            focusFirstField();
+        }
+    },
+    { immediate: true },
+);
 
 const open = ref(true);
+// Mirrors the enclosed form's in-flight state, written by OrielForm through the
+// provided context; read here to block a dismiss mid-submit (ADR-0018 A5).
+const processing = ref(false);
 
-// Escape, an outside click, and the close button all drive reka's open to
-// false; closing this way fires no effect, since a discarded fetch has no
-// server consequence (ADR-0018 D4). A successful submit closes through a
-// server closeModal effect instead, handled by the host.
+// A successful submit closes this modal from its own context (ADR-0018 amendment
+// A1), scoped to this instance so the close is deterministic even when the same
+// response flashes an openModal for the next step. Escape, an outside click, and
+// the close button drive the same path; none fires an effect, since a discarded
+// modal has no server consequence.
+function requestClose(): void {
+    open.value = false;
+    emit("close");
+}
+
 function onOpenChange(next: boolean): void {
-    if (!next) {
-        open.value = false;
-        emit("close");
+    // A close attempt while a submit is on the wire is ignored: dismissing then
+    // would drop a modal whose validation may still fail and need to show its
+    // errors (ADR-0018 amendment A5). This is the backstop for the close button;
+    // Escape and outside clicks are prevented at their reka events below.
+    if (!next && !processing.value) {
+        requestClose();
     }
 }
+
+// reka's escape and interact-outside events are preventable; blocking them while
+// processing keeps the dialog open through an in-flight submit.
+function guardDismiss(event: Event): void {
+    if (processing.value) {
+        event.preventDefault();
+    }
+}
+
+provide(orielModalKey, { keepOpen: keepOpen.value, processing, close: requestClose });
 
 onMounted(load);
 </script>
 
 <template>
     <Dialog :open="open" @update:open="onOpenChange">
-        <DialogContent :show-close-button="false" :class="[widthClass, 'shadow-lg']">
+        <DialogContent :show-close-button="false" :class="[widthClass, 'shadow-lg']" @escape-key-down="guardDismiss" @interact-outside="guardDismiss">
             <DialogHeader>
                 <DialogTitle>{{ heading }}</DialogTitle>
                 <DialogDescription v-if="description">{{ description }}</DialogDescription>

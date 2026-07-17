@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { type OrielActionProps, useOrielAction } from "../composables/orielAction";
-import { useOrielModals } from "../composables/orielModals";
+import { resolvePrefillUrl, useOrielModals } from "../composables/orielModals";
 import type { OrielNode } from "../protocol";
 import { surfaceColor } from "../lib/colorVariant";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
@@ -42,11 +42,12 @@ const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
 
-// A form modal opens on click (the clicked template action fetches its prefill
-// from its own route); every other action fires its visit.
+// A form modal opens on click; it fetches its prefill only when the action
+// declares one (ADR-0018 amendment A2), so a create modal opens instantly with
+// no request. Every other action fires its visit.
 function onClick(): void {
     if (hasForm.value) {
-        open(props.node, actionProps.value.action);
+        open(props.node, resolvePrefillUrl(props.node));
 
         return;
     }

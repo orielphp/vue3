@@ -11,10 +11,11 @@ export default {
 
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
-import { inject, provide } from "vue";
+import { inject, provide, watchEffect } from "vue";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "../composables/orielForm";
 import { orielFormKey } from "../composables/orielForm";
+import { orielModalKey } from "../composables/orielModals";
 import type { OrielNode } from "../protocol";
 import { defaultRegistry, registryKey } from "../registry";
 
@@ -95,10 +96,30 @@ const context: OrielFormContext = {
 
 provide(orielFormKey, context);
 
+// When this form owns a modal's schema it drives the modal's lifecycle: the
+// modal closes on a successful submit unless it opted to keep open, and the
+// form's in-flight state is mirrored up so the modal can block a dismiss
+// mid-submit (ADR-0018 amendment A1/A5). A page form injects nothing here and
+// keeps its prior behaviour, which is the presentation-agnostic property: one
+// handler and one form serve both a page and a dialog with no branching.
+const modal = inject(orielModalKey, null);
+
+if (modal) {
+    watchEffect(() => {
+        modal.processing.value = form.processing;
+    });
+}
+
 function onSubmit(): void {
     form.submit({
         preserveScroll: true,
         onSuccess: () => {
+            if (modal && !modal.keepOpen) {
+                modal.close();
+
+                return;
+            }
+
             if (props.resetOnSuccess) {
                 form.reset();
             }

@@ -3,7 +3,7 @@ import { usePage } from "@inertiajs/vue3";
 import { computed, onMounted, watch } from "vue";
 import { isDev } from "../protocol";
 import type { OrielNode } from "../protocol";
-import { useOrielModals } from "../composables/orielModals";
+import { resolvePrefillUrl, useOrielModals } from "../composables/orielModals";
 import OrielModal from "./OrielModal.vue";
 
 // A flashed client transition (ADR-0018 D1). Effects are one-shot; the host
@@ -59,10 +59,13 @@ function consume(list: OrielEffect[]): void {
 
         switch (effect.type) {
             case "open-modal":
-                // A server-opened (chained) modal carries its data inline as
-                // field defaults, so it fetches no prefill.
+                // Prefill is opt in (ADR-0018 amendment A2), derived the same
+                // way as a clicked modal: a chained modal carries its data
+                // inline as field defaults and declares none, so it fetches
+                // nothing; a server-opened modal that does declare prefill honors
+                // it through the shared resolver.
                 if (effect.node !== undefined) {
-                    open(effect.node);
+                    open(effect.node, resolvePrefillUrl(effect.node));
                 }
 
                 break;

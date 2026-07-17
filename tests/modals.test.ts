@@ -18,6 +18,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import type { OrielNode } from "../src";
 import { OrielModalHost, useOrielModals } from "../src";
+import { resolvePrefillUrl } from "../src/composables/orielModals";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
@@ -103,5 +104,50 @@ describe("modal stack", () => {
 
         expect(modals.stack.value[0]?.prefillUrl).toBe("/users/5");
         expect(modals.stack.value[1]?.prefillUrl).toBeUndefined();
+    });
+
+    it("nets one modal from an id-scoped close and a flashed open, whichever runs first", () => {
+        const stepOne = modals.open(editNode("Step 1"));
+
+        // The response both closes the submitting step (by its own id) and opens
+        // the next; the stack settles to the next step regardless of order.
+        modals.close(stepOne);
+        modals.open(editNode("Step 2"));
+
+        expect(modals.stack.value).toHaveLength(1);
+        expect(modals.stack.value[0]?.node.props?.label).toBe("Step 2");
+
+        // Reverse order settles identically because the close targets an id, not
+        // the top of the stack.
+        modals.closeAll();
+        const stepA = modals.open(editNode("Step A"));
+        modals.open(editNode("Step B"));
+        modals.close(stepA);
+
+        expect(modals.stack.value).toHaveLength(1);
+        expect(modals.stack.value[0]?.node.props?.label).toBe("Step B");
+    });
+});
+
+describe("prefill resolution", () => {
+    function modalNode(modal: Record<string, unknown>): OrielNode {
+        return { type: "action", props: { label: "Edit", action: "/users/7", modal }, children: [{ type: "text-input", props: { name: "n" } }] };
+    }
+
+    it("fetches the action url for the bare prefill marker", () => {
+        expect(resolvePrefillUrl(modalNode({ prefill: true }))).toBe("/users/7");
+    });
+
+    it("fetches a custom prefill url string", () => {
+        expect(resolvePrefillUrl(modalNode({ prefill: "/users/7/edit-data" }))).toBe("/users/7/edit-data");
+    });
+
+    it("fetches nothing when prefill is absent (a create modal opens instantly)", () => {
+        expect(resolvePrefillUrl(modalNode({}))).toBeUndefined();
+        expect(resolvePrefillUrl({ type: "action", props: { label: "New", action: "/users" }, children: [] })).toBeUndefined();
+    });
+
+    it("fetches nothing when prefill is explicitly false", () => {
+        expect(resolvePrefillUrl(modalNode({ prefill: false }))).toBeUndefined();
     });
 });
