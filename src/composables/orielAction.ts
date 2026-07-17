@@ -74,6 +74,32 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
 }
 
 /**
+ * Fires a bulk action (ADR-0019 D3): a POST Inertia visit carrying the selected
+ * row keys in the body under `records`, with the `mode` flag reserved for the
+ * deferred select-all-matching (v1 always sends the explicit selection). The
+ * visit preserves state so the selection survives the redirect back (ADR-0019 D2
+ * persist). Only keys travel, never row data (ADR-0019 D7).
+ */
+export function fireOrielBulkAction(props: OrielActionProps, keys: string[], processing: Ref<boolean>): void {
+    if (props.action === undefined) {
+        return;
+    }
+
+    router.visit(props.action, {
+        method: props.method ?? "post",
+        data: { records: keys, mode: "explicit" },
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => {
+            processing.value = true;
+        },
+        onFinish: () => {
+            processing.value = false;
+        },
+    });
+}
+
+/**
  * Owns a single action's fire and pending state (ADR-0015 D4). The standalone
  * OrielAction is a button presentation over this; a dropdown menu item is a
  * second presentation. Both call fire() to run the same behaviour and disable

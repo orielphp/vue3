@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
-import { ChevronDown, ChevronsUpDown, ChevronUp } from "@lucide/vue";
+import { Check, ChevronDown, ChevronsUpDown, ChevronUp, Minus } from "@lucide/vue";
 import { computed } from "vue";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -11,9 +12,11 @@ import {
     type TableSortState,
     useOrielTableState,
 } from "../composables/orielTableState";
+import { useOrielSelection } from "../composables/orielSelection";
 import type { RowActionNode } from "../lib/rowActions";
 import { isInteractiveDescendant } from "../lib/rowNavigation";
 import type { TableTranslations } from "../lib/tableTranslations";
+import type { OrielNode } from "../protocol";
 import OrielTableFilterChips from "./table/OrielTableFilterChips.vue";
 import OrielTablePagination from "./table/OrielTablePagination.vue";
 import OrielTableRowActionsCell from "./table/OrielTableRowActionsCell.vue";
@@ -49,6 +52,7 @@ const props = defineProps<{
     search?: TableSearchState;
     filters?: TableFilterState[];
     recordActions?: RowActionNode[];
+    toolbarActions?: OrielNode[];
     pagination?: TablePagination;
     emptyStateHeading?: string;
     emptyStateDescription?: string;
@@ -75,8 +79,22 @@ const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5,
 
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
 const hasRecordActions = computed(() => recordActions.value.length > 0);
-// The row-action column widens the header, skeleton, and empty-state spans.
-const columnSpan = computed(() => columns.value.length + (hasRecordActions.value ? 1 : 0));
+
+// Bulk actions (ADR-0019): the selection checkbox column is renderer injected
+// when the toolbar carries a bulk action, never authored. The selection is a set
+// of the reserved _key values; it persists across pagination through the
+// preserveState navigation and clears on a search or filter change.
+const toolbarActions = computed<OrielNode[]>(() => props.toolbarActions ?? []);
+const hasBulkActions = computed(() => toolbarActions.value.some((node) => node.type === "bulk-action"));
+const selection = useOrielSelection(props);
+const pageKeys = computed(() => displayRows.value.map((row) => row._key));
+const headerState = computed(() => selection.pageState(pageKeys.value));
+
+// The row-action and selection columns each widen the header, skeleton, and
+// empty-state spans.
+const columnSpan = computed(
+    () => columns.value.length + (hasRecordActions.value ? 1 : 0) + (hasBulkActions.value ? 1 : 0),
+);
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
 const activeFilterCount = computed(() => filters.value.filter((filter) => (filter.value ?? "") !== "").length);
@@ -146,7 +164,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 <template>
     <div :aria-busy="loading || undefined">
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0"
             :search="search"
             :filters="filters"
             :active-filter-count="activeFilterCount"
@@ -154,6 +172,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :set-filter="setFilter"
             :reset-filters="resetFilters"
             :tr="tr"
+            :toolbar-actions="toolbarActions"
+            :selection-count="selection.count.value"
+            :selection-keys="selection.keys.value"
+            :clear-selection="selection.clear"
         />
 
         <OrielTableFilterChips
@@ -166,6 +188,17 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <Table>
             <TableHeader>
                 <TableRow>
+                    <TableHead v-if="hasBulkActions" class="w-10">
+                        <Checkbox
+                            :model-value="headerState"
+                            :aria-label="tr('selectPage', 'Select all on this page')"
+                            data-slot="table-select-page"
+                            @update:model-value="selection.togglePage(pageKeys)"
+                        >
+                            <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
+                            <Check v-else class="size-3.5" />
+                        </Checkbox>
+                    </TableHead>
                     <TableHead v-for="column in columns" :key="column.key" :aria-sort="ariaSort(column.key)">
                         <button
                             v-if="column.sortable"
@@ -188,6 +221,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             <TableBody>
                 <template v-if="loading">
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
+                        <TableCell v-if="hasBulkActions">
+                            <Skeleton class="h-4 w-4" />
+                        </TableCell>
                         <TableCell v-for="column in columns" :key="column.key">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
@@ -220,6 +256,14 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :class="row._url !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined"
                         @click="onRowClick($event, row)"
                     >
+                        <TableCell v-if="hasBulkActions" class="w-10" @click.stop>
+                            <Checkbox
+                                :model-value="selection.isSelected(row._key)"
+                                :aria-label="tr('selectRow', 'Select row')"
+                                data-slot="table-select-row"
+                                @update:model-value="selection.toggle(row._key)"
+                            />
+                        </TableCell>
                         <TableCell v-for="(column, index) in columns" :key="column.key">
                             <a
                                 v-if="index === 0 && row._url !== undefined"

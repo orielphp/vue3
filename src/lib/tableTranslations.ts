@@ -14,6 +14,10 @@ export interface TableTranslations {
     filteredEmptyHeading?: string;
     filteredEmptyDescription?: string;
     filteredEmptyReset?: string;
+    selectedCount?: string;
+    clearSelection?: string;
+    selectRow?: string;
+    selectPage?: string;
 }
 
 // Resolves a node owned string to its wire value or the English tolerance

@@ -1,0 +1,68 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { LoaderCircle } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { fireOrielBulkAction, type OrielActionProps } from "../../composables/orielAction";
+import { surfaceColor } from "../../lib/colorVariant";
+import type { OrielNode } from "../../protocol";
+import OrielConfirmDialog from "../OrielConfirmDialog.vue";
+
+// A bulk-action node (ADR-0019 D5). It reuses the action chrome and the hoisted
+// confirmation dialog, but fires through fireOrielBulkAction with the current
+// selection keys rather than the plain fire. The toolbar only renders it once a
+// selection exists (ADR-0019 D4), so it never needs its own visibility gate.
+const props = defineProps<{
+    node: OrielNode;
+    keys: string[];
+    count: number;
+}>();
+
+const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
+const label = computed(() => actionProps.value.label);
+const confirm = computed(() => actionProps.value.confirm === true);
+const modal = computed(() => actionProps.value.modal);
+const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
+
+// The count-aware confirm description (ADR-0019 D6): the :count token is
+// interpolated client side with the live selection count, since the server
+// cannot see a count that exists only after a client selection.
+const description = computed(() => modal.value?.description?.replaceAll(":count", String(props.count)));
+
+const processing = ref(false);
+
+function fire(): void {
+    fireOrielBulkAction(actionProps.value, props.keys, processing);
+}
+</script>
+
+<template>
+    <AlertDialog v-if="confirm">
+        <AlertDialogTrigger as-child>
+            <Button :variant="surface.variant" :class="surface.class" :disabled="processing" data-slot="bulk-action">
+                <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+                {{ label }}
+            </Button>
+        </AlertDialogTrigger>
+        <OrielConfirmDialog
+            :heading="modal?.heading"
+            :description="description"
+            :submit-label="modal?.submitLabel"
+            :cancel-label="modal?.cancelLabel"
+            :surface="surface"
+            @confirm="fire"
+        />
+    </AlertDialog>
+
+    <Button
+        v-else
+        :variant="surface.variant"
+        :class="surface.class"
+        :disabled="processing"
+        data-slot="bulk-action"
+        @click="fire"
+    >
+        <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+        {{ label }}
+    </Button>
+</template>
