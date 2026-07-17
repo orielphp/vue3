@@ -1,6 +1,7 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
-import { ref } from "vue";
+import { getCurrentInstance, inject, ref } from "vue";
+import { orielEnvelopePropKey } from "./orielPage";
 
 export interface TableSortState {
     column: string;
@@ -31,6 +32,9 @@ interface TableStateProps {
     sort?: TableSortState;
     search?: TableSearchState;
     filters?: TableFilterState[];
+    // Explicit override for a hand-wired mount outside OrielPage (ADR-0021
+    // D5); when unset, the injected envelope prop name is used instead.
+    envelopePropName?: string;
 }
 
 // Typing debounce before the search navigates, so a keystroke does not fire a
@@ -49,6 +53,15 @@ export function useOrielTableState(props: TableStateProps) {
     // skeleton rows and aria-busy (ADR-0011 D7).
     const loading = ref(false);
 
+    // Resolved once here, not inside navigate() (ADR-0021 D5): an explicit
+    // override wins, otherwise the envelope prop name OrielPage provided
+    // through the injection key. getCurrentInstance() guards the inject()
+    // call because this composable is also called directly outside any
+    // component instance in a few unit tests, and inject() outside setup()
+    // only warns rather than throwing; that call pattern has no instance to
+    // inject into anyway, so it is left to fall back to an unscoped visit.
+    const propName = props.envelopePropName ?? (getCurrentInstance() ? inject(orielEnvelopePropKey, undefined) : undefined);
+
     function navigate(params: Record<string, string | null>): void {
         const url = new URL(window.location.href);
 
@@ -61,6 +74,7 @@ export function useOrielTableState(props: TableStateProps) {
         }
 
         router.get(url.pathname + url.search, {}, {
+            ...(propName !== undefined ? { only: [propName] } : {}),
             preserveState: true,
             preserveScroll: true,
             onStart: () => {
