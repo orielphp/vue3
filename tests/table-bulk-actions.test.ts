@@ -343,13 +343,15 @@ describe("OrielTable select all matching", () => {
         expect(offer.text()).toBe("Select all 50");
     });
 
-    it("enters all mode with the all-selected banner and the deselect-all control", async () => {
+    it("enters all mode with the all-selected banner and a clear-selection control that keeps one wording in both modes", async () => {
         const wrapper = manyTable();
 
         await enterAllMode(wrapper);
 
         expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("All 50 selected");
-        expect(wrapper.find('[data-slot="table-clear-selection"]').text()).toBe("Deselect all");
+        // The clear control reads "Clear selection" in all mode too, not a
+        // mode-specific "Deselect all" (maintainer preference, one wording).
+        expect(wrapper.find('[data-slot="table-clear-selection"]').text()).toBe("Clear selection");
         // Everything is selected, so the offer is gone and every row reads checked.
         expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-select-page"]').attributes("data-state")).toBe("checked");

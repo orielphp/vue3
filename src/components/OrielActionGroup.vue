@@ -186,6 +186,7 @@ onMounted(() => {
                     <DropdownMenuItem
                         v-for="(item, itemIndex) in (child.children ?? [])"
                         :key="itemIndex"
+                        class="whitespace-nowrap"
                         :variant="itemVariant(item)"
                         :disabled="Boolean(actionProps(item).disabled)"
                         @select="onSelect(item)"
@@ -196,6 +197,7 @@ onMounted(() => {
 
                 <DropdownMenuItem
                     v-else-if="child.type === 'action'"
+                    class="whitespace-nowrap"
                     :variant="itemVariant(child)"
                     :disabled="Boolean(actionProps(child).disabled)"
                     @select="onSelect(child)"

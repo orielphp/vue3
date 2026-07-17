@@ -122,6 +122,7 @@ const activeConfirmSurface = computed(() =>
                     <DropdownMenuItem
                         v-for="(item, itemIndex) in (node.children ?? [])"
                         :key="itemIndex"
+                        class="whitespace-nowrap"
                         :variant="itemVariant(item)"
                         :disabled="Boolean(actionProps(item).disabled)"
                         @select="onSelect(item)"
@@ -132,6 +133,7 @@ const activeConfirmSurface = computed(() =>
 
                 <DropdownMenuItem
                     v-else-if="node.type === 'bulk-action'"
+                    class="whitespace-nowrap"
                     :variant="itemVariant(node)"
                     :disabled="Boolean(actionProps(node).disabled)"
                     @select="onSelect(node)"

@@ -8,8 +8,8 @@ import type { TableTr } from "@/lib/tableTranslations";
 // live count on the left, and on the right the "Select all :total" offer plus the
 // clear control. The parent mounts it only once a selection exists, so count is
 // always at least one. In all mode the count reads "All :total selected" with an
-// empty exclude set, the clear control reads "Deselect all", and the offer shows
-// whenever not every matching record is selected (Filament eager). Templates are
+// empty exclude set, the clear control reads "Clear selection", and the offer
+// shows whenever not every matching record is selected (Filament eager). Templates are
 // interpolated client side, the ADR-0019 D6 :count and ADR-0022 D6 :total
 // precedents.
 const props = defineProps<{
@@ -33,11 +33,10 @@ const selectAllLabel = computed(() =>
     props.tr("selectAllMatching", "Select all :total").replaceAll(":total", String(props.total)),
 );
 
-// The clear control names the exit for the active mode: "Deselect all" leaves all
-// mode, "Clear selection" empties an explicit selection. Both call the one clear.
-const clearLabel = computed(() =>
-    props.mode === "all" ? props.tr("deselectAll", "Deselect all") : props.tr("clearSelection", "Clear selection"),
-);
+// The clear control always reads "Clear selection", in both explicit and all
+// mode. One label for the one clear, so the wording never shifts as the selection
+// grows (maintainer preference over Filament's mode-specific copy).
+const clearLabel = computed(() => props.tr("clearSelection", "Clear selection"));
 </script>
 
 <template>
