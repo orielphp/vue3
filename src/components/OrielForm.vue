@@ -26,6 +26,9 @@ const props = withDefaults(
         submitLabel?: string;
         id?: string;
         resetOnSuccess?: boolean;
+        // Initial field values that override the registry defaults, used when a
+        // modal seeds the form from a fetch (ADR-0018 D3). Keyed by field name.
+        prefill?: Record<string, string | number | boolean>;
     }>(),
     { submitLabel: "Submit", method: "post" },
 );
@@ -62,6 +65,10 @@ function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): vo
 
 const initialData: Record<string, FieldValue> = {};
 collectFieldData(props.node, initialData);
+
+// A fetched prefill overrides the registry defaults for the fields it names,
+// leaving any field it omits at its default (ADR-0018 D3).
+Object.assign(initialData, props.prefill ?? {});
 
 const method = (props.method ?? "post") as "post" | "put" | "patch" | "delete";
 const form = useForm(method, props.action ?? "", initialData);

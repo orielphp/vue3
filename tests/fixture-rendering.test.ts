@@ -324,6 +324,17 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find('[data-slot="textarea"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="checkbox"]').exists()).toBe(true);
     },
+
+    "nodes/action-modal.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A form-modal action renders only its trigger button; the modal opens
+        // through the host on click (ADR-0018 D2), so its fields are not inline.
+        const button = wrapper.get("button");
+        expect(button.text()).toBe("Edit");
+        expect(wrapper.find("form").exists()).toBe(false);
+    },
 };
 
 describe("fixture rendering", () => {

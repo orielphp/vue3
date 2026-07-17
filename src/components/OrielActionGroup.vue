@@ -25,7 +25,8 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { fireOrielAction, type OrielActionConfirm, type OrielActionProps } from "../composables/orielAction";
+import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "../composables/orielAction";
+import { useOrielModals } from "../composables/orielModals";
 import type { OrielNode } from "../protocol";
 import { isDev } from "../protocol";
 import { surfaceColor } from "../lib/colorVariant";
@@ -65,6 +66,8 @@ const processing = ref(false);
 const dialogOpen = ref(false);
 const activeConfirm = ref<OrielNode | null>(null);
 
+const { open: openModal } = useOrielModals();
+
 function actionProps(node: OrielNode): OrielActionProps {
     return (node.props ?? {}) as OrielActionProps;
 }
@@ -94,7 +97,16 @@ function needsSeparatorBefore(index: number): boolean {
 function onSelect(node: OrielNode): void {
     const target = actionProps(node);
 
-    if (target.confirm !== undefined) {
+    // A form modal item opens the host modal, seeded from its own route
+    // (ADR-0018 D2). The menu closes on select, so the modal opens cleanly
+    // outside its portal, the same hoisting the confirm dialog relies on.
+    if ((node.children?.length ?? 0) > 0) {
+        openModal(node, target.action);
+
+        return;
+    }
+
+    if (target.confirm === true) {
         activeConfirm.value = node;
         dialogOpen.value = true;
 
@@ -112,9 +124,9 @@ function confirmActive(): void {
     }
 }
 
-// The active action's confirm chrome, passed raw to OrielConfirmDialog, which
-// owns the English default strings.
-const activeConfirmText = computed(() => (activeConfirm.value?.props?.confirm ?? {}) as OrielActionConfirm);
+// The active action's modal chrome, passed raw to OrielConfirmDialog, which
+// owns the English default strings (ADR-0018 D8).
+const activeConfirmText = computed(() => (activeConfirm.value?.props?.modal ?? {}) as OrielActionModal);
 
 const activeConfirmSurface = computed(() =>
     surfaceColor(activeConfirm.value ? actionProps(activeConfirm.value).color : undefined, "action"),
