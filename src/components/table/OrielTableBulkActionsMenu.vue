@@ -7,6 +7,8 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { fireOrielBulkAction, type OrielActionModal, type OrielActionProps } from "../../composables/orielAction";
@@ -15,10 +17,12 @@ import type { OrielNode } from "../../protocol";
 import OrielConfirmDialog from "../OrielConfirmDialog.vue";
 
 // The bulk actions collected behind one "Bulk actions" trigger, top-left of the
-// toolbar (ADR-0020). It mirrors OrielActionGroup's hoisted-confirm pattern, but
-// each item fires through fireOrielBulkAction with the live selection keys, and
-// a confirming item interpolates its :count description with the live selection
-// count (ADR-0019 D6). The toolbar only mounts it once a selection exists.
+// toolbar (ADR-0020). It mirrors OrielActionGroup: a flat bulk-action node is a
+// menu item, and a nested action-group becomes a labelled section fenced by a
+// divider (ADR-0015 section mapping). Each item fires through fireOrielBulkAction
+// with the live selection keys, and a confirming item interpolates its :count
+// description with the live selection count (ADR-0019 D6). The toolbar only
+// mounts it once a selection exists.
 const props = defineProps<{
     nodes: OrielNode[];
     keys: string[];
@@ -39,6 +43,22 @@ function actionProps(node: OrielNode): OrielActionProps {
 
 function itemVariant(node: OrielNode): "default" | "destructive" {
     return actionProps(node).color === "danger" ? "destructive" : "default";
+}
+
+function isSection(node: OrielNode): boolean {
+    return node.type === "action-group";
+}
+
+// One separator fences a section from its siblings: a separator sits before a
+// child when it, or the child before it, is a section, which yields a single
+// divider at each boundary without doubling between adjacent sections (the
+// OrielActionGroup rule).
+function needsSeparatorBefore(index: number): boolean {
+    if (index === 0) {
+        return false;
+    }
+
+    return isSection(props.nodes[index]!) || isSection(props.nodes[index - 1]!);
 }
 
 function onSelect(node: OrielNode): void {
@@ -93,15 +113,31 @@ const activeConfirmSurface = computed(() =>
             </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-            <DropdownMenuItem
-                v-for="(node, index) in props.nodes"
-                :key="node.key ?? `bulk-${index}`"
-                :variant="itemVariant(node)"
-                :disabled="Boolean(actionProps(node).disabled)"
-                @select="onSelect(node)"
-            >
-                {{ actionProps(node).label }}
-            </DropdownMenuItem>
+            <template v-for="(node, index) in props.nodes" :key="node.key ?? `bulk-${index}`">
+                <DropdownMenuSeparator v-if="needsSeparatorBefore(index)" />
+
+                <template v-if="node.type === 'action-group'">
+                    <DropdownMenuLabel v-if="node.props?.label">{{ node.props.label }}</DropdownMenuLabel>
+                    <DropdownMenuItem
+                        v-for="(item, itemIndex) in (node.children ?? [])"
+                        :key="itemIndex"
+                        :variant="itemVariant(item)"
+                        :disabled="Boolean(actionProps(item).disabled)"
+                        @select="onSelect(item)"
+                    >
+                        {{ actionProps(item).label }}
+                    </DropdownMenuItem>
+                </template>
+
+                <DropdownMenuItem
+                    v-else-if="node.type === 'bulk-action'"
+                    :variant="itemVariant(node)"
+                    :disabled="Boolean(actionProps(node).disabled)"
+                    @select="onSelect(node)"
+                >
+                    {{ actionProps(node).label }}
+                </DropdownMenuItem>
+            </template>
         </DropdownMenuContent>
     </DropdownMenu>
 

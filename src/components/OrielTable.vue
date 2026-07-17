@@ -13,6 +13,7 @@ import {
     useOrielTableState,
 } from "../composables/orielTableState";
 import { useOrielSelection } from "../composables/orielSelection";
+import { nodeHasBulkAction } from "../lib/bulkActions";
 import type { RowActionNode } from "../lib/rowActions";
 import { isInteractiveDescendant } from "../lib/rowNavigation";
 import type { TableTranslations } from "../lib/tableTranslations";
@@ -86,7 +87,7 @@ const hasRecordActions = computed(() => recordActions.value.length > 0);
 // of the reserved _key values; it persists across pagination through the
 // preserveState navigation and clears on a search or filter change.
 const toolbarActions = computed<OrielNode[]>(() => props.toolbarActions ?? []);
-const hasBulkActions = computed(() => toolbarActions.value.some((node) => node.type === "bulk-action"));
+const hasBulkActions = computed(() => toolbarActions.value.some(nodeHasBulkAction));
 const selection = useOrielSelection(props);
 const pageKeys = computed(() => displayRows.value.map((row) => row._key));
 const headerState = computed(() => selection.pageState(pageKeys.value));
