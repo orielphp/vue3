@@ -1,5 +1,5 @@
-import { mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
@@ -14,6 +14,10 @@ import { fireOrielBulkAction } from "../src/composables/orielAction";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
+
+// Each table mounts a portalled bulk-actions menu; unmount between tests so a
+// prior test's still-open menu never shadows the next one's portalled items.
+enableAutoUnmount(afterEach);
 
 const TRANSLATIONS = {
     selectedCount: ":count selected",
@@ -58,13 +62,37 @@ function bulkTableNode(overrides: Record<string, unknown> = {}): OrielNode {
 }
 
 function renderBulkTable(overrides: Record<string, unknown> = {}) {
-    return mount(OrielNodeRenderer, { props: { node: bulkTableNode(overrides) } });
+    return mount(OrielNodeRenderer, { attachTo: document.body, props: { node: bulkTableNode(overrides) } });
+}
+
+// The bulk actions live behind a portalled "Bulk actions" dropdown (ADR-0020),
+// so opening it and reading its items mirrors the OrielActionGroup suite.
+async function openBulkMenu(wrapper: ReturnType<typeof renderBulkTable>): Promise<void> {
+    await wrapper.find('[data-slot="table-bulk-actions"]').trigger("click");
+    await flushPromises();
+}
+
+function bulkMenuItem(label: string): HTMLElement {
+    const items = Array.from(document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]'));
+    const found = items.find((item) => item.textContent?.trim() === label);
+
+    if (found === undefined) {
+        throw new Error(`No bulk menu item labelled "${label}".`);
+    }
+
+    return found;
 }
 
 beforeEach(() => {
     hoisted.get.mockReset();
     hoisted.visit.mockReset();
     window.history.replaceState({}, "", "/users");
+});
+
+afterEach(() => {
+    document.body
+        .querySelectorAll('[data-slot^="dropdown-menu"], [data-slot^="alert-dialog"]')
+        .forEach((node) => node.remove());
 });
 
 describe("OrielTable bulk actions", () => {
@@ -79,17 +107,17 @@ describe("OrielTable bulk actions", () => {
         const wrapper = renderBulkTable();
 
         expect(wrapper.text()).toContain("New user");
-        expect(wrapper.find('[data-slot="bulk-action"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-bulk-actions"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-selection-count"]').exists()).toBe(false);
     });
 
-    it("reveals the count and the bulk button once a row is selected", async () => {
+    it("reveals the count banner and the bulk-actions trigger once a row is selected", async () => {
         const wrapper = renderBulkTable();
 
         await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
 
         expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("1 selected");
-        expect(wrapper.find('[data-slot="bulk-action"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-bulk-actions"]').exists()).toBe(true);
     });
 
     it("selects and clears the whole page from the header checkbox", async () => {
@@ -141,22 +169,47 @@ describe("OrielTable bulk actions", () => {
         expect(wrapper.find('[data-slot="table-select-page"]').attributes("data-state")).not.toBe("checked");
     });
 
-    it("does not fire a confirmed bulk action on the trigger click alone", async () => {
+    it("opens a hoisted confirm dialog for a confirming bulk action without firing", async () => {
         const wrapper = renderBulkTable();
 
         await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
-        await wrapper.find('[data-slot="bulk-action"]').trigger("click");
+        await openBulkMenu(wrapper);
+        bulkMenuItem("Deactivate selected").click();
+        await flushPromises();
 
         expect(hoisted.visit).not.toHaveBeenCalled();
+        const dialog = document.body.querySelector('[data-slot="alert-dialog-content"]');
+        expect(dialog).not.toBeNull();
+        // The :count token is interpolated with the live selection count (ADR-0019 D6).
+        expect(dialog?.textContent).toContain("Deactivate 1 users?");
     });
 
-    it("fires a non-confirming bulk action with the selection body on click", async () => {
+    it("fires a confirming bulk action with the selection body after the dialog is confirmed", async () => {
+        const wrapper = renderBulkTable();
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await openBulkMenu(wrapper);
+        bulkMenuItem("Deactivate selected").click();
+        await flushPromises();
+
+        (document.body.querySelector('[data-slot="alert-dialog-action"]') as HTMLElement).click();
+        await flushPromises();
+
+        expect(hoisted.visit).toHaveBeenCalledWith(
+            "/users/deactivate",
+            expect.objectContaining({ data: { records: ["1"], mode: "explicit" } }),
+        );
+    });
+
+    it("fires a non-confirming bulk action with the selection body from the menu", async () => {
         const wrapper = renderBulkTable({
             toolbarActions: [{ type: "bulk-action", props: { label: "Export selected", action: "/users/export" } }],
         });
 
         await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
-        await wrapper.find('[data-slot="bulk-action"]').trigger("click");
+        await openBulkMenu(wrapper);
+        bulkMenuItem("Export selected").click();
+        await flushPromises();
 
         expect(hoisted.visit).toHaveBeenCalledWith(
             "/users/export",

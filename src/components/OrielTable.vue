@@ -20,6 +20,7 @@ import type { OrielNode } from "../protocol";
 import OrielTableFilterChips from "./table/OrielTableFilterChips.vue";
 import OrielTablePagination from "./table/OrielTablePagination.vue";
 import OrielTableRowActionsCell from "./table/OrielTableRowActionsCell.vue";
+import OrielTableSelectionBanner from "./table/OrielTableSelectionBanner.vue";
 import OrielTableToolbar from "./table/OrielTableToolbar.vue";
 
 interface TableColumn {
@@ -175,13 +176,19 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :toolbar-actions="toolbarActions"
             :selection-count="selection.count.value"
             :selection-keys="selection.keys.value"
-            :clear-selection="selection.clear"
         />
 
         <OrielTableFilterChips
             :filters="filters"
             :set-filter="setFilter"
             :clear-filters="clearFilters"
+            :tr="tr"
+        />
+
+        <OrielTableSelectionBanner
+            v-if="hasBulkActions && selection.count.value > 0"
+            :count="selection.count.value"
+            :clear-selection="selection.clear"
             :tr="tr"
         />
 
@@ -289,7 +296,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :pagination="pagination"
             :on-page="onPage"
             :on-per-page="onPerPage"
-            :per-page-label="tr('perPage', 'Rows per page')"
+            :tr="tr"
         />
     </div>
 </template>

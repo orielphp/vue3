@@ -9,7 +9,7 @@ import type { TableFilterState, TableSearchState } from "../../composables/oriel
 import type { TableTr } from "../../lib/tableTranslations";
 import { isDev, type OrielNode } from "../../protocol";
 import OrielAction from "../OrielAction.vue";
-import OrielBulkAction from "./OrielBulkAction.vue";
+import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids
 // an empty item value, so this stands in for "no selection" and maps back to
@@ -18,7 +18,7 @@ const ANY_VALUE = "__any";
 
 // The search and filter wire state, the active-filter count, the composable
 // mutators the toolbar drives, the parent's string resolver, and the toolbar
-// actions plus the live selection they act on (ADR-0019).
+// actions plus the live selection the bulk menu acts on (ADR-0019, ADR-0020).
 const props = defineProps<{
     search?: TableSearchState;
     filters: TableFilterState[];
@@ -30,7 +30,6 @@ const props = defineProps<{
     toolbarActions: OrielNode[];
     selectionCount: number;
     selectionKeys: string[];
-    clearSelection: () => void;
 }>();
 
 // The search box is seeded from the server-rendered value and resynced when the
@@ -43,15 +42,14 @@ watch(
     },
 );
 
-// Plain actions render always (ADR-0019 D4); bulk actions render only once a
-// selection exists. A group or an unknown type is not presented in v1 (grouped
-// toolbar presentation is deferred), so it is tolerated rather than rendered.
+// Plain actions render always (ADR-0019 D4); bulk actions collect behind the
+// "Bulk actions" menu, which the template mounts only once a selection exists
+// (ADR-0020). A group or an unknown type is not presented in v1, so it is
+// tolerated rather than rendered.
 const plainActions = computed(() => props.toolbarActions.filter((node) => node.type === "action"));
 const bulkActions = computed(() => props.toolbarActions.filter((node) => node.type === "bulk-action"));
 
-const selectedLabel = computed(() =>
-    props.tr("selectedCount", ":count selected").replaceAll(":count", String(props.selectionCount)),
-);
+const filtersLabel = computed(() => props.tr("filters", "Filters"));
 
 onMounted(() => {
     if (!isDev()) {
@@ -81,53 +79,57 @@ function onFilter(name: string, value: unknown): void {
 
 <template>
     <div class="flex flex-wrap items-center gap-2 pb-4">
-        <div v-if="props.search?.enabled" data-slot="table-search" class="max-w-xs flex-1">
-            <Input
-                :model-value="searchTerm"
-                type="search"
-                :placeholder="props.tr('search', 'Search')"
-                :aria-label="props.tr('search', 'Search')"
-                class="w-full"
-                @update:model-value="onSearchInput"
-            />
-        </div>
+        <!-- Bulk actions collect behind one trigger, pinned to the leading edge,
+        surfacing only once a selection exists (ADR-0020, Filament placement). -->
+        <OrielTableBulkActionsMenu
+            v-if="props.selectionCount > 0 && bulkActions.length > 0"
+            :nodes="bulkActions"
+            :keys="props.selectionKeys"
+            :count="props.selectionCount"
+            :label="props.tr('bulkActions', 'Bulk actions')"
+        />
 
+        <!-- The trailing group: any plain actions, then the search box, then the
+        icon-only filter trigger (ADR-0012 A1 home, restyled to Filament). -->
         <div class="ml-auto flex items-center gap-2" data-slot="table-toolbar-actions">
-            <template v-if="props.selectionCount > 0">
-                <span data-slot="table-selection-count" class="text-sm text-muted-foreground">{{ selectedLabel }}</span>
-                <Button variant="ghost" size="sm" data-slot="table-clear-selection" @click="props.clearSelection">
-                    {{ props.tr('clearSelection', 'Clear selection') }}
-                </Button>
-                <OrielBulkAction
-                    v-for="(node, index) in bulkActions"
-                    :key="node.key ?? `bulk-${index}`"
-                    :node="node"
-                    :keys="props.selectionKeys"
-                    :count="props.selectionCount"
-                />
-            </template>
-
             <OrielAction
                 v-for="(node, index) in plainActions"
                 :key="node.key ?? `toolbar-${index}`"
                 :node="node"
             />
 
+            <div v-if="props.search?.enabled" data-slot="table-search" class="w-full sm:w-64">
+                <Input
+                    :model-value="searchTerm"
+                    type="search"
+                    :placeholder="props.tr('search', 'Search')"
+                    :aria-label="props.tr('search', 'Search')"
+                    class="w-full"
+                    @update:model-value="onSearchInput"
+                />
+            </div>
+
             <Popover v-if="props.filters.length > 0">
                 <PopoverTrigger as-child>
-                    <Button variant="outline" size="sm" data-slot="table-filters-trigger">
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        class="relative"
+                        data-slot="table-filters-trigger"
+                        :aria-label="filtersLabel"
+                        :title="filtersLabel"
+                    >
                         <ListFilter class="size-4" />
-                        {{ props.tr('filters', 'Filters') }}
                         <span
                             v-if="props.activeFilterCount > 0"
                             data-slot="table-filters-count"
-                            class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs text-primary-foreground"
+                            class="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground"
                         >
                             {{ props.activeFilterCount }}
                         </span>
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-72" data-slot="table-filters">
+                <PopoverContent class="w-72" data-slot="table-filters" align="end">
                     <div class="flex flex-col gap-3">
                         <div v-for="filter in props.filters" :key="filter.name" class="flex flex-col gap-1.5">
                             <label class="text-sm font-medium">{{ filter.label }}</label>
