@@ -1,9 +1,9 @@
 import type { Component, PropType, VNodeChild } from "vue";
 import { defineComponent, h, inject } from "vue";
-import type { OrielNode } from "../protocol";
-import { isDev } from "../protocol";
-import type { OrielRegistry } from "../registry";
-import { defaultRegistry, registryKey } from "../registry";
+import type { OrielNode } from "@/protocol";
+import { isDev } from "@/protocol";
+import type { OrielRegistry } from "@/registry";
+import { defaultRegistry, registryKey } from "@/registry";
 
 /**
  * Props the resolved component declares, or null when it declares none

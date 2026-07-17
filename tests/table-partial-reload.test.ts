@@ -9,8 +9,8 @@ const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
 // app.
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
-import { orielEnvelopePropKey } from "../src/composables/orielPage";
-import { useOrielTableState } from "../src/composables/orielTableState";
+import { orielEnvelopePropKey } from "@/composables/orielPage";
+import { useOrielTableState } from "@/composables/orielTableState";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

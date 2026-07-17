@@ -1,7 +1,7 @@
 import { Head } from "@inertiajs/vue3";
 import { defineComponent, h, provide, type PropType } from "vue";
-import { orielEnvelopePropKey } from "../composables/orielPage";
-import type { OrielEnvelope } from "../protocol";
+import { orielEnvelopePropKey } from "@/composables/orielPage";
+import type { OrielEnvelope } from "@/protocol";
 import OrielRenderer from "./OrielRenderer";
 
 /**

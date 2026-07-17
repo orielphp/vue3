@@ -1,6 +1,6 @@
 import type { InjectionKey, Ref } from "vue";
 import { ref } from "vue";
-import type { OrielNode } from "../protocol";
+import type { OrielNode } from "@/protocol";
 
 /**
  * One open modal on the host stack (ADR-0018 D4). `node` is an action node

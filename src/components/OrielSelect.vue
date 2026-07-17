@@ -2,7 +2,7 @@
 import { computed, useId } from "vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useOrielField } from "../composables/orielForm";
+import { useOrielField } from "@/composables/orielForm";
 
 interface SelectOption {
     value: string | number;

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
 import { computed, onMounted, watch } from "vue";
-import { isDev } from "../protocol";
-import type { OrielNode } from "../protocol";
-import { resolvePrefillUrl, useOrielModals } from "../composables/orielModals";
+import { isDev } from "@/protocol";
+import type { OrielNode } from "@/protocol";
+import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import OrielModal from "./OrielModal.vue";
 
 // A flashed client transition (ADR-0018 D1). Effects are one-shot; the host

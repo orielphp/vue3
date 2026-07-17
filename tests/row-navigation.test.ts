@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isInteractiveDescendant } from "../src/lib/rowNavigation";
+import { isInteractiveDescendant } from "@/lib/rowNavigation";
 
 function elementFromHtml(html: string): Element {
     const container = document.createElement("div");

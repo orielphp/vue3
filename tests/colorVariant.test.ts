@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { surfaceColor, textColor } from "../src/lib/colorVariant";
+import { surfaceColor, textColor } from "@/lib/colorVariant";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();

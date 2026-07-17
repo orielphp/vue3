@@ -17,8 +17,20 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 
 Group design decisions that need the maintainer by dependency and resolve them in rounds. Open the checkpoint with the round plan (how many rounds, which decisions in each) so the full decision surface is visible up front. Within a round, batch every decision that does not depend on an unanswered one; across rounds, ask serially and adapt each later round to the earlier verdicts. Each decision is a question with two or three labelled options, a one line trade off each, and a recommendation to elect. A sub question a verdict leaves open is restated once next round, then defaulted to the recommendation and recorded in the ADR. Additive stays the default before 1.0; a superior conflicting design is presented as a labelled BREAKING option (what breaks, migration cost, ADR plan) with Filament v5 shape as the tiebreaker, never executed silently. Full policy in `../oriel/docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17, protocol v3).
 
+## Import convention (Part 0a, 2026-07-17)
+- Every cross-directory import in `src/**` and `tests/**` uses the `@/` alias, which maps to `src/` (`vite.config.ts` and `vitest.config.ts` resolve.alias, and the `tsconfig.json` `@/*` path, so it resolves under Vite, Vitest, and `vue-tsc` alike).
+- A bare `./Name` is reserved for a same-directory sibling only; a subdirectory or parent directory is never reached through a relative `./` or `../` segment.
+- Parent-relative (`../`) imports are forbidden outright. ESLint's `no-restricted-imports` (see below) enforces this.
+- The vendored `src/components/ui/**` tree is exempt: it stays byte-identical to its `shadcn-vue` source and is excluded from both the convention and the ESLint config.
+- In `tests/**`, the library barrel is imported as `@/index`, not a bare `@/` (verified to resolve identically under Vitest and `vue-tsc`).
+
+## ESLint and the dist alias guard
+- `eslint.config.js` is a flat config: `@eslint/js` recommended, `typescript-eslint` recommended, and `eslint-plugin-vue`'s `flat/recommended`, plus the `no-restricted-imports` rule enforcing the import convention above. `src/components/ui/**` and `dist/**` are ignored. `npm run lint` must be clean before any report.
+- The vendored UI tree predates ESLint and has no Prettier or other formatter, so the purely cosmetic `eslint-plugin-vue` formatting rules (`vue/html-indent`, `vue/max-attributes-per-line`, `vue/singleline-html-element-content-newline`) are turned off rather than forced onto ~800 pre-existing locations; `vue/require-default-prop` is off because it does not understand the `defineProps<T>()` plus `withDefaults()` pattern used throughout. These overrides are documented inline in `eslint.config.js`.
+- `npm run build` chains `check:alias` (`vite build && npm run check:alias`), which greps `dist/index.js` and `dist/index.d.ts` for the literal `@/` and fails the build if the alias leaked into the built output instead of being fully resolved.
+
 ## Green bar (all pass before any report)
-- `npm test` (Vitest, happy-dom), `npm run typecheck` (vue-tsc), `npm run build`.
+- `npm test` (Vitest, happy-dom), `npm run typecheck` (vue-tsc), `npm run build` (which also runs the dist alias guard), `npm run lint` (ESLint).
 - Tailwind does not run at build time. Class literals must survive verbatim into `dist/index.js`. After a build, grep new class strings in `dist` and confirm runtime deps stay externalised (`rg -c 'reka-ui' dist/index.js` returns 1).
 - Any renderer change that affects rendered output requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. That suite now gates accessibility at the serious level (axe) on every page in both modes, per the ADR-0009 amendment, so a contrast regression on a rendered surface fails the suite. See `../oriel/docs/adr/0009-testing-strategy.md` and `../oriel/docs/adr/0010-theming.md`.
 

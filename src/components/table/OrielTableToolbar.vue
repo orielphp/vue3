@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { TableFilterState, TableSearchState } from "../../composables/orielTableState";
-import { nodeHasBulkAction } from "../../lib/bulkActions";
-import type { SelectionPayload } from "../../composables/orielSelection";
-import type { TableTr } from "../../lib/tableTranslations";
-import { isDev, type OrielNode } from "../../protocol";
-import OrielAction from "../OrielAction.vue";
+import type { TableFilterState, TableSearchState } from "@/composables/orielTableState";
+import { nodeHasBulkAction } from "@/lib/bulkActions";
+import type { SelectionPayload } from "@/composables/orielSelection";
+import type { TableTr } from "@/lib/tableTranslations";
+import { isDev, type OrielNode } from "@/protocol";
+import OrielAction from "@/components/OrielAction.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids

@@ -8,7 +8,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import type { SurfaceColor } from "../lib/colorVariant";
+import type { SurfaceColor } from "@/lib/colorVariant";
 
 // The shared confirm dialog content, mounted inside the per-adapter AlertDialog
 // shell (OrielAction's uncontrolled trigger, OrielActionGroup's controlled

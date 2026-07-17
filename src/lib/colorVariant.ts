@@ -1,4 +1,4 @@
-import { isDev } from "../protocol";
+import { isDev } from "@/protocol";
 
 type SurfaceVariant = "default" | "destructive" | "secondary";
 

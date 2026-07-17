@@ -1,4 +1,4 @@
-import type { OrielNode } from "../protocol";
+import type { OrielNode } from "@/protocol";
 
 // True when the node is a bulk action, or an action group that holds one at any
 // depth. Mirrors the server's HasToolbarActions::hasBulkAction() recursion

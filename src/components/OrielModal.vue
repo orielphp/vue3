@@ -11,9 +11,9 @@ import { useHttp } from "@inertiajs/vue3";
 import { LoaderCircle, X } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { OrielActionModal } from "../composables/orielAction";
-import { orielModalKey } from "../composables/orielModals";
-import type { OrielNode } from "../protocol";
+import type { OrielActionModal } from "@/composables/orielAction";
+import { orielModalKey } from "@/composables/orielModals";
+import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 

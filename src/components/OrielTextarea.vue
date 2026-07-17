@@ -2,7 +2,7 @@
 import { computed, useId } from "vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { useOrielField } from "../composables/orielForm";
+import { useOrielField } from "@/composables/orielForm";
 
 const props = defineProps<{
     name?: string;

@@ -3,8 +3,8 @@ import { X } from "@lucide/vue";
 import { computed } from "vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { TableFilterState } from "../../composables/orielTableState";
-import type { TableTr } from "../../lib/tableTranslations";
+import type { TableFilterState } from "@/composables/orielTableState";
+import type { TableTr } from "@/lib/tableTranslations";
 
 // The filter wire state and the composable mutators the chip row drives, plus
 // the parent's string resolver.

@@ -25,11 +25,11 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "../composables/orielAction";
-import { useOrielModals } from "../composables/orielModals";
-import type { OrielNode } from "../protocol";
-import { isDev } from "../protocol";
-import { surfaceColor } from "../lib/colorVariant";
+import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
+import { useOrielModals } from "@/composables/orielModals";
+import type { OrielNode } from "@/protocol";
+import { isDev } from "@/protocol";
+import { surfaceColor } from "@/lib/colorVariant";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` is an optional override on the trigger button, so a table can make the

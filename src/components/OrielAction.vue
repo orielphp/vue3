@@ -15,10 +15,10 @@ import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { type OrielActionProps, useOrielAction } from "../composables/orielAction";
-import { resolvePrefillUrl, useOrielModals } from "../composables/orielModals";
-import type { OrielNode } from "../protocol";
-import { surfaceColor } from "../lib/colorVariant";
+import { type OrielActionProps, useOrielAction } from "@/composables/orielAction";
+import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import type { OrielNode } from "@/protocol";
+import { surfaceColor } from "@/lib/colorVariant";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` is an optional override on the trigger button so a host context can

@@ -21,9 +21,9 @@ vi.mock("@inertiajs/vue3", () => ({
     router: { get: hoisted.get },
 }));
 
-import type { OrielEnvelope } from "../src";
-import OrielPage from "../src/components/OrielPage";
-import OrielRenderer from "../src/components/OrielRenderer";
+import type { OrielEnvelope } from "@/index";
+import OrielPage from "@/components/OrielPage";
+import OrielRenderer from "@/components/OrielRenderer";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

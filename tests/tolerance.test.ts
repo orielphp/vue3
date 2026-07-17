@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { OrielEnvelope, OrielNode } from "../src";
-import { OrielNodeRenderer, OrielRenderer, SUPPORTED_PROTOCOL } from "../src";
+import type { OrielEnvelope, OrielNode } from "@/index";
+import { OrielNodeRenderer, OrielRenderer, SUPPORTED_PROTOCOL } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();

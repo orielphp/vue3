@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Button } from "@/components/ui/button";
-import type { SelectionMode } from "../../composables/orielSelection";
-import type { TableTr } from "../../lib/tableTranslations";
+import type { SelectionMode } from "@/composables/orielSelection";
+import type { TableTr } from "@/lib/tableTranslations";
 
 // The selection summary strip directly above the table (ADR-0020, ADR-0022): the
 // live count on the left, and on the right the "Select all :total" offer plus the
