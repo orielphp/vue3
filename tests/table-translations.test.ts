@@ -42,7 +42,8 @@ describe("OrielTable strings from the wire", () => {
         const wrapper = renderTable({ ...BASE_TABLE, translations: DE_TRANSLATIONS });
 
         expect(wrapper.find('[data-slot="table-search"] input').attributes("placeholder")).toBe("Suchen");
-        expect(wrapper.find('[data-slot="table-filters-trigger"]').text()).toContain("Filter");
+        // The filter trigger is icon-only (ADR-0020): its label rides aria-label, not visible text.
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').attributes("aria-label")).toBe("Filter");
         expect(wrapper.find('[data-slot="table-clear-filters"]').text()).toBe("Alle entfernen");
         expect(wrapper.text()).toContain("Zeilen pro Seite");
     });
@@ -59,7 +60,7 @@ describe("OrielTable strings from the wire", () => {
         const wrapper = renderTable(BASE_TABLE);
 
         expect(wrapper.find('[data-slot="table-search"] input').attributes("placeholder")).toBe("Search");
-        expect(wrapper.find('[data-slot="table-filters-trigger"]').text()).toContain("Filters");
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').attributes("aria-label")).toBe("Filters");
         expect(wrapper.find('[data-slot="table-clear-filters"]').text()).toBe("Clear filters");
         expect(wrapper.text()).toContain("Rows per page");
     });

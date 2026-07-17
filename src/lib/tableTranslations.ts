@@ -18,6 +18,11 @@ export interface TableTranslations {
     clearSelection?: string;
     selectRow?: string;
     selectPage?: string;
+    bulkActions?: string;
+    paginationPrevious?: string;
+    paginationNext?: string;
+    paginationMore?: string;
+    paginationSummary?: string;
 }
 
 // Resolves a node owned string to its wire value or the English tolerance
