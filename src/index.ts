@@ -4,6 +4,7 @@ export type { OrielFieldDefault, OrielRegistry, OrielRegistryEntry } from "./reg
 export { createDefaultRegistry, createRegistry } from "./registry";
 export { default as OrielRenderer } from "./components/OrielRenderer";
 export { default as OrielNodeRenderer } from "./components/OrielNodeRenderer";
+export { default as OrielPage } from "./components/OrielPage";
 export { default as OrielStack } from "./components/OrielStack.vue";
 export { default as OrielCard } from "./components/OrielCard.vue";
 export { default as OrielHeading } from "./components/OrielHeading.vue";
