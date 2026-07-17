@@ -224,6 +224,48 @@ describe("OrielTable bulk actions", () => {
         expect(spies.warn).toHaveBeenCalledWith(expect.stringContaining("unsupported toolbar action node type"));
         spies.warn.mockClear();
     });
+
+    // Grouped bulk actions (ADR-0015 section mapping applied to the bulk menu):
+    // a toolbar ActionGroup of bulk actions renders as a labelled section, and
+    // the selection chrome appears even when no flat bulk action exists.
+    const groupedToolbar = [
+        {
+            type: "action-group",
+            props: { label: "More" },
+            children: [{ type: "bulk-action", props: { label: "Archive selected", action: "/users/archive" } }],
+        },
+    ];
+
+    it("reveals the selection chrome when the only toolbar action is a group of bulk actions", async () => {
+        const wrapper = renderBulkTable({ toolbarActions: groupedToolbar });
+
+        // The checkbox column is injected though no flat bulk-action exists.
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
+        expect(spies.warn).not.toHaveBeenCalled();
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        expect(wrapper.find('[data-slot="table-bulk-actions"]').exists()).toBe(true);
+    });
+
+    it("renders a grouped bulk action as a labelled section and fires the grouped item", async () => {
+        const wrapper = renderBulkTable({ toolbarActions: groupedToolbar });
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await openBulkMenu(wrapper);
+
+        const heading = Array.from(
+            document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-label"]'),
+        ).find((node) => node.textContent?.trim() === "More");
+        expect(heading).not.toBeUndefined();
+
+        bulkMenuItem("Archive selected").click();
+        await flushPromises();
+
+        expect(hoisted.visit).toHaveBeenCalledWith(
+            "/users/archive",
+            expect.objectContaining({ data: { records: ["1"], mode: "explicit" } }),
+        );
+    });
 });
 
 describe("fireOrielBulkAction", () => {

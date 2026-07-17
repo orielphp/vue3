@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { TableFilterState, TableSearchState } from "../../composables/orielTableState";
+import { nodeHasBulkAction } from "../../lib/bulkActions";
 import type { TableTr } from "../../lib/tableTranslations";
 import { isDev, type OrielNode } from "../../protocol";
 import OrielAction from "../OrielAction.vue";
@@ -44,10 +45,11 @@ watch(
 
 // Plain actions render always (ADR-0019 D4); bulk actions collect behind the
 // "Bulk actions" menu, which the template mounts only once a selection exists
-// (ADR-0020). A group or an unknown type is not presented in v1, so it is
-// tolerated rather than rendered.
+// (ADR-0020). A flat bulk action and an action group that holds bulk actions
+// both feed that menu (the group renders as a labelled section, ADR-0015); an
+// unknown type is tolerated rather than rendered.
 const plainActions = computed(() => props.toolbarActions.filter((node) => node.type === "action"));
-const bulkActions = computed(() => props.toolbarActions.filter((node) => node.type === "bulk-action"));
+const bulkActions = computed(() => props.toolbarActions.filter(nodeHasBulkAction));
 
 const filtersLabel = computed(() => props.tr("filters", "Filters"));
 
@@ -57,7 +59,7 @@ onMounted(() => {
     }
 
     for (const node of props.toolbarActions) {
-        if (node.type !== "action" && node.type !== "bulk-action") {
+        if (node.type !== "action" && !nodeHasBulkAction(node)) {
             console.warn(
                 `[oriel] Ignoring an unsupported toolbar action node type "${node.type}"; the toolbar renders standalone actions and bulk actions in v1.`,
             );
