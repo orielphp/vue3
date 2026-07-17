@@ -15,8 +15,8 @@ const noParentRelativeImports = {
         {
             patterns: [
                 {
-                    group: ["../*", "../../*", "../../../*"],
-                    message: "Parent-relative imports are forbidden. Use the '@/' alias for cross-directory imports, or './Name' only for a same-directory sibling.",
+                    group: ["../**", "./*/**"],
+                    message: "Relative imports that leave the current directory are forbidden. Use the '@/' alias for any cross-directory import (including a child subdirectory); a bare './Name' is only for a same-directory sibling.",
                 },
             ],
         },
