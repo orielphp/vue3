@@ -10,6 +10,10 @@ Reference Vue 3 renderer for the Oriel wire protocol. Two layers: CLI-vendored s
 3. Any UI-affecting change ships with two verification layers before the report: (a) Pest browser tests in the playground covering the behaviour (the automated regression net), and (b) an agent-browser visual self-review in light and dark with a critical composition review and fixes applied (the design judgment). Neither substitutes for the other. Only irreducible judgment calls escalate.
 4. Work directly on `main`. Never branch. Commit in logical units. Never push.
 
+## Checkpoint protocol and breaking changes (2026-07-17)
+
+Batch design decisions that need the maintainer into one numbered sheet per checkpoint (each item: the question, two or three labelled options with one line trade offs, a recommendation, and any cross dependency stated). The maintainer replies once; ask any follow ups together, never serially. Additive stays the default before 1.0, but present a superior conflicting design as a labelled BREAKING option (what breaks, migration cost, ADR plan) rather than contorting the design or breaking silently, with Filament v5 shape as the tiebreaker. Full policy in `../oriel/docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17).
+
 ## Green bar (all pass before any report)
 - `npm test` (Vitest, happy-dom), `npm run typecheck` (vue-tsc), `npm run build`.
 - Tailwind does not run at build time. Class literals must survive verbatim into `dist/index.js`. After a build, grep new class strings in `dist` and confirm runtime deps stay externalised (`rg -c 'reka-ui' dist/index.js` returns 1).
