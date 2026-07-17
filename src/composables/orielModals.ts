@@ -1,4 +1,4 @@
-import type { Ref } from "vue";
+import type { InjectionKey, Ref } from "vue";
 import { ref } from "vue";
 import type { OrielNode } from "../protocol";
 
@@ -27,6 +27,43 @@ export interface OrielModals {
     open: (node: OrielNode, prefillUrl?: string) => string;
     close: (id?: string) => void;
     closeAll: () => void;
+}
+
+/**
+ * The lifecycle context a modal provides to the OrielForm that owns its schema
+ * (ADR-0018 amendment A1/A5). `close` closes this modal by its own id, so a
+ * default close survives a flashed openModal in the same response; `keepOpen`
+ * holds it open after a successful submit; `processing` mirrors the form's
+ * in-flight state so the modal blocks a dismiss while a submit is on the wire.
+ */
+export interface OrielModalContext {
+    keepOpen: boolean;
+    processing: Ref<boolean>;
+    close: () => void;
+}
+
+export const orielModalKey: InjectionKey<OrielModalContext> = Symbol("oriel-modal");
+
+/**
+ * The prefill url for a modal action (ADR-0018 amendment A2). Prefill is opt in:
+ * absent, the modal opens instantly on the schema's field defaults and fetches
+ * nothing; the bare marker fetches the action's own url (already row-substituted
+ * by the table); a string fetches that url. Shared by the clicked path and the
+ * effect-opened path so both derive the fetch identically.
+ */
+export function resolvePrefillUrl(node: OrielNode): string | undefined {
+    const props = node.props as { action?: string; modal?: { prefill?: boolean | string } } | undefined;
+    const prefill = props?.modal?.prefill;
+
+    if (prefill === true) {
+        return props?.action;
+    }
+
+    if (typeof prefill === "string") {
+        return prefill;
+    }
+
+    return undefined;
 }
 
 export function useOrielModals(): OrielModals {

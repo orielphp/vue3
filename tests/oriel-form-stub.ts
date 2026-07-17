@@ -13,6 +13,9 @@ export interface StubForm {
     timeout?: number;
     method: string;
     url: string;
+    // When set, the next submit takes the error path (Inertia fires onError, not
+    // onSuccess), so a test can exercise the error-keeps-modal-open contract.
+    failNextSubmit: boolean;
     validate: (name: string) => void;
     submit: (options?: unknown) => void;
     reset: (...fields: string[]) => void;
@@ -31,12 +34,21 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         timeout: undefined as number | undefined,
         method,
         url,
+        failNextSubmit: false,
         validate: (name: string) => {
             form.validated.push(name);
         },
         submit: (options?: unknown) => {
             form.submitted.push(options ?? null);
-            (options as { onSuccess?: () => void } | undefined)?.onSuccess?.();
+            const callbacks = options as { onSuccess?: () => void; onError?: () => void } | undefined;
+
+            if (form.failNextSubmit) {
+                callbacks?.onError?.();
+
+                return;
+            }
+
+            callbacks?.onSuccess?.();
         },
         reset: (...fields: string[]) => {
             const keys = fields.length > 0 ? fields : Object.keys(initial);

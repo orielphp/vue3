@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { defineComponent, h, nextTick } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
@@ -19,6 +19,8 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielEnvelope, OrielNode } from "../src";
 import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer } from "../src";
+import type { OrielModalContext } from "../src/composables/orielModals";
+import { orielModalKey } from "../src/composables/orielModals";
 import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
 
@@ -185,5 +187,74 @@ describe("OrielForm", () => {
         await wrapper.find("form").trigger("submit");
 
         expect(form.name).toBe("Grace");
+    });
+});
+
+describe("OrielForm inside a modal", () => {
+    function makeContext(keepOpen = false): OrielModalContext {
+        return { keepOpen, processing: ref(false), close: vi.fn() };
+    }
+
+    function renderModalForm(context: OrielModalContext, node: OrielNode = { type: "form", props: { action: "/x" }, children: [{ type: "text-input", props: { name: "name", default: "Ada" } }] }) {
+        return mount(OrielNodeRenderer, {
+            props: { node },
+            global: { provide: { [orielModalKey as symbol]: context } },
+        });
+    }
+
+    it("closes the modal on a successful submit by default", async () => {
+        const context = makeContext();
+        const wrapper = renderModalForm(context);
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(context.close).toHaveBeenCalledOnce();
+    });
+
+    it("keeps the modal open on success when keepOpen is set", async () => {
+        const context = makeContext(true);
+        const wrapper = renderModalForm(context);
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(context.close).not.toHaveBeenCalled();
+    });
+
+    it("keeps the modal open when the submit fails validation", async () => {
+        const context = makeContext();
+        const wrapper = renderModalForm(context);
+        currentForm().failNextSubmit = true;
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(context.close).not.toHaveBeenCalled();
+    });
+
+    it("still resets on success under keepOpen when resetOnSuccess is set, for a create-another flow", async () => {
+        const context = makeContext(true);
+        const wrapper = renderModalForm(context, {
+            type: "form",
+            props: { action: "/x", resetOnSuccess: true },
+            children: [{ type: "text-input", props: { name: "name", default: "Ada" } }],
+        });
+        const form = currentForm();
+        form.name = "Grace";
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(context.close).not.toHaveBeenCalled();
+        expect(form.name).toBe("Ada");
+    });
+
+    it("mirrors the form's in-flight state up to the modal context", async () => {
+        const context = makeContext();
+        renderModalForm(context);
+
+        expect(context.processing.value).toBe(false);
+
+        currentForm().processing = true;
+        await nextTick();
+
+        expect(context.processing.value).toBe(true);
     });
 });

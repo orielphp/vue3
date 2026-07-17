@@ -16,6 +16,11 @@ export interface OrielActionModal {
     submitLabel?: string;
     cancelLabel?: string;
     width?: string;
+    // ADR-0018 amendment A2/A4: prefill is a fetch marker (true fetches the
+    // action's own url, a string fetches a custom one) and keepOpen holds a form
+    // modal open after a successful submit. Both are absent by default.
+    prefill?: boolean | string;
+    keepOpen?: boolean;
 }
 
 /**
