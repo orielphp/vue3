@@ -141,3 +141,57 @@
         --info-foreground: oklch(0.22 0.06 255);
     }
 }
+
+/*
+ * Toast status surfaces (ADR-0010 amendment 2026-07-17). vue-sonner's built-in
+ * rich-colors palette failed WCAG AA in light mode (success measured ~2.2:1), so
+ * OrielToaster no longer passes `rich-colors`. Each status toast is instead a
+ * solid fill driven by the Oriel status tokens through vue-sonner's own
+ * `--normal-*` hooks: re-pointing them per `data-type` recolours the whole toast
+ * (the root background, and the title and icon which read --normal-text). The
+ * description hardcodes a fixed gray in vue-sonner, so it is forced to inherit
+ * for the four status types. `danger` maps to the host `--destructive`; its
+ * dark-mode value is a bright, text-tuned red that white text cannot clear on a
+ * solid fill, so the dark danger toast inks with `--background` (the darkest
+ * neutral) instead. All four statuses clear 4.5:1 for normal text in both modes.
+ */
+[data-sonner-toast][data-type="success"] {
+    --normal-bg: var(--success);
+    --normal-border: var(--success);
+    --normal-text: var(--success-foreground);
+}
+
+[data-sonner-toast][data-type="warning"] {
+    --normal-bg: var(--warning);
+    --normal-border: var(--warning);
+    --normal-text: var(--warning-foreground);
+}
+
+[data-sonner-toast][data-type="info"] {
+    --normal-bg: var(--info);
+    --normal-border: var(--info);
+    --normal-text: var(--info-foreground);
+}
+
+[data-sonner-toast][data-type="error"] {
+    --normal-bg: var(--destructive);
+    --normal-border: var(--destructive);
+    --normal-text: var(--destructive-foreground);
+}
+
+.dark [data-sonner-toast][data-type="error"] {
+    --normal-text: var(--background);
+}
+
+/*
+ * vue-sonner's own description rule (`[data-sonner-toast][data-styled] [data-description]`,
+ * a hardcoded gray) and its dark variant are both (0,3,0); an equal-specificity
+ * override does not reliably win, so the `[data-sonner-toaster]` ancestor lifts
+ * these to (0,4,0) to force the description to inherit the fill's foreground.
+ */
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-description],
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-description],
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-description],
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-description] {
+    color: inherit;
+}
