@@ -12,6 +12,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { fireOrielBulkAction, type OrielActionModal, type OrielActionProps } from "../../composables/orielAction";
+import type { SelectionPayload } from "../../composables/orielSelection";
 import { surfaceColor } from "../../lib/colorVariant";
 import type { OrielNode } from "../../protocol";
 import OrielConfirmDialog from "../OrielConfirmDialog.vue";
@@ -25,7 +26,7 @@ import OrielConfirmDialog from "../OrielConfirmDialog.vue";
 // mounts it once a selection exists.
 const props = defineProps<{
     nodes: OrielNode[];
-    keys: string[];
+    payload: () => SelectionPayload;
     count: number;
     label: string;
 }>();
@@ -73,14 +74,14 @@ function onSelect(node: OrielNode): void {
         return;
     }
 
-    fireOrielBulkAction(target, props.keys, processing);
+    fireOrielBulkAction(target, props.payload(), processing);
 }
 
 function confirmActive(): void {
     dialogOpen.value = false;
 
     if (activeConfirm.value !== null) {
-        fireOrielBulkAction(actionProps(activeConfirm.value), props.keys, processing);
+        fireOrielBulkAction(actionProps(activeConfirm.value), props.payload(), processing);
     }
 }
 

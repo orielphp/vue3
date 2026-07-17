@@ -1,6 +1,7 @@
 import type { Ref } from "vue";
 import { ref } from "vue";
 import { router } from "@inertiajs/vue3";
+import type { SelectionPayload } from "./orielSelection";
 
 export type OrielActionMethod = "get" | "post" | "put" | "patch" | "delete";
 
@@ -79,20 +80,25 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
 }
 
 /**
- * Fires a bulk action (ADR-0019 D3): a POST Inertia visit carrying the selected
- * row keys in the body under `records`, with the `mode` flag reserved for the
- * deferred select-all-matching (v1 always sends the explicit selection). The
- * visit preserves state so the selection survives the redirect back (ADR-0019 D2
- * persist). Only keys travel, never row data (ADR-0019 D7).
+ * Fires a bulk action (ADR-0019 D3, ADR-0022 D1/D5): a POST Inertia visit
+ * carrying the mode-discriminated selection body, either `{ records, mode:
+ * 'explicit' }` with the literal keys or `{ mode: 'all', deselected }` with the
+ * exclude list. The table page's current query string rides along on the URL so
+ * the server can re-resolve the matching set for all mode through the same
+ * whitelisted concerns (D1); explicit mode ignores it and acts on the literal
+ * records. The visit preserves state so the selection survives the redirect back
+ * (ADR-0019 D2 persist). Only keys travel, never row data (ADR-0019 D7).
  */
-export function fireOrielBulkAction(props: OrielActionProps, keys: string[], processing: Ref<boolean>): void {
+export function fireOrielBulkAction(props: OrielActionProps, selection: SelectionPayload, processing: Ref<boolean>): void {
     if (props.action === undefined) {
         return;
     }
 
-    router.visit(props.action, {
+    const url = props.action + window.location.search;
+
+    router.visit(url, {
         method: props.method ?? "post",
-        data: { records: keys, mode: "explicit" },
+        data: { ...selection },
         preserveScroll: true,
         preserveState: true,
         onStart: () => {

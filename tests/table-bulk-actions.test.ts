@@ -24,6 +24,9 @@ const TRANSLATIONS = {
     clearSelection: "Clear selection",
     selectRow: "Select row",
     selectPage: "Select all on this page",
+    selectAllMatching: "Select all :total",
+    allSelected: "All :total selected",
+    deselectAll: "Deselect all",
 };
 
 function bulkTableNode(overrides: Record<string, unknown> = {}): OrielNode {
@@ -271,20 +274,36 @@ describe("OrielTable bulk actions", () => {
 describe("fireOrielBulkAction", () => {
     beforeEach(() => {
         hoisted.visit.mockReset();
+        window.history.replaceState({}, "", "/users");
     });
 
-    it("posts the selected keys and the explicit mode, preserving state", () => {
+    it("posts the explicit records and mode, preserving state", () => {
         const processing = ref(false);
 
-        fireOrielBulkAction({ action: "/users/deactivate" }, ["1", "2"], processing);
+        fireOrielBulkAction({ action: "/users/deactivate" }, { mode: "explicit", records: ["1", "2"] }, processing);
 
         expect(hoisted.visit).toHaveBeenCalledWith(
             "/users/deactivate",
             expect.objectContaining({
                 method: "post",
-                data: { records: ["1", "2"], mode: "explicit" },
+                data: { mode: "explicit", records: ["1", "2"] },
                 preserveState: true,
                 preserveScroll: true,
+            }),
+        );
+    });
+
+    it("posts the exclude list for all mode and rides the current query string (ADR-0022 D1)", () => {
+        window.history.replaceState({}, "", "/users?search=ada&sort=-created_at&page=2");
+        const processing = ref(false);
+
+        fireOrielBulkAction({ action: "/users/deactivate" }, { mode: "all", deselected: ["3"] }, processing);
+
+        expect(hoisted.visit).toHaveBeenCalledWith(
+            "/users/deactivate?search=ada&sort=-created_at&page=2",
+            expect.objectContaining({
+                method: "post",
+                data: { mode: "all", deselected: ["3"] },
             }),
         );
     });
@@ -292,8 +311,133 @@ describe("fireOrielBulkAction", () => {
     it("does nothing when the action has no route", () => {
         const processing = ref(false);
 
-        fireOrielBulkAction({}, ["1"], processing);
+        fireOrielBulkAction({}, { mode: "explicit", records: ["1"] }, processing);
 
         expect(hoisted.visit).not.toHaveBeenCalled();
+    });
+});
+
+describe("OrielTable select all matching", () => {
+    const MANY_PAGINATION = { page: 1, perPage: 10, total: 50, lastPage: 5, perPageOptions: [10, 25, 50] };
+
+    // A table whose grand total exceeds the loaded page, so the offer is real.
+    function manyTable(overrides: Record<string, unknown> = {}) {
+        return renderBulkTable({ pagination: MANY_PAGINATION, ...overrides });
+    }
+
+    async function enterAllMode(wrapper: ReturnType<typeof renderBulkTable>): Promise<void> {
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await wrapper.find('[data-slot="table-select-all-matching"]').trigger("click");
+        await nextTick();
+    }
+
+    it("offers 'Select all :total' once a row is selected and the total exceeds the selection", async () => {
+        const wrapper = manyTable();
+
+        expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(false);
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+
+        const offer = wrapper.find('[data-slot="table-select-all-matching"]');
+        expect(offer.exists()).toBe(true);
+        expect(offer.text()).toBe("Select all 50");
+    });
+
+    it("enters all mode with the all-selected banner and the deselect-all control", async () => {
+        const wrapper = manyTable();
+
+        await enterAllMode(wrapper);
+
+        expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("All 50 selected");
+        expect(wrapper.find('[data-slot="table-clear-selection"]').text()).toBe("Deselect all");
+        // Everything is selected, so the offer is gone and every row reads checked.
+        expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-select-page"]').attributes("data-state")).toBe("checked");
+    });
+
+    it("keeps all mode and decrements the count when a row is unticked (except-list)", async () => {
+        const wrapper = manyTable();
+
+        await enterAllMode(wrapper);
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await nextTick();
+
+        // Still all mode (an exclude list), 50 - 1 = 49, and the offer returns.
+        expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("49 selected");
+        expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-select-page"]').attributes("data-state")).toBe("indeterminate");
+    });
+
+    it("deselect-all exits to an empty explicit selection", async () => {
+        const wrapper = manyTable();
+
+        await enterAllMode(wrapper);
+        await wrapper.find('[data-slot="table-clear-selection"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.find('[data-slot="table-selection"]').exists()).toBe(false);
+    });
+
+    it("posts mode all with the exclude list and interpolates the effective count in the confirm", async () => {
+        const wrapper = manyTable();
+
+        await enterAllMode(wrapper);
+        // Exclude row 2, so the exclude list is observable and the count is 49.
+        await wrapper.findAll('[data-slot="table-select-row"]')[1]!.trigger("click");
+        await nextTick();
+
+        await openBulkMenu(wrapper);
+        bulkMenuItem("Deactivate selected").click();
+        await flushPromises();
+
+        expect(document.body.querySelector('[data-slot="alert-dialog-content"]')?.textContent).toContain(
+            "Deactivate 49 users?",
+        );
+
+        (document.body.querySelector('[data-slot="alert-dialog-action"]') as HTMLElement).click();
+        await flushPromises();
+
+        expect(hoisted.visit).toHaveBeenCalledWith(
+            "/users/deactivate",
+            expect.objectContaining({ data: { mode: "all", deselected: ["2"] } }),
+        );
+    });
+
+    it("clears all mode when the search term changes", async () => {
+        const wrapper = manyTable({ search: { enabled: true } });
+
+        await enterAllMode(wrapper);
+        expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("All 50 selected");
+
+        await wrapper.setProps({
+            node: bulkTableNode({ pagination: MANY_PAGINATION, search: { enabled: true, value: "ada" } }),
+        });
+        await nextTick();
+
+        expect(wrapper.find('[data-slot="table-selection"]').exists()).toBe(false);
+    });
+
+    it("keeps all mode across a preserveState page change with new-page rows checked", async () => {
+        const wrapper = manyTable();
+
+        await enterAllMode(wrapper);
+        await wrapper.findAll('[data-slot="table-select-row"]')[1]!.trigger("click"); // exclude row 2
+        await nextTick();
+
+        await wrapper.setProps({
+            node: bulkTableNode({
+                pagination: { ...MANY_PAGINATION, page: 2 },
+                rows: [
+                    { _key: "11", name: "Katherine Johnson" },
+                    { _key: "12", name: "Dorothy Vaughan" },
+                ],
+            }),
+        });
+        await nextTick();
+
+        // Still all mode; effective count unchanged (50 - 1 excluded), and the new
+        // page's rows, not in the exclude set, render checked.
+        expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("49 selected");
+        expect(wrapper.find('[data-slot="table-select-page"]').attributes("data-state")).toBe("checked");
     });
 });

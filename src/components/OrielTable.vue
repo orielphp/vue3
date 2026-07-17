@@ -176,7 +176,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :tr="tr"
             :toolbar-actions="toolbarActions"
             :selection-count="selection.count.value"
-            :selection-keys="selection.keys.value"
+            :selection-payload="selection.payload"
         />
 
         <OrielTableFilterChips
@@ -189,6 +189,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <OrielTableSelectionBanner
             v-if="hasBulkActions && selection.count.value > 0"
             :count="selection.count.value"
+            :total="selection.total.value"
+            :mode="selection.mode.value"
+            :all-selected="selection.allSelected.value"
+            :can-select-all="selection.canSelectAll.value"
+            :select-all-matching="selection.selectAllMatching"
             :clear-selection="selection.clear"
             :tr="tr"
         />

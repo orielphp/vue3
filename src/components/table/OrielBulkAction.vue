@@ -4,17 +4,18 @@ import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { fireOrielBulkAction, type OrielActionProps } from "../../composables/orielAction";
+import type { SelectionPayload } from "../../composables/orielSelection";
 import { surfaceColor } from "../../lib/colorVariant";
 import type { OrielNode } from "../../protocol";
 import OrielConfirmDialog from "../OrielConfirmDialog.vue";
 
 // A bulk-action node (ADR-0019 D5). It reuses the action chrome and the hoisted
 // confirmation dialog, but fires through fireOrielBulkAction with the current
-// selection keys rather than the plain fire. The toolbar only renders it once a
-// selection exists (ADR-0019 D4), so it never needs its own visibility gate.
+// selection payload rather than the plain fire. The toolbar only renders it once
+// a selection exists (ADR-0019 D4), so it never needs its own visibility gate.
 const props = defineProps<{
     node: OrielNode;
-    keys: string[];
+    payload: () => SelectionPayload;
     count: number;
 }>();
 
@@ -32,7 +33,7 @@ const description = computed(() => modal.value?.description?.replaceAll(":count"
 const processing = ref(false);
 
 function fire(): void {
-    fireOrielBulkAction(actionProps.value, props.keys, processing);
+    fireOrielBulkAction(actionProps.value, props.payload(), processing);
 }
 </script>
 

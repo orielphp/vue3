@@ -19,6 +19,9 @@ export interface TableTranslations {
     selectRow?: string;
     selectPage?: string;
     bulkActions?: string;
+    selectAllMatching?: string;
+    allSelected?: string;
+    deselectAll?: string;
     paginationPrevious?: string;
     paginationNext?: string;
     paginationMore?: string;
