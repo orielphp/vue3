@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // OrielModal owns the prefill fetch (ADR-0018 amendment A2). useHttp is spied so
 // the fetch (or its absence) is observable; useForm is the shared stub, since the
@@ -52,5 +53,30 @@ describe("OrielModal prefill fetch", () => {
 
         expect(hoisted.httpGet).toHaveBeenCalledOnce();
         expect(hoisted.httpGet).toHaveBeenCalledWith("/users/7");
+    });
+});
+
+describe("OrielModal animated close (ADR-0018 unified close amendment)", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("defers the close emit until the exit transition has run, and is idempotent", async () => {
+        const wrapper = mount(OrielModal, { props: { node: editNode(), chrome, closing: false } });
+
+        // A server close effect marks this entry closing (the same path a user
+        // dismissal takes). The modal must not leave the stack yet: close is
+        // deferred so the vendored exit animation can play.
+        await wrapper.setProps({ closing: true });
+        expect(wrapper.emitted("close")).toBeUndefined();
+
+        // A repeat close for the same modal (a click racing the flashed effect)
+        // schedules no second removal.
+        await wrapper.setProps({ closing: false });
+        await wrapper.setProps({ closing: true });
+
+        vi.advanceTimersByTime(150);
+        await nextTick();
+
+        expect(wrapper.emitted("close")).toHaveLength(1);
     });
 });
