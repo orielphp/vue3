@@ -18,11 +18,11 @@ import type { RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
-import OrielTableFilterChips from "./table/OrielTableFilterChips.vue";
-import OrielTablePagination from "./table/OrielTablePagination.vue";
-import OrielTableRowActionsCell from "./table/OrielTableRowActionsCell.vue";
-import OrielTableSelectionBanner from "./table/OrielTableSelectionBanner.vue";
-import OrielTableToolbar from "./table/OrielTableToolbar.vue";
+import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
+import OrielTablePagination from "@/components/table/OrielTablePagination.vue";
+import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
+import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
+import OrielTableToolbar from "@/components/table/OrielTableToolbar.vue";
 
 interface TableColumn {
     key: string;

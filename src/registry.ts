@@ -1,18 +1,18 @@
 import type { Component, InjectionKey, Ref } from "vue";
-import OrielAction from "./components/OrielAction.vue";
-import OrielActionGroup from "./components/OrielActionGroup.vue";
-import OrielBadge from "./components/OrielBadge.vue";
-import OrielCard from "./components/OrielCard.vue";
-import OrielCheckbox from "./components/OrielCheckbox.vue";
-import OrielForm from "./components/OrielForm.vue";
-import OrielHeading from "./components/OrielHeading.vue";
-import OrielSelect from "./components/OrielSelect.vue";
-import OrielStack from "./components/OrielStack.vue";
-import OrielTable from "./components/OrielTable.vue";
-import OrielText from "./components/OrielText.vue";
-import OrielTextarea from "./components/OrielTextarea.vue";
-import OrielTextInput from "./components/OrielTextInput.vue";
-import OrielToggle from "./components/OrielToggle.vue";
+import OrielAction from "@/components/OrielAction.vue";
+import OrielActionGroup from "@/components/OrielActionGroup.vue";
+import OrielBadge from "@/components/OrielBadge.vue";
+import OrielCard from "@/components/OrielCard.vue";
+import OrielCheckbox from "@/components/OrielCheckbox.vue";
+import OrielForm from "@/components/OrielForm.vue";
+import OrielHeading from "@/components/OrielHeading.vue";
+import OrielSelect from "@/components/OrielSelect.vue";
+import OrielStack from "@/components/OrielStack.vue";
+import OrielTable from "@/components/OrielTable.vue";
+import OrielText from "@/components/OrielText.vue";
+import OrielTextarea from "@/components/OrielTextarea.vue";
+import OrielTextInput from "@/components/OrielTextInput.vue";
+import OrielToggle from "@/components/OrielToggle.vue";
 import type { OrielNode } from "./protocol";
 
 /**
