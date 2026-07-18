@@ -1,0 +1,122 @@
+<script setup lang="ts">
+import { CalendarDate, parseDate } from "@internationalized/date";
+import type { DateValue } from "reka-ui";
+import { computed, useId } from "vue";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useOrielField } from "@/composables/orielForm";
+
+// The wire value is always an ISO Y-m-d string (ADR-0027 D4). The native input
+// is the default; native === false elects the vendored calendar. displayFormat
+// is carried for the calendar; v1 renders a locale medium date there, and the
+// native input's display is browser owned (a recorded divergence).
+// native defaults to true: the wire omits it at its true default and emits
+// false only for the calendar. Vue coerces an absent boolean prop to false, so
+// withDefaults restores the native-input default when the flag is absent.
+const props = withDefaults(
+    defineProps<{
+        name?: string;
+        label?: string;
+        placeholder?: string;
+        helperText?: string;
+        default?: string;
+        native?: boolean;
+        minDate?: string;
+        maxDate?: string;
+        displayFormat?: string;
+        disabled?: boolean;
+        required?: boolean;
+        live?: boolean;
+    }>(),
+    { native: true },
+);
+
+const id = useId();
+const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
+const errors = computed(() => (error.value ? [error.value] : undefined));
+
+const useCalendar = computed(() => props.native === false);
+
+function toDateValue(value: string | undefined): DateValue | undefined {
+    if (value === undefined || value === "") {
+        return undefined;
+    }
+
+    try {
+        return parseDate(value);
+    } catch {
+        return undefined;
+    }
+}
+
+const calendarValue = computed<DateValue | undefined>({
+    get: () => toDateValue(model.value),
+    set: (value) => {
+        model.value = value instanceof CalendarDate ? value.toString() : value ? value.toString() : "";
+
+        if (props.live) {
+            validate();
+        }
+    },
+});
+
+const minValue = computed(() => toDateValue(props.minDate));
+const maxValue = computed(() => toDateValue(props.maxDate));
+
+const triggerLabel = computed(() => {
+    const value = toDateValue(model.value);
+
+    if (value === undefined) {
+        return props.placeholder ?? "";
+    }
+
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(value.toDate("UTC"));
+});
+</script>
+
+<template>
+    <Field :data-invalid="error ? true : undefined">
+        <FieldLabel :for="id">
+            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
+        </FieldLabel>
+
+        <Input
+            v-if="!useCalendar"
+            :id="id"
+            v-model="model"
+            type="date"
+            :min="minDate"
+            :max="maxDate"
+            :disabled="disabled"
+            :aria-required="required || undefined"
+            :aria-invalid="error ? true : undefined"
+            @blur="live && validate()"
+        />
+
+        <Popover v-else>
+            <PopoverTrigger as-child>
+                <Button
+                    :id="id"
+                    type="button"
+                    variant="outline"
+                    :disabled="disabled"
+                    class="w-full justify-start font-normal"
+                    :class="{ 'text-muted-foreground': !model }"
+                    :aria-required="required || undefined"
+                    :aria-invalid="error ? true : undefined"
+                >
+                    {{ triggerLabel }}
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent class="w-auto p-0">
+                <Calendar v-model="calendarValue" :min-value="minValue" :max-value="maxValue" />
+            </PopoverContent>
+        </Popover>
+
+        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
+        <FieldError :errors="errors" />
+    </Field>
+</template>

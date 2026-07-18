@@ -12,6 +12,14 @@ export interface OrielFormContext {
     value(name: string): unknown;
     setValue(name: string, value: unknown): void;
     errorFor(name: string): string | undefined;
+    /**
+     * Every error under a field: its own key plus any dotted child keys
+     * (`tags.1`, `settings.apiKey`) Laravel emits for an array or object field
+     * (ADR-0027 D2). A scalar field has only its own key, so this matches
+     * errorFor() wrapped in an array; a compound field aggregates the children
+     * under the one field.
+     */
+    errorsFor(name: string): string[];
     validate(name: string): void;
 }
 
@@ -20,6 +28,13 @@ export const orielFormKey: InjectionKey<OrielFormContext> = Symbol("oriel-form")
 export interface OrielField<T> {
     model: WritableComputedRef<T>;
     error: ComputedRef<string | undefined>;
+    /**
+     * The field's own error plus any aggregated dotted child errors (ADR-0027
+     * D2). Compound field adapters (tags, key-value, checkbox list) render this
+     * so a child-key failure surfaces under the field; scalar adapters use
+     * `error`.
+     */
+    errors: ComputedRef<string[]>;
     validate: () => void;
     bound: ComputedRef<boolean>;
 }
@@ -60,6 +75,12 @@ export function useOrielField<T>(name: () => string | undefined, fallback: T): O
         return context && key !== undefined ? context.errorFor(key) : undefined;
     });
 
+    const errors = computed<string[]>(() => {
+        const key = name();
+
+        return context && key !== undefined ? context.errorsFor(key) : [];
+    });
+
     function validate(): void {
         const key = name();
 
@@ -68,5 +89,5 @@ export function useOrielField<T>(name: () => string | undefined, fallback: T): O
         }
     }
 
-    return { model, error, validate, bound };
+    return { model, error, errors, validate, bound };
 }

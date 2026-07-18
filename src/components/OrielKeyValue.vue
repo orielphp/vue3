@@ -1,0 +1,269 @@
+<script setup lang="ts">
+import { GripVertical, Plus, X } from "@lucide/vue";
+import Sortable from "sortablejs";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { useOrielField } from "@/composables/orielForm";
+
+// An editable key-value field (ADR-0027 D8). The value is an object. Rows are
+// local state synced to the object, skipping empty and duplicate keys; a
+// duplicate key is blocked with an inline message (the client-side block the
+// maintainer elected). reorderable() adds a drag handle and an arrow-key path.
+interface KeyValueTranslations {
+    remove?: string;
+    duplicate?: string;
+    reorder?: string;
+}
+
+interface Row {
+    id: number;
+    key: string;
+    value: string;
+}
+
+const props = defineProps<{
+    name?: string;
+    label?: string;
+    helperText?: string;
+    keyLabel?: string;
+    valueLabel?: string;
+    addActionLabel?: string;
+    reorderable?: boolean;
+    default?: Record<string, string>;
+    translations?: KeyValueTranslations;
+    disabled?: boolean;
+    required?: boolean;
+    live?: boolean;
+}>();
+
+const labelId = useId();
+const { model, errors, validate } = useOrielField<Record<string, string>>(() => props.name, props.default ?? {});
+
+let localId = 0;
+
+function objectToRows(source: Record<string, string>): Row[] {
+    return Object.entries(source ?? {}).map(([key, value]) => ({ id: (localId += 1), key, value: String(value) }));
+}
+
+const rows = ref<Row[]>(objectToRows(model.value));
+
+// A row is a duplicate when its non-empty key already appeared in an earlier
+// row. Those rows are excluded from the object and flagged inline.
+const duplicateIds = computed<Set<number>>(() => {
+    const seen = new Set<string>();
+    const duplicates = new Set<number>();
+
+    for (const row of rows.value) {
+        if (row.key === "") {
+            continue;
+        }
+
+        if (seen.has(row.key)) {
+            duplicates.add(row.id);
+        } else {
+            seen.add(row.key);
+        }
+    }
+
+    return duplicates;
+});
+
+const hasDuplicate = computed(() => duplicateIds.value.size > 0);
+
+function buildObject(): Record<string, string> {
+    const result: Record<string, string> = {};
+
+    for (const row of rows.value) {
+        if (row.key !== "" && !duplicateIds.value.has(row.id)) {
+            result[row.key] = row.value;
+        }
+    }
+
+    return result;
+}
+
+function objectsEqual(a: Record<string, string>, b: Record<string, string>): boolean {
+    const aKeys = Object.keys(a);
+    const bKeys = Object.keys(b);
+
+    return aKeys.length === bKeys.length && aKeys.every((key) => a[key] === b[key]);
+}
+
+function sync(): void {
+    model.value = buildObject();
+
+    if (props.live) {
+        validate();
+    }
+}
+
+function updateKey(row: Row, value: string | number): void {
+    row.key = String(value);
+    sync();
+}
+
+function updateValue(row: Row, value: string | number): void {
+    row.value = String(value);
+    sync();
+}
+
+// Rebuild rows only on an external model change (a reset), never on our own
+// sync, so typing does not lose cursor position.
+watch(
+    () => model.value,
+    (value) => {
+        if (!objectsEqual(buildObject(), value ?? {})) {
+            rows.value = objectToRows(value ?? {});
+        }
+    },
+);
+
+function addRow(): void {
+    rows.value.push({ id: (localId += 1), key: "", value: "" });
+}
+
+function removeRow(id: number): void {
+    rows.value = rows.value.filter((row) => row.id !== id);
+    sync();
+}
+
+function move(from: number, to: number): void {
+    if (to < 0 || to >= rows.value.length) {
+        return;
+    }
+
+    const next = [...rows.value];
+    const [moved] = next.splice(from, 1);
+
+    if (moved === undefined) {
+        return;
+    }
+
+    next.splice(to, 0, moved);
+    rows.value = next;
+    sync();
+}
+
+function onReorderKeydown(event: KeyboardEvent, index: number): void {
+    if (event.key === "ArrowUp") {
+        event.preventDefault();
+        move(index, index - 1);
+    } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        move(index, index + 1);
+    }
+}
+
+const displayErrors = computed(() => {
+    const list = [...errors.value];
+
+    if (hasDuplicate.value) {
+        list.push(props.translations?.duplicate ?? "Keys must be unique.");
+    }
+
+    return list.length > 0 ? list : undefined;
+});
+
+const invalid = computed(() => (displayErrors.value ? true : undefined));
+
+// Pointer drag through sortablejs (already a dependency), matched by the arrow
+// key path above so the reorder is reachable without a mouse (ADR-0025 D5).
+const rowsContainer = ref<HTMLElement | null>(null);
+let sortable: Sortable | undefined;
+
+onMounted(() => {
+    if (props.reorderable && rowsContainer.value) {
+        sortable = Sortable.create(rowsContainer.value, {
+            handle: "[data-oriel-kv-grip]",
+            animation: 150,
+            onEnd: (event) => {
+                if (event.oldIndex !== undefined && event.newIndex !== undefined) {
+                    move(event.oldIndex, event.newIndex);
+                }
+            },
+        });
+    }
+});
+
+onBeforeUnmount(() => sortable?.destroy());
+</script>
+
+<template>
+    <Field :data-invalid="invalid">
+        <FieldLabel :id="labelId">
+            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
+        </FieldLabel>
+
+        <div role="group" :aria-labelledby="labelId" :aria-invalid="invalid" class="flex flex-col gap-2">
+            <div
+                v-if="rows.length"
+                class="flex items-center gap-2 text-xs font-medium text-muted-foreground"
+                :class="reorderable ? 'ps-8' : undefined"
+            >
+                <span class="flex-1">{{ keyLabel ?? 'Key' }}</span>
+                <span class="flex-1">{{ valueLabel ?? 'Value' }}</span>
+                <span class="w-8" aria-hidden="true" />
+            </div>
+
+            <div ref="rowsContainer" class="flex flex-col gap-2">
+                <div v-for="(row, index) in rows" :key="row.id" class="flex items-center gap-2">
+                    <button
+                        v-if="reorderable"
+                        type="button"
+                        data-oriel-kv-grip
+                        class="inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        :aria-label="translations?.reorder ?? 'Reorder row'"
+                        :disabled="disabled"
+                        @keydown="onReorderKeydown($event, index)"
+                    >
+                        <GripVertical class="size-4" />
+                    </button>
+                    <Input
+                        :model-value="row.key"
+                        class="flex-1"
+                        :placeholder="keyLabel ?? 'Key'"
+                        :disabled="disabled"
+                        :aria-label="keyLabel ?? 'Key'"
+                        :aria-invalid="duplicateIds.has(row.id) ? true : undefined"
+                        @update:model-value="(value) => updateKey(row, value)"
+                    />
+                    <Input
+                        :model-value="row.value"
+                        class="flex-1"
+                        :placeholder="valueLabel ?? 'Value'"
+                        :disabled="disabled"
+                        :aria-label="valueLabel ?? 'Value'"
+                        @update:model-value="(value) => updateValue(row, value)"
+                    />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        :disabled="disabled"
+                        :aria-label="translations?.remove ?? 'Remove row'"
+                        @click="removeRow(row.id)"
+                    >
+                        <X class="size-4" />
+                    </Button>
+                </div>
+            </div>
+
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="w-fit"
+                :disabled="disabled"
+                @click="addRow"
+            >
+                <Plus class="size-4" />
+                {{ addActionLabel ?? 'Add row' }}
+            </Button>
+        </div>
+
+        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
+        <FieldError :errors="displayErrors" />
+    </Field>
+</template>

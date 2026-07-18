@@ -4,9 +4,14 @@ import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielCard from "@/components/OrielCard.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
+import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
+import OrielDatePicker from "@/components/OrielDatePicker.vue";
 import OrielForm from "@/components/OrielForm.vue";
 import OrielHeading from "@/components/OrielHeading.vue";
+import OrielKeyValue from "@/components/OrielKeyValue.vue";
+import OrielRadio from "@/components/OrielRadio.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
+import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import OrielStack from "@/components/OrielStack.vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
@@ -94,6 +99,11 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "select": { component: OrielSelect, fieldDefault: (node) => (node.props?.default as string | number | undefined) ?? "" },
         "checkbox": { component: OrielCheckbox, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "toggle": { component: OrielToggle, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
+        "date-picker": { component: OrielDatePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        "radio": { component: OrielRadio, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
+        "checkbox-list": { component: OrielCheckboxList, fieldDefault: (node) => (node.props?.default as Array<string | number | boolean> | undefined) ?? [] },
+        "tags-input": { component: OrielTagsInput, fieldDefault: (node) => (node.props?.default as string[] | undefined) ?? [] },
+        "key-value": { component: OrielKeyValue, fieldDefault: (node) => (node.props?.default as Record<string, string> | undefined) ?? {} },
         "action": OrielAction,
         "action-group": OrielActionGroup,
         ...components,
