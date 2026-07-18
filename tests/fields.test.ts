@@ -18,6 +18,10 @@ function makeContext() {
             values[name] = value;
         },
         errorFor: (name) => errors[name],
+        errorsFor: (name) =>
+            Object.entries(errors)
+                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
+                .map(([, message]) => message),
         validate: (name) => {
             validated.push(name);
         },

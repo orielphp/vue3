@@ -41,10 +41,11 @@ const props = withDefaults(
 // The whole subtree is walked because fields may sit inside layout containers
 // (cards, stacks) rather than being direct children of the form. Each field
 // type's initial value comes from the registry (ADR-0011 D6): the core field
-// types register a resolver ("" for text, false for a checkbox), and a
-// host-registered custom field with its own resolver seeds its value the same
-// way without a package change.
-type FieldValue = string | number | boolean;
+// types register a resolver ("" for text, false for a checkbox, [] for a tags
+// or checkbox list, {} for a key-value), and a host-registered custom field
+// with its own resolver seeds its value the same way without a package change
+// (ADR-0027 D1 widens the value to the compound array and object shapes).
+type FieldValue = string | number | boolean | Array<string | number | boolean> | Record<string, string>;
 
 const injectedRegistry = inject(registryKey, undefined);
 const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
@@ -105,6 +106,29 @@ const context: OrielFormContext = {
         fields[name] = value;
     },
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
+    // Aggregates a compound field's own error with any dotted child errors
+    // Laravel emits (tags.1, settings.apiKey), so a child-key failure surfaces
+    // under the one field (ADR-0027 D2). A scalar field has no children, so this
+    // returns just its own error.
+    errorsFor: (name) => {
+        const all = form.errors as Record<string, string | undefined>;
+        const result: string[] = [];
+        const own = all[name];
+
+        if (own !== undefined) {
+            result.push(own);
+        }
+
+        const childPrefix = `${name}.`;
+
+        for (const [key, message] of Object.entries(all)) {
+            if (key.startsWith(childPrefix) && message !== undefined) {
+                result.push(message);
+            }
+        }
+
+        return result;
+    },
     validate: (name) => {
         form.validate(name);
     },

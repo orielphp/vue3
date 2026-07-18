@@ -372,6 +372,71 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find('[data-slot="bulk-action"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-selection-count"]').exists()).toBe(false);
     },
+
+    "nodes/date-picker.json": () => {
+        const node = loadFixture<OrielNode>("nodes/date-picker.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // native false elects the vendored calendar: no native date input, a
+        // popover trigger showing the placeholder.
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Birthday");
+        expect(wrapper.find('input[type="date"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="popover-trigger"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("Select a date");
+    },
+
+    "nodes/radio.json": () => {
+        const node = loadFixture<OrielNode>("nodes/radio.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Plan");
+        expect(wrapper.findAll('[data-slot="radio-group-item"]')).toHaveLength(2);
+        expect(wrapper.text()).toContain("For power users");
+    },
+
+    "nodes/checkbox-list.json": () => {
+        const node = loadFixture<OrielNode>("nodes/checkbox-list.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Interests");
+        const boxes = wrapper.findAll('[data-slot="checkbox"]');
+        expect(boxes).toHaveLength(3);
+        // default ["news"] seeds the first option checked.
+        expect(boxes[0]!.attributes("aria-checked")).toBe("true");
+    },
+
+    "nodes/tags-input.json": () => {
+        const node = loadFixture<OrielNode>("nodes/tags-input.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Skills");
+        expect(wrapper.findAll("datalist option")).toHaveLength(3);
+    },
+
+    "nodes/key-value.json": () => {
+        const node = loadFixture<OrielNode>("nodes/key-value.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Metadata");
+        const keys = wrapper.findAll('[aria-label="Property"]');
+        expect(keys).toHaveLength(1);
+        expect((keys[0]!.element as HTMLInputElement).value).toBe("role");
+        // reorderable adds the grip.
+        expect(wrapper.find('[aria-label="Reorder row"]').exists()).toBe(true);
+    },
+
+    "pages/profile-form.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/profile-form.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        expect(wrapper.find('[data-slot="card-header"]').find("h1").text()).toBe("Your profile");
+        expect(wrapper.find("form").exists()).toBe(true);
+        expect(wrapper.find('button[type="submit"]').text()).toBe("Save profile");
+        // birthday is native (no native flag on the wire), so a native date input renders.
+        expect(wrapper.find('input[type="date"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="radio-group-item"]')).toHaveLength(3);
+        expect(wrapper.findAll('[data-slot="checkbox"]')).toHaveLength(3);
+    },
 };
 
 describe("fixture rendering", () => {

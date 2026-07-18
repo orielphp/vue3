@@ -24,6 +24,7 @@ export default defineConfig({
             external: [
                 "vue",
                 "@inertiajs/vue3",
+                "@internationalized/date",
                 "clsx",
                 "tailwind-merge",
                 "class-variance-authority",
