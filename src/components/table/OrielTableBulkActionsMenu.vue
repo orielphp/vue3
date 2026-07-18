@@ -12,6 +12,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { fireOrielBulkAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
+import { useOrielModals } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { surfaceColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
@@ -37,6 +38,7 @@ const props = defineProps<{
 const processing = ref(false);
 const dialogOpen = ref(false);
 const activeConfirm = ref<OrielNode | null>(null);
+const { open } = useOrielModals();
 
 function actionProps(node: OrielNode): OrielActionProps {
     return (node.props ?? {}) as OrielActionProps;
@@ -64,6 +66,14 @@ function needsSeparatorBefore(index: number): boolean {
 
 function onSelect(node: OrielNode): void {
     const target = actionProps(node);
+
+    // A schema'd bulk action opens a form modal (ADR-0026): the modal merges the
+    // submitted fields with the selection payload and interpolates :count.
+    if ((node.children?.length ?? 0) > 0) {
+        open(node, undefined, { selection: props.payload, count: props.count });
+
+        return;
+    }
 
     // A confirming item closes the menu and then opens the hoisted dialog,
     // avoiding a menu-inside-dialog portal clash (ADR-0015 D4).

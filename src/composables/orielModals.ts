@@ -1,6 +1,7 @@
 import type { InjectionKey, Ref } from "vue";
 import { ref } from "vue";
 import type { OrielNode } from "@/protocol";
+import type { SelectionPayload } from "./orielSelection";
 
 /**
  * One open modal on the host stack (ADR-0018 D4). `node` is an action node
@@ -13,6 +14,10 @@ export interface OrielModalInstance {
     id: string;
     node: OrielNode;
     prefillUrl?: string;
+    // A bulk form modal (ADR-0026) carries the selection payload getter, merged
+    // into the submit body, and the live selection count for the :count token.
+    selection?: () => SelectionPayload;
+    count?: number;
     // Marked when a close has been requested (a user dismissal, a successful
     // submit, or a server close effect). The entry stays on the stack through
     // its OrielModal's exit transition and close() removes it once the
@@ -29,7 +34,7 @@ let counter = 0;
 
 export interface OrielModals {
     stack: Ref<OrielModalInstance[]>;
-    open: (node: OrielNode, prefillUrl?: string) => string;
+    open: (node: OrielNode, prefillUrl?: string, bulk?: { selection: () => SelectionPayload; count: number }) => string;
     beginClose: (id?: string) => void;
     beginCloseAll: () => void;
     close: (id?: string) => void;
@@ -74,10 +79,10 @@ export function resolvePrefillUrl(node: OrielNode): string | undefined {
 }
 
 export function useOrielModals(): OrielModals {
-    function open(node: OrielNode, prefillUrl?: string): string {
+    function open(node: OrielNode, prefillUrl?: string, bulk?: { selection: () => SelectionPayload; count: number }): string {
         const id = `oriel-modal-${(counter += 1)}`;
 
-        stack.value = [...stack.value, { id, node, prefillUrl }];
+        stack.value = [...stack.value, { id, node, prefillUrl, selection: bulk?.selection, count: bulk?.count }];
 
         return id;
     }

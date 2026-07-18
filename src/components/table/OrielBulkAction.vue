@@ -4,6 +4,7 @@ import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { fireOrielBulkAction, type OrielActionProps } from "@/composables/orielAction";
+import { useOrielModals } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { surfaceColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
@@ -30,9 +31,21 @@ const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 // cannot see a count that exists only after a client selection.
 const description = computed(() => modal.value?.description?.replaceAll(":count", String(props.count)));
 
+// A bulk action carrying a schema (form fields) opens a form modal (ADR-0026)
+// instead of firing; the modal merges the submitted form data with the selection
+// payload and interpolates :count against the live selection.
+const hasForm = computed(() => (props.node.children?.length ?? 0) > 0);
+const { open } = useOrielModals();
+
 const processing = ref(false);
 
 function fire(): void {
+    if (hasForm.value) {
+        open(props.node, undefined, { selection: props.payload, count: props.count });
+
+        return;
+    }
+
     fireOrielBulkAction(actionProps.value, props.payload(), processing);
 }
 </script>

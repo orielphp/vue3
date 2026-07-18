@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
 import { orielFormKey } from "@/composables/orielForm";
 import { orielModalKey } from "@/composables/orielModals";
+import type { SelectionPayload } from "@/composables/orielSelection";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
@@ -30,6 +31,9 @@ const props = withDefaults(
         // Initial field values that override the registry defaults, used when a
         // modal seeds the form from a fetch (ADR-0018 D3). Keyed by field name.
         prefill?: Record<string, string | number | boolean>;
+        // A bulk form modal (ADR-0026 D2) supplies the selection envelope getter
+        // merged into the submit body; a page or single-record form omits it.
+        selection?: () => SelectionPayload;
     }>(),
     { submitLabel: "Submit", method: "post" },
 );
@@ -73,6 +77,18 @@ Object.assign(initialData, props.prefill ?? {});
 
 const method = (props.method ?? "post") as "post" | "put" | "patch" | "delete";
 const form = useForm(method, props.action ?? "", initialData);
+
+// A bulk form merges the selection envelope (records, mode, deselected) into the
+// outgoing body (ADR-0026 D2), co-located here where the form already owns what
+// the POST carries. transform only reshapes the request body, never the response
+// handling, so the onSubmit close/keep-open lifecycle below stays untouched and a
+// validation error keeps the modal open exactly as before. A construction-time
+// guard in core rejects a field named after a selection key, so the spread can
+// never shadow one.
+if (props.selection !== undefined) {
+    const selection = props.selection;
+    form.transform((data) => ({ ...data, ...selection() }));
+}
 
 // The one live-validation debounce for the whole form; a live field just
 // asks the form to validate on blur or change and Inertia handles timing.
