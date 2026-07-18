@@ -30,9 +30,9 @@ jobs:
       #
       # Cross-repo token note (same as the playground CI): the default
       # GITHUB_TOKEN cannot read a different private repo, so while
-      # orielphp/oriel is private this checkout needs a PAT in
-      # secrets.ORIEL_CHECKOUT_TOKEN (which breaks the zero-secret goal), or the
-      # core repo must be made public. See the CLAUDE.md CI section.
+      # orielphp/oriel is private this checkout resolves the token fallback below
+      # to the ORIEL_CHECKOUT_TOKEN secret (a fine-grained read-only PAT). See
+      # the CLAUDE.md CI section (ADR-0023 amendment).
       - name: Checkout oriel (fixtures source)
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -74,11 +74,18 @@ jobs:
         run: npm run build
 
       # Runtime deps must stay externalised, never bundled into dist. reka-ui is
-      # the sentinel per CLAUDE.md: it appears exactly once, as the external
-      # import, when externalisation is intact.
+      # the sentinel per CLAUDE.md, including its subpaths (e.g. reka-ui/date used
+      # by the calendar). A bundled module shows as a "node_modules/reka-ui"
+      # region marker in dist; an external one only as a bare import specifier, so
+      # counting import lines is brittle once more than one reka-ui entry point is
+      # imported. Assert instead that no reka-ui source was bundled.
       - name: Externalisation check
         working-directory: oriel-vue3
         run: |
-          count="$(grep -c 'reka-ui' dist/index.js)"
-          echo "reka-ui occurrences in dist/index.js: $count"
-          test "$count" = "1"
+          if grep -q 'node_modules/reka-ui' dist/index.js; then
+            echo "reka-ui was bundled into dist (externalisation broken):"
+            grep -n 'node_modules/reka-ui' dist/index.js
+            exit 1
+          fi
+          grep -Eq 'from ?"reka-ui"' dist/index.js || { echo "reka-ui import missing from dist"; exit 1; }
+          echo "reka-ui externalisation intact"
