@@ -70,7 +70,11 @@ const duplicateIds = computed<Set<number>>(() => {
     return duplicates;
 });
 
-const hasDuplicate = computed(() => duplicateIds.value.size > 0);
+const duplicateMessage = computed(() => props.translations?.duplicate ?? "Keys must be unique.");
+
+function duplicateMessageId(id: number): string {
+    return `${labelId}-duplicate-${id}`;
+}
 
 function buildObject(): Record<string, string> {
     const result: Record<string, string> = {};
@@ -156,17 +160,14 @@ function onReorderKeydown(event: KeyboardEvent, index: number): void {
     }
 }
 
-const displayErrors = computed(() => {
-    const list = [...errors.value];
+// The field-level error list and the whole-field invalid treatment come from the
+// server only. A client-known duplicate key is a per-row condition (the offending
+// row's key input is flagged and described inline), not a whole-field state, so it
+// is deliberately kept out of the field-level treatment (ADR-0027 amendment). The
+// still-deferred server-side per-item error routing is a separate, unchanged gap.
+const displayErrors = computed(() => (errors.value.length > 0 ? errors.value : undefined));
 
-    if (hasDuplicate.value) {
-        list.push(props.translations?.duplicate ?? "Keys must be unique.");
-    }
-
-    return list.length > 0 ? list : undefined;
-});
-
-const invalid = computed(() => (displayErrors.value ? true : undefined));
+const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 
 // Pointer drag through sortablejs (already a dependency), matched by the arrow
 // key path above so the reorder is reachable without a mouse (ADR-0025 D5).
@@ -208,45 +209,59 @@ onBeforeUnmount(() => sortable?.destroy());
             </div>
 
             <div ref="rowsContainer" class="flex flex-col gap-2">
-                <div v-for="(row, index) in rows" :key="row.id" class="flex items-center gap-2">
-                    <button
-                        v-if="reorderable"
-                        type="button"
-                        data-oriel-kv-grip
-                        class="inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        :aria-label="translations?.reorder ?? 'Reorder row'"
-                        :disabled="disabled"
-                        @keydown="onReorderKeydown($event, index)"
+                <div v-for="(row, index) in rows" :key="row.id" class="flex flex-col gap-1">
+                    <div class="flex items-center gap-2">
+                        <button
+                            v-if="reorderable"
+                            type="button"
+                            data-oriel-kv-grip
+                            class="inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            :aria-label="translations?.reorder ?? 'Reorder row'"
+                            :disabled="disabled"
+                            @keydown="onReorderKeydown($event, index)"
+                        >
+                            <GripVertical class="size-4" />
+                        </button>
+                        <Input
+                            :model-value="row.key"
+                            class="flex-1"
+                            :placeholder="keyLabel ?? 'Key'"
+                            :disabled="disabled"
+                            :aria-label="keyLabel ?? 'Key'"
+                            :aria-invalid="duplicateIds.has(row.id) ? true : undefined"
+                            :aria-describedby="duplicateIds.has(row.id) ? duplicateMessageId(row.id) : undefined"
+                            @update:model-value="(value) => updateKey(row, value)"
+                        />
+                        <Input
+                            :model-value="row.value"
+                            class="flex-1"
+                            :placeholder="valueLabel ?? 'Value'"
+                            :disabled="disabled"
+                            :aria-label="valueLabel ?? 'Value'"
+                            @update:model-value="(value) => updateValue(row, value)"
+                        />
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            :disabled="disabled"
+                            :aria-label="translations?.remove ?? 'Remove row'"
+                            @click="removeRow(row.id)"
+                        >
+                            <X class="size-4" />
+                        </Button>
+                    </div>
+                    <!-- The duplicate message is scoped to the offending row and links
+                         to its key input through aria-describedby, so the whole field
+                         is not flagged for a per-row, client-known condition. -->
+                    <p
+                        v-if="duplicateIds.has(row.id)"
+                        :id="duplicateMessageId(row.id)"
+                        class="text-sm text-destructive"
+                        :class="reorderable ? 'ps-8' : undefined"
                     >
-                        <GripVertical class="size-4" />
-                    </button>
-                    <Input
-                        :model-value="row.key"
-                        class="flex-1"
-                        :placeholder="keyLabel ?? 'Key'"
-                        :disabled="disabled"
-                        :aria-label="keyLabel ?? 'Key'"
-                        :aria-invalid="duplicateIds.has(row.id) ? true : undefined"
-                        @update:model-value="(value) => updateKey(row, value)"
-                    />
-                    <Input
-                        :model-value="row.value"
-                        class="flex-1"
-                        :placeholder="valueLabel ?? 'Value'"
-                        :disabled="disabled"
-                        :aria-label="valueLabel ?? 'Value'"
-                        @update:model-value="(value) => updateValue(row, value)"
-                    />
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        :disabled="disabled"
-                        :aria-label="translations?.remove ?? 'Remove row'"
-                        @click="removeRow(row.id)"
-                    >
-                        <X class="size-4" />
-                    </Button>
+                        {{ duplicateMessage }}
+                    </p>
                 </div>
             </div>
 
