@@ -27,9 +27,13 @@ const suggestionsId = useId();
 const { model, errors, validate } = useOrielField<string[]>(() => props.name, props.default ?? []);
 const hasError = computed(() => errors.value.length > 0);
 
+// The model is a string array, but a form that has not seeded this field yet
+// hands back undefined, so read it defensively before deriving from it.
+const currentTags = computed<string[]>(() => (Array.isArray(model.value) ? model.value : []));
+
 // Only the suggestions not already chosen are offered, so a chip never adds a
 // duplicate and a fully-used set hides itself.
-const availableSuggestions = computed(() => (props.suggestions ?? []).filter((suggestion) => !model.value.includes(suggestion)));
+const availableSuggestions = computed(() => (props.suggestions ?? []).filter((suggestion) => !currentTags.value.includes(suggestion)));
 const showSuggestions = computed(() => !props.disabled && availableSuggestions.value.length > 0);
 
 function removeLabel(tag: string): string {
@@ -42,11 +46,11 @@ function removeLabel(tag: string): string {
 // value is appended directly, so no delimiter is ever typed, then focus returns
 // to the input and a live field re-validates.
 function addSuggestion(suggestion: string): void {
-    if (model.value.includes(suggestion)) {
+    if (currentTags.value.includes(suggestion)) {
         return;
     }
 
-    model.value = [...model.value, suggestion];
+    model.value = [...currentTags.value, suggestion];
 
     if (typeof document !== "undefined") {
         document.getElementById(inputId)?.focus();
