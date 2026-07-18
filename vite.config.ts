@@ -29,6 +29,8 @@ export default defineConfig({
                 "class-variance-authority",
                 "reka-ui",
                 "@vueuse/core",
+                /^@vueuse\/integrations/,
+                "sortablejs",
                 "@lucide/vue",
                 "@tanstack/vue-table",
                 "vue-sonner",

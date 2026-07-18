@@ -11,6 +11,18 @@ export interface TableTranslations {
     clearFilters?: string;
     removeFilter?: string;
     actions?: string;
+    // The column manager chrome (ADR-0025): the dropdown label and reset, the
+    // per-column toggle and reorder arias (interpolated with :label), and the
+    // keyboard grab-and-move live-region strings (interpolated with :label and
+    // :position of :total).
+    columnManager?: string;
+    columnManagerReset?: string;
+    toggleColumn?: string;
+    reorderColumn?: string;
+    reorderGrabbed?: string;
+    reorderMoved?: string;
+    reorderDropped?: string;
+    reorderCancelled?: string;
     filteredEmptyHeading?: string;
     filteredEmptyDescription?: string;
     filteredEmptyReset?: string;
