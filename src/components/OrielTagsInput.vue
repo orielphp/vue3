@@ -5,8 +5,9 @@ import { TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInpu
 import { useOrielField } from "@/composables/orielForm";
 
 // Free-text tags (ADR-0027 D7). The value is always an array of strings. Enter
-// and comma add a tag (reka's default delimiter), suggestions ride a native
-// datalist, and the per-tag remove aria interpolates the tag label. Child-key
+// and comma add a tag (reka's default delimiter). suggestions are offered as a
+// quick-add row of chips beneath the field; this replaces the native datalist,
+// which could not commit a tag on select and was not scriptable. Child-key
 // errors (tags.1) aggregate under the field via the shared errors list.
 const props = defineProps<{
     name?: string;
@@ -15,19 +16,45 @@ const props = defineProps<{
     helperText?: string;
     suggestions?: string[];
     default?: string[];
-    translations?: { remove?: string };
+    translations?: { remove?: string; suggestions?: string };
     disabled?: boolean;
     required?: boolean;
     live?: boolean;
 }>();
 
 const inputId = useId();
-const listId = useId();
+const suggestionsId = useId();
 const { model, errors, validate } = useOrielField<string[]>(() => props.name, props.default ?? []);
 const hasError = computed(() => errors.value.length > 0);
 
+// Only the suggestions not already chosen are offered, so a chip never adds a
+// duplicate and a fully-used set hides itself.
+const availableSuggestions = computed(() => (props.suggestions ?? []).filter((suggestion) => !model.value.includes(suggestion)));
+const showSuggestions = computed(() => !props.disabled && availableSuggestions.value.length > 0);
+
 function removeLabel(tag: string): string {
     return (props.translations?.remove ?? "Remove :label").replaceAll(":label", tag);
+}
+
+// Commit a suggestion as a tag. Driven from the chip's pointerdown (default
+// prevented) so the input never blurs first and focus never leaves the field
+// (the pointerdown-vs-blur ordering), and from Enter/Space for the keyboard. The
+// value is appended directly, so no delimiter is ever typed, then focus returns
+// to the input and a live field re-validates.
+function addSuggestion(suggestion: string): void {
+    if (model.value.includes(suggestion)) {
+        return;
+    }
+
+    model.value = [...model.value, suggestion];
+
+    if (typeof document !== "undefined") {
+        document.getElementById(inputId)?.focus();
+    }
+
+    if (props.live) {
+        validate();
+    }
 }
 </script>
 
@@ -51,13 +78,25 @@ function removeLabel(tag: string): string {
             <TagsInputInput
                 :id="inputId"
                 :placeholder="placeholder"
-                :list="suggestions && suggestions.length ? listId : undefined"
                 :aria-required="required || undefined"
+                :aria-describedby="showSuggestions ? suggestionsId : undefined"
             />
         </TagsInput>
-        <datalist v-if="suggestions && suggestions.length" :id="listId">
-            <option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion" />
-        </datalist>
+        <div v-if="showSuggestions" :id="suggestionsId" class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-muted-foreground">{{ translations?.suggestions ?? 'Suggestions' }}</span>
+            <button
+                v-for="suggestion in availableSuggestions"
+                :key="suggestion"
+                type="button"
+                :data-oriel-tag-suggestion="suggestion"
+                class="rounded-md border border-input bg-transparent px-2 py-0.5 text-xs hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                @mousedown.prevent="addSuggestion(suggestion)"
+                @keydown.enter.prevent="addSuggestion(suggestion)"
+                @keydown.space.prevent="addSuggestion(suggestion)"
+            >
+                {{ suggestion }}
+            </button>
+        </div>
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="errors" />
     </Field>
