@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import { Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, Minus } from "@lucide/vue";
+import { unrefElement } from "@vueuse/core";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -115,12 +116,29 @@ onMounted(() => manager.hydrate());
 // reorderable order from the DOM, revert Sortable's node move so Vue owns the
 // DOM, and apply the order to state (fixed columns re-anchored). The keyboard
 // grab-and-move is the deterministic path; this is the pointer enhancement.
+//
+// draggable is scoped to [data-oriel-reorderable], so a fixed column is neither a
+// drag source nor a drop target: only the reorderable subsequence participates,
+// which keeps the pointer path aligned with the composable's fixed-anchored model
+// (ADR-0025 D2 hop-over) rather than letting Sortable drop a column into a fixed
+// slot (ADR-0025 amendment 2026-07-18).
+let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
+
 useSortable(headerRowRef, [], {
     handle: "[data-oriel-reorder-handle]",
-    draggable: "[data-oriel-col]",
+    draggable: "[data-oriel-reorderable]",
     animation: 150,
+    onStart: onColumnDragStart,
     onUpdate: onColumnDragUpdate,
 });
+
+// Records the dragged cell's original DOM anchor so the move can be reverted
+// without index math against a child list that also holds the non-draggable
+// selection and row-action header cells (the old parent.children[oldIndex] revert
+// was off by those cells whenever the table carried them).
+function onColumnDragStart(event: Sortable.SortableEvent): void {
+    dragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
+}
 
 function onColumnDragUpdate(event: Sortable.SortableEvent): void {
     const parent = event.from;
@@ -128,9 +146,11 @@ function onColumnDragUpdate(event: Sortable.SortableEvent): void {
         .map((element) => element.dataset.orielColKey)
         .filter((key): key is string => typeof key === "string");
 
-    if (typeof event.oldIndex === "number") {
-        parent.removeChild(event.item);
-        parent.insertBefore(event.item, parent.children[event.oldIndex] ?? null);
+    // Revert Sortable's DOM mutation to the captured origin so Vue's keyed render
+    // stays the single source of truth, then drive the reorder through state.
+    if (dragOrigin !== null) {
+        parent.insertBefore(dragOrigin.item, dragOrigin.nextSibling);
+        dragOrigin = null;
     }
 
     manager.applyReorderableOrder(sequence);
@@ -138,6 +158,32 @@ function onColumnDragUpdate(event: Sortable.SortableEvent): void {
 
 function reorderAria(column: TableColumn): string {
     return tr("reorderColumn", "Reorder :label").replaceAll(":label", column.label ?? column.key);
+}
+
+// The keyboard reorder mutates the order, so Vue re-renders and relocates the
+// grabbed header cell, which drops focus off its grip and strands a keyboard
+// user mid-move. After any key the composable acted on (it preventDefaults those,
+// so defaultPrevented is the signal), re-acquire focus on the acted column's grip
+// once the render has settled, keyed by column key so focus follows the moved
+// node (ADR-0025 amendment 2026-07-18, the focus-follows-grip contract).
+function handleReorderKeydown(event: KeyboardEvent, key: string): void {
+    onReorderKeydown(event, key);
+
+    if (event.defaultPrevented) {
+        void nextTick(() => focusReorderHandle(key));
+    }
+}
+
+function focusReorderHandle(key: string): void {
+    // headerRowRef holds the TableRow component instance, so resolve it to the
+    // underlying <tr> (unrefElement, the same resolution useSortable relies on)
+    // before scoping the query to this table's header.
+    const row = unrefElement(headerRowRef);
+    const handle = row?.querySelector<HTMLElement>(
+        `[data-oriel-col-key="${CSS.escape(key)}"] [data-oriel-reorder-handle]`,
+    );
+
+    handle?.focus();
 }
 
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
@@ -307,7 +353,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 data-oriel-reorder-handle
                                 :aria-label="reorderAria(column)"
                                 :aria-pressed="grabbedKey === column.key"
-                                @keydown="onReorderKeydown($event, column.key)"
+                                @keydown="handleReorderKeydown($event, column.key)"
                             >
                                 <GripVertical class="size-4" />
                             </button>
