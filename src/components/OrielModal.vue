@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { OrielActionModal } from "@/composables/orielAction";
 import { orielModalKey } from "@/composables/orielModals";
+import type { SelectionPayload } from "@/composables/orielSelection";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
@@ -22,6 +23,10 @@ type FieldValue = string | number | boolean;
 const props = defineProps<{
     node: OrielNode;
     prefillUrl?: string;
+    // A bulk form modal (ADR-0026): the selection payload getter merged into the
+    // submit body, and the live count for the :count token in the description.
+    selection?: () => SelectionPayload;
+    count?: number;
     chrome: { close: string; loading: string; fetchError: string; fetchRetry: string };
     // Set on the stack entry by a server close effect (ADR-0018 unified close amendment); when it
     // flips true this modal runs the same animated close as a user dismissal.
@@ -33,9 +38,30 @@ const emit = defineEmits<{ close: [] }>();
 const modal = computed(() => (props.node.props?.modal ?? {}) as OrielActionModal);
 // The chrome heading defaults to the action's button label, mirroring Filament.
 const heading = computed(() => modal.value.heading ?? (props.node.props?.label as string | undefined) ?? "");
-const description = computed(() => modal.value.description);
+// The :count token is interpolated client side against the live selection for a
+// bulk form modal (ADR-0026 D1); a non-bulk modal carries no count and the text
+// passes through unchanged.
+const description = computed(() => {
+    const text = modal.value.description;
+
+    if (text === undefined || props.count === undefined) {
+        return text;
+    }
+
+    return text.replaceAll(":count", String(props.count));
+});
 const fields = computed<OrielNode[]>(() => props.node.children ?? []);
-const submitUrl = computed(() => props.node.props?.action as string | undefined);
+const submitUrl = computed(() => {
+    const action = props.node.props?.action as string | undefined;
+
+    // A bulk form (ADR-0026) rides the current query string so the server can
+    // re-resolve the matching set for mode=all, mirroring fireOrielBulkAction.
+    if (action === undefined || props.selection === undefined || typeof window === "undefined") {
+        return action;
+    }
+
+    return action + window.location.search;
+});
 const method = computed(() => (props.node.props?.method as string | undefined) ?? "post");
 const submitLabel = computed(() => modal.value.submitLabel);
 // A form modal closes on a successful submit by default; keepOpen holds it open
@@ -200,7 +226,7 @@ onMounted(load);
             </div>
 
             <div v-else ref="formArea">
-                <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :submit-label="submitLabel" :reset-on-success="keepOpen">
+                <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :selection="selection" :submit-label="submitLabel" :reset-on-success="keepOpen">
                     <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
                 </OrielForm>
             </div>

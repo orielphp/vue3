@@ -101,6 +101,8 @@ watch(effects, consume);
         :key="modal.id"
         :node="modal.node"
         :prefill-url="modal.prefillUrl"
+        :selection="modal.selection"
+        :count="modal.count"
         :chrome="chrome"
         :closing="modal.closing"
         @close="close(modal.id)"
