@@ -1,0 +1,50 @@
+import { CircleAlert, CircleCheck, CircleX } from "@lucide/vue";
+import type { Component } from "vue";
+import { isDev } from "@/protocol";
+
+/**
+ * The curated lucide icon registry (ADR-0024 D3). The wire carries an icon by
+ * name and the renderer resolves it through this explicit name-to-component map,
+ * built from named single-icon imports so the bundler tree-shakes to only the
+ * icons actually registered. This is the explicit-over-dynamic choice Lucide's
+ * own docs recommend over a namespace import resolved by name, which would pull
+ * the entire icon set into the bundle.
+ *
+ * The starter set covers the boolean IconColumn defaults (circle-check for true,
+ * circle-x for false, and circle-alert for a common by-state warning). A host
+ * extends it with registerIcons(); an unknown name resolves to null, so the
+ * renderer renders nothing and warns in development, the ADR-0002 tolerant
+ * runtime applied to icons.
+ */
+const registry: Record<string, Component> = {
+    "circle-check": CircleCheck,
+    "circle-x": CircleX,
+    "circle-alert": CircleAlert,
+};
+
+/**
+ * Registers additional lucide (or any) components by wire name, following the
+ * same explicit-map pattern. A host imports the single icons it needs and adds
+ * them here; later registrations override earlier ones for the same name.
+ */
+export function registerIcons(icons: Record<string, Component>): void {
+    Object.assign(registry, icons);
+}
+
+/**
+ * Resolves an icon name to its component, or null when the name is not
+ * registered (rendering nothing, with a development warning).
+ */
+export function resolveIcon(name: string): Component | null {
+    const icon = registry[name];
+
+    if (icon !== undefined) {
+        return icon;
+    }
+
+    if (isDev()) {
+        console.warn(`[oriel] Unknown icon "${name}"; rendering nothing. Register it with registerIcons().`);
+    }
+
+    return null;
+}

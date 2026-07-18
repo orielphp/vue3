@@ -26,7 +26,6 @@ const TRANSLATIONS = {
     selectPage: "Select all on this page",
     selectAllMatching: "Select all :total",
     allSelected: "All :total selected",
-    deselectAll: "Deselect all",
 };
 
 function bulkTableNode(overrides: Record<string, unknown> = {}): OrielNode {
@@ -370,7 +369,7 @@ describe("OrielTable select all matching", () => {
         expect(wrapper.find('[data-slot="table-select-page"]').attributes("data-state")).toBe("indeterminate");
     });
 
-    it("deselect-all exits to an empty explicit selection", async () => {
+    it("the clear control exits all mode to an empty explicit selection", async () => {
         const wrapper = manyTable();
 
         await enterAllMode(wrapper);

@@ -264,8 +264,24 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find('[data-slot="table-row-actions"]').text()).toContain("View");
 
         const headers = wrapper.findAll('[data-slot="table-head"]');
-        expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role", "Actions"]);
+        expect(headers.map((head) => head.text())).toEqual([
+            "Name",
+            "Email",
+            "Role",
+            "Subscribed",
+            "Avatar",
+            "Actions",
+        ]);
         expect(wrapper.text()).toContain("Ada Lovelace");
+
+        // ADR-0024 column display: role renders as a badge, subscribed as a
+        // boolean icon with an sr-only accessible label, avatar as an image
+        // carrying the per-record alt.
+        expect(wrapper.text()).toContain("Owner");
+        expect(wrapper.text()).toContain("Yes");
+        const avatar = wrapper.find("img");
+        expect(avatar.exists()).toBe(true);
+        expect(avatar.attributes("alt")).toBe("Ada Lovelace");
     },
 
     "pages/table-interactive.json": () => {
