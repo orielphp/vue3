@@ -20,6 +20,7 @@ import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
 import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
 import OrielTablePagination from "@/components/table/OrielTablePagination.vue";
+import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
 import OrielTableToolbar from "@/components/table/OrielTableToolbar.vue";
@@ -29,6 +30,17 @@ interface TableColumn {
     label?: string;
     sortable?: boolean;
     searchable?: boolean;
+    // ADR-0024 column display: the type discriminator (default text) and the
+    // column-wide static display config. Per-record decoration rides the cell.
+    type?: string;
+    align?: string;
+    wrap?: boolean;
+    limit?: number;
+    badge?: boolean;
+    color?: string;
+    tooltip?: string;
+    circular?: boolean;
+    size?: string;
 }
 
 interface TablePagination {
@@ -114,12 +126,23 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
     return props.sort?.direction === "asc" ? "ascending" : "descending";
 }
 
-// A cell renders the string form of its declared value; a missing value renders
-// blank, which is the ADR-0002 tolerance applied to a column key a row lacks.
-function cell(row: TableRowData, key: string): string {
-    const value = row[key];
+// Column-wide presentation (ADR-0024 D4): alignment and wrap ride the column
+// definition and apply to every cell in the column, so they live on the cell
+// element rather than the cell content (which OrielTableCell owns).
+function cellClass(column: TableColumn): string[] {
+    const classes: string[] = [];
 
-    return value === null || value === undefined ? "" : String(value);
+    if (column.align === "center") {
+        classes.push("text-center");
+    } else if (column.align === "end") {
+        classes.push("text-right");
+    }
+
+    if (column.wrap) {
+        classes.push("whitespace-normal", "break-words");
+    }
+
+    return classes;
 }
 
 // Whole-row navigation (ADR-0017 D5): opening in a new tab reuses the exact
@@ -277,15 +300,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 @update:model-value="selection.toggle(row._key)"
                             />
                         </TableCell>
-                        <TableCell v-for="(column, index) in columns" :key="column.key">
+                        <TableCell v-for="(column, index) in columns" :key="column.key" :class="cellClass(column)">
                             <a
                                 v-if="index === 0 && row._url !== undefined"
                                 :href="row._url"
                                 :target="recordUrlOpensInNewTab ? '_blank' : undefined"
                                 :rel="recordUrlOpensInNewTab ? 'noopener noreferrer' : undefined"
                                 @click="onRecordLinkClick($event, row._url)"
-                            >{{ cell(row, column.key) }}</a>
-                            <template v-else>{{ cell(row, column.key) }}</template>
+                            ><OrielTableCell :column="column" :value="row[column.key]" /></a>
+                            <OrielTableCell v-else :column="column" :value="row[column.key]" />
                         </TableCell>
                         <OrielTableRowActionsCell
                             v-if="hasRecordActions"
