@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
-import { Check, ChevronDown, ChevronsUpDown, ChevronUp, Minus } from "@lucide/vue";
-import { computed } from "vue";
+import { Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, Minus } from "@lucide/vue";
+import { useSortable } from "@vueuse/integrations/useSortable";
+import type Sortable from "sortablejs";
+import { computed, onMounted, ref } from "vue";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +14,7 @@ import {
     type TableSortState,
     useOrielTableState,
 } from "@/composables/orielTableState";
+import { useColumnManager } from "@/composables/orielColumnManager";
 import { useOrielSelection } from "@/composables/orielSelection";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import type { RowActionNode } from "@/lib/rowActions";
@@ -41,6 +44,11 @@ interface TableColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
+    // ADR-0025 column manager: opt-in visibility and reorder flags, omitted at
+    // their default (false) on the wire.
+    toggleable?: boolean;
+    toggledHiddenByDefault?: boolean;
+    reorderable?: boolean;
 }
 
 interface TablePagination {
@@ -91,6 +99,47 @@ const columns = computed<TableColumn[]>(() => props.columns ?? []);
 const displayRows = computed<TableRowData[]>(() => props.rows ?? []);
 const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5, 5));
 
+// The column manager (ADR-0025) is the single source of truth for column order
+// and visibility: the header, body, skeleton, colspan, and the manager dropdown
+// all render from its visible/ordered lists. Persistence rehydrates after mount
+// so the server render and first paint stay on the declared defaults.
+const manager = useColumnManager(columns, tr);
+const { visibleColumns, isManageable, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset } =
+    manager;
+const headerRowRef = ref<HTMLElement | null>(null);
+
+onMounted(() => manager.hydrate());
+
+// The pointer drag (ADR-0025 D5) shares the keyboard path's reorder: SortableJS
+// moves a reorderable header cell (grip handle only), then we read the new
+// reorderable order from the DOM, revert Sortable's node move so Vue owns the
+// DOM, and apply the order to state (fixed columns re-anchored). The keyboard
+// grab-and-move is the deterministic path; this is the pointer enhancement.
+useSortable(headerRowRef, [], {
+    handle: "[data-oriel-reorder-handle]",
+    draggable: "[data-oriel-col]",
+    animation: 150,
+    onUpdate: onColumnDragUpdate,
+});
+
+function onColumnDragUpdate(event: Sortable.SortableEvent): void {
+    const parent = event.from;
+    const sequence = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable]"))
+        .map((element) => element.dataset.orielColKey)
+        .filter((key): key is string => typeof key === "string");
+
+    if (typeof event.oldIndex === "number") {
+        parent.removeChild(event.item);
+        parent.insertBefore(event.item, parent.children[event.oldIndex] ?? null);
+    }
+
+    manager.applyReorderableOrder(sequence);
+}
+
+function reorderAria(column: TableColumn): string {
+    return tr("reorderColumn", "Reorder :label").replaceAll(":label", column.label ?? column.key);
+}
+
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
 const hasRecordActions = computed(() => recordActions.value.length > 0);
 
@@ -107,7 +156,7 @@ const headerState = computed(() => selection.pageState(pageKeys.value));
 // The row-action and selection columns each widen the header, skeleton, and
 // empty-state spans.
 const columnSpan = computed(
-    () => columns.value.length + (hasRecordActions.value ? 1 : 0) + (hasBulkActions.value ? 1 : 0),
+    () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasBulkActions.value ? 1 : 0),
 );
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
@@ -188,8 +237,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 
 <template>
     <div :aria-busy="loading || undefined">
+        <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
+
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable"
             :search="search"
             :filters="filters"
             :active-filter-count="activeFilterCount"
@@ -200,6 +251,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :toolbar-actions="toolbarActions"
             :selection-count="selection.count.value"
             :selection-payload="selection.payload"
+            :column-manager-active="isManageable"
+            :column-manager-columns="toggleableColumns"
+            :is-column-hidden="isHidden"
+            :toggle-column="toggle"
+            :reset-columns="reset"
         />
 
         <OrielTableFilterChips
@@ -223,7 +279,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 
         <Table>
             <TableHeader>
-                <TableRow>
+                <TableRow ref="headerRowRef">
                     <TableHead v-if="hasBulkActions" class="w-10">
                         <Checkbox
                             :model-value="headerState"
@@ -235,19 +291,39 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             <Check v-else class="size-3.5" />
                         </Checkbox>
                     </TableHead>
-                    <TableHead v-for="column in columns" :key="column.key" :aria-sort="ariaSort(column.key)">
-                        <button
-                            v-if="column.sortable"
-                            type="button"
-                            class="-ml-2 inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-muted"
-                            @click="toggleSort(column.key)"
-                        >
-                            {{ column.label ?? column.key }}
-                            <ChevronUp v-if="isSorted(column.key) && sort?.direction === 'asc'" class="size-4" />
-                            <ChevronDown v-else-if="isSorted(column.key)" class="size-4" />
-                            <ChevronsUpDown v-else class="size-4 text-muted-foreground" />
-                        </button>
-                        <span v-else>{{ column.label ?? column.key }}</span>
+                    <TableHead
+                        v-for="column in visibleColumns"
+                        :key="column.key"
+                        :aria-sort="ariaSort(column.key)"
+                        data-oriel-col
+                        :data-oriel-col-key="column.key"
+                        :data-oriel-reorderable="column.reorderable ? '' : undefined"
+                    >
+                        <div class="inline-flex items-center gap-1">
+                            <button
+                                v-if="column.reorderable"
+                                type="button"
+                                class="-ml-1 inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                data-oriel-reorder-handle
+                                :aria-label="reorderAria(column)"
+                                :aria-pressed="grabbedKey === column.key"
+                                @keydown="onReorderKeydown($event, column.key)"
+                            >
+                                <GripVertical class="size-4" />
+                            </button>
+                            <button
+                                v-if="column.sortable"
+                                type="button"
+                                class="-ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-muted"
+                                @click="toggleSort(column.key)"
+                            >
+                                {{ column.label ?? column.key }}
+                                <ChevronUp v-if="isSorted(column.key) && sort?.direction === 'asc'" class="size-4" />
+                                <ChevronDown v-else-if="isSorted(column.key)" class="size-4" />
+                                <ChevronsUpDown v-else class="size-4 text-muted-foreground" />
+                            </button>
+                            <span v-else>{{ column.label ?? column.key }}</span>
+                        </div>
                     </TableHead>
                     <TableHead v-if="hasRecordActions" class="text-right">
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
@@ -260,7 +336,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         <TableCell v-if="hasBulkActions">
                             <Skeleton class="h-4 w-4" />
                         </TableCell>
-                        <TableCell v-for="column in columns" :key="column.key">
+                        <TableCell v-for="column in visibleColumns" :key="column.key">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
                         <TableCell v-if="hasRecordActions">
@@ -300,7 +376,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 @update:model-value="selection.toggle(row._key)"
                             />
                         </TableCell>
-                        <TableCell v-for="(column, index) in columns" :key="column.key" :class="cellClass(column)">
+                        <TableCell v-for="(column, index) in visibleColumns" :key="column.key" :class="cellClass(column)">
                             <a
                                 v-if="index === 0 && row._url !== undefined"
                                 :href="row._url"

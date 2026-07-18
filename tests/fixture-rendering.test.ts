@@ -263,22 +263,25 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.findAll('[data-slot="table-row-actions"]')).toHaveLength(3);
         expect(wrapper.find('[data-slot="table-row-actions"]').text()).toContain("View");
 
+        // The column manager trigger renders because the table has toggleable
+        // and reorderable columns (ADR-0025); subscribed is toggledHiddenByDefault,
+        // so the manager starts it hidden and it is absent from the header.
+        expect(wrapper.find('[data-slot="table-column-manager-trigger"]').exists()).toBe(true);
+
         const headers = wrapper.findAll('[data-slot="table-head"]');
         expect(headers.map((head) => head.text())).toEqual([
             "Name",
             "Email",
             "Role",
-            "Subscribed",
             "Avatar",
             "Actions",
         ]);
         expect(wrapper.text()).toContain("Ada Lovelace");
 
-        // ADR-0024 column display: role renders as a badge, subscribed as a
-        // boolean icon with an sr-only accessible label, avatar as an image
-        // carrying the per-record alt.
+        // ADR-0024 column display: role renders as a badge and avatar as an image
+        // carrying the per-record alt. (subscribed, the boolean-icon column, is
+        // hidden by default here; its rendering is covered by the cell tests.)
         expect(wrapper.text()).toContain("Owner");
-        expect(wrapper.text()).toContain("Yes");
         const avatar = wrapper.find("img");
         expect(avatar.exists()).toBe(true);
         expect(avatar.attributes("alt")).toBe("Ada Lovelace");

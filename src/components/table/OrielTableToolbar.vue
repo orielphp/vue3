@@ -11,6 +11,7 @@ import type { SelectionPayload } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
+import OrielColumnManager from "./OrielColumnManager.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids
@@ -32,6 +33,13 @@ const props = defineProps<{
     toolbarActions: OrielNode[];
     selectionCount: number;
     selectionPayload: () => SelectionPayload;
+    // The column manager (ADR-0025), owned by OrielTable and threaded through to
+    // the A1 right slot. Always supplied by the sole consumer (OrielTable).
+    columnManagerActive: boolean;
+    columnManagerColumns: { key: string; label?: string }[];
+    isColumnHidden: (key: string) => boolean;
+    toggleColumn: (key: string) => void;
+    resetColumns: () => void;
 }>();
 
 // The search box is seeded from the server-rendered value and resynced when the
@@ -167,6 +175,17 @@ function onFilter(name: string, value: unknown): void {
                     </div>
                 </PopoverContent>
             </Popover>
+
+            <!-- The column manager (ADR-0025) sits at the tail of the A1 right
+            slot, after search and filters. -->
+            <OrielColumnManager
+                v-if="props.columnManagerActive"
+                :columns="props.columnManagerColumns"
+                :is-hidden="props.isColumnHidden"
+                :toggle="props.toggleColumn"
+                :reset="props.resetColumns"
+                :tr="props.tr"
+            />
         </div>
     </div>
 </template>
