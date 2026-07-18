@@ -28,7 +28,7 @@ export default defineConfig({
                 "clsx",
                 "tailwind-merge",
                 "class-variance-authority",
-                "reka-ui",
+                /^reka-ui(\/|$)/,
                 "@vueuse/core",
                 /^@vueuse\/integrations/,
                 "sortablejs",
