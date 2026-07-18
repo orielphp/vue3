@@ -100,6 +100,28 @@
 }
 
 /*
+ * data-inset (dropdown menu items indented to align with a leading icon) and
+ * data-placeholder (a select trigger showing its placeholder rather than a value)
+ * are shorthand reka-nova variants the vendored dropdown-menu and select sources
+ * use (data-inset:pl-7, data-placeholder:text-muted-foreground). They are set as
+ * bare attributes when active, so they follow the present-unless-false pattern of
+ * the variants above. Harvested here after the ADR-0027 field wave added the
+ * sources that use them; the drift guard (tests/orielVariantDrift.test.ts) fails
+ * if a future vendored source uses a shorthand data-* variant this layer misses.
+ */
+@custom-variant data-inset {
+    &:where([data-inset]:not([data-inset="false"])) {
+        @slot;
+    }
+}
+
+@custom-variant data-placeholder {
+    &:where([data-placeholder]:not([data-placeholder="false"])) {
+        @slot;
+    }
+}
+
+/*
  * Register the Oriel-added surfaces as Tailwind utilities (bg-success,
  * text-success-foreground, text-success, ...). `@theme inline` is required
  * rather than plain `@theme`: the tokens hold a var() reference, so inline bakes
@@ -194,4 +216,22 @@
 [data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-description],
 [data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-description] {
     color: inherit;
+}
+
+/*
+ * Calendar selected-day contrast in dark mode (ADR-0027 stabilization). The
+ * vendored CalendarCellTrigger is a ghost button, and reka-nova's ghost carries a
+ * dark hover fill (dark:hover:bg-accent/50). That utility ties on specificity with
+ * the selected-day override (data-[selected]:hover:bg-primary) and wins on source
+ * order, so hovering the selected day in dark mode paints it dark-on-dark: the
+ * dark primary-foreground text sits on the accent fill instead of the light
+ * primary surface, and the selection vanishes (verified: computed background
+ * resolved to accent/50, not primary). The calendar is vendored byte-identical, so
+ * the fix belongs here, following ADR-0010's host-owns-contrast pattern. Scoping to
+ * `.dark` and matching two attributes plus the state clears the specificity tie;
+ * the resting selected day already renders correctly and is left untouched.
+ */
+.dark [data-slot="calendar-cell-trigger"][data-selected]:hover {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
 }

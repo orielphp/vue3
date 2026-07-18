@@ -35,6 +35,11 @@ const props = withDefaults(
 );
 
 const id = useId();
+// A stable id for the visible label. The calendar trigger names itself through
+// aria-labelledby against this rather than a label `for`, because reka owns the
+// trigger's own id (its PopoverContent aria-labelledby points at it), so forcing
+// our id onto the trigger left that reference dangling and the dialog unnamed.
+const labelId = useId();
 const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 const errors = computed(() => (error.value ? [error.value] : undefined));
 
@@ -79,7 +84,7 @@ const triggerLabel = computed(() => {
 
 <template>
     <Field :data-invalid="error ? true : undefined">
-        <FieldLabel :for="id">
+        <FieldLabel :id="labelId" :for="useCalendar ? undefined : id">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
@@ -99,12 +104,12 @@ const triggerLabel = computed(() => {
         <Popover v-else>
             <PopoverTrigger as-child>
                 <Button
-                    :id="id"
                     type="button"
                     variant="outline"
                     :disabled="disabled"
                     class="w-full justify-start font-normal"
                     :class="{ 'text-muted-foreground': !model }"
+                    :aria-labelledby="labelId"
                     :aria-required="required || undefined"
                     :aria-invalid="error ? true : undefined"
                 >
