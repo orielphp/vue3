@@ -172,12 +172,19 @@ describe("OrielTagsInput adapter", () => {
         expect(wrapper.find('[aria-label="Remove Vue"]').exists()).toBe(true);
     });
 
-    it("renders a datalist for suggestions", () => {
-        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Laravel"] } });
+    it("renders suggestion chips and commits one on pointerdown", async () => {
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Laravel"] }, ...withForm(context) });
 
-        const options = wrapper.findAll("datalist option");
-        expect(options.length).toBe(2);
-        expect(options[0]?.attributes("value")).toBe("PHP");
+        const chips = wrapper.findAll("[data-oriel-tag-suggestion]");
+        expect(chips.length).toBe(2);
+        expect(chips[0]?.attributes("data-oriel-tag-suggestion")).toBe("PHP");
+
+        // A chip commits its tag on pointerdown, with no delimiter, and then drops
+        // off the list since it is now chosen.
+        await chips[0]?.trigger("mousedown");
+        expect(values.skills).toEqual(["PHP"]);
+        expect(wrapper.findAll("[data-oriel-tag-suggestion]").length).toBe(1);
     });
 
     it("writes the tag array and validates on change when live", () => {
@@ -227,7 +234,7 @@ describe("OrielKeyValue adapter", () => {
         expect(wrapper.findAll('[aria-label="Key"]').length).toBe(1);
     });
 
-    it("blocks a duplicate key with the inline message and keeps it out of the model", async () => {
+    it("scopes a duplicate key to the offending row and keeps it out of the model", async () => {
         const { context, values } = makeContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, {
             props: { name: "metadata", addActionLabel: "Add row", translations: { duplicate: "Keys must be unique." } },
@@ -238,7 +245,17 @@ describe("OrielKeyValue adapter", () => {
         const keys = wrapper.findAll('[aria-label="Key"]');
         await keys[1]?.setValue("role"); // duplicate
 
-        expect(wrapper.find('[data-slot="field-error"]').text()).toContain("Keys must be unique.");
+        // Only the offending (second) row's key input is flagged, described by the
+        // inline duplicate message; the first row and the field level stay normal.
+        expect(keys[1]?.attributes("aria-invalid")).toBe("true");
+        expect(keys[0]?.attributes("aria-invalid")).toBeUndefined();
+
+        const describedby = keys[1]?.attributes("aria-describedby");
+        expect(describedby).toBeTruthy();
+        expect(wrapper.find(`#${describedby}`).text()).toContain("Keys must be unique.");
+        expect(wrapper.find('[data-slot="field-error"]').exists()).toBe(false);
+
+        // The duplicate is excluded from the model.
         expect(values.metadata).toEqual({ role: "admin" });
     });
 

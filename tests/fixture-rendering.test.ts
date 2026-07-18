@@ -410,7 +410,7 @@ const fixtureAssertions: Record<string, () => void> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Skills");
-        expect(wrapper.findAll("datalist option")).toHaveLength(3);
+        expect(wrapper.findAll("[data-oriel-tag-suggestion]")).toHaveLength(3);
     },
 
     "nodes/key-value.json": () => {
