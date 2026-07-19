@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielCheckboxList, OrielDatePicker, OrielKeyValue, OrielNodeRenderer, OrielRadio, OrielTagsInput, orielFormKey } from "@/index";
 import { RadioGroup } from "@/components/ui/radio-group";
-import { TagsInput } from "@/components/ui/tags-input";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -181,29 +180,108 @@ describe("OrielTagsInput adapter", () => {
         expect(wrapper.find('[aria-label="Remove Vue"]').exists()).toBe(true);
     });
 
-    it("renders suggestion chips and commits one on pointerdown", async () => {
-        const { context, values } = makeContext();
-        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Laravel"] }, ...withForm(context) });
+    // reka opens the suggestions listbox on focus in a real browser, which a
+    // headless DOM does not simulate, but typing DOES open it and render the
+    // filtered options; these drive the interaction through the query. The open,
+    // settled listbox and its axe pass are covered by the playground browser suite.
+    async function tick(): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
 
-        const chips = wrapper.findAll("[data-oriel-tag-suggestion]");
-        expect(chips.length).toBe(2);
-        expect(chips[0]?.attributes("data-oriel-tag-suggestion")).toBe("PHP");
+    async function type(wrapper: VueWrapper, value: string): Promise<void> {
+        const input = wrapper.find("input");
+        (input.element as HTMLInputElement).value = value;
+        await input.trigger("input");
+        await tick();
+    }
 
-        // A chip commits its tag on pointerdown, with no delimiter, and then drops
-        // off the list since it is now chosen.
-        await chips[0]?.trigger("mousedown");
-        expect(values.skills).toEqual(["PHP"]);
-        expect(wrapper.findAll("[data-oriel-tag-suggestion]").length).toBe(1);
+    it("narrows the rendered suggestions as the query fills in", async () => {
+        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body });
+
+        await type(wrapper, "la");
+        expect(document.querySelectorAll("[data-oriel-tag-suggestion]")).toHaveLength(1);
+        expect(document.querySelector('[data-oriel-tag-suggestion="Laravel"]')).not.toBeNull();
+
+        wrapper.unmount();
     });
 
-    it("writes the tag array and validates on change when live", () => {
+    it("commits a pointer-clicked suggestion as a tag", async () => {
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body, ...withForm(context) });
+
+        await type(wrapper, "la");
+        (document.querySelector('[data-oriel-tag-suggestion="Laravel"]') as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await tick();
+
+        expect(values.skills).toEqual(["Laravel"]);
+        wrapper.unmount();
+    });
+
+    it("commits typed free text on Enter, preserving a value that is not a suggestion", async () => {
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue"] }, attachTo: document.body, ...withForm(context) });
+
+        await type(wrapper, "GraphQL");
+        await wrapper.find("input").trigger("keydown", { key: "Enter" });
+        await tick();
+
+        expect(values.skills).toEqual(["GraphQL"]);
+        wrapper.unmount();
+    });
+
+    it("commits free text on a plain Enter even when the typed partial matches a suggestion", async () => {
+        // The crux of the conditional-Enter glue: "la" auto-highlights "Laravel",
+        // but a plain Enter (no arrow roving) commits the literal typed text.
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body, ...withForm(context) });
+
+        await type(wrapper, "la");
+        await wrapper.find("input").trigger("keydown", { key: "Enter" });
+        await tick();
+
+        expect(values.skills).toEqual(["la"]);
+        wrapper.unmount();
+    });
+
+    it("commits the highlighted suggestion when Enter follows arrow-key roving", async () => {
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body, ...withForm(context) });
+
+        await type(wrapper, "la");
+        await wrapper.find("input").trigger("keydown", { key: "ArrowDown" });
+        await tick();
+        await wrapper.find("input").trigger("keydown", { key: "Enter" });
+        await tick();
+
+        expect(values.skills).toEqual(["Laravel"]);
+        wrapper.unmount();
+    });
+
+    it("keeps the listbox closed on an empty query when showSuggestionsWhenEmpty is off, opening it once the user types", async () => {
+        const wrapper = mount(OrielTagsInput, {
+            props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"], showSuggestionsWhenEmpty: false },
+            attachTo: document.body,
+        });
+
+        expect(document.querySelectorAll("[data-oriel-tag-suggestion]")).toHaveLength(0);
+        await type(wrapper, "vu");
+        expect(document.querySelector('[data-oriel-tag-suggestion="Vue"]')).not.toBeNull();
+
+        wrapper.unmount();
+    });
+
+    it("writes the tag array and validates on change when live", async () => {
         const { context, values, validated } = makeContext();
-        const wrapper = mount(OrielTagsInput, { props: { name: "skills", live: true }, ...withForm(context) });
+        const wrapper = mount(OrielTagsInput, { props: { name: "skills", live: true }, attachTo: document.body, ...withForm(context) });
 
-        wrapper.findComponent(TagsInput).vm.$emit("update:modelValue", ["PHP", "Vue"]);
+        // A commit writes the shared model, which re-validates a live field.
+        await type(wrapper, "PHP");
+        await wrapper.find("input").trigger("keydown", { key: "Enter" });
+        await tick();
 
-        expect(values.skills).toEqual(["PHP", "Vue"]);
+        expect(values.skills).toEqual(["PHP"]);
         expect(validated).toEqual(["skills"]);
+        wrapper.unmount();
     });
 
     it("aggregates a child-key error under the field (ADR-0027 D2)", () => {

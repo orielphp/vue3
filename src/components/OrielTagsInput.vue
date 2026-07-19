@@ -1,63 +1,138 @@
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import {
+    ComboboxAnchor,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxRoot,
+    TagsInputInput,
+    TagsInputRoot,
+    useFilter,
+} from "reka-ui";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from "@/components/ui/tags-input";
+import { TagsInputItem, TagsInputItemDelete, TagsInputItemText } from "@/components/ui/tags-input";
+import { useTagsCombobox } from "@/composables/orielTagsCombobox";
 import { useOrielField } from "@/composables/orielForm";
+import { cn } from "@/lib/utils";
 
-// Free-text tags (ADR-0027 D7). The value is always an array of strings. Enter
-// and comma add a tag (reka's default delimiter). suggestions are offered as a
-// quick-add row of chips beneath the field; this replaces the native datalist,
-// which could not commit a tag on select and was not scriptable. Child-key
-// errors (tags.1) aggregate under the field via the shared errors list.
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    placeholder?: string;
-    helperText?: string;
-    suggestions?: string[];
-    default?: string[];
-    translations?: { remove?: string; suggestions?: string };
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-}>();
+// Free-text tags with autocomplete (ADR-0027 D7, listbox amendment 2026-07-19).
+// The value is always an array of strings. suggestions() are surfaced as a
+// filtered listbox anchored to the input (the reka Combobox + TagsInput
+// composition, hand-assembled here rather than through a shadcn wrapper whose
+// InputGroup shape does not fit tags). Enter/comma commit the typed free text;
+// Enter after roving into the list with the arrow keys commits the highlighted
+// suggestion; a pointer click commits one too. Child-key errors (tags.1)
+// aggregate under the field via the shared errors list.
+// showSuggestionsWhenEmpty defaults to true: the wire omits it at that default
+// and only emits false on opt-out. Vue coerces an absent boolean prop to false,
+// so withDefaults restores the browse-all default when the flag is absent (the
+// same pattern the DatePicker uses for native).
+const props = withDefaults(
+    defineProps<{
+        name?: string;
+        label?: string;
+        placeholder?: string;
+        helperText?: string;
+        suggestions?: string[];
+        default?: string[];
+        translations?: { remove?: string; suggestions?: string; no_suggestions?: string };
+        disabled?: boolean;
+        required?: boolean;
+        live?: boolean;
+        showSuggestionsWhenEmpty?: boolean;
+    }>(),
+    { showSuggestionsWhenEmpty: true },
+);
 
 const inputId = useId();
-const suggestionsId = useId();
 const { model, errors, validate } = useOrielField<string[]>(() => props.name, props.default ?? []);
 const hasError = computed(() => errors.value.length > 0);
 
-// The model is a string array, but a form that has not seeded this field yet
-// hands back undefined, so read it defensively before deriving from it.
-const currentTags = computed<string[]>(() => (Array.isArray(model.value) ? model.value : []));
+// The one shared value model: both ComboboxRoot and TagsInputRoot bind it, so a
+// suggestion select and a free-text add both land in the same array. Writing
+// through it re-validates a live field.
+const tags = computed<string[]>({
+    get: () => (Array.isArray(model.value) ? model.value : []),
+    set: (value) => {
+        model.value = value;
+        if (props.live) {
+            validate();
+        }
+    },
+});
 
-// Only the suggestions not already chosen are offered, so a chip never adds a
-// duplicate and a fully-used set hides itself.
-const availableSuggestions = computed(() => (props.suggestions ?? []).filter((suggestion) => !currentTags.value.includes(suggestion)));
-const showSuggestions = computed(() => !props.disabled && availableSuggestions.value.length > 0);
+// The combobox query, shared with reka's ComboboxInput (its filterSearch).
+const query = ref("");
+const { contains } = useFilter({ sensitivity: "base" });
+
+// The listbox open state is controlled so it opens on focus for the browse-all
+// case (reka's own openOnFocus does not reach the input through the as-child
+// TagsInput composition). We still mirror reka's own open/close decisions through
+// @update:open, so its blur-race carve-out (a pointer-down on a non-focusable
+// option does not close the list) and its close-on-select/escape are preserved.
+const isOpen = ref(false);
+
+function openWhenBrowseAll(): void {
+    if (combo.hasSuggestions.value && props.showSuggestionsWhenEmpty) {
+        isOpen.value = true;
+    }
+}
+
+// A native focus/click listener on the actual input, because reka's own
+// openOnFocus handler and a forwarded @focusin both fail to reach the input
+// through the as-child chain; this is the one reliable open-on-focus signal. The
+// input is found by its own id (a template ref does not resolve through the
+// ComboboxInput as-child wrapping).
+let inputEl: HTMLElement | null = null;
+
+onMounted(() => {
+    inputEl = typeof document !== "undefined" ? document.getElementById(inputId) : null;
+    inputEl?.addEventListener("focus", openWhenBrowseAll);
+    inputEl?.addEventListener("click", openWhenBrowseAll);
+});
+
+onBeforeUnmount(() => {
+    inputEl?.removeEventListener("focus", openWhenBrowseAll);
+    inputEl?.removeEventListener("click", openWhenBrowseAll);
+});
+
+const combo = useTagsCombobox({
+    suggestions: () => props.suggestions ?? [],
+    tags,
+    query,
+    showWhenEmpty: () => props.showSuggestionsWhenEmpty,
+    contains,
+});
+
+// Typing resets roving so a later plain Enter commits free text again; any commit
+// clears the query (reka clears on select, commitFreeText clears on free text).
+watch(query, () => combo.resetRove());
+
+const suggestionsLabel = computed(() => props.translations?.suggestions ?? "Suggestions");
+const noSuggestionsLabel = computed(() => props.translations?.no_suggestions ?? "No matching suggestions");
 
 function removeLabel(tag: string): string {
     return (props.translations?.remove ?? "Remove :label").replaceAll(":label", tag);
 }
 
-// Commit a suggestion as a tag. Driven from the chip's pointerdown (default
-// prevented) so the input never blurs first and focus never leaves the field
-// (the pointerdown-vs-blur ordering), and from Enter/Space for the keyboard. The
-// value is appended directly, so no delimiter is ever typed, then focus returns
-// to the input and a live field re-validates.
-function addSuggestion(suggestion: string): void {
-    if (currentTags.value.includes(suggestion)) {
+// The conditional-Enter glue. Attached in the capture phase on the anchor (an
+// ancestor of the input) so it runs before reka's own keydown handlers on the
+// input: a plain Enter is intercepted and commits free text, stopping reka from
+// taking the auto-highlighted suggestion; a roved Enter is left to propagate so
+// reka commits the highlighted suggestion. Arrow keys only mark roving, then
+// propagate so reka moves the highlight.
+function onKeydownCapture(event: KeyboardEvent): void {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        combo.markRoved();
         return;
     }
 
-    model.value = [...currentTags.value, suggestion];
-
-    if (typeof document !== "undefined") {
-        document.getElementById(inputId)?.focus();
-    }
-
-    if (props.live) {
-        validate();
+    if (event.key === "Enter" && !combo.roved.value) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        combo.commitFreeText();
     }
 }
 </script>
@@ -67,40 +142,73 @@ function addSuggestion(suggestion: string): void {
         <FieldLabel :for="inputId">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
-        <TagsInput
-            v-model="model"
-            :add-on-paste="true"
-            :delimiter="','"
+
+        <ComboboxRoot
+            v-model="tags"
+            :open="isOpen"
+            :multiple="true"
+            :ignore-filter="true"
             :disabled="disabled"
-            :aria-invalid="hasError ? true : undefined"
-            @update:model-value="live && validate()"
+            class="relative"
+            @update:open="(value: boolean) => (isOpen = value)"
         >
-            <TagsInputItem v-for="tag in model" :key="tag" :value="tag">
-                <TagsInputItemText />
-                <TagsInputItemDelete :aria-label="removeLabel(tag)" />
-            </TagsInputItem>
-            <TagsInputInput
-                :id="inputId"
-                :placeholder="placeholder"
-                :aria-required="required || undefined"
-                :aria-describedby="showSuggestions ? suggestionsId : undefined"
-            />
-        </TagsInput>
-        <div v-if="showSuggestions" :id="suggestionsId" class="flex flex-wrap items-center gap-1.5">
-            <span class="text-xs text-muted-foreground">{{ translations?.suggestions ?? 'Suggestions' }}</span>
-            <button
-                v-for="suggestion in availableSuggestions"
-                :key="suggestion"
-                type="button"
-                :data-oriel-tag-suggestion="suggestion"
-                class="rounded-md border border-input bg-transparent px-2 py-0.5 text-xs hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                @mousedown.prevent="addSuggestion(suggestion)"
-                @keydown.enter.prevent="addSuggestion(suggestion)"
-                @keydown.space.prevent="addSuggestion(suggestion)"
+            <ComboboxAnchor
+                :class="
+                    cn(
+                        'flex flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',
+                        'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+                        hasError && 'border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
+                        disabled && 'cursor-not-allowed opacity-50',
+                    )
+                "
+                @keydown.capture="onKeydownCapture"
             >
-                {{ suggestion }}
-            </button>
-        </div>
+                <TagsInputRoot v-model="tags" :delimiter="','" :add-on-paste="true" :disabled="disabled" class="flex flex-1 flex-wrap items-center gap-1.5">
+                    <TagsInputItem v-for="tag in tags" :key="tag" :value="tag" class="flex items-center rounded bg-secondary text-secondary-foreground">
+                        <TagsInputItemText class="px-2 py-0.5 text-sm" />
+                        <TagsInputItemDelete :aria-label="removeLabel(tag)" class="mr-1 flex" />
+                    </TagsInputItem>
+
+                    <ComboboxInput v-model="query" as-child>
+                        <TagsInputInput
+                            :id="inputId"
+                            :placeholder="placeholder"
+                            :aria-required="required || undefined"
+                            :aria-invalid="hasError ? true : undefined"
+                            class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                        />
+                    </ComboboxInput>
+                </TagsInputRoot>
+            </ComboboxAnchor>
+
+            <ComboboxContent
+                v-if="combo.listVisible.value"
+                position="popper"
+                :side-offset="4"
+                :aria-label="suggestionsLabel"
+                tabindex="0"
+                data-oriel-tag-listbox
+                :class="
+                    cn(
+                        'z-50 mt-1 max-h-64 w-[--reka-combobox-trigger-width] overflow-y-auto p-1',
+                        'rounded-md border bg-popover text-popover-foreground shadow-md',
+                    )
+                "
+            >
+                <ComboboxItem
+                    v-for="option in combo.filteredOptions.value"
+                    :key="option"
+                    :value="option"
+                    :data-oriel-tag-suggestion="option"
+                    class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                >
+                    {{ option }}
+                </ComboboxItem>
+
+                <ComboboxEmpty class="px-2 py-1.5 text-sm text-muted-foreground">{{ noSuggestionsLabel }}</ComboboxEmpty>
+            </ComboboxContent>
+        </ComboboxRoot>
+
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="errors" />
     </Field>
