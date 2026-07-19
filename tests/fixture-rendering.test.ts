@@ -263,17 +263,19 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.findAll('[data-slot="table-row-actions"]')).toHaveLength(3);
         expect(wrapper.find('[data-slot="table-row-actions"]').text()).toContain("View");
 
-        // The column manager trigger renders because the table has toggleable
-        // and reorderable columns (ADR-0025); subscribed is toggledHiddenByDefault,
-        // so the manager starts it hidden and it is absent from the header.
+        // The column manager trigger renders because the table has a toggleable
+        // column (ADR-0025); subscribed is toggledHiddenByDefault, so the manager
+        // starts it hidden and it is absent from the header. The table opts into
+        // reorderableColumns() and avatar is fixed(), so avatar pins to the start
+        // edge and the other columns follow (ADR-0025 table-level amendment).
         expect(wrapper.find('[data-slot="table-column-manager-trigger"]').exists()).toBe(true);
 
         const headers = wrapper.findAll('[data-slot="table-head"]');
         expect(headers.map((head) => head.text())).toEqual([
+            "Avatar",
             "Name",
             "Email",
             "Role",
-            "Avatar",
             "Actions",
         ]);
         expect(wrapper.text()).toContain("Ada Lovelace");
