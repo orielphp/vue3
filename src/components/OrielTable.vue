@@ -18,6 +18,7 @@ import {
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { useOrielSelection } from "@/composables/orielSelection";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
+import { recordLinkColumnKey } from "@/lib/recordLink";
 import type { RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
@@ -110,6 +111,12 @@ const manager = useColumnManager(columns, tr, { reorderable: props.reorderableCo
 const { visibleColumns, isManageable, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
     manager;
 const headerRowRef = ref<HTMLElement | null>(null);
+
+// The cell that carries a navigable row's real <a>: the first visible text
+// column, not positional index 0, which is the pinned avatar once a column is
+// fixed() (ADR-0017 D5 amendment 2026-07-19). Reactive to hide/reorder because
+// it reads visibleColumns.
+const recordLinkKey = computed<string | undefined>(() => recordLinkColumnKey(visibleColumns.value));
 
 onMounted(() => manager.hydrate());
 
@@ -425,9 +432,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 @update:model-value="selection.toggle(row._key)"
                             />
                         </TableCell>
-                        <TableCell v-for="(column, index) in visibleColumns" :key="column.key" :class="cellClass(column)">
+                        <TableCell v-for="column in visibleColumns" :key="column.key" :class="cellClass(column)">
                             <a
-                                v-if="index === 0 && row._url !== undefined"
+                                v-if="column.key === recordLinkKey && row._url !== undefined"
                                 :href="row._url"
                                 :target="recordUrlOpensInNewTab ? '_blank' : undefined"
                                 :rel="recordUrlOpensInNewTab ? 'noopener noreferrer' : undefined"
