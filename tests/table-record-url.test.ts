@@ -22,6 +22,21 @@ const RECORD_URL_TABLE = {
     pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, perPageOptions: [10, 25, 50] },
 };
 
+// Mirrors /oriel-users: an avatar ImageColumn declared last but fixed(), so the
+// reorderable table pins it to visible index 0. The row link must still ride the
+// Name text column, not the pinned image (ADR-0017 D5 amendment 2026-07-19).
+const PINNED_AVATAR_TABLE = {
+    id: "members",
+    reorderableColumns: true,
+    columns: [
+        { key: "name", label: "Name" },
+        { key: "email", label: "Email" },
+        { key: "avatar", label: "Avatar", type: "image", fixed: true },
+    ],
+    rows: [{ _key: "1", name: "Ada Lovelace", email: "ada@x.com", avatar: { value: "/ada.png", alt: "Ada portrait" }, _url: "/members/1" }],
+    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
+};
+
 function renderTable(props: Record<string, unknown> = RECORD_URL_TABLE) {
     return mount(OrielNodeRenderer, { props: { node: { type: "table", props } as OrielNode } });
 }
@@ -40,6 +55,20 @@ describe("OrielTable record url", () => {
         const rows = wrapper.findAll('[data-slot="table-row"]');
 
         expect(rows[1]!.find("a").attributes("href")).toBe("/members/1");
+    });
+
+    it("anchors the row link on the first visible text column, not a pinned image column", () => {
+        const wrapper = renderTable(PINNED_AVATAR_TABLE);
+        const row = wrapper.findAll('[data-slot="table-row"]')[1]!;
+        const anchor = row.get("a");
+
+        // The single anchor wraps the Name cell (its text), never the avatar image.
+        expect(anchor.attributes("href")).toBe("/members/1");
+        expect(anchor.text()).toContain("Ada Lovelace");
+        expect(anchor.find("img").exists()).toBe(false);
+        expect(row.findAll("a").length).toBe(1);
+        // The avatar image still renders, just outside any anchor.
+        expect(row.find("img").exists()).toBe(true);
     });
 
     it("does not render an anchor for a row with no _url", () => {
