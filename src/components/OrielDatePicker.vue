@@ -3,7 +3,7 @@ import { CalendarDate, parseDate } from "@internationalized/date";
 import type { DateValue } from "reka-ui";
 import { computed, useId } from "vue";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, type LayoutTypes } from "@/components/ui/calendar";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -27,6 +27,10 @@ const props = withDefaults(
         minDate?: string;
         maxDate?: string;
         displayFormat?: string;
+        // The vendored calendar's caption layout (ADR-0027 date amendment): opts
+        // the month and year into dropdowns. Absent renders the plain prev/next
+        // heading. Inert on the native input.
+        captionLayout?: LayoutTypes;
         disabled?: boolean;
         required?: boolean;
         live?: boolean;
@@ -88,11 +92,17 @@ const triggerLabel = computed(() => {
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
+        <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
+             picker chrome follows the app's light/dark theme with no host CSS,
+             since color-scheme is scoped to the element it is set on.
+             scheme-light/scheme-dark are static Tailwind v4 utilities, so the
+             literal tokens survive the dist scan. -->
         <Input
             v-if="!useCalendar"
             :id="id"
             v-model="model"
             type="date"
+            class="scheme-light dark:scheme-dark"
             :min="minDate"
             :max="maxDate"
             :disabled="disabled"
@@ -117,7 +127,7 @@ const triggerLabel = computed(() => {
                 </Button>
             </PopoverTrigger>
             <PopoverContent class="w-auto p-0">
-                <Calendar v-model="calendarValue" :min-value="minValue" :max-value="maxValue" />
+                <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" />
             </PopoverContent>
         </Popover>
 

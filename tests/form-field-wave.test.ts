@@ -66,6 +66,15 @@ describe("OrielDatePicker adapter", () => {
         expect(live.validated).toEqual(["birthday"]);
     });
 
+    it("scopes color-scheme on the native input so its picker chrome follows the theme (ADR-0027 date amendment)", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielDatePicker, { props: { name: "birthday" }, ...withForm(context) });
+
+        const input = wrapper.find('[data-slot="input"]');
+        expect(input.classes()).toContain("scheme-light");
+        expect(input.classes()).toContain("dark:scheme-dark");
+    });
+
     it("elects the vendored calendar with native false and drops the native input", () => {
         const { context } = makeContext();
         const wrapper = mount(OrielDatePicker, {
