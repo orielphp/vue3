@@ -49,7 +49,14 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
           {{ formatter.custom(toDate(date), { month: 'short' }) }}
         </div>
+        <!-- oriel edit (ADR-0027 date amendment): aria-label so the caption
+             month select has an accessible name. The vendored shadcn calendar
+             ships these dropdowns nameless (a text-transparent select under a
+             visible overlay), which trips axe's critical select-name rule the
+             moment captionLayout renders them. NativeSelect forwards $attrs to
+             its <select>, so this lands on the control. -->
         <NativeSelect
+          aria-label="Month"
           class="text-xs h-8 pr-6 pl-2 text-transparent relative"
           @change="(e: Event) => {
             placeholder = placeholder.set({
@@ -71,7 +78,10 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
           {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
         </div>
+        <!-- oriel edit (ADR-0027 date amendment): aria-label so the caption year
+             select has an accessible name (see the month select above). -->
         <NativeSelect
+          aria-label="Year"
           class="text-xs h-8 pr-6 pl-2 text-transparent relative"
           @change="(e: Event) => {
             placeholder = placeholder.set({
