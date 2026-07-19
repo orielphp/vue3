@@ -8,7 +8,7 @@ export interface ManagerColumn {
     label?: string;
     toggleable?: boolean;
     toggledHiddenByDefault?: boolean;
-    reorderable?: boolean;
+    fixed?: boolean;
 }
 
 // The single localStorage payload (ADR-0025 D4): the full column order and the
@@ -22,6 +22,11 @@ export interface UseColumnManagerOptions {
     // Overridable so a demo (and the tests) can pin a deterministic key;
     // otherwise derived from the pathname plus the column key set.
     tableId?: string;
+    // The table-level reorder switch (ADR-0025 table-level amendment): mirrors
+    // the wire `reorderableColumns` flag. When false, no column is reorderable
+    // and fixed() is inert; when true, every column is reorderable unless it is
+    // fixed(), and the fixed block pins to the logical start edge.
+    reorderable?: boolean;
 }
 
 export interface OrielColumnManager<T extends ManagerColumn> {
@@ -36,6 +41,7 @@ export interface OrielColumnManager<T extends ManagerColumn> {
     grabbedKey: Ref<string | null>;
     announcement: Ref<string>;
     isHidden: (key: string) => boolean;
+    isReorderableColumn: (key: string) => boolean;
     toggle: (key: string) => void;
     reset: () => void;
     move: (fromKey: string, toKey: string) => void;
@@ -78,13 +84,16 @@ function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 
 /**
  * The single source of truth for a table's column order and visibility
- * (ADR-0025): it owns the ordered/visible column lists the header, body, and
- * manager list all render from, the per-user localStorage persistence, and the
- * accessible keyboard grab-and-move reorder announced through an aria-live
- * region. Fixed columns are anchored at their declaration index; only
- * reorderable columns permute among their own slots (D2, D5). The pointer drag
- * lives in the component and calls move(); this composable stays DOM free so it
- * unit-tests without a mounted table.
+ * (ADR-0025, table-level reorder amendment): it owns the ordered/visible column
+ * lists the header, body, and manager list all render from, the per-user
+ * localStorage persistence, and the accessible keyboard grab-and-move reorder
+ * announced through an aria-live region. Reordering is a single table-level
+ * switch; every column is reorderable unless fixed(), and the fixed columns pin
+ * to the logical start edge in declaration order, so the reorderable columns
+ * form one contiguous run beside them and the arrows move within that run with
+ * no hop-over. The pointer drag lives in the component and calls
+ * applyReorderableOrder(); this composable stays DOM free so it unit-tests
+ * without a mounted table.
  */
 export function useColumnManager<T extends ManagerColumn>(
     columns: Ref<T[]> | ComputedRef<T[]>,
@@ -93,11 +102,52 @@ export function useColumnManager<T extends ManagerColumn>(
 ): OrielColumnManager<T> {
     const tableId = options.tableId ?? hashString(`${typeof window !== "undefined" ? window.location.pathname : ""}::${columns.value.map((column) => column.key).join(",")}`);
     const storageKey = `oriel:columns:${tableId}`;
+    const tableReorderable = options.reorderable === true;
 
     const columnByKey = computed(() => new Map(columns.value.map((column) => [column.key, column])));
 
+    // The fixed columns in declaration order, the block pinned to the start edge.
+    function fixedKeys(): string[] {
+        return columns.value.filter((column) => column.fixed === true).map((column) => column.key);
+    }
+
+    // A column participates in the interactive reorder run when the table opts
+    // in, the column is not fixed, and it is currently visible. A hidden column
+    // keeps its stored slot (like the pinned fixed block) and rejoins the run at
+    // that slot when the manager re-shows it, so the run the header renders and
+    // the run the reorder math walks are always the same set.
+    function isReorderableColumn(key: string): boolean {
+        return tableReorderable && columnByKey.value.get(key)?.fixed !== true && !hidden.value.has(key);
+    }
+
+    // The default order: plain declaration order when the table is not
+    // reorderable (fixed() is inert), otherwise the fixed block pinned to the
+    // start edge followed by the reorderable columns in declaration order.
     function declarationOrder(): string[] {
-        return columns.value.map((column) => column.key);
+        const declared = columns.value.map((column) => column.key);
+
+        if (!tableReorderable) {
+            return declared;
+        }
+
+        const fixed = fixedKeys();
+        const fixedSet = new Set(fixed);
+
+        return [...fixed, ...declared.filter((key) => !fixedSet.has(key))];
+    }
+
+    // Forces the invariant the header renders on: when the table is reorderable,
+    // every fixed column sits at the start edge in declaration order and the
+    // reorderable columns follow in the given order. A no-op otherwise.
+    function sanitizeOrder(keys: string[]): string[] {
+        if (!tableReorderable) {
+            return keys;
+        }
+
+        const fixed = fixedKeys();
+        const fixedSet = new Set(fixed);
+
+        return [...fixed, ...keys.filter((key) => !fixedSet.has(key))];
     }
 
     function defaultHidden(): Set<string> {
@@ -171,10 +221,12 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     // Applies any stored preference over the defaults, reconciling against the
-    // live column set: a stored key that no longer exists is dropped and a new
+    // live column set: a stored key that no longer exists is dropped, a new
     // column is appended in declaration order (hidden if it is hidden-by-default
-    // and the stored state predates it). Called from the component's onMounted so
-    // the server render and first paint stay on defaults (no hydration mismatch).
+    // and the stored state predates it), and the order is sanitized so a fixed
+    // column is forced back to the start edge however it was stored (ADR-0025
+    // table-level amendment). Called from the component's onMounted so the
+    // server render and first paint stay on defaults (no hydration mismatch).
     function hydrate(): void {
         const persisted = readPersisted();
 
@@ -187,7 +239,7 @@ export function useColumnManager<T extends ManagerColumn>(
         const kept = persisted.order.filter((key) => present.has(key));
         const appended = declaration.filter((key) => !kept.includes(key));
 
-        order.value = [...kept, ...appended];
+        order.value = sanitizeOrder([...kept, ...appended]);
 
         const known = new Set(persisted.order);
         const nextHidden = new Set(persisted.hidden.filter((key) => present.has(key)));
@@ -206,7 +258,9 @@ export function useColumnManager<T extends ManagerColumn>(
     );
     const visibleColumns = computed<T[]>(() => orderedColumns.value.filter((column) => !hidden.value.has(column.key)));
     const toggleableColumns = computed<T[]>(() => orderedColumns.value.filter((column) => column.toggleable === true));
-    const reorderableColumns = computed<T[]>(() => orderedColumns.value.filter((column) => column.reorderable === true));
+    const reorderableColumns = computed<T[]>(() =>
+        tableReorderable ? orderedColumns.value.filter((column) => column.fixed !== true && !hidden.value.has(column.key)) : [],
+    );
     const hasReorderable = computed(() => reorderableColumns.value.length > 0);
     const hasToggleable = computed(() => toggleableColumns.value.length > 0);
     const isManageable = computed(() => hasReorderable.value || hasToggleable.value);
@@ -230,15 +284,12 @@ export function useColumnManager<T extends ManagerColumn>(
         hidden.value = defaultHidden();
     }
 
-    // Moves a reorderable column to another reorderable column's slot, anchoring
-    // every fixed column at its declaration index: the reorderable subsequence is
-    // permuted, then rewoven into the full order at the reorderable positions.
+    // Moves a reorderable column to another reorderable column's slot within the
+    // contiguous reorderable run: the run is permuted, then rewoven into the full
+    // order at the reorderable positions, leaving the pinned fixed block at the
+    // start edge untouched.
     function move(fromKey: string, toKey: string): void {
-        if (
-            fromKey === toKey ||
-            columnByKey.value.get(fromKey)?.reorderable !== true ||
-            columnByKey.value.get(toKey)?.reorderable !== true
-        ) {
+        if (fromKey === toKey || !isReorderableColumn(fromKey) || !isReorderableColumn(toKey)) {
             return;
         }
 
@@ -254,12 +305,12 @@ export function useColumnManager<T extends ManagerColumn>(
         sequence.splice(to, 0, fromKey);
 
         let cursor = 0;
-        order.value = order.value.map((key) => (columnByKey.value.get(key)?.reorderable === true ? sequence[cursor++]! : key));
+        order.value = order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key));
     }
 
     // Applies a full new order of the reorderable keys (the pointer drag result),
-    // rewoven into the fixed-anchored positions. Ignores anything that is not a
-    // permutation of the current reorderable set, so a stray drag can never drop
+    // rewoven into the pinned positions. Ignores anything that is not a
+    // permutation of the current reorderable run, so a stray drag can never drop
     // or duplicate a column.
     function applyReorderableOrder(sequence: string[]): void {
         const current = reorderableColumns.value.map((column) => column.key);
@@ -269,7 +320,7 @@ export function useColumnManager<T extends ManagerColumn>(
         }
 
         let cursor = 0;
-        order.value = order.value.map((key) => (columnByKey.value.get(key)?.reorderable === true ? sequence[cursor++]! : key));
+        order.value = order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key));
     }
 
     function announce(key: keyof typeof ANNOUNCEMENT_FALLBACK, columnKey: string): void {
@@ -284,7 +335,7 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     function grab(key: string): void {
-        if (columnByKey.value.get(key)?.reorderable !== true) {
+        if (!isReorderableColumn(key)) {
             return;
         }
 
@@ -376,6 +427,7 @@ export function useColumnManager<T extends ManagerColumn>(
         grabbedKey,
         announcement,
         isHidden,
+        isReorderableColumn,
         toggle,
         reset,
         move,

@@ -45,11 +45,12 @@ interface TableColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
-    // ADR-0025 column manager: opt-in visibility and reorder flags, omitted at
-    // their default (false) on the wire.
+    // ADR-0025 column manager: opt-in visibility flags and the per-column
+    // fixed() opt out, omitted at their default (false) on the wire. Reordering
+    // itself is the table-level reorderableColumns flag (below).
     toggleable?: boolean;
     toggledHiddenByDefault?: boolean;
-    reorderable?: boolean;
+    fixed?: boolean;
 }
 
 interface TablePagination {
@@ -70,6 +71,7 @@ type TableRowData = Record<string, unknown> & { _key: string; _url?: string };
 const props = defineProps<{
     id?: string;
     columns?: TableColumn[];
+    reorderableColumns?: boolean;
     rows?: TableRowData[];
     sort?: TableSortState;
     search?: TableSearchState;
@@ -104,8 +106,8 @@ const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5,
 // and visibility: the header, body, skeleton, colspan, and the manager dropdown
 // all render from its visible/ordered lists. Persistence rehydrates after mount
 // so the server render and first paint stay on the declared defaults.
-const manager = useColumnManager(columns, tr);
-const { visibleColumns, isManageable, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset } =
+const manager = useColumnManager(columns, tr, { reorderable: props.reorderableColumns });
+const { visibleColumns, isManageable, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
     manager;
 const headerRowRef = ref<HTMLElement | null>(null);
 
@@ -114,14 +116,15 @@ onMounted(() => manager.hydrate());
 // The pointer drag (ADR-0025 D5) shares the keyboard path's reorder: SortableJS
 // moves a reorderable header cell (grip handle only), then we read the new
 // reorderable order from the DOM, revert Sortable's node move so Vue owns the
-// DOM, and apply the order to state (fixed columns re-anchored). The keyboard
-// grab-and-move is the deterministic path; this is the pointer enhancement.
+// DOM, and apply the order to state (the pinned fixed block stays put). The
+// keyboard grab-and-move is the deterministic path; this is the pointer
+// enhancement.
 //
 // draggable is scoped to [data-oriel-reorderable], so a fixed column is neither a
-// drag source nor a drop target: only the reorderable subsequence participates,
-// which keeps the pointer path aligned with the composable's fixed-anchored model
-// (ADR-0025 D2 hop-over) rather than letting Sortable drop a column into a fixed
-// slot (ADR-0025 amendment 2026-07-18).
+// drag source nor a drop target: only the contiguous reorderable run participates,
+// which keeps the pointer path aligned with the composable's contiguous model
+// (ADR-0025 table-level amendment) rather than letting Sortable drop a column into
+// the pinned fixed block.
 let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
 useSortable(headerRowRef, [], {
@@ -343,11 +346,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :aria-sort="ariaSort(column.key)"
                         data-oriel-col
                         :data-oriel-col-key="column.key"
-                        :data-oriel-reorderable="column.reorderable ? '' : undefined"
+                        :data-oriel-reorderable="isReorderableColumn(column.key) ? '' : undefined"
                     >
                         <div class="inline-flex items-center gap-1">
                             <button
-                                v-if="column.reorderable"
+                                v-if="isReorderableColumn(column.key)"
                                 type="button"
                                 class="-ml-1 inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                 data-oriel-reorder-handle

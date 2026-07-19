@@ -7,8 +7,11 @@ import type { TableTr } from "@/lib/tableTranslations";
 // fallback it is handed, so the composable interpolates the real templates.
 const tr: TableTr = (_key, fallback) => fallback;
 
-function manager(columns: ManagerColumn[], tableId = "t") {
-    return useColumnManager(ref(columns), tr, { tableId });
+// The table-level reorder switch (ADR-0025 table-level amendment) defaults on for
+// the reorder specs; a column opts out of the reorderable run with fixed(), and
+// the fixed block pins to the logical start edge.
+function manager(columns: ManagerColumn[], tableId = "t", reorderable = true) {
+    return useColumnManager(ref(columns), tr, { tableId, reorderable });
 }
 
 const keys = <T extends ManagerColumn>(columns: readonly T[]): string[] => columns.map((column) => column.key);
@@ -18,25 +21,43 @@ beforeEach(() => {
 });
 
 describe("defaults", () => {
-    it("orders columns by declaration and hides toggledHiddenByDefault ones", () => {
+    it("pins fixed columns to the start edge and orders the rest by declaration", () => {
         const m = manager([
             { key: "a" },
-            { key: "r", reorderable: true },
+            { key: "f", fixed: true },
             { key: "t", toggleable: true },
             { key: "h", toggleable: true, toggledHiddenByDefault: true },
         ]);
 
-        expect(keys(m.orderedColumns.value)).toEqual(["a", "r", "t", "h"]);
-        expect(keys(m.visibleColumns.value)).toEqual(["a", "r", "t"]);
+        // f is declared second but renders first: fixed pins to the start edge.
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "a", "t", "h"]);
+        expect(keys(m.visibleColumns.value)).toEqual(["f", "a", "t"]);
         expect(m.isHidden("h")).toBe(true);
     });
 
-    it("is unmanageable when no column is toggleable or reorderable", () => {
-        const m = manager([{ key: "a" }, { key: "b" }]);
+    it("leaves fixed() inert and keeps declaration order when the table is not reorderable", () => {
+        const m = manager([{ key: "a" }, { key: "f", fixed: true }, { key: "b" }], "t", false);
+
+        expect(keys(m.orderedColumns.value)).toEqual(["a", "f", "b"]);
+        expect(m.hasReorderable.value).toBe(false);
+        expect(keys(m.reorderableColumns.value)).toEqual([]);
+    });
+
+    it("is not manageable when nothing is toggleable and the table is not reorderable", () => {
+        const m = manager([{ key: "a" }, { key: "b" }], "t", false);
 
         expect(m.isManageable.value).toBe(false);
         expect(m.hasReorderable.value).toBe(false);
         expect(m.hasToggleable.value).toBe(false);
+    });
+
+    it("is reorderable when the table opts in, even with no toggleable column", () => {
+        const m = manager([{ key: "a" }, { key: "b" }]);
+
+        expect(m.hasReorderable.value).toBe(true);
+        expect(m.isManageable.value).toBe(true);
+        expect(m.hasToggleable.value).toBe(false);
+        expect(m.isReorderableColumn("a")).toBe(true);
     });
 });
 
@@ -54,131 +75,143 @@ describe("visibility", () => {
     });
 });
 
-describe("reorder", () => {
-    const cols: ManagerColumn[] = [
-        { key: "a" },
-        { key: "b", reorderable: true },
-        { key: "c" },
-        { key: "d", reorderable: true },
-    ];
+describe("fixed edge-pinning and the reorderable region", () => {
+    it("pins every fixed column to the start edge in declaration order", () => {
+        const m = manager([{ key: "a" }, { key: "f1", fixed: true }, { key: "b" }, { key: "f2", fixed: true }, { key: "c" }]);
 
-    it("permutes reorderable columns while anchoring fixed ones", () => {
-        const m = manager(cols);
-
-        m.move("d", "b");
-
-        // b and d swap; a (index 0) and c (index 2) stay anchored.
-        expect(keys(m.orderedColumns.value)).toEqual(["a", "d", "c", "b"]);
+        expect(keys(m.orderedColumns.value)).toEqual(["f1", "f2", "a", "b", "c"]);
+        expect(keys(m.reorderableColumns.value)).toEqual(["a", "b", "c"]);
+        expect(m.isReorderableColumn("f1")).toBe(false);
+        expect(m.isReorderableColumn("a")).toBe(true);
     });
 
-    it("ignores a move whose source or target is not reorderable", () => {
-        const m = manager(cols);
+    it("renders a fixed column declared LAST pinned to the start edge (edge-pinning)", () => {
+        // The mutation-check target: this is exactly the demo layout where the
+        // avatar column is declared last but fixed(), so it must pin to the start.
+        const m = manager([{ key: "name" }, { key: "email" }, { key: "avatar", fixed: true }]);
 
-        m.move("a", "b");
-        m.move("b", "c");
-        expect(keys(m.orderedColumns.value)).toEqual(["a", "b", "c", "d"]);
-    });
-
-    it("applies a full reorderable order from a drag, anchoring fixed columns", () => {
-        const m = manager(cols);
-
-        m.applyReorderableOrder(["d", "b"]);
-        expect(keys(m.orderedColumns.value)).toEqual(["a", "d", "c", "b"]);
-    });
-
-    it("ignores a drag sequence that is not a permutation of the reorderable keys", () => {
-        const m = manager(cols);
-
-        m.applyReorderableOrder(["b"]);
-        m.applyReorderableOrder(["a", "b"]);
-        expect(keys(m.orderedColumns.value)).toEqual(["a", "b", "c", "d"]);
+        expect(keys(m.orderedColumns.value)).toEqual(["avatar", "name", "email"]);
     });
 });
 
-describe("reorder across a fixed column (ADR-0025 D2 hop-over)", () => {
-    // A fixed column sits between reorderables, mirroring the demo layout where
-    // the fixed avatar column separates the reorderable content columns.
+describe("hidden columns and the reorderable run", () => {
+    // Mirrors the demo layout: avatar fixed, subscribed toggleable +
+    // hidden-by-default, the rest reorderable. A hidden column has no header grip,
+    // so it is not part of the interactive run, but it keeps its stored slot.
     const cols: ManagerColumn[] = [
-        { key: "r1", label: "R1", reorderable: true },
-        { key: "f" },
-        { key: "r2", label: "R2", reorderable: true },
-        { key: "r3", label: "R3", reorderable: true },
+        { key: "name" },
+        { key: "email" },
+        { key: "sub", toggleable: true, toggledHiddenByDefault: true },
+        { key: "avatar", fixed: true },
+        { key: "created" },
     ];
 
-    it("moves a reorderable across the fixed column, forward direction", () => {
+    it("excludes a hidden column from the reorderable run and its total", () => {
         const m = manager(cols);
 
-        // r1 hops the fixed f into r2's slot; f stays anchored at index 1.
-        m.move("r1", "r2");
-        expect(keys(m.orderedColumns.value)).toEqual(["r2", "f", "r1", "r3"]);
+        expect(keys(m.orderedColumns.value)).toEqual(["avatar", "name", "email", "sub", "created"]);
+        expect(keys(m.reorderableColumns.value)).toEqual(["name", "email", "created"]);
+        expect(m.isReorderableColumn("sub")).toBe(false);
     });
 
-    it("moves a reorderable across the fixed column, backward direction", () => {
+    it("anchors a hidden column's slot when the visible run is reordered", () => {
         const m = manager(cols);
 
-        // r2 hops the fixed f into r1's slot; the mirror of the forward case.
-        m.move("r2", "r1");
-        expect(keys(m.orderedColumns.value)).toEqual(["r2", "f", "r1", "r3"]);
+        m.move("name", "created");
+        expect(keys(m.orderedColumns.value)).toEqual(["avatar", "email", "created", "sub", "name"]);
+        expect(keys(m.visibleColumns.value)).toEqual(["avatar", "email", "created", "name"]);
     });
 
-    it("moves the reorderable at the boundary adjacent to the fixed column", () => {
+    it("re-shows a hidden column at its anchored slot when toggled on", () => {
+        const m = manager(cols);
+        m.toggle("sub");
+
+        expect(m.isReorderableColumn("sub")).toBe(true);
+        expect(keys(m.reorderableColumns.value)).toEqual(["name", "email", "sub", "created"]);
+        expect(keys(m.visibleColumns.value)).toEqual(["avatar", "name", "email", "sub", "created"]);
+    });
+});
+
+describe("reorder within the contiguous region", () => {
+    const cols: ManagerColumn[] = [{ key: "f", fixed: true }, { key: "r1" }, { key: "r2" }, { key: "r3" }];
+
+    it("permutes the reorderable run while the pinned fixed block stays put", () => {
         const m = manager(cols);
 
-        // r2 is the reorderable directly after the fixed f; moving it to r3
-        // leaves f anchored and permutes only the reorderable slots.
-        m.move("r2", "r3");
-        expect(keys(m.orderedColumns.value)).toEqual(["r1", "f", "r3", "r2"]);
+        m.move("r1", "r3");
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "r2", "r3", "r1"]);
     });
 
-    it("applies a full reorderable order with the fixed column interleaved", () => {
+    it("ignores a move whose source or target is a fixed column", () => {
         const m = manager(cols);
 
-        // A drag result reverses the reorderable order; f is rewoven back into
-        // its declaration slot untouched.
+        m.move("f", "r1");
+        m.move("r1", "f");
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "r1", "r2", "r3"]);
+    });
+
+    it("applies a full reorderable order from a drag, leaving the fixed block pinned", () => {
+        const m = manager(cols);
+
         m.applyReorderableOrder(["r3", "r2", "r1"]);
-        expect(keys(m.orderedColumns.value)).toEqual(["r3", "f", "r2", "r1"]);
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "r3", "r2", "r1"]);
     });
 
-    it("steps a grabbed column across the fixed column, announcing the reorderable-slot basis", () => {
+    it("ignores a drag sequence that is not a permutation of the reorderable run", () => {
         const m = manager(cols);
-        const press = (key: string): KeyboardEvent => new KeyboardEvent("keydown", { key });
 
-        m.onReorderKeydown(press(" "), "r1");
-        expect(m.announcement.value).toContain("Position 1 of 3");
-
-        // Two right steps carry r1 past the fixed f to the last reorderable slot;
-        // the position counts among the three reorderable slots, not all columns.
-        m.onReorderKeydown(press("ArrowRight"), "r1");
-        m.onReorderKeydown(press("ArrowRight"), "r1");
-        expect(keys(m.orderedColumns.value)).toEqual(["r2", "f", "r3", "r1"]);
-        expect(m.announcement.value).toBe("Moved R1 to position 3 of 3.");
+        m.applyReorderableOrder(["r1"]);
+        m.applyReorderableOrder(["r1", "f", "r2"]);
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "r1", "r2", "r3"]);
     });
 });
 
-describe("persistence", () => {
-    it("persists a customization and rehydrates it in a fresh instance", () => {
-        const cols: ManagerColumn[] = [{ key: "a", reorderable: true }, { key: "b", reorderable: true }, { key: "t", toggleable: true }];
+describe("persistence and sanitization", () => {
+    it("persists a customization and rehydrates it, keeping fixed at the start edge", () => {
+        const cols: ManagerColumn[] = [{ key: "f", fixed: true }, { key: "a" }, { key: "b" }, { key: "t", toggleable: true }];
 
         const first = manager(cols, "shared");
         first.toggle("t");
-        first.move("b", "a");
+        first.move("a", "b");
 
         const second = manager(cols, "shared");
         second.hydrate();
 
         expect(second.isHidden("t")).toBe(true);
-        expect(keys(second.orderedColumns.value)).toEqual(["b", "a", "t"]);
+        expect(keys(second.orderedColumns.value)).toEqual(["f", "b", "a", "t"]);
     });
 
-    it("reset restores defaults and clears the stored key", () => {
-        const cols: ManagerColumn[] = [{ key: "a" }, { key: "t", toggleable: true }];
+    it("sanitizes a stored order that puts a fixed key mid-list, forcing it to the start edge", () => {
+        const cols: ManagerColumn[] = [{ key: "a" }, { key: "f", fixed: true }, { key: "b" }];
+        // A stored order from a build that predates fixed(), with f mid-list.
+        window.localStorage.setItem("oriel:columns:stale", JSON.stringify({ order: ["a", "f", "b"], hidden: [] }));
+
+        const m = manager(cols, "stale");
+        m.hydrate();
+
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "a", "b"]);
+    });
+
+    it("drops an unknown stored key and appends a column the stored order never saw", () => {
+        const cols: ManagerColumn[] = [{ key: "a" }, { key: "b" }, { key: "c" }];
+        window.localStorage.setItem("oriel:columns:drift", JSON.stringify({ order: ["b", "a", "gone"], hidden: [] }));
+
+        const m = manager(cols, "drift");
+        m.hydrate();
+
+        // gone is dropped; c (unseen by the stored order) appends in declaration order.
+        expect(keys(m.orderedColumns.value)).toEqual(["b", "a", "c"]);
+    });
+
+    it("reset restores the pinned defaults and clears the stored key", () => {
+        const cols: ManagerColumn[] = [{ key: "a" }, { key: "f", fixed: true }, { key: "t", toggleable: true }];
 
         const m = manager(cols, "resettable");
         m.toggle("t");
         expect(window.localStorage.getItem("oriel:columns:resettable")).not.toBeNull();
 
         m.reset();
-        expect(keys(m.visibleColumns.value)).toEqual(["a", "t"]);
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "a", "t"]);
         expect(window.localStorage.getItem("oriel:columns:resettable")).toBeNull();
     });
 
@@ -190,33 +223,28 @@ describe("persistence", () => {
     });
 });
 
-describe("keyboard grab-and-move", () => {
-    const cols: ManagerColumn[] = [
-        { key: "a" },
-        { key: "b", label: "Bee", reorderable: true },
-        { key: "c" },
-        { key: "d", reorderable: true },
-    ];
+describe("keyboard grab-and-move over the contiguous region", () => {
+    const cols: ManagerColumn[] = [{ key: "f", fixed: true }, { key: "b", label: "Bee" }, { key: "c" }, { key: "d" }];
 
     function press(key: string): KeyboardEvent {
         return new KeyboardEvent("keydown", { key });
     }
 
-    it("grabs, moves, and drops with the arrow keys, announcing each phase", () => {
+    it("grabs, moves, and drops with the arrow keys, announcing each phase over the region", () => {
         const m = manager(cols);
 
         m.onReorderKeydown(press(" "), "b");
         expect(m.grabbedKey.value).toBe("b");
         expect(m.announcement.value).toContain("Grabbed Bee");
-        expect(m.announcement.value).toContain("Position 1 of 2");
+        expect(m.announcement.value).toContain("Position 1 of 3");
 
         m.onReorderKeydown(press("ArrowRight"), "b");
-        expect(keys(m.orderedColumns.value)).toEqual(["a", "d", "c", "b"]);
-        expect(m.announcement.value).toBe("Moved Bee to position 2 of 2.");
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "c", "b", "d"]);
+        expect(m.announcement.value).toBe("Moved Bee to position 2 of 3.");
 
         m.onReorderKeydown(press(" "), "b");
         expect(m.grabbedKey.value).toBeNull();
-        expect(m.announcement.value).toBe("Dropped Bee at position 2 of 2.");
+        expect(m.announcement.value).toBe("Dropped Bee at position 2 of 3.");
     });
 
     it("restores the original order when cancelled with Escape", () => {
@@ -227,14 +255,32 @@ describe("keyboard grab-and-move", () => {
         m.onReorderKeydown(press("Escape"), "b");
 
         expect(m.grabbedKey.value).toBeNull();
-        expect(keys(m.orderedColumns.value)).toEqual(["a", "b", "c", "d"]);
-        expect(m.announcement.value).toBe("Reordering cancelled. Bee returned to position 1 of 2.");
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "b", "c", "d"]);
+        expect(m.announcement.value).toBe("Reordering cancelled. Bee returned to position 1 of 3.");
     });
 
-    it("does not grab a non-reorderable column", () => {
+    it("does not step past the region start onto the pinned fixed block", () => {
         const m = manager(cols);
 
-        m.onReorderKeydown(press(" "), "a");
+        m.onReorderKeydown(press(" "), "b"); // b is the first reorderable column
+        m.onReorderKeydown(press("ArrowLeft"), "b");
+
+        // ArrowLeft at position 1 of 3 is a no-op: the arrows never reach the fixed f.
+        expect(keys(m.orderedColumns.value)).toEqual(["f", "b", "c", "d"]);
+        expect(m.announcement.value).toContain("Position 1 of 3");
+    });
+
+    it("does not grab a fixed column", () => {
+        const m = manager(cols);
+
+        m.onReorderKeydown(press(" "), "f");
+        expect(m.grabbedKey.value).toBeNull();
+    });
+
+    it("does not grab any column when the table is not reorderable", () => {
+        const m = manager(cols, "t", false);
+
+        m.onReorderKeydown(press(" "), "b");
         expect(m.grabbedKey.value).toBeNull();
     });
 });
