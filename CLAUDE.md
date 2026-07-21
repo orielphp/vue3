@@ -35,6 +35,12 @@ Group design decisions that need the maintainer by dependency and resolve them i
 - Tailwind does not run at build time. Class literals must survive verbatim into `dist/index.js`. After a build, grep new class strings in `dist` and confirm runtime deps stay externalised (no `node_modules/reka-ui` region appears in `dist/index.js`, so reka-ui and its subpaths import as bare specifiers rather than being bundled).
 - Any renderer change that affects rendered output requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. That suite now gates accessibility at the serious level (axe) on every page in both modes, per the ADR-0009 amendment, so a contrast regression on a rendered surface fails the suite. See `../oriel/docs/adr/0009-testing-strategy.md` and `../oriel/docs/adr/0010-theming.md`.
 
+## Session baseline (lean, 2026-07-21)
+
+A session's baseline is that HEAD equals origin/main and the latest CI run on origin is green, both confirmed read-only through gh. Local suites do not run at session start to prove a baseline. Two exceptions only: a repo with unpushed commits runs its local suite once at session start, and a session that will touch UI runs the playground browser suite lazily, immediately before the first UI-affecting change. Mid-session red attribution compares against the session-start commit on demand (stash the in-progress work), never via pre-runs. The end-of-session full green remains the completion bar.
+
+The Cowork in-app browser pane is approval-blocked on *.test, so the rule 3 visual self-review runs on agent-browser; the capability table is retired to a one-line sanity check when a genuinely new surface appears.
+
 ## Continuous integration
 
 CI mirrors the local green bar. A local green that fails CI is a CI bug to fix, not a gate to skip. `.github/workflows/ci.yml` runs `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build` (which chains the dist alias guard), plus an externalisation check that no reka-ui source is bundled into `dist/index.js` (reka-ui and its subpaths, such as `reka-ui/date`, stay external imports).
