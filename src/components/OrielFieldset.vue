@@ -1,0 +1,25 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import OrielGridContext from "@/components/layout/OrielGridContext";
+import type { OrielNode } from "@/protocol";
+
+// The fieldset reads each child's columnSpan off the raw wire node (its
+// content is a grid context), so it renders its own subtree.
+defineOptions({ inheritAttrs: false, orielReceivesNode: true });
+
+const props = defineProps<{
+    label?: string;
+    columns?: number | Record<string, unknown>;
+    node: OrielNode;
+}>();
+
+const children = computed<OrielNode[]>(() => props.node.children ?? []);
+</script>
+
+<template>
+    <FieldSet class="rounded-xl border px-4 py-4">
+        <FieldLegend v-if="label" class="px-1">{{ label }}</FieldLegend>
+        <OrielGridContext :nodes="children" :columns="props.columns" :default-columns="2" />
+    </FieldSet>
+</template>

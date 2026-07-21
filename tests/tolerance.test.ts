@@ -1,7 +1,9 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, ref } from "vue";
 import type { OrielEnvelope, OrielNode } from "@/index";
-import { OrielNodeRenderer, OrielRenderer, SUPPORTED_PROTOCOL } from "@/index";
+import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer, SUPPORTED_PROTOCOL } from "@/index";
+import { registryKey } from "@/registry";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
@@ -74,13 +76,27 @@ describe("malformed nodes", () => {
     });
 
     it("skips malformed entries in slot arrays", () => {
+        // No core component renders a named slot since the card retired
+        // (ADR-0028), so a local host component exercises the slot path.
+        const SlotHost = defineComponent({
+            name: "SlotHost",
+            setup(_, { slots }) {
+                return () => h("div", [slots.header?.(), slots.default?.()]);
+            },
+        });
+
+        const registry = createDefaultRegistry({ "slot-host": SlotHost });
+
         const node = {
-            type: "card",
+            type: "slot-host",
             slots: { header: [null] },
             children: [textNode("body")],
         } as unknown as OrielNode;
 
-        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node },
+            global: { provide: { [registryKey as symbol]: ref(registry) } },
+        });
 
         expect(wrapper.text()).toContain("body");
         expect(spies.warn).toHaveBeenCalledOnce();
@@ -124,7 +140,7 @@ describe("unknown props and node keys", () => {
 
     it("skips a hostile default entry in the slots map", () => {
         const node = {
-            type: "card",
+            type: "stack",
             slots: { default: [textNode("smuggled")] },
             children: [textNode("legitimate")],
         } as OrielNode;
