@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
-import { OrielBadge, OrielCard, OrielNodeRenderer, OrielText } from "@/index";
+import { OrielBadge, OrielNodeRenderer, OrielText } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
@@ -115,39 +115,45 @@ describe("OrielText adapter", () => {
     });
 });
 
-describe("OrielCard adapter", () => {
-    it("wires wire slots.header to CardHeader and children to CardContent", () => {
-        const wrapper = mount(OrielCard, {
-            slots: { header: "<em>Head</em>", default: "<i>Body</i>" },
-        });
+describe("OrielSection adapter", () => {
+    const sectionNode = (extra: Partial<OrielNode> = {}): OrielNode => ({
+        type: "section",
+        props: { heading: "Billing" },
+        children: [textNode("body")],
+        ...extra,
+    });
+
+    it("renders the heading as an h2 in the card header and children in the content grid", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: sectionNode() } });
 
         expect(wrapper.findComponent(Card).exists()).toBe(true);
         expect(wrapper.findComponent(CardHeader).exists()).toBe(true);
         expect(wrapper.findComponent(CardContent).exists()).toBe(true);
 
-        const card = wrapper.find('[data-slot="card"]');
-        expect(card.exists()).toBe(true);
-
-        const header = card.find('[data-slot="card-header"]');
-        expect(header.exists()).toBe(true);
-        expect(header.find("em").text()).toBe("Head");
-
-        const content = card.find('[data-slot="card-content"]');
-        expect(content.exists()).toBe(true);
-        expect(content.find("i").text()).toBe("Body");
-    });
-
-    it("stacks the children region vertically by default", () => {
-        const wrapper = mount(OrielCard, { slots: { default: "<i>Body</i>" } });
+        const header = wrapper.find('[data-slot="card-header"]');
+        expect(header.find("h2").text()).toBe("Billing");
 
         const content = wrapper.find('[data-slot="card-content"]');
-        expect(content.classes()).toEqual(
-            expect.arrayContaining(["flex", "flex-col", "gap-4"]),
-        );
+        expect(content.text()).toBe("body");
     });
 
-    it("omits the header region when no header slot is provided", () => {
-        const wrapper = mount(OrielCard, { slots: { default: "Body" } });
+    it("stacks the content in a single-column grid by default", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: sectionNode() } });
+
+        const region = wrapper.find('[data-slot="card-content"]').find(".grid");
+        expect(region.classes()).toEqual(expect.arrayContaining(["grid", "gap-4", "grid-cols-1"]));
+    });
+
+    it("renders a description under the heading", () => {
+        const node = sectionNode({ props: { heading: "Billing", description: "Invoices and receipts" } });
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="card-description"]').text()).toBe("Invoices and receipts");
+    });
+
+    it("omits the header region without a heading or description", () => {
+        const node = sectionNode({ props: {} });
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
         expect(wrapper.find('[data-slot="card-header"]').exists()).toBe(false);
         expect(wrapper.findComponent(CardHeader).exists()).toBe(false);
@@ -155,7 +161,7 @@ describe("OrielCard adapter", () => {
 
     it("does not leak unknown wire props onto the DOM", () => {
         const node: OrielNode = {
-            type: "card",
+            type: "section",
             props: { elevation: 3 },
             children: [textNode("body")],
         };

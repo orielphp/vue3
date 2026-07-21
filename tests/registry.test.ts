@@ -30,10 +30,10 @@ describe("registry", () => {
         expect(registry.resolve("vendor:thing ")).toBeUndefined();
     });
 
-    it("pre-registers the five core types in the default registry", () => {
+    it("pre-registers the core layout and leaf types in the default registry", () => {
         const registry = createDefaultRegistry();
 
-        for (const type of ["stack", "card", "heading", "text", "badge"]) {
+        for (const type of ["stack", "section", "grid", "fieldset", "heading", "text", "badge"]) {
             expect(registry.resolve(type), type).toBeDefined();
         }
     });

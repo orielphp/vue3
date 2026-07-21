@@ -2,14 +2,16 @@ import type { Component, InjectionKey, Ref } from "vue";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
-import OrielCard from "@/components/OrielCard.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
+import OrielFieldset from "@/components/OrielFieldset.vue";
 import OrielForm from "@/components/OrielForm.vue";
+import OrielGrid from "@/components/OrielGrid.vue";
 import OrielHeading from "@/components/OrielHeading.vue";
 import OrielKeyValue from "@/components/OrielKeyValue.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
+import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import OrielStack from "@/components/OrielStack.vue";
@@ -88,7 +90,9 @@ export function createRegistry(components: Record<string, Component | OrielRegis
 export function createDefaultRegistry(components: Record<string, Component | OrielRegistryEntry> = {}): OrielRegistry {
     return createRegistry({
         stack: OrielStack,
-        card: OrielCard,
+        grid: OrielGrid,
+        section: OrielSection,
+        fieldset: OrielFieldset,
         heading: OrielHeading,
         text: OrielText,
         badge: OrielBadge,

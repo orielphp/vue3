@@ -56,6 +56,73 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(badge.text()).toBe("Overdue");
     },
 
+    "nodes/grid.json": () => {
+        const node = loadFixture<OrielNode>("nodes/grid.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const grid = wrapper.find(".grid");
+        expect(grid.classes()).toEqual(
+            expect.arrayContaining(["grid", "gap-4", "grid-cols-1", "md:grid-cols-2", "xl:grid-cols-4"]),
+        );
+
+        const items = grid.element.children;
+        expect(items).toHaveLength(3);
+        expect(items[0]?.className.split(" ")).toEqual(["col-span-1", "lg:col-span-2"]);
+        expect(items[1]?.className.split(" ")).toEqual(["col-span-1", "md:col-span-2", "xl:col-span-3"]);
+        expect(items[2]?.className.split(" ")).toEqual(["col-span-full"]);
+    },
+
+    "nodes/section.json": () => {
+        const node = loadFixture<OrielNode>("nodes/section.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const trigger = wrapper.find('[data-slot="card-title"] h2 button');
+        expect(trigger.text()).toContain("Rate limiting");
+        expect(trigger.attributes("aria-expanded")).toBe("false");
+        expect(wrapper.find('[data-slot="card-description"]').text()).toBe(
+            "Prevent abuse by limiting the number of requests per period",
+        );
+
+        // collapsed: the content stays in the DOM but is hidden.
+        const content = wrapper.find('[data-slot="card-content"]');
+        expect(content.exists()).toBe(true);
+        expect((content.element as HTMLElement).style.display).toBe("none");
+    },
+
+    "nodes/fieldset.json": () => {
+        const node = loadFixture<OrielNode>("nodes/fieldset.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const fieldset = wrapper.find("fieldset");
+        expect(fieldset.exists()).toBe(true);
+        expect(fieldset.find("legend").text()).toBe("Address");
+
+        const grid = fieldset.find(".grid");
+        expect(grid.classes()).toEqual(
+            expect.arrayContaining(["grid-cols-1", "lg:grid-cols-3"]),
+        );
+        expect(grid.element.children[0]?.className.split(" ")).toEqual(["col-span-1", "lg:col-span-2"]);
+    },
+
+    "pages/layout.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/layout.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        const section = wrapper.find('[data-slot="card"]');
+        expect(section.find("h2").text()).toBe("Layout demo");
+
+        // The grid inside the section content defaults to the two-column
+        // lg-up shorthand.
+        const grid = section.find('[data-slot="card-content"]').find(".grid .grid");
+        expect(grid.classes()).toEqual(
+            expect.arrayContaining(["grid-cols-1", "lg:grid-cols-2"]),
+        );
+
+        const fieldsetItem = grid.find("fieldset").element.parentElement;
+        expect(fieldsetItem?.className.split(" ")).toEqual(["col-span-full"]);
+        expect(grid.find("fieldset legend").text()).toBe("Address");
+    },
+
     "pages/basic-page.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/basic-page.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
@@ -69,11 +136,11 @@ const fixtureAssertions: Record<string, () => void> = {
 
         const header = wrapper.find('[data-slot="card-header"]');
         expect(header.exists()).toBe(true);
-        expect(header.find("h1").text()).toBe("Oriel link check");
+        expect(header.find("h2").text()).toBe("Oriel link check");
 
         const content = wrapper.find('[data-slot="card-content"]');
-        expect(content.classes()).toEqual(
-            expect.arrayContaining(["flex", "flex-col", "gap-4"]),
+        expect(content.find(".grid").classes()).toEqual(
+            expect.arrayContaining(["grid", "gap-4", "grid-cols-1"]),
         );
         expect(content.text()).toContain("Core (oriel/oriel): dev-main");
         expect(content.text()).toContain("Renderer (@oriel/vue3): 0.0.0");
@@ -209,7 +276,7 @@ const fixtureAssertions: Record<string, () => void> = {
         const envelope = loadFixture<OrielEnvelope>("pages/actions.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
 
-        expect(wrapper.find('[data-slot="card-header"]').find("h1").text()).toBe("Actions");
+        expect(wrapper.find('[data-slot="card-header"]').find("h2").text()).toBe("Actions");
 
         const labels = wrapper.findAll("button").map((button) => button.text());
         expect(labels.some((text) => text.includes("Send test notification"))).toBe(true);
@@ -337,7 +404,7 @@ const fixtureAssertions: Record<string, () => void> = {
         const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
 
-        expect(wrapper.find('[data-slot="card-header"]').find("h1").text()).toBe("Contact us");
+        expect(wrapper.find('[data-slot="card-header"]').find("h2").text()).toBe("Contact us");
         expect(wrapper.find("form").exists()).toBe(true);
         expect(wrapper.find('[data-slot="button"]').text()).toBe("Send message");
         expect(wrapper.findAll('[data-slot="input"]')).toHaveLength(2);
@@ -435,7 +502,7 @@ const fixtureAssertions: Record<string, () => void> = {
         const envelope = loadFixture<OrielEnvelope>("pages/profile-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
 
-        expect(wrapper.find('[data-slot="card-header"]').find("h1").text()).toBe("Your profile");
+        expect(wrapper.find('[data-slot="card-header"]').find("h2").text()).toBe("Your profile");
         expect(wrapper.find("form").exists()).toBe(true);
         expect(wrapper.find('button[type="submit"]').text()).toBe("Save profile");
         // birthday is native (no native flag on the wire), so a native date input renders.

@@ -100,7 +100,7 @@ describe("OrielForm", () => {
             props: { action: "/x" },
             children: [
                 {
-                    type: "card",
+                    type: "section",
                     children: [{ type: "text-input", props: { name: "deep", default: "value" } }],
                 },
             ],
