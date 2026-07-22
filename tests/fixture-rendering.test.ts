@@ -307,6 +307,16 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.text()).toContain("Member");
     },
 
+    // ADR-0024 amendment: labels derived server-side from unlabeled keys
+    // arrive on the wire like any other label; the renderer just shows them.
+    "nodes/table-derived-labels.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-derived-labels.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const headers = wrapper.findAll('[data-slot="table-head"]');
+        expect(headers.map((head) => head.text())).toEqual(["Email verified at", "Created at", "Is admin"]);
+    },
+
     "pages/table.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/table.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
