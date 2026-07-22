@@ -86,6 +86,31 @@ describe("OrielDatePicker adapter", () => {
         expect(wrapper.text()).toContain("Select a date");
     });
 
+    it("names the calendar trigger from the field label even without a placeholder", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielDatePicker, {
+            props: { name: "birthday", label: "Birthday", native: false },
+            ...withForm(context),
+        });
+
+        // aria-label carries the accessible name so reka's dialog labelling
+        // (aria-labelledby -> trigger) resolves to the label too; an empty
+        // trigger otherwise has no name and the dialog fails axe.
+        expect(wrapper.find('[data-slot="popover-trigger"]').attributes("aria-label")).toBe("Birthday");
+    });
+
+    it("keeps the placeholder visual-only: the accessible name stays the label when both exist", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielDatePicker, {
+            props: { name: "birthday", label: "Birthday", native: false, placeholder: "Select a date" },
+            ...withForm(context),
+        });
+
+        const trigger = wrapper.find('[data-slot="popover-trigger"]');
+        expect(trigger.attributes("aria-label")).toBe("Birthday");
+        expect(trigger.text()).toContain("Select a date");
+    });
+
     it("shows the field error", () => {
         const { context, errors } = makeContext();
         errors.birthday = "Enter a valid date.";

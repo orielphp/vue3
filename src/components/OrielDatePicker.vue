@@ -39,11 +39,6 @@ const props = withDefaults(
 );
 
 const id = useId();
-// A stable id for the visible label. The calendar trigger names itself through
-// aria-labelledby against this rather than a label `for`, because reka owns the
-// trigger's own id (its PopoverContent aria-labelledby points at it), so forcing
-// our id onto the trigger left that reference dangling and the dialog unnamed.
-const labelId = useId();
 const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 const errors = computed(() => (error.value ? [error.value] : undefined));
 
@@ -88,7 +83,7 @@ const triggerLabel = computed(() => {
 
 <template>
     <Field :data-invalid="error ? true : undefined">
-        <FieldLabel :id="labelId" :for="useCalendar ? undefined : id">
+        <FieldLabel :for="useCalendar ? undefined : id">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
@@ -111,6 +106,13 @@ const triggerLabel = computed(() => {
             @blur="live && validate()"
         />
 
+        <!-- The trigger's accessible name is the FIELD LABEL via a computed
+             aria-label, never the placeholder (visual-only) or the value.
+             aria-label rather than aria-labelledby: reka names the calendar
+             dialog through aria-labelledby -> the trigger element, and accname
+             computation of a referenced element reads its aria-label but does
+             not recurse into its own aria-labelledby, so only this form names
+             both the trigger and the dialog (the empty-trigger axe failure). -->
         <Popover v-else>
             <PopoverTrigger as-child>
                 <Button
@@ -119,7 +121,7 @@ const triggerLabel = computed(() => {
                     :disabled="disabled"
                     class="w-full justify-start font-normal"
                     :class="{ 'text-muted-foreground': !model }"
-                    :aria-labelledby="labelId"
+                    :aria-label="label"
                     :aria-required="required || undefined"
                     :aria-invalid="error ? true : undefined"
                 >
