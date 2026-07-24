@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 // The form fixtures mount OrielForm, which builds an Inertia form; stub it
@@ -24,7 +25,7 @@ installConsoleGuard();
  * fixtures dir. The coverage guard below fails when a fixture has no
  * entry here.
  */
-const fixtureAssertions: Record<string, () => void> = {
+const fixtureAssertions: Record<string, () => void | Promise<void>> = {
     "nodes/heading.json": () => {
         const node = loadFixture<OrielNode>("nodes/heading.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -219,6 +220,33 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Country");
     },
 
+    "nodes/select-multiple.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-multiple.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0031 D4: the chips combobox renders with the default's chip
+        // labelled from the options and the remove aria interpolated.
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
+
+        const chip = wrapper.find('[data-oriel-select-chip="editor"]');
+        expect(chip.exists()).toBe(true);
+        expect(chip.text()).toContain("Editor");
+        expect(chip.find("button").attributes("aria-label")).toBe("Remove Editor");
+    },
+
+    "nodes/select-searchable.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/select-searchable.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0031 D5: the prefilled value's label comes from selectedOptions
+        // (the edit-value guarantee), rendered with zero fetches (reka applies
+        // displayValue on the post-mount tick).
+        await nextTick();
+
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
+        expect((wrapper.find("input").element as HTMLInputElement).value).toBe("Amara Okafor");
+    },
+
     "nodes/toggle.json": () => {
         const node = loadFixture<OrielNode>("nodes/toggle.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -378,6 +406,17 @@ const fixtureAssertions: Record<string, () => void> = {
         // fixture stays value-free and badge-free by ADR-0011 D2 determinism).
         expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="table-filters-count"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain("Ada Lovelace");
+    },
+
+    "nodes/table-filter-searchable.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-filter-searchable.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0031 D7: searchable filters render; the popover combobox itself
+        // is covered in table-filters.test.ts, this pins the fixture mounts.
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
         expect(wrapper.text()).toContain("Ada Lovelace");
     },
 

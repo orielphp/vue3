@@ -13,6 +13,12 @@ export interface TableTranslations {
     // The deferred-application Apply button (ADR-0030 D5); absent on a
     // deferFilters(false) table, which applies live and renders no Apply.
     filtersApply?: string;
+    // The searchable-filter combobox chrome (ADR-0031 D7), riding a
+    // searchable or async filter only.
+    filterSearchPrompt?: string;
+    filterLoading?: string;
+    filterNoResults?: string;
+    filterNoOptions?: string;
     actions?: string;
     // The column manager chrome (ADR-0025): the dropdown label and reset, the
     // per-column toggle and reorder arias (interpolated with :label), and the

@@ -1,9 +1,32 @@
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import {
+    ComboboxAnchor,
+    ComboboxContent,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxRoot,
+    useFilter,
+} from "reka-ui";
+import { X } from "@lucide/vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
 import { useOrielField } from "@/composables/orielForm";
+import { cn } from "@/lib/utils";
 
+// The select adapter (ADR-0006, broadened by ADR-0031). Three presentations
+// share one wire node: the plain listbox (the ADR-0006 original), a combobox
+// with a filter input under searchable() or optionsUrl, and a chips combobox
+// under multiple() (array state per ADR-0027, suggestion-only: Enter commits
+// only reka's highlighted option, Backspace on an empty query removes the
+// last chip). Static options filter client-side; an optionsUrl serves typed
+// queries through useAsyncOptions (debounced, min-chars 1, ADR-0018 D3
+// read-only containment). selectedOptions carries the current value's pair
+// when the options miss it, so a prefilled form renders its label with zero
+// fetches (the ADR-0031 D5 edit-value guarantee); an unresolvable value
+// falls back to its raw string form.
 interface SelectOption {
     value: string | number;
     label: string;
@@ -15,33 +38,304 @@ const props = defineProps<{
     placeholder?: string;
     helperText?: string;
     options?: SelectOption[];
-    default?: string | number;
+    selectedOptions?: SelectOption[];
+    default?: string | number | Array<string | number>;
     disabled?: boolean;
     required?: boolean;
     live?: boolean;
+    multiple?: boolean;
+    searchable?: boolean;
+    optionsUrl?: string;
+    searchDebounce?: number;
+    translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
 }>();
 
 const id = useId();
-const { model, error, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const combobox = computed(() => (props.multiple ?? false) || (props.searchable ?? false) || props.optionsUrl !== undefined);
+
+const fallback = props.multiple ? (Array.isArray(props.default) ? props.default : []) : (props.default ?? "");
+const { model, error, errors, validate } = useOrielField<unknown>(() => props.name, fallback);
+const hasError = computed(() => errors.value.length > 0);
+const singleErrors = computed(() => (error.value ? [error.value] : undefined));
+
+// The selected values, mode-normalized: a multiple select holds a list, a
+// single select holds one scalar mapped to a zero-or-one list.
+const values = computed<Array<string | number>>(() => {
+    if (props.multiple) {
+        return Array.isArray(model.value) ? (model.value as Array<string | number>) : [];
+    }
+
+    return model.value === "" || model.value === undefined || model.value === null ? [] : [model.value as string | number];
+});
+
+function commitModel(value: unknown): void {
+    model.value = value;
+
+    if (props.live) {
+        validate();
+    }
+}
+
+// ---- The plain listbox (the ADR-0006 original, untouched semantics) ----
 
 // Reka's SelectRoot shows the placeholder only when it has no value, but the
 // form state uses "" for "no selection". Map "" to undefined for the control
 // and back to "" for the form so a required, unselected field stays empty.
 const selected = computed<string | number | undefined>({
-    get: () => (model.value === "" || model.value === undefined || model.value === null ? undefined : model.value),
+    get: () => (model.value === "" || model.value === undefined || model.value === null ? undefined : (model.value as string | number)),
     set: (value) => {
         model.value = value ?? "";
     },
 });
+
+// ---- The combobox modes (ADR-0031 D4/D5) ----
+
+const query = ref("");
+const { contains } = useFilter({ sensitivity: "base" });
+
+const async = useAsyncOptions({
+    url: () => props.optionsUrl,
+    query,
+    debounceMs: () => props.searchDebounce ?? 1000,
+});
+
+const combo = useOptionsCombobox({
+    options: () => (async.active.value ? async.results.value : (props.options ?? [])),
+    selectedValues: () => values.value,
+    query,
+    showWhenEmpty: () => true,
+    contains,
+    // A multi-select hides chosen options; a single select keeps them listed.
+    excludeSelected: () => props.multiple ?? false,
+    asyncActive: () => async.active.value,
+});
+
+// Every pair ever seen (static options, the selectedOptions guarantee, async
+// results) so a chip or the single input can label any current value without
+// a fetch. The raw value is the honest fallback (ADR-0031 D5).
+const knownLabels = ref(new Map<string | number, string>());
+
+function learn(options: readonly ComboOption[] | undefined): void {
+    if (!options?.length) {
+        return;
+    }
+
+    const merged = new Map(knownLabels.value);
+
+    for (const option of options) {
+        merged.set(option.value, option.label);
+    }
+
+    knownLabels.value = merged;
+}
+
+learn(props.options);
+learn(props.selectedOptions);
+watch(async.results, learn);
+watch(() => props.options, learn);
+watch(() => props.selectedOptions, learn);
+
+function labelFor(value: string | number): string {
+    return knownLabels.value.get(value) ?? String(value);
+}
+
+function removeLabelFor(value: string | number): string {
+    return (props.translations?.remove ?? "Remove :label").replaceAll(":label", labelFor(value));
+}
+
+// The combobox model reka binds: an array under multiple, a scalar otherwise.
+const comboModel = computed<unknown>({
+    get: () => (props.multiple ? values.value : (selected.value ?? null)),
+    set: (value) => {
+        if (props.multiple) {
+            commitModel(Array.isArray(value) ? value : []);
+
+            return;
+        }
+
+        commitModel(value ?? "");
+    },
+});
+
+function removeValue(value: string | number): void {
+    commitModel(values.value.filter((candidate) => candidate !== value));
+}
+
+// Backspace on an empty query removes the last chip, the tags keyboard model
+// carried over to the multiple select.
+function onKeydown(event: KeyboardEvent): void {
+    if (props.multiple && event.key === "Backspace" && query.value === "" && values.value.length > 0) {
+        const last = values.value[values.value.length - 1];
+
+        if (last !== undefined) {
+            removeValue(last);
+        }
+    }
+}
+
+// The listbox open state is controlled so it opens on focus and click for the
+// browse-all case, mirroring the tags composition's proven native-listener
+// pattern; reka's own open/close decisions are mirrored through @update:open.
+const isOpen = ref(false);
+let inputEl: HTMLElement | null = null;
+
+function openList(): void {
+    if (!props.disabled) {
+        isOpen.value = true;
+    }
+}
+
+onMounted(() => {
+    if (!combobox.value) {
+        return;
+    }
+
+    inputEl = typeof document !== "undefined" ? document.getElementById(id) : null;
+    inputEl?.addEventListener("focus", openList);
+    inputEl?.addEventListener("click", openList);
+});
+
+onBeforeUnmount(() => {
+    inputEl?.removeEventListener("focus", openList);
+    inputEl?.removeEventListener("click", openList);
+});
+
+// What the open list shows (ADR-0031 D3): the async results while a typed
+// query is being served, the client-filtered static options otherwise, and
+// one of the localized states when there is nothing to list.
+const displayOptions = computed<ComboOption[]>(() => combo.filteredOptions.value);
+
+const listState = computed<"loading" | "no-results" | "search-prompt" | "no-options" | "options">(() => {
+    if (async.active.value && async.loading.value) {
+        return "loading";
+    }
+
+    if (displayOptions.value.length > 0) {
+        return "options";
+    }
+
+    if (query.value.trim().length > 0) {
+        return "no-results";
+    }
+
+    if ((props.options ?? []).length === 0) {
+        return props.optionsUrl !== undefined ? "search-prompt" : "no-options";
+    }
+
+    // Every static option is already chosen (a fully selected multiple).
+    return "no-results";
+});
+
+const searchPromptLabel = computed(() => props.translations?.search_prompt ?? "Start typing to search…");
+const loadingLabel = computed(() => props.translations?.loading ?? "Loading…");
+const noResultsLabel = computed(() => props.translations?.no_results ?? "No results found");
+const noOptionsLabel = computed(() => props.translations?.no_options ?? "No options");
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
+    <Field :data-invalid="hasError ? true : undefined">
         <FieldLabel v-if="label" :for="id">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
-        <Select v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
+
+        <!-- The combobox modes (ADR-0031): searchable single, chips multiple,
+        and the async path, sharing one reka composition. -->
+        <ComboboxRoot
+            v-if="combobox"
+            :model-value="comboModel as never"
+            :open="isOpen"
+            :multiple="multiple ?? false"
+            :ignore-filter="true"
+            :disabled="disabled"
+            class="relative"
+            data-oriel-select-combobox
+            @update:model-value="(value: unknown) => (comboModel = value)"
+            @update:open="(value: boolean) => (isOpen = value)"
+        >
+            <ComboboxAnchor
+                :class="
+                    cn(
+                        'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',
+                        'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+                        hasError && 'border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
+                        disabled && 'cursor-not-allowed opacity-50',
+                    )
+                "
+                @keydown="onKeydown"
+            >
+                <template v-if="multiple">
+                    <span
+                        v-for="value in values"
+                        :key="String(value)"
+                        :data-oriel-select-chip="String(value)"
+                        class="flex items-center rounded bg-secondary text-secondary-foreground"
+                    >
+                        <span class="px-2 py-0.5 text-sm">{{ labelFor(value) }}</span>
+                        <button
+                            type="button"
+                            :aria-label="removeLabelFor(value)"
+                            :disabled="disabled"
+                            class="mr-1 flex rounded p-0.5 hover:bg-secondary-foreground/10"
+                            @click="removeValue(value)"
+                        >
+                            <X class="size-3.5" aria-hidden="true" />
+                        </button>
+                    </span>
+                </template>
+
+                <ComboboxInput
+                    :id="id"
+                    v-model="query"
+                    :display-value="multiple ? () => '' : (value: unknown) => (value === null || value === undefined || value === '' ? '' : labelFor(value as string | number))"
+                    :placeholder="values.length === 0 ? placeholder : undefined"
+                    :disabled="disabled"
+                    :aria-required="required || undefined"
+                    :aria-invalid="hasError ? true : undefined"
+                    class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                />
+            </ComboboxAnchor>
+
+            <ComboboxContent
+                v-if="isOpen"
+                position="popper"
+                :side-offset="4"
+                :aria-label="label"
+                tabindex="0"
+                data-oriel-select-listbox
+                :class="
+                    cn(
+                        'z-50 mt-1 max-h-64 w-[--reka-combobox-trigger-width] overflow-y-auto p-1',
+                        'rounded-md border bg-popover text-popover-foreground shadow-md',
+                    )
+                "
+            >
+                <div v-if="listState === 'loading'" data-oriel-select-loading class="px-2 py-1.5 text-sm text-muted-foreground">
+                    {{ loadingLabel }}
+                </div>
+                <div v-else-if="listState === 'search-prompt'" data-oriel-select-search-prompt class="px-2 py-1.5 text-sm text-muted-foreground">
+                    {{ searchPromptLabel }}
+                </div>
+                <div v-else-if="listState === 'no-options'" data-oriel-select-no-options class="px-2 py-1.5 text-sm text-muted-foreground">
+                    {{ noOptionsLabel }}
+                </div>
+                <div v-else-if="listState === 'no-results'" data-oriel-select-no-results class="px-2 py-1.5 text-sm text-muted-foreground">
+                    {{ noResultsLabel }}
+                </div>
+
+                <ComboboxItem
+                    v-for="option in displayOptions"
+                    :key="String(option.value)"
+                    :value="option.value"
+                    :data-oriel-select-option="String(option.value)"
+                    class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium"
+                >
+                    {{ option.label }}
+                </ComboboxItem>
+            </ComboboxContent>
+        </ComboboxRoot>
+
+        <!-- The plain listbox, the ADR-0006 original. -->
+        <Select v-else v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
             <SelectTrigger
                 :id="id"
                 class="w-full"
@@ -59,7 +353,8 @@ const selected = computed<string | number | undefined>({
                 </SelectItem>
             </SelectContent>
         </Select>
+
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
+        <FieldError :errors="combobox ? errors : singleErrors" />
     </Field>
 </template>

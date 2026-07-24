@@ -1,9 +1,9 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ get: vi.fn(), httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve([])) }));
 
-vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get }, useHttp: () => ({ get: hoisted.httpGet }) }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
@@ -271,5 +271,92 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
         });
 
         expect(wrapper.find('[data-slot="table-filters-count"]').text()).toBe("1");
+    });
+});
+
+// ADR-0031 D7: the searchable filter's popover combobox (a filter input over
+// the option list), client-side over the wire options or async through the
+// filter's optionsUrl.
+describe("OrielTable searchable filters (ADR-0031)", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.innerHTML = "";
+    });
+
+    function mountTable(props: Record<string, unknown>) {
+        return mount(OrielNodeRenderer, {
+            attachTo: document.body,
+            props: { node: { type: "table", props } as OrielNode },
+        });
+    }
+
+    async function openFilters(wrapper: ReturnType<typeof mountTable>) {
+        await wrapper.find('[data-slot="table-filters-trigger"]').trigger("click");
+    }
+
+    function searchInput(): HTMLInputElement {
+        return document.body.querySelector<HTMLInputElement>("[data-oriel-filter-search-input]")!;
+    }
+
+    async function typeSearch(term: string): Promise<void> {
+        const input = searchInput();
+        input.value = term;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await Promise.resolve();
+    }
+
+    it("filters a single searchable filter's options client-side and applies a pressed option", async () => {
+        const wrapper = mountTable({ ...FILTERED_TABLE, filters: [{ ...ROLE_FILTER, searchable: true }] });
+        await openFilters(wrapper);
+
+        expect(document.body.querySelector("[data-oriel-filter-searchable]")).not.toBeNull();
+        expect(document.body.querySelectorAll("[data-oriel-filter-option]")).toHaveLength(2);
+
+        await typeSearch("mem");
+        expect(document.body.querySelectorAll("[data-oriel-filter-option]")).toHaveLength(1);
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        document.body.querySelector<HTMLElement>('[data-oriel-filter-option="member"]')!.click();
+        expect(hoisted.get).not.toHaveBeenCalled();
+
+        document.body.querySelector<HTMLElement>('[data-slot="table-filters-apply"]')!.click();
+        expect(lastVisitUrl()).toContain("filter[role]=member");
+    });
+
+    it("keeps the checkbox rows for a multiple searchable filter, narrowed by the query", async () => {
+        const wrapper = mountTable({ ...FILTERED_TABLE, filters: [{ ...ROLE_FILTER, multiple: true, searchable: true }] });
+        await openFilters(wrapper);
+
+        await typeSearch("adm");
+        const members = document.body.querySelectorAll<HTMLElement>('[data-slot="table-filter-member"]');
+        expect(members).toHaveLength(1);
+
+        members[0]!.click();
+        document.body.querySelector<HTMLElement>('[data-slot="table-filters-apply"]')!.click();
+        expect(lastVisitUrl()).toContain("filter[role]=admin");
+    });
+
+    it("serves a typed query from the filter's optionsUrl with the debounce and no-results copy", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "9", label: "Platform" }]));
+
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{ name: "team", label: "Team", searchable: true, optionsUrl: "/teams/options" }],
+        });
+        await openFilters(wrapper);
+
+        // No static options and an empty query: the search prompt shows.
+        expect(document.body.querySelector("[data-oriel-filter-search-prompt]")).not.toBeNull();
+
+        await typeSearch("pla");
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await Promise.resolve();
+
+        expect(hoisted.httpGet).toHaveBeenCalledWith("/teams/options?search=pla");
+        expect(document.body.querySelector('[data-oriel-filter-option="9"]')).not.toBeNull();
     });
 });

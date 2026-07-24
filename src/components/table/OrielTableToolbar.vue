@@ -15,6 +15,7 @@ import { isDev, type OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielColumnManager from "./OrielColumnManager.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
+import OrielTableFilterSearchable from "./OrielTableFilterSearchable.vue";
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids
 // an empty item value, so this stands in for "no selection" and maps back to
@@ -275,6 +276,21 @@ function onReset(): void {
                                     </SelectContent>
                                 </Select>
                             </template>
+
+                            <!-- A searchable() select filter: the popover combobox
+                            (ADR-0031 D7) — a filter input over the option list,
+                            client-side over the wire options or async through
+                            the filter's optionsUrl. -->
+                            <OrielTableFilterSearchable
+                                v-else-if="filter.searchable"
+                                :filter="filter"
+                                :pending="pendingFilters[filter.name] ?? null"
+                                :set-pending="(value: string | null) => setPending(filter.name, value)"
+                                :search-prompt="props.tr('filterSearchPrompt', 'Start typing to search…')"
+                                :loading-label="props.tr('filterLoading', 'Loading…')"
+                                :no-results-label="props.tr('filterNoResults', 'No results found')"
+                                :no-options-label="props.tr('filterNoOptions', 'No options')"
+                            />
 
                             <!-- A multiple() select: a checkbox group, one row per
                             option (ADR-0030 D4/D6). -->
