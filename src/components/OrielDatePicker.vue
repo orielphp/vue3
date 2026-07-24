@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CalendarDate, parseDate } from "@internationalized/date";
+import { CalendarIcon } from "@lucide/vue";
 import type { DateValue } from "reka-ui";
 import { computed, useId } from "vue";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,13 @@ const triggerLabel = computed(() => {
                     :aria-required="required || undefined"
                     :aria-invalid="error ? true : undefined"
                 >
+                    <!-- Always-present decorative icon (D1, ADR-0027 date
+                         amendment): a placeholder-less empty trigger would
+                         otherwise render as a blank outline button. An Oriel
+                         extension: Filament v5 shows no default icon, but its
+                         JS trigger reads as an empty text input, a composition
+                         Oriel's outline button does not share. -->
+                    <CalendarIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
                     {{ triggerLabel }}
                 </Button>
             </PopoverTrigger>
