@@ -296,8 +296,11 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 />
             </ComboboxAnchor>
 
+            <!-- Mounted unconditionally: reka's contentId is assigned at
+            ComboboxContent setup and read non-reactively by the input's
+            aria-controls, so a v-if-gated content would leave that attribute
+            empty (an axe critical). reka's own Presence keeps it closed. -->
             <ComboboxContent
-                v-if="isOpen"
                 position="popper"
                 :side-offset="4"
                 :aria-label="label"
@@ -310,16 +313,16 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     )
                 "
             >
-                <div v-if="listState === 'loading'" data-oriel-select-loading class="px-2 py-1.5 text-sm text-muted-foreground">
+                <div v-if="listState === 'loading'" data-oriel-select-loading class="px-2 py-1.5 text-sm text-foreground/70">
                     {{ loadingLabel }}
                 </div>
-                <div v-else-if="listState === 'search-prompt'" data-oriel-select-search-prompt class="px-2 py-1.5 text-sm text-muted-foreground">
+                <div v-else-if="listState === 'search-prompt'" data-oriel-select-search-prompt class="px-2 py-1.5 text-sm text-foreground/70">
                     {{ searchPromptLabel }}
                 </div>
-                <div v-else-if="listState === 'no-options'" data-oriel-select-no-options class="px-2 py-1.5 text-sm text-muted-foreground">
+                <div v-else-if="listState === 'no-options'" data-oriel-select-no-options class="px-2 py-1.5 text-sm text-foreground/70">
                     {{ noOptionsLabel }}
                 </div>
-                <div v-else-if="listState === 'no-results'" data-oriel-select-no-results class="px-2 py-1.5 text-sm text-muted-foreground">
+                <div v-else-if="listState === 'no-results'" data-oriel-select-no-results class="px-2 py-1.5 text-sm text-foreground/70">
                     {{ noResultsLabel }}
                 </div>
 
