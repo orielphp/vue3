@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
+    isFilterActive,
     type TableFilterState,
     type TableSearchState,
     type TableSortState,
@@ -84,6 +85,9 @@ const props = defineProps<{
     emptyStateDescription?: string;
     translations?: TableTranslations;
     recordUrlOpensInNewTab?: boolean;
+    // deferFilters(false) on the wire: filters apply per change with no Apply
+    // button; omitted means the deferred default (ADR-0030 D5).
+    liveFilters?: boolean;
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -91,7 +95,7 @@ const props = defineProps<{
 // filters alone for the chip row; resetFilters clears search and filters for the
 // filtered empty state. A single instance owns the state; its handlers are
 // threaded into the toolbar, chip row, and pagination child regions.
-const { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, resetFilters, clearFilters } =
+const { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters } =
     useOrielTableState(props);
 
 // A node owned string with its English tolerance fallback (ADR-0014).
@@ -216,7 +220,9 @@ const columnSpan = computed(
 );
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
-const activeFilterCount = computed(() => filters.value.filter((filter) => (filter.value ?? "") !== "").length);
+// The badge counts active filters, not active values (ADR-0030 D6): a
+// multiple() filter with three values contributes one.
+const activeFilterCount = computed(() => filters.value.filter(isFilterActive).length);
 
 // A no-results state is distinct from the true empty state (ADR-0012 D6): it
 // appears when a search or a filter is active but matched nothing, and it offers
@@ -300,8 +306,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :search="search"
             :filters="filters"
             :active-filter-count="activeFilterCount"
+            :live-filters="liveFilters === true"
             :set-search="setSearch"
             :set-filter="setFilter"
+            :apply-filters="applyFilters"
             :reset-filters="resetFilters"
             :tr="tr"
             :toolbar-actions="toolbarActions"

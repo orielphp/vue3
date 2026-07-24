@@ -18,11 +18,50 @@ export interface TableFilterOption {
     label: string;
 }
 
+// A filter's wire object (ADR-0012 D3, broadened by ADR-0030 D7): the select
+// is the untyped default; 'ternary' and 'base' ride the type discriminator.
+// value is a string for a single select or a ternary ('1'/'0'), a string list
+// for multiple(), and true for an active base filter. hasDefault marks a
+// defaulted filter, whose clear must write the explicit-clear form
+// (filter[name]=) instead of deleting the parameter.
 export interface TableFilterState {
     name: string;
     label: string;
-    options: TableFilterOption[];
-    value?: string;
+    type?: string;
+    options?: TableFilterOption[];
+    multiple?: boolean;
+    toggle?: boolean;
+    trueLabel?: string;
+    falseLabel?: string;
+    placeholder?: string;
+    hasDefault?: boolean;
+    value?: string | string[] | boolean;
+}
+
+// Whether a filter's wire value reads as active (drives the trigger badge, the
+// chips row, and the filtered empty state). The badge counts active filters,
+// not active values (ADR-0030 D6).
+export function isFilterActive(filter: TableFilterState): boolean {
+    if (Array.isArray(filter.value)) {
+        return filter.value.length > 0;
+    }
+
+    return filter.value === true || (typeof filter.value === "string" && filter.value !== "");
+}
+
+// A filter's applied value as its URL parameter string, or null when inactive:
+// multiple values join on the spatie comma, a base filter's true is the '1'
+// activation token.
+export function filterParamValue(filter: TableFilterState): string | null {
+    if (Array.isArray(filter.value)) {
+        return filter.value.length > 0 ? filter.value.join(",") : null;
+    }
+
+    if (filter.value === true) {
+        return "1";
+    }
+
+    return typeof filter.value === "string" && filter.value !== "" ? filter.value : null;
 }
 
 // The reactive table props the state machine reads. It is deliberately narrow:
@@ -108,10 +147,33 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ search: term === "" ? null : term, page: "1" });
     }, SEARCH_DEBOUNCE_MS);
 
+    // The URL form that clears a filter: a defaulted filter must write the
+    // explicit-clear form (filter[name]=, present but empty) so the server can
+    // tell "cleared" from "no verdict, apply the default"; any other filter
+    // keeps the delete-the-parameter behavior (ADR-0030 D4).
+    function clearedParam(name: string): string | null {
+        const filter = (props.filters ?? []).find((candidate) => candidate.name === name);
+
+        return filter?.hasDefault ? "" : null;
+    }
+
     // A filter travels as the spatie bracket parameter filter[name]=value; an
-    // empty selection removes it.
+    // empty selection clears it (per the filter's clear form above).
     function setFilter(name: string, value: string | null): void {
-        navigate({ [`filter[${name}]`]: value === null || value === "" ? null : value, page: "1" });
+        navigate({ [`filter[${name}]`]: value === null || value === "" ? clearedParam(name) : value, page: "1" });
+    }
+
+    // The deferred-application batch (ADR-0030 D5): one navigation carrying
+    // every pending filter verdict from the popover's Apply button. A null
+    // verdict clears per the filter's clear form.
+    function applyFilters(pending: Record<string, string | null>): void {
+        const params: Record<string, string | null> = { page: "1" };
+
+        for (const [name, value] of Object.entries(pending)) {
+            params[`filter[${name}]`] = value === null || value === "" ? clearedParam(name) : value;
+        }
+
+        navigate(params);
     }
 
     // Clears the search and every filter, returning to page 1. Backs the
@@ -120,7 +182,7 @@ export function useOrielTableState(props: TableStateProps) {
         const params: Record<string, string | null> = { search: null, page: "1" };
 
         for (const filter of props.filters ?? []) {
-            params[`filter[${filter.name}]`] = null;
+            params[`filter[${filter.name}]`] = clearedParam(filter.name);
         }
 
         navigate(params);
@@ -134,11 +196,11 @@ export function useOrielTableState(props: TableStateProps) {
         const params: Record<string, string | null> = { page: "1" };
 
         for (const filter of props.filters ?? []) {
-            params[`filter[${filter.name}]`] = null;
+            params[`filter[${filter.name}]`] = clearedParam(filter.name);
         }
 
         navigate(params);
     }
 
-    return { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, resetFilters, clearFilters };
+    return { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters };
 }

@@ -2,10 +2,12 @@
 import { ListFilter } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { TableFilterState, TableSearchState } from "@/composables/orielTableState";
+import { Switch } from "@/components/ui/switch";
+import { filterParamValue, type TableFilterState, type TableSearchState } from "@/composables/orielTableState";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
@@ -19,6 +21,11 @@ import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 // clearing the filter.
 const ANY_VALUE = "__any";
 
+// The filter type vocabulary the popover can compose (ADR-0030 D6): the
+// untyped select (single or multiple) plus the discriminated ternary and base
+// shapes. An unknown type is tolerated: dev-warned and skipped (ADR-0002).
+const KNOWN_FILTER_TYPES = [undefined, "ternary", "base"];
+
 // The search and filter wire state, the active-filter count, the composable
 // mutators the toolbar drives, the parent's string resolver, and the toolbar
 // actions plus the live selection the bulk menu acts on (ADR-0019, ADR-0020).
@@ -26,8 +33,13 @@ const props = defineProps<{
     search?: TableSearchState;
     filters: TableFilterState[];
     activeFilterCount: number;
+    // Filters buffer in the popover and apply on the Apply button by default
+    // (ADR-0030 D5); liveFilters (deferFilters(false)) restores per-change
+    // navigation and drops the Apply button.
+    liveFilters: boolean;
     setSearch: (term: string) => void;
     setFilter: (name: string, value: string | null) => void;
+    applyFilters: (pending: Record<string, string | null>) => void;
     resetFilters: () => void;
     tr: TableTr;
     toolbarActions: OrielNode[];
@@ -62,6 +74,8 @@ const bulkActions = computed(() => props.toolbarActions.filter(nodeHasBulkAction
 
 const filtersLabel = computed(() => props.tr("filters", "Filters"));
 
+const supportedFilters = computed(() => props.filters.filter((filter) => KNOWN_FILTER_TYPES.includes(filter.type)));
+
 onMounted(() => {
     if (!isDev()) {
         return;
@@ -74,6 +88,12 @@ onMounted(() => {
             );
         }
     }
+
+    for (const filter of props.filters) {
+        if (!KNOWN_FILTER_TYPES.includes(filter.type)) {
+            console.warn(`[oriel] Ignoring an unknown filter type "${filter.type}" on the filter "${filter.name}".`);
+        }
+    }
 });
 
 function onSearchInput(value: string | number): void {
@@ -81,10 +101,76 @@ function onSearchInput(value: string | number): void {
     props.setSearch(String(value));
 }
 
-function onFilter(name: string, value: unknown): void {
+// The popover's pending buffer (ADR-0030 D5): every control writes its verdict
+// here as the URL parameter string; deferred mode applies the whole buffer on
+// Apply, live mode navigates per change as before. The buffer reseeds from the
+// applied wire state each time the popover opens.
+const filtersOpen = ref(false);
+const pendingFilters = ref<Record<string, string | null>>({});
+
+function seedPending(): void {
+    const pending: Record<string, string | null> = {};
+
+    for (const filter of supportedFilters.value) {
+        pending[filter.name] = filterParamValue(filter);
+    }
+
+    pendingFilters.value = pending;
+}
+
+watch(filtersOpen, (open) => {
+    if (open) {
+        seedPending();
+    }
+});
+
+function setPending(name: string, value: string | null): void {
+    pendingFilters.value = { ...pendingFilters.value, [name]: value };
+
+    if (props.liveFilters) {
+        props.setFilter(name, value);
+    }
+}
+
+function onSelectFilter(name: string, value: unknown): void {
     const selected = String(value);
 
-    props.setFilter(name, selected === ANY_VALUE ? null : selected);
+    setPending(name, selected === ANY_VALUE ? null : selected);
+}
+
+function onBaseFilter(name: string, checked: boolean): void {
+    setPending(name, checked ? "1" : null);
+}
+
+// A multiple() filter's pending members, split from the comma-joined pending
+// string (the spatie convention the server parses).
+function pendingMembers(name: string): string[] {
+    const pending = pendingFilters.value[name];
+
+    return typeof pending === "string" && pending !== "" ? pending.split(",") : [];
+}
+
+function onMemberToggle(name: string, member: string, checked: boolean): void {
+    const members = pendingMembers(name).filter((candidate) => candidate !== member);
+
+    if (checked) {
+        members.push(member);
+    }
+
+    setPending(name, members.length > 0 ? members.join(",") : null);
+}
+
+function onApply(): void {
+    props.applyFilters({ ...pendingFilters.value });
+    filtersOpen.value = false;
+}
+
+// The popover reset stays an immediate, complete intent in both modes
+// (ADR-0012 D6 scope: search and filters together); the local buffer clears
+// with it so the open popover reflects the reset at once.
+function onReset(): void {
+    pendingFilters.value = Object.fromEntries(supportedFilters.value.map((filter) => [filter.name, null]));
+    props.resetFilters();
 }
 </script>
 
@@ -120,7 +206,7 @@ function onFilter(name: string, value: unknown): void {
                 />
             </div>
 
-            <Popover v-if="props.filters.length > 0">
+            <Popover v-if="props.filters.length > 0" v-model:open="filtersOpen">
                 <PopoverTrigger as-child>
                     <Button
                         variant="outline"
@@ -142,36 +228,117 @@ function onFilter(name: string, value: unknown): void {
                 </PopoverTrigger>
                 <PopoverContent class="w-72" data-slot="table-filters" align="end">
                     <div class="flex flex-col gap-3">
-                        <div v-for="filter in props.filters" :key="filter.name" class="flex flex-col gap-1.5">
-                            <label class="text-sm font-medium">{{ filter.label }}</label>
-                            <Select
-                                :model-value="filter.value ?? ANY_VALUE"
-                                @update:model-value="(value) => onFilter(filter.name, value)"
-                            >
-                                <SelectTrigger class="w-full" :aria-label="filter.label">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem :value="ANY_VALUE">{{ props.tr('filterAny', 'Any') }}</SelectItem>
-                                    <SelectItem
-                                        v-for="option in filter.options"
-                                        :key="option.value"
-                                        :value="option.value"
-                                    >
-                                        {{ option.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <Button
-                            v-if="props.activeFilterCount > 0"
-                            variant="ghost"
-                            size="sm"
-                            data-slot="table-filters-reset"
-                            @click="props.resetFilters"
+                        <div
+                            v-for="filter in supportedFilters"
+                            :key="filter.name"
+                            class="flex flex-col gap-1.5"
+                            :data-slot="`table-filter-${filter.name}`"
                         >
-                            {{ props.tr('filtersReset', 'Reset filters') }}
-                        </Button>
+                            <!-- The base filter: a checkbox row, or a switch row
+                            under toggle() (ADR-0030 D6). -->
+                            <label
+                                v-if="filter.type === 'base'"
+                                class="flex items-center gap-2 text-sm font-medium"
+                            >
+                                <Switch
+                                    v-if="filter.toggle"
+                                    :model-value="pendingFilters[filter.name] === '1'"
+                                    :aria-label="filter.label"
+                                    data-slot="table-filter-toggle"
+                                    @update:model-value="(checked: boolean) => onBaseFilter(filter.name, checked)"
+                                />
+                                <Checkbox
+                                    v-else
+                                    :model-value="pendingFilters[filter.name] === '1'"
+                                    :aria-label="filter.label"
+                                    data-slot="table-filter-checkbox"
+                                    @update:model-value="(checked) => onBaseFilter(filter.name, checked === true)"
+                                />
+                                <span>{{ filter.label }}</span>
+                            </label>
+
+                            <!-- The ternary: a three-option select over the
+                            placeholder/true/false labels (ADR-0030 D3/D6). -->
+                            <template v-else-if="filter.type === 'ternary'">
+                                <label class="text-sm font-medium">{{ filter.label }}</label>
+                                <Select
+                                    :model-value="pendingFilters[filter.name] ?? ANY_VALUE"
+                                    @update:model-value="(value) => onSelectFilter(filter.name, value)"
+                                >
+                                    <SelectTrigger class="w-full" :aria-label="filter.label">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem :value="ANY_VALUE">{{ filter.placeholder ?? props.tr('filterAny', 'Any') }}</SelectItem>
+                                        <SelectItem value="1">{{ filter.trueLabel ?? 'Yes' }}</SelectItem>
+                                        <SelectItem value="0">{{ filter.falseLabel ?? 'No' }}</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </template>
+
+                            <!-- A multiple() select: a checkbox group, one row per
+                            option (ADR-0030 D4/D6). -->
+                            <template v-else-if="filter.multiple">
+                                <span class="text-sm font-medium">{{ filter.label }}</span>
+                                <div class="flex flex-col gap-1.5" role="group" :aria-label="filter.label">
+                                    <label
+                                        v-for="option in filter.options ?? []"
+                                        :key="option.value"
+                                        class="flex items-center gap-2 text-sm"
+                                    >
+                                        <Checkbox
+                                            :model-value="pendingMembers(filter.name).includes(option.value)"
+                                            data-slot="table-filter-member"
+                                            @update:model-value="(checked) => onMemberToggle(filter.name, option.value, checked === true)"
+                                        />
+                                        <span>{{ option.label }}</span>
+                                    </label>
+                                </div>
+                            </template>
+
+                            <!-- The single select, the ADR-0012 original. -->
+                            <template v-else>
+                                <label class="text-sm font-medium">{{ filter.label }}</label>
+                                <Select
+                                    :model-value="pendingFilters[filter.name] ?? ANY_VALUE"
+                                    @update:model-value="(value) => onSelectFilter(filter.name, value)"
+                                >
+                                    <SelectTrigger class="w-full" :aria-label="filter.label">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem :value="ANY_VALUE">{{ props.tr('filterAny', 'Any') }}</SelectItem>
+                                        <SelectItem
+                                            v-for="option in filter.options ?? []"
+                                            :key="option.value"
+                                            :value="option.value"
+                                        >
+                                            {{ option.label }}
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </template>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <Button
+                                v-if="!props.liveFilters"
+                                size="sm"
+                                data-slot="table-filters-apply"
+                                @click="onApply"
+                            >
+                                {{ props.tr('filtersApply', 'Apply') }}
+                            </Button>
+                            <Button
+                                v-if="props.activeFilterCount > 0"
+                                variant="ghost"
+                                size="sm"
+                                data-slot="table-filters-reset"
+                                @click="onReset"
+                            >
+                                {{ props.tr('filtersReset', 'Reset filters') }}
+                            </Button>
+                        </div>
                     </div>
                 </PopoverContent>
             </Popover>

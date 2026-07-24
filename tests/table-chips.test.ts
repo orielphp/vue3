@@ -146,3 +146,49 @@ describe("OrielTable toolbar layout", () => {
         expect(actions.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
     });
 });
+
+// ADR-0030 D4: per-value chips for multiple(), per-type chip labels.
+describe("OrielTable filter chips breadth (ADR-0030)", () => {
+    it("renders one chip per selected value of a multiple filter", () => {
+        const wrapper = renderTable({
+            ...ACTIVE_TABLE,
+            filters: [{ ...ROLE_FILTER, multiple: true, value: ["admin", "member"] }],
+        });
+        const chips = wrapper.findAll('[data-slot="table-filter-chip"]');
+
+        expect(chips.map((chip) => chip.text())).toEqual(["Role: Admin", "Role: Member"]);
+    });
+
+    it("narrows a multiple filter to the remaining values on chip removal", async () => {
+        const wrapper = renderTable({
+            ...ACTIVE_TABLE,
+            filters: [{ ...ROLE_FILTER, multiple: true, value: ["admin", "member"] }],
+        });
+
+        await wrapper.findAll('[data-slot="table-filter-chip-remove"]')[0]!.trigger("click");
+
+        expect(hoisted.get).toHaveBeenCalledTimes(1);
+        expect(lastVisitUrl()).toContain("filter[role]=member");
+        expect(lastVisitUrl()).toContain("page=1");
+    });
+
+    it("labels a ternary chip through its own verdict labels", () => {
+        const wrapper = renderTable({
+            ...ACTIVE_TABLE,
+            filters: [
+                { name: "verified", label: "Verified", type: "ternary", trueLabel: "Verified users", falseLabel: "Unverified", value: "0" },
+            ],
+        });
+
+        expect(wrapper.find('[data-slot="table-filter-chip"]').text()).toBe("Verified: Unverified");
+    });
+
+    it("labels a base filter chip with the label alone", () => {
+        const wrapper = renderTable({
+            ...ACTIVE_TABLE,
+            filters: [{ name: "recent", label: "Recent signups", type: "base", value: true }],
+        });
+
+        expect(wrapper.find('[data-slot="table-filter-chip"]').text()).toBe("Recent signups");
+    });
+});

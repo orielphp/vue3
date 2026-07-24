@@ -10,6 +10,9 @@ export interface TableTranslations {
     filtersReset?: string;
     clearFilters?: string;
     removeFilter?: string;
+    // The deferred-application Apply button (ADR-0030 D5); absent on a
+    // deferFilters(false) table, which applies live and renders no Apply.
+    filtersApply?: string;
     actions?: string;
     // The column manager chrome (ADR-0025): the dropdown label and reset, the
     // per-column toggle and reorder arias (interpolated with :label), and the
