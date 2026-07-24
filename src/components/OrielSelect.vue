@@ -313,16 +313,16 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     )
                 "
             >
-                <div v-if="listState === 'loading'" data-oriel-select-loading class="px-2 py-1.5 text-sm text-foreground/70">
+                <div v-if="listState === 'loading'" data-oriel-select-loading class="px-2 py-1.5 text-sm text-foreground/75">
                     {{ loadingLabel }}
                 </div>
-                <div v-else-if="listState === 'search-prompt'" data-oriel-select-search-prompt class="px-2 py-1.5 text-sm text-foreground/70">
+                <div v-else-if="listState === 'search-prompt'" data-oriel-select-search-prompt class="px-2 py-1.5 text-sm text-foreground/75">
                     {{ searchPromptLabel }}
                 </div>
-                <div v-else-if="listState === 'no-options'" data-oriel-select-no-options class="px-2 py-1.5 text-sm text-foreground/70">
+                <div v-else-if="listState === 'no-options'" data-oriel-select-no-options class="px-2 py-1.5 text-sm text-foreground/75">
                     {{ noOptionsLabel }}
                 </div>
-                <div v-else-if="listState === 'no-results'" data-oriel-select-no-results class="px-2 py-1.5 text-sm text-foreground/70">
+                <div v-else-if="listState === 'no-results'" data-oriel-select-no-results class="px-2 py-1.5 text-sm text-foreground/75">
                     {{ noResultsLabel }}
                 </div>
 
