@@ -366,6 +366,21 @@ const fixtureAssertions: Record<string, () => void> = {
         expect(avatar.attributes("alt")).toBe("Ada Lovelace");
     },
 
+    "nodes/table-filters.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-filters.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+
+        // ADR-0030: three filter shapes are declared, so the trigger renders,
+        // and the multiple role filter carries a default, so the badge counts
+        // it (defaults resolve to a value only on the query path; this static
+        // fixture stays value-free and badge-free by ADR-0011 D2 determinism).
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-filters-count"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain("Ada Lovelace");
+    },
+
     "pages/table-interactive.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/table-interactive.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
