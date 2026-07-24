@@ -7,7 +7,7 @@ import {
     ComboboxRoot,
     useFilter,
 } from "reka-ui";
-import { X } from "@lucide/vue";
+import { ChevronDown, X } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -180,8 +180,18 @@ const isOpen = ref(false);
 let inputEl: HTMLElement | null = null;
 
 function openList(): void {
-    if (!props.disabled) {
-        isOpen.value = true;
+    if (props.disabled) {
+        return;
+    }
+
+    isOpen.value = true;
+
+    // A single select opens browsing all options: reka seeds the search term
+    // with the display value, which would filter the list down to the current
+    // selection. Clearing it restores browse-all; closing without a pick
+    // restores the display value through reka's own blur reset.
+    if (!props.multiple && query.value !== "") {
+        query.value = "";
     }
 }
 
@@ -294,6 +304,10 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     :aria-invalid="hasError ? true : undefined"
                     class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
                 />
+
+                <!-- The dropdown affordance: decorative, the accessible name
+                and state live on the combobox input. -->
+                <ChevronDown class="size-4 shrink-0 text-foreground/60" aria-hidden="true" />
             </ComboboxAnchor>
 
             <!-- Mounted unconditionally: reka's contentId is assigned at
@@ -308,7 +322,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 data-oriel-select-listbox
                 :class="
                     cn(
-                        'z-50 mt-1 max-h-64 w-[--reka-combobox-trigger-width] overflow-y-auto p-1',
+                        'z-50 mt-1 max-h-64 w-(--reka-combobox-trigger-width) overflow-y-auto p-1',
                         'rounded-md border bg-popover text-popover-foreground shadow-md',
                     )
                 "
