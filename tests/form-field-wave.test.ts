@@ -99,6 +99,22 @@ describe("OrielDatePicker adapter", () => {
         expect(wrapper.find('[data-slot="popover-trigger"]').attributes("aria-label")).toBe("Birthday");
     });
 
+    it("renders a calendar icon so an empty placeholder-less trigger is never blank, keeping the accessible name label-derived", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielDatePicker, {
+            props: { name: "birthday", label: "Birthday", native: false },
+            ...withForm(context),
+        });
+
+        // The icon is decorative composition (always present in calendar
+        // mode); the accessible name stays the field label, never the icon
+        // or the placeholder.
+        const trigger = wrapper.find('[data-slot="popover-trigger"]');
+        expect(trigger.find("svg").exists()).toBe(true);
+        expect(trigger.find("svg").attributes("aria-hidden")).toBe("true");
+        expect(trigger.attributes("aria-label")).toBe("Birthday");
+    });
+
     it("keeps the placeholder visual-only: the accessible name stays the label when both exist", () => {
         const { context } = makeContext();
         const wrapper = mount(OrielDatePicker, {
