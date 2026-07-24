@@ -102,16 +102,16 @@ function pressSingle(value: string): void {
             :aria-labelledby="listId"
             data-oriel-filter-option-list
         >
-            <div v-if="listState === 'loading'" data-oriel-filter-loading class="px-1 py-1 text-sm text-foreground/70">
+            <div v-if="listState === 'loading'" data-oriel-filter-loading class="px-1 py-1 text-sm text-foreground/75">
                 {{ loadingLabel }}
             </div>
-            <div v-else-if="listState === 'search-prompt'" data-oriel-filter-search-prompt class="px-1 py-1 text-sm text-foreground/70">
+            <div v-else-if="listState === 'search-prompt'" data-oriel-filter-search-prompt class="px-1 py-1 text-sm text-foreground/75">
                 {{ searchPrompt }}
             </div>
-            <div v-else-if="listState === 'no-options'" data-oriel-filter-no-options class="px-1 py-1 text-sm text-foreground/70">
+            <div v-else-if="listState === 'no-options'" data-oriel-filter-no-options class="px-1 py-1 text-sm text-foreground/75">
                 {{ noOptionsLabel }}
             </div>
-            <div v-else-if="listState === 'no-results'" data-oriel-filter-no-results class="px-1 py-1 text-sm text-foreground/70">
+            <div v-else-if="listState === 'no-results'" data-oriel-filter-no-results class="px-1 py-1 text-sm text-foreground/75">
                 {{ noResultsLabel }}
             </div>
 
