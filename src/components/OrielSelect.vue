@@ -249,6 +249,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             :disabled="disabled"
             class="relative"
             data-oriel-select-combobox
+            :data-oriel-select="name"
             @update:model-value="(value: unknown) => (comboModel = value)"
             @update:open="(value: boolean) => (isOpen = value)"
         >
