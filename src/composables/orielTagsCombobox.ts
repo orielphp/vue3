@@ -1,8 +1,10 @@
-import { computed, ref, type ComputedRef, type Ref } from "vue";
+import { computed, type ComputedRef, type Ref } from "vue";
+import { useOptionsCombobox } from "@/composables/orielOptionsCombobox";
 
-// The decision logic behind the tags combobox (ADR-0027 D7 listbox amendment,
-// 2026-07-19), kept out of the .vue so it can be unit-tested without driving
-// reka's portalled listbox through a headless DOM. The .vue owns the reka
+// The tags-specific face of the combobox decision logic (ADR-0027 D7 listbox
+// amendment, generalized by ADR-0031 D4): string suggestions and the
+// free-text commit stay here, while the rove tracking, list visibility, and
+// filtering live in the shared useOptionsCombobox. The .vue owns the reka
 // composition and forwards keyboard intent here.
 export interface TagsComboboxDeps {
     // The configured suggestion candidates.
@@ -28,24 +30,20 @@ export interface TagsCombobox {
 }
 
 export function useTagsCombobox(deps: TagsComboboxDeps): TagsCombobox {
-    // Roving is set true only by an explicit arrow key and reset on any typing,
-    // so a plain Enter commits free text while a roved Enter takes the
-    // highlighted suggestion (reka owns that path). This is the conditional-Enter
-    // glue the ADR flagged as the accepted cost of preserving free text.
-    const roved = ref(false);
-
-    const hasSuggestions = computed(() => deps.suggestions().length > 0);
-
-    const listVisible = computed(() => hasSuggestions.value && (deps.showWhenEmpty() || deps.query.value.trim().length > 0));
-
-    const filteredOptions = computed<string[]>(() => {
-        if (!listVisible.value) {
-            return [];
-        }
-
-        return deps.suggestions().filter((option) => !deps.tags.value.includes(option) && deps.contains(option, deps.query.value));
+    const combo = useOptionsCombobox({
+        options: () => deps.suggestions().map((suggestion) => ({ value: suggestion, label: suggestion })),
+        selectedValues: () => deps.tags.value,
+        query: deps.query,
+        showWhenEmpty: deps.showWhenEmpty,
+        contains: deps.contains,
+        excludeSelected: () => true,
     });
 
+    const filteredOptions = computed<string[]>(() => combo.filteredOptions.value.map((option) => String(option.value)));
+
+    // Free text is a tags behaviour (the elected Filament entry model), not a
+    // combobox one: a plain Enter commits the typed text as a tag and clears
+    // the query. The select's suggestion-only mode never calls this.
     function commitFreeText(): void {
         const value = deps.query.value.trim();
 
@@ -54,16 +52,16 @@ export function useTagsCombobox(deps: TagsComboboxDeps): TagsCombobox {
         }
 
         deps.query.value = "";
-        roved.value = false;
+        combo.resetRove();
     }
 
-    function markRoved(): void {
-        roved.value = true;
-    }
-
-    function resetRove(): void {
-        roved.value = false;
-    }
-
-    return { roved, hasSuggestions, listVisible, filteredOptions, commitFreeText, markRoved, resetRove };
+    return {
+        roved: combo.roved,
+        hasSuggestions: combo.hasOptions,
+        listVisible: combo.listVisible,
+        filteredOptions,
+        commitFreeText,
+        markRoved: combo.markRoved,
+        resetRove: combo.resetRove,
+    };
 }

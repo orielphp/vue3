@@ -35,6 +35,10 @@ export interface TableFilterState {
     falseLabel?: string;
     placeholder?: string;
     hasDefault?: boolean;
+    // The popover combobox (ADR-0031 D7): searchable filters options
+    // client-side, optionsUrl serves typed queries from the endpoint.
+    searchable?: boolean;
+    optionsUrl?: string;
     value?: string | string[] | boolean;
 }
 

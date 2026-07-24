@@ -100,7 +100,15 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "table": OrielTable,
         "text-input": { component: OrielTextInput, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         "textarea": { component: OrielTextarea, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
-        "select": { component: OrielSelect, fieldDefault: (node) => (node.props?.default as string | number | undefined) ?? "" },
+        // A multiple() select is array state (ADR-0031 D4 per the ADR-0027
+        // contract): it seeds [] when the wire carries no default.
+        "select": {
+            component: OrielSelect,
+            fieldDefault: (node) =>
+                node.props?.multiple === true
+                    ? ((node.props?.default as Array<string | number> | undefined) ?? [])
+                    : ((node.props?.default as string | number | undefined) ?? ""),
+        },
         "checkbox": { component: OrielCheckbox, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "toggle": { component: OrielToggle, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "date-picker": { component: OrielDatePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },

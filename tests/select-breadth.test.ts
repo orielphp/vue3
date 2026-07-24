@@ -1,0 +1,367 @@
+import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The ADR-0031 select breadth: the combobox modes (searchable single, chips
+// multiple), the async options contract (debounce, query encoding, pairs
+// mapping, malformed tolerance), and the edit-value guarantee (a prefilled
+// label renders with zero fetches, observed through the useHttp spy).
+const hoisted = vi.hoisted(() => ({
+    httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve([])),
+}));
+
+vi.mock("@inertiajs/vue3", () => ({
+    useHttp: () => ({ get: hoisted.httpGet }),
+}));
+
+import type { OrielFormContext } from "@/index";
+import { orielFormKey } from "@/index";
+import OrielSelect from "@/components/OrielSelect.vue";
+import { tolerantPairs } from "@/composables/orielAsyncOptions";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+const chrome = {
+    search_prompt: "Start typing to search…",
+    loading: "Loading…",
+    no_results: "No results found",
+    no_options: "No options",
+    remove: "Remove :label",
+};
+
+const options = [
+    { value: "us", label: "United States" },
+    { value: "gb", label: "United Kingdom" },
+];
+
+function makeContext(seed: Record<string, unknown> = {}) {
+    const values: Record<string, unknown> = { ...seed };
+    const validated: string[] = [];
+
+    const context: OrielFormContext = {
+        value: (name) => values[name],
+        setValue: (name, value) => {
+            values[name] = value;
+        },
+        errorFor: () => undefined,
+        errorsFor: () => [],
+        validate: (name) => {
+            validated.push(name);
+        },
+    };
+
+    return { context, values, validated };
+}
+
+function withForm(context: OrielFormContext) {
+    // attachTo: the combobox's open-on-click listener resolves the input by id
+    // through document.getElementById, so the component must live in the
+    // document (the same reason the browser suite sees focus-open work).
+    return { attachTo: document.body, global: { provide: { [orielFormKey]: context } } };
+}
+
+beforeEach(() => {
+    hoisted.httpGet.mockClear();
+    hoisted.httpGet.mockImplementation(() => Promise.resolve([]));
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    // Attached mounts accumulate in the body, and useId repeats across app
+    // instances, so a stale duplicate id would swallow the open-on-click
+    // listener of the next mount.
+    document.body.innerHTML = "";
+});
+
+async function openCombobox(wrapper: ReturnType<typeof mount>): Promise<void> {
+    await wrapper.find("input").trigger("click");
+    await nextTick();
+}
+
+describe("the searchable single combobox", () => {
+    it("renders the combobox instead of the listbox and filters static options client-side", async () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "country", label: "Country", options, searchable: true, translations: chrome },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
+        expect(wrapper.find('[data-slot="select-trigger"]').exists()).toBe(false);
+
+        await openCombobox(wrapper);
+        expect(wrapper.findAll("[data-oriel-select-option]")).toHaveLength(2);
+
+        await wrapper.find("input").setValue("king");
+        await nextTick();
+
+        const shown = wrapper.findAll("[data-oriel-select-option]");
+        expect(shown).toHaveLength(1);
+        expect(shown[0]!.text()).toBe("United Kingdom");
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+    });
+
+    it("shows the localized no-results copy when the filter excludes everything", async () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "country", options, searchable: true, translations: chrome },
+            ...withForm(context),
+        });
+
+        await openCombobox(wrapper);
+        await wrapper.find("input").setValue("zzz");
+        await nextTick();
+
+        expect(wrapper.find("[data-oriel-select-no-results]").text()).toBe("No results found");
+    });
+
+    it("binds a picked option into form state", async () => {
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "country", options, searchable: true, translations: chrome },
+            ...withForm(context),
+        });
+
+        await openCombobox(wrapper);
+        await wrapper.find('[data-oriel-select-option="gb"]').trigger("click");
+
+        expect(values.country).toBe("gb");
+    });
+});
+
+describe("the edit-value guarantee (ADR-0031 D5)", () => {
+    it("renders the selectedOptions label for a prefilled value with zero fetches", async () => {
+        const { context } = makeContext({ owner: 7 });
+        const wrapper = mount(OrielSelect, {
+            props: {
+                name: "owner",
+                label: "Owner",
+                options,
+                default: 7,
+                searchable: true,
+                optionsUrl: "/opts",
+                selectedOptions: [{ value: 7, label: "Amara Okafor" }],
+                translations: chrome,
+            },
+            ...withForm(context),
+        });
+
+        await nextTick();
+
+        expect((wrapper.find("input").element as HTMLInputElement).value).toBe("Amara Okafor");
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+    });
+
+    it("falls back to the raw value when no pair resolves it", async () => {
+        const { context } = makeContext({ owner: 9 });
+        const wrapper = mount(OrielSelect, {
+            props: { name: "owner", options: [], default: 9, searchable: true, translations: chrome },
+            ...withForm(context),
+        });
+
+        await nextTick();
+
+        expect((wrapper.find("input").element as HTMLInputElement).value).toBe("9");
+    });
+});
+
+describe("the multiple chips combobox (ADR-0031 D4)", () => {
+    it("renders a chip per selected value with the interpolated remove aria, and removes on click", async () => {
+        const { context, values } = makeContext({ countries: ["us", "gb"] });
+        const wrapper = mount(OrielSelect, {
+            props: { name: "countries", options, multiple: true, default: ["us", "gb"], translations: chrome },
+            ...withForm(context),
+        });
+
+        const chips = wrapper.findAll("[data-oriel-select-chip]");
+        expect(chips).toHaveLength(2);
+        expect(chips[0]!.text()).toContain("United States");
+
+        const remove = chips[0]!.find("button");
+        expect(remove.attributes("aria-label")).toBe("Remove United States");
+
+        await remove.trigger("click");
+        expect(values.countries).toEqual(["gb"]);
+    });
+
+    it("hides chosen options from the open list and adds a picked option to the array", async () => {
+        const { context, values } = makeContext({ countries: ["us"] });
+        const wrapper = mount(OrielSelect, {
+            props: { name: "countries", options, multiple: true, translations: chrome },
+            ...withForm(context),
+        });
+
+        await openCombobox(wrapper);
+
+        const shown = wrapper.findAll("[data-oriel-select-option]");
+        expect(shown).toHaveLength(1);
+        expect(shown[0]!.text()).toBe("United Kingdom");
+
+        await shown[0]!.trigger("click");
+        expect(values.countries).toEqual(["us", "gb"]);
+    });
+
+    it("removes the last chip on Backspace with an empty query", async () => {
+        const { context, values } = makeContext({ countries: ["us", "gb"] });
+        const wrapper = mount(OrielSelect, {
+            props: { name: "countries", options, multiple: true, translations: chrome },
+            ...withForm(context),
+        });
+
+        await wrapper.find("input").trigger("keydown", { key: "Backspace" });
+        expect(values.countries).toEqual(["us"]);
+
+        await wrapper.find("input").setValue("uni");
+        await wrapper.find("input").trigger("keydown", { key: "Backspace" });
+        expect(values.countries).toEqual(["us"]);
+    });
+
+    it("revalidates a live multiple select on every commit", async () => {
+        const { context, validated } = makeContext({ countries: ["us"] });
+        const wrapper = mount(OrielSelect, {
+            props: { name: "countries", options, multiple: true, live: true, translations: chrome },
+            ...withForm(context),
+        });
+
+        await wrapper.find("[data-oriel-select-chip] button").trigger("click");
+        expect(validated).toEqual(["countries"]);
+    });
+});
+
+describe("the async options contract (ADR-0031 D1/D3)", () => {
+    it("debounces, encodes the query, maps the pairs, and never fetches below one character", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 2, label: "Design" }]));
+
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "team", optionsUrl: "/teams/options", searchDebounce: 300, translations: chrome },
+            ...withForm(context),
+        });
+
+        await wrapper.find("input").trigger("click");
+        await nextTick();
+
+        // Async with no static options and an empty query: the search prompt.
+        expect(wrapper.find("[data-oriel-select-search-prompt]").text()).toBe("Start typing to search…");
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        await wrapper.find("input").setValue("de s");
+        await nextTick();
+
+        // Inside the debounce window: loading, but no request yet.
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+        expect(wrapper.find("[data-oriel-select-loading]").text()).toBe("Loading…");
+
+        vi.advanceTimersByTime(300);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenCalledWith("/teams/options?search=de%20s");
+
+        const shown = wrapper.findAll("[data-oriel-select-option]");
+        expect(shown).toHaveLength(1);
+        expect(shown[0]!.text()).toBe("Design");
+    });
+
+    it("restores the static options when the query clears", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "x", label: "Endpoint hit" }]));
+
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "team", options, optionsUrl: "/teams/options", translations: chrome },
+            ...withForm(context),
+        });
+
+        await wrapper.find("input").trigger("click");
+        await wrapper.find("input").setValue("des");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(wrapper.findAll("[data-oriel-select-option]")).toHaveLength(1);
+
+        await wrapper.find("input").setValue("");
+        await nextTick();
+
+        expect(wrapper.findAll("[data-oriel-select-option]")).toHaveLength(2);
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows the no-results copy when the endpoint returns an empty set", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([]));
+
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "team", optionsUrl: "/teams/options", translations: chrome },
+            ...withForm(context),
+        });
+
+        await wrapper.find("input").trigger("click");
+        await wrapper.find("input").setValue("zzz");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(wrapper.find("[data-oriel-select-no-results]").text()).toBe("No results found");
+    });
+});
+
+describe("malformed response tolerance (ADR-0031 D3)", () => {
+    it("drops malformed entries and keeps the valid remainder", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        expect(
+            tolerantPairs([
+                { value: 1, label: "Ada" },
+                { value: { nested: true }, label: "Bad value" },
+                { label: "No value" },
+                "not an object",
+                null,
+                { value: 2, label: 7 },
+            ]),
+        ).toEqual([
+            { value: 1, label: "Ada" },
+            { value: 2, label: "7" },
+        ]);
+
+        warn.mockRestore();
+    });
+
+    it("treats a non-array body as empty rather than throwing", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        expect(tolerantPairs({ data: [] })).toEqual([]);
+        expect(tolerantPairs("nope")).toEqual([]);
+        expect(tolerantPairs(undefined)).toEqual([]);
+
+        warn.mockRestore();
+    });
+});
+
+describe("tolerance and the plain mode", () => {
+    it("keeps the plain listbox when no breadth prop is set", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "country", options },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="select-trigger"]').exists()).toBe(true);
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(false);
+    });
+
+    it("tolerates unknown props on the node", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, {
+            props: { name: "country", options, searchable: true, mysteryProp: "ignored" } as never,
+            ...withForm(context),
+        });
+
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
+    });
+});
