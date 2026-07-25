@@ -322,7 +322,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 data-oriel-select-listbox
                 :class="
                     cn(
-                        'z-50 mt-1 max-h-64 w-(--reka-combobox-trigger-width) overflow-y-auto p-1',
+                        'z-50 mt-1 max-h-64 w-(--reka-combobox-trigger-width) max-w-(--reka-combobox-content-available-width) overflow-y-auto p-1',
                         'rounded-md border bg-popover text-popover-foreground shadow-md',
                     )
                 "
