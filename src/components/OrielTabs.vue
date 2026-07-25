@@ -21,16 +21,23 @@ interface TabBadge {
     icon?: string;
 }
 
-const props = defineProps<{
-    label?: string;
-    activeTab?: number;
-    contained?: boolean;
-    vertical?: boolean;
-    scrollable?: boolean;
-    tabQueryStringKey?: string;
-    translations?: Record<string, string>;
-    node: OrielNode;
-}>();
+// contained and scrollable both default to TRUE on the wire, so they are
+// minimised off it when the author leaves them alone. Vue coerces an absent
+// Boolean prop to false, which would invert both defaults, so the wire
+// defaults are restated here rather than inferred from undefined.
+const props = withDefaults(
+    defineProps<{
+        label?: string;
+        activeTab?: number;
+        contained?: boolean;
+        vertical?: boolean;
+        scrollable?: boolean;
+        tabQueryStringKey?: string;
+        translations?: Record<string, string>;
+        node: OrielNode;
+    }>(),
+    { contained: true, scrollable: true, vertical: false },
+);
 
 const injectedRegistry = inject(registryKey, undefined);
 const registry = () => injectedRegistry?.value ?? defaultRegistry();
@@ -115,13 +122,14 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
     -->
     <Tabs
         v-model="active"
-        :orientation="vertical === true ? 'vertical' : 'horizontal'"
+        :orientation="vertical ? 'vertical' : 'horizontal'"
         :unmount-on-hide="false"
-        :class="contained === false ? undefined : 'rounded-xl border bg-card p-4 text-card-foreground'"
+        :class="contained ? 'rounded-xl border bg-card p-4 text-card-foreground' : undefined"
     >
         <TabsList
+            :loop="true"
             :aria-label="label"
-            :class="scrollable === false ? 'flex-wrap' : 'max-w-full overflow-x-auto'"
+            :class="scrollable ? 'max-w-full overflow-x-auto' : 'flex-wrap'"
         >
             <TabsTrigger
                 v-for="tab in tabs"
