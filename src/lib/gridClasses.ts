@@ -192,6 +192,367 @@ const COL_SPAN: Record<Breakpoint, Record<number | "full", string>> = {
     },
 };
 
+/*
+ * The ADR-0032 additions to the same mechanism: order and start across the
+ * bounded 1-12, -1 to -12, and keyword vocabulary, the flex direction rows, and
+ * the flex alignment rows. Same rule as above: every class is an authoring-time
+ * literal, never built by concatenation, because the host's Tailwind scan reads
+ * this package's dist as source.
+ *
+ * Order and start have no implicit base, unlike a span: CSS defaults order to 0
+ * and start to auto, so a bare wire value emits its lg row alone rather than a
+ * base row plus an lg row.
+ */
+
+type OrderKey = number | "first" | "last";
+
+type StartKey = number | "auto";
+
+const COL_ORDER: Record<Breakpoint, Record<OrderKey, string>> = {
+    "default": {
+        1: "order-1",
+        2: "order-2",
+        3: "order-3",
+        4: "order-4",
+        5: "order-5",
+        6: "order-6",
+        7: "order-7",
+        8: "order-8",
+        9: "order-9",
+        10: "order-10",
+        11: "order-11",
+        12: "order-12",
+        "-1": "-order-1",
+        "-2": "-order-2",
+        "-3": "-order-3",
+        "-4": "-order-4",
+        "-5": "-order-5",
+        "-6": "-order-6",
+        "-7": "-order-7",
+        "-8": "-order-8",
+        "-9": "-order-9",
+        "-10": "-order-10",
+        "-11": "-order-11",
+        "-12": "-order-12",
+        first: "order-first",
+        last: "order-last",
+    },
+    "sm": {
+        1: "sm:order-1",
+        2: "sm:order-2",
+        3: "sm:order-3",
+        4: "sm:order-4",
+        5: "sm:order-5",
+        6: "sm:order-6",
+        7: "sm:order-7",
+        8: "sm:order-8",
+        9: "sm:order-9",
+        10: "sm:order-10",
+        11: "sm:order-11",
+        12: "sm:order-12",
+        "-1": "sm:-order-1",
+        "-2": "sm:-order-2",
+        "-3": "sm:-order-3",
+        "-4": "sm:-order-4",
+        "-5": "sm:-order-5",
+        "-6": "sm:-order-6",
+        "-7": "sm:-order-7",
+        "-8": "sm:-order-8",
+        "-9": "sm:-order-9",
+        "-10": "sm:-order-10",
+        "-11": "sm:-order-11",
+        "-12": "sm:-order-12",
+        first: "sm:order-first",
+        last: "sm:order-last",
+    },
+    "md": {
+        1: "md:order-1",
+        2: "md:order-2",
+        3: "md:order-3",
+        4: "md:order-4",
+        5: "md:order-5",
+        6: "md:order-6",
+        7: "md:order-7",
+        8: "md:order-8",
+        9: "md:order-9",
+        10: "md:order-10",
+        11: "md:order-11",
+        12: "md:order-12",
+        "-1": "md:-order-1",
+        "-2": "md:-order-2",
+        "-3": "md:-order-3",
+        "-4": "md:-order-4",
+        "-5": "md:-order-5",
+        "-6": "md:-order-6",
+        "-7": "md:-order-7",
+        "-8": "md:-order-8",
+        "-9": "md:-order-9",
+        "-10": "md:-order-10",
+        "-11": "md:-order-11",
+        "-12": "md:-order-12",
+        first: "md:order-first",
+        last: "md:order-last",
+    },
+    "lg": {
+        1: "lg:order-1",
+        2: "lg:order-2",
+        3: "lg:order-3",
+        4: "lg:order-4",
+        5: "lg:order-5",
+        6: "lg:order-6",
+        7: "lg:order-7",
+        8: "lg:order-8",
+        9: "lg:order-9",
+        10: "lg:order-10",
+        11: "lg:order-11",
+        12: "lg:order-12",
+        "-1": "lg:-order-1",
+        "-2": "lg:-order-2",
+        "-3": "lg:-order-3",
+        "-4": "lg:-order-4",
+        "-5": "lg:-order-5",
+        "-6": "lg:-order-6",
+        "-7": "lg:-order-7",
+        "-8": "lg:-order-8",
+        "-9": "lg:-order-9",
+        "-10": "lg:-order-10",
+        "-11": "lg:-order-11",
+        "-12": "lg:-order-12",
+        first: "lg:order-first",
+        last: "lg:order-last",
+    },
+    "xl": {
+        1: "xl:order-1",
+        2: "xl:order-2",
+        3: "xl:order-3",
+        4: "xl:order-4",
+        5: "xl:order-5",
+        6: "xl:order-6",
+        7: "xl:order-7",
+        8: "xl:order-8",
+        9: "xl:order-9",
+        10: "xl:order-10",
+        11: "xl:order-11",
+        12: "xl:order-12",
+        "-1": "xl:-order-1",
+        "-2": "xl:-order-2",
+        "-3": "xl:-order-3",
+        "-4": "xl:-order-4",
+        "-5": "xl:-order-5",
+        "-6": "xl:-order-6",
+        "-7": "xl:-order-7",
+        "-8": "xl:-order-8",
+        "-9": "xl:-order-9",
+        "-10": "xl:-order-10",
+        "-11": "xl:-order-11",
+        "-12": "xl:-order-12",
+        first: "xl:order-first",
+        last: "xl:order-last",
+    },
+    "2xl": {
+        1: "2xl:order-1",
+        2: "2xl:order-2",
+        3: "2xl:order-3",
+        4: "2xl:order-4",
+        5: "2xl:order-5",
+        6: "2xl:order-6",
+        7: "2xl:order-7",
+        8: "2xl:order-8",
+        9: "2xl:order-9",
+        10: "2xl:order-10",
+        11: "2xl:order-11",
+        12: "2xl:order-12",
+        "-1": "2xl:-order-1",
+        "-2": "2xl:-order-2",
+        "-3": "2xl:-order-3",
+        "-4": "2xl:-order-4",
+        "-5": "2xl:-order-5",
+        "-6": "2xl:-order-6",
+        "-7": "2xl:-order-7",
+        "-8": "2xl:-order-8",
+        "-9": "2xl:-order-9",
+        "-10": "2xl:-order-10",
+        "-11": "2xl:-order-11",
+        "-12": "2xl:-order-12",
+        first: "2xl:order-first",
+        last: "2xl:order-last",
+    },
+};
+
+const COL_START: Record<Breakpoint, Record<StartKey, string>> = {
+    "default": {
+        1: "col-start-1",
+        2: "col-start-2",
+        3: "col-start-3",
+        4: "col-start-4",
+        5: "col-start-5",
+        6: "col-start-6",
+        7: "col-start-7",
+        8: "col-start-8",
+        9: "col-start-9",
+        10: "col-start-10",
+        11: "col-start-11",
+        12: "col-start-12",
+        "-1": "-col-start-1",
+        "-2": "-col-start-2",
+        "-3": "-col-start-3",
+        "-4": "-col-start-4",
+        "-5": "-col-start-5",
+        "-6": "-col-start-6",
+        "-7": "-col-start-7",
+        "-8": "-col-start-8",
+        "-9": "-col-start-9",
+        "-10": "-col-start-10",
+        "-11": "-col-start-11",
+        "-12": "-col-start-12",
+        auto: "col-start-auto",
+    },
+    "sm": {
+        1: "sm:col-start-1",
+        2: "sm:col-start-2",
+        3: "sm:col-start-3",
+        4: "sm:col-start-4",
+        5: "sm:col-start-5",
+        6: "sm:col-start-6",
+        7: "sm:col-start-7",
+        8: "sm:col-start-8",
+        9: "sm:col-start-9",
+        10: "sm:col-start-10",
+        11: "sm:col-start-11",
+        12: "sm:col-start-12",
+        "-1": "sm:-col-start-1",
+        "-2": "sm:-col-start-2",
+        "-3": "sm:-col-start-3",
+        "-4": "sm:-col-start-4",
+        "-5": "sm:-col-start-5",
+        "-6": "sm:-col-start-6",
+        "-7": "sm:-col-start-7",
+        "-8": "sm:-col-start-8",
+        "-9": "sm:-col-start-9",
+        "-10": "sm:-col-start-10",
+        "-11": "sm:-col-start-11",
+        "-12": "sm:-col-start-12",
+        auto: "sm:col-start-auto",
+    },
+    "md": {
+        1: "md:col-start-1",
+        2: "md:col-start-2",
+        3: "md:col-start-3",
+        4: "md:col-start-4",
+        5: "md:col-start-5",
+        6: "md:col-start-6",
+        7: "md:col-start-7",
+        8: "md:col-start-8",
+        9: "md:col-start-9",
+        10: "md:col-start-10",
+        11: "md:col-start-11",
+        12: "md:col-start-12",
+        "-1": "md:-col-start-1",
+        "-2": "md:-col-start-2",
+        "-3": "md:-col-start-3",
+        "-4": "md:-col-start-4",
+        "-5": "md:-col-start-5",
+        "-6": "md:-col-start-6",
+        "-7": "md:-col-start-7",
+        "-8": "md:-col-start-8",
+        "-9": "md:-col-start-9",
+        "-10": "md:-col-start-10",
+        "-11": "md:-col-start-11",
+        "-12": "md:-col-start-12",
+        auto: "md:col-start-auto",
+    },
+    "lg": {
+        1: "lg:col-start-1",
+        2: "lg:col-start-2",
+        3: "lg:col-start-3",
+        4: "lg:col-start-4",
+        5: "lg:col-start-5",
+        6: "lg:col-start-6",
+        7: "lg:col-start-7",
+        8: "lg:col-start-8",
+        9: "lg:col-start-9",
+        10: "lg:col-start-10",
+        11: "lg:col-start-11",
+        12: "lg:col-start-12",
+        "-1": "lg:-col-start-1",
+        "-2": "lg:-col-start-2",
+        "-3": "lg:-col-start-3",
+        "-4": "lg:-col-start-4",
+        "-5": "lg:-col-start-5",
+        "-6": "lg:-col-start-6",
+        "-7": "lg:-col-start-7",
+        "-8": "lg:-col-start-8",
+        "-9": "lg:-col-start-9",
+        "-10": "lg:-col-start-10",
+        "-11": "lg:-col-start-11",
+        "-12": "lg:-col-start-12",
+        auto: "lg:col-start-auto",
+    },
+    "xl": {
+        1: "xl:col-start-1",
+        2: "xl:col-start-2",
+        3: "xl:col-start-3",
+        4: "xl:col-start-4",
+        5: "xl:col-start-5",
+        6: "xl:col-start-6",
+        7: "xl:col-start-7",
+        8: "xl:col-start-8",
+        9: "xl:col-start-9",
+        10: "xl:col-start-10",
+        11: "xl:col-start-11",
+        12: "xl:col-start-12",
+        "-1": "xl:-col-start-1",
+        "-2": "xl:-col-start-2",
+        "-3": "xl:-col-start-3",
+        "-4": "xl:-col-start-4",
+        "-5": "xl:-col-start-5",
+        "-6": "xl:-col-start-6",
+        "-7": "xl:-col-start-7",
+        "-8": "xl:-col-start-8",
+        "-9": "xl:-col-start-9",
+        "-10": "xl:-col-start-10",
+        "-11": "xl:-col-start-11",
+        "-12": "xl:-col-start-12",
+        auto: "xl:col-start-auto",
+    },
+    "2xl": {
+        1: "2xl:col-start-1",
+        2: "2xl:col-start-2",
+        3: "2xl:col-start-3",
+        4: "2xl:col-start-4",
+        5: "2xl:col-start-5",
+        6: "2xl:col-start-6",
+        7: "2xl:col-start-7",
+        8: "2xl:col-start-8",
+        9: "2xl:col-start-9",
+        10: "2xl:col-start-10",
+        11: "2xl:col-start-11",
+        12: "2xl:col-start-12",
+        "-1": "2xl:-col-start-1",
+        "-2": "2xl:-col-start-2",
+        "-3": "2xl:-col-start-3",
+        "-4": "2xl:-col-start-4",
+        "-5": "2xl:-col-start-5",
+        "-6": "2xl:-col-start-6",
+        "-7": "2xl:-col-start-7",
+        "-8": "2xl:-col-start-8",
+        "-9": "2xl:-col-start-9",
+        "-10": "2xl:-col-start-10",
+        "-11": "2xl:-col-start-11",
+        "-12": "2xl:-col-start-12",
+        auto: "2xl:col-start-auto",
+    },
+};
+
+const FLEX_FROM: Record<Breakpoint, string> = {
+    "default": "flex-row",
+    "sm": "flex-col sm:flex-row",
+    "md": "flex-col md:flex-row",
+    "lg": "flex-col lg:flex-row",
+    "xl": "flex-col xl:flex-row",
+    "2xl": "flex-col 2xl:flex-row",
+};
+
 function isBreakpoint(value: string): value is Breakpoint {
     return (BREAKPOINTS as readonly string[]).includes(value);
 }
@@ -331,4 +692,136 @@ export function columnSpanClasses(span: unknown): string[] {
     warnIgnored("columnSpan", span);
 
     return [];
+}
+
+const FLEX_ALIGN: Record<string, string> = {
+    start: "justify-start",
+    center: "justify-center",
+    end: "justify-end",
+    between: "justify-between",
+};
+
+const FLEX_VERTICAL_ALIGN: Record<string, string> = {
+    start: "items-start",
+    center: "items-center",
+    end: "items-end",
+};
+
+/** The classes a growable flex child's wrapper carries. */
+const FLEX_GROW = ["w-full", "flex-1"];
+
+/**
+ * Maps a wire `columnOrder` value to order classes. Meaningful on a flex item
+ * as well as a grid one, because the CSS order property applies to both, so
+ * this is the one span-family prop the flex adapter also emits.
+ */
+export function columnOrderClasses(order: unknown): string[] {
+    return signedClasses(order, "columnOrder", COL_ORDER);
+}
+
+/**
+ * Maps a wire `columnStart` value to grid-column-start classes. Grid-only: a
+ * flex item has no grid line to start on, so the flex adapter ignores it.
+ */
+export function columnStartClasses(start: unknown): string[] {
+    return signedClasses(start, "columnStart", COL_START);
+}
+
+/**
+ * The shared lookup for the two no-implicit-base props. A bare value is the
+ * lg-up shorthand and emits that row alone; an object maps breakpoints, in the
+ * order the wire lists them (already mobile-first from the builder).
+ */
+function signedClasses(value: unknown, prop: string, table: Record<Breakpoint, Record<never, string>>): string[] {
+    const lookup = table as unknown as Record<Breakpoint, Record<string, string | undefined>>;
+
+    if (value === undefined || value === null) {
+        return [];
+    }
+
+    if (typeof value === "number" || typeof value === "string") {
+        const mapped = lookup.lg[String(value)];
+
+        if (mapped === undefined) {
+            warnIgnored(prop, value);
+
+            return [];
+        }
+
+        return [mapped];
+    }
+
+    if (typeof value === "object" && !Array.isArray(value)) {
+        const classes: string[] = [];
+
+        for (const [breakpoint, entry] of Object.entries(value)) {
+            const mapped = isBreakpoint(breakpoint) && (typeof entry === "number" || typeof entry === "string")
+                ? lookup[breakpoint][String(entry)]
+                : undefined;
+
+            if (mapped === undefined) {
+                warnIgnored(prop, { [breakpoint]: entry });
+                continue;
+            }
+
+            classes.push(mapped);
+        }
+
+        return classes;
+    }
+
+    warnIgnored(prop, value);
+
+    return [];
+}
+
+/**
+ * The flex container's own classes: horizontal at every width unless `from`
+ * names the breakpoint it becomes horizontal at, with the two bounded alignment
+ * vocabularies. Vertical alignment defaults to start, the useful default for
+ * panels of unequal height.
+ */
+export function flexClasses(from: unknown, align: unknown, verticalAlignment: unknown): string[] {
+    const classes = ["flex", "gap-4"];
+
+    if (from === undefined || from === null) {
+        classes.push(FLEX_FROM.default);
+    } else if (typeof from === "string" && isBreakpoint(from)) {
+        classes.push(FLEX_FROM[from]);
+    } else {
+        warnIgnored("from", from);
+        classes.push(FLEX_FROM.default);
+    }
+
+    classes.push(pickAlignment(align, "align", FLEX_ALIGN));
+    classes.push(pickAlignment(verticalAlignment, "verticalAlignment", FLEX_VERTICAL_ALIGN));
+
+    return classes;
+}
+
+function pickAlignment(value: unknown, prop: string, table: Record<string, string>): string {
+    if (value === undefined || value === null) {
+        return table.start as string;
+    }
+
+    const mapped = typeof value === "string" ? table[value] : undefined;
+
+    if (mapped === undefined) {
+        warnIgnored(prop, value);
+
+        return table.start as string;
+    }
+
+    return mapped;
+}
+
+/**
+ * The classes a flex child's wrapper carries. Growing is the wire default, so
+ * only an explicit `grow: false` produces a non-growing wrapper. A child's
+ * columnOrder rides along, since order applies to flex items.
+ */
+export function flexItemClasses(grow: unknown, order: unknown): string[] {
+    const classes = grow === false ? [] : [...FLEX_GROW];
+
+    return [...classes, ...columnOrderClasses(order)];
 }

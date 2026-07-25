@@ -6,6 +6,7 @@ import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
 import OrielFieldset from "@/components/OrielFieldset.vue";
+import OrielFlex from "@/components/OrielFlex.vue";
 import OrielForm from "@/components/OrielForm.vue";
 import OrielGrid from "@/components/OrielGrid.vue";
 import OrielHeading from "@/components/OrielHeading.vue";
@@ -13,6 +14,7 @@ import OrielKeyValue from "@/components/OrielKeyValue.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
+import OrielTabs from "@/components/OrielTabs.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import OrielStack from "@/components/OrielStack.vue";
 import OrielTable from "@/components/OrielTable.vue";
@@ -93,6 +95,8 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         grid: OrielGrid,
         section: OrielSection,
         fieldset: OrielFieldset,
+        tabs: OrielTabs,
+        flex: OrielFlex,
         heading: OrielHeading,
         text: OrielText,
         badge: OrielBadge,

@@ -90,6 +90,45 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((content.element as HTMLElement).style.display).toBe("none");
     },
 
+    "nodes/tabs.json": () => {
+        const node = loadFixture<OrielNode>("nodes/tabs.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const triggers = wrapper.findAll('[role="tab"]');
+        expect(triggers).toHaveLength(3);
+        expect(wrapper.find('[role="tablist"]').attributes("aria-label")).toBe("Account settings");
+
+        // activeTab: 2 is the second tab, 1-indexed.
+        expect(triggers[1]?.attributes("aria-selected")).toBe("true");
+        expect(triggers[1]?.text()).toContain("3");
+
+        // contained: false drops the bordered surface.
+        expect(wrapper.find('[data-slot="tabs"]').classes()).not.toContain("border");
+
+        // Every panel stays mounted, so the toggle inside the second tab and the
+        // text inside the third both render.
+        expect(wrapper.findAll('[role="tabpanel"]')).toHaveLength(3);
+        expect(wrapper.text()).toContain("Deleting your account cannot be undone.");
+
+    },
+
+    "nodes/flex.json": () => {
+        const node = loadFixture<OrielNode>("nodes/flex.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const row = wrapper.find(".flex");
+        expect(row.classes()).toEqual(
+            expect.arrayContaining(["flex", "gap-4", "flex-col", "md:flex-row", "justify-between", "items-center"]),
+        );
+
+        const items = row.element.children;
+        expect(items).toHaveLength(2);
+        expect(items[0]?.className.split(" ")).toEqual(["w-full", "flex-1"]);
+        // grow: false drops the growth classes; columnOrder rides the same wrapper.
+        expect(items[1]?.className.split(" ")).toEqual(["lg:order-first"]);
+        expect(wrapper.text()).toContain("Pro");
+    },
+
     "nodes/fieldset.json": () => {
         const node = loadFixture<OrielNode>("nodes/fieldset.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -122,6 +161,33 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const fieldsetItem = grid.find("fieldset").element.parentElement;
         expect(fieldsetItem?.className.split(" ")).toEqual(["col-span-full"]);
         expect(grid.find("fieldset legend").text()).toBe("Address");
+    },
+
+    "pages/tabbed-form.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/tabbed-form.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        // The section's two named regions render alongside its content.
+        expect(wrapper.find("[data-oriel-section-aside]").text()).toContain("next time this member signs in");
+        expect(wrapper.find("[data-oriel-section-footer]").text()).toContain("Last edited by Ada Lovelace.");
+
+        const triggers = wrapper.findAll('[role="tab"]');
+        expect(triggers).toHaveLength(2);
+        expect(triggers[0]?.attributes("aria-selected")).toBe("true");
+
+        // The grid inside the first tab carries span, order, and start on its
+        // item wrappers, which is the whole point of the wrapper div.
+        // The tab panel is itself a grid context, so the fixture's own grid is
+        // the nested one.
+        const items = wrapper.find('[role="tabpanel"] .grid .grid').element.children;
+        expect(items[0]?.className.split(" ")).toEqual(["col-span-1", "md:col-span-6", "md:order-2"]);
+        expect(items[1]?.className.split(" ")).toEqual(["col-span-1", "md:col-span-6", "md:order-1"]);
+        expect(items[2]?.className.split(" ")).toEqual(["col-span-1", "md:col-span-4", "md:col-start-9"]);
+
+        // The flex row lives in the second tab, which stays mounted. Scoped to
+        // that panel because the section's aside wrapper is also a flex row.
+        const row = wrapper.find('[data-oriel-tab-panel="access"] .flex');
+        expect(row.classes()).toEqual(expect.arrayContaining(["flex-col", "lg:flex-row"]));
     },
 
     "pages/basic-page.json": () => {

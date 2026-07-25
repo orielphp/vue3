@@ -9,6 +9,8 @@ export { default as OrielStack } from "@/components/OrielStack.vue";
 export { default as OrielSection } from "@/components/OrielSection.vue";
 export { default as OrielGrid } from "@/components/OrielGrid.vue";
 export { default as OrielFieldset } from "@/components/OrielFieldset.vue";
+export { default as OrielTabs } from "@/components/OrielTabs.vue";
+export { default as OrielFlex } from "@/components/OrielFlex.vue";
 export { default as OrielHeading } from "@/components/OrielHeading.vue";
 export { default as OrielText } from "@/components/OrielText.vue";
 export { default as OrielBadge } from "@/components/OrielBadge.vue";
