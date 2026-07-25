@@ -4,6 +4,7 @@ import { computed, onMounted, watch } from "vue";
 import { isDev } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { inlineEffects } from "@/lib/inlineBag";
 import OrielModal from "./OrielModal.vue";
 
 // A flashed client transition (ADR-0018 D1). Effects are one-shot; the host
@@ -25,10 +26,15 @@ interface OrielModalsChrome {
 const page = usePage();
 const { stack, open, beginClose, beginCloseAll, close } = useOrielModals();
 
+// Effects from a non-navigating request (ADR-0033 D1/D4) arrive inline rather
+// than on the shared prop; concatenating keeps the seen-id dedupe and the
+// unknown-type tolerance below as the single handling path.
+const inline = inlineEffects();
+
 const effects = computed<OrielEffect[]>(() => {
     const shared = page.props.oriel as { effects?: OrielEffect[] } | undefined;
 
-    return shared?.effects ?? [];
+    return [...(shared?.effects ?? []), ...inline.value];
 });
 
 // Host chrome strings, resolved server-side per locale (ADR-0018 D7) and shared

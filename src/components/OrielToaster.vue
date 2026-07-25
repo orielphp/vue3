@@ -3,6 +3,7 @@ import { usePage } from "@inertiajs/vue3";
 import { computed, onMounted, watch } from "vue";
 import { toast } from "vue-sonner";
 import { Toaster } from "@/components/ui/sonner";
+import { inlineNotifications } from "@/lib/inlineBag";
 
 // This package ships class names only (ADR-0003), so vue-sonner's structural
 // stylesheet is not bundled here; the host imports 'vue-sonner/style.css' once
@@ -22,10 +23,17 @@ withDefaults(defineProps<{ theme?: "light" | "dark" | "system" }>(), { theme: "s
 
 const page = usePage();
 
+// A non-navigating cell edit (ADR-0033 D1) produces no Inertia response, so its
+// notifications cannot ride the shared prop; they arrive inline in the response
+// body and land in the inlineBag store instead. Concatenating here keeps ONE
+// delivery path: the same computed, the same seen-id dedupe below, whichever
+// transport carried the payload.
+const inline = inlineNotifications();
+
 const notifications = computed<OrielNotification[]>(() => {
     const shared = page.props.oriel as { notifications?: OrielNotification[] } | undefined;
 
-    return shared?.notifications ?? [];
+    return [...(shared?.notifications ?? []), ...inline.value];
 });
 
 // Filament's status vocabulary maps onto vue-sonner. `danger` has no direct

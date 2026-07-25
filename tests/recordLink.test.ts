@@ -35,3 +35,70 @@ describe("recordLinkColumnKey", () => {
         expect(recordLinkColumnKey([])).toBeUndefined();
     });
 });
+
+// ADR-0033 L1: the anchor may not land on an interactive cell, because an <a>
+// or a <button> nested inside the row's <a> is invalid HTML5. Filament v5 emits
+// exactly that nesting; Oriel filters the candidates instead.
+describe("recordLinkColumnKey under ADR-0033 anchor precedence", () => {
+    it("skips a column carrying its own static url and hops to the next eligible one", () => {
+        expect(
+            recordLinkColumnKey([{ key: "title", url: "/docs/{key}" }, { key: "summary" }]),
+        ).toBe("summary");
+    });
+
+    it("skips a column whose cells carry a per-record url", () => {
+        expect(
+            recordLinkColumnKey([{ key: "owner", urlPerRecord: true }, { key: "summary" }]),
+        ).toBe("summary");
+    });
+
+    it("skips a column whose cell is an action button", () => {
+        expect(
+            recordLinkColumnKey([{ key: "archive", action: { type: "action" } }, { key: "summary" }]),
+        ).toBe("summary");
+    });
+
+    it("skips every editable column type", () => {
+        for (const type of ["toggle", "select", "text-input"]) {
+            expect(recordLinkColumnKey([{ key: "edited", type }, { key: "summary" }])).toBe("summary");
+        }
+    });
+
+    it("renders no row anchor when every visible column is interactive", () => {
+        // The correct answer is no anchor, not a wrong anchor: the guarded row
+        // click still navigates, and nothing nests.
+        expect(
+            recordLinkColumnKey([
+                { key: "done", type: "toggle" },
+                { key: "title", url: "/docs/1" },
+                { key: "archive", action: { type: "action" } },
+            ]),
+        ).toBeUndefined();
+    });
+
+    it("still falls back to a non-text DISPLAY column, which nests legally", () => {
+        // An <img> inside an <a> is valid; only interactivity is excluded. This
+        // is the ADR-0017 D5 amendment fallback, preserved.
+        expect(
+            recordLinkColumnKey([{ key: "done", type: "toggle" }, { key: "avatar", type: "image" }]),
+        ).toBe("avatar");
+    });
+
+    it("proves no combination of props yields two nested interactive wrappers", () => {
+        // The exhaustive matrix: for every column that would render its own
+        // interactive wrapper, it must never also be chosen as the row anchor.
+        const interactive = [
+            { key: "a", url: "/x" },
+            { key: "b", urlPerRecord: true },
+            { key: "c", action: { type: "action" } },
+            { key: "d", type: "toggle" },
+            { key: "e", type: "select" },
+            { key: "f", type: "text-input" },
+        ];
+
+        for (const column of interactive) {
+            expect(recordLinkColumnKey([column])).toBeUndefined();
+            expect(recordLinkColumnKey([column, { key: "plain" }])).toBe("plain");
+        }
+    });
+});

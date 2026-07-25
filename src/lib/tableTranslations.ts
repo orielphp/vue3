@@ -42,6 +42,11 @@ export interface TableTranslations {
     bulkActions?: string;
     selectAllMatching?: string;
     allSelected?: string;
+    // ADR-0033 editable cells: the composed control name (:label, :record),
+    // the pending announcement, and the failure toast title (:label).
+    editCell?: string;
+    editSaving?: string;
+    editFailed?: string;
     paginationPrevious?: string;
     paginationNext?: string;
     paginationMore?: string;
