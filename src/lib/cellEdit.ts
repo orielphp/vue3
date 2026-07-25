@@ -1,7 +1,8 @@
+import { http } from "@inertiajs/vue3";
 import type { InlineBag } from "@/lib/inlineBag";
 
 /**
- * The ADR-0033 D1 non-navigating mutating fetch: the project's first mutation
+ * The ADR-0033 D1 non-navigating mutating request: the project's first mutation
  * that is not an Inertia visit.
  *
  * Why it exists. Every other Oriel mutation is a `router.visit`, and the
@@ -18,7 +19,19 @@ import type { InlineBag } from "@/lib/inlineBag";
  *   200 `{ cell, oriel? }`  — cell is the column's re-serialized cell value
  *   422 `{ message, errors, oriel? }` — the standard Laravel validation bag
  * and the optional `oriel` bag carries `{ notifications, effects }` inline,
- * because a fetch produces no Inertia response for the shared prop to ride on.
+ * because this produces no Inertia response for the shared prop to ride on.
+ *
+ * NOT NAVIGATING IS NOT THE SAME AS NOT BEING INERTIA (2026-07-25 amendment).
+ * The request goes through Inertia's own HTTP client, the one every visit
+ * uses, so it carries exactly the credentials a visit carries: the XSRF-TOKEN
+ * cookie read, URL-decoded, and sent as X-XSRF-TOKEN, plus X-Requested-With.
+ * A host that reconfigures the client (`http.setClient({ xsrfCookieName })`,
+ * or an axios adapter) reconfigures this edit with it. The earlier bespoke
+ * fetch read a `csrf-token` meta tag instead and believed Laravel would accept
+ * the cookie on its own; Laravel reads `_token`, `X-CSRF-TOKEN`, or
+ * `X-XSRF-TOKEN` and never the cookie, so on a host with no meta tag every
+ * edit 419'd. Neither Pest layer could see it: both run in the testing
+ * environment, where the CSRF middleware short-circuits before checking.
  */
 
 export interface OrielCellEditResponse {
@@ -31,6 +44,12 @@ export interface OrielCellEditResponse {
     oriel?: OrielInlineBag;
     /** True when the request itself failed (network, 500), as opposed to a 422. */
     fatal?: boolean;
+    /**
+     * True on a 419: the session or its token expired. Not a validation
+     * failure, and not something retrying the edit can fix, so the caller
+     * treats it separately (ADR-0033 amendment, T2).
+     */
+    expired?: boolean;
 }
 
 /** The bag shape is owned by lib/inlineBag, which also owns its delivery. */
@@ -43,18 +62,41 @@ export interface OrielCellEditPayload {
     value: unknown;
 }
 
+/** The verbs Inertia's client accepts; anything else on the wire posts. */
+type CellEditMethod = "get" | "post" | "put" | "patch" | "delete";
+
+const METHODS: readonly string[] = ["get", "post", "put", "patch", "delete"];
+
+function toMethod(method: string): CellEditMethod {
+    const candidate = method.toLowerCase();
+
+    return METHODS.includes(candidate) ? (candidate as CellEditMethod) : "post";
+}
+
 /**
- * Reads Laravel's CSRF token from the conventional meta tag. Inertia's own
- * visits get this from axios' XSRF cookie handling; a bare fetch does not, so
- * the token is read here and sent explicitly. A host that ships no meta tag
- * relies on the cookie, which Laravel's VerifyCsrfToken also accepts.
+ * Inertia's client REJECTS on any status past 400, with an error carrying the
+ * response. Duck-typed rather than instanceof-checked against core's
+ * HttpResponseError: `@inertiajs/core` is a transitive dependency here, not a
+ * declared peer, and the shape is the contract this needs.
  */
-function csrfToken(): string | undefined {
-    if (typeof document === "undefined") {
+function responseOf(error: unknown): { status: number; data: string } | undefined {
+    const response = (error as { response?: unknown } | null)?.response;
+
+    if (typeof response !== "object" || response === null) {
         return undefined;
     }
 
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+    const { status, data } = response as { status?: unknown; data?: unknown };
+
+    return typeof status === "number" ? { status, data: typeof data === "string" ? data : "" } : undefined;
+}
+
+function parse(data: string): unknown {
+    try {
+        return JSON.parse(data);
+    } catch {
+        return undefined;
+    }
 }
 
 /**
@@ -68,6 +110,11 @@ export function resolveCellEditUrl(url: string, key: string): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
+}
+
+/** The inline bag, when the response carried one (ADR-0033 D4). */
+function bagOf(body: unknown): OrielInlineBag | undefined {
+    return isRecord(body) && isRecord(body.oriel) ? (body.oriel as OrielInlineBag) : undefined;
 }
 
 /**
@@ -112,53 +159,47 @@ export async function postCellEdit(
     payload: OrielCellEditPayload,
     signal?: AbortSignal,
 ): Promise<OrielCellEditResponse> {
-    const token = csrfToken();
-
-    let response: Response;
-
-    try {
-        response = await fetch(resolveCellEditUrl(url, payload.key), {
-            method: method.toUpperCase(),
-            credentials: "same-origin",
-            signal,
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-                "X-Requested-With": "XMLHttpRequest",
-                ...(token ? { "X-CSRF-TOKEN": token } : {}),
-            },
-            body: JSON.stringify(payload),
-        });
-    } catch {
-        return { ok: false, fatal: true };
-    }
-
     let body: unknown;
 
     try {
-        body = await response.json();
-    } catch {
-        body = undefined;
-    }
+        // The client stringifies an object body, sets its Content-Type, adds
+        // X-Requested-With, and attaches the XSRF header from the cookie.
+        const response = await http.getClient().request({
+            method: toMethod(method),
+            url: resolveCellEditUrl(url, payload.key),
+            data: payload,
+            headers: { Accept: "application/json" },
+            signal,
+        });
 
-    const oriel = isRecord(body) && isRecord(body.oriel) ? (body.oriel as OrielInlineBag) : undefined;
+        body = parse(response.data);
+    } catch (error) {
+        const failed = responseOf(error);
 
-    if (!response.ok) {
+        if (failed === undefined) {
+            // No response at all: the network died, or the request aborted.
+            return { ok: false, fatal: true };
+        }
+
+        const failedBody = parse(failed.data);
+
         return {
             ok: false,
-            error: firstError(body, payload.column),
-            oriel,
-            // A 419 (expired CSRF session) or a 5xx is not a validation
-            // failure; the cell rolls back either way, but only a 422 has a
-            // message worth showing beside the field.
-            fatal: response.status !== 422,
+            error: firstError(failedBody, payload.column),
+            oriel: bagOf(failedBody),
+            // A 419 (the session or its token expired) or a 5xx is not a
+            // validation failure; the cell rolls back either way, but only a
+            // 422 has a message worth showing beside the field, and only a 419
+            // is worth telling the reader to reload for.
+            fatal: failed.status !== 422,
+            expired: failed.status === 419,
         };
     }
 
     return {
         ok: true,
         cell: isRecord(body) && "cell" in body ? body.cell : undefined,
-        oriel,
+        oriel: bagOf(body),
     };
 }
 
