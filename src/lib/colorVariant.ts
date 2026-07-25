@@ -1,6 +1,12 @@
 import { isDev } from "@/protocol";
 
-type SurfaceVariant = "default" | "destructive" | "secondary";
+/**
+ * The vendored button and badge cva variant names this maps onto. `link` is not
+ * a colour: it is the rendered treatment an action can be given explicitly
+ * (ADR-0035 N3c), and it rides the same field because it is what the vendored
+ * cva calls its variant.
+ */
+type SurfaceVariant = "default" | "destructive" | "secondary" | "link";
 
 /**
  * The ADR-0008 rendered subset of the shared Filament vocabulary, mapped onto

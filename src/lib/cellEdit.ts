@@ -1,5 +1,6 @@
 import { http } from "@inertiajs/vue3";
 import type { InlineBag } from "@/lib/inlineBag";
+import { classifyFailure, parseJson } from "@/lib/nonVisit";
 
 /**
  * The ADR-0033 D1 non-navigating mutating request: the project's first mutation
@@ -45,11 +46,20 @@ export interface OrielCellEditResponse {
     /** True when the request itself failed (network, 500), as opposed to a 422. */
     fatal?: boolean;
     /**
-     * True on a 419: the session or its token expired. Not a validation
+     * True on a 401 or 419: the session or its token expired. Not a validation
      * failure, and not something retrying the edit can fix, so the caller
-     * treats it separately (ADR-0033 amendment, T2).
+     * treats it separately (ADR-0033 amendment T2, widened to the shared
+     * classification in ADR-0035 Part B).
      */
     expired?: boolean;
+    /**
+     * True on a 429: refused for asking too often (ADR-0035 Part B). The cell
+     * rolls back like any other failure, but the reader is told to wait rather
+     * than told the value was wrong.
+     */
+    throttled?: boolean;
+    /** Retry-After in milliseconds, when the server sent one with a 429. */
+    retryAfter?: number;
 }
 
 /** The bag shape is owned by lib/inlineBag, which also owns its delivery. */
@@ -71,32 +81,6 @@ function toMethod(method: string): CellEditMethod {
     const candidate = method.toLowerCase();
 
     return METHODS.includes(candidate) ? (candidate as CellEditMethod) : "post";
-}
-
-/**
- * Inertia's client REJECTS on any status past 400, with an error carrying the
- * response. Duck-typed rather than instanceof-checked against core's
- * HttpResponseError: `@inertiajs/core` is a transitive dependency here, not a
- * declared peer, and the shape is the contract this needs.
- */
-function responseOf(error: unknown): { status: number; data: string } | undefined {
-    const response = (error as { response?: unknown } | null)?.response;
-
-    if (typeof response !== "object" || response === null) {
-        return undefined;
-    }
-
-    const { status, data } = response as { status?: unknown; data?: unknown };
-
-    return typeof status === "number" ? { status, data: typeof data === "string" ? data : "" } : undefined;
-}
-
-function parse(data: string): unknown {
-    try {
-        return JSON.parse(data);
-    } catch {
-        return undefined;
-    }
 }
 
 /**
@@ -172,27 +156,28 @@ export async function postCellEdit(
             signal,
         });
 
-        body = parse(response.data);
+        body = parseJson(response.data);
     } catch (error) {
-        const failed = responseOf(error);
+        // One shared classification for all three non-visit calls (ADR-0035
+        // Part B), so an expired session cannot mean one thing here and another
+        // in the prefill fetch.
+        const failure = classifyFailure(error);
 
-        if (failed === undefined) {
+        if (failure.kind === "offline") {
             // No response at all: the network died, or the request aborted.
             return { ok: false, fatal: true };
         }
 
-        const failedBody = parse(failed.data);
-
         return {
             ok: false,
-            error: firstError(failedBody, payload.column),
-            oriel: bagOf(failedBody),
-            // A 419 (the session or its token expired) or a 5xx is not a
-            // validation failure; the cell rolls back either way, but only a
-            // 422 has a message worth showing beside the field, and only a 419
-            // is worth telling the reader to reload for.
-            fatal: failed.status !== 422,
-            expired: failed.status === 419,
+            error: firstError(failure.body, payload.column),
+            oriel: bagOf(failure.body),
+            // Anything but a 422 rolls the cell back without a message beside
+            // the field: only a validation failure has one worth showing there.
+            fatal: failure.kind !== "validation",
+            expired: failure.kind === "expired",
+            throttled: failure.kind === "throttled",
+            retryAfter: failure.retryAfter,
         };
     }
 

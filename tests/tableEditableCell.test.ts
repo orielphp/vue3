@@ -194,6 +194,38 @@ describe("failure messages", () => {
         expect(error).toHaveBeenCalledWith("Your session has expired. Reload the page and try again.");
     });
 
+    it("says the session expired on a 401 too, the read-shaped expiry", async () => {
+        // ADR-0035 Part B widened the treatment from 419 to the shared expired
+        // classification, so an auth middleware answering 401 says the same thing
+        // rather than falling through to the generic failure message.
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(401, { message: "Unauthenticated." });
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+        expect(error).toHaveBeenCalledWith("Your session has expired. Reload the page and try again.");
+    });
+
+    it("tells the reader to wait on a 429 rather than blaming the value", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(429, { message: "Too Many Attempts." }, { "retry-after": "30" });
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+        // The app refused to look at the edit yet, so waiting is the whole
+        // instruction; the cell still rolls back like any other failure.
+        expect(error).toHaveBeenCalledWith("Too many requests. Wait a moment and try again.");
+        expect(wrapper.get('[data-slot="table-edit-toggle"]').attributes("aria-checked")).toBe("false");
+    });
+
     it("keeps the 422 path on the validation message", async () => {
         const error = vi.spyOn(toast, "error").mockImplementation(() => "");
 

@@ -46,11 +46,17 @@ export interface CellEditFailure {
     /** True when the response carried its own notifications (ADR-0033 D4). */
     spokenByServer: boolean;
     /**
-     * True on a 419. The session or its CSRF token expired, so the edit was
-     * never seen by the application at all: no validation ran, no inline bag
-     * came back, and repeating the edit cannot help until the page reloads.
+     * True on a 401 or 419. The session or its CSRF token expired, so the edit
+     * was never seen by the application at all: no validation ran, no inline
+     * bag came back, and repeating the edit cannot help until the page reloads.
      */
     expired: boolean;
+    /**
+     * True on a 429 (ADR-0035 Part B). The edit was refused for arriving too
+     * often, which is the app's own throttle talking, so the cell rolls back and
+     * the reader is told to wait rather than told the value was wrong.
+     */
+    throttled: boolean;
 }
 
 export interface CellEditOptions<T> {
@@ -153,6 +159,7 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
                     message: response.error,
                     spokenByServer: (response.oriel?.notifications?.length ?? 0) > 0,
                     expired: response.expired === true,
+                    throttled: response.throttled === true,
                 });
 
                 return;

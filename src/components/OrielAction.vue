@@ -39,6 +39,11 @@ const props = defineProps<{
 const slots = defineSlots<{ default?: () => unknown }>();
 const hasCustomContent = computed(() => slots.default !== undefined);
 
+// Emitted the moment this action actually dispatches, after a confirmation has
+// been answered rather than when its trigger was clicked (ADR-0035 N3b). A toast
+// listens for it to dismiss itself; every other host ignores it.
+const emit = defineEmits<{ dispatched: [] }>();
+
 const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
 const label = computed(() => actionProps.value.label);
 const disabled = computed(() => Boolean(actionProps.value.disabled));
@@ -47,10 +52,26 @@ const confirm = computed(() => actionProps.value.confirm === true);
 const modal = computed(() => actionProps.value.modal);
 // A form modal is an action with field children (its inline schema).
 const hasForm = computed(() => (props.node.children?.length ?? 0) > 0);
-const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
+
+// The rendered treatment (ADR-0035 N3c). `variant` is absent on every action
+// that has ever shipped, so the default stays the solid button; a toast stamps
+// `link` server-side, which is where v5 applies its own LINK default too. The
+// colour's own class still applies on top, so a danger link is a danger link.
+const surface = computed(() => {
+    const resolved = surfaceColor(actionProps.value.color, "action");
+
+    return actionProps.value.variant === "link" ? { ...resolved, variant: "link" as const } : resolved;
+});
+
+// One dispatch path for both the plain and the confirmed button, so the
+// dispatched signal cannot be raised on one and missed on the other.
+function dispatch(): void {
+    emit("dispatched");
+    fire();
+}
 
 // A form modal opens on click; it fetches its prefill only when the action
 // declares one (ADR-0018 amendment A2), so a create modal opens instantly with
@@ -62,7 +83,7 @@ function onClick(): void {
         return;
     }
 
-    fire();
+    dispatch();
 }
 </script>
 
@@ -85,7 +106,7 @@ function onClick(): void {
             :submit-label="modal?.submitLabel"
             :cancel-label="modal?.cancelLabel"
             :surface="surface"
-            @confirm="fire"
+            @confirm="dispatch"
         />
     </AlertDialog>
 

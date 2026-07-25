@@ -8,10 +8,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // label renders with zero fetches, observed through the useHttp spy).
 const hoisted = vi.hoisted(() => ({
     httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve([])),
+    toastError: vi.fn(),
 }));
 
+// Part B raises a toast for an expired session or a throttle; the toaster's own
+// rendering has its own real-component suite, so only the imperative call is spied.
+vi.mock("vue-sonner", () => ({ toast: { error: hoisted.toastError } }));
+
+// Part B moved the options fetch onto Inertia's own HTTP client, the one every
+// visit uses, so the spy sits behind that client rather than behind useHttp. The
+// httpGet(url) => data shape is kept so every assertion below still reads as
+// "which url was fetched, and what came back".
 vi.mock("@inertiajs/vue3", () => ({
-    useHttp: () => ({ get: hoisted.httpGet }),
+    http: {
+        getClient: () => ({
+            request: ({ url }: { url: string }) =>
+                hoisted.httpGet(url).then((data: unknown) => ({ status: 200, data: JSON.stringify(data), headers: {} })),
+        }),
+    },
+    usePage: () => ({ props: {} }),
 }));
 
 import type { OrielFormContext } from "@/index";
@@ -64,6 +79,7 @@ function withForm(context: OrielFormContext) {
 beforeEach(() => {
     hoisted.httpGet.mockClear();
     hoisted.httpGet.mockImplementation(() => Promise.resolve([]));
+    hoisted.toastError.mockClear();
 });
 
 afterEach(() => {
@@ -363,5 +379,93 @@ describe("tolerance and the plain mode", () => {
         });
 
         expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
+    });
+});
+
+// ---- ADR-0035 Part B: the options fetch stops swallowing a failure ----
+
+describe("async options failures (ADR-0035 Part B)", () => {
+    /** Rejects the way Inertia's client rejects: an error carrying the response. */
+    function httpFailure(status: number, headers: Record<string, string> = {}): () => Promise<never> {
+        return () => Promise.reject({ response: { status, data: JSON.stringify({ message: "no" }), headers } });
+    }
+
+    async function search(term: string, wrapper: ReturnType<typeof mount>): Promise<void> {
+        await wrapper.find("input").setValue(term);
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+    }
+
+    function mountAsyncSelect() {
+        const { context } = makeContext();
+
+        return mount(OrielSelect, {
+            props: { name: "team", options, optionsUrl: "/teams/options", translations: chrome },
+            ...withForm(context),
+        });
+    }
+
+    it("says the session expired without wedging the combobox", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(httpFailure(401));
+
+        const wrapper = mountAsyncSelect();
+        await wrapper.find("input").trigger("click");
+        await search("des", wrapper);
+
+        expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("expired"));
+        // Still usable: the loading state cleared and clearing the query brings
+        // the static options back, which is the whole point of not wedging it.
+        expect(wrapper.find("[data-oriel-select-loading]").exists()).toBe(false);
+
+        await wrapper.find("input").setValue("");
+        await nextTick();
+
+        expect(wrapper.findAll("[data-oriel-select-option]")).toHaveLength(2);
+        vi.useRealTimers();
+    });
+
+    it("backs off until Retry-After elapses on a 429, and never auto-retries", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(httpFailure(429, { "retry-after": "30" }));
+
+        const wrapper = mountAsyncSelect();
+        await wrapper.find("input").trigger("click");
+        await search("des", wrapper);
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("Too many requests"));
+
+        // This endpoint fires per keystroke, so hammering it through the
+        // limiter's window would keep the window shut. Further searches are
+        // suppressed rather than retried.
+        await search("desi", wrapper);
+        await search("desig", wrapper);
+
+        expect(hoisted.httpGet, "no request while the cool-off holds").toHaveBeenCalledTimes(1);
+
+        // Past Retry-After the endpoint is tried again, on the reader's next
+        // keystroke rather than on a timer of ours.
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Design" }]));
+        vi.setSystemTime(Date.now() + 31_000);
+
+        await search("design", wrapper);
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(2);
+        vi.useRealTimers();
+    });
+
+    it("stays quiet on a 500, showing an empty remote list", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(httpFailure(500));
+
+        const wrapper = mountAsyncSelect();
+        await wrapper.find("input").trigger("click");
+        await search("des", wrapper);
+
+        expect(hoisted.toastError).not.toHaveBeenCalled();
+        expect(wrapper.find("[data-oriel-select-no-results]").exists()).toBe(true);
+        vi.useRealTimers();
     });
 });

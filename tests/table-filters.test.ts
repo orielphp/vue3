@@ -3,7 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve([])) }));
 
-vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get }, useHttp: () => ({ get: hoisted.httpGet }) }));
+vi.mock("@inertiajs/vue3", () => ({
+    router: { get: hoisted.get },
+    http: {
+        getClient: () => ({
+            request: ({ url }: { url: string }) =>
+                hoisted.httpGet(url).then((data: unknown) => ({ status: 200, data: JSON.stringify(data), headers: {} })),
+        }),
+    },
+    usePage: () => ({ props: {} }),
+}));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";

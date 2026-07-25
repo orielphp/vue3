@@ -15,8 +15,11 @@ export interface CapturedRequest {
     url: string;
     headers: Record<string, string>;
     body: unknown;
-    /** Answers this request with a JSON body, as the server would. */
-    respond: (status: number, body?: unknown) => void;
+    /**
+     * Answers this request with a JSON body, as the server would, plus optional
+     * response headers (Retry-After on a 429, ADR-0035 Part B).
+     */
+    respond: (status: number, body?: unknown, headers?: Record<string, string>) => void;
     /** Kills the connection, as a dead network would. */
     fail: () => void;
 }
@@ -46,8 +49,12 @@ export function stubXhr(): CapturedRequest[] {
             this.headers[key] = value;
         }
 
+        private responseHeaders: Record<string, string> = {};
+
         public getAllResponseHeaders(): string {
-            return "";
+            return Object.entries(this.responseHeaders)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join("\r\n");
         }
 
         public abort(): void {
@@ -60,9 +67,10 @@ export function stubXhr(): CapturedRequest[] {
                 url: this.url,
                 headers: this.headers,
                 body,
-                respond: (status, payload) => {
+                respond: (status, payload, headers) => {
                     this.status = status;
                     this.responseText = payload === undefined ? "" : JSON.stringify(payload);
+                    this.responseHeaders = headers ?? {};
                     this.onload?.();
                 },
                 fail: () => this.onerror?.(),

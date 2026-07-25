@@ -10,6 +10,10 @@ vi.mock("@inertiajs/vue3", async () => {
     return {
         useForm: (method: string, url: string, data: Record<string, unknown>) =>
             makeStubForm(method, url, data),
+        // A select fixture with an optionsUrl reaches the non-visit GET, and any
+        // component reading the shared bag reaches usePage; both stay hermetic.
+        http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
+        usePage: () => ({ props: {} }),
     };
 });
 

@@ -187,7 +187,7 @@ describe("useCellEdit", () => {
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
         expect(cell.value.value).toBe(false);
-        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: false, expired: false });
+        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: false, expired: false, throttled: false });
     });
 
     it("reports a 419 as expired, and still rolls the cell back", async () => {
@@ -280,7 +280,7 @@ describe("useCellEdit", () => {
         expect(inlineNotifications().value).toHaveLength(1);
         expect(inlineNotifications().value[0]!.title).toBe("Could not save");
         // The server spoke, so the cell must not raise a second, duplicate toast.
-        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: true, expired: false });
+        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: true, expired: false, throttled: false });
     });
 
     it("never dispatches when the column is disabled", async () => {

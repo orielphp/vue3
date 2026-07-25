@@ -7,13 +7,15 @@ export default { inheritAttrs: false };
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
-import { useHttp } from "@inertiajs/vue3";
 import { LoaderCircle, X } from "@lucide/vue";
+import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { OrielActionModal } from "@/composables/orielAction";
+import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
+import { getJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
@@ -93,10 +95,17 @@ const formNode = computed<OrielNode>(() => ({ type: "form", children: fields.val
 type Status = "loading" | "ready" | "error";
 const status = ref<Status>(props.prefillUrl ? "loading" : "ready");
 const prefill = ref<Record<string, FieldValue>>({});
+const errors = orielErrorMessages();
 
-// The read-only prefill fetch (ADR-0018 D3): the project's one sanctioned
-// non-visit call. Only field values are fetched; the structure is already the
+// The read-only prefill fetch (ADR-0018 D3): one of the project's three
+// non-visit calls. Only field values are fetched; the structure is already the
 // inline schema, and every mutation stays an Inertia visit through OrielForm.
+//
+// Every failure used to land in one silent catch that showed "This form could
+// not be loaded", so an expired session read as a broken endpoint and the reader
+// retried forever (ADR-0035 Part B). The fetch-error state is still the right
+// thing to show, because the form genuinely has no values, but an expired
+// session or a throttle now ALSO says which it was.
 function load(): void {
     if (props.prefillUrl === undefined) {
         status.value = "ready";
@@ -106,15 +115,22 @@ function load(): void {
 
     status.value = "loading";
 
-    useHttp({})
-        .get(props.prefillUrl)
-        .then((data: unknown) => {
-            prefill.value = typeof data === "object" && data !== null ? (data as Record<string, FieldValue>) : {};
+    void getJson(props.prefillUrl).then((result) => {
+        if (result.ok) {
+            prefill.value = typeof result.data === "object" && result.data !== null ? (result.data as Record<string, FieldValue>) : {};
             status.value = "ready";
-        })
-        .catch(() => {
-            status.value = "error";
-        });
+
+            return;
+        }
+
+        status.value = "error";
+
+        const message = messageFor(result.failure, errors);
+
+        if (message !== undefined) {
+            toast.error(message);
+        }
+    });
 }
 
 const formArea = ref<HTMLElement | null>(null);
