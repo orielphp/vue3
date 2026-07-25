@@ -50,6 +50,14 @@ export interface TableTranslations {
     // The 419 message (ADR-0033 amendment): an expired session is not a
     // rejected value, so it does not reuse editFailed.
     editExpired?: string;
+    // ADR-0034: the footer summary region's accessible name. The two row
+    // headings ("This page", "Total") are NOT here: which rows exist is a
+    // server decision, so they ride the rows themselves.
+    summary?: string;
+    // ADR-0034 C1b: the copy trigger's accessible name (:label, the swatch's
+    // own name) and the honest report for an unavailable clipboard.
+    copy?: string;
+    copyFailed?: string;
     paginationPrevious?: string;
     paginationNext?: string;
     paginationMore?: string;

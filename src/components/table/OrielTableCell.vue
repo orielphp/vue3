@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import OrielBadge from "@/components/OrielBadge.vue";
+import OrielTableColorCell from "@/components/table/OrielTableColorCell.vue";
 import { textColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { isDev } from "@/protocol";
@@ -20,9 +21,20 @@ interface CellColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
+    // ADR-0034 C1b: click-to-copy on a colour swatch.
+    copyable?: boolean;
+    copyMessage?: string;
 }
 
-const props = defineProps<{ column: CellColumn; value: unknown }>();
+const props = defineProps<{
+    column: CellColumn;
+    value: unknown;
+    // The clipboard chrome, threaded from the table's one string resolver. Absent
+    // on every table that declares no copyable column, so the fallbacks below are
+    // the ADR-0002 tolerance path rather than a normal one.
+    copyLabel?: string;
+    copyFailedLabel?: string;
+}>();
 
 // inheritAttrs off so nothing leaks onto the DOM; the cell owns its markup.
 defineOptions({ inheritAttrs: false });
@@ -40,10 +52,10 @@ const structured = computed<Record<string, unknown> | null>(() => (isRecord(prop
 
 // The column type drives the renderer; an unknown type falls back to text with a
 // development warning (ADR-0024 D6, extending the ADR-0002 tolerant runtime).
-const kind = computed<"text" | "icon" | "image">(() => {
+const kind = computed<"text" | "icon" | "image" | "color">(() => {
     const type = props.column.type ?? "text";
 
-    if (type === "icon" || type === "image" || type === "text") {
+    if (type === "icon" || type === "image" || type === "text" || type === "color") {
         return type;
     }
 
@@ -107,6 +119,16 @@ const imageClass = computed<string[]>(() => {
         <component :is="iconComponent" v-if="iconComponent" :class="['inline-block size-4 align-middle', iconColorClass]" aria-hidden="true" />
         <span class="sr-only">{{ iconLabel }}</span>
     </template>
+
+    <!-- Colour cell: the swatch, its ring, and its accessible name (ADR-0034 C1). -->
+    <OrielTableColorCell
+        v-else-if="kind === 'color'"
+        :cell="value"
+        :copyable="column.copyable === true"
+        :copy-message="column.copyMessage"
+        :copy-label="copyLabel ?? 'Copy :label'"
+        :copy-failed-label="copyFailedLabel ?? 'Could not copy to the clipboard.'"
+    />
 
     <!-- Image cell: a plain img with a required, always-present alt (ADR-0024 D5). -->
     <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass">
