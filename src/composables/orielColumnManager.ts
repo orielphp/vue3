@@ -1,4 +1,5 @@
 import { computed, type ComputedRef, ref, type Ref, watch } from "vue";
+import { hashString } from "@/lib/hashString";
 import type { TableTr } from "@/lib/tableTranslations";
 
 // The manager reads only these fields off a column node; the table's own richer
@@ -59,16 +60,6 @@ const ANNOUNCEMENT_FALLBACK = {
     reorderDropped: "Dropped :label at position :position of :total.",
     reorderCancelled: "Reordering cancelled. :label returned to position :position of :total.",
 } as const;
-
-function hashString(input: string): string {
-    let hash = 5381;
-
-    for (let index = 0; index < input.length; index += 1) {
-        hash = ((hash << 5) + hash + input.charCodeAt(index)) >>> 0;
-    }
-
-    return hash.toString(36);
-}
 
 function hasStorage(): boolean {
     return typeof window !== "undefined" && typeof window.localStorage !== "undefined";

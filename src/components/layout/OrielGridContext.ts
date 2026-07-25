@@ -1,6 +1,6 @@
 import type { PropType, VNodeChild } from "vue";
 import { defineComponent, h } from "vue";
-import { columnSpanClasses, gridColumnsClasses } from "@/lib/gridClasses";
+import { columnOrderClasses, columnSpanClasses, columnStartClasses, gridColumnsClasses } from "@/lib/gridClasses";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import type { OrielNode } from "@/protocol";
 
@@ -24,11 +24,18 @@ export default defineComponent({
                 "div",
                 { class: ["grid gap-4", ...gridColumnsClasses(props.columns, props.defaultColumns)] },
                 props.nodes.map((child) => {
-                    const span = columnSpanClasses(child.props?.columnSpan);
+                    // Span, start, and order all belong to the grid item rather
+                    // than to the child's own root, which is why the wrapper
+                    // exists at all (ADR-0028 L2, extended by ADR-0032 F2).
+                    const item = [
+                        ...columnSpanClasses(child.props?.columnSpan),
+                        ...columnStartClasses(child.props?.columnStart),
+                        ...columnOrderClasses(child.props?.columnOrder),
+                    ];
 
                     return h(
                         "div",
-                        { key: child.key, class: span.length > 0 ? span : undefined },
+                        { key: child.key, class: item.length > 0 ? item : undefined },
                         [h(OrielNodeRenderer, { node: child, key: child.key })],
                     );
                 }),
