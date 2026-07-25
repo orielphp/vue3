@@ -396,16 +396,21 @@ function headerClass(column: TableColumn): string[] {
 // so the label text sits on the cell's padding edge whichever way the column is
 // aligned, while the hover affordance keeps a comfortable hit area. Filament
 // reaches the same place with a p-0 sort button and no hover surface at all.
-function headerContentClass(column: TableColumn): string[] {
+// One contiguous string per branch rather than an array of tokens: Tailwind does
+// not run at build time here, so the host's scan of the built dist has to find
+// these literals verbatim, and an array serializes as separate quoted tokens that
+// the check:classes guard cannot match (found by that guard, once it was written
+// correctly).
+function headerContentClass(column: TableColumn): string {
     if (column.align === "center") {
-        return ["flex", "w-full", "justify-center"];
+        return "flex w-full justify-center";
     }
 
     if (column.align === "end") {
-        return ["flex", "w-full", "justify-end"];
+        return "flex w-full justify-end";
     }
 
-    return ["inline-flex"];
+    return "inline-flex";
 }
 
 // Whole-row navigation (ADR-0017 D5): opening in a new tab reuses the exact
