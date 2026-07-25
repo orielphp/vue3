@@ -180,7 +180,19 @@ useConcealedErrors(
             </div>
             <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="1" />
         </CardContent>
-        <CardFooter v-if="footer.length > 0" v-show="open" data-oriel-section-footer>
+        <!--
+            v-if, not the content region's v-show. The vendored card reads
+            has-data-[slot=card-footer]:pb-0 and hands its bottom padding to the
+            footer, and :has() answers on DOM presence, which display:none does
+            not change: a collapsed section kept a footer that contributed no
+            height while the card kept no padding, so the heading sat flush on
+            the bottom edge. Presence has to mean visible here. The content
+            region stays on v-show for the opposite reason, since its fields
+            keep local state and their errors have to stay renderable for the
+            ADR-0032 T2 reveal; a footer holds supplementary chrome, so
+            remounting it costs nothing.
+        -->
+        <CardFooter v-if="footer.length > 0 && open" data-oriel-section-footer>
             <OrielNodeRenderer v-for="child in footer" :key="child.key" :node="child" />
         </CardFooter>
     </Card>
