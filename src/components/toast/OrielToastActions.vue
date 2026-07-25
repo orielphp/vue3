@@ -20,6 +20,19 @@ import OrielAction from "@/components/OrielAction.vue";
  * are the same code paths, so an undo action that confirms needed no new
  * machinery at all. Only the variant default differs, and the server decides
  * that (Notification::toArray stamps it, as v5 does).
+ *
+ * The one visual override is `text-current`, and axe found the reason for it: the
+ * link treatment paints `text-primary`, which on a solid status toast (a warning
+ * surface, say) fails contrast outright. An in-toast action therefore inherits the
+ * toast's own foreground and is distinguished by its underline. A second colour on
+ * top of an already status-coloured surface is redundant as well as unsafe, so no
+ * signal is lost. It rides the existing `class` override (ADR-0012 D4) through the
+ * vendored cn() merge; nothing is forked to achieve it.
+ *
+ * The underline is kept ON rather than left to hover: with the colour flattened to
+ * the toast's foreground, an underline that only appears on hover would leave the
+ * action indistinguishable from the body text it sits under, and a pointer hover is
+ * not an affordance a keyboard or touch reader has.
  */
 const props = defineProps<{
     /** The notification's own id, so an action can dismiss its own toast. */
@@ -49,6 +62,7 @@ function onDispatched(): void {
                 v-for="(action, index) in props.actions"
                 :key="action.key ?? index"
                 :node="action"
+                class="text-current underline"
                 @dispatched="onDispatched"
             />
         </div>
