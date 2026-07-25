@@ -568,6 +568,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 :control-label="cellAriaLabel(column, row)"
                                 :saving-label="tr('editSaving', 'Saving')"
                                 :failed-label="tr('editFailed', 'Could not save :label').replace(':label', column.label ?? column.key)"
+                                :expired-label="tr('editExpired', 'Your session has expired. Reload the page and try again.')"
                             />
                             <a
                                 v-else-if="wrapperFor(column, row) === 'cell-link'"

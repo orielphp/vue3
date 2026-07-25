@@ -3,31 +3,23 @@ import { nextTick, ref } from "vue";
 import { postCellEdit, resolveCellEditUrl } from "@/lib/cellEdit";
 import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import { useCellEdit } from "@/composables/orielCellEdit";
+import { clearXsrfCookie, seedXsrfCookie, settle, stubXhr } from "./xhr-stub";
 
 // ADR-0033 D1/D3/D4/D5: the non-navigating edit dispatch, its optimistic
 // rollback, and the sequence guard that makes optimism safe.
-
-function jsonResponse(status: number, body: unknown): Response {
-    return {
-        ok: status >= 200 && status < 300,
-        status,
-        json: () => Promise.resolve(body),
-    } as unknown as Response;
-}
-
-/** Resolves the fetch mock on demand so a test can control ordering. */
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-    let resolve!: (value: T) => void;
-    const promise = new Promise<T>((r) => {
-        resolve = r;
-    });
-
-    return { promise, resolve };
-}
+//
+// These tests stub XMLHttpRequest rather than Inertia's client, so the REAL
+// XhrHttpClient runs: the CSRF header these assertions check is the one
+// Inertia puts on the wire, not one this suite invented. That is the whole
+// point of the 2026-07-25 amendment — the bespoke fetch it replaced sent no
+// token at all, and no test could see it because both Pest layers run in the
+// testing environment, where Laravel's CSRF middleware short-circuits.
 
 beforeEach(() => {
     resetInlineBag();
+    clearXsrfCookie();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 describe("resolveCellEditUrl", () => {
@@ -42,51 +34,108 @@ describe("resolveCellEditUrl", () => {
 });
 
 describe("postCellEdit", () => {
+    /** Fires an edit and hands back the captured request, unanswered. */
+    async function dispatch(
+        url = "/tasks/cell",
+        method = "post",
+        payload = { key: "1", column: "done", value: true as unknown },
+    ) {
+        const captured = stubXhr();
+        const pending = postCellEdit(url, method, payload);
+
+        await settle();
+
+        return { request: captured[0]!, captured, pending };
+    }
+
     it("posts the ADR-0033 D2 payload as JSON", async () => {
-        const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { cell: { value: true } }));
-        vi.stubGlobal("fetch", fetchMock);
+        const { request, pending } = await dispatch();
 
-        await postCellEdit("/tasks/cell", "post", { key: "1", column: "done", value: true });
+        expect(request.url).toBe("/tasks/cell");
+        expect(request.method).toBe("POST");
+        expect(JSON.parse(String(request.body))).toEqual({ key: "1", column: "done", value: true });
+        expect(request.headers.Accept).toBe("application/json");
 
-        const [url, init] = fetchMock.mock.calls[0]!;
-        expect(url).toBe("/tasks/cell");
-        expect(init.method).toBe("POST");
-        expect(JSON.parse(init.body)).toEqual({ key: "1", column: "done", value: true });
-        expect(init.headers.Accept).toBe("application/json");
+        request.respond(200, { cell: { value: true } });
+        await expect(pending).resolves.toMatchObject({ ok: true });
+    });
+
+    it("sends the XSRF cookie back as the X-XSRF-TOKEN header, URL-decoded", async () => {
+        // Laravel writes the encrypted token into the cookie URL-encoded, and
+        // reads the header back through the encrypter. A header carrying the
+        // still-encoded value fails to decrypt, which is a 419 — verified
+        // against the live app, not assumed.
+        seedXsrfCookie("eyJpdiI6ImFiYyJ9==");
+
+        const { request, pending } = await dispatch();
+
+        expect(request.headers["X-XSRF-TOKEN"]).toBe("eyJpdiI6ImFiYyJ9==");
+        expect(request.headers["X-Requested-With"]).toBe("XMLHttpRequest");
+
+        request.respond(200, {});
+        await pending;
+    });
+
+    it("sends no token header when the host set no cookie", async () => {
+        const { request, pending } = await dispatch();
+
+        expect(request.headers["X-XSRF-TOKEN"]).toBeUndefined();
+
+        request.respond(200, {});
+        await pending;
     });
 
     it("honours a non-default method", async () => {
-        const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}));
-        vi.stubGlobal("fetch", fetchMock);
+        const { request, pending } = await dispatch("/tasks/cell", "patch", { key: "1", column: "n", value: "x" });
 
-        await postCellEdit("/tasks/cell", "patch", { key: "1", column: "n", value: "x" });
+        expect(request.method).toBe("PATCH");
 
-        expect(fetchMock.mock.calls[0]![1].method).toBe("PATCH");
+        request.respond(200, {});
+        await pending;
     });
 
     it("reads the column's message out of a 422 error bag", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn().mockResolvedValue(jsonResponse(422, { message: "fallback", errors: { estimate: ["Too big."] } })),
-        );
+        const { request, pending } = await dispatch("/c", "post", { key: "1", column: "estimate", value: 200 });
 
-        const response = await postCellEdit("/c", "post", { key: "1", column: "estimate", value: 200 });
+        request.respond(422, { message: "fallback", errors: { estimate: ["Too big."] } });
+
+        const response = await pending;
 
         expect(response.ok).toBe(false);
         expect(response.error).toBe("Too big.");
         expect(response.fatal).toBe(false);
+        expect(response.expired).toBe(false);
     });
 
-    it("marks a non-422 failure fatal", async () => {
-        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(500, {})));
+    it("marks a 419 expired rather than a validation failure", async () => {
+        const { request, pending } = await dispatch("/c", "post", { key: "1", column: "n", value: 1 });
 
-        expect((await postCellEdit("/c", "post", { key: "1", column: "n", value: 1 })).fatal).toBe(true);
+        request.respond(419, { message: "CSRF token mismatch." });
+
+        const response = await pending;
+
+        expect(response.ok).toBe(false);
+        expect(response.expired).toBe(true);
+        expect(response.fatal).toBe(true);
+    });
+
+    it("marks a non-422 failure fatal without calling it expired", async () => {
+        const { request, pending } = await dispatch("/c", "post", { key: "1", column: "n", value: 1 });
+
+        request.respond(500, {});
+
+        const response = await pending;
+
+        expect(response.fatal).toBe(true);
+        expect(response.expired).toBe(false);
     });
 
     it("resolves rather than throwing when the network dies", async () => {
-        vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+        const { request, pending } = await dispatch("/c", "post", { key: "1", column: "n", value: 1 });
 
-        const response = await postCellEdit("/c", "post", { key: "1", column: "n", value: 1 });
+        request.fail();
+
+        const response = await pending;
 
         expect(response.ok).toBe(false);
         expect(response.fatal).toBe(true);
@@ -109,8 +158,7 @@ describe("useCellEdit", () => {
     }
 
     it("shows the new value immediately and clears pending when it settles", async () => {
-        const gate = deferred<Response>();
-        vi.stubGlobal("fetch", vi.fn().mockReturnValue(gate.promise));
+        const captured = stubXhr();
 
         const { cell } = setup(false);
         cell.commit(true);
@@ -119,38 +167,58 @@ describe("useCellEdit", () => {
         expect(cell.value.value).toBe(true);
         expect(cell.pending.value).toBe(true);
 
-        gate.resolve(jsonResponse(200, { cell: { value: true } }));
-        await nextTick();
-        await Promise.resolve();
-        await Promise.resolve();
+        await settle();
+        captured[0]!.respond(200, { cell: { value: true } });
 
-        expect(cell.pending.value).toBe(false);
+        await vi.waitFor(() => expect(cell.pending.value).toBe(false));
         expect(cell.value.value).toBe(true);
     });
 
     it("rolls back to the pre-commit value and reports the failure", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn().mockResolvedValue(jsonResponse(422, { errors: { done: ["Nope."] } })),
-        );
+        const captured = stubXhr();
 
         const { cell, onFailure } = setup(false);
         cell.commit(true);
         expect(cell.value.value).toBe(true);
 
+        await settle();
+        captured[0]!.respond(422, { errors: { done: ["Nope."] } });
+
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
         expect(cell.value.value).toBe(false);
-        expect(onFailure).toHaveBeenCalledWith("Nope.", false);
+        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: false, expired: false });
+    });
+
+    it("reports a 419 as expired, and still rolls the cell back", async () => {
+        const captured = stubXhr();
+
+        const { cell, onFailure } = setup(false);
+        cell.commit(true);
+
+        await settle();
+        captured[0]!.respond(419, { message: "CSRF token mismatch." });
+
+        await vi.waitFor(() => expect(cell.pending.value).toBe(false));
+
+        // D3's rollback semantics are unchanged by the expiry path: the value
+        // never reached the server, so the cell must not keep showing it.
+        expect(cell.value.value).toBe(false);
+        expect(onFailure).toHaveBeenCalledWith(
+            expect.objectContaining({ expired: true, spokenByServer: false }),
+        );
     });
 
     it("takes the server's re-serialized cell over the optimistic value", async () => {
         // This is what keeps a server-computed decoration honest: the client
         // cannot derive a badge colour from a closure that lives on the server.
-        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { cell: { value: "DONE" } })));
+        const captured = stubXhr();
 
         const { cell } = setup("todo");
         cell.commit("done");
+
+        await settle();
+        captured[0]!.respond(200, { cell: { value: "DONE" } });
 
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
@@ -158,19 +226,19 @@ describe("useCellEdit", () => {
     });
 
     it("settles on the latest edit when two responses arrive out of order", async () => {
-        const first = deferred<Response>();
-        const second = deferred<Response>();
-        vi.stubGlobal("fetch", vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise));
+        const captured = stubXhr();
 
         const { cell } = setup("a");
         cell.commit("b");
         cell.commit("c");
 
+        await settle();
+
         // The SECOND request answers first, then the stale first one lands.
-        second.resolve(jsonResponse(200, { cell: { value: "c" } }));
+        captured[1]!.respond(200, { cell: { value: "c" } });
         await vi.waitFor(() => expect(cell.value.value).toBe("c"));
 
-        first.resolve(jsonResponse(200, { cell: { value: "b" } }));
+        captured[0]!.respond(200, { cell: { value: "b" } });
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
         // Without the sequence guard the stale "b" would win here.
@@ -178,48 +246,45 @@ describe("useCellEdit", () => {
     });
 
     it("does not roll back a superseded edit when the stale response failed", async () => {
-        const first = deferred<Response>();
-        const second = deferred<Response>();
-        vi.stubGlobal("fetch", vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise));
+        const captured = stubXhr();
 
         const { cell } = setup("a");
         cell.commit("b");
         cell.commit("c");
 
-        second.resolve(jsonResponse(200, { cell: { value: "c" } }));
+        await settle();
+
+        captured[1]!.respond(200, { cell: { value: "c" } });
         await vi.waitFor(() => expect(cell.value.value).toBe("c"));
 
-        first.resolve(jsonResponse(422, { errors: { done: ["stale"] } }));
+        captured[0]!.respond(422, { errors: { done: ["stale"] } });
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
         expect(cell.value.value).toBe("c");
     });
 
     it("pushes an inline notification bag into the shared store", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn().mockResolvedValue(
-                jsonResponse(422, {
-                    errors: { done: ["Nope."] },
-                    oriel: { notifications: [{ id: "n1", title: "Could not save", status: "danger" }] },
-                }),
-            ),
-        );
+        const captured = stubXhr();
 
         const { cell, onFailure } = setup(false);
         cell.commit(true);
+
+        await settle();
+        captured[0]!.respond(422, {
+            errors: { done: ["Nope."] },
+            oriel: { notifications: [{ id: "n1", title: "Could not save", status: "danger" }] },
+        });
 
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
         expect(inlineNotifications().value).toHaveLength(1);
         expect(inlineNotifications().value[0]!.title).toBe("Could not save");
         // The server spoke, so the cell must not raise a second, duplicate toast.
-        expect(onFailure).toHaveBeenCalledWith("Nope.", true);
+        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: true, expired: false });
     });
 
-    it("never dispatches when the column is disabled", () => {
-        const fetchMock = vi.fn();
-        vi.stubGlobal("fetch", fetchMock);
+    it("never dispatches when the column is disabled", async () => {
+        const captured = stubXhr();
 
         const cell = useCellEdit<unknown>({
             endpoint: { url: "/tasks/cell", disabled: true },
@@ -229,14 +294,14 @@ describe("useCellEdit", () => {
         });
 
         cell.commit(true);
+        await settle();
 
-        expect(fetchMock).not.toHaveBeenCalled();
+        expect(captured).toHaveLength(0);
         expect(cell.value.value).toBe(false);
     });
 
     it("re-seeds from a re-serialized envelope, but not mid-flight", async () => {
-        const gate = deferred<Response>();
-        vi.stubGlobal("fetch", vi.fn().mockReturnValue(gate.promise));
+        const captured = stubXhr();
 
         const { cell, source } = setup("a");
 
@@ -252,12 +317,14 @@ describe("useCellEdit", () => {
         await nextTick();
         expect(cell.value.value).toBe("c");
 
-        gate.resolve(jsonResponse(200, { cell: { value: "c" } }));
+        await settle();
+        captured[0]!.respond(200, { cell: { value: "c" } });
+
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
     });
 
     it("restores the settled value on revert", () => {
-        vi.stubGlobal("fetch", vi.fn());
+        stubXhr();
 
         const { cell } = setup("original");
         cell.value.value = "half-typed";

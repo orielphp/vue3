@@ -47,6 +47,9 @@ export interface TableTranslations {
     editCell?: string;
     editSaving?: string;
     editFailed?: string;
+    // The 419 message (ADR-0033 amendment): an expired session is not a
+    // rejected value, so it does not reuse editFailed.
+    editExpired?: string;
     paginationPrevious?: string;
     paginationNext?: string;
     paginationMore?: string;

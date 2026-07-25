@@ -47,6 +47,8 @@ const props = defineProps<{
     /** Localized chrome: the pending announcement and the failure toast title. */
     savingLabel: string;
     failedLabel: string;
+    /** The 419 message: the session expired, so reloading is the way out. */
+    expiredLabel: string;
 }>();
 
 defineOptions({ inheritAttrs: false });
@@ -68,7 +70,16 @@ const { value, pending, commit, revert } = useCellEdit<unknown>({
     rowKey: props.rowKey,
     column: props.column.key,
     serverValue: () => readValue(props.cell),
-    onFailure: (message, spokenByServer) => {
+    onFailure: ({ message, spokenByServer, expired }) => {
+        // An expired session is not a rejected value. It never reached the
+        // application, so there is no server message to defer to and nothing
+        // to correct in the cell: the only useful thing to say is reload.
+        if (expired) {
+            toast.error(props.expiredLabel);
+
+            return;
+        }
+
         // The server's own Notification wins when it sent one; this is the
         // fallback so a rejected edit is never silent (ADR-0033 D3).
         if (spokenByServer) {

@@ -40,6 +40,19 @@ export interface UseCellEdit<T> {
     revert: () => void;
 }
 
+export interface CellEditFailure {
+    /** The server's message for this column, when the rejection was a 422. */
+    message?: string;
+    /** True when the response carried its own notifications (ADR-0033 D4). */
+    spokenByServer: boolean;
+    /**
+     * True on a 419. The session or its CSRF token expired, so the edit was
+     * never seen by the application at all: no validation ran, no inline bag
+     * came back, and repeating the edit cannot help until the page reloads.
+     */
+    expired: boolean;
+}
+
 export interface CellEditOptions<T> {
     endpoint: CellEditEndpoint;
     rowKey: string;
@@ -55,7 +68,7 @@ export interface CellEditOptions<T> {
      * handler would otherwise get two, so the caller decides whether the
      * inline bag already spoke.
      */
-    onFailure?: (message: string | undefined, spokenByServer: boolean) => void;
+    onFailure?: (failure: CellEditFailure) => void;
 }
 
 function defaultReadCell<T>(cell: unknown): T | undefined {
@@ -136,7 +149,11 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
                 settled.value = previous;
                 value.value = previous;
 
-                options.onFailure?.(response.error, (response.oriel?.notifications?.length ?? 0) > 0);
+                options.onFailure?.({
+                    message: response.error,
+                    spokenByServer: (response.oriel?.notifications?.length ?? 0) > 0,
+                    expired: response.expired === true,
+                });
 
                 return;
             }

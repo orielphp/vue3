@@ -1,18 +1,14 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "vue-sonner";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 import { resetInlineBag } from "@/lib/inlineBag";
+import { clearXsrfCookie, lastBody as bodyOf, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
 
 // ADR-0033 C1/C2: the three editable presentations, their commit semantics, and
-// the tolerance fallback for a type the renderer does not know.
-
-function jsonResponse(status: number, body: unknown): Response {
-    return {
-        ok: status >= 200 && status < 300,
-        status,
-        json: () => Promise.resolve(body),
-    } as unknown as Response;
-}
+// the tolerance fallback for a type the renderer does not know. The transport
+// is Inertia's own client (the 2026-07-25 amendment), so these drive it through
+// a fake XMLHttpRequest rather than stubbing fetch.
 
 function mountCell(column: Record<string, unknown>, cell: unknown) {
     return mount(OrielTableEditableCell, {
@@ -23,21 +19,23 @@ function mountCell(column: Record<string, unknown>, cell: unknown) {
             controlLabel: "Field for Apollo",
             savingLabel: "Saving",
             failedLabel: "Could not save Field",
+            expiredLabel: "Your session has expired. Reload the page and try again.",
         },
     });
 }
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let requests: CapturedRequest[];
 
 beforeEach(() => {
     resetInlineBag();
+    clearXsrfCookie();
     vi.restoreAllMocks();
-    fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { cell: { value: true } }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.unstubAllGlobals();
+    requests = stubXhr();
 });
 
 function lastBody(): Record<string, unknown> {
-    return JSON.parse(fetchMock.mock.calls.at(-1)![1].body);
+    return bodyOf(requests);
 }
 
 describe("toggle cell", () => {
@@ -49,7 +47,9 @@ describe("toggle cell", () => {
 
         await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await settle();
+
+        expect(requests).toHaveLength(1);
         expect(lastBody()).toEqual({ key: "7", column: "field", value: true });
     });
 
@@ -66,7 +66,9 @@ describe("toggle cell", () => {
         expect(control.attributes("disabled")).toBeDefined();
         await control.trigger("click");
 
-        expect(fetchMock).not.toHaveBeenCalled();
+        await settle();
+
+        expect(requests).toHaveLength(0);
     });
 });
 
@@ -106,7 +108,9 @@ describe("text input cell", () => {
         await input.setValue("new");
         await input.trigger("blur");
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await settle();
+
+        expect(requests).toHaveLength(1);
         expect(lastBody().value).toBe("new");
     });
 
@@ -117,7 +121,9 @@ describe("text input cell", () => {
         await input.setValue("new");
         await input.trigger("keydown", { key: "Enter" });
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await settle();
+
+        expect(requests).toHaveLength(1);
         expect(lastBody().value).toBe("new");
     });
 
@@ -129,7 +135,9 @@ describe("text input cell", () => {
         await input.setValue("ab");
         await input.setValue("abc");
 
-        expect(fetchMock).not.toHaveBeenCalled();
+        await settle();
+
+        expect(requests).toHaveLength(0);
     });
 
     it("reverts an uncommitted edit on Escape and dispatches nothing", async () => {
@@ -139,7 +147,9 @@ describe("text input cell", () => {
         await input.setValue("half-typed");
         await input.trigger("keydown", { key: "Escape" });
 
-        expect(fetchMock).not.toHaveBeenCalled();
+        await settle();
+
+        expect(requests).toHaveLength(0);
         expect((input.element as HTMLInputElement).value).toBe("old");
     });
 
@@ -151,7 +161,9 @@ describe("text input cell", () => {
         await input.trigger("keydown", { key: "Enter" });
         await input.trigger("blur");
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await settle();
+
+        expect(requests).toHaveLength(1);
     });
 
     it("carries its bounded input type", () => {
@@ -161,6 +173,38 @@ describe("text input cell", () => {
         );
 
         expect(wrapper.get('[data-slot="table-edit-input"]').attributes("type")).toBe("number");
+    });
+});
+
+describe("failure messages", () => {
+    // Which message the cell chooses, not whether a toast renders: the
+    // rendering seam is covered for real in toaster.test.ts.
+    it("says the session expired on a 419, with no rejected-value description", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(419, { message: "CSRF token mismatch." });
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+        // Laravel's own "CSRF token mismatch." is not a message for a reader,
+        // and there is nothing wrong with the value they picked.
+        expect(error).toHaveBeenCalledWith("Your session has expired. Reload the page and try again.");
+    });
+
+    it("keeps the 422 path on the validation message", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(422, { errors: { field: ["Not allowed."] } });
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+        expect(error).toHaveBeenCalledWith("Could not save Field", { description: "Not allowed." });
     });
 });
 
