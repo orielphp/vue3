@@ -379,6 +379,35 @@ function cellClass(column: TableColumn): string[] {
     return classes;
 }
 
+// A header follows its column's alignment (ADR-0024 note, 2026-07-25). D4 put
+// alignment on the body cells only, so an alignEnd column painted a
+// right-aligned number, and after ADR-0034 a right-aligned total, under a
+// left-aligned header. Filament v5 aligns the header cell with the column
+// (fi-align-end sets text-end on the header cell and justify-end on its sort
+// button), so the same two classes ride the th. The header's own content is an
+// inline-flex box, which text-align does position; it is switched to a
+// full-width flex row for a non-start alignment so the sort button's justify
+// decides where the label sits, exactly as v5 does.
+function headerClass(column: TableColumn): string[] {
+    return cellClass(column);
+}
+
+// The sort button's -mx-2 (in the template) cancels its own px-2 on both sides,
+// so the label text sits on the cell's padding edge whichever way the column is
+// aligned, while the hover affordance keeps a comfortable hit area. Filament
+// reaches the same place with a p-0 sort button and no hover surface at all.
+function headerContentClass(column: TableColumn): string[] {
+    if (column.align === "center") {
+        return ["flex", "w-full", "justify-center"];
+    }
+
+    if (column.align === "end") {
+        return ["flex", "w-full", "justify-end"];
+    }
+
+    return ["inline-flex"];
+}
+
 // Whole-row navigation (ADR-0017 D5): opening in a new tab reuses the exact
 // call fireOrielAction makes for a url-type action's own new-tab path, so the
 // two navigation surfaces behave identically.
@@ -485,11 +514,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         v-for="column in visibleColumns"
                         :key="column.key"
                         :aria-sort="ariaSort(column.key)"
+                        :class="headerClass(column)"
                         data-oriel-col
                         :data-oriel-col-key="column.key"
                         :data-oriel-reorderable="isReorderableColumn(column.key) ? '' : undefined"
                     >
-                        <div class="inline-flex items-center gap-1">
+                        <div class="items-center gap-1" :class="headerContentClass(column)">
                             <button
                                 v-if="isReorderableColumn(column.key)"
                                 type="button"
@@ -504,7 +534,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             <button
                                 v-if="column.sortable"
                                 type="button"
-                                class="-ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-muted"
+                                class="-mx-2 inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-muted"
                                 @click="toggleSort(column.key)"
                             >
                                 {{ column.label ?? column.key }}
