@@ -182,6 +182,15 @@ const known = computed<boolean>(() => {
     </template>
 
     <template v-else-if="known && column.type === 'select'">
+        <!-- No :modal="false" here, unlike the ADR-0015 action-group menu.
+             reka's SelectContentImpl calls useHideOthers(content)
+             unconditionally, with no prop gating it, so an open Select always
+             sets aria-hidden on the rest of the page and axe's
+             aria-hidden-focus fires whenever that region holds focusable
+             elements. DropdownMenu exposes `modal`, which is why the same fix
+             worked there and cannot work here. This is upstream and applies to
+             the form Select identically; see the skipped open-select axe scan
+             in the playground suite. -->
         <Select
             :model-value="selectValue"
             :disabled="disabled || pending"
