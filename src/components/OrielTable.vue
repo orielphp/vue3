@@ -27,6 +27,8 @@ import type { OrielNode } from "@/protocol";
 import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
 import OrielTablePagination from "@/components/table/OrielTablePagination.vue";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
+import OrielTableCellAction from "@/components/table/OrielTableCellAction.vue";
+import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
 import OrielTableToolbar from "@/components/table/OrielTableToolbar.vue";
@@ -53,6 +55,17 @@ interface TableColumn {
     toggleable?: boolean;
     toggledHiddenByDefault?: boolean;
     fixed?: boolean;
+    // ADR-0033: the editable block (present only when the author declared an
+    // endpoint), the select/text-input config, and the per-cell link or action.
+    editable?: { url: string; method?: string; disabled?: boolean };
+    options?: { value: unknown; label: unknown }[];
+    placeholder?: string;
+    selectablePlaceholder?: boolean;
+    inputType?: string;
+    url?: string;
+    urlInNewTab?: boolean;
+    urlPerRecord?: boolean;
+    action?: RowActionNode;
 }
 
 interface TablePagination {
@@ -121,6 +134,101 @@ const headerRowRef = ref<HTMLElement | null>(null);
 // fixed() (ADR-0017 D5 amendment 2026-07-19). Reactive to hide/reorder because
 // it reads visibleColumns.
 const recordLinkKey = computed<string | undefined>(() => recordLinkColumnKey(visibleColumns.value));
+
+/**
+ * The ONE decision about what wraps a cell's content (ADR-0033 L1/L2). Every
+ * interactive wrapper the table can draw is chosen here and nowhere else, so
+ * the mutually-exclusive rule is structural rather than a convention three
+ * templates each have to remember:
+ *
+ *   "cell-link"   the column's own url()      -> <a>
+ *   "cell-action" the column's own action()   -> <button>
+ *   "row-link"    the table's recordUrl()     -> <a>, on the eligible column
+ *   "none"        plain content
+ *
+ * A column can never reach row-link while carrying a url or an action, because
+ * isRecordLinkEligible already excluded it from being recordLinkKey. There is
+ * no combination of wire props that produces two wrappers.
+ */
+type CellWrapper = "cell-link" | "cell-action" | "row-link" | "none";
+
+function wrapperFor(column: TableColumn, row: TableRowData): CellWrapper {
+    if (column.action !== undefined) {
+        return "cell-action";
+    }
+
+    if (cellUrl(column, row) !== undefined) {
+        return "cell-link";
+    }
+
+    if (column.key === recordLinkKey.value && row._url !== undefined) {
+        return "row-link";
+    }
+
+    return "none";
+}
+
+/**
+ * A cell's own link: the column's static url with {key} substituted, or the
+ * per-record url the cell carries when the column declared a Closure. A
+ * urlPerRecord column whose closure resolved null for this row has no url and
+ * simply renders unlinked.
+ */
+function cellUrl(column: TableColumn, row: TableRowData): string | undefined {
+    if (column.url !== undefined) {
+        return column.url.replaceAll("{key}", encodeURIComponent(row._key));
+    }
+
+    if (column.urlPerRecord !== true) {
+        return undefined;
+    }
+
+    const cell = row[column.key];
+
+    return typeof cell === "object" && cell !== null && typeof (cell as { url?: unknown }).url === "string"
+        ? (cell as { url: string }).url
+        : undefined;
+}
+
+/**
+ * The row's identity for a composed accessible name (ADR-0033 C1). A table of
+ * switches announced as fifteen identical "Featured" controls is unusable, so
+ * each one is named "{column label}, {this row}". The identity is the eligible
+ * record-link column's text, which is the same cell already chosen as the most
+ * human-meaningful in the row; when a table has no eligible column it falls
+ * back to the first visible column's text, and then to the row key.
+ */
+function rowIdentity(row: TableRowData): string {
+    const identityKey = recordLinkKey.value ?? visibleColumns.value[0]?.key;
+    const cell = identityKey === undefined ? undefined : row[identityKey];
+    const raw = typeof cell === "object" && cell !== null && "value" in cell ? (cell as { value: unknown }).value : cell;
+
+    return raw === null || raw === undefined || raw === "" ? row._key : String(raw);
+}
+
+/** The composed control name, interpolating the ADR-0014 :label/:record template. */
+function cellAriaLabel(column: TableColumn, row: TableRowData): string {
+    return tr("editCell", ":label for :record")
+        .replace(":label", column.label ?? column.key)
+        .replace(":record", rowIdentity(row));
+}
+
+/**
+ * Whether this column renders through the editable cell (ADR-0033 C1/C2).
+ *
+ * Keyed on the TYPE, not on the presence of an endpoint. A column of an
+ * editable type that the author never gave an endpoint is still a toggle, a
+ * select, or an input; it is simply inert, and the editable cell renders it
+ * disabled. Routing it here rather than to the display cell is both the honest
+ * presentation (a disabled switch shows a boolean far better than the text
+ * "false") and the reason the display cell never sees a type it cannot name.
+ * Writability remains endpoint-gated, which is the D2 posture.
+ */
+const EDITABLE_CELL_TYPES = new Set(["toggle", "select", "text-input"]);
+
+function isEditableCell(column: TableColumn): boolean {
+    return EDITABLE_CELL_TYPES.has(column.type ?? "text");
+}
 
 onMounted(() => manager.hydrate());
 
@@ -274,8 +382,11 @@ function navigateToRecord(url: string): void {
 // Inertia visit instead); in new-tab mode the anchor's own href and target
 // already do the right, most robust thing (respecting modifier and middle
 // clicks natively), so the click is left alone entirely.
-function onRecordLinkClick(event: MouseEvent, url: string): void {
-    if (props.recordUrlOpensInNewTab) {
+// url is optional so the template can call this from the row-link branch,
+// where the wrapper computed already guaranteed a url but TypeScript cannot
+// narrow through it. An absent url falls through to the browser's own default.
+function onRecordLinkClick(event: MouseEvent, url: string | undefined): void {
+    if (props.recordUrlOpensInNewTab || url === undefined) {
         return;
     }
 
@@ -440,9 +551,51 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 @update:model-value="selection.toggle(row._key)"
                             />
                         </TableCell>
+                        <!--
+                          One wrapper per cell, chosen by wrapperFor(), which is
+                          the only place in the renderer that decides this
+                          (ADR-0033 L1/L2). Because the branches are exclusive
+                          here and eligibility already excluded linked and
+                          acting columns from carrying the row anchor, no wire
+                          shape can nest an <a> or a <button> inside another.
+                        -->
                         <TableCell v-for="column in visibleColumns" :key="column.key" :class="cellClass(column)">
+                            <OrielTableEditableCell
+                                v-if="isEditableCell(column)"
+                                :column="column"
+                                :cell="row[column.key]"
+                                :row-key="row._key"
+                                :control-label="cellAriaLabel(column, row)"
+                                :saving-label="tr('editSaving', 'Saving')"
+                                :failed-label="tr('editFailed', 'Could not save :label').replace(':label', column.label ?? column.key)"
+                            />
                             <a
-                                v-if="column.key === recordLinkKey && row._url !== undefined"
+                                v-else-if="wrapperFor(column, row) === 'cell-link'"
+                                :href="cellUrl(column, row)"
+                                :target="column.urlInNewTab ? '_blank' : undefined"
+                                :rel="column.urlInNewTab ? 'noopener noreferrer' : undefined"
+                                class="underline-offset-4 hover:underline"
+                                data-slot="table-cell-link"
+            ><OrielTableCell :column="column" :value="row[column.key]" />
+                            </a>
+                            <!--
+                              A real <button>, not a div with a click handler:
+                              focusability, Enter and Space activation, and the
+                              announced role all come from the platform. The
+                              action's label is the accessible name because the
+                              cell's own text (a date, a number) is often not
+                              one; the visible content stays the cell's value,
+                              matching what v5 renders.
+                            -->
+                            <OrielTableCellAction
+                                v-else-if="wrapperFor(column, row) === 'cell-action'"
+                                :action="column.action!"
+                                :row-key="row._key"
+            >
+                                <OrielTableCell :column="column" :value="row[column.key]" />
+                            </OrielTableCellAction>
+                            <a
+                                v-else-if="wrapperFor(column, row) === 'row-link'"
                                 :href="row._url"
                                 :target="recordUrlOpensInNewTab ? '_blank' : undefined"
                                 :rel="recordUrlOpensInNewTab ? 'noopener noreferrer' : undefined"

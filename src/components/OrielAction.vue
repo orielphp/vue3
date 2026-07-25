@@ -29,6 +29,16 @@ const props = defineProps<{
     class?: HTMLAttributes["class"];
 }>();
 
+// An optional default slot replaces the button's visible content (ADR-0033 L2).
+// A cell action shows the CELL's value, not the action's label, exactly as
+// Filament v5 does: its renderInLayout wraps the cell's own rendered output in
+// the button. The label is then the accessible name, because a cell's text (a
+// date, a count) is frequently not a usable name for a control. Everything else
+// about the action, its dispatch, its confirmation hoisting, and its modal, is
+// the same code path a row action takes; this slot is the only difference.
+const slots = defineSlots<{ default?: () => unknown }>();
+const hasCustomContent = computed(() => slots.default !== undefined);
+
 const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
 const label = computed(() => actionProps.value.label);
 const disabled = computed(() => Boolean(actionProps.value.disabled));
@@ -59,9 +69,14 @@ function onClick(): void {
 <template>
     <AlertDialog v-if="confirm">
         <AlertDialogTrigger as-child>
-            <Button :variant="surface.variant" :class="cn(surface.class, props.class)" :disabled="disabled || processing">
+            <Button
+                :variant="surface.variant"
+                :class="cn(surface.class, props.class)"
+                :disabled="disabled || processing"
+                :aria-label="hasCustomContent ? label : undefined"
+            >
                 <LoaderCircle v-if="processing" class="size-4 animate-spin" />
-                {{ label }}
+                <slot>{{ label }}</slot>
             </Button>
         </AlertDialogTrigger>
         <OrielConfirmDialog
@@ -74,7 +89,14 @@ function onClick(): void {
         />
     </AlertDialog>
 
-    <Button v-else :variant="surface.variant" :class="cn(surface.class, props.class)" :disabled="disabled || processing" @click="onClick">
+    <Button
+        v-else
+        :variant="surface.variant"
+        :class="cn(surface.class, props.class)"
+        :disabled="disabled || processing"
+        :aria-label="hasCustomContent ? label : undefined"
+        @click="onClick"
+    >
         <LoaderCircle v-if="processing" class="size-4 animate-spin" />
         {{ label }}
     </Button>

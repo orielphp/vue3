@@ -1,0 +1,233 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { toast } from "vue-sonner";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useCellEdit } from "@/composables/orielCellEdit";
+import type { CellEditEndpoint } from "@/composables/orielCellEdit";
+import { isDev } from "@/protocol";
+
+/**
+ * The editable presentations of a table cell (ADR-0033 C1, C2).
+ *
+ * These reuse the VENDORED primitives (Switch, Select*, Input) rather than the
+ * Oriel* form-field adapters. OrielToggle, OrielSelect, and OrielTextInput are
+ * all bound to useOrielField, which reads and writes a parent form's state and
+ * error bag; a table cell has neither, and it commits to its own endpoint the
+ * moment it changes rather than at a form submit. Reusing the adapters would
+ * have meant threading a fake form context through every cell. What IS shared
+ * is the layer that matters for consistency: the same vendored controls, so a
+ * switch in a cell and a switch in a form are the same switch.
+ */
+
+interface EditableColumn {
+    key: string;
+    label?: string;
+    type?: string;
+    editable?: CellEditEndpoint;
+    options?: { value: unknown; label: unknown }[];
+    placeholder?: string;
+    selectablePlaceholder?: boolean;
+    inputType?: string;
+}
+
+const props = defineProps<{
+    column: EditableColumn;
+    /** The cell's structured `{ value }` from the wire. */
+    cell: unknown;
+    rowKey: string;
+    /**
+     * The composed accessible name (ADR-0033 C1): column label plus row
+     * identity. Named controlLabel rather than ariaLabel so it stays a real
+     * prop; Vue would otherwise route an `aria-label` binding to the fallthrough
+     * attrs, which inheritAttrs:false discards.
+     */
+    controlLabel: string;
+    /** Localized chrome: the pending announcement and the failure toast title. */
+    savingLabel: string;
+    failedLabel: string;
+}>();
+
+defineOptions({ inheritAttrs: false });
+
+// The empty-option sentinel. reka's Select cannot carry an empty string as an
+// item value, so a "no value" choice rides this token and maps back to null on
+// the way out and in.
+const EMPTY = "__oriel_empty__";
+
+const endpoint = computed<CellEditEndpoint>(() => props.column.editable ?? { url: "" });
+const disabled = computed<boolean>(() => endpoint.value.disabled === true || endpoint.value.url === "");
+
+function readValue(cell: unknown): unknown {
+    return typeof cell === "object" && cell !== null && "value" in cell ? (cell as { value: unknown }).value : cell;
+}
+
+const { value, pending, commit, revert } = useCellEdit<unknown>({
+    endpoint: { ...endpoint.value, disabled: disabled.value },
+    rowKey: props.rowKey,
+    column: props.column.key,
+    serverValue: () => readValue(props.cell),
+    onFailure: (message, spokenByServer) => {
+        // The server's own Notification wins when it sent one; this is the
+        // fallback so a rejected edit is never silent (ADR-0033 D3).
+        if (spokenByServer) {
+            return;
+        }
+
+        toast.error(props.failedLabel, { description: message });
+    },
+});
+
+// ---- toggle ----
+
+const switchValue = computed<boolean>(() => value.value === true);
+
+// ---- select ----
+
+const selectValue = computed<string>(() => {
+    const current = value.value;
+
+    return current === null || current === undefined || current === "" ? EMPTY : String(current);
+});
+
+const selectOptions = computed(() => props.column.options ?? []);
+
+const selectedLabel = computed<string | undefined>(() => {
+    const match = selectOptions.value.find((option) => String(option.value) === selectValue.value);
+
+    return match === undefined ? undefined : String(match.label);
+});
+
+function onSelect(next: unknown): void {
+    if (typeof next !== "string") {
+        return;
+    }
+
+    commit(next === EMPTY ? null : next);
+}
+
+// ---- text input ----
+
+const draft = ref<string>(String(value.value ?? ""));
+const editing = ref(false);
+
+// While the reader is not typing, the field mirrors the authoritative value,
+// so a rollback or a server-corrected value shows through without extra wiring.
+const inputValue = computed<string>(() => (editing.value ? draft.value : String(value.value ?? "")));
+
+function onInput(event: Event): void {
+    editing.value = true;
+    draft.value = (event.target as HTMLInputElement).value;
+}
+
+/**
+ * Commit on blur and on Enter, matching the verified v5 behaviour (its input is
+ * bound with x-model.lazy, which fires on the native change event only). No
+ * debounce: v5 has none on this path either.
+ */
+function onCommit(): void {
+    if (!editing.value) {
+        return;
+    }
+
+    editing.value = false;
+    commit(draft.value);
+}
+
+/** Escape abandons an uncommitted edit. v5 offers no way out of a cell; this does. */
+function onEscape(event: KeyboardEvent): void {
+    editing.value = false;
+    draft.value = String(value.value ?? "");
+    revert();
+    (event.target as HTMLInputElement).blur();
+}
+
+// An editable type the renderer does not know falls back to read-only text with
+// a development warning, extending the ADR-0002 tolerant runtime exactly as the
+// display types do (ADR-0024 D6).
+const known = computed<boolean>(() => {
+    const type = props.column.type;
+
+    if (type === "toggle" || type === "select" || type === "text-input") {
+        return true;
+    }
+
+    if (isDev()) {
+        console.warn(`[oriel] Unknown editable column type "${type}" for "${props.column.key}"; rendering read-only.`);
+    }
+
+    return false;
+});
+</script>
+
+<template>
+    <!--
+      data-oriel-pending drives nothing visual on its own; it is the hook the
+      browser suite asserts the pending state through, since a spinner inside a
+      32px cell would be more noise than signal. The control dims and stops
+      accepting input instead, which is the honest affordance.
+    -->
+    <template v-if="known && column.type === 'toggle'">
+        <Switch
+            :model-value="switchValue"
+            :disabled="disabled || pending"
+            :aria-label="controlLabel"
+            :aria-busy="pending || undefined"
+            :data-oriel-pending="pending || undefined"
+            data-slot="table-edit-toggle"
+            @update:model-value="commit($event)"
+        />
+        <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
+    </template>
+
+    <template v-else-if="known && column.type === 'select'">
+        <Select
+            :model-value="selectValue"
+            :disabled="disabled || pending"
+            @update:model-value="onSelect($event)"
+        >
+            <SelectTrigger
+                :aria-label="controlLabel"
+                :aria-busy="pending || undefined"
+                :data-oriel-pending="pending || undefined"
+                data-slot="table-edit-select"
+                size="sm"
+                class="w-full min-w-0"
+            >
+                <SelectValue :placeholder="column.placeholder ?? ''">{{ selectedLabel ?? column.placeholder ?? "" }}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+                <!-- The empty choice exists only when the column allows clearing. -->
+                <SelectItem v-if="column.selectablePlaceholder !== false" :value="EMPTY">
+                    {{ column.placeholder ?? "—" }}
+                </SelectItem>
+                <SelectItem v-for="option in selectOptions" :key="String(option.value)" :value="String(option.value)">
+                    {{ String(option.label) }}
+                </SelectItem>
+            </SelectContent>
+        </Select>
+        <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
+    </template>
+
+    <template v-else-if="known && column.type === 'text-input'">
+        <Input
+            :model-value="inputValue"
+            :type="column.inputType ?? 'text'"
+            :placeholder="column.placeholder"
+            :disabled="disabled || pending"
+            :aria-label="controlLabel"
+            :aria-busy="pending || undefined"
+            :data-oriel-pending="pending || undefined"
+            data-slot="table-edit-input"
+            class="h-8 min-w-0"
+            @input="onInput"
+            @blur="onCommit"
+            @keydown.enter.prevent="onCommit"
+            @keydown.escape.prevent="onEscape"
+        />
+        <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
+    </template>
+
+    <span v-else>{{ value === null || value === undefined ? "" : String(value) }}</span>
+</template>

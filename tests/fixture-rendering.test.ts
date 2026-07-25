@@ -530,6 +530,77 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("ADMIN");
     },
 
+    "nodes/table-editable.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-editable.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // One control per editable-TYPE column, per row (two rows): done,
+        // locked, and archived are all toggles even though only two of them
+        // are writable.
+        expect(wrapper.findAll('[data-slot="table-edit-toggle"]')).toHaveLength(6);
+        expect(wrapper.findAll('[data-slot="table-edit-select"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-slot="table-edit-input"]')).toHaveLength(2);
+
+        // The composed accessible name (ADR-0033 C1): the column label plus the
+        // row's identity, so a table of switches is not fifteen identical ones.
+        const toggles = wrapper.findAll('[data-slot="table-edit-toggle"]');
+        expect(toggles[0]!.attributes("aria-label")).toBe("Done for Ship the wire");
+
+        // `archived` is a ToggleColumn with NO endpoint: an editable type is
+        // not a grant of write access, so it renders inert (ADR-0033 D2).
+        const archived = toggles.find((t) => t.attributes("aria-label") === "Archived for Ship the wire")!;
+        expect(archived.attributes("disabled")).toBeDefined();
+
+        // `locked` has an endpoint but is disabled() by the author.
+        const lockedToggle = toggles.find((t) => t.attributes("aria-label") === "Locked for Ship the wire")!;
+        expect(lockedToggle.attributes("disabled")).toBeDefined();
+
+        // `done` is writable, so its control is live.
+        const done = toggles.find((t) => t.attributes("aria-label") === "Done for Ship the wire")!;
+        expect(done.attributes("disabled")).toBeUndefined();
+
+        // The text input carries its bounded type and placeholder.
+        const input = wrapper.get('[data-slot="table-edit-input"]');
+        expect(input.attributes("type")).toBe("number");
+        expect(input.attributes("placeholder")).toBe("Hours");
+    },
+
+    "nodes/table-cell-links.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-cell-links.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const rows = wrapper.findAll('[data-slot="table-row"]');
+        const firstDataRow = rows[1]!;
+
+        // The cell link wins for its own column, with {key} substituted.
+        const cellLink = firstDataRow.get('[data-slot="table-cell-link"]');
+        expect(cellLink.attributes("href")).toBe("/docs/1");
+        expect(cellLink.attributes("target")).toBe("_blank");
+        expect(cellLink.text()).toBe("Wire protocol");
+
+        // The row anchor HOPPED off title (which claimed its own url) onto
+        // summary, the next eligible column (ADR-0033 L1).
+        const anchors = firstDataRow.findAll("a");
+        const rowLink = anchors.find((a) => a.attributes("href") === "/docs/1" && a.text() === "How a node serializes");
+        expect(rowLink).toBeDefined();
+
+        // THE INVARIANT: no anchor anywhere in the row contains another anchor,
+        // and none contains a button. Filament v5 emits exactly this nesting.
+        for (const anchor of anchors) {
+            expect(anchor.element.querySelector("a")).toBeNull();
+            expect(anchor.element.querySelector("button")).toBeNull();
+        }
+
+        // The per-record url resolved for row 1 and not for row 2.
+        expect(anchors.some((a) => a.attributes("href") === "/people/1")).toBe(true);
+        expect(rows[2]!.findAll("a").some((a) => a.attributes("href")?.startsWith("/people"))).toBe(false);
+
+        // The cell action is a real <button> showing the CELL's content, named
+        // by the action's label (ADR-0033 L2).
+        const actionButton = firstDataRow.findAll("button").find((b) => b.text() === "Archive")!;
+        expect(actionButton.attributes("aria-label")).toBe("Archive this document");
+    },
+
     "pages/contact-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/contact-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
