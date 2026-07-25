@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCellEdit } from "@/composables/orielCellEdit";
+import { orielErrorMessages } from "@/composables/orielErrors";
 import type { CellEditEndpoint } from "@/composables/orielCellEdit";
 import { isDev } from "@/protocol";
 
@@ -65,17 +66,29 @@ function readValue(cell: unknown): unknown {
     return typeof cell === "object" && cell !== null && "value" in cell ? (cell as { value: unknown }).value : cell;
 }
 
+// The shared non-visit failure strings (ADR-0035 Part B). expiredLabel stays a
+// prop because it rides the table's own translations bag, which predates this.
+const errors = orielErrorMessages();
+
 const { value, pending, commit, revert } = useCellEdit<unknown>({
     endpoint: { ...endpoint.value, disabled: disabled.value },
     rowKey: props.rowKey,
     column: props.column.key,
     serverValue: () => readValue(props.cell),
-    onFailure: ({ message, spokenByServer, expired }) => {
+    onFailure: ({ message, spokenByServer, expired, throttled }) => {
         // An expired session is not a rejected value. It never reached the
         // application, so there is no server message to defer to and nothing
         // to correct in the cell: the only useful thing to say is reload.
         if (expired) {
             toast.error(props.expiredLabel);
+
+            return;
+        }
+
+        // Nor is a throttled edit (ADR-0035 Part B). The app refused to look at
+        // it yet, so waiting is the whole instruction; nothing auto-retries.
+        if (throttled) {
+            toast.error(errors.throttled);
 
             return;
         }

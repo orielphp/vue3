@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, CircleX } from "@lucide/vue";
+import { CircleAlert, CircleCheck, CircleX, Info, OctagonX, TriangleAlert } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -20,6 +20,13 @@ const registry: Record<string, Component> = {
     "circle-check": CircleCheck,
     "circle-x": CircleX,
     "circle-alert": CircleAlert,
+    // The three the notification statuses imply (ADR-0035 N1c), matching the
+    // glyphs the vendored toaster already renders per status, so an icon()'d or
+    // recoloured toast looks like the ones beside it rather than like a
+    // different design.
+    "triangle-alert": TriangleAlert,
+    "octagon-x": OctagonX,
+    info: Info,
 };
 
 /**

@@ -12,10 +12,20 @@ import { nextTick } from "vue";
 // Toaster (render: () => null), so it only proved toast.success() was called
 // and never that a toast rendered. That is exactly the seam where the
 // fresh-mount rendering defect lived, and why it stayed green while broken.
-const state = vi.hoisted(() => ({ notifications: [] as Array<Record<string, unknown>> }));
+const state = vi.hoisted(() => ({
+    notifications: [] as Array<Record<string, unknown>>,
+    visits: [] as Array<{ url: string; method?: string }>,
+}));
 
 vi.mock("@inertiajs/vue3", () => ({
-    usePage: () => ({ props: { oriel: { notifications: state.notifications } } }),
+    usePage: () => ({ props: { oriel: { notifications: state.notifications, toasts: { container: "Meldungen" } } } }),
+    // An in-toast action fires a real Inertia visit through the shared action
+    // primitive, so the router is spied rather than the action reimplemented.
+    router: {
+        visit: (url: string, options?: { method?: string }) => {
+            state.visits.push({ url, method: options?.method });
+        },
+    },
 }));
 
 import OrielToaster from "@/components/OrielToaster.vue";
@@ -29,6 +39,23 @@ async function settle(): Promise<void> {
     await flushPromises();
 }
 
+/**
+ * Waits for vue-sonner to actually drop a dismissed toast. dismiss() marks the
+ * toast inside a requestAnimationFrame and the <li> leaves on a later timeout, so
+ * neither a microtask flush nor a fake-timer advance is enough; this polls in
+ * real time instead, which is what the sequence genuinely needs.
+ */
+async function waitForToastCount(expected: number): Promise<void> {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+        if (renderedToasts().length === expected) {
+            return;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await flushPromises();
+    }
+}
+
 function mountToaster() {
     return mount(OrielToaster, { attachTo: document.body });
 }
@@ -39,6 +66,7 @@ function renderedToasts(): Element[] {
 
 beforeEach(() => {
     state.notifications = [];
+    state.visits = [];
     document.body.innerHTML = "";
 });
 
@@ -79,7 +107,11 @@ describe("OrielToaster (real rendering)", () => {
         wrapper.unmount();
     });
 
-    it("shows each notification once, guarding a repeated id", async () => {
+    it("updates the toast in place when an id repeats with new content", async () => {
+        // ADR-0035 N1b, and a deliberate behaviour change: this file previously
+        // asserted the SECOND payload was dropped. A repeated id now replaces the
+        // toast on screen, which is what makes a predictable id worth reaching
+        // for; vue-sonner keys on the id passed to it, so one toast remains.
         state.notifications = [
             { id: "dup", title: "First" },
             { id: "dup", title: "Second" },
@@ -88,10 +120,269 @@ describe("OrielToaster (real rendering)", () => {
         const wrapper = mountToaster();
         await settle();
 
+        expect(renderedToasts()).toHaveLength(1);
+        expect(document.body.textContent).toContain("Second");
+        expect(document.body.textContent).not.toContain("First");
+
+        wrapper.unmount();
+    });
+
+    it("skips an identical repeat so a resurfaced prop cannot restart the timer", async () => {
+        state.notifications = [
+            { id: "same", title: "Saved" },
+            { id: "same", title: "Saved" },
+        ];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        expect(renderedToasts()).toHaveLength(1);
+        expect(document.body.textContent).toContain("Saved");
+
+        wrapper.unmount();
+    });
+});
+
+// ---- ADR-0035: the field breadth on the rendered toast ----
+
+describe("the ADR-0035 notification fields", () => {
+    it("does not auto-dismiss a persistent toast", async () => {
+        vi.useFakeTimers();
+
+        state.notifications = [{ id: "p", title: "Read me", duration: "persistent" }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        expect(renderedToasts()).toHaveLength(1);
+
+        // Well past any plausible default (vue-sonner's own is 4s, Filament's
+        // 6s). The 'persistent' sentinel maps to Infinity, so no timer exists to
+        // fire at all.
+        vi.advanceTimersByTime(120_000);
+        await settle();
+
+        expect(renderedToasts(), "a persistent toast stays until it is dismissed").toHaveLength(1);
+
+        wrapper.unmount();
+        vi.useRealTimers();
+    });
+
+    it("auto-dismisses a toast with a finite duration", async () => {
+        vi.useFakeTimers();
+
+        state.notifications = [{ id: "t", title: "Brief", duration: 1000 }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        expect(renderedToasts()).toHaveLength(1);
+
+        vi.advanceTimersByTime(2000);
+        await settle();
+
+        expect(renderedToasts(), "the persistent case has to differ from the timed one").toHaveLength(0);
+
+        wrapper.unmount();
+        vi.useRealTimers();
+    });
+
+    it("renders a registered icon in place of the status glyph", async () => {
+        state.notifications = [{ id: "i", title: "Saved", status: "success", icon: "circle-alert" }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        expect(document.querySelector("[data-icon] .lucide-circle-alert")).not.toBeNull();
+
+        wrapper.unmount();
+    });
+
+    it("colours an icon from iconColor, and from the status when it is unset", async () => {
+        state.notifications = [
+            { id: "c1", title: "Careful", icon: "circle-alert", iconColor: "warning" },
+            { id: "c2", title: "Nope", status: "danger", iconColor: "danger" },
+        ];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        const warning = document.querySelector(".lucide-circle-alert");
+        // iconColor with no icon() falls back to the status's own registered
+        // glyph, because vue-sonner's built-in status glyph cannot be recoloured.
+        const danger = document.querySelector(".lucide-octagon-x");
+
+        expect(warning?.getAttribute("class")).toContain("text-warning");
+        expect(danger?.getAttribute("class")).toContain("text-destructive");
+
+        wrapper.unmount();
+    });
+
+    it("tolerates an unknown icon name, leaving the status glyph to stand", async () => {
+        state.notifications = [{ id: "u", title: "Saved", status: "success", icon: "not-a-real-icon" }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        // ADR-0002 tolerant runtime, as ADR-0024 applied it to icons: the toast
+        // still renders and the status treatment survives.
         const toasts = renderedToasts();
         expect(toasts).toHaveLength(1);
-        expect(document.body.textContent).toContain("First");
-        expect(document.body.textContent).not.toContain("Second");
+        expect(toasts[0]!.getAttribute("data-type")).toBe("success");
+
+        wrapper.unmount();
+    });
+
+    it("names the toast container from the shared bag", async () => {
+        state.notifications = [{ id: "n", title: "Saved" }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        // ADR-0035 N4b: vue-sonner keeps the container out of the tab order and
+        // appends the hotkey that reaches it, so the label has to be translatable.
+        const section = document.querySelector("section[aria-live='polite']");
+        expect(section?.getAttribute("aria-label")).toContain("Meldungen");
+
+        wrapper.unmount();
+    });
+});
+
+// ---- ADR-0035: actions in a toast ----
+
+describe("actions in a toast", () => {
+    const viewAction = {
+        type: "action",
+        props: { label: "View", url: "/posts/1", variant: "link" },
+    };
+
+    it("renders an action as a real button and fires an Inertia visit", async () => {
+        state.notifications = [{ id: "a", title: "Post saved", actions: [viewAction] }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        const button = document.querySelector("[data-description] button");
+        expect(button, "the action renders inside sonner's own description region").not.toBeNull();
+        expect(button!.textContent).toContain("View");
+
+        (button as HTMLButtonElement).click();
+        await settle();
+
+        expect(state.visits).toEqual([{ url: "/posts/1", method: undefined }]);
+
+        wrapper.unmount();
+    });
+
+    it("dismisses the toast on dispatch so the handler's own notification stands alone", async () => {
+        // Persistent on purpose: nothing but the dispatch can remove this toast,
+        // so its disappearance cannot be a timer coincidence.
+        state.notifications = [{ id: "b", title: "Post saved", duration: "persistent", actions: [viewAction] }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        expect(renderedToasts(), "a persistent toast is up before the click").toHaveLength(1);
+
+        (document.querySelector("[data-description] button") as HTMLButtonElement).click();
+        await settle();
+        await waitForToastCount(0);
+
+        expect(renderedToasts(), "N3b: close immediately on dispatch").toHaveLength(0);
+
+        wrapper.unmount();
+    });
+
+    it("keeps the body line beside the actions", async () => {
+        state.notifications = [{ id: "c", title: "Post saved", body: "It is live now.", actions: [viewAction] }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        expect(document.querySelector("[data-description]")!.textContent).toContain("It is live now.");
+        expect(document.querySelector("[data-description] button")).not.toBeNull();
+
+        wrapper.unmount();
+    });
+
+    it("renders both actions when a toast carries two", async () => {
+        state.notifications = [
+            {
+                id: "d",
+                title: "Archived",
+                actions: [viewAction, { type: "action", props: { label: "Undo", action: "/undo", variant: "button" } }],
+            },
+        ];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        const labels = Array.from(document.querySelectorAll("[data-description] button")).map((button) => button.textContent?.trim());
+        expect(labels).toEqual(["View", "Undo"]);
+
+        wrapper.unmount();
+    });
+
+    it("confirms before dispatching, then dismisses", async () => {
+        state.notifications = [
+            {
+                id: "e",
+                title: "Archived",
+                duration: "persistent",
+                actions: [
+                    {
+                        type: "action",
+                        props: {
+                            label: "Undo",
+                            action: "/restore",
+                            variant: "link",
+                            confirm: true,
+                            modal: { heading: "Restore this post?", submitLabel: "Restore", cancelLabel: "Keep" },
+                        },
+                    },
+                ],
+            },
+        ];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        (document.querySelector("[data-description] button") as HTMLButtonElement).click();
+        await settle();
+
+        // The confirmation is the hoisted ADR-0015 dialog, inherited because an
+        // in-toast action is a full Action node rendered by OrielAction (N3a).
+        expect(document.body.textContent).toContain("Restore this post?");
+        expect(state.visits, "nothing dispatches until the confirmation is answered").toEqual([]);
+
+        const confirm = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Restore");
+        confirm!.click();
+        await settle();
+        await settle();
+
+        expect(state.visits).toEqual([{ url: "/restore", method: "post" }]);
+
+        await waitForToastCount(0);
+        expect(renderedToasts()).toHaveLength(0);
+
+        wrapper.unmount();
+    });
+
+    it("puts the action inside the polite live region rather than the tab order", async () => {
+        state.notifications = [{ id: "f", title: "Post saved", duration: "persistent", actions: [viewAction] }];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        // N4b: the ARIA reality decides. vue-sonner keeps its container at
+        // tabIndex -1 and reachable by hotkey, so an in-toast action is announced
+        // but not tabbed to, and must never be the only route to an operation.
+        const section = document.querySelector("section[aria-live='polite']")!;
+        const button = document.querySelector("[data-description] button")!;
+
+        expect(section.getAttribute("tabindex")).toBe("-1");
+        expect(section.contains(button)).toBe(true);
+        expect(button.getAttribute("tabindex")).toBeNull();
 
         wrapper.unmount();
     });

@@ -38,6 +38,13 @@ export interface OrielActionProps {
     disabled?: boolean;
     modal?: OrielActionModal;
     confirm?: boolean;
+    /**
+     * The rendered treatment (ADR-0035 N3c), Filament's button()/link(). Absent
+     * on every action that shipped before it, which keeps the solid button as the
+     * default everywhere; a notification stamps "link" server-side, matching
+     * where v5 applies its own LINK default.
+     */
+    variant?: "button" | "link";
 }
 
 /**

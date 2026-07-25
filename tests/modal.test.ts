@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,13 +8,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const hoisted = vi.hoisted(() => ({
     httpGet: vi.fn((_url: string) => Promise.resolve({})),
     forms: [] as unknown[],
+    toastError: vi.fn(),
 }));
+
+// The Part B treatments raise a toast beside the fetch-error state, so the toast
+// surface is spied. Only vue-sonner's imperative call is mocked here; the
+// toaster's own rendering has its own real-component suite.
+vi.mock("vue-sonner", () => ({ toast: { error: hoisted.toastError } }));
 
 vi.mock("@inertiajs/vue3", async () => {
     const { makeStubForm } = await import("./oriel-form-stub");
 
     return {
-        useHttp: () => ({ get: hoisted.httpGet }),
+        http: {
+            getClient: () => ({
+                request: ({ url }: { url: string }) =>
+                    hoisted.httpGet(url).then((data: unknown) => ({ status: 200, data: JSON.stringify(data), headers: {} })),
+            }),
+        },
+        usePage: () => ({ props: {} }),
         useForm: (method: string, url: string, data: Record<string, unknown>) => {
             const form = makeStubForm(method, url, data);
             hoisted.forms.push(form);
@@ -38,8 +50,15 @@ function editNode(): OrielNode {
 
 beforeEach(() => {
     hoisted.httpGet.mockClear();
+    hoisted.httpGet.mockImplementation(() => Promise.resolve({}));
     hoisted.forms.length = 0;
+    hoisted.toastError.mockClear();
 });
+
+/** Rejects the way Inertia's client rejects: an error carrying the response. */
+function httpFailure(status: number, headers: Record<string, string> = {}): () => Promise<never> {
+    return () => Promise.reject({ response: { status, data: JSON.stringify({ message: "no" }), headers } });
+}
 
 describe("OrielModal prefill fetch", () => {
     it("makes no request when opened without a prefill url (a create modal opens instantly)", () => {
@@ -78,5 +97,59 @@ describe("OrielModal animated close (ADR-0018 unified close amendment)", () => {
         await nextTick();
 
         expect(wrapper.emitted("close")).toHaveLength(1);
+    });
+});
+
+// ---- ADR-0035 Part B: the prefill fetch stops swallowing a failure ----
+
+describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
+    async function mountFailing(status: number, headers: Record<string, string> = {}) {
+        hoisted.httpGet.mockImplementation(httpFailure(status, headers));
+
+        const wrapper = mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+        await flushPromises();
+        await nextTick();
+
+        return wrapper;
+    }
+
+    it("says the session expired on a 419, and still shows its fetch-error state", async () => {
+        await mountFailing(419);
+
+        // Both, deliberately: the form genuinely has no values, so the error
+        // state is right, and the toast is what says WHICH failure it was. Before
+        // Part B an expired session read as a broken endpoint and the reader
+        // retried forever. The dialog is portalled, so the error state is read off
+        // the document rather than the wrapper.
+        expect(document.body.textContent).toContain("Could not load.");
+        expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("expired"));
+    });
+
+    it("says the same on a 401, the status a read actually gets", async () => {
+        await mountFailing(401);
+
+        expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("expired"));
+    });
+
+    it("says to wait on a 429", async () => {
+        await mountFailing(429, { "retry-after": "30" });
+
+        expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("Too many requests"));
+    });
+
+    it("stays quiet on a 500 and on a dead network, showing only the fetch-error state", async () => {
+        await mountFailing(500);
+
+        expect(document.body.textContent).toContain("Could not load.");
+        expect(hoisted.toastError).not.toHaveBeenCalled();
+
+        hoisted.httpGet.mockImplementation(() => Promise.reject(new Error("Network Error")));
+
+        mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+        await flushPromises();
+        await nextTick();
+
+        expect(document.body.textContent).toContain("Could not load.");
+        expect(hoisted.toastError).not.toHaveBeenCalled();
     });
 });

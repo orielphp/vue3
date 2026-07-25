@@ -1,0 +1,161 @@
+import { http } from "@inertiajs/vue3";
+
+/**
+ * The one failure contract for a non-visit call (ADR-0035 Part B).
+ *
+ * Oriel has exactly three requests that are not Inertia visits: a modal's
+ * prefill fetch (ADR-0018 D3), an async options fetch (ADR-0031 D1), and an
+ * inline cell edit (ADR-0033 D1). A visit gets all of this for free, because
+ * Inertia's router owns the response: a 419 reloads, a 422 routes errors, a 500
+ * shows the error modal. A bare fetch owns none of it, and the first two of ours
+ * caught everything into a single silent branch, so an expired session looked
+ * exactly like an empty result set. The audit called that swallowing; this
+ * module is the shared classification that closes it.
+ *
+ * Deliberately NOT handled here: retrying. A 429 is reported once and, where a
+ * caller fires per keystroke, backed off until Retry-After elapses. Nothing
+ * auto-retries, because the caller that could not get an answer the first time
+ * has no reason to believe a second identical request is more welcome.
+ */
+
+export type NonVisitFailureKind =
+    /** 422: the server looked at the payload and rejected it. */
+    | "validation"
+    /**
+     * 401 or 419: the session or its token expired, so the request was never
+     * seen by the application. Nothing the caller can retry fixes it. 401 is the
+     * realistic status for the two GETs, because Inertia's client sends
+     * X-Requested-With, so Laravel answers an unauthenticated read with JSON
+     * rather than redirecting to a login page; 419 is what a mutating call gets
+     * from the CSRF middleware.
+     */
+    | "expired"
+    /** 429: refused for asking too often. Only waiting fixes it. */
+    | "throttled"
+    /** Any other non-2xx: a 500, a 403, a 404. */
+    | "fatal"
+    /** No response at all: the network died, or the request was aborted. */
+    | "offline";
+
+export interface NonVisitFailure {
+    kind: NonVisitFailureKind;
+    /** Absent when the request never got a response. */
+    status?: number;
+    /** The parsed body, when there was one and it was JSON. */
+    body?: unknown;
+    /** Retry-After in milliseconds, when the server sent one (429 and 503). */
+    retryAfter?: number;
+}
+
+export type NonVisitResult = { ok: true; data: unknown } | { ok: false; failure: NonVisitFailure };
+
+/**
+ * Inertia's client REJECTS on any status past 400, with an error carrying the
+ * response. Duck-typed rather than instanceof-checked against core's
+ * HttpResponseError: `@inertiajs/core` is a transitive dependency here, not a
+ * declared peer, and the shape is the contract this needs.
+ */
+function responseOf(error: unknown): { status: number; data: string; headers: Record<string, string> } | undefined {
+    const response = (error as { response?: unknown } | null)?.response;
+
+    if (typeof response !== "object" || response === null) {
+        return undefined;
+    }
+
+    const { status, data, headers } = response as { status?: unknown; data?: unknown; headers?: unknown };
+
+    if (typeof status !== "number") {
+        return undefined;
+    }
+
+    return {
+        status,
+        data: typeof data === "string" ? data : "",
+        headers: typeof headers === "object" && headers !== null ? (headers as Record<string, string>) : {},
+    };
+}
+
+export function parseJson(data: string): unknown {
+    try {
+        return JSON.parse(data);
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Retry-After is seconds or an HTTP date (RFC 9110). Laravel's throttle
+ * middleware sends seconds, verified in ThrottleRequests::getHeaders, but a
+ * proxy in front of it may send the date form, so both are read. Anything
+ * unreadable is treated as absent rather than guessed at.
+ */
+export function retryAfterMs(headers: Record<string, string>, now: number): number | undefined {
+    const raw = headers["retry-after"] ?? headers["Retry-After"];
+
+    if (raw === undefined || raw === "") {
+        return undefined;
+    }
+
+    const seconds = Number(raw);
+
+    if (Number.isFinite(seconds)) {
+        return Math.max(0, seconds * 1000);
+    }
+
+    const at = Date.parse(raw);
+
+    return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
+
+export function classifyStatus(status: number): NonVisitFailureKind {
+    if (status === 422) {
+        return "validation";
+    }
+
+    if (status === 401 || status === 419) {
+        return "expired";
+    }
+
+    if (status === 429) {
+        return "throttled";
+    }
+
+    return "fatal";
+}
+
+/** Turns a rejection from Inertia's HTTP client into the shared failure shape. */
+export function classifyFailure(error: unknown, now: number = Date.now()): NonVisitFailure {
+    const response = responseOf(error);
+
+    if (response === undefined) {
+        return { kind: "offline" };
+    }
+
+    return {
+        kind: classifyStatus(response.status),
+        status: response.status,
+        body: parseJson(response.data),
+        retryAfter: retryAfterMs(response.headers, now),
+    };
+}
+
+/**
+ * A read-only non-visit GET, through Inertia's own HTTP client so it carries
+ * exactly the credentials and configuration a visit carries (the ADR-0033
+ * amendment: not navigating is not the same as not being Inertia). Never throws;
+ * a failure comes back classified.
+ */
+export async function getJson(url: string, signal?: AbortSignal): Promise<NonVisitResult> {
+    try {
+        const response = await http.getClient().request({
+            method: "get",
+            url,
+            headers: { Accept: "application/json" },
+            signal,
+        });
+
+        return { ok: true, data: parseJson(response.data) };
+    } catch (error) {
+        return { ok: false, failure: classifyFailure(error) };
+    }
+}

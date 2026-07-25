@@ -1,7 +1,13 @@
-import { useHttp } from "@inertiajs/vue3";
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
+import { toast } from "vue-sonner";
+import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import type { ComboOption } from "@/composables/orielOptionsCombobox";
+import { getJson } from "@/lib/nonVisit";
 import { isDev } from "@/protocol";
+
+// What to wait when a 429 carries no Retry-After. Laravel's throttle middleware
+// always sends one, so this only covers a proxy that strips it.
+const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
 
 // The client side of the async options contract (ADR-0031 D1/D3): a read-only
 // GET to the wire's optionsUrl with ?search=, debounced (v5 default 1000ms),
@@ -59,12 +65,19 @@ export function tolerantPairs(data: unknown): ComboOption[] {
 export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     const results = ref<ComboOption[]>([]);
     const loading = ref(false);
+    const errors = orielErrorMessages();
 
     const term = computed(() => deps.query.value.trim());
     const active = computed(() => deps.url() !== undefined && term.value.length > 0);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let requestId = 0;
+    // The throttle cool-off (ADR-0035 Part B). This endpoint fires per keystroke,
+    // so it is the one non-visit call a rate limiter realistically catches, and
+    // hammering it through the limiter's window would keep it closed. Nothing
+    // auto-retries: further fetches are simply suppressed until Retry-After
+    // elapses, and the list falls back to its static options meanwhile.
+    let throttledUntil = 0;
 
     function fetchNow(search: string): void {
         const url = deps.url();
@@ -73,25 +86,46 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
             return;
         }
 
+        if (Date.now() < throttledUntil) {
+            loading.value = false;
+
+            return;
+        }
+
         const id = ++requestId;
         loading.value = true;
 
         const separator = url.includes("?") ? "&" : "?";
 
-        useHttp({})
-            .get(`${url}${separator}search=${encodeURIComponent(search)}`)
-            .then((data: unknown) => {
-                if (id === requestId) {
-                    results.value = tolerantPairs(data);
-                    loading.value = false;
-                }
-            })
-            .catch(() => {
-                if (id === requestId) {
-                    results.value = [];
-                    loading.value = false;
-                }
-            });
+        void getJson(`${url}${separator}search=${encodeURIComponent(search)}`).then((result) => {
+            if (id !== requestId) {
+                return;
+            }
+
+            loading.value = false;
+
+            if (result.ok) {
+                results.value = tolerantPairs(result.data);
+
+                return;
+            }
+
+            // The combobox stays open and usable on every failure: an empty
+            // remote list is the honest answer, and the static options are what
+            // it falls back to. What changed is that an expired session or a
+            // throttle now says so instead of looking like "no matches".
+            results.value = [];
+
+            if (result.failure.kind === "throttled") {
+                throttledUntil = Date.now() + (result.failure.retryAfter ?? DEFAULT_THROTTLE_COOL_OFF_MS);
+            }
+
+            const message = messageFor(result.failure, errors);
+
+            if (message !== undefined) {
+                toast.error(message);
+            }
+        });
     }
 
     watch(term, (search) => {
