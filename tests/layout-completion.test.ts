@@ -171,6 +171,25 @@ describe("OrielTabs", () => {
         expect(wrapper.text()).toContain("second panel");
     });
 
+    it("renders the contained surface by default, since contained is a wire default of true", () => {
+        // Vue coerces an absent Boolean prop to false, which would invert the two
+        // wire defaults that are true. Both are asserted from the absent case.
+        const wrapper = mount(OrielNodeRenderer, { props: { node: tabsNode() } });
+
+        expect(wrapper.find('[data-slot="tabs"]').classes()).toEqual(expect.arrayContaining(["border", "bg-card"]));
+        expect(wrapper.find('[data-slot="tabs-list"]').classes()).toContain("overflow-x-auto");
+    });
+
+    it("drops the contained surface and wraps the list when both are turned off", () => {
+        const node = tabsNode();
+        node.props = { ...node.props, contained: false, scrollable: false };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="tabs"]').classes()).not.toContain("border");
+        expect(wrapper.find('[data-slot="tabs-list"]').classes()).toContain("flex-wrap");
+    });
+
     it("opens the tab named by activeTab, as a 1-indexed position", () => {
         const node = tabsNode();
         node.props = { ...node.props, activeTab: 2 };
