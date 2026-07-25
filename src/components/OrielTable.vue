@@ -31,6 +31,8 @@ import OrielTableCellAction from "@/components/table/OrielTableCellAction.vue";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
+import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
+import type { TableSummaryRow } from "@/components/table/OrielTableSummary.vue";
 import OrielTableToolbar from "@/components/table/OrielTableToolbar.vue";
 
 interface TableColumn {
@@ -66,6 +68,9 @@ interface TableColumn {
     urlInNewTab?: boolean;
     urlPerRecord?: boolean;
     action?: RowActionNode;
+    // ADR-0034 C1b: click-to-copy on a colour swatch.
+    copyable?: boolean;
+    copyMessage?: string;
 }
 
 interface TablePagination {
@@ -101,6 +106,9 @@ const props = defineProps<{
     // deferFilters(false) on the wire: filters apply per change with no Apply
     // button; omitted means the deferred default (ADR-0030 D5).
     liveFilters?: boolean;
+    // ADR-0034 S4a: the footer summary rows, keyed by column so hiding or
+    // reordering a column moves its summary with no server involvement.
+    summaries?: TableSummaryRow[];
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -325,6 +333,13 @@ const headerState = computed(() => selection.pageState(pageKeys.value));
 // empty-state spans.
 const columnSpan = computed(
     () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasBulkActions.value ? 1 : 0),
+);
+
+// The footer summary rows (ADR-0034). Suppressed while loading, because a
+// skeleton table has no settled values to total, and suppressed on an empty
+// result, where a footer under nothing reads as a stray row.
+const summaryRows = computed<TableSummaryRow[]>(() =>
+    loading.value || displayRows.value.length === 0 ? [] : (props.summaries ?? []),
 );
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
@@ -577,7 +592,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 :rel="column.urlInNewTab ? 'noopener noreferrer' : undefined"
                                 class="underline-offset-4 hover:underline"
                                 data-slot="table-cell-link"
-            ><OrielTableCell :column="column" :value="row[column.key]" />
+            ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
                             </a>
                             <!--
                               A real <button>, not a div with a click handler:
@@ -593,7 +608,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 :action="column.action!"
                                 :row-key="row._key"
             >
-                                <OrielTableCell :column="column" :value="row[column.key]" />
+                                <OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
                             </OrielTableCellAction>
                             <a
                                 v-else-if="wrapperFor(column, row) === 'row-link'"
@@ -601,8 +616,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 :target="recordUrlOpensInNewTab ? '_blank' : undefined"
                                 :rel="recordUrlOpensInNewTab ? 'noopener noreferrer' : undefined"
                                 @click="onRecordLinkClick($event, row._url)"
-                            ><OrielTableCell :column="column" :value="row[column.key]" /></a>
-                            <OrielTableCell v-else :column="column" :value="row[column.key]" />
+                            ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
+                            <OrielTableCell v-else :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
                         </TableCell>
                         <OrielTableRowActionsCell
                             v-if="hasRecordActions"
@@ -612,6 +627,13 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     </TableRow>
                 </template>
             </TableBody>
+            <OrielTableSummary
+                :rows="summaryRows"
+                :columns="visibleColumns"
+                :has-selection="hasBulkActions"
+                :has-record-actions="hasRecordActions"
+                :tr="tr"
+            />
         </Table>
 
         <OrielTablePagination

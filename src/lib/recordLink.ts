@@ -8,6 +8,8 @@ export interface RecordLinkColumn {
     urlPerRecord?: boolean;
     /** A per-cell action node; the cell becomes a button (ADR-0033 L2). */
     action?: unknown;
+    /** A copyable colour swatch; the cell becomes a button (ADR-0034 C1b). */
+    copyable?: boolean;
 }
 
 /** The column types that render a form control (ADR-0033 C1/C2). */
@@ -17,16 +19,20 @@ const EDITABLE_TYPES = new Set(["toggle", "select", "text-input"]);
  * Whether a column may carry the row's recordUrl anchor (ADR-0033 L1).
  *
  * The rule is exactly one thing: nothing INTERACTIVE may sit inside the row's
- * <a>. Three ways a column can be interactive, and each is disqualifying:
+ * <a>. Four ways a column can be interactive, and each is disqualifying:
  *  - its own url() would put an <a> inside an <a>
  *  - its own action() would put a <button> inside an <a>
  *  - an editable type renders a switch, a select, or an input
+ *  - a copyable() colour swatch renders a copy button (ADR-0034 C1b)
  *
  * Note what is deliberately NOT disqualifying: being a non-text display column.
- * An ImageColumn or an IconColumn inside an anchor is perfectly valid HTML, and
- * ADR-0017 D5's amendment already settled that such a column may carry the link
- * when a table declares no text column at all. Only interactivity nests
- * illegally, so only interactivity is excluded here.
+ * An ImageColumn, an IconColumn, or a plain ColorColumn inside an anchor is
+ * perfectly valid HTML, and ADR-0017 D5's amendment already settled that such a
+ * column may carry the link when a table declares no text column at all. Only
+ * interactivity nests illegally, so only interactivity is excluded here. This
+ * predicate mirrors the server's Column::isRecordLinkEligible() exactly, and it
+ * has to: the server guards the declared shape, but the CURRENT visible order is
+ * client state, so the anchor is placed here.
  *
  * Filament v5 does exactly what this prevents: its index.blade.php wraps the
  * whole row in one anchor, and Column::renderInLayout() then wraps a
@@ -42,6 +48,7 @@ export function isRecordLinkEligible(column: RecordLinkColumn): boolean {
         column.url === undefined &&
         column.urlPerRecord !== true &&
         column.action === undefined &&
+        column.copyable !== true &&
         !EDITABLE_TYPES.has(column.type ?? "text")
     );
 }

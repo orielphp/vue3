@@ -460,6 +460,44 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(avatar.attributes("alt")).toBe("Ada Lovelace");
     },
 
+    "nodes/table-summaries.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-summaries.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0034: the footer region renders one row (a records() table is a
+        // single page, so no page row), the money total sits under budget, and
+        // the two labelled summarizers stack in the score cell.
+        expect(wrapper.find('[data-slot="table-summary"]').exists()).toBe(true);
+
+        const heading = wrapper.find("[data-oriel-summary-heading]");
+        expect(heading.text()).toContain("Total");
+        // Project carries no summary, so the heading owns exactly that one cell.
+        expect(Number(heading.attributes("colspan"))).toBe(1);
+
+        const cells = wrapper.findAll("[data-oriel-summary-cell]");
+        expect(cells.map((cell) => cell.attributes("data-oriel-summary-key"))).toEqual(["budget", "score"]);
+        expect(cells[0]!.text()).toBe("$24,000.00");
+        expect(cells[1]!.text()).toContain("Avg");
+        expect(cells[1]!.text()).toContain("10 - 30");
+    },
+
+    "nodes/color-column.json": () => {
+        const node = loadFixture<OrielNode>("nodes/color-column.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0034 C1: the named swatch, the copyable variant, and the ring both
+        // carry. accent is #ffffff and #0a0a0a on purpose: without the ring those
+        // two rows are invisible in one mode each.
+        const plain = wrapper.findAll("[data-slot='table-color']");
+        expect(plain.length).toBe(2);
+        expect(plain[0]!.classes()).toContain("ring-border");
+        expect(wrapper.text()).toContain("#ffffff");
+
+        const copies = wrapper.findAll("[data-slot='table-color-copy']");
+        expect(copies.length).toBe(2);
+        expect(copies[0]!.attributes("aria-label")).toBe("Copy Slate, #0f172a");
+    },
+
     "nodes/table-filters.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-filters.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

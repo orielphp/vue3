@@ -14,6 +14,7 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 4. Work directly on `main`. Never branch. Commit in logical units. Never push.
 5. Features ship with their docs, and any change that closes or moves a Filament parity gap updates the matching row(s) in `../oriel/docs/filament-parity.md` (the parity report lives in the core repo) in the same session.
 6. A feature that depends on middleware Laravel disables under the testing environment (CSRF is the archetype: `PreventRequestForgery::runningUnitTests()`, and Pest's browser server runs the kernel in-process, so BOTH Pest layers are inside the exemption) cannot be proven by either Pest layer. It requires live verification, and the gap is recorded with the feature. Precedent: the ADR-0033 cell edit shipped green while 419ing on every real click, alongside the presence-versus-geometry precedent in rule 3(c).
+7. A mutation check runs against COMMITTED work: commit the fix, then break it, then restore. `git checkout <file>` reverts the WHOLE file, so running it while that file still carries uncommitted session work destroys the fix along with the mutation (precedent: the ADR-0033 cell-edit CSRF session). If the work cannot be committed first, revert only the mutation hunk by hand.
 
 ## Checkpoint protocol and breaking changes (2026-07-17, protocol v3)
 
