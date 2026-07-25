@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TriangleAlert } from "@lucide/vue";
-import { computed, inject, ref, useId, watch } from "vue";
+import { computed, inject, nextTick, ref, useId, watch } from "vue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielGridContext from "@/components/layout/OrielGridContext";
@@ -99,6 +99,32 @@ watch(active, (value) => {
     window.history.replaceState(null, "", url.toString());
 });
 
+// The list clips rather than wraps, and its scrollbar chrome is off, so nothing
+// tells a keyboard user that the tab they just arrowed onto sits outside the
+// box. The browser does not scroll it in on focus here, which leaves the
+// focused trigger obscured (WCAG 2.4.11), so the adapter does it: `nearest` on
+// both axes, which is a no-op for a trigger already in view and never moves the
+// page for one that is.
+const listRef = ref<{ $el?: HTMLElement } | null>(null);
+
+watch(active, (value) => {
+    if (!props.scrollable) {
+        return;
+    }
+
+    void nextTick(() => {
+        const list = listRef.value?.$el;
+
+        if (!list) {
+            return;
+        }
+
+        const trigger = [...list.children].find((child) => child.getAttribute("data-oriel-tab-trigger") === value);
+
+        trigger?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    });
+});
+
 const regions = (): ConcealableRegion[] => tabs.value.map((tab) => ({ id: tab.id, nodes: tab.nodes }));
 
 const { hasErrors } = useConcealedErrors(regions, registry, (id) => {
@@ -126,10 +152,42 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
         :unmount-on-hide="false"
         :class="contained ? 'rounded-xl border bg-card p-4 text-card-foreground' : undefined"
     >
+        <!--
+            Three rules, all of them about the scroll container `scrollable`
+            opens, and all of them adapter-layer overrides of vendored geometry
+            rather than edits to it.
+
+            The underline first. The vendored trigger carries a line-variant
+            underline at `after:bottom-[-5px]`, which hangs a pixel outside the
+            h-8 list. It is dead weight under `variant="default"`, the only
+            variant Oriel renders, where it is permanently `opacity-0`; but it
+            is real scrollable overflow, and it was the entire reason a list
+            that fits still drew a scrollbar. Exposing a line variant later
+            means revisiting this together with the list's height.
+
+            Then the axis. CSS Overflow §3 promotes an untouched `visible` axis
+            to `auto` the moment the other one scrolls, so `overflow-x` alone
+            silently made the y axis scrollable too. Pinning y says out loud
+            that only x may ever scroll, and keeps a future overflowing
+            descendant from bringing the bar back.
+
+            Then the chrome. The list is a fixed h-8 strip, so a classic 15px
+            scrollbar takes half of it and crushes the triggers to 10px;
+            scrolling stays available through the wheel, the trackpad, and the
+            arrow keys. `scrollbar-width` is not a core utility on every
+            Tailwind v4 minor, so it is written as an arbitrary property rather
+            than raising the host's floor, and the webkit pseudo-element covers
+            the Safari versions that predate `scrollbar-width` support.
+        -->
         <TabsList
+            ref="listRef"
             :loop="true"
             :aria-label="label"
-            :class="scrollable ? 'max-w-full overflow-x-auto' : 'flex-wrap'"
+            :class="
+                scrollable
+                    ? 'max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_[data-slot=tabs-trigger]]:after:hidden'
+                    : 'flex-wrap'
+            "
         >
             <TabsTrigger
                 v-for="tab in tabs"

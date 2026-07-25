@@ -434,3 +434,82 @@ describe("OrielSection collapse persistence", () => {
         expect(after.find('[aria-expanded="false"]').exists()).toBe(true);
     });
 });
+
+/*
+ * Stabilisation of two ADR-0032 layout defects, both of which presence checks
+ * and axe pass straight through. The renderer layer can only assert the class
+ * composition and the DOM shape that produce the geometry; the computed
+ * geometry itself is asserted in the playground browser suite.
+ */
+
+describe("OrielTabs scroll axis", () => {
+    it("scrolls the tab list on one axis only, and shows no scrollbar chrome", () => {
+        // The list is a horizontal scroller by wire default. CSS Overflow §3
+        // promotes the untouched y axis from visible to auto, which turned the
+        // vendored trigger's 1px underline overhang into a vertical scrollbar on
+        // a 32px-tall strip. The y axis is pinned, and the x axis keeps its
+        // chrome off because a classic 15px bar inside h-8 crushes the triggers.
+        const wrapper = mount(OrielNodeRenderer, { props: { node: tabsNode() } });
+
+        expect(wrapper.find('[data-slot="tabs-list"]').classes()).toEqual(
+            expect.arrayContaining([
+                "overflow-x-auto",
+                "overflow-y-hidden",
+                "[scrollbar-width:none]",
+                "[&::-webkit-scrollbar]:hidden",
+                "[&_[data-slot=tabs-trigger]]:after:hidden",
+            ]),
+        );
+    });
+
+    it("carries no scroll or scrollbar classes at all when scrollable is off", () => {
+        const node = tabsNode();
+        node.props = { ...node.props, scrollable: false };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const classes = wrapper.find('[data-slot="tabs-list"]').classes();
+
+        expect(classes).toContain("flex-wrap");
+        expect(classes).not.toContain("overflow-x-auto");
+        expect(classes).not.toContain("overflow-y-hidden");
+        expect(classes).not.toContain("[scrollbar-width:none]");
+    });
+});
+
+describe("OrielSection collapsed footer", () => {
+    const withFooter = (props: Record<string, unknown>): OrielNode => ({
+        type: "section",
+        props: { heading: "About this table", collapsible: true, ...props },
+        slots: { footer: [textNode("Remembered across visits.")] },
+        children: [textNode("Body")],
+    });
+
+    it("takes the footer out of the DOM while collapsed, not merely out of sight", async () => {
+        // The vendored card drops its bottom padding through
+        // has-data-[slot=card-footer]:pb-0, a DOM-PRESENCE selector. A v-show
+        // footer stays in the DOM at display:none, so the card lost its padding
+        // for a footer that contributed no height and the heading sat flush on
+        // the card's bottom edge. Presence has to track visibility here.
+        const wrapper = mount(OrielNodeRenderer, { props: { node: withFooter({ collapsed: true }) } });
+
+        expect(wrapper.find('[aria-expanded="false"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="card-footer"]').exists()).toBe(false);
+
+        await wrapper.find("button").trigger("click");
+
+        expect(wrapper.find('[data-slot="card-footer"]').text()).toContain("Remembered across visits.");
+    });
+
+    it("keeps the footer of a non-collapsible section, which is always open", () => {
+        const node: OrielNode = {
+            type: "section",
+            props: { heading: "Member" },
+            slots: { footer: [textNode("Last edited by Ada.")] },
+            children: [textNode("Body")],
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="card-footer"]').exists()).toBe(true);
+    });
+});
