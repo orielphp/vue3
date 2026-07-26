@@ -1,6 +1,5 @@
-import { http } from "@inertiajs/vue3";
 import type { InlineBag } from "@/lib/inlineBag";
-import { classifyFailure, parseJson } from "@/lib/nonVisit";
+import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
 
 /**
  * The ADR-0033 D1 non-navigating mutating request: the project's first mutation
@@ -72,15 +71,13 @@ export interface OrielCellEditPayload {
     value: unknown;
 }
 
-/** The verbs Inertia's client accepts; anything else on the wire posts. */
-type CellEditMethod = "get" | "post" | "put" | "patch" | "delete";
-
+/** Anything the wire names that Inertia's client does not accept posts. */
 const METHODS: readonly string[] = ["get", "post", "put", "patch", "delete"];
 
-function toMethod(method: string): CellEditMethod {
+function toMethod(method: string): NonVisitMethod {
     const candidate = method.toLowerCase();
 
-    return METHODS.includes(candidate) ? (candidate as CellEditMethod) : "post";
+    return METHODS.includes(candidate) ? (candidate as NonVisitMethod) : "post";
 }
 
 /**
@@ -143,48 +140,42 @@ export async function postCellEdit(
     payload: OrielCellEditPayload,
     signal?: AbortSignal,
 ): Promise<OrielCellEditResponse> {
-    let body: unknown;
+    // Through the shared seam (lib/nonVisit), which owns the transport AND the
+    // one failure classification all three non-visit calls agree on (ADR-0035
+    // Part B), so an expired session cannot mean one thing here and another in
+    // the prefill fetch. Consolidated 2026-07-26; this module no longer holds a
+    // transport call of its own, which is what lets the seam guard sanction a
+    // single file. The classification is unchanged: sendJson calls the very
+    // same classifyFailure this used to call directly.
+    const result = await sendJson(toMethod(method), resolveCellEditUrl(url, payload.key), payload, signal);
 
-    try {
-        // The client stringifies an object body, sets its Content-Type, adds
-        // X-Requested-With, and attaches the XSRF header from the cookie.
-        const response = await http.getClient().request({
-            method: toMethod(method),
-            url: resolveCellEditUrl(url, payload.key),
-            data: payload,
-            headers: { Accept: "application/json" },
-            signal,
-        });
-
-        body = parseJson(response.data);
-    } catch (error) {
-        // One shared classification for all three non-visit calls (ADR-0035
-        // Part B), so an expired session cannot mean one thing here and another
-        // in the prefill fetch.
-        const failure = classifyFailure(error);
-
-        if (failure.kind === "offline") {
-            // No response at all: the network died, or the request aborted.
-            return { ok: false, fatal: true };
-        }
+    if (result.ok) {
+        const body = result.data;
 
         return {
-            ok: false,
-            error: firstError(failure.body, payload.column),
-            oriel: bagOf(failure.body),
-            // Anything but a 422 rolls the cell back without a message beside
-            // the field: only a validation failure has one worth showing there.
-            fatal: failure.kind !== "validation",
-            expired: failure.kind === "expired",
-            throttled: failure.kind === "throttled",
-            retryAfter: failure.retryAfter,
+            ok: true,
+            cell: isRecord(body) && "cell" in body ? body.cell : undefined,
+            oriel: bagOf(body),
         };
     }
 
+    const { failure } = result;
+
+    if (failure.kind === "offline") {
+        // No response at all: the network died, or the request aborted.
+        return { ok: false, fatal: true };
+    }
+
     return {
-        ok: true,
-        cell: isRecord(body) && "cell" in body ? body.cell : undefined,
-        oriel: bagOf(body),
+        ok: false,
+        error: firstError(failure.body, payload.column),
+        oriel: bagOf(failure.body),
+        // Anything but a 422 rolls the cell back without a message beside the
+        // field: only a validation failure has one worth showing there.
+        fatal: failure.kind !== "validation",
+        expired: failure.kind === "expired",
+        throttled: failure.kind === "throttled",
+        retryAfter: failure.retryAfter,
     };
 }
 

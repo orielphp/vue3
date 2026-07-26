@@ -139,17 +139,38 @@ export function classifyFailure(error: unknown, now: number = Date.now()): NonVi
     };
 }
 
+/** The verbs Inertia's client accepts. */
+export type NonVisitMethod = "get" | "post" | "put" | "patch" | "delete";
+
 /**
- * A read-only non-visit GET, through Inertia's own HTTP client so it carries
+ * THE transport. Every non-visit request in `src/**` goes through this one
+ * function, which is why `tests/nonVisitSeam.test.ts` now sanctions a single
+ * module instead of two (consolidated 2026-07-26; the guard's own note asked
+ * for it).
+ *
+ * It runs on Inertia's own HTTP client, the one every visit uses, so it carries
  * exactly the credentials and configuration a visit carries (the ADR-0033
- * amendment: not navigating is not the same as not being Inertia). Never throws;
- * a failure comes back classified.
+ * amendment: not navigating is not the same as not being Inertia). The client
+ * stringifies an object body, sets its Content-Type, adds X-Requested-With, and
+ * attaches the XSRF header read from the cookie. A host that reconfigures the
+ * client reconfigures every non-visit call with it.
+ *
+ * Never throws: a failure comes back classified, because the shared
+ * classification (ADR-0035 Part B) is the whole point of having one seam.
  */
-export async function getJson(url: string, signal?: AbortSignal): Promise<NonVisitResult> {
+export async function sendJson(
+    method: NonVisitMethod,
+    url: string,
+    data?: unknown,
+    signal?: AbortSignal,
+): Promise<NonVisitResult> {
     try {
         const response = await http.getClient().request({
-            method: "get",
+            method,
             url,
+            // Omitted rather than sent as undefined, so a GET's request shape is
+            // byte-identical to what the pre-consolidation getJson produced.
+            ...(data === undefined ? {} : { data }),
             headers: { Accept: "application/json" },
             signal,
         });
@@ -158,4 +179,12 @@ export async function getJson(url: string, signal?: AbortSignal): Promise<NonVis
     } catch (error) {
         return { ok: false, failure: classifyFailure(error) };
     }
+}
+
+/**
+ * A read-only non-visit GET: the reader half of the seam, used by the modal
+ * prefill (ADR-0018 D3) and the async options fetch (ADR-0031 D1).
+ */
+export function getJson(url: string, signal?: AbortSignal): Promise<NonVisitResult> {
+    return sendJson("get", url, undefined, signal);
 }
