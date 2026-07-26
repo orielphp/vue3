@@ -9,6 +9,7 @@ defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
     label: string;
+    hiddenLabel?: boolean;
     // { value, alt } per ADR-0024 D2/D5, the same shape a table's image
     // column cell already carries (alt is required there and here alike).
     value: unknown;
@@ -30,6 +31,7 @@ const blank = computed(() => isBlank(props.value));
 <template>
     <OrielEntryFrame
         :label="label"
+        :hidden-label="hiddenLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

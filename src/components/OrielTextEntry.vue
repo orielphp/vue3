@@ -11,6 +11,7 @@ defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
     label: string;
+    hiddenLabel?: boolean;
     value: unknown;
     placeholder?: string;
     align?: string;
@@ -63,6 +64,7 @@ function toggle(): void {
 <template>
     <OrielEntryFrame
         :label="label"
+        :hidden-label="hiddenLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

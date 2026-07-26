@@ -13,6 +13,7 @@ interface KeyValueRow {
 
 const props = defineProps<{
     label: string;
+    hiddenLabel?: boolean;
     // An ordered Array<{ key, value }>, already resolved server-side; distinct
     // from OrielKeyValue's editable object-keyed form field (ADR-0027 D8).
     value: unknown;
@@ -35,6 +36,7 @@ const rows = computed<KeyValueRow[]>(() => (Array.isArray(props.value) ? (props.
 <template>
     <OrielEntryFrame
         :label="label"
+        :hidden-label="hiddenLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

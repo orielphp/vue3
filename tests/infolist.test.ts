@@ -355,6 +355,98 @@ describe("OrielRepeatableEntry", () => {
         expect(items[0]?.textContent).toContain("Widget");
         expect(items[1]?.textContent).toContain("Gadget");
     });
+
+    // The filed pair, closed here. placeholder() was accepted by the builder,
+    // emitted on the wire, and never read, so an empty repeatable rendered
+    // nothing at all rather than its declared empty state.
+    it("renders the placeholder when the collection expanded to no items", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "repeatable-entry", props: { label: "Steps", placeholder: "No steps yet" } } },
+        });
+
+        expect(wrapper.find('[data-slot="repeatable-entry-placeholder"]').text()).toBe("No steps yet");
+        expect(wrapper.find('[data-slot="repeatable-entry-items"]').exists()).toBe(false);
+    });
+
+    it("renders nothing extra when a collection expanded to no items and no placeholder was declared", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "repeatable-entry", props: { label: "Steps" } } },
+        });
+
+        expect(wrapper.find('[data-slot="repeatable-entry-placeholder"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="repeatable-entry-label"]').text()).toBe("Steps");
+    });
+
+    // The positive control for the suppression above: the placeholder must
+    // disappear once there are items, or the assertion would also pass against
+    // a placeholder that never renders at all.
+    it("drops the placeholder once items are present", () => {
+        const node: OrielNode = {
+            type: "repeatable-entry",
+            props: { label: "Steps", placeholder: "No steps yet" },
+            children: [{ type: "stack", children: [{ type: "text-entry", props: { label: "Step", value: "One" } }] }],
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="repeatable-entry-placeholder"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="repeatable-entry-items"]').element.children).toHaveLength(1);
+    });
+
+    it("hides its own group label visually when hiddenLabel is set, keeping the text", () => {
+        const hidden = mount(OrielNodeRenderer, {
+            props: { node: { type: "repeatable-entry", props: { label: "Steps", hiddenLabel: true } } },
+        });
+        const shown = mount(OrielNodeRenderer, {
+            props: { node: { type: "repeatable-entry", props: { label: "Steps" } } },
+        });
+
+        const label = hidden.find('[data-slot="repeatable-entry-label"]');
+        expect(label.text()).toBe("Steps");
+        expect(label.classes()).toContain("sr-only");
+        expect(shown.find('[data-slot="repeatable-entry-label"]').classes()).not.toContain("sr-only");
+    });
+});
+
+describe("hiddenLabel on an entry", () => {
+    installConsoleGuard();
+
+    // v5-exact: the label element STAYS in the DOM carrying the dt/dd
+    // association and goes visually hidden (v5 emits `fi-sr-only`), so a
+    // suppressed label still names its value. Dropping the <dt> would break
+    // the definition-list pairing the frame is built on.
+    it("keeps the label in the DOM and hides it visually", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "text-entry", props: { label: "Step", value: "Draft the brief", hiddenLabel: true } } },
+        });
+
+        const label = wrapper.find('[data-slot="entry-label"]');
+        expect(label.exists()).toBe(true);
+        expect(label.text()).toBe("Step");
+        expect(label.classes()).toContain("sr-only");
+        expect(wrapper.text()).toContain("Draft the brief");
+    });
+
+    it("leaves the label visible without the flag", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "text-entry", props: { label: "Step", value: "Draft the brief" } } },
+        });
+
+        expect(wrapper.find('[data-slot="entry-label"]').classes()).not.toContain("sr-only");
+    });
+
+    it("applies to every leaf entry family, not only text", () => {
+        for (const node of [
+            { type: "icon-entry", props: { label: "Done", hiddenLabel: true, value: { icon: "circle-check", label: "Yes" } } },
+            { type: "color-entry", props: { label: "Colour", hiddenLabel: true, value: { value: "#0f172a", label: "#0f172a" } } },
+            { type: "image-entry", props: { label: "Avatar", hiddenLabel: true, value: { value: "/a.png", alt: "Avatar" } } },
+            { type: "key-value-entry", props: { label: "Meta", hiddenLabel: true, value: [{ key: "role", value: "admin" }] } },
+        ] satisfies OrielNode[]) {
+            const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+            expect(wrapper.find('[data-slot="entry-label"]').classes(), node.type).toContain("sr-only");
+        }
+    });
 });
 
 describe("unknown *-entry type", () => {
