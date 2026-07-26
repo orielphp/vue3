@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import OrielAction from "@/components/OrielAction.vue";
 import { alignWrapClasses } from "@/lib/entryDisplay";
+import type { OrielNode } from "@/protocol";
 
 /**
  * The shared label/value frame every leaf infolist entry (ADR-0036) wraps its
@@ -20,19 +22,64 @@ const props = defineProps<{
     placeholder?: string;
     align?: string;
     wrap?: boolean;
+    // ADR-0036 E1: url() and action() ship on an entry, matching v5, and
+    // unconditionally, unlike a table cell (ADR-0033's anchor precedence
+    // exists to stop a cell anchor nesting inside a ROW anchor; an infolist
+    // has no row anchor, so nothing ever competes for either one). action
+    // wins when an author sets both, mirroring the table's own cellWrapper
+    // precedence (lib/cellWrapper.ts's wrapperFor checks action first).
+    url?: string;
+    urlInNewTab?: boolean;
+    action?: OrielNode;
 }>();
 
 const valueClass = computed(() => alignWrapClasses(props.align, props.wrap));
+
+/**
+ * Stripped back to a link affordance so a value beside plain text does not
+ * read as a stray button in the middle of a detail page. This mirrors
+ * OrielTableCellAction's own CELL_ACTION_BASE treatment (ADR-0033 L2); it is
+ * restated here rather than imported because that constant is private to its
+ * own internal component, and the two call sites are independent styling
+ * decisions that happen to agree, not one shared rule.
+ */
+const ACTION_TRIGGER_CLASS =
+    "h-auto w-auto justify-start border-0 bg-transparent dark:bg-transparent p-0 font-normal underline-offset-4 shadow-none hover:bg-transparent dark:hover:bg-transparent hover:underline";
 </script>
 
 <template>
     <dl data-slot="entry">
         <dt data-slot="entry-label">{{ label }}</dt>
         <dd data-slot="entry-value" :class="valueClass">
-            <!-- A blank value with no placeholder renders nothing at all
-                 (ADR-0036): not an empty string node, not a dash, nothing. -->
-            <span v-if="blank && placeholder !== undefined" data-slot="entry-placeholder">{{ placeholder }}</span>
-            <slot v-else-if="!blank" />
+            <!--
+                Three mutually exclusive wrappers, chosen once, the same
+                one-decision shape OrielTableCellContent uses for a cell
+                (ADR-0033 L1): an action button, a link, or nothing. Each
+                branch repeats the two-line blank/placeholder pair rather than
+                factoring it out, matching that component's own precedent of
+                repeating its cell markup per branch instead of abstracting it.
+            -->
+            <OrielAction v-if="action" :node="action" :class="ACTION_TRIGGER_CLASS" data-slot="entry-action">
+                <span v-if="blank && placeholder !== undefined" data-slot="entry-placeholder">{{ placeholder }}</span>
+                <slot v-else-if="!blank" />
+            </OrielAction>
+            <a
+                v-else-if="url !== undefined"
+                :href="url"
+                :target="urlInNewTab ? '_blank' : undefined"
+                :rel="urlInNewTab ? 'noopener noreferrer' : undefined"
+                class="underline-offset-4 hover:underline"
+                data-slot="entry-link"
+            >
+                <span v-if="blank && placeholder !== undefined" data-slot="entry-placeholder">{{ placeholder }}</span>
+                <slot v-else-if="!blank" />
+            </a>
+            <template v-else>
+                <!-- A blank value with no placeholder renders nothing at all
+                     (ADR-0036): not an empty string node, not a dash, nothing. -->
+                <span v-if="blank && placeholder !== undefined" data-slot="entry-placeholder">{{ placeholder }}</span>
+                <slot v-else-if="!blank" />
+            </template>
         </dd>
     </dl>
 </template>
