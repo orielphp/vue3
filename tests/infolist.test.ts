@@ -240,6 +240,20 @@ describe("OrielIconEntry", () => {
         expect(spies.warn).toHaveBeenCalledWith(expect.stringContaining('Unknown icon "not-registered"'));
         spies.warn.mockClear();
     });
+
+    // A smoke test that the url prop is actually wired through to the shared
+    // frame from THIS component too, not only proven on OrielTextEntry where
+    // the wrapping mechanism itself lives.
+    it("forwards url to the shared entry frame", () => {
+        const node: OrielNode = {
+            type: "icon-entry",
+            props: { label: "Subscribed", value: { icon: "circle-check", label: "Yes" }, url: "/subscriptions" },
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="entry-link"]').attributes("href")).toBe("/subscriptions");
+    });
 });
 
 describe("OrielImageEntry", () => {
