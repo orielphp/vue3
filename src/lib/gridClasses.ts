@@ -553,6 +553,39 @@ const FLEX_FROM: Record<Breakpoint, string> = {
     "2xl": "flex-col 2xl:flex-row",
 };
 
+/**
+ * The table layout Split's reflow table (ADR-0034 L1). The same bounded
+ * breakpoint vocabulary FLEX_FROM rides, with the gap and cross-axis treatment
+ * folded in per tier, because a Split changes all three at its breakpoint:
+ * stacked and loosely spaced below it, a centred row from it. That is exactly
+ * what v5's split.css does across its own five tiers.
+ *
+ * One contiguous literal per tier rather than an array of tokens: Tailwind does
+ * not run at build time here, so the host's scan of the built dist has to find
+ * these strings verbatim (the same constraint headerContentClass records).
+ */
+const SPLIT_FROM: Record<Breakpoint, string> = {
+    "default": "flex-row items-center gap-3",
+    "sm": "flex-col gap-2 sm:flex-row sm:items-center sm:gap-3",
+    "md": "flex-col gap-2 md:flex-row md:items-center md:gap-3",
+    "lg": "flex-col gap-2 lg:flex-row lg:items-center lg:gap-3",
+    "xl": "flex-col gap-2 xl:flex-row xl:items-center xl:gap-3",
+    "2xl": "flex-col gap-2 2xl:flex-row 2xl:items-center 2xl:gap-3",
+};
+
+/**
+ * The table layout Stack's three rhythm tiers (ADR-0034 L1), matching v5's
+ * fi-gap-sm / fi-gap-md / fi-gap-lg. v5 reaches these with space-y-*; gap-* is
+ * the same resolved spacing on a flex column and does not depend on child
+ * ordering, so a stack whose first child is conditionally absent still spaces
+ * correctly.
+ */
+const STACK_SPACE: Record<number, string> = {
+    1: "gap-1",
+    2: "gap-2",
+    3: "gap-3",
+};
+
 function isBreakpoint(value: string): value is Breakpoint {
     return (BREAKPOINTS as readonly string[]).includes(value);
 }
@@ -824,4 +857,57 @@ export function flexItemClasses(grow: unknown, order: unknown): string[] {
     const classes = grow === false ? [] : [...FLEX_GROW];
 
     return [...classes, ...columnOrderClasses(order)];
+}
+
+/**
+ * A table layout Split container's own classes (ADR-0034 L1): a flex row that
+ * stacks below its `from` breakpoint. An absent `from` means horizontal at
+ * every width, which is both the unset default and what the "default"
+ * breakpoint spells on the server.
+ */
+export function splitClasses(from: unknown): string[] {
+    if (from === undefined || from === null) {
+        return ["flex", SPLIT_FROM.default];
+    }
+
+    if (typeof from === "string" && isBreakpoint(from)) {
+        return ["flex", SPLIT_FROM[from]];
+    }
+
+    warnIgnored("from", from);
+
+    return ["flex", SPLIT_FROM.default];
+}
+
+/**
+ * A table layout Stack container's own classes (ADR-0034 L1): a flex column
+ * with a bounded rhythm tier and a cross-axis alignment drawn from the same
+ * table the Flex node's verticalAlignment already uses.
+ */
+export function stackClasses(align: unknown, space: unknown): string[] {
+    const classes = ["flex", "flex-col", pickAlignment(align, "align", FLEX_VERTICAL_ALIGN)];
+
+    if (space === undefined || space === null) {
+        return classes;
+    }
+
+    const tier = typeof space === "number" ? STACK_SPACE[space] : undefined;
+
+    if (tier === undefined) {
+        warnIgnored("space", space);
+
+        return classes;
+    }
+
+    return [...classes, tier];
+}
+
+/**
+ * A table layout Panel container's box (ADR-0034 L1). v5 paints
+ * `bg-gray-50 ring-gray-950/5` in light and `bg-white/5 ring-white/10` in dark;
+ * these are the Oriel token equivalents, so the box follows the host's theme
+ * (ADR-0010) instead of pinning two literal greys that would ignore it.
+ */
+export function panelClasses(): string[] {
+    return ["rounded-lg bg-muted/40 p-4 ring-1 ring-border ring-inset"];
 }

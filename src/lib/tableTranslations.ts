@@ -58,6 +58,17 @@ export interface TableTranslations {
     // own name) and the honest report for an unavailable clipboard.
     copy?: string;
     copyFailed?: string;
+    // ADR-0034 L1 columns-layout mode. The sort control is the whole sort
+    // affordance there, because the header that normally carries it is gone;
+    // these ride a layout table with at least one sortable column, exactly as
+    // v5 gates its own on count($sortableColumns).
+    sortBy?: string;
+    sortNone?: string;
+    sortDirection?: string;
+    sortAscending?: string;
+    sortDescending?: string;
+    // The per-row disclosure for a collapsible layout container.
+    toggleRowDetails?: string;
     paginationPrevious?: string;
     paginationNext?: string;
     paginationMore?: string;

@@ -139,6 +139,25 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ sort: nextDirection === "desc" ? `-${key}` : key, page: "1" });
     }
 
+    /**
+     * Sets column and direction outright, rather than cycling from the current
+     * state the way a header click does (ADR-0034 L1). The columns-layout sort
+     * control names both independently, and passing an undefined column clears
+     * the sort back to the table's own default order.
+     *
+     * Same URL parameter, same page reset, same ADR-0011 server whitelist: this
+     * is a second way to write the one sort state, not a second sort state.
+     */
+    function setSort(key: string | undefined, direction: "asc" | "desc"): void {
+        if (key === undefined) {
+            navigate({ sort: null, page: "1" });
+
+            return;
+        }
+
+        navigate({ sort: direction === "desc" ? `-${key}` : key, page: "1" });
+    }
+
     function onPage(page: number): void {
         navigate({ page: String(page) });
     }
@@ -206,5 +225,5 @@ export function useOrielTableState(props: TableStateProps) {
         navigate(params);
     }
 
-    return { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters };
+    return { loading, isSorted, toggleSort, setSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters };
 }

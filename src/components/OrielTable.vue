@@ -19,6 +19,7 @@ import {
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { useOrielSelection } from "@/composables/orielSelection";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
+import { flattenLayoutColumns, type LayoutNode } from "@/lib/layoutColumns";
 import { recordLinkColumnKey } from "@/lib/recordLink";
 import type { RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
@@ -26,10 +27,10 @@ import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
 import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
 import OrielTablePagination from "@/components/table/OrielTablePagination.vue";
-import OrielTableCell from "@/components/table/OrielTableCell.vue";
-import OrielTableCellAction from "@/components/table/OrielTableCellAction.vue";
-import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
+import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue";
+import OrielTableLayoutRow from "@/components/table/OrielTableLayoutRow.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
+import OrielTableSortControl from "@/components/table/OrielTableSortControl.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
 import type { TableSummaryRow } from "@/components/table/OrielTableSummary.vue";
@@ -109,6 +110,10 @@ const props = defineProps<{
     // ADR-0034 S4a: the footer summary rows, keyed by column so hiding or
     // reordering a column moves its summary with no server involvement.
     summaries?: TableSummaryRow[];
+    // ADR-0034 L1: columns-layout mode. Set when any declared column is a
+    // layout container, in which case `columns` carries a tree rather than a
+    // flat list and the whole body renders as a record list instead of a table.
+    columnsLayout?: boolean;
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -116,7 +121,7 @@ const props = defineProps<{
 // filters alone for the chip row; resetFilters clears search and filters for the
 // filtered empty state. A single instance owns the state; its handlers are
 // threaded into the toolbar, chip row, and pagination child regions.
-const { loading, isSorted, toggleSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters } =
+const { loading, isSorted, toggleSort, setSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters } =
     useOrielTableState(props);
 
 // A node owned string with its English tolerance fallback (ADR-0014).
@@ -124,18 +129,63 @@ function tr(key: keyof TableTranslations, fallback: string): string {
     return props.translations?.[key] ?? fallback;
 }
 
-const columns = computed<TableColumn[]>(() => props.columns ?? []);
 const displayRows = computed<TableRowData[]>(() => props.rows ?? []);
 const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5, 5));
+
+/**
+ * Columns-layout mode (ADR-0034 L1): a SECOND RENDERING MODE, not an additive
+ * container shape. The wire flag switches which branch of the template runs,
+ * exactly as v5's hasColumnsLayout switches which branch of index.blade.php
+ * runs, and three features go off with it: there is no header row, no column
+ * manager, and no reordering.
+ *
+ * The declared tree, containers and all. Only the layout branch reads it.
+ */
+const layoutNodes = computed<LayoutNode[]>(() => (props.columns ?? []) as unknown as LayoutNode[]);
+const isLayoutMode = computed(() => props.columnsLayout === true);
+
+/**
+ * The columns each mode feeds to everything downstream.
+ *
+ * Headed mode hands over the DECLARED columns and lets the manager own order
+ * and visibility. Layout mode hands over the FLATTENED tree and no manager at
+ * all: the containers are drawn by the layout branch, and every per-column
+ * question (which cell carries the anchor, which columns are sortable, what the
+ * row's identity is) is asked of the flat list, which is L2's "children are the
+ * unit" on the client side.
+ */
+const columns = computed<TableColumn[]>(() =>
+    isLayoutMode.value
+        ? (flattenLayoutColumns(layoutNodes.value) as unknown as TableColumn[])
+        : (props.columns ?? []),
+);
 
 // The column manager (ADR-0025) is the single source of truth for column order
 // and visibility: the header, body, skeleton, colspan, and the manager dropdown
 // all render from its visible/ordered lists. Persistence rehydrates after mount
 // so the server render and first paint stay on the declared defaults.
-const manager = useColumnManager(columns, tr, { reorderable: props.reorderableColumns });
-const { visibleColumns, isManageable, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
+//
+// SUPPRESSED in columns-layout mode, matching v5's initTableColumnManager()
+// early return. Oriel goes one step further than v5, which still renders its
+// trigger button wired to state it never seeded: the server refuses
+// toggleable() and reorderableColumns() outright there, and isManageable is
+// forced false here so no manager chrome can reach the toolbar even if a
+// hand-written envelope carried a toggleable column.
+const manager = useColumnManager(columns, tr, { reorderable: props.reorderableColumns && !isLayoutMode.value });
+const { visibleColumns, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
     manager;
 const headerRowRef = ref<HTMLElement | null>(null);
+
+// The manager's own answer, overridden to false in layout mode. Asserted by
+// tests rather than merely omitted from the template: "the chrome happens not
+// to render" and "the chrome cannot render" are different guarantees, and only
+// the second one survives a refactor.
+const isManageable = computed(() => !isLayoutMode.value && manager.isManageable.value);
+
+// The sortable columns the layout sort control offers (ADR-0034 L1). Drawn from
+// the flattened tree, so a column nested three containers deep is offered
+// exactly as a top-level one is.
+const sortableColumns = computed(() => columns.value.filter((column) => column.sortable === true));
 
 // The cell that carries a navigable row's real <a>: the first visible text
 // column, not positional index 0, which is the pinned avatar once a column is
@@ -144,99 +194,17 @@ const headerRowRef = ref<HTMLElement | null>(null);
 const recordLinkKey = computed<string | undefined>(() => recordLinkColumnKey(visibleColumns.value));
 
 /**
- * The ONE decision about what wraps a cell's content (ADR-0033 L1/L2). Every
- * interactive wrapper the table can draw is chosen here and nowhere else, so
- * the mutually-exclusive rule is structural rather than a convention three
- * templates each have to remember:
+ * The row's identity for a composed accessible name (ADR-0033 C1). The identity
+ * is the eligible record-link column's text, which is the same cell already
+ * chosen as the most human-meaningful in the row; when a table has no eligible
+ * column it falls back to the first visible column, and then to the row key.
  *
- *   "cell-link"   the column's own url()      -> <a>
- *   "cell-action" the column's own action()   -> <button>
- *   "row-link"    the table's recordUrl()     -> <a>, on the eligible column
- *   "none"        plain content
- *
- * A column can never reach row-link while carrying a url or an action, because
- * isRecordLinkEligible already excluded it from being recordLinkKey. There is
- * no combination of wire props that produces two wrappers.
+ * The wrapper decision itself, and the cell markup each branch produces, now
+ * live in lib/cellWrapper and OrielTableCellContent, because ADR-0034 L1 gave
+ * the table a second rendering mode and ADR-0033's guarantee depends on there
+ * being exactly ONE site that decides this.
  */
-type CellWrapper = "cell-link" | "cell-action" | "row-link" | "none";
-
-function wrapperFor(column: TableColumn, row: TableRowData): CellWrapper {
-    if (column.action !== undefined) {
-        return "cell-action";
-    }
-
-    if (cellUrl(column, row) !== undefined) {
-        return "cell-link";
-    }
-
-    if (column.key === recordLinkKey.value && row._url !== undefined) {
-        return "row-link";
-    }
-
-    return "none";
-}
-
-/**
- * A cell's own link: the column's static url with {key} substituted, or the
- * per-record url the cell carries when the column declared a Closure. A
- * urlPerRecord column whose closure resolved null for this row has no url and
- * simply renders unlinked.
- */
-function cellUrl(column: TableColumn, row: TableRowData): string | undefined {
-    if (column.url !== undefined) {
-        return column.url.replaceAll("{key}", encodeURIComponent(row._key));
-    }
-
-    if (column.urlPerRecord !== true) {
-        return undefined;
-    }
-
-    const cell = row[column.key];
-
-    return typeof cell === "object" && cell !== null && typeof (cell as { url?: unknown }).url === "string"
-        ? (cell as { url: string }).url
-        : undefined;
-}
-
-/**
- * The row's identity for a composed accessible name (ADR-0033 C1). A table of
- * switches announced as fifteen identical "Featured" controls is unusable, so
- * each one is named "{column label}, {this row}". The identity is the eligible
- * record-link column's text, which is the same cell already chosen as the most
- * human-meaningful in the row; when a table has no eligible column it falls
- * back to the first visible column's text, and then to the row key.
- */
-function rowIdentity(row: TableRowData): string {
-    const identityKey = recordLinkKey.value ?? visibleColumns.value[0]?.key;
-    const cell = identityKey === undefined ? undefined : row[identityKey];
-    const raw = typeof cell === "object" && cell !== null && "value" in cell ? (cell as { value: unknown }).value : cell;
-
-    return raw === null || raw === undefined || raw === "" ? row._key : String(raw);
-}
-
-/** The composed control name, interpolating the ADR-0014 :label/:record template. */
-function cellAriaLabel(column: TableColumn, row: TableRowData): string {
-    return tr("editCell", ":label for :record")
-        .replace(":label", column.label ?? column.key)
-        .replace(":record", rowIdentity(row));
-}
-
-/**
- * Whether this column renders through the editable cell (ADR-0033 C1/C2).
- *
- * Keyed on the TYPE, not on the presence of an endpoint. A column of an
- * editable type that the author never gave an endpoint is still a toggle, a
- * select, or an input; it is simply inert, and the editable cell renders it
- * disabled. Routing it here rather than to the display cell is both the honest
- * presentation (a disabled switch shows a boolean far better than the text
- * "false") and the reason the display cell never sees a type it cannot name.
- * Writability remains endpoint-gated, which is the D2 posture.
- */
-const EDITABLE_CELL_TYPES = new Set(["toggle", "select", "text-input"]);
-
-function isEditableCell(column: TableColumn): boolean {
-    return EDITABLE_CELL_TYPES.has(column.type ?? "text");
-}
+const identityKey = computed(() => recordLinkKey.value ?? visibleColumns.value[0]?.key);
 
 onMounted(() => manager.hydrate());
 
@@ -501,7 +469,109 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :tr="tr"
         />
 
-        <Table>
+        <!--
+          COLUMNS-LAYOUT MODE (ADR-0034 L1). No <table>, no <thead>, no cells:
+          v5 leaves the table element entirely in this mode and renders a list
+          of records, and a card list genuinely is not tabular data.
+
+          Everything above this point is shared with the headed mode and is
+          unconditional in v5 too: the toolbar, the search field, the filter
+          trigger and chips, the selection banner. Everything below it
+          (pagination) likewise. Only the body branch differs.
+        -->
+        <template v-if="isLayoutMode">
+            <!--
+              The sort control is the WHOLE sort affordance here, because the
+              header that normally carries it does not exist. ADR-0034 recorded
+              v5 as offering none; it renders exactly this, gated the same way.
+            -->
+            <div
+                v-if="sortableColumns.length > 0"
+                class="flex flex-wrap items-center gap-2 border-b border-border py-3"
+                data-slot="table-layout-header"
+            >
+                <Checkbox
+                    v-if="hasBulkActions"
+                    :model-value="headerState"
+                    :aria-label="tr('selectPage', 'Select all on this page')"
+                    data-slot="table-select-page"
+                    @update:model-value="selection.togglePage(pageKeys)"
+                >
+                    <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
+                    <Check v-else class="size-3.5" />
+                </Checkbox>
+                <OrielTableSortControl
+                    :columns="sortableColumns"
+                    :sort="sort"
+                    :set-sort="setSort"
+                    :tr="tr"
+                />
+            </div>
+            <!--
+              Select-all still needs a home when nothing is sortable, so it gets
+              its own row rather than riding the sort header.
+            -->
+            <div
+                v-else-if="hasBulkActions"
+                class="flex items-center gap-2 border-b border-border py-3"
+                data-slot="table-layout-header"
+            >
+                <Checkbox
+                    :model-value="headerState"
+                    :aria-label="tr('selectPage', 'Select all on this page')"
+                    data-slot="table-select-page"
+                    @update:model-value="selection.togglePage(pageKeys)"
+                >
+                    <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
+                    <Check v-else class="size-3.5" />
+                </Checkbox>
+                <span class="text-sm text-muted-foreground">{{ tr('selectPage', 'Select all on this page') }}</span>
+            </div>
+
+            <div v-if="loading" class="flex flex-col gap-4 py-4" data-slot="table-layout-list">
+                <div v-for="n in skeletonRowCount" :key="`skeleton-${n}`" class="flex flex-col gap-2">
+                    <Skeleton class="h-4 w-1/3" />
+                    <Skeleton class="h-4 w-2/3" />
+                </div>
+            </div>
+            <div v-else-if="displayRows.length === 0" class="py-10" data-slot="table-layout-empty">
+                <div v-if="isFiltered" class="flex flex-col items-center gap-2 text-center">
+                    <p class="font-medium">{{ tr('filteredEmptyHeading', 'No records match') }}</p>
+                    <p class="text-sm text-muted-foreground">
+                        {{ tr('filteredEmptyDescription', 'No records match your search or filters. Reset them to see every record.') }}
+                    </p>
+                    <Button data-slot="table-reset-filters" variant="outline" size="sm" @click="resetFilters">
+                        {{ tr('filteredEmptyReset', 'Reset') }}
+                    </Button>
+                </div>
+                <div v-else class="flex flex-col items-center gap-1 text-center">
+                    <p class="font-medium">{{ emptyStateHeading ?? "No records" }}</p>
+                    <p v-if="emptyStateDescription" class="text-sm text-muted-foreground">
+                        {{ emptyStateDescription }}
+                    </p>
+                </div>
+            </div>
+            <div v-else role="list" data-slot="table-layout-list">
+                <OrielTableLayoutRow
+                    v-for="row in displayRows"
+                    :key="row._key"
+                    :nodes="layoutNodes"
+                    :row="row"
+                    :record-link-key="recordLinkKey"
+                    :identity-key="identityKey"
+                    :open-in-new-tab="recordUrlOpensInNewTab"
+                    :has-selection="hasBulkActions"
+                    :is-selected="selection.isSelected(row._key)"
+                    :record-actions="recordActions"
+                    :tr="tr"
+                    :on-toggle-select="selection.toggle"
+                    :on-record-link-click="onRecordLinkClick"
+                    :on-row-click="onRowClick"
+                />
+            </div>
+        </template>
+
+        <Table v-else>
             <TableHeader>
                 <TableRow ref="headerRowRef">
                     <TableHead v-if="hasBulkActions" class="w-10">
@@ -610,49 +680,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                           shape can nest an <a> or a <button> inside another.
                         -->
                         <TableCell v-for="column in visibleColumns" :key="column.key" :class="cellClass(column)">
-                            <OrielTableEditableCell
-                                v-if="isEditableCell(column)"
+                            <OrielTableCellContent
                                 :column="column"
-                                :cell="row[column.key]"
-                                :row-key="row._key"
-                                :control-label="cellAriaLabel(column, row)"
-                                :saving-label="tr('editSaving', 'Saving')"
-                                :failed-label="tr('editFailed', 'Could not save :label').replace(':label', column.label ?? column.key)"
-                                :expired-label="tr('editExpired', 'Your session has expired. Reload the page and try again.')"
+                                :row="row"
+                                :record-link-key="recordLinkKey"
+                                :identity-key="identityKey"
+                                :open-in-new-tab="recordUrlOpensInNewTab"
+                                :tr="tr"
+                                :on-record-link-click="onRecordLinkClick"
                             />
-                            <a
-                                v-else-if="wrapperFor(column, row) === 'cell-link'"
-                                :href="cellUrl(column, row)"
-                                :target="column.urlInNewTab ? '_blank' : undefined"
-                                :rel="column.urlInNewTab ? 'noopener noreferrer' : undefined"
-                                class="underline-offset-4 hover:underline"
-                                data-slot="table-cell-link"
-            ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
-                            </a>
-                            <!--
-                              A real <button>, not a div with a click handler:
-                              focusability, Enter and Space activation, and the
-                              announced role all come from the platform. The
-                              action's label is the accessible name because the
-                              cell's own text (a date, a number) is often not
-                              one; the visible content stays the cell's value,
-                              matching what v5 renders.
-                            -->
-                            <OrielTableCellAction
-                                v-else-if="wrapperFor(column, row) === 'cell-action'"
-                                :action="column.action!"
-                                :row-key="row._key"
-            >
-                                <OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
-                            </OrielTableCellAction>
-                            <a
-                                v-else-if="wrapperFor(column, row) === 'row-link'"
-                                :href="row._url"
-                                :target="recordUrlOpensInNewTab ? '_blank' : undefined"
-                                :rel="recordUrlOpensInNewTab ? 'noopener noreferrer' : undefined"
-                                @click="onRecordLinkClick($event, row._url)"
-                            ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
-                            <OrielTableCell v-else :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
                         </TableCell>
                         <OrielTableRowActionsCell
                             v-if="hasRecordActions"

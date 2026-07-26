@@ -485,6 +485,44 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(cells[1]!.text()).toContain("10 - 30");
     },
 
+    "nodes/table-layout-columns.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-layout-columns.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0034 L1: a SECOND RENDERING MODE. No table element at all, which
+        // is what v5 does and is the load-bearing difference from "a headed
+        // table missing its thead".
+        expect(wrapper.find("table").exists()).toBe(false);
+        expect(wrapper.find("thead").exists()).toBe(false);
+        expect(wrapper.find('[role="list"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="table-layout-row"]').length).toBe(2);
+
+        // The container tree renders, nesting included: a Split at the top with
+        // two Stacks inside it, then a Panel wrapping a Grid.
+        const split = wrapper.find('[data-oriel-container="split"]');
+        expect(split.exists()).toBe(true);
+        expect(split.classes()).toContain("md:flex-row");
+        expect(split.findAll('[data-oriel-container="stack"]').length).toBe(2);
+
+        const panel = wrapper.find('[data-oriel-container="panel"]');
+        expect(panel.exists()).toBe(true);
+        expect(panel.find('[data-oriel-container="grid"]').exists()).toBe(true);
+
+        // The dot-path cells resolve inside their container.
+        expect(wrapper.text()).toContain("Nightly backup finished");
+        expect(wrapper.text()).toContain("Every volume completed without error.");
+
+        // The anchor DESCENDED past the image to the first eligible text child,
+        // and nothing nests inside it (ADR-0033 extended to containers).
+        const anchors = wrapper.findAll("a[data-slot='table-row-link']");
+        expect(anchors.length).toBe(2);
+        expect(anchors[0]!.attributes("href")).toBe("/inbox/1");
+        expect(anchors[0]!.text()).toBe("Nightly backup finished");
+        expect(anchors[0]!.find("a").exists()).toBe(false);
+        expect(anchors[0]!.find("button").exists()).toBe(false);
+        expect(anchors[0]!.find("img").exists()).toBe(false);
+    },
+
     "nodes/color-column.json": () => {
         const node = loadFixture<OrielNode>("nodes/color-column.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
