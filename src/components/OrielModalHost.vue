@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { usePage } from "@inertiajs/vue3";
+import { router, usePage } from "@inertiajs/vue3";
 import { computed, onMounted, watch } from "vue";
 import { isDev } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { orielRegionPropPath } from "@/composables/orielPage";
 import { inlineEffects } from "@/lib/inlineBag";
 import OrielModal from "./OrielModal.vue";
 
@@ -14,6 +15,7 @@ interface OrielEffect {
     type: string;
     node?: OrielNode;
     target?: string;
+    region?: string;
 }
 
 interface OrielModalsChrome {
@@ -51,6 +53,46 @@ const chrome = computed(() => {
     };
 });
 
+/**
+ * The ADR-0039 R5 refresh effect: reload one region and nothing else.
+ *
+ * It lives in this host because the host is where effects are CONSUMED, and
+ * keeping one switch is what preserves the seen-id dedupe and the unknown-type
+ * tolerance for every effect whatever transport carried it. The naming debt is
+ * real and recorded: this component owns the modal stack and now also handles a
+ * non-modal effect. Extracting an effects host is worth doing when a third
+ * non-modal effect arrives, not for the first.
+ *
+ * `router.reload` is an ordinary Inertia visit, so it is outside the non-visit
+ * seam by construction: no fetch, no client of our own, and the same partial
+ * mechanism a table's state change already uses.
+ *
+ * An unknown region name warns in development and does nothing, deliberately
+ * NOT throwing (the server refuses a misspelled placement, and an effect may
+ * legitimately outlive the page shape that raised it).
+ */
+function refreshRegion(region: string | undefined): void {
+    if (region === undefined) {
+        if (isDev()) {
+            console.warn("[oriel] Ignoring a refresh effect that names no region.");
+        }
+
+        return;
+    }
+
+    const regions = page.props.regions as Record<string, unknown> | undefined;
+
+    if (regions === undefined || !(region in regions)) {
+        if (isDev()) {
+            console.warn(`[oriel] Ignoring a refresh effect for unknown region "${region}".`);
+        }
+
+        return;
+    }
+
+    router.reload({ only: [orielRegionPropPath(region)] });
+}
+
 // Each effect is processed once, guarded by its server id, the same seen-set
 // discipline OrielToaster uses for notifications.
 const seen = new Set<string>();
@@ -81,6 +123,10 @@ function consume(list: OrielEffect[]): void {
                 break;
             case "close-all-modals":
                 beginCloseAll();
+
+                break;
+            case "refresh":
+                refreshRegion(effect.region);
 
                 break;
             default:

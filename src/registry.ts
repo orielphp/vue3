@@ -22,6 +22,7 @@ import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
+import OrielRegion from "@/components/OrielRegion";
 import OrielStack from "@/components/OrielStack.vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
@@ -99,6 +100,10 @@ export function createRegistry(components: Record<string, Component | OrielRegis
 export function createDefaultRegistry(components: Record<string, Component | OrielRegistryEntry> = {}): OrielRegistry {
     return createRegistry({
         stack: OrielStack,
+        // ADR-0039: a placeholder, not a container. It renders the nodes the
+        // page's `regions` prop holds under its name, through the same node
+        // renderer as any other child.
+        region: OrielRegion,
         grid: OrielGrid,
         section: OrielSection,
         fieldset: OrielFieldset,
