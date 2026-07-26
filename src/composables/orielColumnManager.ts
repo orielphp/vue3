@@ -21,8 +21,12 @@ interface PersistedState {
 
 export interface UseColumnManagerOptions {
     // Overridable so a demo (and the tests) can pin a deterministic key;
-    // otherwise derived from the pathname plus the column key set.
+    // otherwise derived from the pathname, the table's wire id, and the column
+    // key set.
     tableId?: string;
+    // The table's own `id` from the wire, folded into the derived key so two
+    // tables on one page never share stored preferences (ADR-0037 T1).
+    wireId?: string;
     // The table-level reorder switch (ADR-0025 table-level amendment): mirrors
     // the wire `reorderableColumns` flag. When false, no column is reorderable
     // and fixed() is inert; when true, every column is reorderable unless it is
@@ -91,7 +95,20 @@ export function useColumnManager<T extends ManagerColumn>(
     tr: TableTr,
     options: UseColumnManagerOptions = {},
 ): OrielColumnManager<T> {
-    const tableId = options.tableId ?? hashString(`${typeof window !== "undefined" ? window.location.pathname : ""}::${columns.value.map((column) => column.key).join(",")}`);
+    // The stored-preference key (ADR-0037 T1 fix). The table's own id is part of
+    // the hash input, not just the pathname and the column keys: two tables on
+    // one page whose column key lists happened to match derived the SAME key and
+    // silently shared one set of visibility and order preferences, which a
+    // relation manager beside its parent table makes an everyday shape rather
+    // than a corner case. The id is required on every table, so this separates
+    // them always.
+    //
+    // The consequence is deliberate and one-time: because the hash input
+    // changed, preferences stored under the old key are not found and every
+    // table starts from its declared column order once.
+    const tableId = options.tableId ?? hashString(
+        `${typeof window !== "undefined" ? window.location.pathname : ""}::${options.wireId ?? ""}::${columns.value.map((column) => column.key).join(",")}`,
+    );
     const storageKey = `oriel:columns:${tableId}`;
     const tableReorderable = options.reorderable === true;
 

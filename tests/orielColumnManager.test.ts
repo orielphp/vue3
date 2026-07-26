@@ -284,3 +284,49 @@ describe("keyboard grab-and-move over the contiguous region", () => {
         expect(m.grabbedKey.value).toBeNull();
     });
 });
+
+// ADR-0037 T1. Two tables on one page whose column key lists happen to match
+// derived the SAME storage key and silently shared one set of preferences,
+// which a relation manager beside its parent table makes an everyday shape.
+describe("stored-preference key isolation", () => {
+    const identical: ManagerColumn[] = [{ key: "title", toggleable: true }, { key: "status" }];
+
+    it("separates two tables with identical columns by their wire id", () => {
+        const parent = useColumnManager(ref([...identical]), tr, { wireId: "projects" });
+        const nested = useColumnManager(ref([...identical]), tr, { wireId: "tasks" });
+
+        expect(parent.tableId).not.toBe(nested.tableId);
+    });
+
+    it("keeps one table stable across renders, so preferences still persist", () => {
+        // The positive control for the isolation above: the key must be a
+        // FUNCTION of the table, not merely unique per call, or hiding a column
+        // would never be remembered at all.
+        const first = useColumnManager(ref([...identical]), tr, { wireId: "tasks" });
+        const second = useColumnManager(ref([...identical]), tr, { wireId: "tasks" });
+
+        expect(first.tableId).toBe(second.tableId);
+    });
+
+    it("hides a column in one table without hiding it in the other", () => {
+        const parent = useColumnManager(ref([...identical]), tr, { wireId: "projects" });
+        const nested = useColumnManager(ref([...identical]), tr, { wireId: "tasks" });
+
+        parent.toggle("title");
+
+        expect(parent.isHidden("title")).toBe(true);
+        expect(nested.isHidden("title")).toBe(false);
+
+        // ...and a table rebuilt from storage sees only its own verdict.
+        // hydrate() is explicit here because the component calls it from
+        // onMounted rather than at construction (no hydration mismatch).
+        const rebuiltNested = useColumnManager(ref([...identical]), tr, { wireId: "tasks" });
+        const rebuiltParent = useColumnManager(ref([...identical]), tr, { wireId: "projects" });
+
+        rebuiltNested.hydrate();
+        rebuiltParent.hydrate();
+
+        expect(rebuiltNested.isHidden("title")).toBe(false);
+        expect(rebuiltParent.isHidden("title")).toBe(true);
+    });
+});
