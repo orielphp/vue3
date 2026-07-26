@@ -4,14 +4,20 @@ import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
+import OrielColorEntry from "@/components/OrielColorEntry.vue";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
 import OrielFieldset from "@/components/OrielFieldset.vue";
 import OrielFlex from "@/components/OrielFlex.vue";
 import OrielForm from "@/components/OrielForm.vue";
 import OrielGrid from "@/components/OrielGrid.vue";
 import OrielHeading from "@/components/OrielHeading.vue";
+import OrielIconEntry from "@/components/OrielIconEntry.vue";
+import OrielImageEntry from "@/components/OrielImageEntry.vue";
+import OrielInfolist from "@/components/OrielInfolist.vue";
 import OrielKeyValue from "@/components/OrielKeyValue.vue";
+import OrielKeyValueEntry from "@/components/OrielKeyValueEntry.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
+import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
@@ -20,6 +26,7 @@ import OrielStack from "@/components/OrielStack.vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
 import OrielTextarea from "@/components/OrielTextarea.vue";
+import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import type { OrielNode } from "./protocol";
@@ -102,6 +109,15 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         badge: OrielBadge,
         "form": OrielForm,
         "table": OrielTable,
+        // ADR-0036: an infolist entry is a column outside a table, none of
+        // which seed a form default (they are read-only).
+        "infolist": OrielInfolist,
+        "text-entry": OrielTextEntry,
+        "icon-entry": OrielIconEntry,
+        "image-entry": OrielImageEntry,
+        "color-entry": OrielColorEntry,
+        "key-value-entry": OrielKeyValueEntry,
+        "repeatable-entry": OrielRepeatableEntry,
         "text-input": { component: OrielTextInput, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         "textarea": { component: OrielTextarea, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         // A multiple() select is array state (ADR-0031 D4 per the ADR-0027

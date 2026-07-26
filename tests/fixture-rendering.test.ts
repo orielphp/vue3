@@ -148,6 +148,23 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(grid.element.children[0]?.className.split(" ")).toEqual(["col-span-1", "lg:col-span-2"]);
     },
 
+    // ADR-0036 E4: the view page as ViewRecord composes it. The columnSpan on
+    // the second entry is the E1 claim under test: an entry is an ordinary
+    // Component, so the grid context spans it with no entry-aware code at all.
+    "pages/view-record.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/view-record.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        expect(wrapper.find("h1").text()).toBe("View project");
+        expect(wrapper.find("[data-slot='infolist']").exists()).toBe(true);
+        expect(wrapper.text()).toContain("Wire protocol v2");
+
+        const spanned = wrapper
+            .findAll(".grid > div")
+            .find((d) => d.text().includes("Active"));
+        expect(spanned!.classes()).toContain("col-span-full");
+    },
+
     "pages/layout.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/layout.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
@@ -521,6 +538,48 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(anchors[0]!.find("a").exists()).toBe(false);
         expect(anchors[0]!.find("button").exists()).toBe(false);
         expect(anchors[0]!.find("img").exists()).toBe(false);
+    },
+
+    // ADR-0036 E5: the four scalar entries, their decorations, and the
+    // placeholder path. The value cells are rendered by the SAME component a
+    // table row uses, which is the whole point of the wire shape, so these
+    // assertions target the shared cell slots rather than entry-specific ones.
+    "nodes/infolist.json": () => {
+        const node = loadFixture<OrielNode>("nodes/infolist.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const labels = wrapper.findAll("[data-slot='entry-label']").map((l) => l.text());
+        expect(labels).toEqual(["Name", "Status", "Notes", "Featured", "Avatar", "Colour"]);
+
+        expect(wrapper.text()).toContain("Ada Lovelace");
+
+        // A decorated text entry becomes a badge, exactly as a decorated cell does.
+        expect(wrapper.find("[data-slot='badge']").text()).toBe("Active");
+
+        // A blank value WITH a placeholder shows it. The positive control is the
+        // Name entry above, which proves a non-blank value still renders its value
+        // rather than the whole list silently collapsing to placeholders.
+        expect(wrapper.find("[data-slot='entry-placeholder']").text()).toBe("No notes yet");
+
+        // The image alt is always present (ADR-0024 D5, required by design).
+        expect(wrapper.find("img").attributes("alt")).toBe("avatar");
+        expect(wrapper.find("[data-slot='table-color']").exists()).toBe(true);
+    },
+
+    // ADR-0036 E5: the structured pair. The repeatable arrives already expanded
+    // by the server, so the renderer walks ordinary children and resolves nothing.
+    "nodes/infolist-structured.json": () => {
+        const node = loadFixture<OrielNode>("nodes/infolist-structured.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const keys = wrapper.findAll("[data-slot='key-value-entry-key']").map((k) => k.text());
+        expect(keys).toEqual(["Region", "Tier"]);
+
+        // One group per item, each holding its own resolved entries.
+        const items = wrapper.findAll("[data-slot='repeatable-entry-items'] > *");
+        expect(items.length).toBe(2);
+        expect(items[0]!.text()).toContain("Spec");
+        expect(items[1]!.text()).toContain("Grace");
     },
 
     "nodes/color-column.json": () => {
