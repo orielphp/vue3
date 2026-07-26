@@ -20,6 +20,9 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 
 Group design decisions that need the maintainer by dependency and resolve them in rounds. Open the checkpoint with the round plan (how many rounds, which decisions in each) so the full decision surface is visible up front. Within a round, batch every decision that does not depend on an unanswered one; across rounds, ask serially and adapt each later round to the earlier verdicts. Each decision is a question with two or three labelled options, a one line trade off each, and a recommendation to elect. A sub question a verdict leaves open is restated once next round, then defaulted to the recommendation and recorded in the ADR. Additive stays the default before 1.0; a superior conflicting design is presented as a labelled BREAKING option (what breaks, migration cost, ADR plan) with Filament v5 shape as the tiebreaker, never executed silently. Full policy in `../oriel/docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17, protocol v3).
 
+## The non-visit seam (2026-07-26)
+Network access in `src/**` lives only in the modules `tests/nonVisitSeam.test.ts` sanctions (`lib/nonVisit.ts`, `lib/cellEdit.ts`), and that guard fails the suite on any other call site. A new non-visit call requires an ADR, not just a fetch: the shared ADR-0035 Part B failure classification is what stops a fourth call site inventing a fourth silence, and it only holds if every call goes through the seam.
+
 ## Import convention (Part 0a, 2026-07-17)
 - Every cross-directory import in `src/**` and `tests/**` uses the `@/` alias, which maps to `src/` (`vite.config.ts` and `vitest.config.ts` resolve.alias, and the `tsconfig.json` `@/*` path, so it resolves under Vite, Vitest, and `vue-tsc` alike).
 - A bare `./Name` is reserved for a same-directory sibling only; a subdirectory or parent directory is never reached through a relative `./` or `../` segment.
