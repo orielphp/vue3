@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 // classification, but nothing stopped a fourth call site from appearing with a
 // bare fetch and inventing a fourth silence, which is exactly the defect Part B
 // existed to close. This test makes the seam structural: network access lives in
-// the sanctioned modules below and nowhere else in src/, so a new non-visit call
-// is a conversation (an ADR) rather than an import.
+// the one sanctioned module below and nowhere else in src/, so a new non-visit
+// call is a conversation (an ADR) rather than an import.
 //
 // Blind spots, recorded rather than hidden (the orielVariantDrift precedent):
 //
@@ -38,18 +38,24 @@ const sources = import.meta.glob("../src/**/*.{ts,vue}", {
 }) as Record<string, string>;
 
 /**
- * The only modules in `src/**` allowed to touch the network, each with the
- * reason it is its own entry. Paths are repo-relative.
+ * The only module in `src/**` allowed to touch the network. Path is
+ * repo-relative.
  *
- * `lib/nonVisit.ts` is the seam: the shared failure classification plus the
- * read-only GET every non-visit reader goes through. `lib/cellEdit.ts` is
- * sanctioned separately because it POSTs and nonVisit exports no writer; it
- * already imports nonVisit's classification, so the two agree on failure even
- * though the transport call is duplicated. Collapsing that POST into nonVisit
- * would leave one entry here, and is filed rather than done, because it is a
- * renderer change no feature asked for.
+ * `lib/nonVisit.ts` is the seam, and as of 2026-07-26 it is the WHOLE seam: it
+ * owns the shared failure classification and the single `sendJson` transport
+ * that every non-visit call now runs on, readers and the cell-edit writer
+ * alike. It previously exported no writer, so `lib/cellEdit.ts` duplicated the
+ * `http.getClient()` call and had to be sanctioned beside it; the two agreed on
+ * failure only because cellEdit imported the classification by hand. This note
+ * used to record that consolidation as filed-not-done. It is now done, and the
+ * allowlist is one entry, which is the state the guard is easiest to reason
+ * about: there is exactly one place a non-visit request can be made from.
+ *
+ * The per-FILE blind spot below matters more now, not less. A single sanctioned
+ * module can still grow a second, worse call inside itself without this
+ * noticing.
  */
-const SANCTIONED = ["src/lib/nonVisit.ts", "src/lib/cellEdit.ts"];
+const SANCTIONED = ["src/lib/nonVisit.ts"];
 
 /**
  * Each pattern is anchored so an identifier that merely CONTAINS the word does
@@ -152,12 +158,12 @@ describe("the non-visit seam (src/lib/nonVisit)", () => {
         expect(stripComments('const u = "https://example.test/x"; fetch(u);')).toContain("fetch(u)");
     });
 
-    it("finds network access only in the sanctioned modules", () => {
+    it("finds network access only in the sanctioned seam", () => {
         const offenders = offendingFiles();
 
         expect(
             offenders,
-            `network access outside the sanctioned modules (${SANCTIONED.join(", ")}): ${offenders.join(", ") || "(none)"}. ` +
+            `network access outside the sanctioned seam (${SANCTIONED.join(", ")}): ${offenders.join(", ") || "(none)"}. ` +
                 "A new non-visit call needs an ADR, not just a fetch.",
         ).toEqual([]);
     });
