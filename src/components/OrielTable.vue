@@ -19,7 +19,7 @@ import {
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { useOrielSelection } from "@/composables/orielSelection";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
-import { flattenLayoutColumns, type LayoutNode } from "@/lib/layoutColumns";
+import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { recordLinkColumnKey } from "@/lib/recordLink";
 import type { RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
@@ -91,7 +91,11 @@ type TableRowData = Record<string, unknown> & { _key: string; _url?: string };
 // exactly these, so an unknown prop never reaches the adapter.
 const props = defineProps<{
     id?: string;
-    columns?: TableColumn[];
+    // A flat column list in the headed mode, a CONTAINER TREE in columns-layout
+    // mode (ADR-0034 L1). The union is the honest shape: one wire key carries
+    // both, and columnsLayout says which, exactly as v5's one $columns property
+    // holds either.
+    columns?: (TableColumn | LayoutContainer)[];
     reorderableColumns?: boolean;
     rows?: TableRowData[];
     sort?: TableSortState;
@@ -157,7 +161,10 @@ const isLayoutMode = computed(() => props.columnsLayout === true);
 const columns = computed<TableColumn[]>(() =>
     isLayoutMode.value
         ? (flattenLayoutColumns(layoutNodes.value) as unknown as TableColumn[])
-        : (props.columns ?? []),
+        // Not a tree: columnsLayout is false, so the server sent a flat list.
+        // The union on the prop is what the wire key can hold across both
+        // modes, and this branch is the one that knows which it got.
+        : ((props.columns ?? []) as TableColumn[]),
 );
 
 // The column manager (ADR-0025) is the single source of truth for column order
@@ -485,47 +492,42 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
               header that normally carries it does not exist. ADR-0034 recorded
               v5 as offering none; it renders exactly this, gated the same way.
             -->
+            <!--
+              The content header: select-all-on-page and the sort control, the
+              two things that lost their home when the header row went away.
+
+              The checkbox carries a VISIBLE label, which v5's does not. Left
+              bare it sits immediately before the words "Sort by" and reads as a
+              checkbox labelled "Sort by" — caught in the visual review, and the
+              kind of defect an aria-label hides from axe precisely because the
+              accessible name is already correct. The separator keeps the two
+              groups from reading as one control.
+            -->
             <div
-                v-if="sortableColumns.length > 0"
-                class="flex flex-wrap items-center gap-2 border-b border-border py-3"
+                v-if="hasBulkActions || sortableColumns.length > 0"
+                class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3"
                 data-slot="table-layout-header"
             >
-                <Checkbox
-                    v-if="hasBulkActions"
-                    :model-value="headerState"
-                    :aria-label="tr('selectPage', 'Select all on this page')"
-                    data-slot="table-select-page"
-                    @update:model-value="selection.togglePage(pageKeys)"
-                >
-                    <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
-                    <Check v-else class="size-3.5" />
-                </Checkbox>
+                <label v-if="hasBulkActions" class="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Checkbox
+                        :model-value="headerState"
+                        :aria-label="tr('selectPage', 'Select all on this page')"
+                        data-slot="table-select-page"
+                        @update:model-value="selection.togglePage(pageKeys)"
+                    >
+                        <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
+                        <Check v-else class="size-3.5" />
+                    </Checkbox>
+                    <span>{{ tr('selectPage', 'Select all on this page') }}</span>
+                </label>
                 <OrielTableSortControl
+                    v-if="sortableColumns.length > 0"
                     :columns="sortableColumns"
                     :sort="sort"
                     :set-sort="setSort"
                     :tr="tr"
+                    :class="hasBulkActions ? 'border-l border-border pl-4' : undefined"
                 />
-            </div>
-            <!--
-              Select-all still needs a home when nothing is sortable, so it gets
-              its own row rather than riding the sort header.
-            -->
-            <div
-                v-else-if="hasBulkActions"
-                class="flex items-center gap-2 border-b border-border py-3"
-                data-slot="table-layout-header"
-            >
-                <Checkbox
-                    :model-value="headerState"
-                    :aria-label="tr('selectPage', 'Select all on this page')"
-                    data-slot="table-select-page"
-                    @update:model-value="selection.togglePage(pageKeys)"
-                >
-                    <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
-                    <Check v-else class="size-3.5" />
-                </Checkbox>
-                <span class="text-sm text-muted-foreground">{{ tr('selectPage', 'Select all on this page') }}</span>
             </div>
 
             <div v-if="loading" class="flex flex-col gap-4 py-4" data-slot="table-layout-list">
