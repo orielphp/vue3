@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import OrielEntryFrame from "@/components/entries/OrielEntryFrame.vue";
 import { isBlank } from "@/lib/entryDisplay";
+import type { OrielNode } from "@/protocol";
 
 defineOptions({ inheritAttrs: false });
 
@@ -18,6 +19,10 @@ const props = defineProps<{
     placeholder?: string;
     align?: string;
     wrap?: boolean;
+    // ADR-0036 E1: url()/action() ship on every entry, unconditionally.
+    url?: string;
+    urlInNewTab?: boolean;
+    action?: OrielNode;
     keyLabel?: string;
     valueLabel?: string;
 }>();
@@ -28,7 +33,16 @@ const rows = computed<KeyValueRow[]>(() => (Array.isArray(props.value) ? (props.
 </script>
 
 <template>
-    <OrielEntryFrame :label="label" :blank="blank" :placeholder="placeholder" :align="align" :wrap="wrap">
+    <OrielEntryFrame
+        :label="label"
+        :blank="blank"
+        :placeholder="placeholder"
+        :align="align"
+        :wrap="wrap"
+        :url="url"
+        :url-in-new-tab="urlInNewTab"
+        :action="action"
+    >
         <div
             v-if="keyLabel !== undefined || valueLabel !== undefined"
             class="grid grid-cols-2 gap-x-4 text-xs font-medium text-muted-foreground"

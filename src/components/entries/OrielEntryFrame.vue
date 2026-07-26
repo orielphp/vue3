@@ -59,10 +59,17 @@ const ACTION_TRIGGER_CLASS =
                 factoring it out, matching that component's own precedent of
                 repeating its cell markup per branch instead of abstracting it.
             -->
-            <OrielAction v-if="action" :node="action" :class="ACTION_TRIGGER_CLASS" data-slot="entry-action">
-                <span v-if="blank && placeholder !== undefined" data-slot="entry-placeholder">{{ placeholder }}</span>
-                <slot v-else-if="!blank" />
-            </OrielAction>
+            <!-- OrielAction declares inheritAttrs:false, so data-slot would be
+                 dropped on it directly; the wrapping span carries it instead,
+                 the same pattern OrielTableCellAction uses for the same reason. -->
+            <span v-if="action" data-slot="entry-action" class="contents">
+                <OrielAction :node="action" :class="ACTION_TRIGGER_CLASS">
+                    <template #content>
+                        <span v-if="blank && placeholder !== undefined" data-slot="entry-placeholder">{{ placeholder }}</span>
+                        <slot v-else-if="!blank" />
+                    </template>
+                </OrielAction>
+            </span>
             <a
                 v-else-if="url !== undefined"
                 :href="url"
