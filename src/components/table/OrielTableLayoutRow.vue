@@ -133,10 +133,16 @@ function columnOf(node: LayoutNode) {
 
             <div v-if="hasActions || collapsible" class="flex shrink-0 items-center gap-1" @click.stop>
                 <OrielTableRowActions v-if="hasActions" :actions="recordActions ?? []" :row-key="row._key" />
+                <!--
+                  text-foreground, not text-muted-foreground: this is a control,
+                  and the muted token measures 4.34:1 against the muted surface a
+                  row sits on, which axe fails at 14px. The row-action buttons
+                  beside it already resolve to the same full-contrast foreground.
+                -->
                 <button
                     v-if="collapsible"
                     type="button"
-                    class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     data-slot="table-row-details-toggle"
                     :aria-expanded="expanded"
                     :aria-controls="regionId"
