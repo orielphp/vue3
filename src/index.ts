@@ -26,6 +26,13 @@ export { default as OrielCheckboxList } from "@/components/OrielCheckboxList.vue
 export { default as OrielTagsInput } from "@/components/OrielTagsInput.vue";
 export { default as OrielKeyValue } from "@/components/OrielKeyValue.vue";
 export { default as OrielTable } from "@/components/OrielTable.vue";
+export { default as OrielInfolist } from "@/components/OrielInfolist.vue";
+export { default as OrielTextEntry } from "@/components/OrielTextEntry.vue";
+export { default as OrielIconEntry } from "@/components/OrielIconEntry.vue";
+export { default as OrielImageEntry } from "@/components/OrielImageEntry.vue";
+export { default as OrielColorEntry } from "@/components/OrielColorEntry.vue";
+export { default as OrielKeyValueEntry } from "@/components/OrielKeyValueEntry.vue";
+export { default as OrielRepeatableEntry } from "@/components/OrielRepeatableEntry.vue";
 export { default as OrielAction } from "@/components/OrielAction.vue";
 export { default as OrielActionGroup } from "@/components/OrielActionGroup.vue";
 export { default as OrielToaster } from "@/components/OrielToaster.vue";
