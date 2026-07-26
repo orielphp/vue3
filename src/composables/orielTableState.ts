@@ -78,6 +78,11 @@ interface TableStateProps {
     // Explicit override for a hand-wired mount outside OrielPage (ADR-0021
     // D5); when unset, the injected envelope prop name is used instead.
     envelopePropName?: string;
+    // The table's query string identity (ADR-0037 T1). When present, every
+    // parameter this composable writes is nested under it, so a second table
+    // on the same page cannot collide. When absent, the bare keys are written
+    // exactly as before, which is what keeps the change additive.
+    queryStringIdentifier?: string;
 }
 
 // Typing debounce before the search navigates, so a keystroke does not fire a
@@ -105,10 +110,36 @@ export function useOrielTableState(props: TableStateProps) {
     // inject into anyway, so it is left to fall back to an unscoped visit.
     const propName = props.envelopePropName ?? (getCurrentInstance() ? inject(orielEnvelopePropKey, undefined) : undefined);
 
+    /**
+     * The wire name of a logical parameter (ADR-0037 T1). This is the ONE place
+     * the identity is applied, so every mutator below keeps writing the logical
+     * names it always wrote and no second namespaced code path exists.
+     *
+     * An unnamespaced table returns the key untouched. A namespaced one nests
+     * it: `sort` becomes `tasks[sort]`, and an already-bracketed key keeps its
+     * own brackets on the outside of the new one, so `filter[status]` becomes
+     * `tasks[filter][status]` rather than the unparseable `tasks[filter[status]]`.
+     */
+    function paramName(key: string): string {
+        const identifier = props.queryStringIdentifier;
+
+        if (identifier === undefined) {
+            return key;
+        }
+
+        const bracket = key.indexOf("[");
+
+        return bracket === -1
+            ? `${identifier}[${key}]`
+            : `${identifier}[${key.slice(0, bracket)}]${key.slice(bracket)}`;
+    }
+
     function navigate(params: Record<string, string | null>): void {
         const url = new URL(window.location.href);
 
-        for (const [key, value] of Object.entries(params)) {
+        for (const [logical, value] of Object.entries(params)) {
+            const key = paramName(logical);
+
             if (value === null) {
                 url.searchParams.delete(key);
             } else {

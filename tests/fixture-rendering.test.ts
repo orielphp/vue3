@@ -442,6 +442,20 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Katherine Johnson");
     },
 
+    "pages/nested-tables.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/nested-tables.json");
+        const wrapper = mount(OrielRenderer, { props: { envelope } });
+
+        // Two tables, one page (ADR-0037 T1). Both render, and both render
+        // their own rows: the fixture's point is that they coexist.
+        const tables = wrapper.findAll('[data-slot="table"]');
+
+        expect(tables).toHaveLength(2);
+        expect(tables[0]!.text()).toContain("Apollo");
+        expect(tables[1]!.text()).toContain("Draft the brief");
+        expect(wrapper.text()).toContain("Tasks");
+    },
+
     "nodes/table-interactive.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-interactive.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -562,7 +576,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("[data-slot='entry-placeholder']").text()).toBe("No notes yet");
 
         // The image alt is always present (ADR-0024 D5, required by design).
-        expect(wrapper.find("img").attributes("alt")).toBe("avatar");
+        // The alt falls back to the DERIVED label, never the raw attribute
+        // name (ADR-0024 amendment 2026-07-26).
+        expect(wrapper.find("img").attributes("alt")).toBe("Avatar");
         expect(wrapper.find("[data-slot='table-color']").exists()).toBe(true);
     },
 

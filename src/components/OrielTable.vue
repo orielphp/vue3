@@ -97,6 +97,10 @@ const props = defineProps<{
     // holds either.
     columns?: (TableColumn | LayoutContainer)[];
     reorderableColumns?: boolean;
+    // The table's query string identity (ADR-0037 T1). Present only when the
+    // server declared one, and its presence is what makes this table namespace
+    // its own state instead of writing the bare keys.
+    queryStringIdentifier?: string;
     rows?: TableRowData[];
     sort?: TableSortState;
     search?: TableSearchState;
@@ -178,7 +182,7 @@ const columns = computed<TableColumn[]>(() =>
 // toggleable() and reorderableColumns() outright there, and isManageable is
 // forced false here so no manager chrome can reach the toolbar even if a
 // hand-written envelope carried a toggleable column.
-const manager = useColumnManager(columns, tr, { reorderable: props.reorderableColumns && !isLayoutMode.value });
+const manager = useColumnManager(columns, tr, { wireId: props.id, reorderable: props.reorderableColumns && !isLayoutMode.value });
 const { visibleColumns, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
     manager;
 const headerRowRef = ref<HTMLElement | null>(null);
