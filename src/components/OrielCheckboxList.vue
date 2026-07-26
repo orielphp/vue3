@@ -23,6 +23,7 @@ const props = defineProps<{
     disabled?: boolean;
     required?: boolean;
     live?: boolean;
+    hiddenLabel?: boolean;
 }>();
 
 const labelId = useId();
@@ -53,7 +54,7 @@ function optionId(value: OptionValue): string {
 
 <template>
     <Field :data-invalid="error ? true : undefined">
-        <FieldLabel :id="labelId">
+        <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
         <div

@@ -36,6 +36,7 @@ const props = defineProps<{
     disabled?: boolean;
     required?: boolean;
     live?: boolean;
+    hiddenLabel?: boolean;
 }>();
 
 const labelId = useId();
@@ -193,7 +194,7 @@ onBeforeUnmount(() => sortable?.destroy());
 
 <template>
     <Field :data-invalid="invalid">
-        <FieldLabel :id="labelId">
+        <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 

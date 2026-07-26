@@ -14,6 +14,7 @@ const props = defineProps<{
     required?: boolean;
     live?: boolean;
     rows?: number;
+    hiddenLabel?: boolean;
 }>();
 
 const id = useId();
@@ -23,7 +24,7 @@ const errors = computed(() => (error.value ? [error.value] : undefined));
 
 <template>
     <Field :data-invalid="error ? true : undefined">
-        <FieldLabel v-if="label" :for="id">
+        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
         <Textarea

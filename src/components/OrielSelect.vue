@@ -48,6 +48,7 @@ const props = defineProps<{
     optionsUrl?: string;
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
+    hiddenLabel?: boolean;
 }>();
 
 const id = useId();
@@ -244,7 +245,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
 
 <template>
     <Field :data-invalid="hasError ? true : undefined">
-        <FieldLabel v-if="label" :for="id">
+        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
