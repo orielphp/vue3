@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { computed, nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 // The form fixtures mount OrielForm, which builds an Inertia form; stub it
@@ -19,10 +19,28 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
+import { orielRegionsKey } from "@/composables/orielPage";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 
 installConsoleGuard();
+
+/**
+ * The tasks table a page would serve under `regions.tasks`. Hand-built rather
+ * than loaded, because no fixture can hold it (ADR-0039 R3): it is not part of
+ * any envelope.
+ */
+function regionTasksTableNode(): OrielNode {
+    return {
+        type: "table",
+        props: {
+            id: "tasks-table",
+            queryStringIdentifier: "tasks",
+            columns: [{ key: "title", label: "Title" }],
+            rows: [{ _key: "1", title: "Write the ADR" }],
+        },
+    };
+}
 
 /**
  * One rendering assertion per fixture, keyed by path relative to the
@@ -454,6 +472,34 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(tables[0]!.text()).toContain("Apollo");
         expect(tables[1]!.text()).toContain("Draft the brief");
         expect(wrapper.text()).toContain("Tasks");
+    },
+
+    "pages/page-with-region.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/page-with-region.json");
+
+        // The fixture can only carry the PLACEHOLDER, because a region's content
+        // travels in a sibling Inertia prop rather than in the envelope
+        // (ADR-0039 R3). So the map a page would provide is supplied here, and
+        // what this asserts is the join: the placeholder resolves its name
+        // against that map and renders the nodes through the ordinary renderer.
+        const wrapper = mount(OrielRenderer, {
+            props: { envelope },
+            global: {
+                provide: {
+                    [orielRegionsKey as symbol]: computed(() => ({
+                        tasks: [regionTasksTableNode()],
+                    })),
+                },
+            },
+        });
+
+        expect(wrapper.find("form").exists()).toBe(true);
+        expect((wrapper.find('[data-slot="input"]').element as HTMLInputElement).value).toBe("Apollo");
+        expect(wrapper.text()).toContain("Tasks");
+
+        // The region's own content, which is not in the fixture at all.
+        expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("Write the ADR");
     },
 
     "nodes/table-interactive.json": () => {

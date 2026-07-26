@@ -1,7 +1,7 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
 import { getCurrentInstance, inject, ref } from "vue";
-import { orielEnvelopePropKey } from "./orielPage";
+import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "./orielPage";
 
 export interface TableSortState {
     column: string;
@@ -110,6 +110,34 @@ export function useOrielTableState(props: TableStateProps) {
     // inject into anyway, so it is left to fall back to an unscoped visit.
     const propName = props.envelopePropName ?? (getCurrentInstance() ? inject(orielEnvelopePropKey, undefined) : undefined);
 
+    // The enclosing region's name, if this table sits inside one (ADR-0039 R2).
+    // Guarded by getCurrentInstance() for the same reason propName is: this
+    // composable is called outside any component in a few unit tests.
+    //
+    // An explicit envelopePropName override wins over a region, because it is
+    // the documented escape hatch for a hand-wired mount and a caller naming a
+    // prop outright has said what it wants scoped.
+    const regionName = props.envelopePropName === undefined && getCurrentInstance()
+        ? inject(orielRegionNameKey, undefined)
+        : undefined;
+
+    /**
+     * What this table's state visit fetches. Three cases, all pinned:
+     *
+     *  - inside a region: just that region's prop, so the envelope closure never
+     *    runs server-side and no other region is touched;
+     *  - inside an OrielPage but no region: the envelope, unchanged since
+     *    ADR-0021 D5;
+     *  - neither: an unscoped full reload, unchanged since before that.
+     */
+    function scopedProps(): string[] | undefined {
+        if (regionName !== undefined) {
+            return [orielRegionPropPath(regionName)];
+        }
+
+        return propName !== undefined ? [propName] : undefined;
+    }
+
     /**
      * The wire name of a logical parameter (ADR-0037 T1). This is the ONE place
      * the identity is applied, so every mutator below keeps writing the logical
@@ -147,10 +175,23 @@ export function useOrielTableState(props: TableStateProps) {
             }
         }
 
+        const only = scopedProps();
+
         router.get(url.pathname + url.search, {}, {
-            ...(propName !== undefined ? { only: [propName] } : {}),
+            ...(only !== undefined ? { only } : {}),
             preserveState: true,
             preserveScroll: true,
+            // Laravel's `errors` bag is shared through Inertia::always(), so it
+            // is resent on every partial INCLUDING this one, resolved from a
+            // session whose flashed bag the failing submit already consumed.
+            // Without this it comes back empty and the client's shallow prop
+            // spread writes that emptiness over the live errors, so sorting a
+            // table silently cleared the validation messages on a form beside
+            // it. Pre-existing, found while auditing what rides a region visit
+            // (ADR-0039 R4), and fixed on every path rather than only the new
+            // one: the defect is identical on all three and two behaviours in
+            // one composable would be worse than the bug.
+            preserveErrors: true,
             onStart: () => {
                 loading.value = true;
             },

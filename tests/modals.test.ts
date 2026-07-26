@@ -4,16 +4,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // A plain shared page whose oriel bag the test sets before mounting; the host
 // consumes the effects present at mount (its onMounted flush), which is enough
 // to exercise consumption, dedupe, and tolerance without Inertia reactivity.
-const { oriel } = vi.hoisted(() => ({
+const { oriel, pageRegions, reload } = vi.hoisted(() => ({
     oriel: {
         notifications: [] as unknown[],
         effects: [] as Array<Record<string, unknown>>,
         modals: {} as Record<string, string>,
     },
+    // The page's declared regions (ADR-0039), which the refresh effect checks a
+    // name against before firing a visit.
+    pageRegions: { value: undefined as Record<string, unknown> | undefined },
+    reload: vi.fn(),
 }));
 
 vi.mock("@inertiajs/vue3", () => ({
-    usePage: () => ({ props: { oriel } }),
+    usePage: () => ({ props: { oriel, regions: pageRegions.value } }),
+    router: { reload },
 }));
 
 import type { OrielNode } from "@/index";
@@ -31,6 +36,8 @@ const modals = useOrielModals();
 
 beforeEach(() => {
     oriel.effects = [];
+    pageRegions.value = undefined;
+    reload.mockReset();
     modals.closeAll();
     spies.warn.mockClear();
 });
@@ -156,5 +163,70 @@ describe("prefill resolution", () => {
 
     it("fetches nothing when prefill is explicitly false", () => {
         expect(resolvePrefillUrl(modalNode({ prefill: false }))).toBeUndefined();
+    });
+});
+
+// ADR-0039 R5: the refresh effect, deferred twice before this record. It reloads
+// one region as a partial visit and never navigates, so it cannot disturb a form
+// with unsaved edits elsewhere on the page.
+describe("the refresh effect", () => {
+    it("reloads only the named region", () => {
+        pageRegions.value = { tasks: [] };
+        oriel.effects = [{ id: "r1", type: "refresh", region: "tasks" }];
+
+        shallowMount(OrielModalHost);
+
+        expect(reload).toHaveBeenCalledWith({ only: ["regions.tasks"] });
+    });
+
+    it("dev-warns and fires no visit for a region the page does not declare", () => {
+        // The elected posture (R5b): the server throws on a malformed name, the
+        // client tolerates an unknown one, because an effect may legitimately
+        // outlive the page shape that raised it.
+        pageRegions.value = { tasks: [] };
+        oriel.effects = [{ id: "r2", type: "refresh", region: "ghosts" }];
+
+        shallowMount(OrielModalHost);
+
+        expect(reload).not.toHaveBeenCalled();
+        expect(spies.warn).toHaveBeenCalledWith(expect.stringContaining('unknown region "ghosts"'));
+        spies.warn.mockClear();
+    });
+
+    it("dev-warns and fires no visit when the page declares no regions at all", () => {
+        oriel.effects = [{ id: "r3", type: "refresh", region: "tasks" }];
+
+        shallowMount(OrielModalHost);
+
+        expect(reload).not.toHaveBeenCalled();
+        expect(spies.warn).toHaveBeenCalledWith(expect.stringContaining('unknown region "tasks"'));
+        spies.warn.mockClear();
+    });
+
+    it("dev-warns and fires no visit for a refresh naming no region", () => {
+        pageRegions.value = { tasks: [] };
+        oriel.effects = [{ id: "r4", type: "refresh" }];
+
+        shallowMount(OrielModalHost);
+
+        expect(reload).not.toHaveBeenCalled();
+        expect(spies.warn).toHaveBeenCalledWith(expect.stringContaining("names no region"));
+        spies.warn.mockClear();
+    });
+
+    it("still processes a modal effect beside a refresh, so one switch handles both", () => {
+        // The positive control for the three suppressions above, and the reason
+        // the refresh case lives in this switch: adding it must not cost the
+        // existing effects their handling.
+        pageRegions.value = { tasks: [] };
+        oriel.effects = [
+            { id: "r5", type: "refresh", region: "tasks" },
+            { id: "r6", type: "open-modal", node: editNode("Edit") },
+        ];
+
+        shallowMount(OrielModalHost);
+
+        expect(reload).toHaveBeenCalledWith({ only: ["regions.tasks"] });
+        expect(modals.stack.value).toHaveLength(1);
     });
 });

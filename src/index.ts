@@ -5,6 +5,7 @@ export { createDefaultRegistry, createRegistry } from "./registry";
 export { default as OrielRenderer } from "@/components/OrielRenderer";
 export { default as OrielNodeRenderer } from "@/components/OrielNodeRenderer";
 export { default as OrielPage } from "@/components/OrielPage";
+export { default as OrielRegion } from "@/components/OrielRegion";
 export { default as OrielStack } from "@/components/OrielStack.vue";
 export { default as OrielSection } from "@/components/OrielSection.vue";
 export { default as OrielGrid } from "@/components/OrielGrid.vue";
