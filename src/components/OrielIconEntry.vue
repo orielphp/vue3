@@ -9,6 +9,7 @@ defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
     label: string;
+    hiddenLabel?: boolean;
     // { icon, color?, label } per ADR-0024 D2, the same shape a table's icon
     // column cell already carries.
     value: unknown;
@@ -29,6 +30,7 @@ const blank = computed(() => isBlank(props.value));
 <template>
     <OrielEntryFrame
         :label="label"
+        :hidden-label="hiddenLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

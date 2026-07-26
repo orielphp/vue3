@@ -9,6 +9,7 @@ defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
     label: string;
+    hiddenLabel?: boolean;
     // { value, label } per ADR-0034 C1, the same shape a table's colour
     // column cell already carries; copyable/copyMessage mirror its C1b click
     // to copy.
@@ -30,6 +31,7 @@ const blank = computed(() => isBlank(props.value));
 <template>
     <OrielEntryFrame
         :label="label"
+        :hidden-label="hiddenLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

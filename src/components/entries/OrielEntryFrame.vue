@@ -18,6 +18,12 @@ import type { OrielNode } from "@/protocol";
  */
 const props = defineProps<{
     label: string;
+    // v5-exact suppression: the <dt> STAYS, carrying the definition-list
+    // pairing and the accessible name, and goes visually hidden (v5's wrapper
+    // emits its own label element with `fi-sr-only` for the same reason).
+    // Dropping the term would leave a <dd> with nothing to describe, which is
+    // both invalid and unreadable to a screen reader.
+    hiddenLabel?: boolean;
     blank: boolean;
     placeholder?: string;
     align?: string;
@@ -49,7 +55,7 @@ const ACTION_TRIGGER_CLASS =
 
 <template>
     <dl data-slot="entry">
-        <dt data-slot="entry-label">{{ label }}</dt>
+        <dt data-slot="entry-label" :class="hiddenLabel ? 'sr-only' : undefined">{{ label }}</dt>
         <dd data-slot="entry-value" :class="valueClass">
             <!--
                 Three mutually exclusive wrappers, chosen once, the same
