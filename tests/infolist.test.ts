@@ -345,3 +345,53 @@ describe("an entry composed with layout", () => {
         expect(wrapper.text()).toContain("Ada");
     });
 });
+
+describe("blank structured values", () => {
+    // Found in the ADR-0036 rule 3 visual pass: a non-text entry always
+    // serializes a structured payload, so a null underlying attribute arrives
+    // as { value: null, ... } and was never recognised as blank.
+    it("shows an image entry's placeholder when the source is null", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: {
+                    type: "image-entry",
+                    props: { label: "Owner avatar", placeholder: "No avatar", value: { value: null, alt: "Owner avatar" } },
+                },
+            },
+        });
+
+        expect(wrapper.find("[data-slot='entry-placeholder']").text()).toBe("No avatar");
+        expect(wrapper.find("img").exists()).toBe(false);
+    });
+
+    // The positive control: the same entry with a real source renders the image
+    // and no placeholder. Without it, the assertion above would pass against an
+    // image entry that had stopped rendering images altogether.
+    it("still renders an image entry that has a source", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: {
+                    type: "image-entry",
+                    props: { label: "Owner avatar", placeholder: "No avatar", value: { value: "/a.png", alt: "Owner avatar" } },
+                },
+            },
+        });
+
+        expect(wrapper.find("img").attributes("src")).toBe("/a.png");
+        expect(wrapper.find("[data-slot='entry-placeholder']").exists()).toBe(false);
+    });
+
+    it("leaves a decorated text entry non-blank", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: {
+                    type: "text-entry",
+                    props: { label: "Status", placeholder: "None", value: { value: "Active", badge: true } },
+                },
+            },
+        });
+
+        expect(wrapper.find("[data-slot='badge']").text()).toBe("Active");
+        expect(wrapper.find("[data-slot='entry-placeholder']").exists()).toBe(false);
+    });
+});

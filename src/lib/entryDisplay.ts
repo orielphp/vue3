@@ -32,5 +32,22 @@ export function isBlank(value: unknown): boolean {
         return true;
     }
 
-    return Array.isArray(value) && value.length === 0;
+    if (Array.isArray(value)) {
+        return value.length === 0;
+    }
+
+    // A non-text entry ALWAYS serializes a structured payload (ADR-0024 D2), so
+    // an image or a colour whose underlying attribute is null arrives as
+    // { value: null, alt } rather than as null. Without unwrapping, such an
+    // entry is never blank, its placeholder never fires, and the reader sees a
+    // label with nothing under it. Found in the ADR-0036 rule 3 visual pass, on
+    // a project with no owner.
+    //
+    // An icon payload has no `value` key and is deliberately untouched: boolean
+    // mode renders the false icon for a falsy state, which IS its value.
+    if (typeof value === "object" && "value" in value) {
+        return isBlank((value as { value: unknown }).value);
+    }
+
+    return false;
 }
