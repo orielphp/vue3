@@ -42,6 +42,7 @@ const props = withDefaults(
         required?: boolean;
         live?: boolean;
         showSuggestionsWhenEmpty?: boolean;
+        hiddenLabel?: boolean;
     }>(),
     { showSuggestionsWhenEmpty: true },
 );
@@ -139,7 +140,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
 
 <template>
     <Field :data-invalid="hasError ? true : undefined">
-        <FieldLabel :for="inputId">
+        <FieldLabel :for="inputId" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 

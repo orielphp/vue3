@@ -410,6 +410,47 @@ describe("OrielKeyValue adapter", () => {
     });
 });
 
+// hiddenLabel() reaches these group-label fields through the same shared
+// concern (2026-07-26): the group's FieldLabel stays in the DOM naming the
+// group via aria-labelledby, and only goes visually sr-only.
+describe("hiddenLabel on a group-label field", () => {
+    it("applies to date picker, radio, checkbox list, tags input, and key value", () => {
+        const { context } = makeContext({ metadata: { role: "admin" } });
+        const radioOptions = [{ value: "email", label: "Email" }];
+        const checkboxOptions = [{ value: "news", label: "News" }];
+
+        const mounts = [
+            mount(OrielDatePicker, { props: { name: "birthday", label: "Birthday", hiddenLabel: true }, ...withForm(context) }),
+            mount(OrielRadio, {
+                props: { name: "contact", label: "Preferred contact", options: radioOptions, hiddenLabel: true },
+                ...withForm(context),
+            }),
+            mount(OrielCheckboxList, {
+                props: { name: "interests", label: "Interests", options: checkboxOptions, hiddenLabel: true },
+                ...withForm(context),
+            }),
+            mount(OrielTagsInput, { props: { name: "skills", label: "Skills", hiddenLabel: true } }),
+            mount(OrielKeyValue, { props: { name: "metadata", label: "Metadata", hiddenLabel: true }, ...withForm(context) }),
+        ];
+
+        for (const wrapper of mounts) {
+            const label = wrapper.find('[data-slot="field-label"]');
+            expect(label.exists()).toBe(true);
+            expect(label.classes()).toContain("sr-only");
+        }
+    });
+
+    it("leaves the group label visible without the flag", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielRadio, {
+            props: { name: "contact", label: "Preferred contact", options: [{ value: "email", label: "Email" }] },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="field-label"]').classes()).not.toContain("sr-only");
+    });
+});
+
 describe("form-field-wave tolerance", () => {
     it("drops unknown wire props on the new field nodes", () => {
         const node: OrielNode = { type: "tags-input", props: { name: "skills", bogus: "leak", translations: { remove: "Remove :label" } } };

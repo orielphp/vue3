@@ -35,6 +35,7 @@ const props = withDefaults(
         disabled?: boolean;
         required?: boolean;
         live?: boolean;
+        hiddenLabel?: boolean;
     }>(),
     { native: true },
 );
@@ -84,7 +85,7 @@ const triggerLabel = computed(() => {
 
 <template>
     <Field :data-invalid="error ? true : undefined">
-        <FieldLabel :for="useCalendar ? undefined : id">
+        <FieldLabel :for="useCalendar ? undefined : id" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 

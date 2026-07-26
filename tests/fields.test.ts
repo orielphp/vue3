@@ -203,6 +203,47 @@ describe("OrielSelect adapter", () => {
     });
 });
 
+// hiddenLabel() ships on the shared PHP HasLabel concern (2026-07-26), so every
+// field type carries it. v5-exact: the label element STAYS in the DOM naming
+// the control, and only goes visually sr-only, matching the entry-side
+// semantics (infolist.test.ts).
+describe("hiddenLabel on a field", () => {
+    it("hides the label visually while keeping it in the DOM as the accessible name", () => {
+        const { context } = makeContext();
+        const bare = mount(OrielTextInput, { props: { name: "email", label: "Email" }, ...withForm(context) });
+        const hidden = mount(OrielTextInput, { props: { name: "email", label: "Email", hiddenLabel: true }, ...withForm(context) });
+        const explicitlyShown = mount(OrielTextInput, {
+            props: { name: "email", label: "Email", hiddenLabel: false },
+            ...withForm(context),
+        });
+
+        expect(bare.find('[data-slot="field-label"]').classes()).not.toContain("sr-only");
+        const label = hidden.find('[data-slot="field-label"]');
+        expect(label.exists()).toBe(true);
+        expect(label.text()).toContain("Email");
+        expect(label.classes()).toContain("sr-only");
+        expect(explicitlyShown.find('[data-slot="field-label"]').classes()).not.toContain("sr-only");
+    });
+
+    it("applies to every field type carrying the shared concern, not only text input", () => {
+        const { context } = makeContext();
+        const options = [{ value: "us", label: "United States" }];
+
+        const mounts = [
+            mount(OrielTextarea, { props: { name: "notes", label: "Notes", hiddenLabel: true }, ...withForm(context) }),
+            mount(OrielCheckbox, { props: { name: "terms", label: "Terms", hiddenLabel: true }, ...withForm(context) }),
+            mount(OrielToggle, { props: { name: "notify", label: "Notify", hiddenLabel: true }, ...withForm(context) }),
+            mount(OrielSelect, { props: { name: "country", label: "Country", options, hiddenLabel: true }, ...withForm(context) }),
+        ];
+
+        for (const wrapper of mounts) {
+            const label = wrapper.find('[data-slot="field-label"]');
+            expect(label.exists()).toBe(true);
+            expect(label.classes()).toContain("sr-only");
+        }
+    });
+});
+
 describe("field tolerance", () => {
     it("drops unknown wire props on a field node", () => {
         const node: OrielNode = { type: "text-input", props: { name: "email", bogus: "leak" } };

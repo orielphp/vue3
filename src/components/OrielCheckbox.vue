@@ -12,6 +12,7 @@ const props = defineProps<{
     disabled?: boolean;
     required?: boolean;
     live?: boolean;
+    hiddenLabel?: boolean;
 }>();
 
 const id = useId();
@@ -30,7 +31,7 @@ const errors = computed(() => (error.value ? [error.value] : undefined));
             @update:model-value="live && validate()"
         />
         <FieldContent>
-            <FieldLabel v-if="label" :for="id">
+            <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
                 {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
             </FieldLabel>
             <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
