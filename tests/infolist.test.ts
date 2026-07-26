@@ -157,6 +157,59 @@ describe("OrielTextEntry", () => {
             expect(wrapper.find('[data-slot="entry-list-toggle"]').attributes("aria-expanded")).toBe("true");
         });
     });
+
+    // ADR-0036 E1: url() and action() ship on an entry, matching v5, and
+    // unconditionally (an infolist has no row anchor to nest inside, unlike
+    // ADR-0033's table cell precedence).
+    describe("url() and action()", () => {
+        it("wraps the value in a link when url is set", () => {
+            const wrapper = mount(OrielNodeRenderer, {
+                props: {
+                    node: entry({
+                        label: "Website",
+                        value: "example.com",
+                        url: "https://example.com",
+                        urlInNewTab: true,
+                    }),
+                },
+            });
+
+            const link = wrapper.find('[data-slot="entry-link"]');
+            expect(link.attributes("href")).toBe("https://example.com");
+            expect(link.attributes("target")).toBe("_blank");
+            expect(link.attributes("rel")).toBe("noopener noreferrer");
+            expect(link.text()).toBe("example.com");
+        });
+
+        it("wraps the value in the shared Action node when action is set, which wins over url", () => {
+            const wrapper = mount(OrielNodeRenderer, {
+                props: {
+                    node: entry({
+                        label: "Name",
+                        value: "Ada",
+                        url: "https://example.com/ignored",
+                        action: { type: "action", props: { label: "View profile" } },
+                    }),
+                },
+            });
+
+            expect(wrapper.find('[data-slot="entry-link"]').exists()).toBe(false);
+            const action = wrapper.find('[data-slot="entry-action"]');
+            expect(action.exists()).toBe(true);
+            expect(action.find("button").attributes("aria-label")).toBe("View profile");
+            expect(action.text()).toBe("Ada");
+        });
+
+        // Positive control: without url or action, the value renders unwrapped,
+        // proving the two branches above are additive rather than the only path.
+        it("renders unwrapped when neither url nor action is set", () => {
+            const wrapper = mount(OrielNodeRenderer, { props: { node: entry({ label: "Name", value: "Ada" }) } });
+
+            expect(wrapper.find('[data-slot="entry-link"]').exists()).toBe(false);
+            expect(wrapper.find('[data-slot="entry-action"]').exists()).toBe(false);
+            expect(wrapper.find('[data-slot="entry-value"]').text()).toBe("Ada");
+        });
+    });
 });
 
 describe("OrielIconEntry", () => {

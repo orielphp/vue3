@@ -63,7 +63,7 @@ const cellActionClass = computed<string>(
          span is display:contents so it adds no box to the cell's layout. -->
     <span data-slot="table-cell-action" class="contents">
         <OrielAction :node="node()" :class="cellActionClass">
-            <slot />
+            <template #content><slot /></template>
         </OrielAction>
     </span>
 </template>

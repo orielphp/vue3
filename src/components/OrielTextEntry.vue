@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import OrielEntryFrame from "@/components/entries/OrielEntryFrame.vue";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import { isBlank } from "@/lib/entryDisplay";
+import type { OrielNode } from "@/protocol";
 
 // inheritAttrs off so any undeclared wire prop never leaks onto the DOM; the
 // value renders entirely through OrielEntryFrame and OrielTableCell.
@@ -15,6 +16,10 @@ const props = defineProps<{
     align?: string;
     wrap?: boolean;
     tooltip?: string;
+    // ADR-0036 E1: url()/action() ship on every entry, unconditionally.
+    url?: string;
+    urlInNewTab?: boolean;
+    action?: OrielNode;
     badge?: boolean;
     color?: string;
     limit?: number;
@@ -56,7 +61,16 @@ function toggle(): void {
 </script>
 
 <template>
-    <OrielEntryFrame :label="label" :blank="blank" :placeholder="placeholder" :align="align" :wrap="wrap">
+    <OrielEntryFrame
+        :label="label"
+        :blank="blank"
+        :placeholder="placeholder"
+        :align="align"
+        :wrap="wrap"
+        :url="url"
+        :url-in-new-tab="urlInNewTab"
+        :action="action"
+    >
         <template v-if="asList">
             <ul v-if="bulleted" class="list-disc space-y-1 ps-5" data-slot="entry-list">
                 <li v-for="(item, index) in visibleItems" :key="index">{{ item }}</li>

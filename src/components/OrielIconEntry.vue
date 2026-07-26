@@ -3,6 +3,7 @@ import { computed } from "vue";
 import OrielEntryFrame from "@/components/entries/OrielEntryFrame.vue";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import { isBlank } from "@/lib/entryDisplay";
+import type { OrielNode } from "@/protocol";
 
 defineOptions({ inheritAttrs: false });
 
@@ -15,6 +16,10 @@ const props = defineProps<{
     align?: string;
     wrap?: boolean;
     tooltip?: string;
+    // ADR-0036 E1: url()/action() ship on every entry, unconditionally.
+    url?: string;
+    urlInNewTab?: boolean;
+    action?: OrielNode;
     size?: string;
 }>();
 
@@ -22,7 +27,16 @@ const blank = computed(() => isBlank(props.value));
 </script>
 
 <template>
-    <OrielEntryFrame :label="label" :blank="blank" :placeholder="placeholder" :align="align" :wrap="wrap">
+    <OrielEntryFrame
+        :label="label"
+        :blank="blank"
+        :placeholder="placeholder"
+        :align="align"
+        :wrap="wrap"
+        :url="url"
+        :url-in-new-tab="urlInNewTab"
+        :action="action"
+    >
         <OrielTableCell :column="{ key: label, type: 'icon', size, tooltip }" :value="value" />
     </OrielEntryFrame>
 </template>

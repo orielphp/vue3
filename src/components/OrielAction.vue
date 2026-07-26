@@ -36,8 +36,14 @@ const props = defineProps<{
 // date, a count) is frequently not a usable name for a control. Everything else
 // about the action, its dispatch, its confirmation hoisting, and its modal, is
 // the same code path a row action takes; this slot is the only difference.
-const slots = defineSlots<{ default?: () => unknown }>();
-const hasCustomContent = computed(() => slots.default !== undefined);
+// The slot is NAMED rather than default, and that is load bearing. The
+// recursive renderer builds an action's DEFAULT slot from its wire children,
+// which for a form modal are its inline schema fields; a default trigger slot
+// therefore renders a modal's form inside its own button. Found exactly that
+// way, on nodes/action-modal.json. A named slot cannot collide, because no core
+// node emits a `content` slot region on an action.
+const slots = defineSlots<{ content?: () => unknown }>();
+const hasCustomContent = computed(() => slots.content !== undefined);
 
 // Emitted the moment this action actually dispatches, after a confirmation has
 // been answered rather than when its trigger was clicked (ADR-0035 N3b). A toast
@@ -97,7 +103,7 @@ function onClick(): void {
                 :aria-label="hasCustomContent ? label : undefined"
             >
                 <LoaderCircle v-if="processing" class="size-4 animate-spin" />
-                <slot>{{ label }}</slot>
+                <slot name="content">{{ label }}</slot>
             </Button>
         </AlertDialogTrigger>
         <OrielConfirmDialog
@@ -119,6 +125,12 @@ function onClick(): void {
         @click="onClick"
     >
         <LoaderCircle v-if="processing" class="size-4 animate-spin" />
-        {{ label }}
+        <!-- The trigger slot belongs on BOTH paths. It was only on the
+             confirming one, so an ADR-0033 cell action WITHOUT
+             requiresConfirmation rendered the action's label where that record
+             says the cell's own value should show. The playground's cell action
+             happens to confirm, so the defect never surfaced there; an infolist
+             entry action, which has no reason to confirm, hit it at once. -->
+        <slot name="content">{{ label }}</slot>
     </Button>
 </template>
