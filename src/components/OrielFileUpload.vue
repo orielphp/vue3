@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -109,9 +109,42 @@ interface Row {
     percentage?: number;
     message?: string;
     abort?: AbortController;
+    /** An object URL for a file picked in this page, revoked when the row goes. */
+    objectUrl?: string;
 }
 
 let nextRowId = 0;
+
+/**
+ * Whether a row is an image, and where to draw it from. The decision is the
+ * descriptor's `mime` and nothing else: a previewable() flag beside it would be
+ * a second source of truth for one fact the disk already knows, and the two
+ * would drift the first time an author set one and not the other.
+ *
+ * A file picked in this page previews from its own bytes, so the thumbnail is up
+ * before the upload finishes and the network is never asked. A file the record
+ * already held previews from the URL its descriptor arrived with, which is the
+ * zero-fetch stored-value guarantee holding: no request asks the server what it
+ * has already said.
+ */
+function isImage(row: Row): boolean {
+    return row.descriptor?.mime?.startsWith("image/") === true || row.objectUrl !== undefined;
+}
+
+function thumbnailFor(row: Row): string | undefined {
+    if (!isImage(row)) {
+        return undefined;
+    }
+
+    return row.objectUrl ?? row.descriptor?.url;
+}
+
+function releaseObjectUrl(row: Row): void {
+    if (row.objectUrl !== undefined) {
+        URL.revokeObjectURL(row.objectUrl);
+        row.objectUrl = undefined;
+    }
+}
 
 // The wire's descriptors seed the rows, which is the whole of the zero-fetch
 // stored-value render: nothing here asks the server what it already told us.
@@ -229,8 +262,17 @@ async function upload(file: File): Promise<void> {
 
     const abort = new AbortController();
     const id = nextRowId++;
-    const pending: Row = { id, name: file.name, state: "uploading", percentage: 0, abort };
+    const pending: Row = {
+        id,
+        name: file.name,
+        state: "uploading",
+        percentage: 0,
+        abort,
+        objectUrl: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
+    };
+    const replaced = props.multiple === true ? [] : rows.value;
     rows.value = props.multiple === true ? [...rows.value, pending] : [pending];
+    replaced.forEach(releaseObjectUrl);
 
     // Everything past this point reaches the row THROUGH rows.value by id. The
     // object literal above is not the object the ref holds: a ref deep-reactifies
@@ -349,9 +391,16 @@ function remove(row: Row): void {
     // file: an unclaimed temporary is the prune command's to sweep, and a
     // retained one still belongs to the record until the submit says otherwise.
     row.abort?.abort();
+    releaseObjectUrl(row);
     rows.value = rows.value.filter((entry) => entry !== row);
     commitFromRows();
 }
+
+// An object URL pins its blob until it is revoked, so a form left and returned to
+// would leak one per file previewed. The row owns it and hands it back.
+onBeforeUnmount(() => {
+    rows.value.forEach(releaseObjectUrl);
+});
 
 const dragging = ref(false);
 
@@ -421,6 +470,19 @@ function onDrop(event: DragEvent): void {
                 class="border-input flex items-center gap-3 rounded-md border px-3 py-2 text-sm"
                 :data-state="row.state"
             >
+                <!--
+                    Decorative by construction: the filename beside it is already
+                    the row's accessible name, so an alt repeating it would make a
+                    screen reader say the same file twice.
+                -->
+                <img
+                    v-if="thumbnailFor(row)"
+                    :src="thumbnailFor(row)"
+                    alt=""
+                    class="border-input size-9 shrink-0 rounded border object-cover"
+                    data-slot="oriel-file-thumbnail"
+                >
+
                 <span class="min-w-0 flex-1 truncate">
                     <a
                         v-if="row.state === 'settled' && row.descriptor?.url"
