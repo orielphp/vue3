@@ -16,6 +16,7 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 6. A feature that depends on middleware Laravel disables under the testing environment (CSRF is the archetype: `PreventRequestForgery::runningUnitTests()`, and Pest's browser server runs the kernel in-process, so BOTH Pest layers are inside the exemption) cannot be proven by either Pest layer. It requires live verification, and the gap is recorded with the feature. Precedent: the ADR-0033 cell edit shipped green while 419ing on every real click, alongside the presence-versus-geometry precedent in rule 3(c).
 7. A mutation check runs against COMMITTED work: commit the fix, then break it, then restore. `git checkout <file>` reverts the WHOLE file, so running it while that file still carries uncommitted session work destroys the fix along with the mutation (precedent: the ADR-0033 cell-edit CSRF session). If the work cannot be committed first, revert only the mutation hunk by hand.
 8. A browser-layer mutation check must rebuild the PLAYGROUND assets, not only the renderer: the playground serves a pre-built bundle, so a renderer-only rebuild leaves the mutation unobserved and yields a false verdict (precedent: ADR-0037's table-namespacing check).
+9. When the behaviour under test is something the CLIENT does, assert the REQUEST the client makes (headers, URL, payload), not only the resulting DOM, which the server may produce identically either way. Precedent: ADR-0039's mutation A left 18 browser tests green while the feature was broken.
 
 ## Doctrine (2026-07-26)
 
