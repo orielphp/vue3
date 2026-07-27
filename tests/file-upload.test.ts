@@ -372,3 +372,108 @@ describe("the inert-control line", () => {
         expect(wrapper.find('[data-slot="oriel-file-drop"]').exists()).toBe(true);
     });
 });
+
+/**
+ * ADR-0042 amendment: the thumbnail is driven off the descriptor's `mime`, so
+ * there is no previewable() flag to keep in sync with it. One source of truth.
+ */
+describe("the image thumbnail", () => {
+    it("draws one for a stored image, from the URL the descriptor already carries", () => {
+        const { wrapper } = mountField({
+            files: [{ value: "tok", name: "face.png", mime: "image/png", url: "https://cdn.test/face.png" }],
+            default: "tok",
+        });
+
+        const image = wrapper.find("[data-slot='oriel-file-thumbnail']");
+
+        expect(image.exists()).toBe(true);
+        expect(image.attributes("src")).toBe("https://cdn.test/face.png");
+        // Decorative: the filename beside it is the accessible name already, so a
+        // second announcement of the same thing is noise, not information.
+        expect(image.attributes("alt")).toBe("");
+    });
+
+    it("draws none for a non-image, however linkable it is", () => {
+        const { wrapper } = mountField({
+            files: [{ value: "tok", name: "notes.pdf", mime: "application/pdf", url: "https://cdn.test/notes.pdf" }],
+            default: "tok",
+        });
+
+        expect(wrapper.find("[data-slot='oriel-file-thumbnail']").exists()).toBe(false);
+        // The positive control for the suppression above: the row is rendered and
+        // linked, so the missing thumbnail is a decision rather than a broken row.
+        expect(wrapper.find("[data-slot='oriel-file-list'] a").attributes("href")).toBe("https://cdn.test/notes.pdf");
+    });
+
+    it("draws none for an image the disk could mint no URL for", () => {
+        const { wrapper } = mountField({
+            files: [{ value: "tok", name: "face.png", mime: "image/png" }],
+            default: "tok",
+        });
+
+        expect(wrapper.find("[data-slot='oriel-file-thumbnail']").exists()).toBe(false);
+        expect(wrapper.text()).toContain("face.png");
+    });
+
+    it("costs no request of its own: a stored image still renders with zero fetches", async () => {
+        const captured = stubXhr();
+
+        const { wrapper } = mountField({
+            files: [{ value: "tok", name: "face.png", mime: "image/png", url: "https://cdn.test/face.png" }],
+            default: "tok",
+        });
+
+        await nextTick();
+
+        expect(wrapper.find("[data-slot='oriel-file-thumbnail']").exists()).toBe(true);
+        // Rule 9: the thumbnail is in the DOM either way, so the proof that the
+        // stored-value guarantee held is the absence of the REQUEST, not the img.
+        expect(captured).toHaveLength(0);
+    });
+
+    it("previews a freshly picked image from the local file, before any URL comes back", async () => {
+        const captured = stubXhr();
+
+        const created: Blob[] = [];
+        const revoked: string[] = [];
+        const objectUrl = vi.fn((blob: Blob) => {
+            created.push(blob);
+
+            return `blob:local/${created.length}`;
+        });
+
+        const originalCreate = URL.createObjectURL;
+        const originalRevoke = URL.revokeObjectURL;
+        URL.createObjectURL = objectUrl as unknown as typeof URL.createObjectURL;
+        URL.revokeObjectURL = ((url: string) => revoked.push(url)) as typeof URL.revokeObjectURL;
+
+        const { wrapper } = mountField();
+        const file = new File(["bytes"], "new.png", { type: "image/png" });
+
+        const input = wrapper.find("input[type='file']");
+        Object.defineProperty(input.element, "files", { value: [file], configurable: true });
+        await input.trigger("change");
+        await nextTick();
+
+        // Drawn from the bytes already in the page, so the preview is up before the
+        // upload has even finished and it costs the network nothing.
+        expect(wrapper.find("[data-slot='oriel-file-thumbnail']").attributes("src")).toBe("blob:local/1");
+        expect(created).toHaveLength(1);
+
+        (captured[0] as CapturedRequest).respond(200, { value: "fresh-token", name: "new.png", mime: "image/png" });
+        await settle();
+        await nextTick();
+
+        // The settled row keeps previewing from the bytes it already has, so the
+        // upload costs exactly one request and the preview costs none.
+        expect(wrapper.find("[data-slot='oriel-file-thumbnail']").attributes("src")).toBe("blob:local/1");
+        expect(captured).toHaveLength(1);
+
+        // Removing the row hands the blob back rather than leaking it.
+        await wrapper.find("[data-slot='oriel-file-list'] button").trigger("click");
+        expect(revoked).toContain("blob:local/1");
+
+        URL.createObjectURL = originalCreate;
+        URL.revokeObjectURL = originalRevoke;
+    });
+});
