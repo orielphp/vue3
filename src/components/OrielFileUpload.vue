@@ -310,9 +310,9 @@ function validationMessage(body: unknown): string | undefined {
     return typeof message === "string" && message !== "" ? message : undefined;
 }
 
-function accepted(list: FileList | null): void {
+function accepted(list: FileList | null): Promise<unknown> {
     if (list === null) {
-        return;
+        return Promise.resolve();
     }
 
     const incoming = [...list];
@@ -329,17 +329,19 @@ function accepted(list: FileList | null): void {
         }];
     }
 
-    for (const file of incoming.slice(0, Math.max(0, room))) {
-        void upload(file);
-    }
+    return Promise.all(incoming.slice(0, Math.max(0, room)).map((file) => upload(file)));
 }
 
 function onPick(event: Event): void {
     const input = event.target as HTMLInputElement;
-    accepted(input.files);
+
     // Clearing lets the same file be chosen twice in a row, which is otherwise
-    // silently inert because the input's value has not changed.
-    input.value = "";
+    // silently inert because the input's value has not changed. It waits for the
+    // upload to settle because clearing detaches the File from the input, and a
+    // request still reading that blob has no defined behaviour to rely on.
+    void accepted(input.files).finally(() => {
+        input.value = "";
+    });
 }
 
 function remove(row: Row): void {
@@ -360,7 +362,9 @@ function onDrop(event: DragEvent): void {
         return;
     }
 
-    accepted(event.dataTransfer?.files ?? null);
+    // A dropped file is not attached to the input, so there is nothing to clear
+    // and nothing to wait for.
+    void accepted(event.dataTransfer?.files ?? null);
 }
 </script>
 
@@ -375,12 +379,19 @@ function onDrop(event: DragEvent): void {
             is never hidden from assistive technology or from the tab order: drag
             and drop is the accelerator, and the keyboard path is the control.
         -->
+        <!--
+            Hidden rather than dimmed once the field is full. A single-file field
+            at capacity was rendering a live-looking "Choose a file" panel that
+            did nothing, which is the inert control the project doctrine says to
+            omit rather than reproduce. Removing the file brings it back.
+        -->
         <label
+            v-if="!atCapacity"
             :for="inputId"
             class="border-input hover:bg-accent/40 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed px-4 py-6 text-sm transition-colors"
             :class="[
                 dragging ? 'border-primary bg-accent/60' : '',
-                disabled || atCapacity ? 'pointer-events-none opacity-60' : '',
+                disabled ? 'pointer-events-none opacity-60' : '',
             ]"
             data-slot="oriel-file-drop"
             @dragover.prevent="dragging = true"
@@ -396,7 +407,7 @@ function onDrop(event: DragEvent): void {
                 :name="name"
                 :accept="accept"
                 :multiple="multiple === true"
-                :disabled="disabled === true || atCapacity"
+                :disabled="disabled === true"
                 :aria-labelledby="labelId"
                 :aria-invalid="displayErrors ? true : undefined"
                 @change="onPick"
