@@ -118,6 +118,8 @@ const props = defineProps<{
     selectable?: boolean;
     // ADR-0040 T2: suppress the cross-page "Select all :total" offer.
     selectCurrentPageOnly?: boolean;
+    // The ADR-0040 amendment: keep the selection across a search or filter change.
+    keepSelectionWhenFiltered?: boolean;
     // deferFilters(false) on the wire: filters apply per change with no Apply
     // button; omitted means the deferred default (ADR-0030 D5).
     liveFilters?: boolean;

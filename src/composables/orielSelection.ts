@@ -10,6 +10,11 @@ interface SelectionProps {
     // ADR-0040 T2: the table declined the cross-page offer, so the banner never
     // offers "Select all :total" and the selection stays what the reader sees.
     selectCurrentPageOnly?: boolean;
+    // The ADR-0040 amendment: deselectAllRecordsWhenFiltered(false) on the core
+    // side. Positive on the wire rather than a false-valued mirror of the setter,
+    // because Vue coerces an ABSENT boolean defineProps prop to false, so a
+    // negative flag would read as an opt-out on every table that never asked.
+    keepSelectionWhenFiltered?: boolean;
 }
 
 /**
@@ -68,6 +73,15 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     watch(
         () => [props.search?.value ?? "", ...(props.filters ?? []).map((filter) => filter.value ?? "")].join(" "),
         () => {
+            // The opt-out keeps the mode too, exclude set and all, which is what
+            // v5 does and what an author asking for it wants: a tracking-mode
+            // selection then means "everything matching the NEW query, minus the
+            // rows I unticked", because the server re-resolves the matching set
+            // from the query string that rides along at submit time.
+            if (props.keepSelectionWhenFiltered) {
+                return;
+            }
+
             mode.value = "explicit";
             selected.value = new Set();
             deselected.value = new Set();
