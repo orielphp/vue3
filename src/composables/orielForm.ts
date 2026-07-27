@@ -37,6 +37,15 @@ export interface OrielFormContext {
      * mistaken for "this step is invalid".
      */
     validateOnly(patterns: readonly string[], outcome: ScopedValidationOutcome): void;
+    /**
+     * Registers a callback the form runs immediately before a submit leaves
+     * (ADR-0043 N2). A repeater uses it to snapshot the order its items are in
+     * at that moment, which is the only moment that order is knowable: the
+     * server keys a per-item error by the index it RECEIVED, and the reader is
+     * free to reorder afterwards. Optional so a nested context that forwards
+     * everything else does not have to invent one.
+     */
+    onBeforeSubmit?(callback: () => void): void;
 }
 
 export interface ScopedValidationOutcome {

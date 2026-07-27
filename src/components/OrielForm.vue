@@ -61,6 +61,15 @@ function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): vo
         into[name] = resolveDefault(node) as FieldValue;
     }
 
+    // A repeater owns every value beneath it (ADR-0043): its own key holds the
+    // whole ordered array, and its expanded items plus its template carry field
+    // names like `items.0.title` and `items.*.title`. Collecting those as flat
+    // keys would put them in the submitted body beside the array, where Laravel
+    // reads them as neither array elements nor anything else.
+    if (activeRegistry.ownsSubtreeState(node.type)) {
+        return;
+    }
+
     for (const child of node.children ?? []) {
         collectFieldData(child, into);
     }
@@ -113,6 +122,15 @@ function reportPrecognitionFailure(failure: Parameters<typeof messageFor>[0]): v
     }
 }
 
+/**
+ * Callbacks a compound field registered to run at the last moment before a
+ * request leaves (ADR-0043 N2). A repeater snapshots the order its items are in
+ * here, because the server will key each per-item error by the index it received
+ * and the reader is free to reorder afterwards. They run for the wizard's submit
+ * too, since that routes through this same handler.
+ */
+const beforeSubmit: Array<() => void> = [];
+
 // The form proxy is read fresh on every access: Inertia may replace the
 // whole errors object on a validation round trip, so capturing it once
 // would go stale.
@@ -163,6 +181,9 @@ const context: OrielFormContext = {
     // handlers ran. Reaching it with neither having run means the response was
     // not a 204 and not a 422, and per rule 9 that has to be classified rather
     // than silently read as a failed validation.
+    onBeforeSubmit: (callback) => {
+        beforeSubmit.push(callback);
+    },
     validateOnly: (patterns, outcome) => {
         let settled = false;
         const guard = precognitionGuard(reportPrecognitionFailure);
@@ -225,6 +246,10 @@ if (modal) {
 }
 
 function onSubmit(): void {
+    for (const callback of beforeSubmit) {
+        callback();
+    }
+
     form.submit({
         preserveScroll: true,
         onSuccess: () => {

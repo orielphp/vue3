@@ -1015,6 +1015,43 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[aria-label="Reorder row"]').exists()).toBe(true);
     },
 
+    "nodes/repeater.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeater.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Line items");
+
+        // Two server-expanded items, each rendering its own field subtree with
+        // the defaults the server resolved for it.
+        const items = wrapper.findAll('[data-slot="oriel-repeater-item"]');
+        expect(items).toHaveLength(2);
+        expect((items[0]!.find("input").element as HTMLInputElement).value).toBe("Discovery workshop");
+        expect((items[1]!.find("input").element as HTMLInputElement).value).toBe("Design sprint");
+
+        // The template is a blueprint, not content: it must not render as a
+        // third item, or the reader would see an empty row nobody added.
+        expect(wrapper.find('[data-slot="oriel-repeater-add"]').exists()).toBe(true);
+    },
+
+    "nodes/repeater-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeater-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // itemLabel() resolved per item, server side, against that item's row.
+        expect(wrapper.findAll('[data-slot="oriel-repeater-item-label"]').map((label) => label.text()))
+            .toEqual(["Kick-off", "Handover"]);
+
+        // Each opted-in control is present and named from the translations bag.
+        expect(wrapper.find('[aria-label="Reorder item 1"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Duplicate item 1"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Collapse item 1"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Remove item 2"]').exists()).toBe(true);
+
+        // A field nested inside the item's Grid still renders, which is the
+        // nested-prefix case this fixture exists to cover.
+        expect(wrapper.findAll("input")).not.toHaveLength(0);
+    },
+
     "pages/profile-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/profile-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });

@@ -15,6 +15,8 @@ import OrielIconEntry from "@/components/OrielIconEntry.vue";
 import OrielImageEntry from "@/components/OrielImageEntry.vue";
 import OrielInfolist from "@/components/OrielInfolist.vue";
 import OrielKeyValue from "@/components/OrielKeyValue.vue";
+import OrielRepeater from "@/components/OrielRepeater.vue";
+import OrielRepeaterItem from "@/components/OrielRepeaterItem.vue";
 import OrielKeyValueEntry from "@/components/OrielKeyValueEntry.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
@@ -32,6 +34,7 @@ import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
+import { expandedItems, rowFromNodes } from "@/lib/repeaterItems";
 import type { OrielNode } from "./protocol";
 
 /**
@@ -45,6 +48,14 @@ export type OrielFieldDefault = (node: OrielNode) => unknown;
 export interface OrielRegistryEntry {
     component: Component;
     fieldDefault?: OrielFieldDefault;
+    /**
+     * Whether this type owns every field value in its own subtree (ADR-0043).
+     * A repeater does: its one key holds the whole ordered array, and the field
+     * names inside its expanded items and its template describe positions within
+     * that array rather than keys of the enclosing form. A form collecting them
+     * as flat keys would submit them beside the array as nonsense.
+     */
+    ownsSubtreeState?: boolean;
 }
 
 /**
@@ -52,9 +63,21 @@ export interface OrielRegistryEntry {
  * no fuzzy resolution. Namespaced types (vendor:thing) are ordinary keys.
  */
 export interface OrielRegistry {
-    register(type: string, component: Component, fieldDefault?: OrielFieldDefault): void;
+    register(type: string, component: Component, fieldDefault?: OrielFieldDefault, ownsSubtreeState?: boolean): void;
     resolve(type: string): Component | undefined;
     fieldDefault(type: string): OrielFieldDefault | undefined;
+    ownsSubtreeState(type: string): boolean;
+}
+
+/**
+ * The rows a server-expanded repeater arrived with (ADR-0043). Read out of the
+ * items' own field nodes rather than from a separate values prop, because there
+ * is no separate values prop: the expansion IS the state.
+ */
+function repeaterRows(node: OrielNode): Array<Record<string, unknown>> {
+    const field = typeof node.props?.name === "string" ? node.props.name : "";
+
+    return expandedItems(node).map((item) => rowFromNodes(item.children ?? [], field, () => ""));
 }
 
 function isRegistryEntry(value: Component | OrielRegistryEntry): value is OrielRegistryEntry {
@@ -64,15 +87,22 @@ function isRegistryEntry(value: Component | OrielRegistryEntry): value is OrielR
 export function createRegistry(components: Record<string, Component | OrielRegistryEntry> = {}): OrielRegistry {
     const componentsByType = new Map<string, Component>();
     const fieldDefaultsByType = new Map<string, OrielFieldDefault>();
+    const subtreeOwners = new Set<string>();
 
     const registry: OrielRegistry = {
-        register(type, component, fieldDefault) {
+        register(type, component, fieldDefault, ownsSubtreeState) {
             componentsByType.set(type, component);
 
             if (fieldDefault) {
                 fieldDefaultsByType.set(type, fieldDefault);
             } else {
                 fieldDefaultsByType.delete(type);
+            }
+
+            if (ownsSubtreeState === true) {
+                subtreeOwners.add(type);
+            } else {
+                subtreeOwners.delete(type);
             }
         },
         resolve(type) {
@@ -81,11 +111,14 @@ export function createRegistry(components: Record<string, Component | OrielRegis
         fieldDefault(type) {
             return fieldDefaultsByType.get(type);
         },
+        ownsSubtreeState(type) {
+            return subtreeOwners.has(type);
+        },
     };
 
     for (const [type, entry] of Object.entries(components)) {
         if (isRegistryEntry(entry)) {
-            registry.register(type, entry.component, entry.fieldDefault);
+            registry.register(type, entry.component, entry.fieldDefault, entry.ownsSubtreeState);
         } else {
             registry.register(type, entry);
         }
@@ -153,6 +186,18 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         },
         "tags-input": { component: OrielTagsInput, fieldDefault: (node) => (node.props?.default as string[] | undefined) ?? [] },
         "key-value": { component: OrielKeyValue, fieldDefault: (node) => (node.props?.default as Record<string, string> | undefined) ?? {} },
+        // ADR-0043. The default is derived from the items the SERVER expanded, so
+        // an edit form's initial value is already right without a fetch and
+        // without the client reimplementing fill(): each item's fields carry the
+        // defaults the server resolved for them, a retained upload token
+        // included. `repeater-item` is a boundary the repeater renders itself, so
+        // it is registered only so the type resolves at all.
+        "repeater": {
+            component: OrielRepeater,
+            fieldDefault: (node) => repeaterRows(node),
+            ownsSubtreeState: true,
+        },
+        "repeater-item": OrielRepeaterItem,
         "action": OrielAction,
         "action-group": OrielActionGroup,
         ...components,
