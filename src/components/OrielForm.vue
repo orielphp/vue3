@@ -12,11 +12,14 @@ export default {
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 import { computed, inject, provide, watchEffect } from "vue";
+import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
 import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
+import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
+import { precognitionGuard } from "@/lib/precognition";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
@@ -95,6 +98,21 @@ if (props.selection !== undefined) {
 // asks the form to validate on blur or change and Inertia handles timing.
 form.setValidationTimeout(600);
 
+// The shared ADR-0035 Part B messages, resolved once in setup because
+// orielErrorMessages() reads the page props and cannot run from a callback.
+const failureMessages = orielErrorMessages();
+
+// A precognitive failure speaks exactly what the three non-visit surfaces speak:
+// a toast for the two a reader can act on, silence for a 500 and for a dead
+// network, and never a retry.
+function reportPrecognitionFailure(failure: Parameters<typeof messageFor>[0]): void {
+    const message = messageFor(failure, failureMessages);
+
+    if (message !== undefined) {
+        toast.error(message);
+    }
+}
+
 // The form proxy is read fresh on every access: Inertia may replace the
 // whole errors object on a validation round trip, so capturing it once
 // would go stale.
@@ -129,8 +147,12 @@ const context: OrielFormContext = {
 
         return result;
     },
+    // Every validate-only request carries the guard, so a status the
+    // precognition client cannot route (419, 429, a dead network) is classified
+    // and reported instead of rejecting a promise nobody holds. ADR-0041 left
+    // this floating; ADR-0035 Part B is what it now speaks.
     validate: (name) => {
-        form.validate(name);
+        form.validate(name, precognitionGuard(reportPrecognitionFailure) as Parameters<typeof form.validate>[1]);
     },
     // The step gate (ADR-0041). `only` overrides the client's accumulated
     // `touched` set, which is what makes a step's request the step's own rather
@@ -143,9 +165,11 @@ const context: OrielFormContext = {
     // than silently read as a failed validation.
     validateOnly: (patterns, outcome) => {
         let settled = false;
+        const guard = precognitionGuard(reportPrecognitionFailure);
 
         form.validate({
             only: [...patterns],
+            onStart: guard.onStart,
             onPrecognitionSuccess: () => {
                 settled = true;
                 outcome.onValid();
@@ -155,6 +179,11 @@ const context: OrielFormContext = {
                 outcome.onInvalid();
             },
             onFinish: () => {
+                // The guard's own disarm composes with the gate's third-outcome
+                // detection rather than replacing it: the gate says the step could
+                // not be checked, the guard says why when the status survived.
+                guard.onFinish();
+
                 if (!settled) {
                     outcome.onUnavailable();
                 }
