@@ -1,0 +1,344 @@
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
+import OrielFileUpload from "@/components/OrielFileUpload.vue";
+import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { clearXsrfCookie, seedXsrfCookie, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
+
+const toasts: string[] = [];
+
+vi.mock("vue-sonner", () => ({
+    toast: { error: (message: string) => toasts.push(message) },
+}));
+
+vi.mock("@inertiajs/vue3", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+
+    return { ...actual, usePage: () => ({ props: {} }) };
+});
+
+/**
+ * ADR-0042, renderer half. These stub XMLHttpRequest rather than the seam, so
+ * Inertia's REAL client runs and the assertions read the request that actually
+ * goes on the wire: the endpoint, the multipart body, and the XSRF header the
+ * client reads from the cookie. Rule 9 — the DOM would look identical whether or
+ * not the token ever reached the form.
+ */
+
+interface StubForm extends OrielFormContext {
+    state: Record<string, unknown>;
+    validated: string[];
+}
+
+function stubFormContext(initial: Record<string, unknown> = {}): StubForm {
+    const state: Record<string, unknown> = { ...initial };
+    const validated: string[] = [];
+
+    return {
+        state,
+        validated,
+        value: (name) => state[name],
+        setValue: (name, value) => {
+            state[name] = value;
+        },
+        errorFor: () => undefined,
+        errorsFor: () => [],
+        validate: (name) => validated.push(name),
+        validateOnly: () => undefined,
+    };
+}
+
+function mountField(props: Record<string, unknown> = {}, form = stubFormContext()) {
+    return {
+        form,
+        wrapper: mount(OrielFileUpload, {
+            props: { name: "avatar", label: "Avatar", uploadUrl: "/upload", ...props },
+            global: { provide: { [orielFormKey as symbol]: form } },
+        }),
+    };
+}
+
+function file(name = "face.png", type = "image/png", size = 1024): File {
+    const blob = new File([new Uint8Array(size)], name, { type });
+
+    return blob;
+}
+
+/**
+ * Lets the upload's own promise chain finish AND the render that follows it.
+ * `settle()` alone covers the client; an upload adds the seam's await and the
+ * component's continuation on top, so the DOM assertions need a few more turns.
+ */
+async function flush(): Promise<void> {
+    for (let turn = 0; turn < 5; turn++) {
+        await settle();
+        await nextTick();
+    }
+}
+
+/** Drives the file input the way a reader does, since jsdom will not do it for us. */
+async function choose(wrapper: ReturnType<typeof mount>, ...files: File[]): Promise<void> {
+    const input = wrapper.find("input[type=file]");
+    Object.defineProperty(input.element, "files", { value: files, configurable: true });
+    await input.trigger("change");
+    await settle();
+}
+
+beforeEach(() => {
+    toasts.length = 0;
+    clearXsrfCookie();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+describe("the request the client makes", () => {
+    it("posts multipart to the declared endpoint, with the field name and the XSRF header", async () => {
+        const captured = stubXhr();
+        seedXsrfCookie("token-value");
+
+        const { wrapper } = mountField();
+        await choose(wrapper, file());
+
+        const request = captured[0] as CapturedRequest;
+
+        expect(request.method.toLowerCase()).toBe("post");
+        expect(request.url).toBe("/upload");
+        expect(request.body).toBeInstanceOf(FormData);
+        expect((request.body as FormData).get("field")).toBe("avatar");
+        expect((request.body as FormData).get("file")).toBeInstanceOf(File);
+        expect(request.headers["X-XSRF-TOKEN"]).toBe("token-value");
+    });
+
+    it("never names the Content-Type, because only the browser knows the boundary", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField();
+        await choose(wrapper, file());
+
+        const headers = Object.keys((captured[0] as CapturedRequest).headers).map((key) => key.toLowerCase());
+
+        expect(headers).not.toContain("content-type");
+    });
+
+    it("puts the TOKEN into form state, never the bytes", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField();
+        await choose(wrapper, file());
+
+        (captured[0] as CapturedRequest).respond(200, { value: "signed-token", name: "face.png" });
+        await settle();
+
+        expect(form.state.avatar).toBe("signed-token");
+        expect(form.state.avatar).not.toBeInstanceOf(File);
+    });
+
+    it("holds an array of tokens under multiple()", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField({ multiple: true, name: "attachments" }, stubFormContext({ attachments: [] }));
+
+        await choose(wrapper, file("a.pdf"), file("b.pdf"));
+        captured[0]?.respond(200, { value: "token-a", name: "a.pdf" });
+        captured[1]?.respond(200, { value: "token-b", name: "b.pdf" });
+        await settle();
+
+        expect(form.state.attachments).toEqual(["token-a", "token-b"]);
+    });
+});
+
+describe("progress, cancel and remove", () => {
+    it("reports progress from the client's own upload events", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField();
+        await choose(wrapper, file());
+
+        (captured[0] as CapturedRequest).progress(50, 200);
+        await nextTick();
+
+        expect(wrapper.find("progress").attributes("value")).toBe("25");
+    });
+
+    it("aborts the request when the reader cancels mid-upload", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField();
+        await choose(wrapper, file());
+
+        await wrapper.find("[data-state=uploading] button").trigger("click");
+        await settle();
+
+        expect((captured[0] as CapturedRequest).aborted()).toBe(true);
+        expect(wrapper.find("[data-state=uploading]").exists()).toBe(false);
+        expect(form.state.avatar ?? "").toBe("");
+    });
+
+    it("drops the token from form state on remove, and sends nothing to do it", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField();
+        await choose(wrapper, file());
+        (captured[0] as CapturedRequest).respond(200, { value: "signed-token", name: "face.png" });
+        await flush();
+
+        await wrapper.find("[data-state=settled] button").trigger("click");
+        await nextTick();
+
+        expect(form.state.avatar).toBe("");
+        // Removing is a form-state edit. Deleting the stored file is the prune
+        // command's job, so there is no second request here at all.
+        expect(captured).toHaveLength(1);
+    });
+});
+
+describe("the stored-value guarantee", () => {
+    it("renders a record's file from the wire, making zero requests", async () => {
+        const captured = stubXhr();
+
+        const { wrapper } = mountField(
+            { files: [{ value: "retained-token", name: "face.png", url: "/storage/face.png" }] },
+            stubFormContext({ avatar: "retained-token" }),
+        );
+        await settle();
+
+        expect(wrapper.text()).toContain("face.png");
+        expect(wrapper.find("a[href='/storage/face.png']").exists()).toBe(true);
+        expect(captured).toHaveLength(0);
+    });
+
+    it("keeps the retained token as the submitted value when nothing is touched", async () => {
+        const { form } = mountField(
+            { files: [{ value: "retained-token", name: "face.png" }] },
+            stubFormContext({ avatar: "retained-token" }),
+        );
+        await settle();
+
+        expect(form.state.avatar).toBe("retained-token");
+    });
+});
+
+describe("failure classification (ADR-0035 Part B)", () => {
+    it("shows a rejection beside the file and leaves the field usable", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField();
+        await choose(wrapper, file());
+
+        (captured[0] as CapturedRequest).respond(422, { message: "The file must be a PNG." });
+        await flush();
+
+        expect(wrapper.text()).toContain("The file must be a PNG.");
+        // A rejected upload is not a form validation error, so it never lands in
+        // form state and the reader can choose another file immediately.
+        expect(form.state.avatar ?? "").toBe("");
+        expect(wrapper.find("input[type=file]").attributes("disabled")).toBeUndefined();
+        expect(toasts).toEqual([]);
+    });
+
+    it("says an expired session is an expired session, not a bad file", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField();
+        await choose(wrapper, file());
+
+        (captured[0] as CapturedRequest).respond(419);
+        await settle();
+
+        expect(toasts[0]).toContain("session has expired");
+    });
+
+    it("says throttled when it is throttled", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField();
+        await choose(wrapper, file());
+
+        (captured[0] as CapturedRequest).respond(429, undefined, { "retry-after": "30" });
+        await settle();
+
+        expect(toasts[0]).toContain("Too many requests");
+    });
+
+    it("stays quiet on a dead network, and never retries", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField();
+        await choose(wrapper, file());
+
+        (captured[0] as CapturedRequest).fail();
+        await settle();
+
+        expect(toasts).toEqual([]);
+        expect(captured).toHaveLength(1);
+    });
+});
+
+describe("the pre-flight refusal", () => {
+    it("refuses an oversized file without spending a round trip", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField({ maxSize: 1 });
+
+        await choose(wrapper, file("big.png", "image/png", 4096));
+
+        expect(captured).toHaveLength(0);
+        expect(wrapper.text()).toContain("larger than 1 KB");
+    });
+
+    it("refuses a type the field does not accept", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField({ acceptedFileTypes: ["image/png"] });
+
+        await choose(wrapper, file("doc.pdf", "application/pdf"));
+
+        expect(captured).toHaveLength(0);
+        expect(wrapper.text()).toContain("not accepted");
+    });
+
+    it("refuses more files than maxFiles allows", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField({ multiple: true, maxFiles: 1, name: "attachments" }, stubFormContext({ attachments: [] }));
+
+        await choose(wrapper, file("a.pdf"), file("b.pdf"));
+
+        expect(captured).toHaveLength(1);
+        expect(wrapper.text()).toContain("at most 1 files");
+    });
+});
+
+describe("accessibility and keyboard reach", () => {
+    it("keeps a real file input that the label points at and the tab order can reach", () => {
+        const { wrapper } = mountField();
+        const input = wrapper.find("input[type=file]");
+
+        expect(input.exists()).toBe(true);
+        // sr-only, never display:none and never tabindex=-1: drag and drop is the
+        // accelerator and this is the control.
+        expect(input.classes()).toContain("sr-only");
+        expect(input.attributes("tabindex")).toBeUndefined();
+        expect(input.attributes("aria-labelledby")).toBe(wrapper.find("label[id]").attributes("id"));
+    });
+
+    it("passes the accept attribute through so the picker narrows itself", () => {
+        const { wrapper } = mountField({ acceptedFileTypes: ["image/png", "image/jpeg"] });
+
+        expect(wrapper.find("input[type=file]").attributes("accept")).toBe("image/png,image/jpeg");
+    });
+
+    it("names the remove control after the file it removes", async () => {
+        const { wrapper } = mountField(
+            { files: [{ value: "t", name: "face.png" }] },
+            stubFormContext({ avatar: "t" }),
+        );
+        await settle();
+
+        expect(wrapper.find("[data-state=settled] button").attributes("aria-label")).toBe("Remove face.png");
+    });
+});
+
+describe("live validation", () => {
+    it("validates the field once the token lands, not while bytes are moving", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField({ live: true });
+        await choose(wrapper, file());
+
+        expect(form.validated).toEqual([]);
+
+        (captured[0] as CapturedRequest).respond(200, { value: "signed-token", name: "face.png" });
+        await settle();
+
+        // The value is a string, so this is an ordinary precognitive validate:
+        // no file is ever in the payload, and validateFiles() is irrelevant.
+        expect(form.validated).toEqual(["avatar"]);
+    });
+});
