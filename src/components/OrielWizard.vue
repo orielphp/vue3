@@ -238,8 +238,23 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             and no tablist exists, which is an orphan tabpanel rather than a
             pattern. The panel here is a plain group named by its own step button.
         -->
-        <ol :aria-label="label" role="list" class="flex flex-wrap items-stretch gap-x-2 gap-y-3" data-slot="wizard-steps">
-            <li v-for="(step, index) in steps" :key="step.id" class="flex min-w-0 flex-1 basis-40 flex-col">
+        <!--
+            One column stacked, or ONE row of equal tracks from `sm` up. Never a
+            wrap, and that is the whole point (rule 3c). Each step's top border is
+            its share of a segmented progress bar, so a partially filled last row
+            leaves the bar ragged: a wrapping flex row put three steps in an `lg`
+            modal as two-then-one, with the second row's border covering half the
+            width, and an auto-fit grid only moved the same defect to 390 where two
+            fit per row. `grid-flow-col` with `auto-cols-fr` cannot produce a
+            partial row at all, because there is only ever one row.
+        -->
+        <ol
+            :aria-label="label"
+            role="list"
+            class="grid grid-cols-1 items-stretch gap-x-2 gap-y-3 sm:auto-cols-fr sm:grid-flow-col"
+            data-slot="wizard-steps"
+        >
+            <li v-for="(step, index) in steps" :key="step.id" class="flex min-w-0 flex-col">
                 <button
                     :id="buttonId(step.id)"
                     type="button"
