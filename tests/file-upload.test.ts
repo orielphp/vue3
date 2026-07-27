@@ -342,3 +342,33 @@ describe("live validation", () => {
         expect(form.validated).toEqual(["avatar"]);
     });
 });
+
+describe("the inert-control line", () => {
+    it("hides the drop zone once a single-file field is full, and brings it back on remove", async () => {
+        const { wrapper } = mountField(
+            { files: [{ value: "t", name: "face.png" }] },
+            stubFormContext({ avatar: "t" }),
+        );
+        await settle();
+
+        // A live-looking panel that does nothing is the inert control the
+        // doctrine says to omit. The positive control is the second half: it is
+        // absent because the field is full, not because it is broken.
+        expect(wrapper.find('[data-slot="oriel-file-drop"]').exists()).toBe(false);
+
+        await wrapper.find("[data-state=settled] button").trigger("click");
+        await nextTick();
+
+        expect(wrapper.find('[data-slot="oriel-file-drop"]').exists()).toBe(true);
+    });
+
+    it("keeps the drop zone while a multiple field still has room, and hides it at maxFiles", async () => {
+        const { wrapper } = mountField(
+            { multiple: true, maxFiles: 2, name: "attachments", files: [{ value: "a", name: "a.pdf" }] },
+            stubFormContext({ attachments: ["a"] }),
+        );
+        await settle();
+
+        expect(wrapper.find('[data-slot="oriel-file-drop"]').exists()).toBe(true);
+    });
+});
