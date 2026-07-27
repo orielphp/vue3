@@ -14,6 +14,11 @@ vi.mock("@inertiajs/vue3", async () => {
 
             return form;
         },
+        // The form resolves the shared ADR-0035 Part B messages in setup, so a
+        // form mounted outside a real Inertia page still needs a page object to
+        // read (orielErrorMessages falls back to the English defaults when the
+        // bag is absent, which is exactly the shape here).
+        usePage: () => ({ props: {} }),
     };
 });
 
