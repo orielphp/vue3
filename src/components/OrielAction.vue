@@ -59,6 +59,11 @@ const modal = computed(() => actionProps.value.modal);
 // A form modal is an action with field children (its inline schema).
 const hasForm = computed(() => (props.node.children?.length ?? 0) > 0);
 
+// ADR-0040 M2: modal CONTENT opens a modal too, so an action with a body and no
+// schema is a legal read-only modal. Without this the click would fall through
+// to the visit below and the body would never be drawn.
+const opensModal = computed(() => hasForm.value || (props.node.slots?.["modal-content"]?.length ?? 0) > 0);
+
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
 
@@ -83,7 +88,7 @@ function dispatch(): void {
 // declares one (ADR-0018 amendment A2), so a create modal opens instantly with
 // no request. Every other action fires its visit.
 function onClick(): void {
-    if (hasForm.value) {
+    if (opensModal.value) {
         open(props.node, resolvePrefillUrl(props.node));
 
         return;
