@@ -1,6 +1,6 @@
 import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { nextTick } from "vue";
+import { nextTick, reactive } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
@@ -156,6 +156,33 @@ describe("the two selection flags (ADR-0040 T2)", () => {
         // The suppression and its positive control together.
         expect(withOffer.canSelectAll.value).toBe(true);
         expect(withoutOffer.canSelectAll.value).toBe(false);
+    });
+
+    it("keeps the selection across a filter change only under keepSelectionWhenFiltered", async () => {
+        const dropping = reactive({
+            pagination: { total: 3 },
+            filters: [{ name: "role", label: "Role", value: "" }],
+        });
+        const keeping = reactive({
+            pagination: { total: 3 },
+            filters: [{ name: "role", label: "Role", value: "" }],
+            keepSelectionWhenFiltered: true,
+        });
+
+        const dropped = useOrielSelection(dropping);
+        const kept = useOrielSelection(keeping);
+
+        dropped.toggle("1");
+        kept.toggle("1");
+
+        dropping.filters[0]!.value = "member";
+        keeping.filters[0]!.value = "member";
+        await nextTick();
+
+        // The suppression and its positive control together: the default is v5's
+        // and clears, and only the opted-out table survives the query change.
+        expect(dropped.isSelected("1")).toBe(false);
+        expect(kept.isSelected("1")).toBe(true);
     });
 
     it("clears the selection after a successful action that asked to", async () => {
