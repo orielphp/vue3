@@ -982,6 +982,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('input[placeholder="Add a skill"]').exists()).toBe(true);
     },
 
+    "nodes/file-upload.json": () => {
+        const node = loadFixture<OrielNode>("nodes/file-upload.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const input = wrapper.find("input[type=file]");
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Avatar");
+        // The real input is the control, not an ornament: it is present, it is
+        // not multiple, and the wire's accepted types narrow the picker.
+        expect(input.exists()).toBe(true);
+        expect(input.attributes("multiple")).toBeUndefined();
+        expect(input.attributes("accept")).toBe("image/png,image/jpeg");
+        expect(wrapper.find('[data-slot="oriel-file-drop"]').exists()).toBe(true);
+    },
+
+    "nodes/file-upload-multiple.json": () => {
+        const node = loadFixture<OrielNode>("nodes/file-upload-multiple.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find("input[type=file]").attributes("multiple")).toBeDefined();
+    },
+
     "nodes/key-value.json": () => {
         const node = loadFixture<OrielNode>("nodes/key-value.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

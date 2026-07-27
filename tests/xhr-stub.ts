@@ -22,6 +22,10 @@ export interface CapturedRequest {
     respond: (status: number, body?: unknown, headers?: Record<string, string>) => void;
     /** Kills the connection, as a dead network would. */
     fail: () => void;
+    /** Fires an upload progress event, as the browser does while bytes move. */
+    progress: (loaded: number, total: number) => void;
+    /** Whether the caller passed an abort signal that has since fired. */
+    aborted: () => boolean;
 }
 
 /** Installs the fake transport and returns the requests it captures. */
@@ -57,7 +61,10 @@ export function stubXhr(): CapturedRequest[] {
                 .join("\r\n");
         }
 
+        public aborted = false;
+
         public abort(): void {
+            this.aborted = true;
             this.onabort?.();
         }
 
@@ -74,6 +81,14 @@ export function stubXhr(): CapturedRequest[] {
                     this.onload?.();
                 },
                 fail: () => this.onerror?.(),
+                progress: (loaded: number, total: number) => {
+                    const handler = this.upload.onprogress as
+                        | ((event: { lengthComputable: boolean; loaded: number; total: number }) => void)
+                        | undefined;
+
+                    handler?.({ lengthComputable: true, loaded, total });
+                },
+                aborted: () => this.aborted,
             });
         }
     }

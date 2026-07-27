@@ -22,6 +22,7 @@ import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
 import OrielWizard from "@/components/OrielWizard.vue";
+import OrielFileUpload from "@/components/OrielFileUpload.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import OrielRegion from "@/components/OrielRegion";
 import OrielStack from "@/components/OrielStack.vue";
@@ -141,6 +142,15 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "date-picker": { component: OrielDatePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         "radio": { component: OrielRadio, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
         "checkbox-list": { component: OrielCheckboxList, fieldDefault: (node) => (node.props?.default as Array<string | number | boolean> | undefined) ?? [] },
+        // ADR-0042: the value is a token string, or an array of them under
+        // multiple(). The empty shape follows the flag, which is the ADR-0027 D1
+        // compound contract with one wrinkle: this is the first field whose
+        // EMPTY shape depends on another prop rather than on its type alone.
+        "file-upload": {
+            component: OrielFileUpload,
+            fieldDefault: (node) =>
+                (node.props?.default as string | string[] | undefined) ?? (node.props?.multiple === true ? [] : ""),
+        },
         "tags-input": { component: OrielTagsInput, fieldDefault: (node) => (node.props?.default as string[] | undefined) ?? [] },
         "key-value": { component: OrielKeyValue, fieldDefault: (node) => (node.props?.default as Record<string, string> | undefined) ?? {} },
         "action": OrielAction,

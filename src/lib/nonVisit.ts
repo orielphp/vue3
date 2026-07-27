@@ -3,9 +3,10 @@ import { http } from "@inertiajs/vue3";
 /**
  * The one failure contract for a non-visit call (ADR-0035 Part B).
  *
- * Oriel has exactly three requests that are not Inertia visits: a modal's
- * prefill fetch (ADR-0018 D3), an async options fetch (ADR-0031 D1), and an
- * inline cell edit (ADR-0033 D1). A visit gets all of this for free, because
+ * Oriel has four requests that are not Inertia visits: a modal's prefill fetch
+ * (ADR-0018 D3), an async options fetch (ADR-0031 D1), an inline cell edit
+ * (ADR-0033 D1), and a file upload (ADR-0042), which is the first to send bytes
+ * and still needed no exception. A visit gets all of this for free, because
  * Inertia's router owns the response: a 419 reloads, a 422 routes errors, a 500
  * shows the error modal. A bare fetch owns none of it, and the first two of ours
  * caught everything into a single silent branch, so an expired session looked
@@ -187,4 +188,51 @@ export async function sendJson(
  */
 export function getJson(url: string, signal?: AbortSignal): Promise<NonVisitResult> {
     return sendJson("get", url, undefined, signal);
+}
+
+/** Bytes moved so far, as the upload progress affordance reads them. */
+export interface UploadProgress {
+    /** 0 to 1, or undefined while the total length is unknown. */
+    progress?: number;
+    /** Undefined for the same reason: an indeterminate upload has no percentage. */
+    percentage?: number;
+    loaded: number;
+    total?: number;
+}
+
+/**
+ * The fourth caller on this seam, and the first that sends bytes (ADR-0042).
+ *
+ * It needed NO exception and no allowlist change, which is worth stating because
+ * the obvious assumption was the opposite. Inertia's own HTTP client is
+ * XMLHttpRequest-based: it passes a FormData body through untouched (so the
+ * browser sets the multipart boundary), it exposes `xhr.upload.onprogress` as
+ * `onUploadProgress`, and it aborts on a signal. Progress and cancel therefore
+ * come from the client every other Oriel request already uses, with the same
+ * credentials, the same XSRF header from the cookie, and the same ADR-0035 Part
+ * B classification on the way out.
+ *
+ * The one thing it must NOT do is set Content-Type. A multipart body is only
+ * parseable with the boundary the browser generates, and naming the type by hand
+ * throws that away.
+ */
+export async function sendForm(
+    url: string,
+    body: FormData,
+    options: { signal?: AbortSignal; onProgress?: (progress: UploadProgress) => void } = {},
+): Promise<NonVisitResult> {
+    try {
+        const response = await http.getClient().request({
+            method: "post",
+            url,
+            data: body,
+            headers: { Accept: "application/json" },
+            signal: options.signal,
+            onUploadProgress: options.onProgress,
+        });
+
+        return { ok: true, data: parseJson(response.data) };
+    } catch (error) {
+        return { ok: false, failure: classifyFailure(error) };
+    }
 }
