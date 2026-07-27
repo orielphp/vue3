@@ -1,0 +1,341 @@
+<script setup lang="ts">
+import { Check, TriangleAlert } from "@lucide/vue";
+import { computed, inject, ref, useId, watch } from "vue";
+import { Button } from "@/components/ui/button";
+import OrielGridContext from "@/components/layout/OrielGridContext";
+import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
+import { collectFieldNames, useConcealedErrors } from "@/composables/orielConcealedErrors";
+import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
+import { surfaceColor } from "@/lib/colorVariant";
+import { resolveIcon } from "@/lib/iconRegistry";
+import type { OrielNode } from "@/protocol";
+import { defaultRegistry, registryKey } from "@/registry";
+
+// Like Tabs, the wizard walks its own wire subtree twice: once for each step's
+// props, and once to collect the field names underneath a step, which is both
+// what the concealed-error match needs and what the step gate sends.
+defineOptions({ inheritAttrs: false, orielReceivesNode: true });
+
+interface FooterControl {
+    label?: string;
+    color?: string;
+}
+
+const props = defineProps<{
+    label?: string;
+    startOnStep?: number;
+    skippable?: boolean;
+    stepQueryStringKey?: string;
+    nextAction?: FooterControl;
+    previousAction?: FooterControl;
+    translations?: Record<string, string>;
+    node: OrielNode;
+}>();
+
+const injectedRegistry = inject(registryKey, undefined);
+const registry = () => injectedRegistry?.value ?? defaultRegistry();
+
+// The enclosing form, when there is one. Absent means a read-only stepper
+// (ADR-0041 W3): nothing to validate, so every step advances freely.
+const form = inject(orielFormKey, undefined);
+const host = inject(orielWizardHostKey, undefined);
+
+const instance = useId();
+
+const steps = computed(() =>
+    (props.node.children ?? []).map((child, index) => ({
+        id: child.key ?? `step-${index + 1}`,
+        label: typeof child.props?.label === "string" ? child.props.label : "",
+        description: typeof child.props?.description === "string" ? child.props.description : undefined,
+        icon: typeof child.props?.icon === "string" ? resolveIcon(child.props.icon) : null,
+        completedIcon: typeof child.props?.completedIcon === "string" ? resolveIcon(child.props.completedIcon) : null,
+        columns: child.props?.columns as number | Record<string, unknown> | undefined,
+        nodes: child.children ?? [],
+    })),
+);
+
+/**
+ * The URL is read only for a step the wire actually declares, so a stale or
+ * hand-edited parameter falls back to startOnStep rather than opening nothing.
+ * Lifted from Tabs unchanged (ADR-0032 T3).
+ */
+function stepFromUrl(): string | undefined {
+    if (props.stepQueryStringKey === undefined || typeof window === "undefined") {
+        return undefined;
+    }
+
+    const value = new URL(window.location.href).searchParams.get(props.stepQueryStringKey);
+
+    return value !== null && steps.value.some((step) => step.id === value) ? value : undefined;
+}
+
+function initialStep(): string {
+    // startOnStep is Filament's 1-indexed position, defaulting to the first step.
+    const position = (props.startOnStep ?? 1) - 1;
+
+    return stepFromUrl() ?? steps.value[position]?.id ?? steps.value[0]?.id ?? "";
+}
+
+const active = ref(initialStep());
+const activeIndex = computed(() => Math.max(0, steps.value.findIndex((step) => step.id === active.value)));
+
+// How far the reader has got. A step at or before this is reachable by clicking
+// its marker, which is v5's isStepAccessible rule (backwards always, forwards
+// only when skippable) expressed as the furthest point reached rather than
+// recomputed from the current index, so stepping back does not lock the way
+// forward again.
+const furthest = ref(activeIndex.value);
+
+watch(activeIndex, (index) => {
+    if (index > furthest.value) {
+        furthest.value = index;
+    }
+});
+
+// Persistence is a replaceState, not a visit: which step you are on is
+// navigational state the URL should reproduce, but moving between steps is not a
+// navigation and must not push a history entry per click (ADR-0032 T3).
+watch(active, (value) => {
+    if (props.stepQueryStringKey === undefined || typeof window === "undefined") {
+        return;
+    }
+
+    const url = new URL(window.location.href);
+    url.searchParams.set(props.stepQueryStringKey, value);
+    window.history.replaceState(null, "", url.toString());
+});
+
+// The form hands ownership over only when this wizard is its whole body (S1).
+const ownsSubmit = computed(() => host?.ownsSubmit.value === true);
+
+const isFirst = computed(() => activeIndex.value === 0);
+const isLast = computed(() => activeIndex.value >= steps.value.length - 1);
+
+// The gate exists only where there is something to validate: no enclosing form,
+// or skippable(true), and every step advances freely. v5 spells the second one
+// the same way, wrapping its whole validation block in `if (! isSkippable())`.
+const gated = computed(() => form !== undefined && props.skippable !== true);
+
+const validating = ref(false);
+const unavailable = ref(false);
+
+/**
+ * The validate-only patterns for one step (ADR-0041 W2). Each field contributes
+ * BOTH its name and its `name.*` wildcard, because the server matches a pattern
+ * against each RULE KEY with an anchored regex: `invites` matches the rule key
+ * `invites` and never `invites.*`, and `invites.*` matches `invites.0` and never
+ * `invites`. Sending only the names would let a compound field's child rule slip
+ * past the gate and fail at the final submit instead, which is the one failure
+ * the reveal contract then has to clean up after.
+ */
+function patternsFor(index: number): string[] {
+    const names = collectFieldNames(steps.value[index]?.nodes ?? [], registry());
+
+    return [...new Set(names.flatMap((name) => [name, `${name}.*`]))];
+}
+
+function goTo(id: string): void {
+    active.value = id;
+}
+
+function isAccessible(index: number): boolean {
+    return props.skippable === true || index <= furthest.value;
+}
+
+function advance(): void {
+    const next = steps.value[activeIndex.value + 1];
+
+    if (next !== undefined) {
+        active.value = next.id;
+    }
+}
+
+function previous(): void {
+    const back = steps.value[activeIndex.value - 1];
+
+    if (back !== undefined) {
+        active.value = back.id;
+    }
+}
+
+/**
+ * The gate. Three outcomes, deliberately distinct (ADR-0041 S1): a 204 advances,
+ * a 422 stays put with the errors the client has already merged under this
+ * step's patterns, and anything else (a 419, a 429, a dropped connection) is a
+ * transport failure that must NOT read as "this step is invalid". The last case
+ * is why the reader is told rather than simply left on a button that did nothing.
+ */
+function next(): void {
+    if (!gated.value || form === undefined) {
+        advance();
+
+        return;
+    }
+
+    unavailable.value = false;
+    validating.value = true;
+
+    form.validateOnly(patternsFor(activeIndex.value), {
+        onValid: () => {
+            validating.value = false;
+            advance();
+        },
+        onInvalid: () => {
+            validating.value = false;
+        },
+        onUnavailable: () => {
+            validating.value = false;
+            unavailable.value = true;
+        },
+    });
+}
+
+const regions = (): ConcealableRegion[] => steps.value.map((step) => ({ id: step.id, nodes: step.nodes }));
+
+// The ADR-0032 T2 composable, reused rather than forked. What the wizard extends
+// is only what "reveal" means: a step cannot be marked and left for the reader to
+// find, because a forced-order widget shows one step at a time, so revealing
+// NAVIGATES and the reader's position moves with it. Revealing forward is
+// unreachable by construction, since the submit only exists on the last step and
+// every earlier step was gated to get there.
+const { hasErrors } = useConcealedErrors(regions, registry, (id) => {
+    goTo(id);
+});
+
+// Oriel's own chrome, imported directly rather than resolved through the
+// author-facing curated registry, exactly as the tab error marker and the
+// section chevron are: a host's registerIcons() must not be able to change what
+// marks a failing step or what marks a completed one.
+const errorText = computed(() => props.translations?.hasErrors ?? "Contains errors");
+const nextLabel = computed(() => props.nextAction?.label ?? props.translations?.next ?? "Next");
+const previousLabel = computed(() => props.previousAction?.label ?? props.translations?.previous ?? "Back");
+const nextSurface = computed(() => surfaceColor(props.nextAction?.color, "wizard control"));
+const previousSurface = computed(() =>
+    props.previousAction?.color === undefined ? { variant: "outline" as const, class: "" } : surfaceColor(props.previousAction.color, "wizard control"),
+);
+
+const progressLabel = (index: number): string =>
+    (props.translations?.stepProgress ?? "Step :current of :total")
+        .replace(":current", String(index + 1))
+        .replace(":total", String(steps.value.length));
+
+const buttonId = (id: string) => `${instance}-${id}-step`;
+const panelId = (id: string) => `${instance}-${id}-panel`;
+const describedById = (id: string) => `${instance}-${id}-errors`;
+</script>
+
+<template>
+    <div class="flex flex-col gap-6" data-slot="wizard">
+        <!--
+            An ordered list of buttons carrying aria-current="step", which is what
+            v5 renders and what the step-indicator pattern actually calls for. It
+            is deliberately NOT a tablist: APG tabs are freely navigable, and a
+            gated wizard's forward markers are disabled, so roving arrow-key focus
+            would advertise navigation the widget refuses.
+
+            The DIVERGENCE from v5, recorded (ADR-0041 W1): v5 puts
+            role="tabpanel" on each step's panel while nothing carries role="tab"
+            and no tablist exists, which is an orphan tabpanel rather than a
+            pattern. The panel here is a plain group named by its own step button.
+        -->
+        <ol :aria-label="label" role="list" class="flex flex-wrap items-stretch gap-x-2 gap-y-3" data-slot="wizard-steps">
+            <li v-for="(step, index) in steps" :key="step.id" class="flex min-w-0 flex-1 basis-40 flex-col">
+                <button
+                    :id="buttonId(step.id)"
+                    type="button"
+                    :aria-current="index === activeIndex ? 'step' : undefined"
+                    :aria-controls="panelId(step.id)"
+                    :aria-describedby="hasErrors(step.id) ? describedById(step.id) : undefined"
+                    :disabled="!isAccessible(index)"
+                    :data-oriel-wizard-step="step.id"
+                    :data-state="index === activeIndex ? 'active' : index < activeIndex ? 'complete' : 'upcoming'"
+                    class="group flex min-w-0 flex-col gap-1 border-t-2 pt-3 text-left transition-colors data-[state=active]:border-primary data-[state=complete]:border-primary/40 data-[state=upcoming]:border-border disabled:cursor-default"
+                    @click="goTo(step.id)"
+                >
+                    <span class="flex items-center gap-2">
+                        <span
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium ring-1 ring-inset group-data-[state=active]:bg-primary group-data-[state=active]:text-primary-foreground group-data-[state=active]:ring-primary group-data-[state=upcoming]:text-muted-foreground group-data-[state=upcoming]:ring-border"
+                            aria-hidden="true"
+                        >
+                            <component :is="step.completedIcon ?? Check" v-if="index < activeIndex" class="size-3.5" />
+                            <component :is="step.icon" v-else-if="step.icon" class="size-3.5" />
+                            <template v-else>{{ index + 1 }}</template>
+                        </span>
+                        <span class="min-w-0 truncate text-sm font-medium">{{ step.label }}</span>
+                        <TriangleAlert v-if="hasErrors(step.id)" class="size-4 shrink-0 text-destructive" aria-hidden="true" data-oriel-wizard-step-error />
+                    </span>
+                    <span v-if="step.description" class="text-xs text-muted-foreground">{{ step.description }}</span>
+                    <!--
+                        The marker's meaning reaches assistive technology as text
+                        rather than as colour or an icon (WCAG 1.4.1), the same
+                        treatment the failing tab gets. The position is announced
+                        too, because the visual ordinal is aria-hidden.
+                    -->
+                    <span class="sr-only">{{ progressLabel(index) }}</span>
+                    <span v-if="hasErrors(step.id)" :id="describedById(step.id)" class="sr-only">{{ errorText }}</span>
+                </button>
+            </li>
+        </ol>
+
+        <!--
+            Every step is RENDERED and concealed rather than mounted per step
+            (ADR-0041 W2), which is the ADR-0032 T1 decision for the same reason:
+            unmounting would drop each field adapter's local state on every move
+            and would leave a revealed erroring step with no rendered error at
+            all. display:none also takes a concealed step's fields out of the tab
+            order, so the reader cannot land inside a step they cannot see.
+        -->
+        <div
+            v-for="step in steps"
+            v-show="step.id === active"
+            :id="panelId(step.id)"
+            :key="step.id"
+            role="group"
+            :aria-labelledby="buttonId(step.id)"
+            :data-oriel-wizard-panel="step.id"
+        >
+            <OrielGridContext :nodes="step.nodes" :columns="step.columns" :default-columns="2" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2" data-slot="wizard-footer">
+            <Button
+                v-if="!isFirst"
+                type="button"
+                :variant="previousSurface.variant"
+                :class="previousSurface.class"
+                data-slot="wizard-previous"
+                @click="previous"
+            >
+                {{ previousLabel }}
+            </Button>
+            <Button
+                v-if="!isLast"
+                type="button"
+                :variant="nextSurface.variant"
+                :class="nextSurface.class"
+                :disabled="validating"
+                data-slot="wizard-next"
+                @click="next"
+            >
+                {{ nextLabel }}
+            </Button>
+            <!--
+                The submit is the enclosing form's, drawn here only on the last
+                step and only when this wizard is that form's whole body. A wizard
+                sitting beside other content injects no host and leaves the form's
+                own submit where it was.
+            -->
+            <Button v-if="isLast && ownsSubmit" type="submit" :disabled="host?.processing.value" data-slot="wizard-submit" @click="host?.submit">
+                {{ host?.submitLabel.value }}
+            </Button>
+            <!--
+                The third outcome, said out loud. A 419, a 429, or a dropped
+                connection is not a validation failure, and a button that silently
+                did nothing is the failure mode this whole gate exists to avoid.
+            -->
+            <p v-if="unavailable" role="status" class="text-sm text-destructive" data-slot="wizard-unavailable">
+                {{ translations?.unavailable ?? "That could not be checked just now. Try again." }}
+            </p>
+        </div>
+    </div>
+</template>

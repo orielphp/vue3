@@ -27,6 +27,7 @@ function makeContext(initial: Record<string, unknown> = {}) {
         validate: (name) => {
             validated.push(name);
         },
+        validateOnly: () => {},
     };
 
     return { context, values, errors, validated };

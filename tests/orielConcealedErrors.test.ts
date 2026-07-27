@@ -47,6 +47,7 @@ function stubForm(errors: Record<string, string>): { errors: Record<string, stri
             return result;
         },
         validate: () => {},
+        validateOnly: () => {},
     };
 
     return { errors: bag, context };

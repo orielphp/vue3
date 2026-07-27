@@ -21,9 +21,55 @@ export interface OrielFormContext {
      */
     errorsFor(name: string): string[];
     validate(name: string): void;
+    /**
+     * A SCOPED Precognition validate-only round trip (ADR-0041 P1), which is
+     * what a wizard's step gate is made of. `patterns` are compared server side
+     * against each RULE KEY by an anchored regex, so a step sends both `name`
+     * and `name.*` for every field it owns; anything outside that list is not
+     * merely ignored, its rule is never registered on the validator and never
+     * runs.
+     *
+     * The three outcomes are separated deliberately (ADR-0041 S1). `onValid` is
+     * a 204, `onInvalid` a 422 whose errors the client has already merged under
+     * these patterns, and `onUnavailable` is everything else: the precognition
+     * client's status map covers 401/403/404/409/422/423 only, so a 419, a 429,
+     * or a dropped connection reaches neither of the first two and must not be
+     * mistaken for "this step is invalid".
+     */
+    validateOnly(patterns: readonly string[], outcome: ScopedValidationOutcome): void;
+}
+
+export interface ScopedValidationOutcome {
+    onValid: () => void;
+    onInvalid: () => void;
+    onUnavailable: () => void;
 }
 
 export const orielFormKey: InjectionKey<OrielFormContext> = Symbol("oriel-form");
+
+/**
+ * What a form hands a Wizard that is its ONLY child (ADR-0041 S1). A wizard in
+ * that position owns the submit control, because the submit belongs on the last
+ * step rather than under every step, and the modal inherits this without knowing
+ * about wizards at all: a modal body is an OrielForm, so suppressing the form's
+ * submit suppresses the modal's.
+ *
+ * A wizard that is one of several children gets nothing here and renders only
+ * Back and Next, leaving the form's own submit where it was.
+ */
+export interface OrielWizardHost {
+    /**
+     * Whether THIS form's submit belongs to the wizard, which is true only when
+     * the wizard is the form's whole body. A wizard sitting beside other content
+     * reads false and draws Back and Next only, leaving the form's submit alone.
+     */
+    ownsSubmit: ComputedRef<boolean>;
+    submitLabel: ComputedRef<string>;
+    processing: ComputedRef<boolean>;
+    submit: () => void;
+}
+
+export const orielWizardHostKey: InjectionKey<OrielWizardHost> = Symbol("oriel-wizard-host");
 
 export interface OrielField<T> {
     model: WritableComputedRef<T>;

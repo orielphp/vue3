@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, CircleX, Info, OctagonX, TriangleAlert } from "@lucide/vue";
+import { Check, CircleAlert, CircleCheck, CircleX, Info, OctagonX, TriangleAlert } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -27,6 +27,11 @@ const registry: Record<string, Component> = {
     "triangle-alert": TriangleAlert,
     "octagon-x": OctagonX,
     info: Info,
+    // The wizard's completed-step marker (ADR-0041 W1). It is the one glyph a
+    // completedIcon() almost always names, and the wizard already imports the
+    // same component directly for its own default, so registering the name costs
+    // the bundle nothing and stops the commonest completedIcon from warning.
+    check: Check,
 };
 
 /**
