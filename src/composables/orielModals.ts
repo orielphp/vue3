@@ -18,6 +18,9 @@ export interface OrielModalInstance {
     // into the submit body, and the live selection count for the :count token.
     selection?: () => SelectionPayload;
     count?: number;
+    // ADR-0040 T2: run on the success branch of the modal's submit, which is how
+    // deselectRecordsAfterCompletion() reaches a bulk FORM action's selection.
+    completed?: () => void;
     // Marked when a close has been requested (a user dismissal, a successful
     // submit, or a server close effect). The entry stays on the stack through
     // its OrielModal's exit transition and close() removes it once the
@@ -32,9 +35,15 @@ const stack = ref<OrielModalInstance[]>([]);
 
 let counter = 0;
 
+export interface BulkModalContext {
+    selection: () => SelectionPayload;
+    count: number;
+    completed?: () => void;
+}
+
 export interface OrielModals {
     stack: Ref<OrielModalInstance[]>;
-    open: (node: OrielNode, prefillUrl?: string, bulk?: { selection: () => SelectionPayload; count: number }) => string;
+    open: (node: OrielNode, prefillUrl?: string, bulk?: BulkModalContext) => string;
     beginClose: (id?: string) => void;
     beginCloseAll: () => void;
     close: (id?: string) => void;
@@ -52,6 +61,9 @@ export interface OrielModalContext {
     keepOpen: boolean;
     processing: Ref<boolean>;
     close: () => void;
+    // Called on a successful submit BEFORE the close decision, so it runs under
+    // keepOpen too (ADR-0040 T2, and the seam cancelParentActions rides).
+    succeeded?: () => void;
 }
 
 export const orielModalKey: InjectionKey<OrielModalContext> = Symbol("oriel-modal");
@@ -79,10 +91,13 @@ export function resolvePrefillUrl(node: OrielNode): string | undefined {
 }
 
 export function useOrielModals(): OrielModals {
-    function open(node: OrielNode, prefillUrl?: string, bulk?: { selection: () => SelectionPayload; count: number }): string {
+    function open(node: OrielNode, prefillUrl?: string, bulk?: BulkModalContext): string {
         const id = `oriel-modal-${(counter += 1)}`;
 
-        stack.value = [...stack.value, { id, node, prefillUrl, selection: bulk?.selection, count: bulk?.count }];
+        stack.value = [
+            ...stack.value,
+            { id, node, prefillUrl, selection: bulk?.selection, count: bulk?.count, completed: bulk?.completed },
+        ];
 
         return id;
     }

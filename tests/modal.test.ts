@@ -38,6 +38,8 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielNode } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
+import { DialogContent } from "@/components/ui/dialog";
+import { SheetContent } from "@/components/ui/sheet";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -151,5 +153,155 @@ describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
 
         expect(document.body.textContent).toContain("Could not load.");
         expect(hoisted.toastError).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * ADR-0040 M1, M2, and M3: the presentation flag, the two dismissal opt-outs,
+ * the parent-stack close, and the body and footer slots.
+ */
+function modalNode(modal: Record<string, unknown>, extra: Partial<OrielNode> = {}): OrielNode {
+    return {
+        type: "action",
+        props: { label: "Edit", action: "/users/7", modal },
+        children: [{ type: "text-input", props: { name: "name" } }],
+        ...extra,
+    };
+}
+
+describe("OrielModal presentation and dismissal (ADR-0040 M1)", () => {
+    it("mounts the vendored sheet for a slide-over and the dialog otherwise", () => {
+        const slideOver = mount(OrielModal, { props: { node: modalNode({ slideOver: true }), chrome } });
+        const dialog = mount(OrielModal, { props: { node: modalNode({}), chrome } });
+
+        // The vendored content teleports and reka keeps it out of happy-dom
+        // entirely, which is why no test in this file asserts modal DOM; the
+        // observable contract here is WHICH primitive the modal mounted. The
+        // painted result is the playground browser suite's job (rule 3).
+        expect(slideOver.findComponent(SheetContent).exists()).toBe(true);
+        expect(slideOver.findComponent(DialogContent).exists()).toBe(false);
+
+        // The positive control: without the flag it is still the dialog every
+        // modal shipped before this rendered.
+        expect(dialog.findComponent(DialogContent).exists()).toBe(true);
+        expect(dialog.findComponent(SheetContent).exists()).toBe(false);
+    });
+
+    it("widens a slide-over at the variant the vendored sheet pins its own width behind", () => {
+        const wide = mount(OrielModal, { props: { node: modalNode({ slideOver: true, width: "3xl" }), chrome } });
+        const dialog = mount(OrielModal, { props: { node: modalNode({ width: "3xl" }), chrome } });
+
+        // A plain sm:max-w-* loses to the sheet's data-[side=right]:sm:max-w-sm,
+        // so the two presentations need two spellings of the same token.
+        expect(wide.findComponent(SheetContent).props("class")).toContain("data-[side=right]:sm:max-w-3xl");
+        expect(dialog.findComponent(DialogContent).props("class")).toContain("sm:max-w-3xl");
+    });
+
+    it("prevents an outside click only when the author turned that dismissal off", async () => {
+        const guarded = mount(OrielModal, { props: { node: modalNode({ closeByClickingAway: false }), chrome } });
+        const open = mount(OrielModal, { props: { node: modalNode({}), chrome } });
+
+        const guardedEvent = new Event("interact-outside", { cancelable: true });
+        const openEvent = new Event("interact-outside", { cancelable: true });
+
+        (guarded.vm as unknown as { guardClickAway: (event: Event) => void }).guardClickAway(guardedEvent);
+        (open.vm as unknown as { guardClickAway: (event: Event) => void }).guardClickAway(openEvent);
+
+        expect(guardedEvent.defaultPrevented).toBe(true);
+        expect(openEvent.defaultPrevented).toBe(false);
+    });
+
+    it("prevents Escape only when the author turned that dismissal off", () => {
+        const guarded = mount(OrielModal, { props: { node: modalNode({ closeByEscaping: false }), chrome } });
+        const open = mount(OrielModal, { props: { node: modalNode({}), chrome } });
+
+        const guardedEvent = new Event("escape-key-down", { cancelable: true });
+        const openEvent = new Event("escape-key-down", { cancelable: true });
+
+        (guarded.vm as unknown as { guardEscape: (event: Event) => void }).guardEscape(guardedEvent);
+        (open.vm as unknown as { guardEscape: (event: Event) => void }).guardEscape(openEvent);
+
+        expect(guardedEvent.defaultPrevented).toBe(true);
+        expect(openEvent.defaultPrevented).toBe(false);
+    });
+
+    it("asks the host to clear the whole stack when the action cancels its parents", () => {
+        const wrapper = mount(OrielModal, { props: { node: modalNode({ cancelParentActions: true }), chrome } });
+
+        (wrapper.vm as unknown as { onSucceeded: () => void }).onSucceeded();
+
+        expect(wrapper.emitted("closeAll")).toHaveLength(1);
+    });
+
+    it("leaves the stack alone on a modal that did not cancel its parents", () => {
+        const wrapper = mount(OrielModal, { props: { node: modalNode({}), chrome } });
+
+        (wrapper.vm as unknown as { onSucceeded: () => void }).onSucceeded();
+
+        expect(wrapper.emitted("closeAll")).toBeUndefined();
+    });
+
+    it("reports a successful submit to the completed hook", () => {
+        const completed = vi.fn();
+        const wrapper = mount(OrielModal, { props: { node: modalNode({}), chrome, completed } });
+
+        (wrapper.vm as unknown as { onSucceeded: () => void }).onSucceeded();
+
+        expect(completed).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * The slot CONTRACT at this layer: which node lists the modal reads off the
+ * wire, and whether a form is drawn at all. Where they paint relative to one
+ * another is DOM, which reka teleports out of happy-dom, so the order and the
+ * footer row are asserted in the playground browser suite instead (rule 3).
+ */
+describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
+    it("reads the three slots off the node", () => {
+        const wrapper = mount(OrielModal, {
+            props: {
+                node: modalNode({}, {
+                    slots: {
+                        "modal-content": [{ type: "text", props: { content: "Before the form" } }],
+                        "modal-content-footer": [{ type: "text", props: { content: "After the form" } }],
+                        "modal-footer-actions": [{ type: "action", props: { label: "Save draft", action: "/draft" } }],
+                    },
+                }),
+                chrome,
+            },
+        });
+
+        const vm = wrapper.vm as unknown as {
+            modalContent: OrielNode[];
+            modalContentFooter: OrielNode[];
+            footerActions: OrielNode[];
+            hasForm: boolean;
+        };
+
+        expect(vm.modalContent).toHaveLength(1);
+        expect(vm.modalContentFooter).toHaveLength(1);
+        expect(vm.footerActions).toHaveLength(1);
+        expect(vm.hasForm).toBe(true);
+    });
+
+    it("draws no form for a content-only modal", () => {
+        const wrapper = mount(OrielModal, {
+            props: {
+                node: {
+                    type: "action",
+                    props: { label: "View", modal: { heading: "Ada" } },
+                    slots: { "modal-content": [{ type: "text", props: { content: "The first programmer." } }] },
+                },
+                chrome,
+            },
+        });
+
+        const vm = wrapper.vm as unknown as { hasForm: boolean; modalContent: OrielNode[] };
+
+        // The suppression and its positive control: no form, but the content
+        // that replaces it IS there.
+        expect(vm.hasForm).toBe(false);
+        expect(vm.modalContent).toHaveLength(1);
     });
 });

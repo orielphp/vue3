@@ -13,6 +13,7 @@ import type { SelectionPayload } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
+import OrielBulkAction from "./OrielBulkAction.vue";
 import OrielColumnManager from "./OrielColumnManager.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 import OrielTableFilterSearchable from "./OrielTableFilterSearchable.vue";
@@ -46,6 +47,9 @@ const props = defineProps<{
     toolbarActions: OrielNode[];
     selectionCount: number;
     selectionPayload: () => SelectionPayload;
+    // ADR-0040 T2: clears the selection after an action that asked to
+    // (deselectRecordsAfterCompletion), owned by OrielTable's composable.
+    clearSelection: () => void;
     // The column manager (ADR-0025), owned by OrielTable and threaded through to
     // the A1 right slot. Always supplied by the sole consumer (OrielTable).
     columnManagerActive: boolean;
@@ -70,7 +74,17 @@ watch(
 // (ADR-0020). A flat bulk action and an action group that holds bulk actions
 // both feed that menu (the group renders as a labelled section, ADR-0015); an
 // unknown type is tolerated rather than rendered.
-const plainActions = computed(() => props.toolbarActions.filter((node) => node.type === "action"));
+// ADR-0040 S1 splits the plain actions in two. One carries the selection
+// envelope (accessesSelectedRecords) and dispatches through the same path a
+// bulk action does; the other is the always-visible button ADR-0019 D4 shipped.
+// Both stay mounted at all times, which is what distinguishes a selection-
+// carrying ACTION from a BULK ACTION: the bulk one is revealed by a selection,
+// this one is merely disabled without it.
+const carriesSelection = (node: OrielNode): boolean =>
+    node.type === "action" && node.props?.accessesSelectedRecords === true;
+
+const plainActions = computed(() => props.toolbarActions.filter((node) => node.type === "action" && !carriesSelection(node)));
+const selectionActions = computed(() => props.toolbarActions.filter(carriesSelection));
 const bulkActions = computed(() => props.toolbarActions.filter(nodeHasBulkAction));
 
 const filtersLabel = computed(() => props.tr("filters", "Filters"));
@@ -185,6 +199,7 @@ function onReset(): void {
             :payload="props.selectionPayload"
             :count="props.selectionCount"
             :label="props.tr('bulkActions', 'Bulk actions')"
+            :on-completed="props.clearSelection"
         />
 
         <!-- The trailing group: any plain actions, then the search box, then the
@@ -194,6 +209,19 @@ function onReset(): void {
                 v-for="(node, index) in plainActions"
                 :key="node.key ?? `toolbar-${index}`"
                 :node="node"
+            />
+
+            <!-- ADR-0040 S1: a plain action that carries the selection. Always
+            visible, disabled while nothing is selected, and dispatched through
+            the same fireOrielBulkAction path a bulk action uses. -->
+            <OrielBulkAction
+                v-for="(node, index) in selectionActions"
+                :key="node.key ?? `selection-${index}`"
+                :node="node"
+                :payload="props.selectionPayload"
+                :count="props.selectionCount"
+                disabled-when-empty
+                :on-completed="props.clearSelection"
             />
 
             <div v-if="props.search?.enabled" data-slot="table-search" class="w-full sm:w-64">

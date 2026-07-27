@@ -84,7 +84,7 @@ interface TablePagination {
 
 // _url is the reserved ADR-0017 D5 sibling of _key: present only when the
 // table's recordUrl() resolved a url for this row.
-type TableRowData = Record<string, unknown> & { _key: string; _url?: string };
+type TableRowData = Record<string, unknown> & { _key: string; _url?: string; _selectable?: boolean };
 
 // The wire props of the table node (ADR-0011, the ADR-0012 search prop, and the
 // ADR-0014 translations bag). OrielNodeRenderer filters incoming wire props to
@@ -112,6 +112,12 @@ const props = defineProps<{
     emptyStateDescription?: string;
     translations?: TableTranslations;
     recordUrlOpensInNewTab?: boolean;
+    // ADR-0040 S1: the table asked for a checkbox column of its own. Absent
+    // when a bulk action already implies one, which is why the flag is an
+    // addition to the inference rather than a replacement for it.
+    selectable?: boolean;
+    // ADR-0040 T2: suppress the cross-page "Select all :total" offer.
+    selectCurrentPageOnly?: boolean;
     // deferFilters(false) on the wire: filters apply per change with no Apply
     // button; omitted means the deferred default (ADR-0030 D5).
     liveFilters?: boolean;
@@ -304,14 +310,28 @@ const hasRecordActions = computed(() => recordActions.value.length > 0);
 // preserveState navigation and clears on a search or filter change.
 const toolbarActions = computed<OrielNode[]>(() => props.toolbarActions ?? []);
 const hasBulkActions = computed(() => toolbarActions.value.some(nodeHasBulkAction));
-const selection = useOrielSelection(props);
+
+// ADR-0040 S1: a checkbox column now has two independent reasons to exist. The
+// bulk-action inference is unchanged, so every table shipped before this renders
+// identically; selectable() is the second reason, for a table whose dispatch
+// path is a plain toolbar action carrying the selection.
+const hasSelection = computed(() => props.selectable === true || hasBulkActions.value);
+
+// ADR-0040 S2: the reserved row key, read back as a predicate. Only a row the
+// server refused carries it, so the absent case is the selectable one.
+const unselectableKeys = computed(
+    () => new Set(displayRows.value.filter((row) => row._selectable === false).map((row) => row._key)),
+);
+const isRowSelectable = (key: string): boolean => !unselectableKeys.value.has(key);
+
+const selection = useOrielSelection(props, isRowSelectable);
 const pageKeys = computed(() => displayRows.value.map((row) => row._key));
 const headerState = computed(() => selection.pageState(pageKeys.value));
 
 // The row-action and selection columns each widen the header, skeleton, and
 // empty-state spans.
 const columnSpan = computed(
-    () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasBulkActions.value ? 1 : 0),
+    () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasSelection.value ? 1 : 0),
 );
 
 // The footer summary rows (ADR-0034). Suppressed while loading, because a
@@ -454,6 +474,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :toolbar-actions="toolbarActions"
             :selection-count="selection.count.value"
             :selection-payload="selection.payload"
+            :clear-selection="selection.clear"
             :column-manager-active="isManageable"
             :column-manager-columns="toggleableColumns"
             :is-column-hidden="isHidden"
@@ -469,7 +490,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         />
 
         <OrielTableSelectionBanner
-            v-if="hasBulkActions && selection.count.value > 0"
+            v-if="hasSelection && selection.count.value > 0"
             :count="selection.count.value"
             :total="selection.total.value"
             :mode="selection.mode.value"
@@ -508,11 +529,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
               groups from reading as one control.
             -->
             <div
-                v-if="hasBulkActions || sortableColumns.length > 0"
+                v-if="hasSelection || sortableColumns.length > 0"
                 class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3"
                 data-slot="table-layout-header"
             >
-                <label v-if="hasBulkActions" class="flex items-center gap-2 text-sm text-muted-foreground">
+                <label v-if="hasSelection" class="flex items-center gap-2 text-sm text-muted-foreground">
                     <Checkbox
                         :model-value="headerState"
                         :aria-label="tr('selectPage', 'Select all on this page')"
@@ -530,7 +551,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     :sort="sort"
                     :set-sort="setSort"
                     :tr="tr"
-                    :class="hasBulkActions ? 'border-l border-border pl-4' : undefined"
+                    :class="hasSelection ? 'border-l border-border pl-4' : undefined"
                 />
             </div>
 
@@ -566,7 +587,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     :record-link-key="recordLinkKey"
                     :identity-key="identityKey"
                     :open-in-new-tab="recordUrlOpensInNewTab"
-                    :has-selection="hasBulkActions"
+                    :has-selection="hasSelection && row._selectable !== false"
                     :is-selected="selection.isSelected(row._key)"
                     :record-actions="recordActions"
                     :tr="tr"
@@ -580,7 +601,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <Table v-else>
             <TableHeader>
                 <TableRow ref="headerRowRef">
-                    <TableHead v-if="hasBulkActions" class="w-10">
+                    <TableHead v-if="hasSelection" class="w-10">
                         <Checkbox
                             :model-value="headerState"
                             :aria-label="tr('selectPage', 'Select all on this page')"
@@ -634,7 +655,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             <TableBody>
                 <template v-if="loading">
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
-                        <TableCell v-if="hasBulkActions">
+                        <TableCell v-if="hasSelection">
                             <Skeleton class="h-4 w-4" />
                         </TableCell>
                         <TableCell v-for="column in visibleColumns" :key="column.key">
@@ -669,8 +690,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :class="row._url !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined"
                         @click="onRowClick($event, row)"
                     >
-                        <TableCell v-if="hasBulkActions" class="w-10" @click.stop>
+                        <TableCell v-if="hasSelection" class="w-10" @click.stop>
                             <Checkbox
+                                v-if="row._selectable !== false"
                                 :model-value="selection.isSelected(row._key)"
                                 :aria-label="tr('selectRow', 'Select row')"
                                 data-slot="table-select-row"
@@ -707,7 +729,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             <OrielTableSummary
                 :rows="summaryRows"
                 :columns="visibleColumns"
-                :has-selection="hasBulkActions"
+                :has-selection="hasSelection"
                 :has-record-actions="hasRecordActions"
                 :tr="tr"
             />
