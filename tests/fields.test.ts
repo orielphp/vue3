@@ -25,6 +25,7 @@ function makeContext() {
         validate: (name) => {
             validated.push(name);
         },
+        validateOnly: () => {},
     };
 
     return { context, values, errors, validated };

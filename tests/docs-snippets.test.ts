@@ -139,6 +139,7 @@ describe("docs/09-extending: custom field via useOrielField", () => {
             validate: (name) => {
                 validated.push(name);
             },
+            validateOnly: () => {},
         };
 
         const wrapper = mount(
@@ -193,6 +194,7 @@ describe("docs/09-extending: custom field via the form context (escape hatch)", 
             validate: (name) => {
                 validated.push(name);
             },
+            validateOnly: () => {},
         };
 
         const wrapper = mount(

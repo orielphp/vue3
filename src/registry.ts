@@ -21,6 +21,7 @@ import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
+import OrielWizard from "@/components/OrielWizard.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import OrielRegion from "@/components/OrielRegion";
 import OrielStack from "@/components/OrielStack.vue";
@@ -108,6 +109,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         section: OrielSection,
         fieldset: OrielFieldset,
         tabs: OrielTabs,
+        wizard: OrielWizard,
         flex: OrielFlex,
         heading: OrielHeading,
         text: OrielText,

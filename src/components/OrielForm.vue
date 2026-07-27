@@ -11,10 +11,10 @@ export default {
 
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
-import { inject, provide, watchEffect } from "vue";
+import { computed, inject, provide, watchEffect } from "vue";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
-import { orielFormKey } from "@/composables/orielForm";
+import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
 import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import type { OrielNode } from "@/protocol";
@@ -132,9 +132,54 @@ const context: OrielFormContext = {
     validate: (name) => {
         form.validate(name);
     },
+    // The step gate (ADR-0041). `only` overrides the client's accumulated
+    // `touched` set, which is what makes a step's request the step's own rather
+    // than the union of everything the reader has blurred so far.
+    //
+    // `settled` is how the third outcome is detected at all: onFinish runs in a
+    // `finally`, so it always fires and always AFTER whichever of the two
+    // handlers ran. Reaching it with neither having run means the response was
+    // not a 204 and not a 422, and per rule 9 that has to be classified rather
+    // than silently read as a failed validation.
+    validateOnly: (patterns, outcome) => {
+        let settled = false;
+
+        form.validate({
+            only: [...patterns],
+            onPrecognitionSuccess: () => {
+                settled = true;
+                outcome.onValid();
+            },
+            onValidationError: () => {
+                settled = true;
+                outcome.onInvalid();
+            },
+            onFinish: () => {
+                if (!settled) {
+                    outcome.onUnavailable();
+                }
+            },
+        } as Parameters<typeof form.validate>[0]);
+    },
 };
 
 provide(orielFormKey, context);
+
+// ADR-0041 S1: a lone wizard child owns the submit. The core refuses steps()
+// beside schema(), so for an action modal this is a guarantee rather than a
+// guess; for a page form it is the shape the author wrote.
+const wizardOwnsSubmit = computed(
+    () => props.node.children?.length === 1 && props.node.children[0]?.type === "wizard",
+);
+
+provide(orielWizardHostKey, {
+    ownsSubmit: wizardOwnsSubmit,
+    submitLabel: computed(() => props.submitLabel),
+    processing: computed(() => form.processing),
+    submit: () => {
+        onSubmit();
+    },
+});
 
 // When this form owns a modal's schema it drives the modal's lifecycle: the
 // modal closes on a successful submit unless it opted to keep open, and the
@@ -182,10 +227,20 @@ function onSubmit(): void {
           which is v5's submit-then-extras order (ADR-0040 M3); a page form
           leaves it empty and the row renders as the single button it always was.
         -->
-        <div class="flex flex-wrap items-center gap-2">
+        <div v-if="!wizardOwnsSubmit" class="flex flex-wrap items-center gap-2">
             <Button type="submit" class="w-fit" :disabled="form.processing">
                 {{ submitLabel }}
             </Button>
+            <slot name="footer" />
+        </div>
+        <!--
+          A wizard that owns the submit draws it on its last step, so the row
+          above would be a second one. Any consumer-supplied footer still
+          renders: core refuses extraModalFooterActions beside steps(), so in
+          practice this is empty, but suppressing it silently would make the
+          refusal the only thing keeping the two in step.
+        -->
+        <div v-else-if="$slots.footer" class="flex flex-wrap items-center gap-2">
             <slot name="footer" />
         </div>
     </form>

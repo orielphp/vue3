@@ -1,0 +1,359 @@
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick, reactive } from "vue";
+
+/**
+ * The Inertia form is stubbed rather than driven, because what this suite has to
+ * pin is the REQUEST the step gate makes (rule 9): the header list a step sends,
+ * and which of the three outcomes moves the wizard. Asserting only the DOM would
+ * pass just as happily on a gate that sent every field in the form.
+ */
+const validateCalls: Array<Record<string, unknown>> = [];
+let outcome: "valid" | "invalid" | "unavailable" = "valid";
+// Reactive, because the reveal contract is a watcher over the error bag and a
+// plain object would never trigger it (Inertia's own errors object is reactive).
+const errors: Record<string, string> = reactive({});
+
+const formStub = {
+    processing: false,
+    errors,
+    transform: () => formStub,
+    setValidationTimeout: () => formStub,
+    validate: (config: Record<string, unknown>) => {
+        validateCalls.push(config);
+
+        if (outcome === "valid") {
+            (config.onPrecognitionSuccess as () => void)();
+        } else if (outcome === "invalid") {
+            (config.onValidationError as () => void)();
+        }
+
+        // onFinish always runs, in a `finally`, and always after whichever
+        // handler ran: that ordering is what lets the third outcome be detected
+        // as "neither of the first two fired".
+        (config.onFinish as () => void)();
+
+        return formStub;
+    },
+    post: vi.fn(),
+};
+
+vi.mock("@inertiajs/vue3", () => ({
+    useForm: () => formStub,
+    router: { visit: vi.fn(), get: vi.fn() },
+}));
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+const TRANSLATIONS = {
+    next: "Next",
+    previous: "Back",
+    hasErrors: "Contains errors",
+    stepProgress: "Step :current of :total",
+    unavailable: "That step could not be checked just now. Try again.",
+};
+
+function wizardNode(props: Record<string, unknown> = {}, steps?: OrielNode[]): OrielNode {
+    return {
+        type: "wizard",
+        props: { translations: TRANSLATIONS, ...props },
+        children: steps ?? [
+            {
+                type: "step",
+                key: "details",
+                props: { label: "Details" },
+                children: [
+                    { type: "text-input", props: { name: "name", label: "Name" } },
+                    { type: "tags-input", props: { name: "invites", label: "Invites" } },
+                ],
+            },
+            {
+                type: "step",
+                key: "plan",
+                props: { label: "Plan", description: "Pick one." },
+                children: [{ type: "text-input", props: { name: "seats", label: "Seats" } }],
+            },
+        ],
+    };
+}
+
+function formWithWizard(wizardProps: Record<string, unknown> = {}, steps?: OrielNode[]): OrielNode {
+    return {
+        type: "form",
+        props: { action: "/projects", submitLabel: "Create project" },
+        children: [wizardNode(wizardProps, steps)],
+    };
+}
+
+beforeEach(() => {
+    validateCalls.length = 0;
+    outcome = "valid";
+
+    for (const key of Object.keys(errors)) {
+        delete errors[key];
+    }
+
+    formStub.processing = false;
+    window.history.replaceState({}, "", "/projects");
+});
+
+describe("the step gate's request (rule 9)", () => {
+    it("sends only this step's field names and their name.* wildcards", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+
+        expect(validateCalls).toHaveLength(1);
+        // Both patterns per field, because the server matches each RULE KEY with
+        // an anchored regex: "invites" never reaches the rule key "invites.*".
+        expect(validateCalls[0]?.only).toEqual(["name", "name.*", "invites", "invites.*"]);
+        // The positive control for the scoping: the LATER step's field is absent,
+        // which is what stops an untouched step two from blocking step one.
+        expect(validateCalls[0]?.only).not.toContain("seats");
+    });
+
+    it("advances only when the request came back 204", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        expect(wrapper.get('[data-oriel-wizard-step="details"]').attributes("aria-current")).toBe("step");
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="plan"]').attributes("aria-current")).toBe("step");
+    });
+
+    it("stays on the step when the request came back 422", async () => {
+        outcome = "invalid";
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="details"]').attributes("aria-current")).toBe("step");
+        expect(wrapper.find('[data-slot="wizard-unavailable"]').exists()).toBe(false);
+    });
+
+    it("says so, and does not advance, when the request was neither", async () => {
+        // A 419, a 429, or a dropped connection: the precognition client's status
+        // map covers 401/403/404/409/422/423 only, so none of them reaches either
+        // handler, and a silent no-op button is the failure mode being avoided.
+        outcome = "unavailable";
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="details"]').attributes("aria-current")).toBe("step");
+        expect(wrapper.get('[data-slot="wizard-unavailable"]').text()).toBe(TRANSLATIONS.unavailable);
+    });
+
+    it("makes no request at all where there is no gate", async () => {
+        // Outside a form (W3), and again under skippable(true), which is what v5's
+        // own flag does: it wraps the whole validation block, gate included.
+        const bare = mount(OrielNodeRenderer, { props: { node: wizardNode() } });
+        await bare.get('[data-slot="wizard-next"]').trigger("click");
+
+        const skippable = mount(OrielNodeRenderer, { props: { node: formWithWizard({ skippable: true }) } });
+        await skippable.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(validateCalls).toHaveLength(0);
+        expect(bare.get('[data-oriel-wizard-step="plan"]').attributes("aria-current")).toBe("step");
+        expect(skippable.get('[data-oriel-wizard-step="plan"]').attributes("aria-current")).toBe("step");
+    });
+});
+
+describe("walking the steps", () => {
+    it("goes back without a request, and forward again with one", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+        expect(validateCalls).toHaveLength(1);
+
+        await wrapper.get('[data-slot="wizard-previous"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="details"]').attributes("aria-current")).toBe("step");
+        expect(validateCalls).toHaveLength(1);
+    });
+
+    it("draws no back control on the first step and no next on the last", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        expect(wrapper.find('[data-slot="wizard-previous"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="wizard-next"]').exists()).toBe(true);
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.find('[data-slot="wizard-previous"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="wizard-next"]').exists()).toBe(false);
+    });
+
+    it("keeps a step reachable once reached, even after stepping back", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        expect(wrapper.get('[data-oriel-wizard-step="plan"]').attributes("disabled")).toBeDefined();
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+        await wrapper.get('[data-slot="wizard-previous"]').trigger("click");
+        await nextTick();
+
+        // Reached once, so its marker stays clickable: v5's isStepAccessible rule
+        // expressed as the furthest point reached rather than as the current one.
+        expect(wrapper.get('[data-oriel-wizard-step="plan"]').attributes("disabled")).toBeUndefined();
+    });
+
+    it("opens on startOnStep and reproduces the step from the query string", async () => {
+        const started = mount(OrielNodeRenderer, { props: { node: formWithWizard({ startOnStep: 2 }) } });
+        expect(started.get('[data-oriel-wizard-step="plan"]').attributes("aria-current")).toBe("step");
+
+        window.history.replaceState({}, "", "/projects?phase=plan");
+        const fromUrl = mount(OrielNodeRenderer, { props: { node: formWithWizard({ stepQueryStringKey: "phase" }) } });
+        expect(fromUrl.get('[data-oriel-wizard-step="plan"]').attributes("aria-current")).toBe("step");
+
+        // A step the wire does not declare falls back rather than opening nothing.
+        window.history.replaceState({}, "", "/projects?phase=nonsense");
+        const stale = mount(OrielNodeRenderer, { props: { node: formWithWizard({ stepQueryStringKey: "phase" }) } });
+        expect(stale.get('[data-oriel-wizard-step="details"]').attributes("aria-current")).toBe("step");
+    });
+
+    it("writes the step into the query string without a history entry", async () => {
+        const before = window.history.length;
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({ stepQueryStringKey: "phase" }) } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(new URL(window.location.href).searchParams.get("phase")).toBe("plan");
+        expect(window.history.length).toBe(before);
+    });
+});
+
+describe("the reveal contract (ADR-0032 T2, extended)", () => {
+    it("navigates back to the earliest step carrying an error", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+        expect(wrapper.get('[data-oriel-wizard-step="plan"]').attributes("aria-current")).toBe("step");
+
+        // The real submit ran every rule and named a field two steps back. A
+        // marked-but-not-shown step would be unfindable in a one-step-at-a-time
+        // widget, so revealing NAVIGATES.
+        errors.name = "The name has already been taken.";
+        await nextTick();
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="details"]').attributes("aria-current")).toBe("step");
+    });
+
+    it("marks the erroring step with an icon and accessible text, not colour alone", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        expect(wrapper.find("[data-oriel-wizard-step-error]").exists()).toBe(false);
+
+        errors["invites.0"] = "Not an email address.";
+        await nextTick();
+
+        // A dotted child key counts, because errorsFor() folds children under
+        // their field (ADR-0027 D2) and the composable asks per collected name.
+        const marker = wrapper.find("[data-oriel-wizard-step-error]");
+        expect(marker.exists()).toBe(true);
+
+        const button = wrapper.get('[data-oriel-wizard-step="details"]');
+        const describedBy = button.attributes("aria-describedby");
+        expect(describedBy).toBeDefined();
+        expect(wrapper.find(`#${describedBy}`).text()).toBe(TRANSLATIONS.hasErrors);
+    });
+});
+
+describe("the stepper's markup and ARIA", () => {
+    it("is an ordered list of buttons carrying aria-current, not a tablist", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({ label: "Create a project" }) } });
+
+        const list = wrapper.get('[data-slot="wizard-steps"]');
+        expect(list.element.tagName).toBe("OL");
+        expect(list.attributes("role")).toBe("list");
+        expect(list.attributes("aria-label")).toBe("Create a project");
+        expect(wrapper.find('[role="tablist"]').exists()).toBe(false);
+        expect(wrapper.find('[role="tab"]').exists()).toBe(false);
+
+        // The recorded divergence from v5, which puts role="tabpanel" on a panel
+        // that has no tab and no tablist. A panel here is a named group.
+        const panel = wrapper.get('[data-oriel-wizard-panel="details"]');
+        expect(panel.attributes("role")).toBe("group");
+        expect(panel.attributes("aria-labelledby")).toBe(wrapper.get('[data-oriel-wizard-step="details"]').attributes("id"));
+        expect(wrapper.find('[role="tabpanel"]').exists()).toBe(false);
+    });
+
+    it("announces each step's position, since the visual ordinal is hidden", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        expect(wrapper.get('[data-oriel-wizard-step="details"]').text()).toContain("Step 1 of 2");
+        expect(wrapper.get('[data-oriel-wizard-step="plan"]').text()).toContain("Step 2 of 2");
+    });
+
+    it("conceals rather than unmounts, so a later step's fields stay in the DOM", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        const panels = wrapper.findAll("[data-oriel-wizard-panel]");
+        expect(panels).toHaveLength(2);
+        expect((panels[0]?.element as HTMLElement).style.display).toBe("");
+        // display:none also takes the concealed step's fields out of the tab
+        // order, so the reader cannot land inside a step they cannot see.
+        expect((panels[1]?.element as HTMLElement).style.display).toBe("none");
+        expect(wrapper.text()).toContain("Seats");
+    });
+});
+
+describe("the footer's submit ownership (S1)", () => {
+    it("draws the form's submit on the last step and nowhere else", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        expect(wrapper.find('[data-slot="wizard-submit"]').exists()).toBe(false);
+        // The form drew none of its own, because the wizard is its whole body.
+        expect(wrapper.findAll('button[type="submit"]')).toHaveLength(0);
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.get('[data-slot="wizard-submit"]').text()).toBe("Create project");
+    });
+
+    it("leaves the form's own submit alone when the wizard is not the whole body", async () => {
+        const node: OrielNode = {
+            type: "form",
+            props: { action: "/projects", submitLabel: "Create project" },
+            children: [{ type: "text-input", props: { name: "title", label: "Title" } }, wizardNode()],
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.find('[data-slot="wizard-submit"]').exists()).toBe(false);
+        expect(wrapper.get('form > div > button[type="submit"]').text()).toBe("Create project");
+    });
+
+    it("honours a customised control's label and colour", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: formWithWizard({
+                    nextAction: { label: "Continue", color: "info" },
+                    previousAction: { label: "Go back" },
+                }),
+            },
+        });
+
+        expect(wrapper.get('[data-slot="wizard-next"]').text()).toBe("Continue");
+    });
+});

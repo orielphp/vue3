@@ -112,6 +112,53 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((content.element as HTMLElement).style.display).toBe("none");
     },
 
+    "nodes/wizard.json": () => {
+        const node = loadFixture<OrielNode>("nodes/wizard.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const stepButtons = wrapper.findAll("[data-oriel-wizard-step]");
+        expect(stepButtons).toHaveLength(3);
+        expect(wrapper.find('[data-slot="wizard-steps"]').attributes("aria-label")).toBe("Create a project");
+
+        // startOnStep: 2 is the second step, 1-indexed, and it is the only one
+        // carrying aria-current.
+        expect(stepButtons[1]?.attributes("aria-current")).toBe("step");
+        expect(stepButtons[0]?.attributes("aria-current")).toBeUndefined();
+
+        // Every panel stays mounted, concealed rather than unmounted, so a field
+        // on step three is in the DOM while step two is showing.
+        expect(wrapper.findAll("[data-oriel-wizard-panel]")).toHaveLength(3);
+        expect(wrapper.find('[data-oriel-wizard-panel="review"]').text()).toContain("Everything looks right");
+
+        // The customised next label, and the form's submit delegated to the
+        // wizard: not the last step, so no submit is drawn yet.
+        expect(wrapper.find('[data-slot="wizard-next"]').text()).toBe("Continue");
+        expect(wrapper.find('[data-slot="wizard-submit"]').exists()).toBe(false);
+        expect(wrapper.find('form button[type="submit"]').exists()).toBe(false);
+    },
+
+    "nodes/wizard-stepper.json": () => {
+        const node = loadFixture<OrielNode>("nodes/wizard-stepper.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Outside a form: a stepper. Every marker is reachable because the wizard
+        // is skippable, and there is no submit because there is no form to submit.
+        const stepButtons = wrapper.findAll("[data-oriel-wizard-step]");
+        expect(stepButtons).toHaveLength(2);
+        expect(stepButtons[1]?.attributes("disabled")).toBeUndefined();
+        expect(wrapper.find('[data-slot="wizard-submit"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain("Send an invitation from the members page.");
+    },
+
+    "nodes/action-steps.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-steps.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The trigger only, until it is clicked: the wizard lives in the modal.
+        expect(wrapper.text()).toContain("Start the setup");
+        expect(wrapper.find("[data-oriel-wizard-step]").exists()).toBe(false);
+    },
+
     "nodes/tabs.json": () => {
         const node = loadFixture<OrielNode>("nodes/tabs.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
