@@ -154,6 +154,11 @@ function onSubmit(): void {
     form.submit({
         preserveScroll: true,
         onSuccess: () => {
+            // Reported before the close decision so it runs under keepOpen too
+            // (ADR-0040 T2): a create-another loop that also deselects still
+            // deselects, and the modal stays open.
+            modal?.succeeded?.();
+
             if (modal && !modal.keepOpen) {
                 modal.close();
 
@@ -171,8 +176,17 @@ function onSubmit(): void {
 <template>
     <form :id="id" class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
         <slot />
-        <Button type="submit" class="w-fit" :disabled="form.processing">
-            {{ submitLabel }}
-        </Button>
+        <!--
+          The footer row: the form's own submit, then whatever the consumer puts
+          after it. A modal fills that slot with its extraModalFooterActions,
+          which is v5's submit-then-extras order (ADR-0040 M3); a page form
+          leaves it empty and the row renders as the single button it always was.
+        -->
+        <div class="flex flex-wrap items-center gap-2">
+            <Button type="submit" class="w-fit" :disabled="form.processing">
+                {{ submitLabel }}
+            </Button>
+            <slot name="footer" />
+        </div>
     </form>
 </template>

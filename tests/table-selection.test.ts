@@ -1,0 +1,209 @@
+import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
+
+const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
+
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit } }));
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { useOrielSelection } from "@/composables/orielSelection";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+enableAutoUnmount(afterEach);
+
+const TRANSLATIONS = {
+    selectedCount: ":count selected",
+    clearSelection: "Clear selection",
+    selectRow: "Select row",
+    selectPage: "Select all on this page",
+    selectAllMatching: "Select all :total",
+    allSelected: "All :total selected",
+};
+
+/**
+ * ADR-0040 S1, S2, and T2 at the renderer. The wire shapes are the four things
+ * the core now emits: `selectable`, `selectCurrentPageOnly`, a row's reserved
+ * `_selectable: false`, and an action's `accessesSelectedRecords` /
+ * `deselectRecordsAfterCompletion`.
+ */
+function selectionTableNode(overrides: Record<string, unknown> = {}): OrielNode {
+    return {
+        type: "table",
+        props: {
+            id: "users",
+            selectable: true,
+            columns: [{ key: "name", label: "Name" }],
+            rows: [
+                { _key: "1", name: "Ada Lovelace" },
+                { _key: "2", name: "Grace Hopper", _selectable: false },
+                { _key: "3", name: "Alan Turing" },
+            ],
+            pagination: { page: 1, perPage: 10, total: 3, lastPage: 1, perPageOptions: [10, 25, 50] },
+            translations: TRANSLATIONS,
+            ...overrides,
+        },
+    };
+}
+
+const archiveAction = {
+    type: "action",
+    props: { label: "Archive selected", action: "/users/archive", accessesSelectedRecords: true },
+};
+
+beforeEach(() => {
+    hoisted.visit.mockReset();
+    hoisted.get.mockReset();
+    window.history.replaceState({}, "", "/users");
+});
+
+describe("selection without a bulk action (ADR-0040 S1)", () => {
+    it("draws the checkbox column from selectable alone", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode() } });
+
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
+    });
+
+    it("draws no checkbox column when the table asked for neither selection nor a bulk action", () => {
+        // The positive control for the assertion above: the same table minus
+        // selectable() renders no selection column at all.
+        const node = selectionTableNode();
+        delete (node.props as Record<string, unknown>).selectable;
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-select-row"]').exists()).toBe(false);
+    });
+
+    it("posts the selection envelope from a plain toolbar action", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: selectionTableNode({ toolbarActions: [archiveAction] }) },
+        });
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await nextTick();
+
+        await wrapper.get('[data-slot="bulk-action"]').trigger("click");
+
+        // Rule 9: the behaviour under test is what the CLIENT sends, so the
+        // assertion is on the request rather than on any resulting DOM.
+        expect(hoisted.visit).toHaveBeenCalledWith(
+            "/users/archive",
+            expect.objectContaining({ data: { records: ["1"], mode: "explicit" } }),
+        );
+    });
+
+    it("disables the selection-carrying action while nothing is selected", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: selectionTableNode({ toolbarActions: [archiveAction] }) },
+        });
+
+        expect(wrapper.get('[data-slot="bulk-action"]').attributes("disabled")).toBeDefined();
+    });
+});
+
+describe("per-row selectability (ADR-0040 S2)", () => {
+    it("renders no checkbox on the refused row and one on each of the others", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode() } });
+
+        const rows = wrapper.findAll("tbody tr");
+        expect(rows).toHaveLength(3);
+        expect(rows[0]!.find('[data-slot="table-select-row"]').exists()).toBe(true);
+        expect(rows[1]!.find('[data-slot="table-select-row"]').exists()).toBe(false);
+        expect(rows[2]!.find('[data-slot="table-select-row"]').exists()).toBe(true);
+    });
+
+    it("cannot be selected programmatically either", () => {
+        const selection = useOrielSelection({ pagination: { total: 3 } }, (key) => key !== "2");
+
+        selection.toggle("2");
+
+        expect(selection.isSelected("2")).toBe(false);
+        expect(selection.count.value).toBe(0);
+    });
+
+    it("skips the refused row when the header selects the page", () => {
+        const selection = useOrielSelection({ pagination: { total: 3 } }, (key) => key !== "2");
+
+        selection.togglePage(["1", "2", "3"]);
+
+        expect(selection.keys.value).toEqual(["1", "3"]);
+        // Checked rather than indeterminate: every row that COULD be ticked is.
+        expect(selection.pageState(["1", "2", "3"])).toBe(true);
+    });
+
+    it("reads a refused row as unselected even in all mode, where the default is selected", () => {
+        const selection = useOrielSelection({ pagination: { total: 3 } }, (key) => key !== "2");
+
+        selection.selectAllMatching();
+
+        expect(selection.isSelected("1")).toBe(true);
+        expect(selection.isSelected("2")).toBe(false);
+    });
+});
+
+describe("the two selection flags (ADR-0040 T2)", () => {
+    it("withholds the cross-page offer under selectCurrentPageOnly", () => {
+        const withOffer = useOrielSelection({ pagination: { total: 50 } });
+        const withoutOffer = useOrielSelection({ pagination: { total: 50 }, selectCurrentPageOnly: true });
+
+        withOffer.toggle("1");
+        withoutOffer.toggle("1");
+
+        // The suppression and its positive control together.
+        expect(withOffer.canSelectAll.value).toBe(true);
+        expect(withoutOffer.canSelectAll.value).toBe(false);
+    });
+
+    it("clears the selection after a successful action that asked to", async () => {
+        const node = selectionTableNode({
+            toolbarActions: [
+                {
+                    type: "action",
+                    props: {
+                        label: "Archive selected",
+                        action: "/users/archive",
+                        accessesSelectedRecords: true,
+                        deselectRecordsAfterCompletion: true,
+                    },
+                },
+            ],
+        });
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await nextTick();
+        expect(wrapper.text()).toContain("1 selected");
+
+        await wrapper.get('[data-slot="bulk-action"]').trigger("click");
+
+        // Drive Inertia's success branch, which is the only branch that clears:
+        // a failure leaves the selection to retry with (the recorded divergence
+        // from v5, which deselects in a finally).
+        const options = hoisted.visit.mock.calls[0]![1] as { onSuccess: () => void };
+        options.onSuccess();
+        await nextTick();
+
+        expect(wrapper.text()).not.toContain("1 selected");
+    });
+
+    it("keeps the selection when the action did not ask to clear it", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: selectionTableNode({ toolbarActions: [archiveAction] }) },
+        });
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await nextTick();
+        await wrapper.get('[data-slot="bulk-action"]').trigger("click");
+
+        const options = hoisted.visit.mock.calls[0]![1] as { onSuccess: () => void };
+        options.onSuccess();
+        await nextTick();
+
+        expect(wrapper.text()).toContain("1 selected");
+    });
+});

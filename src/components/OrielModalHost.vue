@@ -155,8 +155,10 @@ watch(effects, consume);
         :prefill-url="modal.prefillUrl"
         :selection="modal.selection"
         :count="modal.count"
+        :completed="modal.completed"
         :chrome="chrome"
         :closing="modal.closing"
         @close="close(modal.id)"
+        @close-all="beginCloseAll()"
     />
 </template>

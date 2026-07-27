@@ -7,7 +7,18 @@ interface SelectionProps {
     search?: TableSearchState;
     filters?: TableFilterState[];
     pagination?: { total: number };
+    // ADR-0040 T2: the table declined the cross-page offer, so the banner never
+    // offers "Select all :total" and the selection stays what the reader sees.
+    selectCurrentPageOnly?: boolean;
 }
+
+/**
+ * Whether a LOADED row may be selected at all (ADR-0040 S2). A key the current
+ * page does not carry answers true, which is correct rather than lax: the client
+ * only knows the rows it has, and the server applies the same predicate again
+ * when it resolves a mode=all selection, so the wire can never widen the set.
+ */
+type RowSelectablePredicate = (key: string) => boolean;
 
 export type SelectionMode = "explicit" | "all";
 
@@ -49,7 +60,7 @@ export interface OrielSelection {
  * filter change, matching the verified Filament default and keeping the client
  * exclude set from surviving a query it no longer describes.
  */
-export function useOrielSelection(props: SelectionProps): OrielSelection {
+export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSelectablePredicate = () => true): OrielSelection {
     const mode = ref<SelectionMode>("explicit");
     const selected = ref<Set<string>>(new Set());
     const deselected = ref<Set<string>>(new Set());
@@ -82,15 +93,31 @@ export function useOrielSelection(props: SelectionProps): OrielSelection {
 
     // The Filament-eager offer (ADR-0022 D3): shown whenever a selection exists
     // and not every matching record is already selected, so after a single row.
-    const canSelectAll = computed(() => count.value > 0 && count.value < total.value);
+    const canSelectAll = computed(
+        () => props.selectCurrentPageOnly !== true && count.value > 0 && count.value < total.value,
+    );
 
+    // A row the predicate refuses never reads selected, which matters most in
+    // all mode, where the default answer is "selected unless excluded"
+    // (ADR-0040 S2).
     function isSelected(key: string): boolean {
+        if (!isRowSelectable(key)) {
+            return false;
+        }
+
         return mode.value === "all" ? !deselected.value.has(key) : selected.value.has(key);
     }
 
     // In all mode a click on a row toggles its exclude membership (unticking adds
     // it, re-ticking removes it); in explicit mode it toggles the selection set.
     function toggle(key: string): void {
+        // The row renders no checkbox, and it cannot be selected programmatically
+        // either: the guard lives here rather than only in the template, so the
+        // two answers cannot drift (ADR-0040 S2).
+        if (!isRowSelectable(key)) {
+            return;
+        }
+
         if (mode.value === "all") {
             const next = new Set(deselected.value);
             next.has(key) ? next.delete(key) : next.add(key);
@@ -109,7 +136,11 @@ export function useOrielSelection(props: SelectionProps): OrielSelection {
     // mode this moves the page's keys in and out of the exclude set; in explicit
     // mode it moves them in and out of the selection set. Rows on other pages are
     // untouched.
-    function togglePage(pageKeys: string[]): void {
+    function togglePage(keys: string[]): void {
+        // Header select-all skips the rows it cannot tick, matching v5, whose
+        // header checkbox scans rendered checkboxes and therefore never sees a
+        // non-selectable row (ADR-0040 S2).
+        const pageKeys = keys.filter((key) => isRowSelectable(key));
         const allOnPageSelected = pageKeys.length > 0 && pageKeys.every((key) => isSelected(key));
 
         if (mode.value === "all") {
@@ -151,7 +182,9 @@ export function useOrielSelection(props: SelectionProps): OrielSelection {
     // when every rendered row is selected, indeterminate when some are, unchecked
     // otherwise. isSelected() folds the mode in, so an all-mode page with one
     // unticked row reads indeterminate.
-    function pageState(pageKeys: string[]): boolean | "indeterminate" {
+    function pageState(keys: string[]): boolean | "indeterminate" {
+        const pageKeys = keys.filter((key) => isRowSelectable(key));
+
         if (pageKeys.length === 0) {
             return false;
         }

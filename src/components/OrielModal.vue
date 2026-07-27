@@ -11,6 +11,7 @@ import { LoaderCircle, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
@@ -29,13 +30,16 @@ const props = defineProps<{
     // submit body, and the live count for the :count token in the description.
     selection?: () => SelectionPayload;
     count?: number;
+    // ADR-0040 T2: run on the submit's success branch, before the close
+    // decision, so deselectRecordsAfterCompletion() works under keepOpen too.
+    completed?: () => void;
     chrome: { close: string; loading: string; fetchError: string; fetchRetry: string };
     // Set on the stack entry by a server close effect (ADR-0018 unified close amendment); when it
     // flips true this modal runs the same animated close as a user dismissal.
     closing?: boolean;
 }>();
 
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; closeAll: [] }>();
 
 const modal = computed(() => (props.node.props?.modal ?? {}) as OrielActionModal);
 // The chrome heading defaults to the action's button label, mirroring Filament.
@@ -70,6 +74,24 @@ const submitLabel = computed(() => modal.value.submitLabel);
 // for a create-another flow (ADR-0018 amendment A1/A3).
 const keepOpen = computed(() => modal.value.keepOpen === true);
 
+// ADR-0040 M1. The three presentation and lifecycle flags. Both dismissal keys
+// are absent unless the author opted out, so `!== false` is the dismissable
+// default rather than a truthiness accident.
+const slideOver = computed(() => modal.value.slideOver === true);
+const closeByClickingAway = computed(() => modal.value.closeByClickingAway !== false);
+const closeByEscaping = computed(() => modal.value.closeByEscaping !== false);
+const cancelParentActions = computed(() => modal.value.cancelParentActions === true);
+
+// ADR-0040 M2: arbitrary schema above and below the form, in v5's own order,
+// and the extra footer actions beside the form's submit (M3).
+const modalContent = computed<OrielNode[]>(() => props.node.slots?.["modal-content"] ?? []);
+const modalContentFooter = computed<OrielNode[]>(() => props.node.slots?.["modal-content-footer"] ?? []);
+const footerActions = computed<OrielNode[]>(() => props.node.slots?.["modal-footer-actions"] ?? []);
+
+// A modal with no fields is a read-only body (ADR-0040 M2): there is nothing to
+// submit, so it renders its content and the close control alone.
+const hasForm = computed(() => fields.value.length > 0);
+
 // The Filament width tokens map to the dialog's max-width; tailwind-merge lets
 // this override the vendored default. Absent width falls back to a roomy modal.
 const WIDTHS: Record<string, string> = {
@@ -86,7 +108,33 @@ const WIDTHS: Record<string, string> = {
     "7xl": "sm:max-w-7xl",
     screen: "sm:max-w-[calc(100vw-2rem)]",
 };
-const widthClass = computed(() => (modal.value.width ? WIDTHS[modal.value.width] : undefined) ?? "sm:max-w-lg");
+// The vendored SheetContent pins its width behind a data-[side] variant, so a
+// plain sm:max-w-* from WIDTHS never wins the tailwind-merge. These are the same
+// tokens written at that variant's specificity, spelled as literals because the
+// host's Tailwind scan reads the built dist and cannot follow a constructed
+// class name (ADR-0010).
+const SHEET_WIDTHS: Record<string, string> = {
+    xs: "data-[side=right]:sm:max-w-xs",
+    sm: "data-[side=right]:sm:max-w-sm",
+    md: "data-[side=right]:sm:max-w-md",
+    lg: "data-[side=right]:sm:max-w-lg",
+    xl: "data-[side=right]:sm:max-w-xl",
+    "2xl": "data-[side=right]:sm:max-w-2xl",
+    "3xl": "data-[side=right]:sm:max-w-3xl",
+    "4xl": "data-[side=right]:sm:max-w-4xl",
+    "5xl": "data-[side=right]:sm:max-w-5xl",
+    "6xl": "data-[side=right]:sm:max-w-6xl",
+    "7xl": "data-[side=right]:sm:max-w-7xl",
+    screen: "data-[side=right]:sm:max-w-[calc(100vw-2rem)]",
+};
+
+const widthClass = computed(() => {
+    if (slideOver.value) {
+        return (modal.value.width ? SHEET_WIDTHS[modal.value.width] : undefined) ?? "data-[side=right]:sm:max-w-md";
+    }
+
+    return (modal.value.width ? WIDTHS[modal.value.width] : undefined) ?? "sm:max-w-lg";
+});
 
 // The synthesized form node the fields hang off, so OrielForm walks them for
 // their registry defaults exactly as it does for a page form.
@@ -198,15 +246,34 @@ function onOpenChange(next: boolean): void {
     }
 }
 
-// reka's escape and interact-outside events are preventable; blocking them while
-// processing keeps the dialog open through an in-flight submit.
-function guardDismiss(event: Event): void {
-    if (processing.value) {
+// A successful submit closes the whole stack rather than this modal alone when
+// the action declared cancelParentActions() (ADR-0040 M1). Reported by OrielForm
+// before the close decision, so it also runs under keepOpen.
+function onSucceeded(): void {
+    props.completed?.();
+
+    if (cancelParentActions.value) {
+        emit("closeAll");
+    }
+}
+
+// reka's escape and interact-outside events are preventable. Two reasons block
+// them: a submit on the wire (ADR-0018 amendment A5), and an author who turned
+// that dismissal off (ADR-0040 M1). One guard per event, so the flags stay
+// independent of each other.
+function guardEscape(event: Event): void {
+    if (processing.value || !closeByEscaping.value) {
         event.preventDefault();
     }
 }
 
-provide(orielModalKey, { keepOpen: keepOpen.value, processing, close: requestClose });
+function guardClickAway(event: Event): void {
+    if (processing.value || !closeByClickingAway.value) {
+        event.preventDefault();
+    }
+}
+
+provide(orielModalKey, { keepOpen: keepOpen.value, processing, close: requestClose, succeeded: onSucceeded });
 
 // A server close effect marks this stack entry closing; run the same animated
 // close as a user dismissal rather than an instant unmount (ADR-0018 unified close amendment).
@@ -223,13 +290,26 @@ onMounted(load);
 </script>
 
 <template>
-    <Dialog :open="open" @update:open="onOpenChange">
-        <DialogContent :show-close-button="false" :class="[widthClass, 'shadow-lg']" @escape-key-down="guardDismiss" @interact-outside="guardDismiss">
-            <DialogHeader>
-                <DialogTitle>{{ heading }}</DialogTitle>
-                <DialogDescription v-if="description">{{ description }}</DialogDescription>
-                <DialogDescription v-else class="sr-only">{{ heading }}</DialogDescription>
-            </DialogHeader>
+    <!--
+      One modal, two presentations (ADR-0040 M1). A slide-over is the vendored
+      `sheet` and a modal is the vendored `dialog`; both wrap the same reka
+      DialogRoot, so the focus trap, the dismissal guards, the exit transition,
+      and the close timing below are shared rather than forked. Swapping the
+      components rather than duplicating the body is what keeps them shared.
+    -->
+    <component :is="slideOver ? Sheet : Dialog" :open="open" @update:open="onOpenChange">
+        <component
+            :is="slideOver ? SheetContent : DialogContent"
+            :show-close-button="false"
+            :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
+            @escape-key-down="guardEscape"
+            @interact-outside="guardClickAway"
+        >
+            <component :is="slideOver ? SheetHeader : DialogHeader" :class="slideOver ? 'p-0' : ''">
+                <component :is="slideOver ? SheetTitle : DialogTitle">{{ heading }}</component>
+                <component :is="slideOver ? SheetDescription : DialogDescription" v-if="description">{{ description }}</component>
+                <component :is="slideOver ? SheetDescription : DialogDescription" v-else class="sr-only">{{ heading }}</component>
+            </component>
 
             <div v-if="status === 'loading'" class="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
                 <LoaderCircle class="size-4 animate-spin" />
@@ -241,17 +321,46 @@ onMounted(load);
                 <Button variant="outline" size="sm" @click="load">{{ chrome.fetchRetry }}</Button>
             </div>
 
-            <div v-else ref="formArea">
-                <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :selection="selection" :submit-label="submitLabel" :reset-on-success="keepOpen">
-                    <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
-                </OrielForm>
-            </div>
+            <template v-else>
+                <!--
+                  Content, form, then content footer, the order v5's own
+                  action-modal blade renders them in (ADR-0040 M2). Each is an
+                  ordinary node list through the registry, so a modal body is
+                  whatever Oriel can already draw, with no escape hatch.
+                -->
+                <div v-if="modalContent.length > 0" class="flex flex-col gap-4" data-slot="modal-content">
+                    <OrielNodeRenderer v-for="(contentNode, index) in modalContent" :key="contentNode.key ?? index" :node="contentNode" />
+                </div>
 
-            <DialogClose as-child>
+                <div v-if="hasForm" ref="formArea">
+                    <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :selection="selection" :submit-label="submitLabel" :reset-on-success="keepOpen">
+                        <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
+
+                        <!--
+                          Extra footer actions sit after the form's own submit
+                          and before the close control, which is v5's submit,
+                          extras, cancel order (ADR-0040 M3).
+                        -->
+                        <template #footer>
+                            <OrielNodeRenderer v-for="(actionNode, index) in footerActions" :key="actionNode.key ?? index" :node="actionNode" />
+                        </template>
+                    </OrielForm>
+                </div>
+
+                <div v-else-if="footerActions.length > 0" class="flex flex-wrap items-center gap-2" data-slot="modal-footer-actions">
+                    <OrielNodeRenderer v-for="(actionNode, index) in footerActions" :key="actionNode.key ?? index" :node="actionNode" />
+                </div>
+
+                <div v-if="modalContentFooter.length > 0" class="flex flex-col gap-4" data-slot="modal-content-footer">
+                    <OrielNodeRenderer v-for="(footerNode, index) in modalContentFooter" :key="footerNode.key ?? index" :node="footerNode" />
+                </div>
+            </template>
+
+            <component :is="slideOver ? SheetClose : DialogClose" as-child>
                 <Button variant="ghost" size="icon-sm" class="absolute top-2 right-2" :aria-label="chrome.close">
                     <X class="size-4" />
                 </Button>
-            </DialogClose>
-        </DialogContent>
-    </Dialog>
+            </component>
+        </component>
+    </component>
 </template>

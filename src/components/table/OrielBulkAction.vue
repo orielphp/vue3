@@ -10,14 +10,21 @@ import { surfaceColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
 import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 
-// A bulk-action node (ADR-0019 D5). It reuses the action chrome and the hoisted
-// confirmation dialog, but fires through fireOrielBulkAction with the current
-// selection payload rather than the plain fire. The toolbar only renders it once
-// a selection exists (ADR-0019 D4), so it never needs its own visibility gate.
+// A node that dispatches the current selection. Two wire shapes reach it: a
+// `bulk-action` node (ADR-0019 D5), which the toolbar mounts only once a
+// selection exists, and a plain `action` node carrying accessesSelectedRecords
+// (ADR-0040 S1), which stays visible and disables itself while the selection is
+// empty. Either way it reuses the action chrome and the hoisted confirmation
+// dialog and fires through fireOrielBulkAction with the selection payload.
 const props = defineProps<{
     node: OrielNode;
     payload: () => SelectionPayload;
     count: number;
+    // ADR-0040 S1: a plain selection-carrying action is always mounted, so it
+    // needs the empty-selection gate a bulk action gets from not being rendered.
+    disabledWhenEmpty?: boolean;
+    // ADR-0040 T2: called on the success branch when the node asked for it.
+    onCompleted?: () => void;
 }>();
 
 const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
@@ -39,21 +46,37 @@ const { open } = useOrielModals();
 
 const processing = ref(false);
 
+// deselectRecordsAfterCompletion() on the node (ADR-0040 T2). Read here rather
+// than in the parent so both wire shapes honour it through one path.
+const deselectAfterCompletion = computed(() => props.node.props?.deselectRecordsAfterCompletion === true);
+
+const disabled = computed(() => processing.value || (props.disabledWhenEmpty === true && props.count === 0));
+
+function notifyCompleted(): void {
+    if (deselectAfterCompletion.value) {
+        props.onCompleted?.();
+    }
+}
+
 function fire(): void {
     if (hasForm.value) {
-        open(props.node, undefined, { selection: props.payload, count: props.count });
+        open(props.node, undefined, {
+            selection: props.payload,
+            count: props.count,
+            completed: deselectAfterCompletion.value ? props.onCompleted : undefined,
+        });
 
         return;
     }
 
-    fireOrielBulkAction(actionProps.value, props.payload(), processing);
+    fireOrielBulkAction(actionProps.value, props.payload(), processing, notifyCompleted);
 }
 </script>
 
 <template>
     <AlertDialog v-if="confirm">
         <AlertDialogTrigger as-child>
-            <Button :variant="surface.variant" :class="surface.class" :disabled="processing" data-slot="bulk-action">
+            <Button :variant="surface.variant" :class="surface.class" :disabled="disabled" data-slot="bulk-action">
                 <LoaderCircle v-if="processing" class="size-4 animate-spin" />
                 {{ label }}
             </Button>
@@ -72,7 +95,7 @@ function fire(): void {
         v-else
         :variant="surface.variant"
         :class="surface.class"
-        :disabled="processing"
+        :disabled="disabled"
         data-slot="bulk-action"
         @click="fire"
     >

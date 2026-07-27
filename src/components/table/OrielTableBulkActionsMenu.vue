@@ -30,7 +30,14 @@ const props = defineProps<{
     payload: () => SelectionPayload;
     count: number;
     label: string;
+    // ADR-0040 T2: clears the selection after an action that declared
+    // deselectRecordsAfterCompletion(), on the success branch only.
+    onCompleted?: () => void;
 }>();
+
+function completedFor(node: OrielNode): (() => void) | undefined {
+    return node.props?.deselectRecordsAfterCompletion === true ? props.onCompleted : undefined;
+}
 
 // Pending lives on the trigger, not on a menu item: the menu closes on select
 // so a fired item unmounts, and only the trigger survives to reflect the
@@ -70,7 +77,7 @@ function onSelect(node: OrielNode): void {
     // A schema'd bulk action opens a form modal (ADR-0026): the modal merges the
     // submitted fields with the selection payload and interpolates :count.
     if ((node.children?.length ?? 0) > 0) {
-        open(node, undefined, { selection: props.payload, count: props.count });
+        open(node, undefined, { selection: props.payload, count: props.count, completed: completedFor(node) });
 
         return;
     }
@@ -84,14 +91,14 @@ function onSelect(node: OrielNode): void {
         return;
     }
 
-    fireOrielBulkAction(target, props.payload(), processing);
+    fireOrielBulkAction(target, props.payload(), processing, completedFor(node));
 }
 
 function confirmActive(): void {
     dialogOpen.value = false;
 
     if (activeConfirm.value !== null) {
-        fireOrielBulkAction(actionProps(activeConfirm.value), props.payload(), processing);
+        fireOrielBulkAction(actionProps(activeConfirm.value), props.payload(), processing, completedFor(activeConfirm.value));
     }
 }
 

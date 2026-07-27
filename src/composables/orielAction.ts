@@ -22,6 +22,14 @@ export interface OrielActionModal {
     // modal open after a successful submit. Both are absent by default.
     prefill?: boolean | string;
     keepOpen?: boolean;
+    // ADR-0040 M1: an edge-anchored panel rather than a centred dialog, and the
+    // two dismissal opt-outs. Both dismissal keys are absent unless the author
+    // turned one off, so the omitted state reads as dismissable.
+    slideOver?: boolean;
+    closeByClickingAway?: boolean;
+    closeByEscaping?: boolean;
+    // ADR-0040 M1: a successful submit closes this modal AND its ancestors.
+    cancelParentActions?: boolean;
 }
 
 /**
@@ -95,8 +103,18 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
  * whitelisted concerns (D1); explicit mode ignores it and acts on the literal
  * records. The visit preserves state so the selection survives the redirect back
  * (ADR-0019 D2 persist). Only keys travel, never row data (ADR-0019 D7).
+ *
+ * onSuccess is how deselectRecordsAfterCompletion() reaches the selection
+ * (ADR-0040 T2). It runs on Inertia's success branch only, not in a finally, so
+ * a validation failure or a 500 leaves the reader's selection to retry with;
+ * that is the recorded divergence from v5, which deselects either way.
  */
-export function fireOrielBulkAction(props: OrielActionProps, selection: SelectionPayload, processing: Ref<boolean>): void {
+export function fireOrielBulkAction(
+    props: OrielActionProps,
+    selection: SelectionPayload,
+    processing: Ref<boolean>,
+    onSuccess?: () => void,
+): void {
     if (props.action === undefined) {
         return;
     }
@@ -111,6 +129,7 @@ export function fireOrielBulkAction(props: OrielActionProps, selection: Selectio
         onStart: () => {
             processing.value = true;
         },
+        onSuccess: () => onSuccess?.(),
         onFinish: () => {
             processing.value = false;
         },

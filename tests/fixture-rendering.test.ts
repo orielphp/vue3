@@ -844,6 +844,53 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="table-selection-count"]').exists()).toBe(false);
     },
 
+    "nodes/table-selection.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-selection.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0040 S1: the checkbox column exists with no bulk action in sight,
+        // because the table asked for one.
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
+
+        // ADR-0040 S2: three rows, and the one the predicate refused renders no
+        // checkbox at all rather than a disabled one, matching v5.
+        expect(wrapper.findAll("tbody tr")).toHaveLength(3);
+        expect(wrapper.findAll('[data-slot="table-select-row"]')).toHaveLength(2);
+
+        // ADR-0040 S1: the selection-carrying plain action stays mounted and
+        // disables itself while nothing is selected.
+        const action = wrapper.get('[data-slot="bulk-action"]');
+        expect(action.text()).toContain("Archive selected");
+        expect(action.attributes("disabled")).toBeDefined();
+    },
+
+    "nodes/action-modal-content.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-content.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Like every modal action, only the trigger renders inline; the content
+        // and footer slots travel with the node and are drawn by the host.
+        expect(wrapper.get("button").text()).toBe("Edit user");
+        expect(node.slots?.["modal-content"]).toHaveLength(1);
+        expect(node.slots?.["modal-content-footer"]).toHaveLength(1);
+    },
+
+    "nodes/action-modal-footer-actions.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-footer-actions.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.get("button").text()).toBe("Publish");
+        expect(node.slots?.["modal-footer-actions"]).toHaveLength(1);
+    },
+
+    "nodes/action-slide-over.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-slide-over.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.get("button").text()).toBe("Edit settings");
+        expect((node.props?.modal as { slideOver?: boolean }).slideOver).toBe(true);
+    },
+
     "nodes/date-picker.json": () => {
         const node = loadFixture<OrielNode>("nodes/date-picker.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
