@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { nextTick, reactive } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
-import { precognitionPatterns, routeErrorKey, submittedKeyFor, withIndex } from "@/lib/repeaterItems";
+import { orphanedErrorKeys, precognitionPatterns, routeErrorKey, submittedKeyFor, withIndex } from "@/lib/repeaterItems";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -90,14 +90,39 @@ function stubForm(): StubForm {
 
             return result;
         },
+        // The same prefix fold as errorsFor, answering with the KEYS. Routing an
+        // error back to the item that produced it needs the key: the message on
+        // its own cannot say which index the server used.
+        errorKeysFor: (name) => {
+            const result: string[] = [];
+
+            if (errors[name] !== undefined) {
+                result.push(name);
+            }
+
+            for (const key of Object.keys(errors)) {
+                if (key.startsWith(`${name}.`)) {
+                    result.push(key);
+                }
+            }
+
+            return result;
+        },
         validate: () => undefined,
         validateOnly: () => undefined,
         onBeforeSubmit: (callback) => beforeSubmit.push(callback),
     };
 }
 
-function mountRepeater(node: OrielNode = repeaterNode(), form = stubForm()) {
-    return { form, wrapper: mount(OrielNodeRenderer, { props: { node }, global: { provide: { [orielFormKey as symbol]: form } } }) };
+function mountRepeater(node: OrielNode = repeaterNode(), form = stubForm(), options: { attachTo?: Element } = {}) {
+    return {
+        form,
+        wrapper: mount(OrielNodeRenderer, {
+            props: { node },
+            attachTo: options.attachTo,
+            global: { provide: { [orielFormKey as symbol]: form } },
+        }),
+    };
 }
 
 const items = (wrapper: ReturnType<typeof mountRepeater>["wrapper"]) =>
@@ -105,6 +130,20 @@ const items = (wrapper: ReturnType<typeof mountRepeater>["wrapper"]) =>
 
 const titleOf = (wrapper: ReturnType<typeof mountRepeater>["wrapper"], position: number) =>
     (items(wrapper)[position]!.findAll("input")[0]!.element as HTMLInputElement).value;
+
+/**
+ * The errors drawn on the FIELD rather than on one of its items. Anything inside
+ * an item boundary belongs to that item, so the field's own set is what is left
+ * over: the array-level rules and the deleted-row fallback, and nothing else.
+ */
+const fieldErrors = (wrapper: ReturnType<typeof mountRepeater>["wrapper"]) =>
+    wrapper
+        .findAll('[data-slot="field-error"]')
+        .filter((error) => error.element.closest('[data-slot="oriel-repeater-item"]') === null)
+        .map((error) => error.text());
+
+const headingOf = (wrapper: ReturnType<typeof mountRepeater>["wrapper"], position: number) =>
+    items(wrapper)[position]!.find('[data-slot="oriel-repeater-item-label"]').text();
 
 describe("the pure item helpers", () => {
     it("re-indexes every field name in a subtree without touching the original", () => {
@@ -153,6 +192,27 @@ describe("the pure item helpers", () => {
         ];
 
         expect(submittedKeyFor("items.1.email", "items", [3, 7], current)).toBe("items.0.email");
+    });
+
+    it("picks out only the error keys whose own item is gone", () => {
+        // Submitted as [3, 7]; item 3 (index 0) has since been deleted.
+        const current = [{ id: 7, nodes: [], collapsed: false }];
+        const keys = ["items", "items.0.email", "items.1.email", "items.0.title"];
+
+        expect(orphanedErrorKeys(keys, "items", [3, 7], current)).toEqual([
+            { key: "items.0.email", position: 0 },
+            { key: "items.0.title", position: 0 },
+        ]);
+    });
+
+    it("orphans nothing while every submitted item is still on screen", () => {
+        const current = [
+            { id: 7, nodes: [], collapsed: false },
+            { id: 3, nodes: [], collapsed: false },
+        ];
+
+        // Reordered, not removed: every key still routes, so nothing is orphaned.
+        expect(orphanedErrorKeys(["items.0.email", "items.1.email"], "items", [3, 7], current)).toEqual([]);
     });
 
     it("maps nothing back for an item added after the submit", () => {
@@ -309,8 +369,106 @@ describe("index-stable error routing (N2)", () => {
         // in Livewire's error bag and renders nothing).
         const field = wrapper.find('[data-slot="oriel-repeater"]');
 
-        expect(field.text()).toContain("has since been removed");
+        expect(field.text()).toContain("Row 2 was removed");
         expect(field.text()).toContain("The email is invalid.");
+    });
+
+    /**
+     * The five below are the ADR-0043 amendment (D1). The fallback above was
+     * gated on "was ANY submitted item removed" rather than "is there an error
+     * that can no longer be placed", and it quoted the FIRST message of the
+     * prefix fold rather than the removed row's own. Neither fault is visible to
+     * an assertion that only checks the fallback appears, which is exactly what
+     * the test above did and why both shipped.
+     */
+    it("shows NO field-level fallback when the row removed had no errors of its own", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        // Only the SECOND row failed. Removing the clean first row orphans
+        // nothing, so the field level must stay silent.
+        failOn(form, "items.1.email", "The email is invalid.");
+        await nextTick();
+
+        await items(wrapper)[0]!.find('[aria-label="Remove item 1"]').trigger("click");
+        await nextTick();
+
+        expect(fieldErrors(wrapper)).toEqual([]);
+        // Positive control: the message did not merely vanish, it travelled to
+        // the surviving row it belongs to.
+        expect(items(wrapper)[0]!.text()).toContain("The email is invalid.");
+    });
+
+    it("quotes the REMOVED row's own message, never a surviving row's", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        form.submit();
+        // Rule-major bag order (ADR-0043): every `title` failure is reported
+        // before any `email` failure, so the first folded message belongs to the
+        // row that SURVIVES. Quoting bag[0] names the wrong one.
+        form.errors["items.1.title"] = "The title is too long.";
+        form.errors["items.0.email"] = "The email is invalid.";
+        await nextTick();
+
+        await items(wrapper)[0]!.find('[aria-label="Remove item 1"]').trigger("click");
+        await nextTick();
+
+        const field = fieldErrors(wrapper).join(" ");
+
+        expect(field).toContain("Row 1 was removed");
+        expect(field).toContain("The email is invalid.");
+        expect(field).not.toContain("The title is too long.");
+        // ...and the surviving row still carries its own.
+        expect(items(wrapper)[0]!.text()).toContain("The title is too long.");
+    });
+
+    it("lists every message the removed row carried, not just the first", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        form.submit();
+        form.errors["items.0.title"] = "The title is required.";
+        form.errors["items.0.email"] = "The email is invalid.";
+        await nextTick();
+
+        await items(wrapper)[0]!.find('[aria-label="Remove item 1"]').trigger("click");
+        await nextTick();
+
+        const field = fieldErrors(wrapper).join(" ");
+
+        expect(field).toContain("The title is required.");
+        expect(field).toContain("The email is invalid.");
+    });
+
+    it("clears a stale item error once the reader edits that row", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        failOn(form, "items.1.email", "The email is invalid.");
+        await nextTick();
+
+        expect(items(wrapper)[1]!.text()).toContain("The email is invalid.");
+
+        await items(wrapper)[1]!.findAll("input")[1]!.setValue("fixed@example.com");
+        await nextTick();
+
+        expect(wrapper.text()).not.toContain("The email is invalid.");
+    });
+
+    it("clears the deleted-row fallback once the reader edits anything in the repeater", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        failOn(form, "items.1.email", "The email is invalid.");
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        expect(fieldErrors(wrapper)).not.toEqual([]);
+
+        // The removed row cannot be edited, so without this the block would sit
+        // there for the rest of the form's life.
+        await items(wrapper)[0]!.findAll("input")[0]!.setValue("edited");
+        await nextTick();
+
+        expect(fieldErrors(wrapper)).toEqual([]);
     });
 
     it("shows no per-item error on an item added after the failed submit", async () => {
@@ -410,6 +568,78 @@ describe("the guards and the chrome", () => {
         // error inside one must still be findable.
         expect(wrapper.find('[aria-label="Expand item 1"]').attributes("aria-expanded")).toBe("false");
         expect(items(wrapper)[0]!.findAll("input")).toHaveLength(2);
+    });
+
+    /**
+     * ADR-0043 amendment (D2). Moving a keyed <li> relocates its DOM node, and
+     * relocating a node blurs whatever inside it had focus, so a reader driving
+     * the list from the keyboard lost their place on every press. ADR-0025 named
+     * the contract (focus follows the grip) and the table implements it; the
+     * repeater shipped without it, and this is the only reorder path that works
+     * when the pointer one is unavailable.
+     */
+    it("keeps focus on the grip of the item it just moved", async () => {
+        const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]), stubForm(), {
+            attachTo: document.body,
+        });
+
+        const grip = items(wrapper)[1]!.find('[aria-label="Reorder item 2"]');
+
+        (grip.element as HTMLElement).focus();
+        await grip.trigger("keydown", { key: "ArrowUp" });
+        await nextTick();
+
+        expect(titleOf(wrapper, 0)).toBe("B");
+        expect(document.activeElement).toBe(items(wrapper)[0]!.find("[data-oriel-repeater-grip]").element);
+
+        wrapper.unmount();
+    });
+
+    /**
+     * ADR-0043 amendment (D3). An item's heading was whatever the server
+     * resolved, and a client-added item inherited the TEMPLATE's resolution, so
+     * a closure that cannot resolve against an empty row left every row either
+     * blank or identically labelled. v5 guards its heading with filled() and has
+     * no fallback; drawing a position instead is a deliberate divergence, so a
+     * header is never blank and two rows are never indistinguishable.
+     */
+    it("falls back to the item's position when no label resolves", async () => {
+        const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        expect(headingOf(wrapper, 0)).toBe("Item 1");
+        expect(headingOf(wrapper, 1)).toBe("Item 2");
+
+        // The fallback is positional, not identity-bound: it renumbers.
+        await items(wrapper)[0]!.find('[aria-label="Remove item 1"]').trigger("click");
+        await nextTick();
+
+        expect(headingOf(wrapper, 0)).toBe("Item 1");
+    });
+
+    it("prefers the label the server resolved for an item over the fallback", () => {
+        const node = repeaterNode([{ title: "A" }, { title: "B" }]);
+        node.children![0]!.props = { label: "Kick-off" };
+
+        const { wrapper } = mountRepeater(node);
+
+        expect(headingOf(wrapper, 0)).toBe("Kick-off");
+        expect(headingOf(wrapper, 1)).toBe("Item 2");
+    });
+
+    it("carries a static itemLabel onto an item the client adds", async () => {
+        // A static string resolves identically for every item, template
+        // included, so the client can honour it with no round trip. Only a
+        // closure is unresolvable client-side.
+        const node = repeaterNode([{ title: "A" }]);
+        node.children![0]!.props = { label: "Line item" };
+        node.slots!.template![0]!.props = { label: "Line item" };
+
+        const { wrapper } = mountRepeater(node);
+
+        await wrapper.find('[data-slot="oriel-repeater-add"]').trigger("click");
+        await nextTick();
+
+        expect(headingOf(wrapper, 1)).toBe("Line item");
     });
 
     it("renders nothing extra for a repeater with no template, rather than throwing", () => {

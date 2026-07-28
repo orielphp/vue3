@@ -165,6 +165,16 @@ const context: OrielFormContext = {
 
         return result;
     },
+    // The same fold, keyed. A repeater routes by the index inside the key, so
+    // the messages alone are not enough to place them (ADR-0043 amendment).
+    errorKeysFor: (name) => {
+        const all = form.errors as Record<string, string | undefined>;
+        const childPrefix = `${name}.`;
+
+        return Object.keys(all).filter(
+            (key) => (key === name || key.startsWith(childPrefix)) && all[key] !== undefined,
+        );
+    },
     // Every validate-only request carries the guard, so a status the
     // precognition client cannot route (419, 429, a dead network) is classified
     // and reported instead of rejecting a promise nobody holds. ADR-0041 left

@@ -22,6 +22,10 @@ function makeContext() {
             Object.entries(errors)
                 .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
                 .map(([, message]) => message),
+        errorKeysFor: (name) =>
+            Object.entries(errors)
+                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
+                .map(([key]) => key),
         validate: (name) => {
             validated.push(name);
         },
