@@ -191,6 +191,15 @@ const context: OrielFormContext = {
             (key) => (key === name || key.startsWith(childPrefix)) && all[key] !== undefined,
         );
     },
+    // Inertia's own clearErrors, which takes field names varargs. Cast because
+    // its FormDataKeys generic does not describe a dotted item key
+    // (`items.1.title`), the only shape this is ever called with. Guarded on a
+    // non-empty list: clearErrors() with no arguments clears the WHOLE bag.
+    clearErrors: (keys) => {
+        if (keys.length > 0) {
+            (form.clearErrors as (...fields: string[]) => void)(...keys);
+        }
+    },
     // Every validate-only request carries the guard, so a status the
     // precognition client cannot route (419, 429, a dead network) is classified
     // and reported instead of rejecting a promise nobody holds. ADR-0041 left

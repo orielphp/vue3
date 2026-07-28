@@ -65,6 +65,7 @@ function makeContext(seed: Record<string, unknown> = {}) {
         validate: (name) => {
             validated.push(name);
         },
+        clearErrors: () => {},
         validateOnly: () => {},
     };
 
