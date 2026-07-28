@@ -20,6 +20,16 @@ export interface OrielFormContext {
      * under the one field.
      */
     errorsFor(name: string): string[];
+    /**
+     * The same fold as errorsFor(), answering with the bag KEYS instead of the
+     * messages (ADR-0043 amendment). A repeater has to know which submitted
+     * index produced a message before it can decide where the message goes, and
+     * a message cannot say: two rows failing the same rule are two identical
+     * strings. Required rather than optional, because a context that answered
+     * nothing here would silently stop the deleted-row fallback from ever
+     * firing, which is the failure mode this pair exists to close.
+     */
+    errorKeysFor(name: string): string[];
     validate(name: string): void;
     /**
      * A SCOPED Precognition validate-only round trip (ADR-0041 P1), which is

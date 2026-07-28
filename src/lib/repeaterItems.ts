@@ -165,6 +165,56 @@ export function routeErrorKey(
 }
 
 /**
+ * The keys in the bag that belong to no item the reader can still see, each with
+ * the position its item occupied in the SUBMITTED order.
+ *
+ * This is the deleted-item fallback's actual question, and getting it wrong is
+ * how the fallback first shipped (ADR-0043 amendment, D1). "Was any item
+ * removed" is not the same question: removing a row that never failed orphans
+ * nothing, and answering the first question makes the field claim a failure
+ * disappeared when it did not. Nor is the answer a message, because a message
+ * cannot say which index produced it, so the caller has to be handed keys and
+ * look each one up itself.
+ *
+ * A key that does not parse as an item path is skipped rather than orphaned:
+ * the field's own array-level key (`items`) folds into the same prefix scan and
+ * belongs to the field, not to any row.
+ */
+export function orphanedErrorKeys(
+    keys: readonly string[],
+    field: string,
+    submitted: readonly number[],
+    current: readonly RepeaterItem[],
+): Array<{ key: string; position: number }> {
+    const orphans: Array<{ key: string; position: number }> = [];
+
+    for (const key of keys) {
+        const parsed = parsePath(key, field);
+
+        if (parsed === undefined) {
+            continue;
+        }
+
+        const submittedIndex = Number(parsed.index);
+
+        // Never submitted at that index at all, so this is not a row the reader
+        // deleted; it is a key from some other round trip. Saying nothing beats
+        // inventing a row to blame.
+        if (!Number.isInteger(submittedIndex) || submitted[submittedIndex] === undefined) {
+            continue;
+        }
+
+        if (routeErrorKey(key, field, submitted, current) !== undefined) {
+            continue;
+        }
+
+        orphans.push({ key, position: submittedIndex });
+    }
+
+    return orphans;
+}
+
+/**
  * The reverse direction: the key the server would have used for a field the
  * client is drawing at `position` now. A child field asks its own name; this is
  * what turns that into the key the error bag is keyed by.

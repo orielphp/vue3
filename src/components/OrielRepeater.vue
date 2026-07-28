@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import Sortable from "sortablejs";
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref, useId, watch } from "vue";
+import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, X } from "@lucide/vue";
+import { useSortable } from "@vueuse/integrations/useSortable";
+import type Sortable from "sortablejs";
+import { computed, inject, nextTick, provide, ref, useId, watch } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey, type OrielFormContext, useOrielField } from "@/composables/orielForm";
 import {
     expandedItems,
+    orphanedErrorKeys,
     precognitionPatterns,
     type RepeaterItem,
     rowFromNodes,
@@ -42,6 +45,8 @@ defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 interface Translations {
     remove: string;
     add_first: string;
+    item_position: string;
+    removed_item: string;
     reorder?: string;
     clone?: string;
     collapse?: string;
@@ -80,6 +85,8 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
     const fallback: Record<keyof Translations, string> = {
         remove: "Remove item :position",
         add_first: "No items yet.",
+        item_position: "Item :position",
+        removed_item: "Row :position was removed after it failed validation.",
         reorder: "Reorder item :position",
         clone: "Duplicate item :position",
         collapse: "Collapse item :position",
@@ -139,8 +146,25 @@ function commit(): void {
  */
 const submittedOrder = ref<number[]>([]);
 
+/**
+ * Bag keys the reader has since acted on, so their messages stop being drawn
+ * (ADR-0043 amendment, D1). Editing a row is the reader answering the message
+ * that row is carrying, and leaving it up until the next submit argues with what
+ * they just typed. A repeater needs this more than a scalar field does: after a
+ * remove or a reorder its messages are index-routed onto rows the reader may
+ * have already fixed, and the deleted-row fallback has no row to edit at all.
+ *
+ * NOTE this is a deliberate divergence from every other field in Oriel, which
+ * holds its error until the next request (OrielForm's setValue does not clear).
+ * Elected at the ADR-0043 amendment checkpoint; reversing it means deleting this
+ * set and the two calls that write to it.
+ */
+const dismissed = ref<Set<string>>(new Set());
+
 function snapshot(): void {
     submittedOrder.value = items.value.map((item) => item.id);
+    // A fresh request is a fresh bag, so nothing carries over.
+    dismissed.value = new Set();
 }
 
 parent?.onBeforeSubmit?.(snapshot);
@@ -228,12 +252,20 @@ function move(from: number, to: number): void {
 }
 
 function onReorderKeydown(event: KeyboardEvent, position: number): void {
+    const id = items.value[position]?.id;
+
     if (event.key === "ArrowUp") {
         event.preventDefault();
         move(position, position - 1);
     } else if (event.key === "ArrowDown") {
         event.preventDefault();
         move(position, position + 1);
+    } else {
+        return;
+    }
+
+    if (id !== undefined) {
+        void focusGrip(id);
     }
 }
 
@@ -251,18 +283,24 @@ const nestedContext: OrielFormContext = {
 
         if (address !== undefined) {
             address.row[address.suffix] = value;
+            dismiss(name);
             commit();
         }
     },
     errorFor: (name) => {
-        const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
+        const key = liveKeyFor(name);
 
         return key === undefined ? undefined : parent?.errorFor(key);
     },
     errorsFor: (name) => {
-        const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
+        const key = liveKeyFor(name);
 
         return key === undefined ? [] : (parent?.errorsFor(key) ?? []);
+    },
+    errorKeysFor: (name) => {
+        const key = liveKeyFor(name);
+
+        return key === undefined ? [] : (parent?.errorKeysFor(key) ?? []);
     },
     // Per-item live validation is deliberately the array's own check, the same
     // contract ADR-0027 D2 set for every compound field: Precognition scopes a
@@ -272,6 +310,42 @@ const nestedContext: OrielFormContext = {
     validateOnly: (patterns, outcome) => parent?.validateOnly(patterns, outcome),
     onBeforeSubmit: (callback) => parent?.onBeforeSubmit?.(callback),
 };
+
+/**
+ * The bag key a child field at its CURRENT name should read, or undefined when
+ * it should read nothing: either the item was added after the submit and no key
+ * can belong to it, or the reader has already answered this one.
+ */
+function liveKeyFor(name: string): string | undefined {
+    const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
+
+    return key === undefined || dismissed.value.has(key) ? undefined : key;
+}
+
+/**
+ * The reader edited a row, so its message is answered. The whole deleted-row
+ * block goes too: it names rows that are no longer on screen, so no edit can
+ * ever be aimed at it directly and it would otherwise never clear.
+ */
+function dismiss(name: string): void {
+    const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
+    const next = new Set(dismissed.value);
+
+    if (key !== undefined) {
+        next.add(key);
+    }
+
+    for (const orphan of orphanedErrorKeys(
+        parent?.errorKeysFor(field.value) ?? [],
+        field.value,
+        submittedOrder.value,
+        items.value,
+    )) {
+        next.add(orphan.key);
+    }
+
+    dismissed.value = next;
+}
 
 function addressOf(name: string): { row: Record<string, unknown>; suffix: string } | undefined {
     if (!name.startsWith(`${field.value}.`)) {
@@ -287,11 +361,26 @@ function addressOf(name: string): { row: Record<string, unknown>; suffix: string
 
 provide(orielFormKey, nestedContext);
 
-/** Each item's nodes, re-indexed to wherever the item sits right now. */
+/**
+ * Each item's nodes, re-indexed to wherever the item sits right now, plus the
+ * heading it draws.
+ *
+ * A heading is the label the SERVER resolved for that item when it could, and
+ * the item's position when it could not (ADR-0043 amendment, D3). A closure
+ * itemLabel resolves against the state the server knew, so a client-added item
+ * has no resolution of its own and inherits the template's, which was evaluated
+ * against an empty row; a static string, by contrast, is the same for every item
+ * including the template, so it carries across with nothing to compute.
+ *
+ * Falling back to a position is a deliberate divergence: v5 guards its heading
+ * with filled() and draws none, which leaves a reader with several rows that
+ * look identical and no way to refer to one of them.
+ */
 const renderedItems = computed(() =>
     items.value.map((item, position) => ({
         item,
         position,
+        heading: item.label ?? tr("item_position", { position: String(position + 1) }),
         nodes: withIndex(item.nodes, field.value, position),
     })),
 );
@@ -303,15 +392,21 @@ const renderedItems = computed(() =>
  * something imprecise.
  */
 const orphanedErrors = computed<string[]>(() => {
-    const bag = parent?.errorsFor(field.value) ?? [];
-    const live = new Set(items.value.map((item) => item.id));
-    const missing = submittedOrder.value.some((id) => !live.has(id));
+    const orphans = orphanedErrorKeys(
+        parent?.errorKeysFor(field.value) ?? [],
+        field.value,
+        submittedOrder.value,
+        items.value,
+    );
 
-    if (!missing || bag.length === 0) {
-        return [];
-    }
+    return orphans
+        .filter((orphan) => !dismissed.value.has(orphan.key))
+        .map((orphan) => {
+            const message = parent?.errorFor(orphan.key);
+            const heading = tr("removed_item", { position: String(orphan.position + 1) });
 
-    return [`A row that failed validation has since been removed. ${bag[0] ?? ""}`.trim()];
+            return message === undefined ? heading : `${heading} ${message}`;
+        });
 });
 
 /** The field's own array-level errors, never an item's. */
@@ -332,23 +427,85 @@ const displayErrors = computed(() => {
 defineExpose({ precognitionPatterns: () => precognitionPatterns(props.node, field.value) });
 
 const list = ref<HTMLElement | null>(null);
-let sortable: Sortable | undefined;
 
-onMounted(() => {
-    if (props.reorderable === true && list.value) {
-        sortable = Sortable.create(list.value, {
-            handle: "[data-oriel-repeater-grip]",
-            animation: 150,
-            onEnd: (event) => {
-                if (event.oldIndex !== undefined && event.newIndex !== undefined) {
-                    move(event.oldIndex, event.newIndex);
-                }
-            },
-        });
+/**
+ * The pointer reorder, in the shape the table already proved (ADR-0025's
+ * 2026-07-18 hardening amendment). Three things differ from what shipped, and
+ * each was its own defect (ADR-0043 amendment, D2).
+ *
+ * It binds through useSortable rather than a Sortable.create() in onMounted,
+ * because the list element is behind a v-if: a repeater that renders empty never
+ * had one to bind to, and emptying a populated repeater destroyed the one it had
+ * for good. useSortable watches its target, so both cases re-bind. The target is
+ * a getter that yields null when the field is not reorderable, which is also how
+ * it unbinds.
+ *
+ * `draggable` scopes the drag to items, so nothing else the list ever holds
+ * becomes a drag source or a drop target and the index arithmetic cannot skew.
+ *
+ * And the drop reverts Sortable's own DOM mutation to the node's captured origin
+ * before the reorder is applied through state, so Vue's keyed render stays the
+ * single source of truth. Reading the new order off the DOM by item id rather
+ * than off the event's indices is what makes the revert safe to do first.
+ */
+let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
+
+useSortable(
+    () => (props.reorderable === true ? list.value : null),
+    [],
+    {
+        handle: "[data-oriel-repeater-grip]",
+        draggable: '[data-slot="oriel-repeater-item"]',
+        animation: 150,
+        onStart: (event: Sortable.SortableEvent) => {
+            dragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
+        },
+        onUpdate: (event: Sortable.SortableEvent) => {
+            const parentElement = event.from;
+            const sequence = Array.from(
+                parentElement.querySelectorAll<HTMLElement>('[data-slot="oriel-repeater-item"]'),
+            )
+                .map((element) => Number(element.dataset.itemId))
+                .filter((id) => Number.isInteger(id));
+
+            if (dragOrigin !== null) {
+                parentElement.insertBefore(dragOrigin.item, dragOrigin.nextSibling);
+                dragOrigin = null;
+            }
+
+            applyOrder(sequence);
+        },
+    },
+);
+
+/** The reorder itself, driven by item id so it never reads a DOM position. */
+function applyOrder(sequence: readonly number[]): void {
+    const positionOf = new Map(items.value.map((item, position) => [item.id, position]));
+    const ordered = sequence
+        .map((id) => positionOf.get(id))
+        .filter((position): position is number => position !== undefined);
+
+    if (ordered.length !== items.value.length) {
+        return;
     }
-});
 
-onBeforeUnmount(() => sortable?.destroy());
+    items.value = ordered.map((position) => items.value[position]!);
+    rows.value = ordered.map((position) => rows.value[position]!);
+    commit();
+}
+
+/**
+ * ADR-0025's focus-follows-grip contract, which the repeater shipped without.
+ * Moving a keyed item relocates its DOM node, and relocating a node blurs
+ * whatever inside it held focus, so without this every arrow press dropped the
+ * reader back onto the body. Keyed by item id so focus rides the moved row
+ * rather than the position it left.
+ */
+async function focusGrip(id: number): Promise<void> {
+    await nextTick();
+
+    list.value?.querySelector<HTMLElement>(`[data-item-id="${id}"] [data-oriel-repeater-grip]`)?.focus();
+}
 </script>
 
 <template>
@@ -370,72 +527,76 @@ onBeforeUnmount(() => sortable?.destroy());
                 data-slot="oriel-repeater-item"
                 :data-item-id="entry.item.id"
             >
-                <div class="flex items-start gap-2">
+                <!--
+                    One header row holding the grip, the heading and the item
+                    actions, the shape v5 uses (fi-fo-repeater-item-header). The
+                    grip used to sit beside the whole item with a hand-tuned
+                    mt-1, which left it 4px below the heading it was supposed to
+                    line up with; sharing a row is what actually aligns them.
+                -->
+                <div
+                    class="flex items-center gap-2 border-b border-input pb-2"
+                    data-slot="oriel-repeater-item-header"
+                >
                     <button
                         v-if="reorderable"
                         type="button"
-                        class="text-muted-foreground hover:text-foreground mt-1 cursor-grab"
+                        class="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring -ml-1 inline-flex cursor-grab items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2"
                         data-oriel-repeater-grip
                         :aria-label="tr('reorder', { position: String(entry.position + 1) })"
                         @keydown="onReorderKeydown($event, entry.position)"
                     >
-                        <span aria-hidden="true">⋮⋮</span>
+                        <GripVertical class="size-4" aria-hidden="true" />
                     </button>
 
-                    <div class="min-w-0 flex-1">
-                        <p
-                            v-if="entry.item.label"
-                            class="mb-2 text-sm font-medium"
-                            data-slot="oriel-repeater-item-label"
-                        >
-                            {{ entry.item.label }}
-                        </p>
-
-                        <div v-show="!(collapsible && entry.item.collapsed)" class="flex flex-col gap-4">
-                            <OrielNodeRenderer
-                                v-for="(child, childIndex) in entry.nodes"
-                                :key="child.key ?? childIndex"
-                                :node="child"
-                            />
-                        </div>
-                    </div>
+                    <p class="min-w-0 flex-1 truncate text-sm font-medium" data-slot="oriel-repeater-item-label">
+                        {{ entry.heading }}
+                    </p>
 
                     <div class="flex shrink-0 items-center gap-1">
                         <Button
                             v-if="collapsible"
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             :aria-expanded="!entry.item.collapsed"
                             :aria-label="tr(entry.item.collapsed ? 'expand' : 'collapse', { position: String(entry.position + 1) })"
                             @click="entry.item.collapsed = !entry.item.collapsed"
                         >
-                            <span aria-hidden="true">{{ entry.item.collapsed ? "+" : "–" }}</span>
+                            <component :is="entry.item.collapsed ? ChevronDown : ChevronUp" class="size-4" aria-hidden="true" />
                         </Button>
 
                         <Button
                             v-if="cloneable"
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             :disabled="disabled === true || atMax"
                             :aria-label="tr('clone', { position: String(entry.position + 1) })"
                             @click="duplicateItem(entry.position)"
                         >
-                            <span aria-hidden="true">⧉</span>
+                            <Copy class="size-4" aria-hidden="true" />
                         </Button>
 
                         <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             :disabled="disabled === true || atMin"
                             :aria-label="tr('remove', { position: String(entry.position + 1) })"
                             @click="removeItem(entry.position)"
                         >
-                            <span aria-hidden="true">×</span>
+                            <X class="size-4" aria-hidden="true" />
                         </Button>
                     </div>
+                </div>
+
+                <div v-show="!(collapsible && entry.item.collapsed)" class="flex flex-col gap-4 pt-4">
+                    <OrielNodeRenderer
+                        v-for="(child, childIndex) in entry.nodes"
+                        :key="child.key ?? childIndex"
+                        :node="child"
+                    />
                 </div>
             </li>
         </ul>
@@ -454,6 +615,7 @@ onBeforeUnmount(() => sortable?.destroy());
             data-slot="oriel-repeater-add"
             @click="addItem"
         >
+            <Plus class="size-4" aria-hidden="true" />
             {{ addActionLabel ?? "Add item" }}
         </Button>
 
