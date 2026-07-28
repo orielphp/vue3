@@ -1015,6 +1015,84 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[aria-label="Reorder row"]').exists()).toBe(true);
     },
 
+    "nodes/builder.json": () => {
+        const node = loadFixture<OrielNode>("nodes/builder.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Page content");
+
+        // Two stored blocks of DIFFERENT types, each rendering its own type's
+        // field subtree with the defaults the server resolved for it.
+        const items = wrapper.findAll('[data-slot="oriel-builder-item"]');
+        expect(items).toHaveLength(2);
+        expect(items.map((item) => item.attributes("data-block-type"))).toEqual(["heading", "paragraph"]);
+        expect((items[0]!.find("input").element as HTMLInputElement).value).toBe("Welcome aboard");
+        expect((items[1]!.find("textarea").element as HTMLTextAreaElement).value).toBe(
+            "Everything you need is on this page.",
+        );
+
+        // The heading is the block's label plus its position, v5's shape.
+        expect(wrapper.findAll('[data-slot="oriel-builder-item-label"]').map((label) => label.text())).toEqual([
+            "Heading 1",
+            "Paragraph 2",
+        ]);
+
+        // The templates are blueprints, not content: two of them, and neither
+        // renders as a third block.
+        expect(wrapper.find('[data-slot="oriel-builder-add"]').exists()).toBe(true);
+    },
+
+    "nodes/builder-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/builder-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Each opted-in control is present and named from the translations bag.
+        expect(wrapper.find('[aria-label="Reorder block 1"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Duplicate block 1"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Collapse block 1"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Remove block 2"]').exists()).toBe(true);
+
+        // A derived label (Str::headline over the block name) and an authored one
+        // sit side by side.
+        expect(wrapper.findAll('[data-slot="oriel-builder-item-label"]').map((label) => label.text())).toEqual([
+            "Hero banner 1",
+            "Pull Quote 2",
+        ]);
+
+        // Per-block columns() reaches the block's own field container.
+        expect(wrapper.findAll('[data-slot="oriel-builder-item"]')[0]!.html()).toContain("grid");
+    },
+
+    "nodes/builder-unknown-type.json": () => {
+        // The dev warning is part of BD5's contract, not noise: the reader is told
+        // by the placeholder, and whoever wrote the schema is told here. Asserted
+        // rather than silenced.
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const node = loadFixture<OrielNode>("nodes/builder-unknown-type.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls[0]![0]).toContain("marquee");
+        warn.mockRestore();
+
+        const items = wrapper.findAll('[data-slot="oriel-builder-item"]');
+        expect(items).toHaveLength(2);
+
+        // The declared block renders as itself. This is the positive control for
+        // the assertion below: "the unknown one is a placeholder" would pass just
+        // as happily if the whole field had failed to render.
+        expect(items[0]!.attributes("data-unknown-block")).toBeUndefined();
+        expect((items[0]!.find("input").element as HTMLInputElement).value).toBe("Still a heading");
+
+        // The stored type this schema no longer declares is NAMED rather than
+        // dropped (BD5), read-only, and carries no fields.
+        expect(items[1]!.attributes("data-unknown-block")).toBe("true");
+        expect(items[1]!.attributes("data-block-type")).toBe("marquee");
+        expect(items[1]!.find('[data-slot="oriel-builder-unknown"]').text()).toContain("marquee");
+        expect(items[1]!.findAll("input")).toHaveLength(0);
+    },
+
     "nodes/repeater.json": () => {
         const node = loadFixture<OrielNode>("nodes/repeater.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

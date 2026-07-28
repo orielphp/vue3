@@ -1,0 +1,562 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import { nextTick, reactive } from "vue";
+import OrielNodeRenderer from "@/components/OrielNodeRenderer";
+import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { precognitionPatterns } from "@/lib/itemFields";
+import type { OrielNode } from "@/protocol";
+
+/**
+ * ADR-0043 B1, the Builder adapter: a Repeater whose items are TYPED blocks.
+ * All the machinery (submit snapshot, N2 routing, the amendment 2 bag drop) is
+ * shared with the repeater through useItemCollection and is pinned there
+ * (tests/repeater.test.ts). What is unique to the builder is covered here: the
+ * `{type, data}` row shape, the per-block-type template picker, and BD5
+ * tolerance for a stored type the schema no longer declares.
+ */
+
+type BlockRow = { type: "heading"; text?: string } | { type: "paragraph"; body?: string };
+
+function headingItem(index: string, defaults: { text?: string } = {}): OrielNode {
+    return {
+        type: "builder-item",
+        props: { blockType: "heading", label: "Heading" },
+        children: [
+            {
+                type: "text-input",
+                props: {
+                    name: `content.${index}.data.text`,
+                    label: "Text",
+                    ...(defaults.text !== undefined ? { default: defaults.text } : {}),
+                },
+            },
+        ],
+    };
+}
+
+function paragraphItem(index: string, defaults: { body?: string } = {}): OrielNode {
+    return {
+        type: "builder-item",
+        props: { blockType: "paragraph", label: "Paragraph" },
+        children: [
+            {
+                type: "textarea",
+                props: {
+                    name: `content.${index}.data.body`,
+                    label: "Body",
+                    ...(defaults.body !== undefined ? { default: defaults.body } : {}),
+                },
+            },
+        ],
+    };
+}
+
+function blockItem(index: string, row: BlockRow): OrielNode {
+    return row.type === "heading" ? headingItem(index, { text: row.text }) : paragraphItem(index, { body: row.body });
+}
+
+/** A stored block of a type this schema no longer declares (BD5). */
+function unknownItem(blockType: string, itemData: Record<string, unknown>): OrielNode {
+    return { type: "builder-item", props: { blockType, unknown: true, itemData } };
+}
+
+function builderNode(rows: BlockRow[] = [{ type: "heading" }], props: Record<string, unknown> = {}): OrielNode {
+    return {
+        type: "builder",
+        props: {
+            name: "content",
+            label: "Page content",
+            addActionLabel: "Add block",
+            translations: {
+                remove: "Remove block :position",
+                add_first: "No blocks yet.",
+                item_position: "Block :position",
+                removed_item: "Block :position was removed after it failed validation.",
+                picker_label: "Choose a block type",
+                unknown_block: "This block type (:type) is no longer available, and its content is kept as it was saved.",
+            },
+            ...props,
+        },
+        children: rows.map((row, index) => blockItem(String(index), row)),
+        slots: { template: [headingItem("*"), paragraphItem("*")] },
+    };
+}
+
+interface StubForm extends OrielFormContext {
+    state: Record<string, unknown>;
+    errors: Record<string, string>;
+    submit: () => void;
+    clearedKeys: string[][];
+}
+
+/**
+ * The same stub the repeater suite proved out: flat state by key, reactive
+ * errors so a computed reading them invalidates on an in-place change, and
+ * before-submit callbacks that run on submit() so a snapshot only happens when
+ * a test actually calls it. `clearedKeys` additionally records every
+ * clearErrors() call, which section C needs to assert directly rather than
+ * only inferring it from the bag's contents afterwards.
+ */
+function stubForm(): StubForm {
+    const state: Record<string, unknown> = {};
+    const errors = reactive<Record<string, string>>({});
+    const beforeSubmit: Array<() => void> = [];
+    const clearedKeys: string[][] = [];
+
+    return {
+        state,
+        errors,
+        clearedKeys,
+        submit: () => beforeSubmit.forEach((callback) => callback()),
+        value: (name) => state[name],
+        setValue: (name, value) => {
+            state[name] = value;
+        },
+        errorFor: (name) => errors[name],
+        errorsFor: (name) => {
+            const result: string[] = [];
+
+            if (errors[name] !== undefined) {
+                result.push(errors[name]);
+            }
+
+            for (const [key, message] of Object.entries(errors)) {
+                if (key.startsWith(`${name}.`)) {
+                    result.push(message);
+                }
+            }
+
+            return result;
+        },
+        errorKeysFor: (name) => {
+            const result: string[] = [];
+
+            if (errors[name] !== undefined) {
+                result.push(name);
+            }
+
+            for (const key of Object.keys(errors)) {
+                if (key.startsWith(`${name}.`)) {
+                    result.push(key);
+                }
+            }
+
+            return result;
+        },
+        clearErrors: (keys) => {
+            clearedKeys.push([...keys]);
+
+            for (const key of keys) {
+                delete errors[key];
+            }
+        },
+        validate: () => undefined,
+        validateOnly: () => undefined,
+        onBeforeSubmit: (callback) => beforeSubmit.push(callback),
+    };
+}
+
+function mountBuilder(node: OrielNode = builderNode(), form = stubForm(), options: { attachTo?: Element } = {}) {
+    return {
+        form,
+        wrapper: mount(OrielNodeRenderer, {
+            props: { node },
+            attachTo: options.attachTo,
+            global: { provide: { [orielFormKey as symbol]: form } },
+        }),
+    };
+}
+
+const items = (wrapper: ReturnType<typeof mountBuilder>["wrapper"]) =>
+    wrapper.findAll('[data-slot="oriel-builder-item"]');
+
+/** Every invalid marker inside one item, matching the repeater suite's markersOf. */
+const markersOf = (wrapper: ReturnType<typeof mountBuilder>["wrapper"], position: number) => {
+    const item = items(wrapper)[position]!;
+
+    return {
+        fields: item.findAll('[data-slot="field"]').map((field) => field.attributes("data-invalid")),
+        controls: item.findAll("input, textarea").map((control) => control.attributes("aria-invalid")),
+    };
+};
+
+/** The errors drawn on the FIELD rather than on one of its blocks. */
+const fieldErrors = (wrapper: ReturnType<typeof mountBuilder>["wrapper"]) =>
+    wrapper
+        .findAll('[data-slot="field-error"]')
+        .filter((error) => error.element.closest('[data-slot="oriel-builder-item"]') === null)
+        .map((error) => error.text());
+
+async function openPicker(wrapper: ReturnType<typeof mountBuilder>["wrapper"]): Promise<void> {
+    await wrapper.find('[data-slot="oriel-builder-add"]').trigger("click");
+    await flushPromises();
+}
+
+function pickerItems(): HTMLElement[] {
+    return Array.from(document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'));
+}
+
+function pickerItem(label: string): HTMLElement {
+    const found = pickerItems().find((item) => item.textContent?.trim() === label);
+
+    if (found === undefined) {
+        throw new Error(`No picker entry labelled "${label}". Found: ${pickerItems().map((i) => i.textContent?.trim()).join(", ")}`);
+    }
+
+    return found;
+}
+
+describe("the payload the form submits", () => {
+    it("holds ONE key carrying an ordered array of {type, data}, painted order, own fields under data", () => {
+        const { form } = mountBuilder(builderNode([{ type: "heading", text: "Welcome" }, { type: "paragraph", body: "Body copy" }]));
+
+        expect(Object.keys(form.state)).toEqual(["content"]);
+        expect(form.state.content).toEqual([
+            { type: "heading", data: { text: "Welcome" } },
+            { type: "paragraph", data: { body: "Body copy" } },
+        ]);
+    });
+
+    it("appends {type, data: blank} for the chosen type when a block is added", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+            attachTo: document.body,
+        });
+
+        await openPicker(wrapper);
+        pickerItem("Paragraph").click();
+        await flushPromises();
+
+        expect(items(wrapper)).toHaveLength(2);
+        expect(form.state.content).toEqual([
+            { type: "heading", data: { text: "A" } },
+            { type: "paragraph", data: { body: "" } },
+        ]);
+
+        wrapper.unmount();
+    });
+
+    it("moves whole {type, data} entries on reorder, so a type never separates from its data", async () => {
+        const { form, wrapper } = mountBuilder(builderNode(
+            [{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }],
+            { reorderable: true },
+        ));
+
+        await items(wrapper)[1]!.find('[aria-label="Reorder block 2"]').trigger("keydown", { key: "ArrowUp" });
+
+        expect(items(wrapper).map((item) => item.attributes("data-block-type"))).toEqual(["paragraph", "heading"]);
+        expect(form.state.content).toEqual([
+            { type: "paragraph", data: { body: "B" } },
+            { type: "heading", data: { text: "A" } },
+        ]);
+    });
+
+    it("drops exactly the removed block's entry", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([
+            { type: "heading", text: "A" },
+            { type: "paragraph", body: "B" },
+            { type: "heading", text: "C" },
+        ]));
+
+        await items(wrapper)[1]!.find('[aria-label="Remove block 2"]').trigger("click");
+
+        expect(form.state.content).toEqual([
+            { type: "heading", data: { text: "A" } },
+            { type: "heading", data: { text: "C" } },
+        ]);
+    });
+});
+
+describe("index-stable error routing at the deeper key (N2, four segments)", () => {
+    function failOn(form: StubForm, key: string, message: string): void {
+        form.submit();
+        form.errors[key] = message;
+    }
+
+    it("draws a returned error, keyed content.1.data.body, on the block that occupied index 1 at submit time", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }]));
+
+        failOn(form, "content.1.data.body", "The body is required.");
+        await nextTick();
+
+        expect(items(wrapper)[1]!.text()).toContain("The body is required.");
+        expect(items(wrapper)[0]!.text()).not.toContain("The body is required.");
+    });
+
+    it("keeps the error on its own block after a reorder", async () => {
+        const { form, wrapper } = mountBuilder(builderNode(
+            [{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }],
+            { reorderable: true },
+        ));
+
+        failOn(form, "content.1.data.body", "The body is required.");
+        await nextTick();
+
+        // The paragraph was submitted at index 1 and now moves to the top.
+        await items(wrapper)[1]!.find('[aria-label="Reorder block 2"]').trigger("keydown", { key: "ArrowUp" });
+        await nextTick();
+
+        expect(items(wrapper)[0]!.attributes("data-block-type")).toBe("paragraph");
+        expect(items(wrapper)[0]!.text()).toContain("The body is required.");
+        expect(items(wrapper)[1]!.text()).not.toContain("The body is required.");
+    });
+
+    it("never lets a block of one type carry an error meant for another type", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }]));
+
+        failOn(form, "content.0.data.text", "The text is required.");
+        await nextTick();
+
+        expect(items(wrapper)[0]!.attributes("data-block-type")).toBe("heading");
+        expect(items(wrapper)[0]!.text()).toContain("The text is required.");
+        expect(items(wrapper)[1]!.attributes("data-block-type")).toBe("paragraph");
+        expect(items(wrapper)[1]!.text()).not.toContain("The text is required.");
+    });
+
+    it("shows no error on a block added after the failed submit", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+            attachTo: document.body,
+        });
+
+        failOn(form, "content.0.data.text", "The text is required.");
+        await nextTick();
+
+        await openPicker(wrapper);
+        pickerItem("Paragraph").click();
+        await flushPromises();
+
+        expect(items(wrapper)[0]!.text()).toContain("The text is required.");
+        expect(items(wrapper)[1]!.text()).not.toContain("The text is required.");
+
+        wrapper.unmount();
+    });
+});
+
+describe("survivors stay clean after a removal (ADR-0043 amendment 2 defect class)", () => {
+    function failOn(form: StubForm, key: string, message: string): void {
+        form.submit();
+        form.errors[key] = message;
+    }
+
+    it("marks only the block that genuinely failed (positive control)", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }]));
+
+        failOn(form, "content.1.data.body", "The body is required.");
+        await nextTick();
+
+        expect(markersOf(wrapper, 1).fields).toContain("true");
+        expect(markersOf(wrapper, 1).controls).toContain("true");
+        expect(markersOf(wrapper, 0).fields).toEqual([undefined]);
+        expect(markersOf(wrapper, 0).controls).toEqual([undefined]);
+    });
+
+    it("leaves every surviving block's own field unmarked once the blamed block is removed", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([
+            { type: "heading", text: "A" },
+            { type: "paragraph", body: "B" },
+            { type: "heading", text: "C" },
+        ]));
+
+        failOn(form, "content.1.data.body", "The body is required.");
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove block 2"]').trigger("click");
+        await nextTick();
+
+        expect(items(wrapper)).toHaveLength(2);
+
+        for (const position of [0, 1]) {
+            expect(markersOf(wrapper, position).fields).toEqual([undefined]);
+            expect(markersOf(wrapper, position).controls).toEqual([undefined]);
+        }
+
+        // The FIELD-level notice names the removed block, so the reader is told
+        // what happened even though no row on screen carries the mark any more.
+        const field = fieldErrors(wrapper).join(" ");
+
+        expect(field).toContain("Block 2 was removed");
+        expect(field).toContain("The body is required.");
+    });
+
+    it("positive control: a genuine failure on a SURVIVING block stays marked when a different, clean block is removed", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([
+            { type: "heading", text: "A" },
+            { type: "paragraph", body: "B" },
+        ]));
+
+        // Only the second block failed. Removing the clean first block orphans
+        // nothing, so the failure must travel with the surviving row.
+        failOn(form, "content.1.data.body", "The body is required.");
+        await nextTick();
+
+        await items(wrapper)[0]!.find('[aria-label="Remove block 1"]').trigger("click");
+        await nextTick();
+
+        expect(fieldErrors(wrapper)).toEqual([]);
+        expect(items(wrapper)[0]!.text()).toContain("The body is required.");
+        expect(markersOf(wrapper, 0).fields).toContain("true");
+    });
+
+    it("calls clearErrors with the removed block's own keys", async () => {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }]));
+
+        form.submit();
+        form.errors["content.1.data.body"] = "The body is required.";
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove block 2"]').trigger("click");
+        await nextTick();
+
+        expect(form.clearedKeys).toContainEqual(["content.1.data.body"]);
+        expect(Object.keys(form.errors)).toEqual([]);
+    });
+});
+
+describe("the picker", () => {
+    it("renders the trigger, and opening it lists one entry per template, labelled and in declaration order", async () => {
+        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+            attachTo: document.body,
+        });
+
+        expect(wrapper.find('[data-slot="oriel-builder-add"]').exists()).toBe(true);
+
+        await openPicker(wrapper);
+
+        expect(document.body.querySelector('[data-slot="oriel-builder-picker"]')).not.toBeNull();
+        expect(pickerItems().map((item) => item.textContent?.trim())).toEqual(["Heading", "Paragraph"]);
+
+        wrapper.unmount();
+    });
+
+    it("disables a template's entry at its own maxItems while another type stays enabled", async () => {
+        const node = builderNode([{ type: "heading", text: "A" }]);
+        node.slots!.template![0]!.props = { ...node.slots!.template![0]!.props, maxItems: 1 };
+
+        const { wrapper } = mountBuilder(node, stubForm(), { attachTo: document.body });
+
+        await openPicker(wrapper);
+
+        expect(pickerItem("Heading").getAttribute("aria-disabled")).toBe("true");
+        expect(pickerItem("Paragraph").getAttribute("aria-disabled")).not.toBe("true");
+
+        wrapper.unmount();
+    });
+
+    it("disables the trigger outright at the field's own maxItems", () => {
+        const node = builderNode([{ type: "heading", text: "A" }], { maxItems: 1 });
+
+        const { wrapper } = mountBuilder(node);
+
+        expect(wrapper.find('[data-slot="oriel-builder-add"]').attributes("disabled")).toBeDefined();
+    });
+
+    it("shows the empty state with no blocks, and not once one exists (positive control)", () => {
+        const empty = mountBuilder(builderNode([])).wrapper;
+
+        expect(empty.find('[data-slot="oriel-builder-empty"]').text()).toBe("No blocks yet.");
+
+        const withOne = mountBuilder(builderNode([{ type: "heading", text: "A" }])).wrapper;
+
+        expect(withOne.find('[data-slot="oriel-builder-empty"]').exists()).toBe(false);
+    });
+
+    /**
+     * The menu is a reka DropdownMenu with PORTALLED content, which this repo's
+     * action-group and bulk-action suites also only ever drive by CLICK: grep
+     * shows neither test file fires a keydown at the trigger or the menu.
+     *
+     * Tried directly here rather than assumed, with a throwaway experiment
+     * against the same mount: a plain click reliably opens the portalled
+     * content (proven by every other test in this file). A "keydown Enter" and
+     * a "keydown Space" fired at the focused trigger, the way a real keyboard
+     * user opens a native <button>-backed menu, did NOT open it under
+     * happy-dom, and firing them before a click left the open/close state
+     * racy (a later click's content was not queryable at the point a
+     * flushPromises() had already resolved, even though focus had by then
+     * moved into an item). That is a jsdom/happy-dom-vs-real-browser gap in
+     * dispatching synthetic keyboard activation at a Reka trigger, not a
+     * defect in OrielBuilder: the same trigger opens correctly on click.
+     *
+     * Left unasserted rather than faked. The keyboard path (open via
+     * Enter/Space, move with ArrowDown/ArrowUp, choose with Enter) is exercised
+     * by the playground's Pest browser suite instead (rule 3(b) of this repo's
+     * CLAUDE.md).
+     */
+    it.skip("keyboard: Enter/Space opens the trigger, ArrowDown/Enter selects a template (browser-layer only, see comment above)", () => {
+        // Intentionally not implemented under happy-dom; see the comment above.
+    });
+});
+
+describe("BD5: an unknown stored type is named, not dropped", () => {
+    function nodeWithUnknown(): OrielNode {
+        const node = builderNode([{ type: "heading", text: "Still a heading" }]);
+
+        node.children = [
+            ...node.children!,
+            unknownItem("marquee", { speed: "fast", text: "Scrolling news from a plugin nobody installs any more" }),
+        ];
+
+        return node;
+    }
+
+    it("renders data-unknown-block=true, a placeholder naming the type, and no inputs", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const { wrapper } = mountBuilder(nodeWithUnknown());
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+
+        const unknown = items(wrapper)[1]!;
+
+        expect(unknown.attributes("data-unknown-block")).toBe("true");
+        expect(unknown.attributes("data-block-type")).toBe("marquee");
+        expect(unknown.find('[data-slot="oriel-builder-unknown"]').text()).toContain("marquee");
+        expect(unknown.findAll("input, textarea")).toHaveLength(0);
+    });
+
+    it("round-trips its data untouched inside the submitted value", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const { form } = mountBuilder(nodeWithUnknown());
+
+        warn.mockRestore();
+
+        expect(form.state.content).toEqual([
+            { type: "heading", data: { text: "Still a heading" } },
+            { type: "marquee", data: { speed: "fast", text: "Scrolling news from a plugin nobody installs any more" } },
+        ]);
+    });
+
+    it("warns exactly once via console.warn, naming the unknown type", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        mountBuilder(nodeWithUnknown());
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls[0]![0]).toContain("marquee");
+        warn.mockRestore();
+    });
+
+    it("renders a known block beside it normally (positive control)", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const { wrapper } = mountBuilder(nodeWithUnknown());
+
+        warn.mockRestore();
+
+        const known = items(wrapper)[0]!;
+
+        expect(known.attributes("data-unknown-block")).toBeUndefined();
+        expect((known.find("input").element as HTMLInputElement).value).toBe("Still a heading");
+    });
+});
+
+describe("precognitionPatterns()", () => {
+    it("returns the field name plus one pattern per field per BLOCK TYPE, covering every template", () => {
+        expect(precognitionPatterns(builderNode(), "content")).toEqual([
+            "content",
+            "content.*.data.text",
+            "content.*.data.body",
+        ]);
+    });
+});

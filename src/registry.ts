@@ -32,6 +32,8 @@ import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
 import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
+import OrielBuilder from "@/components/OrielBuilder.vue";
+import OrielBuilderItem from "@/components/OrielBuilderItem.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import { expandedItems, rowFromNodes } from "@/lib/itemFields";
@@ -74,6 +76,28 @@ export interface OrielRegistry {
  * items' own field nodes rather than from a separate values prop, because there
  * is no separate values prop: the expansion IS the state.
  */
+/**
+ * A builder's rows, which are already the stored `{type, data}` shape because the
+ * block's own field names say so. An unknown stored type has no fields to read, so
+ * its data comes back off the placeholder the server emitted, which is what makes
+ * BD5's tolerance a round trip rather than a deletion.
+ */
+function builderRows(node: OrielNode): Array<Record<string, unknown>> {
+    const field = typeof node.props?.name === "string" ? node.props.name : "";
+
+    return expandedItems(node, "builder-item").map((item: OrielNode) => {
+        const blockType = typeof item.props?.blockType === "string" ? item.props.blockType : "";
+
+        if (item.props?.unknown === true) {
+            const kept = item.props?.itemData;
+
+            return { type: blockType, data: typeof kept === "object" && kept !== null ? { ...kept } : {} };
+        }
+
+        return { type: blockType, ...rowFromNodes(item.children ?? [], field, () => "") };
+    });
+}
+
 function repeaterRows(node: OrielNode): Array<Record<string, unknown>> {
     const field = typeof node.props?.name === "string" ? node.props.name : "";
 
@@ -198,6 +222,16 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
             ownsSubtreeState: true,
         },
         "repeater-item": OrielRepeaterItem,
+        // ADR-0043 B1. Same seam as the repeater: one key holding the whole
+        // ordered array, and ownsSubtreeState so the form stops collecting the
+        // block field names beneath it as flat keys. `builder-item` is a boundary
+        // the builder renders itself, registered only so the type resolves.
+        "builder": {
+            component: OrielBuilder,
+            fieldDefault: (node) => builderRows(node),
+            ownsSubtreeState: true,
+        },
+        "builder-item": OrielBuilderItem,
         "action": OrielAction,
         "action-group": OrielActionGroup,
         ...components,

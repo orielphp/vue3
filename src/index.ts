@@ -2,6 +2,12 @@ export type { OrielEnvelope, OrielNode } from "./protocol";
 export { SUPPORTED_PROTOCOL } from "./protocol";
 export type { OrielFieldDefault, OrielRegistry, OrielRegistryEntry } from "./registry";
 export { createDefaultRegistry, createRegistry } from "./registry";
+// ADR-0024 D3 documents the curated icon registry as something "a host extends
+// with registerIcons()", but the function was never exported, so that path was
+// unreachable from the published package. Found while giving a Builder block an
+// icon(), which is the first author-supplied icon name a host has had to supply
+// itself. Exporting it is what makes the documented contract true.
+export { registerIcons, resolveIcon } from "@/lib/iconRegistry";
 export { default as OrielRenderer } from "@/components/OrielRenderer";
 export { default as OrielNodeRenderer } from "@/components/OrielNodeRenderer";
 export { default as OrielPage } from "@/components/OrielPage";
