@@ -34,7 +34,7 @@ import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
-import { expandedItems, rowFromNodes } from "@/lib/repeaterItems";
+import { expandedItems, rowFromNodes } from "@/lib/itemFields";
 import type { OrielNode } from "./protocol";
 
 /**
@@ -77,7 +77,7 @@ export interface OrielRegistry {
 function repeaterRows(node: OrielNode): Array<Record<string, unknown>> {
     const field = typeof node.props?.name === "string" ? node.props.name : "";
 
-    return expandedItems(node).map((item) => rowFromNodes(item.children ?? [], field, () => ""));
+    return expandedItems(node, "repeater-item").map((item: OrielNode) => rowFromNodes(item.children ?? [], field, () => ""));
 }
 
 function isRegistryEntry(value: Component | OrielRegistryEntry): value is OrielRegistryEntry {
