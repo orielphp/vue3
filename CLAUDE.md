@@ -18,6 +18,7 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 8. A browser-layer mutation check must rebuild the PLAYGROUND assets, not only the renderer: the playground serves a pre-built bundle, so a renderer-only rebuild leaves the mutation unobserved and yields a false verdict (precedent: ADR-0037's table-namespacing check).
 9. When the behaviour under test is something the CLIENT does, assert the REQUEST the client makes (headers, URL, payload), not only the resulting DOM, which the server may produce identically either way. Precedent: ADR-0039's mutation A left 18 browser tests green while the feature was broken.
 10. When annotating whether Oriel can express a Filament capability, ask where v5 does the work and whether Oriel owns that seam, not whether the method could be named. Precedent: ADR-0040's audit, where 4 of the 13 rows resting on one "convenience sugar" annotation failed, and every failure sat on a seam v5 owns and Oriel does not.
+11. A regression test for a reported defect asserts the PROPERTY THAT WAS OBSERVED, meaning the visible state the reader actually described, never only an adjacent property that shares its vocabulary. Precedent: ADR-0043's message-versus-invalid split, where removing the row a failed submit blamed painted every surviving row red while `aria-invalid`, `data-invalid` and every class stayed correct, so a test named for the reported symptom passed on the live defect.
 
 ## Doctrine (2026-07-26)
 
