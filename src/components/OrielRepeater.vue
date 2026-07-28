@@ -128,7 +128,32 @@ function seedFromWire(): void {
     }));
 
     rows.value = seeded.map((item) => rowFromNodes(item.children ?? [], field.value, emptyValueFor));
+
+    // A prefilled modal (ADR-0018 A2) fills the form from the RECORD, and the
+    // prefill channel carries values rather than a schema, so the wire subtree
+    // this mounted against was expanded with no record behind it. The form
+    // therefore already holds the real rows and this component would otherwise
+    // overwrite them with its own blank default on the way up. Adopting what is
+    // already there is what makes a repeater legal inside a prefilled modal.
+    const existing = parent?.value(field.value);
+
+    if (Array.isArray(existing) && existing.length > 0) {
+        adopt(existing as Record<string, unknown>[]);
+
+        return;
+    }
+
     commit();
+}
+
+/**
+ * Takes an externally supplied array of rows as the truth, growing or shrinking
+ * the items to match. Items are kept by position, so an adopt that only changes
+ * values leaves every id (and therefore every routed error) where it was.
+ */
+function adopt(next: readonly Record<string, unknown>[]): void {
+    rows.value = next.map((row) => ({ ...row }));
+    items.value = next.map((_, index) => items.value[index] ?? blankItem());
 }
 
 seedFromWire();
@@ -176,12 +201,15 @@ watch(
     (value) => {
         const next = Array.isArray(value) ? value : [];
 
-        if (next.length === rows.value.length) {
+        // Compared by CONTENT, not by length. A length guard ignored a prefill
+        // that happened to deliver as many rows as the schema had expanded, so
+        // an edit modal over a one-row record silently kept the blank row and
+        // showed the reader an empty form over saved data.
+        if (JSON.stringify(next) === JSON.stringify(rows.value)) {
             return;
         }
 
-        rows.value = next.map((row) => ({ ...row }));
-        items.value = next.map((_, index) => items.value[index] ?? blankItem());
+        adopt(next as Record<string, unknown>[]);
     },
 );
 
@@ -454,6 +482,11 @@ useSortable(
     () => (props.reorderable === true ? list.value : null),
     [],
     {
+        // NOT the default. useSortable only calls tryOnMounted(start) unless
+        // this is set, which is the very lifecycle that shipped broken: bound
+        // once at mount or never. The table can leave it off because its header
+        // row is always rendered; a repeater's list is behind a v-if.
+        watchElement: true,
         handle: "[data-oriel-repeater-grip]",
         draggable: '[data-slot="oriel-repeater-item"]',
         animation: 150,
@@ -534,8 +567,17 @@ async function focusGrip(id: number): Promise<void> {
                     mt-1, which left it 4px below the heading it was supposed to
                     line up with; sharing a row is what actually aligns them.
                 -->
+                <!--
+                    The divider separates the header from the fields, so a
+                    collapsed item drops it: there is nothing under it to divide
+                    and the rule plus the card's own bottom padding read as a
+                    half-rendered row. The ADR-0032 collapsed-section precedent,
+                    which is why this is asserted as geometry rather than as
+                    presence.
+                -->
                 <div
-                    class="flex items-center gap-2 border-b border-input pb-2"
+                    class="flex items-center gap-2"
+                    :class="collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2'"
                     data-slot="oriel-repeater-item-header"
                 >
                     <button
@@ -559,6 +601,7 @@ async function focusGrip(id: number): Promise<void> {
                             type="button"
                             variant="ghost"
                             size="icon"
+                            class="aria-expanded:bg-transparent aria-expanded:text-muted-foreground"
                             :aria-expanded="!entry.item.collapsed"
                             :aria-label="tr(entry.item.collapsed ? 'expand' : 'collapse', { position: String(entry.position + 1) })"
                             @click="entry.item.collapsed = !entry.item.collapsed"
