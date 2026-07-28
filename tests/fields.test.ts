@@ -29,6 +29,7 @@ function makeContext() {
         validate: (name) => {
             validated.push(name);
         },
+        clearErrors: () => {},
         validateOnly: () => {},
     };
 

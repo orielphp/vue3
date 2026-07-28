@@ -108,6 +108,15 @@ function stubForm(): StubForm {
 
             return result;
         },
+        // A real bag drop, because the ADR-0043 amendment of 2026-07-28 makes
+        // the removal of a row a MUTATION of the bag rather than a reading of
+        // it, and a stub that only pretended to clear would leave every
+        // downstream matcher's test asserting nothing.
+        clearErrors: (keys) => {
+            for (const key of keys) {
+                delete errors[key];
+            }
+        },
         validate: () => undefined,
         validateOnly: () => undefined,
         onBeforeSubmit: (callback) => beforeSubmit.push(callback),
@@ -649,5 +658,145 @@ describe("the guards and the chrome", () => {
         const { wrapper } = mountRepeater(node);
 
         expect(items(wrapper)).toHaveLength(1);
+    });
+});
+
+/**
+ * ADR-0043 amendment 2 (2026-07-28). The maintainer-reported defect: after a
+ * submit failed on one row and the reader then REMOVED that row, every
+ * surviving row rendered in the invalid state.
+ *
+ * The property under test is the invalid STATE, not the message. The amendment
+ * of 2026-07-27 fixed the adjacent property (which rows draw a message) and its
+ * test asserted only that, which is why this reached the maintainer: the message
+ * routing was already exact, and the state that was wrong was never asserted.
+ *
+ * Two things are pinned here. First, no surviving row claims to be invalid,
+ * which was already true and now cannot regress. Second, the field's OWN invalid
+ * treatment cannot reach its items: `fieldVariants` puts
+ * `data-[invalid=true]:text-destructive` on the container, and the repeater is
+ * the only Field in Oriel that encloses other independent Fields, so that colour
+ * INHERITS onto every row's labels, headings and values. The colour itself is
+ * only observable where Tailwind runs, so the browser layer asserts the computed
+ * colour and this layer asserts the reset that produces it.
+ */
+describe("the invalid state a removal leaves behind", () => {
+    function failOn(form: StubForm, key: string, message: string): void {
+        form.submit();
+        form.errors[key] = message;
+    }
+
+    /** Every invalid marker inside one item, as the DOM carries them. */
+    const markersOf = (wrapper: ReturnType<typeof mountRepeater>["wrapper"], position: number) => {
+        const item = items(wrapper)[position]!;
+
+        return {
+            fields: item.findAll('[data-slot="field"]').map((field) => field.attributes("data-invalid")),
+            controls: item.findAll("input").map((control) => control.attributes("aria-invalid")),
+        };
+    };
+
+    it("marks the row that genuinely failed, and only that row", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        failOn(form, "items.1.email", "The email is invalid.");
+        await nextTick();
+
+        // The positive control for everything below: the marking works at all.
+        expect(markersOf(wrapper, 1).fields).toContain("true");
+        expect(markersOf(wrapper, 1).controls).toContain("true");
+        expect(markersOf(wrapper, 0).fields).toEqual([undefined, undefined]);
+        expect(markersOf(wrapper, 0).controls).toEqual([undefined, undefined]);
+    });
+
+    it("leaves every surviving row unmarked once the failed row is removed", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }, { title: "C" }]));
+
+        failOn(form, "items.1.email", "The email is invalid.");
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        expect(items(wrapper)).toHaveLength(2);
+
+        for (const position of [0, 1]) {
+            expect(markersOf(wrapper, position).fields).toEqual([undefined, undefined]);
+            expect(markersOf(wrapper, position).controls).toEqual([undefined, undefined]);
+        }
+    });
+
+    it("keeps the field's own invalid treatment off its items", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        failOn(form, "items.1.email", "The email is invalid.");
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        // The container IS invalid: it is carrying the removed row's notice, and
+        // its own label should redden. That is the positive control for the
+        // reset, which would otherwise pass on a container that never flagged.
+        expect(wrapper.find('[data-slot="oriel-repeater"]').attributes("data-invalid")).toBe("true");
+
+        // ...and the items list restores the ambient colour, so the container's
+        // destructive text cannot be inherited by the rows inside it.
+        expect(wrapper.find('[data-slot="oriel-repeater-items"]').classes()).toContain("text-foreground");
+    });
+
+    it("drops the removed row's keys from the error bag outright", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        form.submit();
+        form.errors["items.1.title"] = "The title is required.";
+        form.errors["items.1.email"] = "The email is invalid.";
+        form.errors["items.0.title"] = "The title is too long.";
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        // A dead row's errors have no owner, so no matcher downstream can be
+        // wrong about them. The surviving row's key is untouched.
+        expect(Object.keys(form.errors)).toEqual(["items.0.title"]);
+    });
+
+    it("stops a concealed region's fold seeing an error whose row is gone", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        failOn(form, "items.1.email", "The email is invalid.");
+        await nextTick();
+
+        // The ADR-0032 T2 fold, which is what marks a wizard step, a tab and a
+        // collapsed section. Before the removal it must see the failure.
+        expect(form.errorsFor("items")).toEqual(["The email is invalid."]);
+
+        await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        // After it, there is nothing left in the bag to mark a step for. The
+        // notice the reader can see lives on the field, not in the bag.
+        expect(form.errorsFor("items")).toEqual([]);
+    });
+
+    it("still names the removed row, from the message captured as it went", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
+
+        form.submit();
+        form.errors["items.1.title"] = "The title is required.";
+        form.errors["items.1.email"] = "The email is invalid.";
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        const field = fieldErrors(wrapper).join(" ");
+
+        expect(field).toContain("Row 2 was removed");
+        expect(field).toContain("The title is required.");
+        expect(field).toContain("The email is invalid.");
+        // ...and it says so with nothing left in the bag to read it back out of.
+        expect(Object.keys(form.errors)).toEqual([]);
     });
 });

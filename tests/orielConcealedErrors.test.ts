@@ -49,6 +49,7 @@ function stubForm(errors: Record<string, string>): { errors: Record<string, stri
         errorKeysFor: (name) =>
             Object.keys(bag).filter((key) => key === name || key.startsWith(`${name}.`)),
         validate: () => {},
+        clearErrors: () => {},
         validateOnly: () => {},
     };
 

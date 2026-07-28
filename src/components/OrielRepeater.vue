@@ -152,11 +152,12 @@ function seedFromWire(): void {
  * values leaves every id (and therefore every routed error) where it was.
  */
 function adopt(next: readonly Record<string, unknown>[]): void {
-    rows.value = next.map((row) => ({ ...row }));
-    items.value = next.map((_, index) => items.value[index] ?? blankItem());
-}
+    const nextItems = next.map((_, index) => items.value[index] ?? blankItem());
 
-seedFromWire();
+    claimOrphans(nextItems);
+    rows.value = next.map((row) => ({ ...row }));
+    items.value = nextItems;
+}
 
 function commit(): void {
     model.value = rows.value.map((row) => ({ ...row }));
@@ -186,11 +187,60 @@ const submittedOrder = ref<number[]>([]);
  */
 const dismissed = ref<Set<string>>(new Set());
 
+/**
+ * The notices for rows that are gone (ADR-0043 amendment 2, 2026-07-28), each
+ * captured at the moment its row left rather than read back out of the bag.
+ *
+ * Removing a row now DROPS that row's keys from the bag, because a dead row's
+ * errors have no owner and every matcher downstream was free to be wrong about
+ * them: the ADR-0032 T2 fold marked a wizard step and a tab from a key whose row
+ * no reader could see, and the field's own invalid treatment painted rows that
+ * had not failed. Dropping the key means the notice has to hold its own message,
+ * which is what this is.
+ */
+const removedNotices = ref<string[]>([]);
+
 function snapshot(): void {
     submittedOrder.value = items.value.map((item) => item.id);
     // A fresh request is a fresh bag, so nothing carries over.
     dismissed.value = new Set();
+    removedNotices.value = [];
 }
+
+/**
+ * Takes over every error in the bag that `next` leaves without a visible owner:
+ * captures its message as a notice, then drops the key.
+ *
+ * Called with the array a shrink is ABOUT to become, so the question it asks is
+ * the ADR-0043 amendment's own (D1): not "was a row removed" but "is there an
+ * error that can no longer be placed". A row the reader deletes that never
+ * failed still orphans nothing and still says nothing.
+ */
+function claimOrphans(next: readonly RepeaterItem[]): void {
+    const orphans = orphanedErrorKeys(parent?.errorKeysFor(field.value) ?? [], field.value, submittedOrder.value, next);
+
+    if (orphans.length === 0) {
+        return;
+    }
+
+    removedNotices.value = [
+        ...removedNotices.value,
+        ...orphans.map((orphan) => {
+            const message = parent?.errorFor(orphan.key);
+            const heading = tr("removed_item", { position: String(orphan.position + 1) });
+
+            return message === undefined ? heading : `${heading} ${message}`;
+        }),
+    ];
+
+    parent?.clearErrors(orphans.map((orphan) => orphan.key));
+}
+
+// Seeded here rather than beside adopt(): adopt() now claims orphaned keys, and
+// claiming reads the submit-time snapshot, so the seed cannot run before that
+// snapshot's ref exists. It still runs before the reset watcher below, which is
+// the ordering that actually matters.
+seedFromWire();
 
 parent?.onBeforeSubmit?.(snapshot);
 
@@ -253,7 +303,12 @@ function removeItem(position: number): void {
         return;
     }
 
-    items.value = items.value.filter((_, index) => index !== position);
+    const nextItems = items.value.filter((_, index) => index !== position);
+
+    // Before the state changes, so the bag drop and the row's disappearance land
+    // in the same render and no matcher ever sees the key without its row.
+    claimOrphans(nextItems);
+    items.value = nextItems;
     rows.value = rows.value.filter((_, index) => index !== position);
     commit();
 }
@@ -330,6 +385,10 @@ const nestedContext: OrielFormContext = {
 
         return key === undefined ? [] : (parent?.errorKeysFor(key) ?? []);
     },
+    // Forwarded untranslated: the only keys a caller can hold are ones this
+    // context's own errorKeysFor() handed out, and those are already qualified in
+    // the parent's namespace.
+    clearErrors: (keys) => parent?.clearErrors(keys),
     // Per-item live validation is deliberately the array's own check, the same
     // contract ADR-0027 D2 set for every compound field: Precognition scopes a
     // request to the key it was asked about, and asking about one item's field
@@ -357,22 +416,12 @@ function liveKeyFor(name: string): string | undefined {
  */
 function dismiss(name: string): void {
     const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
-    const next = new Set(dismissed.value);
 
     if (key !== undefined) {
-        next.add(key);
+        dismissed.value = new Set(dismissed.value).add(key);
     }
 
-    for (const orphan of orphanedErrorKeys(
-        parent?.errorKeysFor(field.value) ?? [],
-        field.value,
-        submittedOrder.value,
-        items.value,
-    )) {
-        next.add(orphan.key);
-    }
-
-    dismissed.value = next;
+    removedNotices.value = [];
 }
 
 function addressOf(name: string): { row: Record<string, unknown>; suffix: string } | undefined {
@@ -413,30 +462,6 @@ const renderedItems = computed(() =>
     })),
 );
 
-/**
- * The errors that belong to no visible item: the reader deleted the row they
- * came from after submitting it. They surface at field level with the position
- * named, because a form that failed and says nothing is worse than one that says
- * something imprecise.
- */
-const orphanedErrors = computed<string[]>(() => {
-    const orphans = orphanedErrorKeys(
-        parent?.errorKeysFor(field.value) ?? [],
-        field.value,
-        submittedOrder.value,
-        items.value,
-    );
-
-    return orphans
-        .filter((orphan) => !dismissed.value.has(orphan.key))
-        .map((orphan) => {
-            const message = parent?.errorFor(orphan.key);
-            const heading = tr("removed_item", { position: String(orphan.position + 1) });
-
-            return message === undefined ? heading : `${heading} ${message}`;
-        });
-});
-
 /** The field's own array-level errors, never an item's. */
 const ownErrors = computed<string[]>(() => {
     const own = parent?.errorFor(field.value);
@@ -444,8 +469,13 @@ const ownErrors = computed<string[]>(() => {
     return own === undefined ? [] : [own];
 });
 
+/**
+ * The field's own errors: the array-level rules, plus the notices for rows that
+ * are gone. Both belong to the FIELD, and neither belongs to any row, which is
+ * why the treatment they turn on must not reach the rows (see the items list).
+ */
 const displayErrors = computed(() => {
-    const all = [...ownErrors.value, ...orphanedErrors.value];
+    const all = [...ownErrors.value, ...removedNotices.value];
 
     return all.length > 0 ? all : undefined;
 });
@@ -547,10 +577,21 @@ async function focusGrip(id: number): Promise<void> {
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
+        <!--
+            `text-foreground` is load bearing (ADR-0043 amendment 2). The Field
+            above puts `data-[invalid=true]:text-destructive` on the container,
+            and a repeater is the only Field in Oriel that ENCLOSES other
+            independent Fields, so that colour is inherited by every row's
+            labels, headings and values the moment the field carries an error of
+            its own. Restoring the ambient colour here stops a failure that
+            belongs to the field, or to a row that is gone, from rendering rows
+            that never failed as invalid. A row that DID fail still reddens: its
+            own Field sits deeper and sets the colour itself.
+        -->
         <ul
             v-if="renderedItems.length > 0"
             ref="list"
-            class="flex flex-col gap-3"
+            class="text-foreground flex flex-col gap-3"
             data-slot="oriel-repeater-items"
         >
             <li

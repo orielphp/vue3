@@ -30,6 +30,19 @@ export interface OrielFormContext {
      * firing, which is the failure mode this pair exists to close.
      */
     errorKeysFor(name: string): string[];
+    /**
+     * Drops the given keys from the error bag (ADR-0043 amendment 2). The one
+     * caller is a repeater removing a row: that row's errors have no owner the
+     * reader can see any more, and leaving them in the bag leaves every matcher
+     * downstream free to be wrong about them. A stale key marked a wizard step
+     * and a tab as erroring, and painted the field's own invalid treatment over
+     * rows that had not failed.
+     *
+     * Required rather than optional for the same reason errorKeysFor() is: a
+     * context that answered nothing here would leave the bag stale silently,
+     * which is the failure this exists to close.
+     */
+    clearErrors(keys: readonly string[]): void;
     validate(name: string): void;
     /**
      * A SCOPED Precognition validate-only round trip (ADR-0041 P1), which is
