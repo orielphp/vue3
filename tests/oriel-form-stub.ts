@@ -16,6 +16,7 @@ export interface StubForm {
     // When set, the next submit takes the error path (Inertia fires onError, not
     // onSuccess), so a test can exercise the error-keeps-modal-open contract.
     failNextSubmit: boolean;
+    clearErrors: (...fields: string[]) => void;
     validate: (name: string) => void;
     submit: (options?: unknown) => void;
     reset: (...fields: string[]) => void;
@@ -35,6 +36,14 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         method,
         url,
         failNextSubmit: false,
+        // Inertia's own signature: field names as varargs, and NO arguments means
+        // clear the whole bag. Both halves are modelled, because the form context
+        // guards on that second half.
+        clearErrors: (...fields: string[]) => {
+            for (const key of fields.length > 0 ? fields : Object.keys(form.errors)) {
+                delete form.errors[key];
+            }
+        },
         validate: (name: string) => {
             form.validated.push(name);
         },

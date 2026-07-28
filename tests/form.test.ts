@@ -263,3 +263,86 @@ describe("OrielForm inside a modal", () => {
         expect(context.processing.value).toBe(true);
     });
 });
+
+/**
+ * ADR-0043 amendment 2: the bag drop, asserted against the form context's REAL
+ * implementation rather than a stub of it.
+ *
+ * The renderer's repeater tests provide their own form context, so they pin the
+ * repeater's side of this contract and say nothing about OrielForm's. A mutation
+ * check found that gap by making OrielForm's clearErrors a no-op and watching 43
+ * repeater tests stay green.
+ */
+describe("OrielForm and a repeater's removed row", () => {
+    const itemNode = (index: string): OrielNode => ({
+        type: "repeater-item",
+        children: [{ type: "text-input", props: { name: `items.${index}.title`, label: "Title" } }],
+    });
+
+    const REPEATER_FORM: OrielNode = {
+        type: "form",
+        props: { action: "/items", submitLabel: "Save" },
+        children: [
+            {
+                type: "repeater",
+                props: {
+                    name: "items",
+                    label: "Items",
+                    translations: {
+                        remove: "Remove item :position",
+                        add_first: "No items yet.",
+                        item_position: "Item :position",
+                        removed_item: "Row :position was removed after it failed validation.",
+                    },
+                },
+                children: [itemNode("0"), itemNode("1")],
+                slots: { template: [itemNode("*")] },
+            },
+        ],
+    };
+
+    it("drops that row's keys from Inertia's own bag, and keeps every other key", async () => {
+        const wrapper = renderForm(REPEATER_FORM);
+        const form = currentForm();
+
+        // Submitting is what takes the index snapshot, so the errors below are
+        // routable at all.
+        await wrapper.find("form").trigger("submit");
+
+        form.errors["items.0.title"] = "The first title is required.";
+        form.errors["items.1.title"] = "The second title is required.";
+        await nextTick();
+
+        const rows = wrapper.findAll('[data-slot="oriel-repeater-item"]');
+
+        expect(rows).toHaveLength(2);
+
+        await rows[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        // The dead row's key is gone from the real bag; the survivor's is not.
+        expect(Object.keys(form.errors)).toEqual(["items.0.title"]);
+        // ...and the notice still says what went, from the message it captured.
+        expect(wrapper.text()).toContain("Row 2 was removed");
+        expect(wrapper.text()).toContain("The second title is required.");
+    });
+
+    it("leaves the bag alone when the row removed had nothing in it", async () => {
+        const wrapper = renderForm(REPEATER_FORM);
+        const form = currentForm();
+
+        await wrapper.find("form").trigger("submit");
+
+        form.errors["items.1.title"] = "The second title is required.";
+        await nextTick();
+
+        // Positive control for the guard: clearErrors() with no arguments clears
+        // the WHOLE bag in Inertia, so removing a clean row must not call it.
+        await wrapper.findAll('[data-slot="oriel-repeater-item"]')[0]!
+            .find('[aria-label="Remove item 1"]')
+            .trigger("click");
+        await nextTick();
+
+        expect(Object.keys(form.errors)).toEqual(["items.1.title"]);
+    });
+});
