@@ -689,19 +689,35 @@ async function focusGrip(id: number): Promise<void> {
             {{ tr("add_first") }}
         </p>
 
-        <Button
-            v-if="!atMax"
-            type="button"
-            variant="outline"
-            size="sm"
-            class="w-fit"
-            :disabled="disabled === true"
-            data-slot="oriel-repeater-add"
-            @click="addItem"
-        >
-            <Plus class="size-4" aria-hidden="true" />
-            {{ addActionLabel ?? "Add item" }}
-        </Button>
+        <!--
+            The wrapper is load bearing, and `w-fit` alone was not. The vendored
+            fieldVariants puts `*:w-full` on the Field container
+            (ui/field/index.ts), which compiles to `:is(.*\:w-full > *)
+            { width: 100% }`. That has the same specificity as `.w-fit` and is
+            emitted after it, so a DIRECT child of the Field loses on source
+            order and the add control spanned the whole field, reading as a
+            primary form action rather than the secondary add it is. The
+            vendored file solves this for its own escape hatch structurally
+            (`[&>.sr-only]:w-auto`), and one level of nesting is the same move:
+            `> *` now matches this div, and the button inside sizes to its
+            label. Asserted as computed width rather than presence (rule 3(c)),
+            because the class was present the whole time it was doing nothing.
+        -->
+        <div>
+            <Button
+                v-if="!atMax"
+                type="button"
+                variant="outline"
+                size="sm"
+                class="w-fit"
+                :disabled="disabled === true"
+                data-slot="oriel-repeater-add"
+                @click="addItem"
+            >
+                <Plus class="size-4" aria-hidden="true" />
+                {{ addActionLabel ?? "Add item" }}
+            </Button>
+        </div>
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="displayErrors" />
