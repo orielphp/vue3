@@ -1,8 +1,15 @@
 import type { OrielNode } from "@/protocol";
 
 /**
- * The pure half of the repeater (ADR-0043), kept out of the component so the
- * two things the ADR actually decided can be pinned without mounting anything.
+ * The pure half of every field that expands one declared subtree once per item
+ * (ADR-0043, generalised for the Builder in B1), kept out of the components so
+ * the things the ADR actually decided can be pinned without mounting anything.
+ *
+ * Nothing here knows which field is calling. Every function is parameterised by
+ * the field's own name, and the path parser was written as index-plus-REMAINDER
+ * rather than index-plus-one-segment, which is why a builder's deeper
+ * `content.0.data.text` routed through it with no change at all: the suffix is
+ * simply longer.
  *
  * N1: the server sends expanded item subtrees plus one blank TEMPLATE whose
  * field names carry Laravel's wildcard in place of an index. Instantiating an
@@ -16,14 +23,17 @@ import type { OrielNode } from "@/protocol";
 /** The wildcard the core writes into a template field's name. */
 export const INDEX_WILDCARD = "*";
 
-export interface RepeaterItem {
-    /** Client-minted and stable for the item's whole life. Never on the wire. */
+/**
+ * All these functions need of an item: its stable client id. Kept this narrow so
+ * the routing helpers stay indifferent to what else an item carries, which is
+ * what let a typed builder block reuse them unchanged.
+ *
+ * The helpers take it as a type PARAMETER bounded by this rather than as this
+ * type directly, so a caller passing a richer item (a repeater row, a typed
+ * block) is inferred rather than flagged for the extra properties it carries.
+ */
+export interface ItemIdentity {
     readonly id: number;
-    /** The item's field subtrees, names still in template form. */
-    readonly nodes: readonly OrielNode[];
-    /** The server-resolved heading, when itemLabel() supplied one. */
-    readonly label?: string;
-    collapsed: boolean;
 }
 
 /** Splits `items.0.title` (or `items.*.title`) into its index and the rest. */
@@ -97,7 +107,12 @@ export function rowFromNodes(
             const parsed = parsePath(name, field);
 
             if (parsed !== undefined) {
-                into[parsed.suffix] = node.props?.default ?? fallback(node);
+                // Written along the suffix PATH rather than at a flat key. A
+                // repeater's suffix is always one segment (a field inside an item
+                // is guarded against a dotted name), so this is a no-op there; a
+                // builder's `data.text` becomes the nested `{data: {text}}` that
+                // its stored shape actually is.
+                writeInto(into, parsed.suffix.split("."), node.props?.default ?? fallback(node));
             }
         }
 
@@ -111,14 +126,32 @@ export function rowFromNodes(
     return into;
 }
 
-/** The `repeater-item` containers the server expanded, in order. */
-export function expandedItems(node: OrielNode): OrielNode[] {
-    return (node.children ?? []).filter((child) => child.type === "repeater-item");
+/** The item containers the server expanded, in order. */
+export function expandedItems(node: OrielNode, itemType: string): OrielNode[] {
+    return (node.children ?? []).filter((child) => child.type === itemType);
 }
 
-/** The single blank item the add path instantiates from. */
+/**
+ * Every blank template the add path can instantiate from.
+ *
+ * A repeater ships one and a builder ships one per block type, both in the same
+ * single `template` slot: the protocol's slot names are strict kebab-case, so
+ * `template:heading` is not a legal region and N nodes in one region is what a
+ * typed field's templates had to be. That is also why the protocol schema did
+ * not move for either field.
+ */
+export function templateItems(node: OrielNode): OrielNode[] {
+    return node.slots?.template ?? [];
+}
+
+/** The single blank item a untyped field instantiates from. */
 export function templateItem(node: OrielNode): OrielNode | undefined {
-    return node.slots?.template?.[0];
+    return templateItems(node)[0];
+}
+
+/** The template for one block type, or undefined when the type is not declared. */
+export function templateFor(node: OrielNode, blockType: string): OrielNode | undefined {
+    return templateItems(node).find((template) => template.props?.blockType === blockType);
 }
 
 /**
@@ -135,11 +168,11 @@ export function templateItem(node: OrielNode): OrielNode | undefined {
  * submit. The caller surfaces those at field level rather than dropping them, so
  * a reader is never told a form failed without being told what failed.
  */
-export function routeErrorKey(
+export function routeErrorKey<TItem extends ItemIdentity>(
     key: string,
     field: string,
     submitted: readonly number[],
-    current: readonly RepeaterItem[],
+    current: readonly TItem[],
 ): { position: number; suffix: string } | undefined {
     const parsed = parsePath(key, field);
 
@@ -180,11 +213,11 @@ export function routeErrorKey(
  * the field's own array-level key (`items`) folds into the same prefix scan and
  * belongs to the field, not to any row.
  */
-export function orphanedErrorKeys(
+export function orphanedErrorKeys<TItem extends ItemIdentity>(
     keys: readonly string[],
     field: string,
     submitted: readonly number[],
-    current: readonly RepeaterItem[],
+    current: readonly TItem[],
 ): Array<{ key: string; position: number }> {
     const orphans: Array<{ key: string; position: number }> = [];
 
@@ -219,11 +252,11 @@ export function orphanedErrorKeys(
  * client is drawing at `position` now. A child field asks its own name; this is
  * what turns that into the key the error bag is keyed by.
  */
-export function submittedKeyFor(
+export function submittedKeyFor<TItem extends ItemIdentity>(
     name: string,
     field: string,
     submitted: readonly number[],
-    current: readonly RepeaterItem[],
+    current: readonly TItem[],
 ): string | undefined {
     const parsed = parsePath(name, field);
 
@@ -255,10 +288,12 @@ export function submittedKeyFor(
  * two-segment pattern and every item rule key has three.
  */
 export function precognitionPatterns(node: OrielNode, field: string): string[] {
-    const template = templateItem(node);
     const patterns = new Set<string>([field]);
 
-    if (template !== undefined) {
+    // EVERY template, not the first. A builder's rules live under one pattern per
+    // field per block type, so sending only one type's patterns would leave every
+    // other type's rules unrun and report success.
+    for (const template of templateItems(node)) {
         collectNames(template.children ?? [], field, patterns);
     }
 
@@ -278,5 +313,26 @@ function collectNames(nodes: readonly OrielNode[], field: string, into: Set<stri
         for (const children of Object.values(node.slots ?? {})) {
             collectNames(children, field, into);
         }
+    }
+}
+
+/** Writes a value at a dotted path, creating the objects along the way. */
+function writeInto(into: Record<string, unknown>, path: readonly string[], value: unknown): void {
+    let current: Record<string, unknown> = into;
+
+    for (const segment of path.slice(0, -1)) {
+        const next = current[segment];
+
+        if (typeof next !== "object" || next === null) {
+            current[segment] = {};
+        }
+
+        current = current[segment] as Record<string, unknown>;
+    }
+
+    const last = path[path.length - 1];
+
+    if (last !== undefined) {
+        current[last] = value;
     }
 }

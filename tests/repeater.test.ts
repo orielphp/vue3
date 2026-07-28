@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { nextTick, reactive } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
-import { orphanedErrorKeys, precognitionPatterns, routeErrorKey, submittedKeyFor, withIndex } from "@/lib/repeaterItems";
+import { orphanedErrorKeys, precognitionPatterns, routeErrorKey, submittedKeyFor, withIndex } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
 
 /**

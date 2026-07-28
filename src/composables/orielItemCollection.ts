@@ -1,0 +1,495 @@
+import { computed, inject, type Ref, ref, watch } from "vue";
+import { orielFormKey, type OrielFormContext, useOrielField } from "@/composables/orielForm";
+import { expandedItems, orphanedErrorKeys, submittedKeyFor } from "@/lib/itemFields";
+import type { OrielNode } from "@/protocol";
+
+/**
+ * The machinery behind a field that owns an ordered collection of item subtrees
+ * (ADR-0043 B1).
+ *
+ * Extracted from the repeater when the Builder arrived, on the reading that a
+ * Builder is a Repeater whose items are TYPED. Everything here is what the two
+ * genuinely share: one form key holding the whole ordered array, a stable
+ * client-minted id per item, the submit-time id-to-index snapshot that makes an
+ * index-keyed error routable, the nested form context a child field resolves
+ * against without knowing it is inside anything, the add/remove/duplicate/reorder
+ * operations, and the drop-keys-on-removal contract from amendment 2.
+ *
+ * What is NOT here is display: headings, chrome vocabulary, markup, the drag
+ * binding's selectors and the picker. Those differ per field and belong to each
+ * adapter, which is the ADR-0036 display-concerns split applied again.
+ *
+ * The two fields differ in exactly three places, and each is a hook rather than a
+ * branch:
+ *
+ * - WHICH TEMPLATE. A repeater has one; a builder has one per block type. So
+ *   `addItem()` is handed the template to instantiate rather than finding it.
+ * - WHAT AN ITEM IS. `describe()` reads a wire node into an item descriptor, which
+ *   is where a builder picks up its `blockType`.
+ * - WHAT A ROW IS. `newRow()` builds a fresh row. A builder's row is already the
+ *   stored `{type, data}` shape, because its field names say so
+ *   (`content.0.data.text`), so no serialisation step was needed on either side:
+ *   the row an author stores and the row this holds are the same object.
+ */
+export interface CollectionItem {
+    /** Client-minted and stable for the item's whole life. Never on the wire. */
+    readonly id: number;
+    /** The item's field subtrees, names still carrying whatever index they arrived with. */
+    readonly nodes: readonly OrielNode[];
+    /** The server-resolved heading, when the field supplied one. */
+    readonly label?: string;
+    /** The block type, for a field whose items are typed. Absent for a repeater. */
+    readonly blockType?: string;
+    collapsed: boolean;
+}
+
+/** What `describe()` reads off a wire node: an item minus the parts this owns. */
+export type ItemDescriptor = Omit<CollectionItem, "id" | "collapsed">;
+
+export interface ItemCollectionOptions {
+    /** This field's own name, which every item path is built from. */
+    field: () => string;
+    /** The field's wire node, whose children are the server-expanded items. */
+    node: () => OrielNode;
+    /** The node type marking one item boundary (`repeater-item`, `builder-item`). */
+    itemType: string;
+    collapsedByDefault: () => boolean;
+    disabled: () => boolean;
+    minItems: () => number | undefined;
+    maxItems: () => number | undefined;
+    /** Reads a wire item (expanded or template) into an item descriptor. */
+    describe: (node: OrielNode) => ItemDescriptor;
+    /** The row a freshly added item starts from, given the template it came from. */
+    newRow: (template: OrielNode) => Record<string, unknown>;
+    /** The row an expanded wire item arrived holding. */
+    seedRow: (node: OrielNode) => Record<string, unknown>;
+    /**
+     * The item descriptor for a row that arrived from OUTSIDE the wire subtree,
+     * which is a prefilled modal or a reset (ADR-0018 A2, ADR-0005). There is no
+     * expanded node to describe in that case, so the descriptor comes from a
+     * template instead, and a TYPED field has to pick the template the row's own
+     * type names. Returning undefined means the row cannot be shown.
+     */
+    describeForRow: (row: Record<string, unknown>) => ItemDescriptor | undefined;
+    /** The field-level notice for an error whose item is gone. */
+    removedNotice: (position: number, message: string | undefined) => string;
+}
+
+export interface ItemCollection {
+    items: Ref<CollectionItem[]>;
+    rows: Ref<Record<string, unknown>[]>;
+    atMin: Ref<boolean>;
+    atMax: Ref<boolean>;
+    /** The field's own array-level errors plus the notices for items that are gone. */
+    displayErrors: Ref<string[] | undefined>;
+    nestedContext: OrielFormContext;
+    addItem: (template: OrielNode | undefined, row?: Record<string, unknown>) => void;
+    duplicateItem: (position: number) => void;
+    removeItem: (position: number) => void;
+    move: (from: number, to: number) => void;
+    applyOrder: (sequence: readonly number[]) => void;
+    /** The submit-time snapshot, registered on the parent form by this composable. */
+    snapshot: () => void;
+}
+
+export function useItemCollection(options: ItemCollectionOptions): ItemCollection {
+    const parent = inject(orielFormKey, undefined);
+    const field = computed(() => options.field());
+
+    const { model, validate } = useOrielField<Record<string, unknown>[]>(() => options.field(), []);
+
+    let nextItemId = 0;
+
+    const items = ref<CollectionItem[]>([]);
+    const rows = ref<Record<string, unknown>[]>([]);
+
+    /**
+     * The submit-time snapshot, and the whole of what makes an index-keyed error
+     * routable (ADR-0043 N2). It is the item ids in the order the request carried
+     * them, so it must be taken when the request LEAVES, not when the array last
+     * changed: a reorder after a failed submit changes the array and must NOT
+     * change the reading of errors already in the bag.
+     */
+    const submittedOrder = ref<number[]>([]);
+
+    /**
+     * Bag keys the reader has since acted on, so their messages stop being drawn
+     * (ADR-0043 amendment, D1). A deliberate divergence from every other field in
+     * Oriel, which holds its error until the next request.
+     */
+    const dismissed = ref<Set<string>>(new Set());
+
+    /**
+     * The notices for items that are gone (ADR-0043 amendment 2), each captured at
+     * the moment its item left rather than read back out of the bag, because
+     * removal DROPS those keys and a dropped key has no message to read.
+     */
+    const removedNotices = ref<string[]>([]);
+
+    function itemFrom(node: OrielNode, collapsed: boolean): CollectionItem {
+        return { id: nextItemId++, ...options.describe(node), collapsed };
+    }
+
+    /** An item for a row that has no wire node of its own, or undefined when none can be built. */
+    function describedItem(row: Record<string, unknown>): CollectionItem | undefined {
+        const descriptor = options.describeForRow(row);
+
+        return descriptor === undefined ? undefined : { id: nextItemId++, ...descriptor, collapsed: false };
+    }
+
+    function commit(): void {
+        model.value = rows.value.map((row) => ({ ...row }));
+    }
+
+    function snapshot(): void {
+        submittedOrder.value = items.value.map((item) => item.id);
+        // A fresh request is a fresh bag, so nothing carries over.
+        dismissed.value = new Set();
+        removedNotices.value = [];
+    }
+
+    /**
+     * Takes over every error the next array leaves without a visible owner:
+     * captures its message as a notice, then drops the key.
+     *
+     * The question is amendment D1's own: not "was an item removed" but "is there
+     * an error that can no longer be placed". Removing an item that never failed
+     * orphans nothing and says nothing.
+     */
+    function claimOrphans(next: readonly CollectionItem[]): void {
+        const orphans = orphanedErrorKeys(
+            parent?.errorKeysFor(field.value) ?? [],
+            field.value,
+            submittedOrder.value,
+            next,
+        );
+
+        if (orphans.length === 0) {
+            return;
+        }
+
+        removedNotices.value = [
+            ...removedNotices.value,
+            ...orphans.map((orphan) => options.removedNotice(orphan.position, parent?.errorFor(orphan.key))),
+        ];
+
+        parent?.clearErrors(orphans.map((orphan) => orphan.key));
+    }
+
+    /**
+     * Takes an externally supplied array of rows as the truth, growing or shrinking
+     * the items to match. Items are kept by position, so an adopt that only changes
+     * values leaves every id (and therefore every routed error) where it was.
+     */
+    function adopt(next: readonly Record<string, unknown>[]): void {
+        // An adopt that GROWS has no expanded wire node for the new items, so each
+        // one is described from a TEMPLATE instead. This is the prefilled-modal
+        // path, and it is load bearing: a modal's subtree is expanded with no
+        // record behind it, so the field mounts holding zero items and every row
+        // the prefill delivers is a growth. Deriving these from the existing items
+        // instead left such a modal showing an empty form over saved data.
+        const nextItems = next
+            .map((row, index) => items.value[index] ?? describedItem(row))
+            .filter((item): item is CollectionItem => item !== undefined);
+
+        claimOrphans(nextItems);
+        rows.value = next.map((row) => ({ ...row }));
+        items.value = nextItems;
+    }
+
+    // The server-expanded items seed both halves at once: the nodes give the
+    // shape, their own resolved defaults give the values. Nothing is fetched and
+    // nothing is re-derived, which is why a FileUpload inside an item arrives
+    // already holding a retained token rather than a storage path.
+    function seedFromWire(): void {
+        const seeded = expandedItems(options.node(), options.itemType);
+
+        items.value = seeded.map((item) => itemFrom(item, options.collapsedByDefault()));
+        rows.value = seeded.map((item) => options.seedRow(item));
+
+        // A prefilled modal (ADR-0018 A2) fills the form from the RECORD, and the
+        // prefill channel carries values rather than a schema, so the wire subtree
+        // this mounted against was expanded with no record behind it. The form
+        // already holds the real rows, and this would otherwise overwrite them with
+        // its own blank default on the way up.
+        const existing = parent?.value(field.value);
+
+        if (Array.isArray(existing) && existing.length > 0) {
+            adopt(existing as Record<string, unknown>[]);
+
+            return;
+        }
+
+        commit();
+    }
+
+    seedFromWire();
+
+    parent?.onBeforeSubmit?.(snapshot);
+
+    // A reset (ADR-0005 resetOnSuccess) replaces the whole value, and the items
+    // have to follow it back. Compared by CONTENT, not by length: a length guard
+    // ignored a prefill that happened to deliver as many rows as the schema had
+    // expanded, so an edit modal over a one-row record kept the blank row.
+    watch(
+        () => model.value,
+        (value) => {
+            const next = Array.isArray(value) ? value : [];
+
+            if (JSON.stringify(next) === JSON.stringify(rows.value)) {
+                return;
+            }
+
+            adopt(next as Record<string, unknown>[]);
+        },
+    );
+
+    const atMax = computed(() => {
+        const max = options.maxItems();
+
+        return max !== undefined && items.value.length >= max;
+    });
+
+    const atMin = computed(() => {
+        const min = options.minItems();
+
+        return min !== undefined && items.value.length <= min;
+    });
+
+    function addItem(template: OrielNode | undefined, row?: Record<string, unknown>): void {
+        if (atMax.value || options.disabled() || template === undefined) {
+            return;
+        }
+
+        items.value = [...items.value, itemFrom(template, false)];
+        rows.value = [...rows.value, row ?? options.newRow(template)];
+        commit();
+    }
+
+    function duplicateItem(position: number): void {
+        const source = items.value[position];
+        const row = rows.value[position];
+
+        if (atMax.value || source === undefined || row === undefined || options.disabled()) {
+            return;
+        }
+
+        items.value = [
+            ...items.value.slice(0, position + 1),
+            { ...source, id: nextItemId++ },
+            ...items.value.slice(position + 1),
+        ];
+        rows.value = [...rows.value.slice(0, position + 1), { ...row }, ...rows.value.slice(position + 1)];
+        commit();
+    }
+
+    function removeItem(position: number): void {
+        if (atMin.value || options.disabled()) {
+            return;
+        }
+
+        const nextItems = items.value.filter((_, index) => index !== position);
+
+        // Before the state changes, so the bag drop and the item's disappearance
+        // land in the same render and no matcher ever sees the key without its row.
+        claimOrphans(nextItems);
+        items.value = nextItems;
+        rows.value = rows.value.filter((_, index) => index !== position);
+        commit();
+    }
+
+    function move(from: number, to: number): void {
+        if (to < 0 || to >= items.value.length) {
+            return;
+        }
+
+        const nextItems = [...items.value];
+        const nextRows = [...rows.value];
+        const [item] = nextItems.splice(from, 1);
+        const [row] = nextRows.splice(from, 1);
+
+        if (item === undefined || row === undefined) {
+            return;
+        }
+
+        nextItems.splice(to, 0, item);
+        nextRows.splice(to, 0, row);
+        items.value = nextItems;
+        rows.value = nextRows;
+        commit();
+    }
+
+    /** The reorder itself, driven by item id so it never reads a DOM position. */
+    function applyOrder(sequence: readonly number[]): void {
+        const positionOf = new Map(items.value.map((item, position) => [item.id, position]));
+        const ordered = sequence
+            .map((id) => positionOf.get(id))
+            .filter((position): position is number => position !== undefined);
+
+        if (ordered.length !== items.value.length) {
+            return;
+        }
+
+        items.value = ordered.map((position) => items.value[position]!);
+        rows.value = ordered.map((position) => rows.value[position]!);
+        commit();
+    }
+
+    /**
+     * The bag key a child field at its CURRENT name should read, or undefined when
+     * it should read nothing: either the item was added after the submit and no key
+     * can belong to it, or the reader has already answered this one.
+     */
+    function liveKeyFor(name: string): string | undefined {
+        const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
+
+        return key === undefined || dismissed.value.has(key) ? undefined : key;
+    }
+
+    /**
+     * The reader edited an item, so its message is answered. The whole removed
+     * block goes too: it names items no longer on screen, so no edit can ever be
+     * aimed at it directly and it would otherwise never clear.
+     */
+    function dismiss(name: string): void {
+        const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
+
+        if (key !== undefined) {
+            dismissed.value = new Set(dismissed.value).add(key);
+        }
+
+        removedNotices.value = [];
+    }
+
+    /**
+     * Resolves a child's absolute name to the row holding its value and the path
+     * within that row.
+     *
+     * The path may be several segments deep, which is the whole of what a Builder
+     * needed: a repeater's child is `items.0.title` and addresses `title`, while a
+     * builder's is `content.0.data.text` and addresses `data.text`. Reading and
+     * writing therefore walk the path rather than indexing once.
+     */
+    function addressOf(name: string): { row: Record<string, unknown>; path: string[] } | undefined {
+        if (!name.startsWith(`${field.value}.`)) {
+            return undefined;
+        }
+
+        const rest = name.slice(field.value.length + 1);
+        const separator = rest.indexOf(".");
+
+        if (separator < 1) {
+            return undefined;
+        }
+
+        const row = rows.value[Number(rest.slice(0, separator))];
+
+        return row === undefined ? undefined : { row, path: rest.slice(separator + 1).split(".") };
+    }
+
+    function readPath(row: Record<string, unknown>, path: readonly string[]): unknown {
+        let current: unknown = row;
+
+        for (const segment of path) {
+            if (typeof current !== "object" || current === null) {
+                return undefined;
+            }
+
+            current = (current as Record<string, unknown>)[segment];
+        }
+
+        return current;
+    }
+
+    function writePath(row: Record<string, unknown>, path: readonly string[], value: unknown): void {
+        let current: Record<string, unknown> = row;
+
+        for (const segment of path.slice(0, -1)) {
+            const next = current[segment];
+
+            if (typeof next !== "object" || next === null) {
+                current[segment] = {};
+            }
+
+            current = current[segment] as Record<string, unknown>;
+        }
+
+        const last = path[path.length - 1];
+
+        if (last !== undefined) {
+            current[last] = value;
+        }
+    }
+
+    /**
+     * The nested form context every field inside an item resolves against.
+     *
+     * Reads and writes address this field's own array by position, so reordering
+     * the array is all a reorder has to do: a child's name is derived from where
+     * its item sits, never stored, so there is no name migration and no state to
+     * move.
+     */
+    const nestedContext: OrielFormContext = {
+        value: (name) => {
+            const address = addressOf(name);
+
+            return address === undefined ? undefined : readPath(address.row, address.path);
+        },
+        setValue: (name, value) => {
+            const address = addressOf(name);
+
+            if (address !== undefined) {
+                writePath(address.row, address.path, value);
+                dismiss(name);
+                commit();
+            }
+        },
+        errorFor: (name) => {
+            const key = liveKeyFor(name);
+
+            return key === undefined ? undefined : parent?.errorFor(key);
+        },
+        errorsFor: (name) => {
+            const key = liveKeyFor(name);
+
+            return key === undefined ? [] : (parent?.errorsFor(key) ?? []);
+        },
+        errorKeysFor: (name) => {
+            const key = liveKeyFor(name);
+
+            return key === undefined ? [] : (parent?.errorKeysFor(key) ?? []);
+        },
+        // Forwarded untranslated: the only keys a caller can hold are ones this
+        // context's own errorKeysFor() handed out, already qualified in the
+        // parent's namespace.
+        clearErrors: (keys) => parent?.clearErrors(keys),
+        // Per-item live validation is deliberately the array's own check, the same
+        // contract ADR-0027 D2 set for every compound field.
+        validate: () => validate(),
+        validateOnly: (patterns, outcome) => parent?.validateOnly(patterns, outcome),
+        onBeforeSubmit: (callback) => parent?.onBeforeSubmit?.(callback),
+    };
+
+    /** The field's own array-level errors, never an item's. */
+    const displayErrors = computed<string[] | undefined>(() => {
+        const own = parent?.errorFor(field.value);
+        const all = [...(own === undefined ? [] : [own]), ...removedNotices.value];
+
+        return all.length > 0 ? all : undefined;
+    });
+
+    return {
+        items,
+        rows,
+        atMin,
+        atMax,
+        displayErrors,
+        nestedContext,
+        addItem,
+        duplicateItem,
+        removeItem,
+        move,
+        applyOrder,
+        snapshot,
+    };
+}
