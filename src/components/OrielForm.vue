@@ -131,6 +131,22 @@ function reportPrecognitionFailure(failure: Parameters<typeof messageFor>[0]): v
  */
 const beforeSubmit: Array<() => void> = [];
 
+/**
+ * Runs before ANY request that can come back carrying this form's error keys,
+ * not only the final submit (ADR-0043 amendment).
+ *
+ * A repeater's callback records the order its rows are in, and an index-keyed
+ * error is unroutable without it. A Precognition round trip returns exactly
+ * those keys, so a wizard step gating on `tasks.0.name` used to block correctly
+ * and then draw the message nowhere at all: the array had been sent, but no
+ * snapshot said what order it went in.
+ */
+function runBeforeSubmit(): void {
+    for (const callback of beforeSubmit) {
+        callback();
+    }
+}
+
 // The form proxy is read fresh on every access: Inertia may replace the
 // whole errors object on a validation round trip, so capturing it once
 // would go stale.
@@ -180,6 +196,7 @@ const context: OrielFormContext = {
     // and reported instead of rejecting a promise nobody holds. ADR-0041 left
     // this floating; ADR-0035 Part B is what it now speaks.
     validate: (name) => {
+        runBeforeSubmit();
         form.validate(name, precognitionGuard(reportPrecognitionFailure) as Parameters<typeof form.validate>[1]);
     },
     // The step gate (ADR-0041). `only` overrides the client's accumulated
@@ -197,6 +214,8 @@ const context: OrielFormContext = {
     validateOnly: (patterns, outcome) => {
         let settled = false;
         const guard = precognitionGuard(reportPrecognitionFailure);
+
+        runBeforeSubmit();
 
         form.validate({
             only: [...patterns],
@@ -256,9 +275,7 @@ if (modal) {
 }
 
 function onSubmit(): void {
-    for (const callback of beforeSubmit) {
-        callback();
-    }
+    runBeforeSubmit();
 
     form.submit({
         preserveScroll: true,
