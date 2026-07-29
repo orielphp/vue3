@@ -117,12 +117,30 @@ export interface OrielField<T> {
     bound: ComputedRef<boolean>;
 }
 
+export interface OrielFieldOptions {
+    /**
+     * Whether this field owns the state of a whole SUBTREE rather than a value of
+     * its own (a repeater, a builder). Such a field writes its entire array on
+     * every structural change and on every edit inside any of its items, and
+     * those writes are bookkeeping for verdicts its ITEMS own, not evidence about
+     * a verdict of its own. So they retire nothing: the field inside the item
+     * retires the item's key when the reader edits it, and the array-level
+     * verdict (`items` must have at most six) survives until the next request
+     * answers it, because the whole array is its evidence.
+     */
+    ownsSubtreeState?: boolean;
+}
+
 /**
  * Binds a field adapter to its enclosing OrielForm when there is one, and
  * falls back to isolated local state when there is not. `name` is a getter
  * so the binding tracks a changing wire name.
  */
-export function useOrielField<T>(name: () => string | undefined, fallback: T): OrielField<T> {
+export function useOrielField<T>(
+    name: () => string | undefined,
+    fallback: T,
+    options: OrielFieldOptions = {},
+): OrielField<T> {
     const context = inject(orielFormKey, undefined);
     const standalone = ref(fallback) as Ref<T>;
 
@@ -138,6 +156,10 @@ export function useOrielField<T>(name: () => string | undefined, fallback: T): O
             const key = name();
 
             if (context && key !== undefined) {
+                if (options.ownsSubtreeState !== true) {
+                    retireVerdict(context, key);
+                }
+
                 context.setValue(key, value);
 
                 return;
@@ -168,4 +190,36 @@ export function useOrielField<T>(name: () => string | undefined, fallback: T): O
     }
 
     return { model, error, errors, validate, bound };
+}
+
+/**
+ * Drops every error key the field at `name` answers for, because the value those
+ * keys were a verdict about has just changed (ADR-0043 amendment 4).
+ *
+ * This is the symmetric rule to drop-keys-on-removal: a verdict whose evidence
+ * changed has no standing, so it is RETIRED rather than merely hidden. The
+ * distinction is the whole of the defect this closes. The mechanism it replaces
+ * suppressed the display over a bag that still held the keys, and the
+ * suppression was reset when the next request LEFT while the bag was only
+ * cleared when it LANDED, so a corrected field re-painted its invalid treatment
+ * for the duration of the round trip.
+ *
+ * Retirement is bounded at the field's own name and includes its dotted
+ * descendants, which is what errorKeysFor() already folds. Per-key alone would
+ * not be enough: a compound field's failure arrives keyed `sources.1`
+ * (ADR-0027 D2), errorsFor() folds that under `sources`, and deleting only the
+ * exact key would leave the child alive and the field still painted invalid,
+ * which is the same defect by another route. It stops there: editing one row
+ * never answers another row's verdict, nor the array's own.
+ *
+ * A key may come straight back. A live() field's Precognition round trip or the
+ * server's own response can re-add it, and both are FRESH verdicts on the new
+ * value, which is correct and is not a flash: nothing stale remains to reappear.
+ */
+function retireVerdict(context: OrielFormContext, name: string): void {
+    const stale = context.errorKeysFor(name);
+
+    if (stale.length > 0) {
+        context.clearErrors(stale);
+    }
 }

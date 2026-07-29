@@ -96,7 +96,9 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
     const parent = inject(orielFormKey, undefined);
     const field = computed(() => options.field());
 
-    const { model, validate } = useOrielField<Record<string, unknown>[]>(() => options.field(), []);
+    const { model, validate } = useOrielField<Record<string, unknown>[]>(() => options.field(), [], {
+        ownsSubtreeState: true,
+    });
 
     let nextItemId = 0;
 
@@ -111,13 +113,6 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
      * change the reading of errors already in the bag.
      */
     const submittedOrder = ref<number[]>([]);
-
-    /**
-     * Bag keys the reader has since acted on, so their messages stop being drawn
-     * (ADR-0043 amendment, D1). A deliberate divergence from every other field in
-     * Oriel, which holds its error until the next request.
-     */
-    const dismissed = ref<Set<string>>(new Set());
 
     /**
      * The notices for items that are gone (ADR-0043 amendment 2), each captured at
@@ -143,8 +138,11 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
 
     function snapshot(): void {
         submittedOrder.value = items.value.map((item) => item.id);
-        // A fresh request is a fresh bag, so nothing carries over.
-        dismissed.value = new Set();
+        // The notices name items that are gone, so the next response cannot speak
+        // for them and nothing carries them over. Only a disappearance, never a
+        // marking, which is why this one belongs at submit time and the retired
+        // verdicts of amendment 4 do not: a key restored here would re-paint a
+        // corrected field for the whole round trip.
         removedNotices.value = [];
     }
 
@@ -337,28 +335,16 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
 
     /**
      * The bag key a child field at its CURRENT name should read, or undefined when
-     * it should read nothing: either the item was added after the submit and no key
-     * can belong to it, or the reader has already answered this one.
+     * the item was added after the submit, so no key in the bag can belong to it.
+     *
+     * There is no second reason any more. Answering an error used to be a
+     * suppression held here over a bag that kept the key (amendment 1, D1); it is
+     * now a retirement of the key itself, in the one place every field's writes
+     * pass through (amendment 4). Reading the bag is therefore only ever reading
+     * verdicts that still stand.
      */
     function liveKeyFor(name: string): string | undefined {
-        const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
-
-        return key === undefined || dismissed.value.has(key) ? undefined : key;
-    }
-
-    /**
-     * The reader edited an item, so its message is answered. The whole removed
-     * block goes too: it names items no longer on screen, so no edit can ever be
-     * aimed at it directly and it would otherwise never clear.
-     */
-    function dismiss(name: string): void {
-        const key = submittedKeyFor(name, field.value, submittedOrder.value, items.value);
-
-        if (key !== undefined) {
-            dismissed.value = new Set(dismissed.value).add(key);
-        }
-
-        removedNotices.value = [];
+        return submittedKeyFor(name, field.value, submittedOrder.value, items.value);
     }
 
     /**
@@ -440,7 +426,12 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
 
             if (address !== undefined) {
                 writePath(address.row, address.path, value);
-                dismiss(name);
+                // The edited field's own key is retired by useOrielField before
+                // this is ever called. What is left is the removed-item block,
+                // which names items no longer on screen: no edit can be aimed at
+                // it directly, so any edit inside the field answers it, and
+                // otherwise it would never clear (amendment 1, D1).
+                removedNotices.value = [];
                 commit();
             }
         },
