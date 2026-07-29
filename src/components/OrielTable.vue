@@ -17,7 +17,7 @@ import {
     useOrielTableState,
 } from "@/composables/orielTableState";
 import { useColumnManager } from "@/composables/orielColumnManager";
-import { useOrielSelection } from "@/composables/orielSelection";
+import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { recordLinkColumnKey } from "@/lib/recordLink";
@@ -31,6 +31,7 @@ import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue"
 import OrielTableLayoutRow from "@/components/table/OrielTableLayoutRow.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
 import OrielTableSortControl from "@/components/table/OrielTableSortControl.vue";
+import OrielTableHeader from "@/components/table/OrielTableHeader.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
 import type { TableSummaryRow } from "@/components/table/OrielTableSummary.vue";
@@ -107,6 +108,13 @@ const props = defineProps<{
     filters?: TableFilterState[];
     recordActions?: RowActionNode[];
     toolbarActions?: OrielNode[];
+    // The header region (ADR-0044 H1): chrome above the toolbar and outside the
+    // row model. All four are absent unless the table declared one, so no table
+    // shipped before this record renders anything new.
+    heading?: string;
+    description?: string;
+    headerActions?: OrielNode[];
+    headerActionsPosition?: string;
     pagination?: TablePagination;
     emptyStateHeading?: string;
     emptyStateDescription?: string;
@@ -130,6 +138,10 @@ const props = defineProps<{
     // layout container, in which case `columns` carries a tree rather than a
     // flat list and the whole body renders as a record list instead of a table.
     columnsLayout?: boolean;
+    // ADR-0026 D4: the survivors of the selection a bulk action just submitted.
+    // Read by the selection composable, which REPLACES its own state with it.
+    // Present only on the render that follows a handler which reconciled.
+    reconciledSelection?: SelectionPayload;
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -311,6 +323,7 @@ const hasRecordActions = computed(() => recordActions.value.length > 0);
 // of the reserved _key values; it persists across pagination through the
 // preserveState navigation and clears on a search or filter change.
 const toolbarActions = computed<OrielNode[]>(() => props.toolbarActions ?? []);
+const headerActions = computed<OrielNode[]>(() => props.headerActions ?? []);
 const hasBulkActions = computed(() => toolbarActions.value.some(nodeHasBulkAction));
 
 // ADR-0040 S1: a checkbox column now has two independent reasons to exist. The
@@ -461,6 +474,19 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 <template>
     <div :aria-busy="loading || undefined">
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
+
+        <!-- ADR-0044 H1. First, above the toolbar, and outside every branch
+        below it: the region survives columns-layout mode and an empty table
+        because it is chrome, not part of the row model. -->
+        <OrielTableHeader
+            v-if="heading !== undefined || description !== undefined || headerActions.length > 0"
+            :heading="heading"
+            :description="description"
+            :actions="headerActions"
+            :actions-position="headerActionsPosition"
+            :selection-payload="selection.payload"
+            :selection-count="selection.count.value"
+        />
 
         <OrielTableToolbar
             v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable"

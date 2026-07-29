@@ -15,6 +15,10 @@ interface SelectionProps {
     // because Vue coerces an ABSENT boolean defineProps prop to false, so a
     // negative flag would read as an opt-out on every table that never asked.
     keepSelectionWhenFiltered?: boolean;
+    // The survivors the server computed for the selection a bulk action just
+    // submitted (ADR-0026 D4). Absent on every ordinary render, which is what
+    // "leave the selection alone" looks like.
+    reconciledSelection?: SelectionPayload;
 }
 
 /**
@@ -48,6 +52,7 @@ export interface OrielSelection {
     clear: () => void;
     pageState: (pageKeys: string[]) => boolean | "indeterminate";
     payload: () => SelectionPayload;
+    replaceWith: (payload: SelectionPayload) => void;
 }
 
 /**
@@ -192,6 +197,65 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         deselected.value = new Set();
     }
 
+    /**
+     * REPLACES the selection with what the server stood behind, never merges
+     * with it (ADR-0026 D4). A merge would be the defect rather than a fix: the
+     * survivors are the answer to "which of the keys you sent still count", so
+     * anything the client keeps beside them is exactly the phantom the
+     * reconciliation exists to drop.
+     *
+     * Replacing also carries the MODE, which is why this is not two setters. An
+     * all-mode selection comes back as all mode with a pruned exclude list, and
+     * writing only the list would leave a client in explicit mode holding an
+     * exclude set it never reads.
+     */
+    function replaceWith(payload: SelectionPayload): void {
+        if (payload.mode === "all") {
+            mode.value = "all";
+            selected.value = new Set();
+            deselected.value = new Set(payload.deselected);
+
+            return;
+        }
+
+        mode.value = "explicit";
+        selected.value = new Set(payload.records);
+        deselected.value = new Set();
+    }
+
+    /**
+     * The arrival. A render carrying no survivors changes nothing, which is the
+     * ordinary case and also the deselectRecordsAfterCompletion case: the
+     * handler for such an action does not reconcile, so there is nothing to
+     * apply, and the client's own clear on the success branch runs after this
+     * watcher either way.
+     *
+     * Tolerant per ADR-0002: a payload whose mode is neither of the two known
+     * values is ignored rather than applied as a guess, since applying it wrong
+     * would silently mis-report the count.
+     */
+    watch(
+        () => props.reconciledSelection,
+        (reconciled) => {
+            if (reconciled === undefined) {
+                return;
+            }
+
+            // The mode is checked against BOTH known values rather than
+            // branching on "all" and treating everything else as explicit: an
+            // unrecognised mode carrying a `records` array would otherwise be
+            // applied as an explicit selection, which is the guess this refuses.
+            const known =
+                (reconciled.mode === "all" && Array.isArray(reconciled.deselected)) ||
+                (reconciled.mode === "explicit" && Array.isArray(reconciled.records));
+
+            if (known) {
+                replaceWith(reconciled);
+            }
+        },
+        { immediate: true },
+    );
+
     // The header checkbox reflects the current page only (ADR-0019 D2): checked
     // when every rendered row is selected, indeterminate when some are, unchecked
     // otherwise. isSelected() folds the mode in, so an all-mode page with one
@@ -228,6 +292,7 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         deselectedKeys,
         allSelected,
         canSelectAll,
+        replaceWith,
         isSelected,
         toggle,
         togglePage,
