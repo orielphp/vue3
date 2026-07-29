@@ -891,6 +891,58 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="table-selection-count"]').exists()).toBe(false);
     },
 
+    "nodes/table-header.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-header.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0044 H1: the region, its two action shapes, and the position flag.
+        expect(wrapper.find('[data-slot="table-heading"]').text()).toBe("Team members");
+        expect(wrapper.find('[data-slot="table-description"]').text()).toBe("Everyone with access to this workspace.");
+        expect(wrapper.find('[data-slot="table-header-actions"]').text()).toContain("New member");
+        expect(wrapper.find('[data-slot="table-header-region"]').attributes("data-actions-position")).toBe("bottom");
+
+        // The region precedes the body in the DOM, which is the order v5
+        // renders and the only thing "above the table" can mean. The painted
+        // geometry is asserted in the playground browser suite (rule 3(c));
+        // this is the ordering half, which a DOM test can answer outright.
+        const header = wrapper.find('[data-slot="table-header-region"]').element;
+        const body = wrapper.find('[data-slot="table"]').element;
+
+        expect(header.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+
+    "nodes/table-reconciled-selection.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-reconciled-selection.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0026 D4: the survivors arrive as the table's own selection, so
+        // the banner reports two of the three rows without a click.
+        expect(wrapper.find('[data-slot="table-selection-count"]').text()).toContain("2 selected");
+        expect(wrapper.findAll('[data-slot="table-select-row"][data-state="checked"]')).toHaveLength(2);
+    },
+
+    "nodes/repeatable-entry-table.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeatable-entry-table.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0036 amendment: headings from the declared columns, one row per
+        // item, and the cells are the same expanded entries as ever.
+        const headings = wrapper.findAll('[data-slot="repeatable-entry-table-heading"]');
+
+        expect(headings).toHaveLength(2);
+        expect(headings[0]!.text()).toBe("Milestone");
+        expect(headings[1]!.text()).toBe("Owner");
+
+        const rows = wrapper.find('[data-slot="repeatable-entry-table"]').findAll('[data-slot="stack"]');
+
+        expect(rows).toHaveLength(2);
+        expect(rows[0]!.text()).toContain("Ada");
+        // The second item has no owner, so its cell draws that entry's own
+        // placeholder rather than disappearing and shifting the row.
+        expect(rows[1]!.findAll('[data-slot="entry"]')).toHaveLength(2);
+        expect(rows[1]!.text()).toContain("Unassigned");
+    },
+
     "nodes/table-selection.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-selection.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

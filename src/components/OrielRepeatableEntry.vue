@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSlots } from "vue";
+import { computed, useSlots } from "vue";
 
 // The server already expanded this into one `stack` child node per item
 // (ADR-0036); it does no per-item resolution of its own and renders its
@@ -8,7 +8,16 @@ import { useSlots } from "vue";
 // group label, a visual divider between items, and the empty state below.
 defineOptions({ inheritAttrs: false });
 
-defineProps<{
+/** One heading of the `table()` presentation (ADR-0036 amendment 2026-07-29). */
+interface RepeatableTableColumn {
+    label: string;
+    alignment?: string;
+    width?: string;
+    wrapHeader?: boolean;
+    hiddenHeaderLabel?: boolean;
+}
+
+const props = defineProps<{
     label?: string;
     // Suppresses the group label visually, keeping it as an accessible name,
     // the same v5 semantics OrielEntryFrame carries for a leaf entry.
@@ -17,6 +26,11 @@ defineProps<{
     // than in the frame because a repeatable has no frame: it names no scalar
     // value of its own, so its "blank" is the absence of children.
     placeholder?: string;
+    // Present exactly when the author called table(). Its presence switches the
+    // PRESENTATION and nothing else: the children below are byte-identical to
+    // the ones the stacked rendering receives, because the rows are the same
+    // expanded item schema either way.
+    tableColumns?: RepeatableTableColumn[];
 }>();
 
 const slots = useSlots();
@@ -30,6 +44,46 @@ const slots = useSlots();
 function isEmpty(): boolean {
     return slots.default === undefined;
 }
+
+const columns = computed<RepeatableTableColumn[]>(() => props.tableColumns ?? []);
+const isTable = computed(() => columns.value.length > 0);
+
+/**
+ * The column track list, inherited by every item row through a custom property
+ * rather than written onto each one, because the rows arrive through a slot and
+ * cannot be given an inline style from here. A declared width becomes its own
+ * track; everything else shares the remaining space, with `minmax(0, 1fr)`
+ * rather than `1fr` so a long unbroken value shrinks instead of forcing the
+ * whole row wider than its container.
+ *
+ * Interpolated Tailwind classes are not generatable by the consumer's scanner
+ * (the same reason OrielStack applies its gap inline), so the tracks are a
+ * style, and only the fixed literals below are classes.
+ */
+const gridStyle = computed(() => ({
+    "--oriel-repeatable-columns": columns.value
+        .map((column) => (column.width !== undefined && column.width !== "" ? column.width : "minmax(0, 1fr)"))
+        .join(" "),
+}));
+
+/**
+ * v5 applies a column's alignment to its HEADING only; a body cell gets no
+ * alignment class at all. Oriel agrees, and an author aligning the VALUES does
+ * it on the child entry, which already carries alignment() of its own
+ * (ADR-0036). Recorded rather than silently narrowed: it is the same split v5
+ * has, reached by reading its blade rather than by guessing.
+ */
+function headingClass(column: RepeatableTableColumn): string[] {
+    const classes = [column.wrapHeader === true ? "whitespace-normal" : "whitespace-nowrap"];
+
+    if (column.alignment === "center") {
+        classes.push("text-center");
+    } else if (column.alignment === "end" || column.alignment === "right") {
+        classes.push("text-end");
+    }
+
+    return classes;
+}
 </script>
 
 <template>
@@ -42,10 +96,55 @@ function isEmpty(): boolean {
             {{ label }}
         </div>
         <!-- An empty collection with no placeholder renders nothing at all,
-             matching what a blank leaf entry does with no placeholder. -->
+             matching what a blank leaf entry does with no placeholder. The
+             headings still arrived on the wire; drawing a headed table over no
+             rows would be a worse answer than the entry's own empty state. -->
         <div v-if="isEmpty() && placeholder !== undefined" class="mt-1" data-slot="repeatable-entry-placeholder">
             {{ placeholder }}
         </div>
+
+        <!-- THE TABLE PRESENTATION. Rows below the `sm` breakpoint stay stacked
+             label/value blocks and become a real grid above it, which is the
+             shape v5 reaches with a container query; a viewport breakpoint is
+             the honest simplification, since Oriel's repeatable is not inside a
+             resizable panel the way v5's is.
+
+             Every cell KEEPS its own <dt> label, visually hidden once the
+             heading row appears. v5 removes it at that width and leans on a
+             real <th scope="col">; these rows are divs, so no th could be
+             associated with them, and a removed label would leave each cell
+             unnamed. The heading row is therefore aria-hidden: it is the
+             VISUAL naming, and the cells carry the programmatic one. -->
+        <div
+            v-else-if="isTable && !isEmpty()"
+            data-slot="repeatable-entry-table"
+            class="mt-1 overflow-hidden rounded-lg border border-border"
+            :style="gridStyle"
+        >
+            <div
+                data-slot="repeatable-entry-table-head"
+                class="hidden border-b border-border bg-muted/50 sm:grid sm:[grid-template-columns:var(--oriel-repeatable-columns)]"
+                aria-hidden="true"
+            >
+                <div
+                    v-for="(column, index) in columns"
+                    :key="index"
+                    data-slot="repeatable-entry-table-heading"
+                    class="px-3 py-2 text-sm font-semibold text-foreground"
+                    :class="headingClass(column)"
+                >
+                    <span :class="column.hiddenHeaderLabel ? 'sr-only' : undefined">{{ column.label }}</span>
+                </div>
+            </div>
+
+            <div
+                data-slot="repeatable-entry-items"
+                class="divide-y divide-border [&>[data-slot=stack]]:gap-2 [&>[data-slot=stack]]:p-3 sm:[&>[data-slot=stack]]:grid sm:[&>[data-slot=stack]]:gap-0 sm:[&>[data-slot=stack]]:p-0 sm:[&>[data-slot=stack]]:[grid-template-columns:var(--oriel-repeatable-columns)] sm:[&_[data-slot=entry-label]]:sr-only sm:[&_[data-slot=entry]]:px-3 sm:[&_[data-slot=entry]]:py-2"
+            >
+                <slot />
+            </div>
+        </div>
+
         <!-- divide-y borders only BETWEEN items (never before the first or
              after the last), so no first-child exception is needed here. -->
         <div

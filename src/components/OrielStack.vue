@@ -14,7 +14,7 @@ const style = computed(() =>
 </script>
 
 <template>
-    <div class="flex flex-col" :style="style">
+    <div data-slot="stack" class="flex flex-col" :style="style">
         <slot />
     </div>
 </template>
