@@ -99,7 +99,13 @@ export function useConcealedErrors(
         (now, before) => {
             const first = now[0];
 
-            if (first === undefined || sameSet(now, before ?? [])) {
+            // Only a region that has NEWLY started erroring reveals anything.
+            // Retire-on-edit (ADR-0043 amendment 4) makes the erroring set SHRINK
+            // as the reader types, and a shrink used to count as a change: fixing
+            // the last failure in one tab while another still failed would have
+            // yanked the reader into that other tab mid-keystroke. It could not
+            // happen before, because an edit left the bag exactly as it was.
+            if (first === undefined || !gained(now, before ?? [])) {
                 return;
             }
 
@@ -114,6 +120,7 @@ export function useConcealedErrors(
     };
 }
 
-function sameSet(a: readonly string[], b: readonly string[]): boolean {
-    return a.length === b.length && a.every((value) => b.includes(value));
+/** Whether `now` carries a region `before` did not, which is the only reason to reveal. */
+function gained(now: readonly string[], before: readonly string[]): boolean {
+    return now.some((id) => !before.includes(id));
 }
