@@ -58,10 +58,15 @@ export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRe
             into.push(name);
         }
 
-        collectFieldNames(node.children ?? [], registry, into);
+        // A create-option form (ADR-0046) rides its select's children but belongs
+        // to a different request, so its field names are not this form's and must
+        // not join a step's validation scope or an error-reveal match set.
+        if (node.props?.createOption === undefined) {
+            collectFieldNames(node.children ?? [], registry, into);
 
-        for (const region of Object.values(node.slots ?? {})) {
-            collectFieldNames(region, registry, into);
+            for (const region of Object.values(node.slots ?? {})) {
+                collectFieldNames(region, registry, into);
+            }
         }
     }
 
