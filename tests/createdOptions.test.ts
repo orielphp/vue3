@@ -123,17 +123,30 @@ describe("the created-option channel", () => {
     });
 
     it("routes to the select that asked, leaving a second select on the page untouched", async () => {
-        const asked = mountSelect();
-        const other = mountSelect({ name: "other_team_id" });
+        const first = mountSelect();
+        const second = mountSelect({ name: "other_team_id" });
 
-        await asked.find("[data-oriel-select-create]").trigger("click");
+        // BOTH selects have a create modal open and a token outstanding. That is
+        // what makes this a routing test: with only one token registered, any
+        // implementation that ignores the token entirely still lands on the right
+        // field, which is exactly how a mutation that consumed the first pending
+        // handler survived the first version of this case.
+        await first.find("[data-oriel-select-create]").trigger("click");
 
-        shared.oriel.createdOptions = [{ token: tokenOnTopModal(), value: 7, label: "Reliability" }];
+        const firstToken = tokenOnTopModal();
+
+        await second.find("[data-oriel-select-create]").trigger("click");
+
+        const secondToken = tokenOnTopModal();
+
+        expect(firstToken).not.toBe(secondToken);
+
+        shared.oriel.createdOptions = [{ token: secondToken, value: 7, label: "Reliability" }];
         await nextTick();
         await nextTick();
 
-        expect((asked.find("input").element as HTMLInputElement).value).toBe("Reliability");
-        expect((other.find("input").element as HTMLInputElement).value).toBe("");
+        expect((second.find("input").element as HTMLInputElement).value).toBe("Reliability");
+        expect((first.find("input").element as HTMLInputElement).value).toBe("");
     });
 
     it("is idempotent when the same pair arrives twice", async () => {
