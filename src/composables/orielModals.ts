@@ -21,6 +21,11 @@ export interface OrielModalInstance {
     // ADR-0040 T2: run on the success branch of the modal's submit, which is how
     // deselectRecordsAfterCompletion() reaches a bulk FORM action's selection.
     completed?: () => void;
+    // Extra body fields the OPENER needs on this modal's submit, merged through
+    // the same form.transform() seam a bulk modal's selection uses. Today the
+    // only one is the ADR-0046 create-option correlation token, which a select
+    // mints when it opens the modal and the route echoes back.
+    submitExtras?: Record<string, unknown>;
     // Marked when a close has been requested (a user dismissal, a successful
     // submit, or a server close effect). The entry stays on the stack through
     // its OrielModal's exit transition and close() removes it once the
@@ -43,7 +48,12 @@ export interface BulkModalContext {
 
 export interface OrielModals {
     stack: Ref<OrielModalInstance[]>;
-    open: (node: OrielNode, prefillUrl?: string, bulk?: BulkModalContext) => string;
+    open: (
+        node: OrielNode,
+        prefillUrl?: string,
+        bulk?: BulkModalContext,
+        submitExtras?: Record<string, unknown>,
+    ) => string;
     beginClose: (id?: string) => void;
     beginCloseAll: () => void;
     close: (id?: string) => void;
@@ -91,12 +101,25 @@ export function resolvePrefillUrl(node: OrielNode): string | undefined {
 }
 
 export function useOrielModals(): OrielModals {
-    function open(node: OrielNode, prefillUrl?: string, bulk?: BulkModalContext): string {
+    function open(
+        node: OrielNode,
+        prefillUrl?: string,
+        bulk?: BulkModalContext,
+        submitExtras?: Record<string, unknown>,
+    ): string {
         const id = `oriel-modal-${(counter += 1)}`;
 
         stack.value = [
             ...stack.value,
-            { id, node, prefillUrl, selection: bulk?.selection, count: bulk?.count, completed: bulk?.completed },
+            {
+                id,
+                node,
+                prefillUrl,
+                selection: bulk?.selection,
+                count: bulk?.count,
+                completed: bulk?.completed,
+                submitExtras,
+            },
         ];
 
         return id;

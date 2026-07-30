@@ -156,6 +156,7 @@ watch(effects, consume);
         :selection="modal.selection"
         :count="modal.count"
         :completed="modal.completed"
+        :submit-extras="modal.submitExtras"
         :chrome="chrome"
         :closing="modal.closing"
         @close="close(modal.id)"

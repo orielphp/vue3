@@ -37,6 +37,10 @@ const props = withDefaults(
         // A bulk form modal (ADR-0026 D2) supplies the selection envelope getter
         // merged into the submit body; a page or single-record form omits it.
         selection?: () => SelectionPayload;
+        // Extra body fields the form's opener needs on the submit (ADR-0046:
+        // the create-option correlation token a select minted). Merged through
+        // the same transform as the selection, and never a rendered field.
+        submitExtras?: Record<string, unknown>;
     }>(),
     { submitLabel: "Submit", method: "post" },
 );
@@ -98,9 +102,14 @@ const form = useForm(method, props.action ?? "", initialData);
 // validation error keeps the modal open exactly as before. A construction-time
 // guard in core rejects a field named after a selection key, so the spread can
 // never shadow one.
-if (props.selection !== undefined) {
+// The same seam carries the opener's extras (ADR-0046). A create-option modal
+// never also carries a selection, but both are folded into one transform rather
+// than two so a later pairing cannot silently drop whichever was registered first.
+if (props.selection !== undefined || props.submitExtras !== undefined) {
     const selection = props.selection;
-    form.transform((data) => ({ ...data, ...selection() }));
+    const extras = props.submitExtras;
+
+    form.transform((data) => ({ ...data, ...(selection?.() ?? {}), ...(extras ?? {}) }));
 }
 
 // The one live-validation debounce for the whole form; a live field just

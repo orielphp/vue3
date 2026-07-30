@@ -399,6 +399,22 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((wrapper.find("input").element as HTMLInputElement).value).toBe("Amara Okafor");
     },
 
+    "nodes/select-create-option.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-create-option.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0046: the affordance renders beside the combobox carrying the
+        // wire's localized accessible name, and the create form itself stays in
+        // the children rather than rendering into the field.
+        const create = wrapper.find("[data-oriel-select-create]");
+
+        expect(create.exists()).toBe(true);
+        expect(create.attributes("aria-label")).toBe("Create");
+        expect(create.attributes("type")).toBe("button");
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
+        expect(wrapper.find('[data-slot="input"]').exists()).toBe(false);
+    },
+
     "nodes/toggle.json": () => {
         const node = loadFixture<OrielNode>("nodes/toggle.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
