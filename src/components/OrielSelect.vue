@@ -119,6 +119,19 @@ const selected = computed<string | number | undefined>({
 const query = ref("");
 const { contains } = useFilter({ sensitivity: "base" });
 
+// Options created through this field during this visit (ADR-0046). They sit
+// beside the wire's own options rather than in them, so a re-render that brings
+// fresh options cannot silently drop a pair the reader just made, and a
+// redirect that DOES bring it back is deduplicated by value below.
+const created = ref<SelectOption[]>([]);
+
+// What both presentations list: the wire's options plus anything created here.
+const availableOptions = computed<SelectOption[]>(() => {
+    const known = new Set((props.options ?? []).map((option) => option.value));
+
+    return [...(props.options ?? []), ...created.value.filter((option) => !known.has(option.value))];
+});
+
 const async = useAsyncOptions({
     url: () => props.optionsUrl,
     query,
@@ -126,7 +139,7 @@ const async = useAsyncOptions({
 });
 
 const combo = useOptionsCombobox({
-    options: () => (async.active.value ? async.results.value : (props.options ?? [])),
+    options: () => (async.active.value ? async.results.value : availableOptions.value),
     selectedValues: () => values.value,
     query,
     showWhenEmpty: () => true,
@@ -199,9 +212,16 @@ function releaseToken(): void {
 function applyCreated(pair: CreatedOptionPair): void {
     pendingToken = undefined;
 
-    // The pair IS the display contract (ADR-0031 D5), so learning it is the
-    // whole of "render its label": no fetch, no options reload.
+    // The pair IS the display contract (ADR-0031 D5), so no fetch and no
+    // options reload. It joins the OPTION LIST as well as the label map,
+    // because the plain listbox renders its selection from the items it was
+    // given rather than from a label lookup: learning the label alone left the
+    // trigger blank on a value reka had no item for.
     learn([{ value: pair.value, label: pair.label }]);
+
+    if (!created.value.some((option) => option.value === pair.value)) {
+        created.value = [...created.value, { value: pair.value, label: pair.label }];
+    }
 
     // Committing through the same path every pick uses is what makes this a
     // user-intent edit rather than a programmatic set: the stale verdict retires
@@ -468,6 +488,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         <Select v-else v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
             <SelectTrigger
                 :id="id"
+                :data-oriel-select="name"
                 class="w-full min-w-0 flex-1"
                 :aria-invalid="error ? true : undefined"
             >
@@ -475,7 +496,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             </SelectTrigger>
             <SelectContent>
                 <SelectItem
-                    v-for="option in options ?? []"
+                    v-for="option in availableOptions"
                     :key="String(option.value)"
                     :value="option.value"
                 >
