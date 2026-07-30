@@ -245,7 +245,12 @@ const createModalNode = computed<OrielNode>(() => ({
         label: props.createOption?.label,
         action: props.createOption?.url,
         method: "post",
-        modal: { heading: props.createOption?.heading },
+        // The submit label DEFAULTS to the same localized "Create" the button
+        // carries, which is v5's default for this modal; without it the generic
+        // form default ("Submit") showed, which the visual review caught. It is
+        // a default, not a setter: v5 has no createOptionModalSubmitActionLabel
+        // either, and reaches this only through the closure that does not port.
+        modal: { heading: props.createOption?.heading, submitLabel: props.createOption?.label },
     },
     children: props.node?.children ?? [],
 }));

@@ -87,7 +87,14 @@ describe("the created-option channel", () => {
 
         expect(node?.children).toHaveLength(1);
         expect(node?.children?.[0]?.props?.name).toBe("name");
-        expect((node?.props?.modal as { heading?: string } | undefined)?.heading).toBe("New team");
+        const modal = node?.props?.modal as { heading?: string; submitLabel?: string } | undefined;
+
+        expect(modal?.heading).toBe("New team");
+        // The submit label defaults to the same localized word the button
+        // carries, which is v5's default for this modal. Without it the generic
+        // form default showed, which the visual review caught and no assertion
+        // would have.
+        expect(modal?.submitLabel).toBe("Create");
     });
 
     it("appends the created pair AND selects it, showing the new label", async () => {
