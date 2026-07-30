@@ -470,16 +470,53 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     )
                 "
             >
-                <div v-if="listState === 'loading'" data-oriel-select-loading class="px-2 py-1.5 text-sm text-foreground/75">
+                <!-- The status line is the listbox's ONLY child whenever the list
+                is empty, and reka's content element carries role="listbox", which
+                may only own options and groups. A plain div here is an
+                aria-required-children violation at CRITICAL, so the status line
+                takes role="option" with aria-disabled, the standard empty-state
+                item pattern. It was unreachable until ADR-0047's picker, which is
+                the first select with NO options until something is typed: every
+                earlier async select preloaded or carried static options, so the
+                list was never both open and optionless. -->
+                <div
+                    v-if="listState === 'loading'"
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected="false"
+                    data-oriel-select-loading
+                    class="px-2 py-1.5 text-sm text-foreground/75"
+                >
                     {{ loadingLabel }}
                 </div>
-                <div v-else-if="listState === 'search-prompt'" data-oriel-select-search-prompt class="px-2 py-1.5 text-sm text-foreground/75">
+                <div
+                    v-else-if="listState === 'search-prompt'"
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected="false"
+                    data-oriel-select-search-prompt
+                    class="px-2 py-1.5 text-sm text-foreground/75"
+                >
                     {{ searchPromptLabel }}
                 </div>
-                <div v-else-if="listState === 'no-options'" data-oriel-select-no-options class="px-2 py-1.5 text-sm text-foreground/75">
+                <div
+                    v-else-if="listState === 'no-options'"
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected="false"
+                    data-oriel-select-no-options
+                    class="px-2 py-1.5 text-sm text-foreground/75"
+                >
                     {{ noOptionsLabel }}
                 </div>
-                <div v-else-if="listState === 'no-results'" data-oriel-select-no-results class="px-2 py-1.5 text-sm text-foreground/75">
+                <div
+                    v-else-if="listState === 'no-results'"
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected="false"
+                    data-oriel-select-no-results
+                    class="px-2 py-1.5 text-sm text-foreground/75"
+                >
                     {{ noResultsLabel }}
                 </div>
 
