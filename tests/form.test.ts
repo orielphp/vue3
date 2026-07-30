@@ -346,3 +346,54 @@ describe("OrielForm and a repeater's removed row", () => {
         expect(Object.keys(form.errors)).toEqual(["items.1.title"]);
     });
 });
+
+/**
+ * ADR-0046. A create-option form rides its select's children, but it belongs to
+ * a DIFFERENT request: its fields submit to the select's createOptionUrl, not to
+ * the form the select sits in.
+ *
+ * Rule 11: the property under test is the one that was actually observed. The
+ * project form's own `name` was BLANKED, because the create form's field of the
+ * same name was collected last and won, and the submit then failed validation on
+ * a field the reader had filled in. So this asserts the parent's value survives,
+ * not merely that some extra key is absent.
+ */
+describe("a create-option form's fields belong to their own request", () => {
+    const FORM_WITH_CREATE_OPTION: OrielNode = {
+        type: "form",
+        props: { action: "/projects" },
+        children: [
+            { type: "text-input", props: { name: "name", label: "Project name", default: "Apollo" } },
+            {
+                type: "select",
+                props: {
+                    name: "owner_id",
+                    label: "Owner",
+                    options: [{ value: 1, label: "Ada" }],
+                    createOption: { url: "/people", label: "Create", heading: "New person" },
+                },
+                children: [
+                    { type: "text-input", props: { name: "name", label: "Name" } },
+                    { type: "text-input", props: { name: "email", label: "Email" } },
+                ],
+            },
+        ],
+    };
+
+    it("leaves the parent's own field of the same name untouched", () => {
+        renderForm(FORM_WITH_CREATE_OPTION);
+
+        expect(currentForm().name).toBe("Apollo");
+    });
+
+    it("does not carry the create form's other fields into the parent's data", () => {
+        renderForm(FORM_WITH_CREATE_OPTION);
+
+        // The positive control for this suppression is the case above and the
+        // whole-subtree collection test at the top of this file: an ordinary
+        // nested field IS collected, so an absent `email` here is the isolation
+        // working rather than the collector being broken.
+        expect(currentForm()).not.toHaveProperty("email");
+        expect(currentForm()).toHaveProperty("owner_id");
+    });
+});

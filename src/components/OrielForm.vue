@@ -70,6 +70,15 @@ function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): vo
     // names like `items.0.title` and `items.*.title`. Collecting those as flat
     // keys would put them in the submitted body beside the array, where Laravel
     // reads them as neither array elements nor anything else.
+    // A create-option form (ADR-0046) rides its select's children, but it is a
+    // DIFFERENT form: it submits to its own route and its fields belong to that
+    // request, not this one. Collecting them here put a create form's `name`
+    // into the parent's state and blanked the parent's own field of that name,
+    // which is exactly what happened to the project form's title.
+    if (node.props?.createOption !== undefined) {
+        return;
+    }
+
     if (activeRegistry.ownsSubtreeState(node.type)) {
         return;
     }
