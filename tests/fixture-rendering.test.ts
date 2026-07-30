@@ -889,6 +889,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/attach-action.json": () => {
+        const node = loadFixture<OrielNode>("nodes/attach-action.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0047: an attach action is the SHIPPED modal-form action, so this
+        // asserts reuse rather than a new adapter. Like every form-modal action
+        // (ADR-0018 D2) it renders its trigger only, and the record select plus
+        // the pivot fields stay in the children until the host opens the modal.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Attach");
+        expect(wrapper.find("form").exists()).toBe(false);
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(false);
+    },
+
     "nodes/table-bulk-actions.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-bulk-actions.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
