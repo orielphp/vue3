@@ -33,6 +33,10 @@ const props = defineProps<{
     // ADR-0040 T2: run on the submit's success branch, before the close
     // decision, so deselectRecordsAfterCompletion() works under keepOpen too.
     completed?: () => void;
+    // Extra body fields the opener needs on this submit (ADR-0046: the
+    // create-option correlation token), merged through the same transform seam
+    // the selection uses.
+    submitExtras?: Record<string, unknown>;
     chrome: { close: string; loading: string; fetchError: string; fetchRetry: string };
     // Set on the stack entry by a server close effect (ADR-0018 unified close amendment); when it
     // flips true this modal runs the same animated close as a user dismissal.
@@ -333,7 +337,7 @@ onMounted(load);
                 </div>
 
                 <div v-if="hasForm" ref="formArea">
-                    <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :selection="selection" :submit-label="submitLabel" :reset-on-success="keepOpen">
+                    <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :selection="selection" :submit-extras="submitExtras" :submit-label="submitLabel" :reset-on-success="keepOpen">
                         <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
 
                         <!--

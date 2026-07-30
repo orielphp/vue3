@@ -1,3 +1,12 @@
+<script lang="ts">
+// ADR-0046: the create-option form is authored as this node's own children (the
+// ADR-0018 D2 shape), so the adapter needs the raw node to hand that subtree to
+// the modal it opens. The marker opts it into receiving the node.
+export default {
+    orielReceivesNode: true,
+};
+</script>
+
 <script setup lang="ts">
 import {
     ComboboxAnchor,
@@ -7,14 +16,26 @@ import {
     ComboboxRoot,
     useFilter,
 } from "reka-ui";
-import { ChevronDown, X } from "@lucide/vue";
+import { ChevronDown, Plus, X } from "@lucide/vue";
+import { usePage } from "@inertiajs/vue3";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
 import { useOrielField } from "@/composables/orielForm";
+import { useOrielModals } from "@/composables/orielModals";
+import type { CreatedOptionPair } from "@/lib/createdOptions";
+import {
+    CREATED_OPTION_TOKEN_KEY,
+    consumeCreatedOptions,
+    mintCreatedOptionToken,
+    registerCreatedOption,
+    unregisterCreatedOption,
+} from "@/lib/createdOptions";
 import { cn } from "@/lib/utils";
+import type { OrielNode } from "@/protocol";
 
 // The select adapter (ADR-0006, broadened by ADR-0031). Three presentations
 // share one wire node: the plain listbox (the ADR-0006 original), a combobox
@@ -49,6 +70,10 @@ const props = defineProps<{
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
     hiddenLabel?: boolean;
+    // ADR-0046: the create-option chrome. The form itself is the node's own
+    // children, which is why this adapter takes the raw node.
+    createOption?: { url: string; label: string; heading: string };
+    node?: OrielNode;
 }>();
 
 const id = useId();
@@ -143,6 +168,86 @@ function labelFor(value: string | number): string {
 function removeLabelFor(value: string | number): string {
     return (props.translations?.remove ?? "Remove :label").replaceAll(":label", labelFor(value));
 }
+
+// ---- Create option (ADR-0046) ----
+//
+// Nothing here is new machinery. The modal is the ADR-0018 stack, opened with
+// an action-shaped node built from this field's own children; the form inside it
+// is the ordinary OrielForm with its shipped submit lifecycle, so a validation
+// failure keeps the create modal open and a success closes exactly that one
+// modal by its id. All this adapter adds is a token, a button, and what to do
+// when the pair comes back.
+
+const modals = useOrielModals();
+
+// Read defensively, the orielErrorMessages() pattern: a select mounted outside
+// an Inertia page (which is how every unit test mounts one) has no page object.
+const page = usePage() as { props?: { oriel?: { createdOptions?: unknown } } } | undefined;
+
+// The token this select is waiting on. Held here rather than in the registry's
+// key space so a second open replaces the first, and released on unmount so a
+// pair can never be written into a field that has gone.
+let pendingToken: string | undefined;
+
+function releaseToken(): void {
+    if (pendingToken !== undefined) {
+        unregisterCreatedOption(pendingToken);
+        pendingToken = undefined;
+    }
+}
+
+function applyCreated(pair: CreatedOptionPair): void {
+    pendingToken = undefined;
+
+    // The pair IS the display contract (ADR-0031 D5), so learning it is the
+    // whole of "render its label": no fetch, no options reload.
+    learn([{ value: pair.value, label: pair.label }]);
+
+    // Committing through the same path every pick uses is what makes this a
+    // user-intent edit rather than a programmatic set: the stale verdict retires
+    // (ADR-0043) and a live() field re-checks, which is correct, because the
+    // value it judged has changed.
+    commitModel(props.multiple ? [...values.value, pair.value] : pair.value);
+}
+
+// The create modal's node, action-shaped so OrielModal renders it exactly as it
+// renders a clicked action's modal: props.action is where it submits, the modal
+// object is its chrome, and the children are the form.
+const createModalNode = computed<OrielNode>(() => ({
+    type: "action",
+    props: {
+        label: props.createOption?.label,
+        action: props.createOption?.url,
+        method: "post",
+        modal: { heading: props.createOption?.heading },
+    },
+    children: props.node?.children ?? [],
+}));
+
+function openCreateModal(): void {
+    if (props.createOption === undefined || props.disabled) {
+        return;
+    }
+
+    releaseToken();
+
+    const token = mintCreatedOptionToken();
+
+    pendingToken = token;
+    registerCreatedOption(token, applyCreated);
+
+    // A fresh token per open is what makes idempotence structural: the token is
+    // consumed on arrival, so a repeated flash of the same one routes nowhere.
+    modals.open(createModalNode.value, undefined, undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
+}
+
+watch(
+    () => page?.props?.oriel?.createdOptions,
+    (arrivals) => consumeCreatedOptions(arrivals),
+    { immediate: true },
+);
+
+onBeforeUnmount(releaseToken);
 
 // The combobox model reka binds: an array under multiple, a scalar otherwise.
 const comboModel = computed<unknown>({
@@ -249,6 +354,12 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
+        <!-- One flex row holds the control and, when the field declares a
+        create form, the affordance beside it (ADR-0046). The row is always
+        present so the two cases share one structure; the control is the only
+        flex child without a create button, which is why its geometry is
+        unchanged (asserted, per rule 3(c), rather than assumed). -->
+        <div class="flex items-start gap-2">
         <!-- The combobox modes (ADR-0031): searchable single, chips multiple,
         and the async path, sharing one reka composition. -->
         <ComboboxRoot
@@ -258,7 +369,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             :multiple="multiple ?? false"
             :ignore-filter="true"
             :disabled="disabled"
-            class="relative"
+            class="relative min-w-0 flex-1"
             data-oriel-select-combobox
             :data-oriel-select="name"
             @update:model-value="(value: unknown) => (comboModel = value)"
@@ -357,7 +468,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         <Select v-else v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
             <SelectTrigger
                 :id="id"
-                class="w-full"
+                class="w-full min-w-0 flex-1"
                 :aria-invalid="error ? true : undefined"
             >
                 <SelectValue :placeholder="placeholder" />
@@ -372,6 +483,28 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 </SelectItem>
             </SelectContent>
         </Select>
+
+            <!-- The create affordance sits OUTSIDE the combobox anchor on
+            purpose. The anchor's open-on-focus contract is driven by native
+            listeners bound to the input itself, so a focusable sibling inside it
+            would have to re-derive that contract for every select, not just the
+            ones that can create. It carries a real accessible name rather than
+            relying on the icon, which is the parity-is-the-floor line the
+            DatePicker trigger already walks. -->
+            <Button
+                v-if="createOption"
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                :disabled="disabled"
+                :aria-label="createOption.label"
+                data-oriel-select-create
+                :data-oriel-select-create-for="name"
+                @click="openCreateModal()"
+            >
+                <Plus class="size-4" aria-hidden="true" />
+            </Button>
+        </div>
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="combobox ? errors : singleErrors" />
