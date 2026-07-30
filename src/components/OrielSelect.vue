@@ -5,6 +5,17 @@
 export default {
     orielReceivesNode: true,
 };
+
+/**
+ * A wire option pair. Exported because the emitted declaration for this
+ * component references it: a local interface here makes `vite build`'s dts pass
+ * report TS4025 while still exiting zero, which is the shape of coverage hole
+ * the doctrine names (a tool that cannot emit for a file is not checking it).
+ */
+export interface SelectOption {
+    value: string | number;
+    label: string;
+}
 </script>
 
 <script setup lang="ts">
@@ -48,11 +59,6 @@ import type { OrielNode } from "@/protocol";
 // when the options miss it, so a prefilled form renders its label with zero
 // fetches (the ADR-0031 D5 edit-value guarantee); an unresolvable value
 // falls back to its raw string form.
-interface SelectOption {
-    value: string | number;
-    label: string;
-}
-
 const props = defineProps<{
     name?: string;
     label?: string;
