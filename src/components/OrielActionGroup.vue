@@ -19,11 +19,9 @@ import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
 import { useOrielModals } from "@/composables/orielModals";
@@ -72,27 +70,9 @@ function actionProps(node: OrielNode): OrielActionProps {
     return (node.props ?? {}) as OrielActionProps;
 }
 
-function isSection(node: OrielNode): boolean {
-    return node.type === "action-group";
-}
-
-// A danger item maps to the vendored destructive item variant; every other
-// colour renders a plain default item, since the item surface carries no wider
-// palette in v1 (ADR-0015 D6).
-function itemVariant(node: OrielNode): "default" | "destructive" {
-    return actionProps(node).color === "danger" ? "destructive" : "default";
-}
-
-// One separator fences a section from its siblings: a separator sits before a
-// child when it, or the child before it, is a section, which yields a single
-// divider at each boundary without doubling between adjacent sections.
-function needsSeparatorBefore(index: number): boolean {
-    if (index === 0) {
-        return false;
-    }
-
-    return isSection(children.value[index]!) || isSection(children.value[index - 1]!);
-}
+// The item-level readings (destructive variant, submenu nesting, the flattened
+// block's separators) moved to OrielMenuItems in ADR-0050 D3, where the
+// row-action group and the bulk-actions menu now share one copy of them.
 
 function onSelect(node: OrielNode): void {
     const target = actionProps(node);
@@ -181,33 +161,7 @@ onMounted(() => {
         it to the trigger width and clips wider labels); paired with the items'
         whitespace-nowrap this keeps a long label on one line and fully visible. -->
         <DropdownMenuContent align="end" class="w-auto">
-            <template v-for="(child, index) in children" :key="index">
-                <DropdownMenuSeparator v-if="needsSeparatorBefore(index)" />
-
-                <template v-if="child.type === 'action-group'">
-                    <DropdownMenuLabel v-if="child.props?.label">{{ child.props.label }}</DropdownMenuLabel>
-                    <DropdownMenuItem
-                        v-for="(item, itemIndex) in (child.children ?? [])"
-                        :key="itemIndex"
-                        class="whitespace-nowrap"
-                        :variant="itemVariant(item)"
-                        :disabled="Boolean(actionProps(item).disabled)"
-                        @select="onSelect(item)"
-                    >
-                        {{ actionProps(item).label }}
-                    </DropdownMenuItem>
-                </template>
-
-                <DropdownMenuItem
-                    v-else-if="child.type === 'action'"
-                    class="whitespace-nowrap"
-                    :variant="itemVariant(child)"
-                    :disabled="Boolean(actionProps(child).disabled)"
-                    @select="onSelect(child)"
-                >
-                    {{ actionProps(child).label }}
-                </DropdownMenuItem>
-            </template>
+            <OrielMenuItems :nodes="children" leaf-type="action" @select="onSelect" />
         </DropdownMenuContent>
     </DropdownMenu>
 

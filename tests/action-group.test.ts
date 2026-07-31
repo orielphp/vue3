@@ -161,7 +161,12 @@ describe("OrielActionGroup menu", () => {
         wrapper.unmount();
     });
 
-    it("renders a nested group as a labelled section with a separator", async () => {
+    // ADR-0050 D3, BREAKING: a nested group used to render as a labelled section
+    // (a DropdownMenuLabel plus a separator, its items spliced into this menu).
+    // It is now a submenu, so the trigger is what appears at this level and the
+    // items live behind it. The old assertions are inverted rather than deleted:
+    // a stray label here would mean the section reading survived somewhere.
+    it("renders a nested group as a submenu trigger, not a labelled section", async () => {
         const wrapper = mountGroup(
             groupNode([
                 { type: "action", props: { label: "Send reminder", action: "/remind" } },
@@ -175,10 +180,102 @@ describe("OrielActionGroup menu", () => {
 
         await openMenu(wrapper);
 
-        const sectionLabel = document.body.querySelector('[data-slot="dropdown-menu-label"]');
-        expect(sectionLabel?.textContent?.trim()).toBe("Danger zone");
-        expect(document.body.querySelector('[data-slot="dropdown-menu-separator"]')).not.toBeNull();
+        const trigger = document.body.querySelector('[data-slot="dropdown-menu-sub-trigger"]');
+
+        expect(trigger?.textContent?.trim()).toBe("Danger zone");
+        expect(document.body.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
+        expect(document.body.querySelector('[data-slot="dropdown-menu-separator"]')).toBeNull();
+
+        // The submenu's own items are not in the DOM until it opens, which is the
+        // substantive difference from a section and the reason the item-level
+        // assertion moves into the opened state below.
+        expect(menuItems().map((item) => item.textContent?.trim())).toEqual(["Send reminder"]);
+
+        wrapper.unmount();
+    });
+
+    it("opens a submenu on ArrowRight and reveals its items", async () => {
+        const wrapper = mountGroup(
+            groupNode([
+                { type: "action", props: { label: "Send reminder", action: "/remind" } },
+                {
+                    type: "action-group",
+                    props: { label: "Danger zone" },
+                    children: [{ type: "action", props: { label: "Deactivate", action: "/off", color: "danger" } }],
+                },
+            ]),
+        );
+
+        await openMenu(wrapper);
+
+        const trigger = document.body.querySelector<HTMLElement>('[data-slot="dropdown-menu-sub-trigger"]')!;
+
+        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await flushPromises();
+
         expect(menuItem("Deactivate").getAttribute("data-variant")).toBe("destructive");
+
+        wrapper.unmount();
+    });
+
+    // ADR-0050 D3b: dropdown(false) splices the children into THIS menu with no
+    // heading at all, which is v5's own flatten, and fences them with separators.
+    // The absent label is the assertion that distinguishes it from the section
+    // reading it replaces, so it is asserted rather than assumed.
+    it("splices a flattened group into this menu, unlabelled and fenced", async () => {
+        const wrapper = mountGroup(
+            groupNode([
+                { type: "action", props: { label: "Send reminder", action: "/remind" } },
+                {
+                    type: "action-group",
+                    props: { dropdown: false },
+                    children: [{ type: "action", props: { label: "Archive", action: "/archive" } }],
+                },
+            ]),
+        );
+
+        await openMenu(wrapper);
+
+        expect(menuItems().map((item) => item.textContent?.trim())).toEqual(["Send reminder", "Archive"]);
+        expect(document.body.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
+        expect(document.body.querySelector('[data-slot="dropdown-menu-separator"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-slot="dropdown-menu-sub-trigger"]')).toBeNull();
+
+        wrapper.unmount();
+    });
+
+    // ADR-0050 D3a: depth is unbounded, so the recursion has to actually recurse
+    // rather than special-case one level.
+    it("nests a submenu inside a submenu", async () => {
+        const wrapper = mountGroup(
+            groupNode([
+                {
+                    type: "action-group",
+                    props: { label: "More" },
+                    children: [
+                        {
+                            type: "action-group",
+                            props: { label: "Danger zone" },
+                            children: [{ type: "action", props: { label: "Deactivate", action: "/off" } }],
+                        },
+                    ],
+                },
+            ]),
+        );
+
+        await openMenu(wrapper);
+
+        const outer = document.body.querySelector<HTMLElement>('[data-slot="dropdown-menu-sub-trigger"]')!;
+        expect(outer.textContent?.trim()).toBe("More");
+
+        outer.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await flushPromises();
+
+        const triggers = Array.from(
+            document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-sub-trigger"]'),
+        ).map((node) => node.textContent?.trim());
+
+        expect(triggers).toContain("Danger zone");
 
         wrapper.unmount();
     });
