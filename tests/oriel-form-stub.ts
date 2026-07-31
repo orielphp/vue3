@@ -17,6 +17,13 @@ export interface StubForm {
     // onSuccess), so a test can exercise the error-keeps-modal-open contract.
     failNextSubmit: boolean;
     clearErrors: (...fields: string[]) => void;
+    // ADR-0048: OrielForm reshapes the submitted body on a REACTIVE form (a field
+    // the schema no longer renders must stop submitting) and widens the form's key
+    // set when a field is revealed. Both are real `useForm` members, so the stub
+    // carries them rather than the component guarding against a stub's absence.
+    transform: (callback: (data: Record<string, unknown>) => Record<string, unknown>) => void;
+    defaults: (fields?: Record<string, unknown>) => void;
+    data: () => Record<string, unknown>;
     validate: (name: string) => void;
     submit: (options?: unknown) => void;
     reset: (...fields: string[]) => void;
@@ -39,6 +46,9 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         // Inertia's own signature: field names as varargs, and NO arguments means
         // clear the whole bag. Both halves are modelled, because the form context
         // guards on that second half.
+        transform: () => {},
+        defaults: () => {},
+        data: () => ({ ...data }),
         clearErrors: (...fields: string[]) => {
             for (const key of fields.length > 0 ? fields : Object.keys(form.errors)) {
                 delete form.errors[key];

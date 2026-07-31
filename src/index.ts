@@ -1,5 +1,5 @@
 export type { OrielEnvelope, OrielNode } from "./protocol";
-export { SUPPORTED_PROTOCOL } from "./protocol";
+export { REACTIVE_KEY, SUPPORTED_PROTOCOL } from "./protocol";
 export type { OrielFieldDefault, OrielRegistry, OrielRegistryEntry } from "./registry";
 export { createDefaultRegistry, createRegistry } from "./registry";
 // ADR-0024 D3 documents the curated icon registry as something "a host extends

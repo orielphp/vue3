@@ -22,6 +22,16 @@ export interface OrielEnvelope {
 export const SUPPORTED_PROTOCOL = 1;
 
 /**
+ * The payload key a reactive schema re-evaluation travels under (ADR-0048 D1),
+ * matching `Oriel\Oriel\Page::REACTIVE_KEY` on the server.
+ *
+ * Exported rather than inlined so the browser tests asserting the request (rule 9)
+ * reference the same constant the client sends, instead of a second copy of the
+ * string that could drift from it silently.
+ */
+export const REACTIVE_KEY = "_oriel_reactive";
+
+/**
  * Dev/prod switch per ADR-0002 tolerance rules. Kept as a call-time check
  * so the consumer bundler's static NODE_ENV replacement decides, and tests
  * can stub the environment.

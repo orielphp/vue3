@@ -10,8 +10,8 @@ export default {
 </script>
 
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
-import { computed, inject, provide, watchEffect } from "vue";
+import { router, useForm } from "@inertiajs/vue3";
+import { computed, inject, provide, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -21,6 +21,7 @@ import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { precognitionGuard } from "@/lib/precognition";
 import type { OrielNode } from "@/protocol";
+import { REACTIVE_KEY } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -41,6 +42,14 @@ const props = withDefaults(
         // the create-option correlation token a select minted). Merged through
         // the same transform as the selection, and never a rendered field.
         submitExtras?: Record<string, unknown>;
+        // Where this form's state POSTs to have its schema re-evaluated
+        // (ADR-0048 D1). Absent on a form that cannot re-evaluate, which is the
+        // whole reason core makes it a URL rather than a boolean.
+        reactive?: string;
+        // The state paths a server-side `$set` wrote during THIS re-evaluation
+        // (ADR-0048 D4). Present only on a response that ran a hook, and the only
+        // values the client overwrites from an incoming patch.
+        reactiveWrites?: string[];
     }>(),
     { submitLabel: "Submit", method: "post" },
 );
@@ -94,6 +103,58 @@ function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): vo
     }
 }
 
+/**
+ * ADR-0048 D3: every live field's trigger modifiers, keyed by field name, read off
+ * the same walk that collects the defaults.
+ *
+ * Keeping this here rather than in each field adapter is what makes the trigger
+ * ONE decision instead of twelve. The form already walks its own subtree, so it
+ * already knows which fields are live and how; an adapter only has to keep doing
+ * what it already does (write on change, call validate on blur) and the form
+ * decides what that means. The alternative touched every adapter and put v5's
+ * three-way modifier logic in twelve places.
+ */
+interface LiveModifiers {
+    onBlur: boolean;
+    debounce: number | undefined;
+}
+
+function collectLiveModifiers(node: OrielNode, into: Map<string, LiveModifiers>): void {
+    const name = node.props?.name;
+
+    if (typeof name === "string" && node.props?.live === true) {
+        const raw = node.props.liveDebounce;
+        const debounce = typeof raw === "number" ? raw : typeof raw === "string" ? Number.parseInt(raw, 10) : undefined;
+
+        into.set(name, {
+            onBlur: node.props.liveOnBlur === true,
+            debounce: debounce !== undefined && Number.isFinite(debounce) ? debounce : undefined,
+        });
+    }
+
+    if (node.props?.createOption !== undefined) {
+        return;
+    }
+
+    for (const child of node.children ?? []) {
+        collectLiveModifiers(child, into);
+    }
+
+    for (const region of Object.values(node.slots ?? {})) {
+        for (const child of region) {
+            collectLiveModifiers(child, into);
+        }
+    }
+}
+
+/** Every field name the CURRENT schema renders, for the two reactive contracts below. */
+function collectFieldNames(node: OrielNode): Set<string> {
+    const names: Record<string, FieldValue> = {};
+    collectFieldData(node, names);
+
+    return new Set(Object.keys(names));
+}
+
 const initialData: Record<string, FieldValue> = {};
 collectFieldData(props.node, initialData);
 
@@ -114,11 +175,39 @@ const form = useForm(method, props.action ?? "", initialData);
 // The same seam carries the opener's extras (ADR-0046). A create-option modal
 // never also carries a selection, but both are folded into one transform rather
 // than two so a later pairing cannot silently drop whichever was registered first.
-if (props.selection !== undefined || props.submitExtras !== undefined) {
+// ADR-0048 D2, CLIENT SIDE: a field the schema no longer renders stops
+// submitting. That is v5's behaviour (a hidden component is Arr::forget'd out of
+// the dehydrated state) and here it has to be said explicitly, because Inertia
+// deep-clones the defaults object at useForm() time and keys `data()` off THAT,
+// so a field whose node has gone would otherwise keep posting its last value
+// forever.
+//
+// The filter is applied only on a reactive form. On every other form nothing can
+// vanish, so filtering would be a no-op that could still surprise: a prefill key
+// naming something the walk does not treat as a field would start being dropped.
+// Restricting it to the forms that need it keeps every existing form posting
+// exactly what it posts today.
+//
+// This is a client-side courtesy, NOT the authority. The server never trusts it:
+// D2's verdict is that the FormRequest scopes conditional rules itself, through
+// Rule::excludeIf, because a payload is a payload whatever the client believed.
+const shouldFilterToRenderedFields = props.reactive !== undefined;
+
+if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields) {
     const selection = props.selection;
     const extras = props.submitExtras;
 
-    form.transform((data) => ({ ...data, ...(selection?.() ?? {}), ...(extras ?? {}) }));
+    form.transform((data) => {
+        let body = data as Record<string, unknown>;
+
+        if (shouldFilterToRenderedFields) {
+            const rendered = collectFieldNames(props.node);
+
+            body = Object.fromEntries(Object.entries(body).filter(([key]) => rendered.has(key)));
+        }
+
+        return { ...body, ...(selection?.() ?? {}), ...(extras ?? {}) };
+    });
 }
 
 // The one live-validation debounce for the whole form; a live field just
@@ -170,10 +259,96 @@ function runBeforeSubmit(): void {
 // would go stale.
 const fields = form as unknown as Record<string, unknown>;
 
+/**
+ * ADR-0048 D1: posts the form's current state so the server can rebuild the
+ * schema, and patches the result in.
+ *
+ * It is an ORDINARY INERTIA VISIT, which is the load-bearing property rather
+ * than an implementation detail. It means the response is the page's own
+ * `envelope` prop, so ADR-0039 R3's verified guarantees apply for free: the
+ * client's dotted-key deep merge leaves sibling props alone, `router.post`
+ * hardcodes `preserveState: true` so a sibling input keeps what the reader typed,
+ * and the same-component swap patches rather than remounts. It also means this
+ * call is NOT a member of the non-visit seam and needs no entry in its allowlist,
+ * because the seam exists for requests that bypass the router and this one does
+ * not.
+ *
+ * `preserveErrors: true` for the reason ADR-0039 R4 found the hard way: Laravel
+ * shares `errors` through Inertia::always(), so a partial resolves it from a
+ * session whose flashed bag a failing submit already consumed, and the client's
+ * shallow prop spread then writes that empty object over live validation
+ * messages. Without this, typing in a reactive field after a failed submit would
+ * silently wipe the form's errors.
+ */
+const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function reevaluate(name: string): void {
+    const url = props.reactive;
+
+    if (url === undefined) {
+        return;
+    }
+
+    // Cast because Inertia's FormDataConvertible does not describe a nested plain
+    // object, and the form's own state is exactly that: a map of field names to
+    // whatever each field holds. Inertia serializes it correctly (it is the same
+    // shape a submit sends); only the type is narrower than the runtime.
+    const body = {
+        [REACTIVE_KEY]: {
+            state: form.data() as Record<string, unknown>,
+            updated: name,
+        },
+    } as unknown as Parameters<typeof router.post>[1];
+
+    router.post(
+        url,
+        body,
+        {
+            only: ["envelope"],
+            preserveState: true,
+            preserveScroll: true,
+            preserveErrors: true,
+        },
+    );
+}
+
+/**
+ * What a live field's change means, per ADR-0048 D3 and v5's three modifiers.
+ *
+ * A bare `live()` fires here on every keystroke (v5's `wire:model.live`), a
+ * `live(debounce:)` fires here after the delay (`wire:model.live.debounce.500`),
+ * and a `live(onBlur:)` does not fire here at all: it fires from validate(),
+ * which is what the adapters already call on blur (`wire:model.live.blur`).
+ */
+function onLiveChange(name: string): void {
+    const modifiers = liveModifiers.value.get(name);
+
+    if (modifiers === undefined || modifiers.onBlur) {
+        return;
+    }
+
+    if (modifiers.debounce === undefined) {
+        reevaluate(name);
+
+        return;
+    }
+
+    clearTimeout(debounceTimers.get(name));
+    debounceTimers.set(
+        name,
+        setTimeout(() => {
+            debounceTimers.delete(name);
+            reevaluate(name);
+        }, modifiers.debounce),
+    );
+}
+
 const context: OrielFormContext = {
     value: (name) => fields[name],
     setValue: (name, value) => {
         fields[name] = value;
+
+        onLiveChange(name);
     },
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
     // Aggregates a compound field's own error with any dotted child errors
@@ -225,6 +400,14 @@ const context: OrielFormContext = {
     validate: (name) => {
         runBeforeSubmit();
         form.validate(name, precognitionGuard(reportPrecognitionFailure) as Parameters<typeof form.validate>[1]);
+
+        // The blur half of ADR-0048 D3. An adapter calls this on blur when the
+        // field is live, so this is exactly where `live(onBlur: true)` belongs;
+        // the keystroke and debounce variants have already fired from setValue,
+        // and re-firing here would double every one of them.
+        if (liveModifiers.value.get(name)?.onBlur === true) {
+            reevaluate(name);
+        }
     },
     // The step gate (ADR-0041). `only` overrides the client's accumulated
     // `touched` set, which is what makes a step's request the step's own rather
@@ -270,6 +453,81 @@ const context: OrielFormContext = {
 };
 
 provide(orielFormKey, context);
+
+/**
+ * ADR-0048: reconciles the form to a schema that has just changed shape.
+ *
+ * Two things have to happen when a re-evaluation patch lands, and neither is
+ * optional.
+ *
+ * A REVEALED field needs registering, not just rendering. Inertia deep-clones the
+ * object handed to useForm() and keys `data()` off that clone, so a key written
+ * onto the proxy afterwards is reactive and visible in the DOM and still absent
+ * from every submitted body. `form.defaults()` with an object is the one API that
+ * widens that key set, so a field that appears is registered through it and then
+ * seeded from its own registry default (or from the value a $set wrote, which
+ * arrives as that field's `default` prop).
+ *
+ * A VANISHED field's VERDICT has to go with it. This is the owner-death case the
+ * bag doctrine already names, and until now only item collections could reach it:
+ * `claimOrphans` drops a removed repeater row's keys, and there was no equivalent
+ * for a plain field, because until this record no plain field could disappear. A
+ * message left behind has no owner the reader can see, which is precisely the
+ * state ADR-0043 amendment 2 was written about: it keeps a wizard step and a tab
+ * marked as erroring and paints an invalid treatment on nothing.
+ *
+ * Nothing here resurrects a verdict on re-show. The keys are dropped, not
+ * remembered, so a field that comes back comes back clean and only a fresh
+ * response can mark it again.
+ */
+const liveModifiers = computed(() => {
+    const modifiers = new Map<string, LiveModifiers>();
+    collectLiveModifiers(props.node, modifiers);
+
+    return modifiers;
+});
+
+let renderedFields = collectFieldNames(props.node);
+
+watch(
+    () => props.node,
+    (node) => {
+        const next = collectFieldNames(node);
+
+        const revealed: Record<string, FieldValue> = {};
+        collectFieldData(node, revealed);
+
+        const appeared = [...next].filter((name) => !renderedFields.has(name));
+        const vanished = [...renderedFields].filter((name) => !next.has(name));
+
+        // A $set's writes are the one case where an incoming default WINS over
+        // what the form currently holds, because the server was asked to decide
+        // that value. Everything else is left alone so a keystroke that raced the
+        // request survives it.
+        for (const path of props.reactiveWrites ?? []) {
+            if (Object.prototype.hasOwnProperty.call(revealed, path)) {
+                fields[path] = revealed[path] as FieldValue;
+            }
+        }
+
+        if (appeared.length > 0) {
+            const seeds = Object.fromEntries(appeared.map((name) => [name, revealed[name] as FieldValue]));
+
+            form.defaults(seeds as Parameters<typeof form.defaults>[0]);
+
+            for (const [name, value] of Object.entries(seeds)) {
+                fields[name] = value;
+            }
+        }
+
+        for (const name of vanished) {
+            context.clearErrors(context.errorKeysFor(name));
+        }
+
+        renderedFields = next;
+    },
+    { deep: true },
+);
 
 // ADR-0041 S1: a lone wizard child owns the submit. The core refuses steps()
 // beside schema(), so for an action modal this is a guarantee rather than a
