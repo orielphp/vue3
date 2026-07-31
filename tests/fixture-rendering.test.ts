@@ -364,6 +364,28 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="checkbox"]').exists()).toBe(true);
     },
 
+    // ADR-0048: a reactive form renders as an ordinary form, and the three live()
+    // modifier shapes plus the re-evaluation endpoint are wire props the adapter
+    // consumes rather than DOM the renderer paints. What this asserts is that they
+    // are consumed and NOT leaked onto the element, because an undeclared wire prop
+    // falling through to the DOM is the failure mode the adapters guard against.
+    "nodes/form-reactive.json": () => {
+        const node = loadFixture<OrielNode>("nodes/form-reactive.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const form = wrapper.find("form");
+
+        expect(form.exists()).toBe(true);
+
+        // The conditional field is REVEALED in this fixture (its condition resolved
+        // true against the seeded default), so it renders like any other field.
+        expect(wrapper.findAll('[data-slot="input"]').length).toBe(3);
+        expect(wrapper.text()).toContain("Company name");
+
+        for (const leaked of ["reactive", "live", "liveonblur", "livedebounce"]) {
+            expect(form.attributes(leaked)).toBeUndefined();
+        }
+    },
+
     "nodes/select.json": () => {
         const node = loadFixture<OrielNode>("nodes/select.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
