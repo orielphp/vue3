@@ -24,6 +24,17 @@ const props = defineProps<{
     badge?: boolean;
     color?: string;
     limit?: number;
+    // The ADR-0049 display tuners. An entry declares the same statics a text
+    // COLUMN does and renders them through the same cell, so the two surfaces
+    // cannot drift; only the wire shape differs (entry props, not a column).
+    weight?: string;
+    size?: string;
+    icon?: string;
+    iconPosition?: string;
+    iconColor?: string;
+    words?: number;
+    copyable?: boolean;
+    copyMessage?: string;
     listWithLineBreaks?: boolean;
     bulleted?: boolean;
     limitList?: number;
@@ -99,6 +110,27 @@ function toggle(): void {
                 {{ expanded ? "Show less" : `Show ${hiddenCount} more` }}
             </button>
         </template>
-        <OrielTableCell v-else :column="{ key: label, type: 'text', badge, color, limit, tooltip }" :value="value" />
+        <!-- The label doubles as the cell's key, which is what names a copy
+             trigger ("Copy Email"): an entry has no column key of its own. -->
+        <OrielTableCell
+            v-else
+            :column="{
+                key: label,
+                type: 'text',
+                badge,
+                color,
+                limit,
+                tooltip,
+                weight,
+                size,
+                icon,
+                iconPosition,
+                iconColor,
+                words,
+                copyable,
+                copyMessage,
+            }"
+            :value="value"
+        />
     </OrielEntryFrame>
 </template>

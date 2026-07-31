@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useSlots } from "vue";
+import { gridColumnsClasses } from "@/lib/gridClasses";
 
 // The server already expanded this into one `stack` child node per item
 // (ADR-0036); it does no per-item resolution of its own and renders its
@@ -17,21 +18,36 @@ interface RepeatableTableColumn {
     hiddenHeaderLabel?: boolean;
 }
 
-const props = defineProps<{
-    label?: string;
-    // Suppresses the group label visually, keeping it as an accessible name,
-    // the same v5 semantics OrielEntryFrame carries for a leaf entry.
-    hiddenLabel?: boolean;
-    // Rendered only when the collection expanded to nothing. Read here rather
-    // than in the frame because a repeatable has no frame: it names no scalar
-    // value of its own, so its "blank" is the absence of children.
-    placeholder?: string;
-    // Present exactly when the author called table(). Its presence switches the
-    // PRESENTATION and nothing else: the children below are byte-identical to
-    // the ones the stacked rendering receives, because the rows are the same
-    // expanded item schema either way.
-    tableColumns?: RepeatableTableColumn[];
-}>();
+// `contained` defaults to TRUE on the wire, so only `false` is ever sent. Vue
+// coerces an ABSENT Boolean prop to false, which would invert that default and
+// silently ship the uncontained rendering everywhere, so the wire default is
+// restated here rather than inferred from undefined. This is the same trap the
+// DatePicker `native` flag, the TagsInput `showSuggestionsWhenEmpty` flag, and
+// the Tabs `contained` flag each hit; withDefaults is the standing answer.
+const props = withDefaults(
+    defineProps<{
+        label?: string;
+        // Suppresses the group label visually, keeping it as an accessible name,
+        // the same v5 semantics OrielEntryFrame carries for a leaf entry.
+        hiddenLabel?: boolean;
+        // Rendered only when the collection expanded to nothing. Read here rather
+        // than in the frame because a repeatable has no frame: it names no scalar
+        // value of its own, so its "blank" is the absence of children.
+        placeholder?: string;
+        // Present exactly when the author called table(). Its presence switches the
+        // PRESENTATION and nothing else: the children below are byte-identical to
+        // the ones the stacked rendering receives, because the rows are the same
+        // expanded item schema either way.
+        tableColumns?: RepeatableTableColumn[];
+        // ADR-0049: the item track count, absent meaning one.
+        grid?: number;
+        // ADR-0049: each item as a card. A DELIBERATE BREAKING default change,
+        // taken to match Filament v5, whose repeatable entries are contained
+        // unless the author opts out.
+        contained?: boolean;
+    }>(),
+    { contained: true },
+);
 
 const slots = useSlots();
 
@@ -47,6 +63,35 @@ function isEmpty(): boolean {
 
 const columns = computed<RepeatableTableColumn[]>(() => props.tableColumns ?? []);
 const isTable = computed(() => columns.value.length > 0);
+
+/**
+ * The stacked presentation's item container (ADR-0049).
+ *
+ * The track count is read through the ADR-0028 literal class table rather than
+ * a second one of its own, so an out-of-vocabulary count is tolerated exactly
+ * the way a Grid's is. It stacks below `sm` and only splits from there, the
+ * same breakpoint the table presentation above reflows at: two items side by
+ * side on a phone are two unreadable columns.
+ *
+ * A contained item is a card, and cards carry their own edges, so `divide-y`
+ * belongs only to the uncontained single-column case, which is the rendering
+ * every repeatable had before this record.
+ */
+const CARD_ITEM_CLASS = "[&>*]:rounded-xl [&>*]:border [&>*]:bg-card [&>*]:p-4 [&>*]:text-card-foreground";
+
+const itemsClass = computed<string[]>(() => {
+    const tracks = props.grid === undefined
+        ? ["grid-cols-1"]
+        : gridColumnsClasses({ default: 1, sm: props.grid }, 1);
+
+    if (!props.contained) {
+        return props.grid === undefined
+            ? ["mt-1 flex flex-col gap-4 divide-y divide-border"]
+            : ["mt-1 grid gap-4", ...tracks];
+    }
+
+    return ["mt-1 grid gap-4", ...tracks, CARD_ITEM_CLASS];
+});
 
 /**
  * The column track list, inherited by every item row through a custom property
@@ -145,11 +190,12 @@ function headingClass(column: RepeatableTableColumn): string[] {
             </div>
         </div>
 
-        <!-- divide-y borders only BETWEEN items (never before the first or
-             after the last), so no first-child exception is needed here. -->
+        <!-- Uncontained and ungridded, divide-y borders fall only BETWEEN items
+             (never before the first or after the last), so no first-child
+             exception is needed here. -->
         <div
             v-else-if="!isEmpty()"
-            class="mt-1 flex flex-col gap-4 divide-y divide-border"
+            :class="itemsClass"
             data-slot="repeatable-entry-items"
         >
             <slot />

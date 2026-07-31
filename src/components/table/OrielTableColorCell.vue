@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { toast } from "vue-sonner";
+import { useOrielClipboard } from "@/composables/orielClipboard";
 
 /** The colour cell (ADR-0034 C1): always structured, always carrying its name. */
 interface ColorCell {
@@ -42,24 +42,16 @@ const triggerLabel = computed(() => props.copyLabel.replace(":label", name.value
 const SWATCH_CLASS = "size-6 rounded-md ring-1 ring-border ring-inset";
 
 /**
- * Click to copy (ADR-0034 C1b). The failure path is the point: navigator
- * .clipboard needs a secure context, so on plain http this ALWAYS rejects, and
- * neither Pest layer can see that (rule 6). Reporting it is what keeps the
- * defect visible to a real user instead of a click that silently does nothing.
+ * Click to copy (ADR-0034 C1b), through the ONE shared mechanism (ADR-0049):
+ * the text cell copies too, and two hand-rolled clipboard calls would be two
+ * failure paths to keep honest instead of one. The swatch button below is this
+ * cell's own trigger; only the copy itself is shared.
  */
-async function copy(): Promise<void> {
-    try {
-        if (!navigator.clipboard) {
-            throw new Error("The clipboard API is unavailable outside a secure context.");
-        }
-
-        await navigator.clipboard.writeText(colour.value);
-
-        toast.success(props.copyMessage ?? colour.value);
-    } catch {
-        toast.error(props.copyFailedLabel);
-    }
-}
+const clipboard = useOrielClipboard({
+    value: () => colour.value,
+    message: () => props.copyMessage,
+    failedLabel: () => props.copyFailedLabel,
+});
 </script>
 
 <template>
@@ -73,7 +65,7 @@ async function copy(): Promise<void> {
             :style="{ backgroundColor: colour }"
             :aria-label="triggerLabel"
             data-slot="table-color-copy"
-            @click.stop="copy"
+            @click.stop="clipboard.copy"
         />
         <template v-else>
             <!-- aria-hidden plus sr-only text, the ADR-0024 IconColumn pattern: a

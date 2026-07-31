@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import OrielBadge from "@/components/OrielBadge.vue";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import OrielTableColorCell from "@/components/table/OrielTableColorCell.vue";
+import OrielTableTextBody from "@/components/table/OrielTableTextBody.vue";
+import { useOrielClipboard } from "@/composables/orielClipboard";
+import { useOrielRelativeTime } from "@/composables/orielRelativeTime";
 import { textColor } from "@/lib/colorVariant";
+import { limitWords, overlapClass, ringClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { isDev } from "@/protocol";
 
@@ -21,9 +25,22 @@ interface CellColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
-    // ADR-0034 C1b: click-to-copy on a colour swatch.
+    // ADR-0034 C1b: click-to-copy on a colour swatch, generalised to a text
+    // cell by ADR-0049.
     copyable?: boolean;
     copyMessage?: string;
+    // The ADR-0049 text tuners. All column-wide statics; `icon` and `iconColor`
+    // are the two a structured cell can also carry per record.
+    weight?: string;
+    icon?: string;
+    iconPosition?: string;
+    iconColor?: string;
+    words?: number;
+    // The ADR-0049 stacked-image statics. `stacked` only says the server WILL
+    // send an image list; the overlap and ring are what the renderer draws.
+    stacked?: boolean;
+    overlap?: number;
+    ring?: number;
 }
 
 const props = defineProps<{
@@ -74,11 +91,19 @@ const rawText = computed<string>(() => {
     return source === null || source === undefined ? "" : String(source);
 });
 
+/**
+ * ADR-0049 D1: the server's phrase on first paint, a live client phrase from
+ * mount onward. Absent `since` (every ordinary cell) this is rawText and no
+ * timer is installed at all.
+ */
+const phrase = useOrielRelativeTime(() => asString(structured.value?.since), () => rawText.value);
+
 // limit() truncates in the renderer (ADR-0024 D4) so the full value stays on the
-// wire for the tooltip and honest sorting.
+// wire for the tooltip and honest sorting; words() is the same division applied
+// to whole words (ADR-0049), and the core forbids declaring both.
 const text = computed<string>(() => {
     const limit = props.column.limit;
-    const value = rawText.value;
+    const value = limitWords(phrase.value, props.column.words);
 
     if (typeof limit === "number" && limit > 0 && value.length > limit) {
         return `${value.slice(0, limit)}…`;
@@ -92,6 +117,65 @@ const color = computed<string | undefined>(() => asString(structured.value?.colo
 const isBadge = computed<boolean>(() => structured.value?.badge === true || props.column.badge === true);
 const tooltip = computed<string | undefined>(() => asString(structured.value?.tooltip) ?? props.column.tooltip);
 const textClass = computed<string>(() => textColor(color.value, "column"));
+
+// The affix icon follows the same per-record-beats-column precedence `color`
+// has, and its colour resolves INDEPENDENTLY of the text colour: a gray mail
+// glyph beside default-coloured text is the commonest case there is.
+const affixIcon = computed<string | undefined>(() => asString(structured.value?.icon) ?? props.column.icon);
+const affixIconColor = computed<string | undefined>(
+    () => asString(structured.value?.iconColor) ?? props.column.iconColor,
+);
+const affixIconClass = computed<string>(() => textColor(affixIconColor.value, "icon"));
+
+// ---- copy ----
+
+const copyable = computed<boolean>(() => props.column.copyable === true);
+
+const copyLabelTemplate = computed<string>(() => props.copyLabel ?? "Copy :label");
+const copyFailedText = computed<string>(() => props.copyFailedLabel ?? "Could not copy to the clipboard.");
+
+/**
+ * The trigger's accessible name, composed the same way the colour cell composes
+ * its own: the cell's visible text is often truncated (and, with words(), is by
+ * design), so the COLUMN names what gets copied.
+ */
+const copyTriggerLabel = computed<string>(() =>
+    copyLabelTemplate.value.replace(":label", props.column.label ?? props.column.key),
+);
+
+// The RAW value, never `text`: renderer-side truncation exists so the full
+// value stays available, and a copy button that copied the ellipsis would give
+// that away for nothing.
+const clipboard = useOrielClipboard({
+    value: () => rawText.value,
+    message: () => props.column.copyMessage,
+    failedLabel: () => copyFailedText.value,
+});
+
+/**
+ * A copy button can sit inside a row anchor (ADR-0033 keeps the anchor and the
+ * cell content in one element tree), so the click has to be stopped AND
+ * defaulted: stopping propagation alone still lets the browser follow the
+ * enclosing href.
+ */
+async function onCopy(event: MouseEvent): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
+
+    await clipboard.copy();
+}
+
+const bodyProps = computed(() => ({
+    text: text.value,
+    textClass: textClass.value,
+    badge: isBadge.value,
+    color: color.value,
+    weight: props.column.weight,
+    size: props.column.size,
+    icon: affixIcon.value,
+    iconPosition: props.column.iconPosition,
+    iconClass: affixIconClass.value,
+}));
 
 // ---- icon ----
 
@@ -109,6 +193,48 @@ const imageClass = computed<string[]>(() => {
 
     return [sizeClass, "object-cover", props.column.circular ? "rounded-full" : "rounded-md"];
 });
+
+/** One stacked image (ADR-0049): its own src and its own, always-present, alt. */
+interface StackedImage {
+    src: string;
+    alt: string;
+}
+
+const stackedImages = computed<StackedImage[]>(() => {
+    const images = structured.value?.images;
+
+    if (!Array.isArray(images)) {
+        return [];
+    }
+
+    return images.flatMap((image) => {
+        const src = isRecord(image) ? asString(image.value) : undefined;
+
+        return src === undefined ? [] : [{ src, alt: isRecord(image) ? String(image.alt ?? "") : "" }];
+    });
+});
+
+/** The "+N" the server computed from limit(); absent when nothing overflowed. */
+const overflow = computed<number>(() => {
+    const value = structured.value?.overflow;
+
+    return typeof value === "number" && value > 0 ? value : 0;
+});
+
+const stackClass = computed<string[]>(() => ["flex items-center", overlapClass(props.column.overlap)]);
+
+/**
+ * The ring rides each image AND the overflow pill, because the pill is the last
+ * sibling inside the same overlapping row: it has to be separated from the
+ * avatar it covers by the same surface-coloured ring the avatars use.
+ */
+const stackImageClass = computed<string[]>(() => [...imageClass.value, ringClass(props.column.ring)]);
+
+const overflowClass = computed<string[]>(() => [
+    ...imageClass.value.filter((entry) => entry !== "object-cover"),
+    ringClass(props.column.ring),
+    "inline-flex items-center justify-center bg-muted text-xs font-medium text-muted-foreground",
+]);
 </script>
 
 <template>
@@ -126,16 +252,77 @@ const imageClass = computed<string[]>(() => {
         :cell="value"
         :copyable="column.copyable === true"
         :copy-message="column.copyMessage"
-        :copy-label="copyLabel ?? 'Copy :label'"
-        :copy-failed-label="copyFailedLabel ?? 'Could not copy to the clipboard.'"
+        :copy-label="copyLabelTemplate"
+        :copy-failed-label="copyFailedText"
     />
+
+    <!-- Stacked images (ADR-0049): later images paint over earlier ones by DOM
+         order alone, with no z-index and no reversal, which is what v5 draws.
+         The overflow pill is the LAST sibling in the same flex row, so it
+         inherits the overlap and the ring rather than restating them. -->
+    <div v-else-if="kind === 'image' && stackedImages.length > 0" :class="stackClass" data-slot="table-image-stack">
+        <img
+            v-for="(image, index) in stackedImages"
+            :key="index"
+            :src="image.src"
+            :alt="image.alt"
+            :class="stackImageClass"
+        >
+        <span v-if="overflow > 0" :class="overflowClass" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
+    </div>
 
     <!-- Image cell: a plain img with a required, always-present alt (ADR-0024 D5). -->
     <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass">
 
-    <!-- Text cell as a badge pill, reusing the shared color vocabulary. -->
-    <OrielBadge v-else-if="isBadge" :color="color">{{ text }}</OrielBadge>
+    <!--
+      Text cell. The tooltip is a real reka tooltip rather than the native
+      `title` it replaced (ADR-0049): `title` is invisible to the keyboard and
+      announced inconsistently, while this trigger is focusable and the content
+      is wired to it by aria-describedby.
 
-    <!-- Plain text cell; a static or per-record tooltip rides the native title. -->
-    <span v-else :class="textClass" :title="tooltip">{{ text }}</span>
+      The trigger is a span, never a button, because a cell's text can already
+      sit inside a row anchor and a button inside an <a> is invalid. When the
+      cell is ALSO copyable the trigger becomes that button instead of nesting
+      one inside it, so the cell keeps exactly one focus stop either way.
+
+      TooltipProvider sits here, at the cell, rather than at the table root: the
+      same cell renders in the headed table, in columns-layout mode, and inside
+      an infolist entry, and only a provider it carries itself is present in all
+      three. It is context only, delayDuration 0 from the vendored default, so
+      one per tooltipped cell costs nothing but nesting.
+    -->
+    <TooltipProvider v-else-if="tooltip !== undefined">
+        <Tooltip>
+            <TooltipTrigger
+                :as="copyable ? 'button' : 'span'"
+                :type="copyable ? 'button' : undefined"
+                :tabindex="copyable ? undefined : 0"
+                :aria-label="copyable ? copyTriggerLabel : undefined"
+                :class="[
+                    'rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    copyable ? 'cursor-pointer' : undefined,
+                ]"
+                data-slot="table-cell-tooltip"
+                v-on="copyable ? { click: onCopy } : {}"
+            >
+                <OrielTableTextBody v-bind="bodyProps" />
+            </TooltipTrigger>
+            <TooltipContent>{{ tooltip }}</TooltipContent>
+        </Tooltip>
+    </TooltipProvider>
+
+    <!-- A real <button>: focusability and Enter/Space activation come from the
+         platform, which is the ADR-0049 correction to v5's div-with-a-handler. -->
+    <button
+        v-else-if="copyable"
+        type="button"
+        class="cursor-pointer rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        :aria-label="copyTriggerLabel"
+        data-slot="table-cell-copy"
+        @click="onCopy"
+    >
+        <OrielTableTextBody v-bind="bodyProps" />
+    </button>
+
+    <OrielTableTextBody v-else v-bind="bodyProps" />
 </template>

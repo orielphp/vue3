@@ -1,4 +1,4 @@
-import { Check, CircleAlert, CircleCheck, CircleX, Info, OctagonX, TriangleAlert } from "@lucide/vue";
+import { Check, CircleAlert, CircleCheck, CircleX, Info, Mail, OctagonX, TriangleAlert } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -32,6 +32,11 @@ const registry: Record<string, Component> = {
     // same component directly for its own default, so registering the name costs
     // the bundle nothing and stops the commonest completedIcon from warning.
     check: Check,
+    // The commonest text-affix glyph there is (ADR-0049): an email column with
+    // icon('mail') is the canonical example of the tuner, in v5's own docs and
+    // in the fixture, so leaving it unregistered would make the headline case
+    // of a new feature warn and render nothing.
+    mail: Mail,
 };
 
 /**

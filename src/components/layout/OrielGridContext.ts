@@ -1,6 +1,6 @@
 import type { PropType, VNodeChild } from "vue";
 import { defineComponent, h } from "vue";
-import { columnOrderClasses, columnSpanClasses, columnStartClasses, gridColumnsClasses } from "@/lib/gridClasses";
+import { columnOrderClasses, columnSpanClasses, columnStartClasses, gridColumnsClasses, rendersNoBox } from "@/lib/gridClasses";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import type { OrielNode } from "@/protocol";
 
@@ -24,6 +24,15 @@ export default defineComponent({
                 "div",
                 { class: ["grid gap-4", ...gridColumnsClasses(props.columns, props.defaultColumns)] },
                 props.nodes.map((child) => {
+                    // A child that renders no box (a hidden field, ADR-0049) is
+                    // rendered without an item wrapper: the wrapper WOULD be a
+                    // grid item, so it would take a track and add a gap around
+                    // nothing. Placement classes are moot on it for the same
+                    // reason there is no box to place.
+                    if (rendersNoBox(child.type)) {
+                        return h(OrielNodeRenderer, { node: child, key: child.key });
+                    }
+
                     // Span, start, and order all belong to the grid item rather
                     // than to the child's own root, which is why the wrapper
                     // exists at all (ADR-0028 L2, extended by ADR-0032 F2).
