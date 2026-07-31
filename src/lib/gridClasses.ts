@@ -911,3 +911,24 @@ export function stackClasses(align: unknown, space: unknown): string[] {
 export function panelClasses(): string[] {
     return ["rounded-lg bg-muted/40 p-4 ring-1 ring-border ring-inset"];
 }
+
+/**
+ * The node types that render no box at all, so a layout container must not wrap
+ * one in a grid or flex item (ADR-0049).
+ *
+ * `hidden` is the whole list today: its root element is an `<input type="hidden">`,
+ * which the UA stylesheet paints `display: none !important`, so it takes no track
+ * and adds no gap wherever it lands directly. An ITEM WRAPPER around it would,
+ * though, because the wrapper is the grid item and nothing inside it can undo
+ * that, which is exactly how a hidden field between two visible ones would paint
+ * a blank cell.
+ *
+ * A type test rather than a registry flag: the containers already read their
+ * children's own wire nodes to place them (a span belongs to the item, not to the
+ * child's root), and this is the same kind of question about the same node. A
+ * host-registered field that renders nothing would need its own answer, which is
+ * a decision for the day one exists rather than a public flag invented now.
+ */
+export function rendersNoBox(type: string): boolean {
+    return type === "hidden";
+}

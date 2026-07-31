@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { flexClasses, flexItemClasses } from "@/lib/gridClasses";
+import { flexClasses, flexItemClasses, rendersNoBox } from "@/lib/gridClasses";
 import type { OrielNode } from "@/protocol";
 
 // Like the grid containers, the row renders its own subtree: growth belongs to
@@ -22,6 +22,10 @@ const props = defineProps<{
 const items = computed(() =>
     (props.node.children ?? []).map((child) => ({
         node: child,
+        // A child that renders no box (a hidden field, ADR-0049) takes no item
+        // wrapper: the wrapper would be the flex item, so it would take a slot
+        // and add a gap around nothing.
+        wrapped: !rendersNoBox(child.type),
         classes: flexItemClasses(child.props?.grow, child.props?.columnOrder),
     })),
 );
@@ -31,12 +35,14 @@ const container = computed(() => flexClasses(props.from, props.align, props.vert
 
 <template>
     <div :class="container">
-        <div
-            v-for="item in items"
-            :key="item.node.key"
-            :class="item.classes.length > 0 ? item.classes : undefined"
-        >
-            <OrielNodeRenderer :node="item.node" />
-        </div>
+        <template v-for="item in items" :key="item.node.key">
+            <div
+                v-if="item.wrapped"
+                :class="item.classes.length > 0 ? item.classes : undefined"
+            >
+                <OrielNodeRenderer :node="item.node" />
+            </div>
+            <OrielNodeRenderer v-else :node="item.node" />
+        </template>
     </div>
 </template>

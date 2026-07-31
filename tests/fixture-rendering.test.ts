@@ -1247,6 +1247,175 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="radio-group-item"]')).toHaveLength(3);
         expect(wrapper.findAll('[data-slot="checkbox"]')).toHaveLength(3);
     },
+
+    "nodes/text-column-tuners.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-column-tuners.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0049: weight and size are LITERAL classes, and md would have been
+        // text-base; this column asks for lg.
+        const name = wrapper.findAll('[data-slot="table-cell-text"]')[0]!;
+
+        expect(name.classes()).toContain("font-semibold");
+        expect(name.classes()).toContain("text-lg");
+
+        // The affix icon is decorative: the address beside it is the content.
+        const icon = wrapper.find("svg");
+
+        expect(icon.attributes("aria-hidden")).toBe("true");
+        expect(icon.classes()).toContain("text-muted-foreground");
+
+        // words() truncates in the renderer, so the full value stays on the wire.
+        expect(wrapper.text()).toContain("A long running…");
+        expect(wrapper.text()).toContain("Short brief");
+
+        // Two copyable columns, each a real button named from the translation.
+        const copyLabels = wrapper.findAll("button")
+            .map((button) => button.attributes("aria-label"))
+            .filter((label) => label !== undefined && label.startsWith("Copy "));
+
+        expect(copyLabels).toEqual(["Copy Name", "Copy Email", "Copy Name", "Copy Email"]);
+
+        // since: the server's phrase verbatim on first paint (ADR-0049 D1).
+        expect(wrapper.text()).toContain("2 hours ago");
+        expect(wrapper.text()).toContain("2 days ago");
+
+        // The per-record tooltip is the reka trigger now, never a title.
+        const tooltips = wrapper.findAll('[data-slot="table-cell-tooltip"]');
+
+        expect(tooltips).toHaveLength(2);
+        expect(tooltips[0]!.attributes("tabindex")).toBe("0");
+        expect(tooltips[0]!.attributes("title")).toBeUndefined();
+
+        wrapper.unmount();
+    },
+
+    "nodes/text-entry-tuners.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-entry-tuners.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The same tuners on an entry as on a column, through the same cell.
+        const bodies = wrapper.findAll('[data-slot="table-cell-text"]');
+
+        expect(bodies[0]!.classes()).toContain("font-semibold");
+        expect(bodies[0]!.classes()).toContain("text-lg");
+        expect(wrapper.find("svg").exists()).toBe(true);
+        expect(wrapper.find("button").attributes("aria-label")).toBe("Copy Email");
+        expect(wrapper.text()).toContain("A long running…");
+        expect(wrapper.text()).toContain("2 hours ago");
+
+        wrapper.unmount();
+    },
+
+    "nodes/image-stacked.json": () => {
+        const node = loadFixture<OrielNode>("nodes/image-stacked.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const stacks = wrapper.findAll('[data-slot="table-image-stack"]');
+
+        expect(stacks).toHaveLength(2);
+        expect(stacks[0]!.classes()).toContain("-space-x-2");
+
+        const avatars = stacks[0]!.findAll("img");
+
+        expect(avatars).toHaveLength(3);
+        // Every image keeps its OWN alt, and the ring is the app surface colour
+        // so the overlap reads in both light and dark.
+        expect(avatars.map((image) => image.attributes("alt")))
+            .toEqual(["Member ana", "Member ben", "Member cleo"]);
+        expect(avatars[0]!.classes()).toContain("ring-2");
+        expect(avatars[0]!.classes()).toContain("ring-background");
+
+        // The "+N" is the last sibling of the same row, so it overlaps too.
+        const overflow = stacks[0]!.find('[data-slot="table-image-stack-overflow"]');
+
+        expect(overflow.text()).toBe("+2");
+        expect(stacks[0]!.element.lastElementChild).toBe(overflow.element);
+
+        // The second team had no overflow, and the unstacked logo column still
+        // renders one plain img.
+        expect(stacks[1]!.find('[data-slot="table-image-stack-overflow"]').exists()).toBe(false);
+        expect(wrapper.findAll('img[alt="Logo"]')).toHaveLength(2);
+    },
+
+    "nodes/repeatable-entry-grid.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeatable-entry-grid.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const groups = wrapper.findAll('[data-slot="repeatable-entry-items"]');
+
+        expect(groups).toHaveLength(2);
+
+        // grid: 2 tracks from sm up, stacked below it. contained is ABSENT here
+        // and must still read as TRUE (the ADR-0049 breaking default), so the
+        // items are cards.
+        expect(groups[0]!.classes()).toContain("sm:grid-cols-2");
+        expect(groups[0]!.classes()).toContain("[&>*]:rounded-xl");
+        expect(groups[0]!.findAll('[data-slot="stack"]')).toHaveLength(3);
+
+        // contained: false is the only way to reach the plain divided rows.
+        expect(groups[1]!.classes()).not.toContain("[&>*]:rounded-xl");
+        expect(groups[1]!.classes()).toContain("divide-y");
+    },
+
+    "nodes/date-time-picker.json": () => {
+        const node = loadFixture<OrielNode>("nodes/date-time-picker.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // native false elects the vendored calendar: no native datetime input, a
+        // popover trigger showing the placeholder and named by the label. The
+        // panel itself (calendar plus time units) is portalled and only exists
+        // once open, so its composition is asserted in datetime-color-hidden.
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Appointment");
+        expect(wrapper.find('input[type="datetime-local"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="popover-trigger"]').attributes("aria-label")).toBe("Appointment");
+        expect(wrapper.text()).toContain("Select a date and time");
+    },
+
+    "nodes/time-picker.json": () => {
+        const node = loadFixture<OrielNode>("nodes/time-picker.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Time slot");
+        // native is ABSENT here and must read TRUE, which is v5's own default for
+        // this field: the native control renders, and the vendored unit inputs do
+        // not.
+        const input = wrapper.find('input[type="time"]');
+        expect(input.exists()).toBe(true);
+        expect(wrapper.findAll('input[type="number"]')).toHaveLength(0);
+        // minutesStep 15 with the seconds hidden is step="900" seconds, v5's own
+        // derivation.
+        expect(input.attributes("step")).toBe("900");
+    },
+
+    "nodes/color-picker.json": () => {
+        const node = loadFixture<OrielNode>("nodes/color-picker.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Brand color");
+        // The declared rgba default rides the text input verbatim, while the
+        // native swatch shows the same colour as the hex it can speak.
+        expect((wrapper.find('input[data-slot="input"]').element as HTMLInputElement).value).toBe("rgba(15, 23, 42, 0.9)");
+        const swatch = wrapper.find('[data-slot="color-swatch"]');
+        expect(swatch.attributes("type")).toBe("color");
+        expect(swatch.attributes("value")).toBe("#0f172a");
+        // The swatch is a second control in one field, so it carries its own
+        // accessible name (an unnamed colour input fails axe).
+        expect(swatch.attributes("aria-label")).toBe("Brand color picker");
+    },
+
+    "nodes/hidden.json": () => {
+        const node = loadFixture<OrielNode>("nodes/hidden.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const input = wrapper.find('input[type="hidden"]');
+        expect(input.attributes("name")).toBe("token");
+        expect((input.element as HTMLInputElement).value).toBe("csrf-abc123");
+        // No field wrapper, no label, no helper text: core refuses label() and
+        // helperText() on this field, so there is nothing here to draw.
+        expect(wrapper.find('[data-slot="field"]').exists()).toBe(false);
+        expect(wrapper.find("label").exists()).toBe(false);
+    },
 };
 
 describe("fixture rendering", () => {

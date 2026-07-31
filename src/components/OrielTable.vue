@@ -70,9 +70,23 @@ interface TableColumn {
     urlInNewTab?: boolean;
     urlPerRecord?: boolean;
     action?: RowActionNode;
-    // ADR-0034 C1b: click-to-copy on a colour swatch.
+    // ADR-0034 C1b: click-to-copy on a colour swatch, generalised to a text
+    // column by ADR-0049.
     copyable?: boolean;
     copyMessage?: string;
+    // The ADR-0049 display tuners, all column-wide statics the cell reads. Listed
+    // here as well as on the cell's own CellColumn because this interface is the
+    // documented shape of a wire column; the values themselves reach the cell
+    // untouched either way, since prop filtering is per NODE, not per column key.
+    weight?: string;
+    icon?: string;
+    iconPosition?: string;
+    iconColor?: string;
+    words?: number;
+    stacked?: boolean;
+    overlap?: number;
+    ring?: number;
+    limitedRemainingText?: boolean;
 }
 
 interface TablePagination {

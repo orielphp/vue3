@@ -8,7 +8,11 @@ export interface RecordLinkColumn {
     urlPerRecord?: boolean;
     /** A per-cell action node; the cell becomes a button (ADR-0033 L2). */
     action?: unknown;
-    /** A copyable colour swatch; the cell becomes a button (ADR-0034 C1b). */
+    /**
+     * A copyable cell; its content becomes a button (ADR-0034 C1b for the
+     * colour swatch, ADR-0049 for a text cell). Type-agnostic on purpose: the
+     * flag is what makes the cell interactive, whatever it renders.
+     */
     copyable?: boolean;
 }
 
@@ -23,7 +27,11 @@ const EDITABLE_TYPES = new Set(["toggle", "select", "text-input"]);
  *  - its own url() would put an <a> inside an <a>
  *  - its own action() would put a <button> inside an <a>
  *  - an editable type renders a switch, a select, or an input
- *  - a copyable() colour swatch renders a copy button (ADR-0034 C1b)
+ *  - a copyable() cell renders a copy button (ADR-0034 C1b, ADR-0049)
+ *
+ * The other half of that last one lives on the server, which REFUSES a column
+ * that is copyable and also sets url() or action(), so a copy button can never
+ * end up inside a cell anchor either.
  *
  * Note what is deliberately NOT disqualifying: being a non-text display column.
  * An ImageColumn, an IconColumn, or a plain ColorColumn inside an anchor is

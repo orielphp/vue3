@@ -71,14 +71,44 @@ describe("OrielTableCell", () => {
         expect(wrapper.find("span").classes()).toContain("text-destructive");
     });
 
-    it("rides a static tooltip on the native title", () => {
-        expect(cell({ key: "n", tooltip: "Hi" }, "x").find("span").attributes("title")).toBe("Hi");
+    // ADR-0049 replaced the native `title` with the vendored reka tooltip: a
+    // title attribute is unreachable by keyboard and announced inconsistently,
+    // so the trigger is focusable and the content is wired by aria-describedby.
+    it("renders a static tooltip on a focusable, non-button trigger", () => {
+        const trigger = cell({ key: "n", tooltip: "Hi" }, "x").find('[data-slot="table-cell-tooltip"]');
+
+        expect(trigger.exists()).toBe(true);
+        expect(trigger.element.tagName).toBe("SPAN");
+        expect(trigger.attributes("tabindex")).toBe("0");
+        // The attribute it replaces is gone, not merely duplicated.
+        expect(trigger.attributes("title")).toBeUndefined();
     });
 
-    it("rides a per-record tooltip from the structured cell", () => {
+    it("rides a per-record tooltip from the structured cell", async () => {
         const wrapper = cell({ key: "n" }, { value: "x", tooltip: "full text" });
+        const trigger = wrapper.find('[data-slot="table-cell-tooltip"]');
 
-        expect(wrapper.find("span").attributes("title")).toBe("full text");
+        expect(trigger.attributes("aria-describedby")).toBeUndefined();
+
+        await trigger.trigger("focus");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(document.body.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain("full text");
+
+        // The description is ASSOCIATED, which is the whole point of replacing
+        // the title: resolving the trigger's aria-describedby has to land on an
+        // element that really carries the text. (reka puts that id on the
+        // screen-reader copy inside the portalled content, not on the box.)
+        const describedBy = trigger.attributes("aria-describedby") ?? "";
+
+        expect(describedBy).not.toBe("");
+        expect(document.getElementById(describedBy)?.textContent).toBe("full text");
+
+        wrapper.unmount();
+    });
+
+    it("renders no tooltip trigger when the column declares none", () => {
+        expect(cell({ key: "n" }, "x").find('[data-slot="table-cell-tooltip"]').exists()).toBe(false);
     });
 
     it("renders a boolean icon cell with the icon and an sr-only label", () => {

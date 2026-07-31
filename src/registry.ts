@@ -5,7 +5,11 @@ import OrielBadge from "@/components/OrielBadge.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielColorEntry from "@/components/OrielColorEntry.vue";
+import OrielColorPicker from "@/components/OrielColorPicker.vue";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
+import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
+import OrielHidden from "@/components/OrielHidden.vue";
+import OrielTimePicker from "@/components/OrielTimePicker.vue";
 import OrielFieldset from "@/components/OrielFieldset.vue";
 import OrielFlex from "@/components/OrielFlex.vue";
 import OrielForm from "@/components/OrielForm.vue";
@@ -197,6 +201,19 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "checkbox": { component: OrielCheckbox, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "toggle": { component: OrielToggle, fieldDefault: (node) => (node.props?.default as boolean | undefined) ?? false },
         "date-picker": { component: OrielDatePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        // ADR-0049. All four seed the empty string: a temporal field's value is
+        // an ISO string (`Y-m-d\TH:i:s` or `H:i:s`), a colour's is a colour
+        // string in its declared format, and a hidden field's is whatever scalar
+        // it was given. None has a compound empty shape, so "" is the empty
+        // value for each, exactly as it is for a text input.
+        "date-time-picker": { component: OrielDateTimePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        "time-picker": { component: OrielTimePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        "color-picker": { component: OrielColorPicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        // A hidden field is a field like any other to the form walk: it is
+        // registered WITH a resolver precisely so its value is collected,
+        // submitted, and matched against the error bag (ADR-0032 T2's reveal
+        // included) like every other field's.
+        "hidden": { component: OrielHidden, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
         "radio": { component: OrielRadio, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
         "checkbox-list": { component: OrielCheckboxList, fieldDefault: (node) => (node.props?.default as Array<string | number | boolean> | undefined) ?? [] },
         // ADR-0042: the value is a token string, or an array of them under
