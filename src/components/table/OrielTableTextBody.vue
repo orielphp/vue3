@@ -46,7 +46,15 @@ const iconAfter = computed(() => props.iconPosition === "after");
 const ICON_CLASS = "inline-block size-4 shrink-0";
 
 const bodyClass = computed(() => {
-    const classes = [props.textClass, weightClass(props.weight), sizeClass(props.size)];
+    // A BADGE owns its own foreground: the vendored cva pairs `bg-success` with
+    // `text-success-foreground`, and the cell's own `text-success` would be merged
+    // OVER it by tailwind-merge, painting green text on a green pill. That is not
+    // hypothetical: it shipped for the length of one visual review, and neither a
+    // presence assertion nor axe caught it, because the text was genuinely in the
+    // DOM and axe reports an undeterminable background as incomplete rather than
+    // as a violation. The weight and size tuners still reach the badge, because
+    // those are orthogonal to its colour pairing.
+    const classes = [props.badge ? undefined : props.textClass, weightClass(props.weight), sizeClass(props.size)];
 
     // The affix only earns a flex row when there is an affix: a bare text cell
     // stays an inline span, so it still wraps and truncates like text.
