@@ -4,7 +4,7 @@ import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { fireOrielBulkAction, type OrielActionProps } from "@/composables/orielAction";
-import { useOrielModals } from "@/composables/orielModals";
+import { resolveBulkPrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { surfaceColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
@@ -60,7 +60,12 @@ function notifyCompleted(): void {
 
 function fire(): void {
     if (hasForm.value) {
-        open(props.node, undefined, {
+        // ADR-0050 D1: a bulk form modal prefills from the SELECTION, so its GET
+        // carries the envelope. The payload is read at click time rather than
+        // held, so the url describes the selection the reader just acted on.
+        // Undefined when the action declared no prefill, which is the zero-fetch
+        // default (ADR-0018 A2) unchanged.
+        open(props.node, resolveBulkPrefillUrl(props.node, props.payload()), {
             selection: props.payload,
             count: props.count,
             completed: deselectAfterCompletion.value ? props.onCompleted : undefined,

@@ -490,6 +490,31 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(trigger.attributes("aria-label")).toBe("Open menu");
     },
 
+    // ADR-0050 D3/D3a/D3b in one tree. The menu content is portalled and mounts
+    // only once opened, so the shallow render asserts the trigger; the submenu
+    // structure, the unlabelled flatten and the depth are asserted in
+    // tests/action-group.test.ts and in the playground browser suite.
+    "nodes/action-group-flat.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-group-flat.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const trigger = wrapper.get("button");
+        expect(trigger.attributes("aria-haspopup")).toBe("menu");
+        expect(trigger.attributes("aria-label")).toBe("Open menu");
+    },
+
+    "nodes/table-bulk-prefill.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-bulk-prefill.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The bulk action is REVEALED by a selection (ADR-0019 D5), so the
+        // unselected table shows the checkbox column and no bulk button. The
+        // prefill url this node's marker produces is asserted at the request
+        // level in tests/table-bulk-prefill.test.ts, per rule 9.
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-bulk-actions"]').exists()).toBe(false);
+    },
+
     "pages/actions.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/actions.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });

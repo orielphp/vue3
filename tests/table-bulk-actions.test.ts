@@ -249,16 +249,23 @@ describe("OrielTable bulk actions", () => {
         expect(wrapper.find('[data-slot="table-bulk-actions"]').exists()).toBe(true);
     });
 
-    it("renders a grouped bulk action as a labelled section and fires the grouped item", async () => {
+    // ADR-0050 D3, BREAKING: the grouped bulk action used to sit under a
+    // DropdownMenuLabel heading in the same menu. It is now behind a submenu
+    // trigger, and the item is only reachable once that submenu opens, which is
+    // what this asserts before firing it.
+    it("renders a grouped bulk action as a submenu and fires the item inside it", async () => {
         const wrapper = renderBulkTable({ toolbarActions: groupedToolbar });
 
         await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
         await openBulkMenu(wrapper);
 
-        const heading = Array.from(
-            document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-label"]'),
-        ).find((node) => node.textContent?.trim() === "More");
-        expect(heading).not.toBeUndefined();
+        expect(document.body.querySelector('[data-slot="dropdown-menu-label"]')).toBeNull();
+
+        const trigger = document.body.querySelector<HTMLElement>('[data-slot="dropdown-menu-sub-trigger"]')!;
+        expect(trigger.textContent?.trim()).toBe("More");
+
+        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await flushPromises();
 
         bulkMenuItem("Archive selected").click();
         await flushPromises();

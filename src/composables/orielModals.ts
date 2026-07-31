@@ -100,6 +100,65 @@ export function resolvePrefillUrl(node: OrielNode): string | undefined {
     return undefined;
 }
 
+/**
+ * The prefill url for a BULK form modal (ADR-0050 D1): the same opt-in marker,
+ * with the ADR-0022 D5 selection envelope appended to the query string.
+ *
+ * This is the whole of the feature on the client. A bulk prefill has to tell the
+ * server WHICH records to read, and a prefill is a GET (ADR-0018 D3), so the
+ * envelope travels where a GET can carry it. Both modes ride: explicit sends
+ * `mode=explicit` plus one `records[]` per key, and select-all-matching sends
+ * `mode=all` plus one `deselected[]` per exception, which is the mode that makes
+ * this feature possible at all, since it is a fixed handful of parameters no
+ * matter how many rows are selected.
+ *
+ * The table's own query string rides along too, exactly as the bulk POST's does
+ * (`fireOrielBulkAction`), so the server resolves the selection against the
+ * search and filters the reader is actually looking at. Existing parameters win
+ * over inherited ones, so a prefill url that names something itself keeps it.
+ *
+ * Nothing here trusts the client. The list is a CLAIM: the server re-resolves it
+ * through `Table::selectedKeys()`, which holds it to existence, the search, the
+ * filters and the selectability predicate.
+ *
+ * The URL length ceiling is real and is not defended against here. In `all` mode
+ * it is unreachable in practice; in explicit mode a reader who has hand-ticked
+ * enough rows to overflow it gets a server rejection, which lands in the modal's
+ * ordinary prefill-failure state with an ADR-0035-classified message, the same
+ * state any other failed prefill reaches.
+ */
+export function resolveBulkPrefillUrl(node: OrielNode, selection: SelectionPayload): string | undefined {
+    const base = resolvePrefillUrl(node);
+
+    if (base === undefined || typeof window === "undefined") {
+        return base;
+    }
+
+    const url = new URL(base, window.location.origin);
+
+    for (const [key, value] of new URLSearchParams(window.location.search)) {
+        if (!url.searchParams.has(key)) {
+            url.searchParams.append(key, value);
+        }
+    }
+
+    url.searchParams.set("mode", selection.mode);
+
+    const [envelopeKey, keys] =
+        selection.mode === "explicit"
+            ? (["records[]", selection.records] as const)
+            : (["deselected[]", selection.deselected] as const);
+
+    for (const key of keys) {
+        url.searchParams.append(envelopeKey, key);
+    }
+
+    // Relative when the base was relative, which every Oriel prefill url is. An
+    // absolute url to another origin is returned whole rather than silently
+    // rewritten onto this one.
+    return url.origin === window.location.origin ? url.pathname + url.search : url.toString();
+}
+
 export function useOrielModals(): OrielModals {
     function open(
         node: OrielNode,
