@@ -1045,19 +1045,6 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             />
         </Table>
 
-        <!-- after-content / after-content-collapsible (ADR-0051 D2): a
-        width-bounded block AFTER the whole table container, but BEFORE the
-        pagination bar — the one thing distinguishing it in DOM order from
-        below-content, which sits after pagination instead. -->
-        <div
-            v-if="(filtersLayout === 'after-content' || filtersLayout === 'after-content-collapsible') && filtersVisible"
-            data-slot="table-filters-block"
-            data-placement="after-content"
-            :class="[panelClasses(), filtersBlockWidth, 'mt-4']"
-        >
-            <OrielTableFilters v-bind="filtersFormProps" />
-        </div>
-
         <OrielTablePagination
             v-if="pagination && pagination.total > 0"
             :pagination="pagination"
@@ -1077,6 +1064,25 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :class="[panelClasses(), 'mt-4']"
         >
             <OrielTableFilters v-bind="filtersFormProps" :heading="tr('filters', 'Filters')" />
+        </div>
+
+        <!-- after-content / after-content-collapsible (ADR-0051 D2): a
+        width-bounded block after EVERYTHING, which is what distinguishes it
+        from below-content. v5 renders below-content inside the content
+        container after the pagination bar and after-content outside that
+        container altogether, so after-content is last in DOM order and the
+        pagination bar sits above it, not below
+        (`index.blade.php:2568-2576` versus `:2579-2600`, v5.7.5). Oriel paints
+        one flat container, so the ordering IS the distinction, and getting it
+        backwards put a width-bounded block between the rows and their own
+        pagination. -->
+        <div
+            v-if="(filtersLayout === 'after-content' || filtersLayout === 'after-content-collapsible') && filtersVisible"
+            data-slot="table-filters-block"
+            data-placement="after-content"
+            :class="[panelClasses(), filtersBlockWidth, 'mt-4']"
+        >
+            <OrielTableFilters v-bind="filtersFormProps" />
         </div>
     </div>
 </template>
