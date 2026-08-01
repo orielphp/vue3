@@ -72,8 +72,14 @@ const activeIndex = ref(-1);
 // what the opt-in shortcut test caught.
 const input = ref<{ $el: HTMLInputElement } | null>(null);
 
-const listId = useId();
-const optionId = (index: number): string => `${listId}-option-${index}`;
+const panelId = useId();
+// The listbox is a SEPARATE element from the panel, and only exists when there
+// are options in it. axe is right to insist: `role="listbox"` on the panel made
+// the loading and empty states a listbox with no options, which is an
+// aria-required-children violation, and the two states that most need to be
+// readable were the two that were broken.
+const listboxId = `${panelId}-listbox`;
+const optionId = (index: number): string => `${panelId}-option-${index}`;
 
 const { active, loading, groups, count } = useGlobalSearch({
     url: () => props.url,
@@ -226,7 +232,7 @@ onBeforeUnmount(() => {
             :aria-label="props.label"
             :placeholder="props.placeholder"
             :aria-expanded="showPanel"
-            :aria-controls="showPanel ? listId : undefined"
+            :aria-controls="showPanel ? panelId : undefined"
             :aria-activedescendant="activeIndex >= 0 ? optionId(activeIndex) : undefined"
             aria-autocomplete="list"
             autocomplete="off"
@@ -240,9 +246,7 @@ onBeforeUnmount(() => {
 
         <div
             v-if="showPanel"
-            :id="listId"
-            role="listbox"
-            :aria-label="props.label"
+            :id="panelId"
             data-slot="global-search-results"
             class="absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
@@ -254,16 +258,16 @@ onBeforeUnmount(() => {
                 {{ props.emptyMessage }}
             </p>
 
-            <template v-else>
+            <div v-else :id="listboxId" role="listbox" :aria-label="props.label" data-slot="global-search-listbox">
                 <div
                     v-for="(group, groupIndex) in groups"
                     :key="group.label"
                     role="group"
-                    :aria-labelledby="`${listId}-group-${groupIndex}`"
+                    :aria-labelledby="`${panelId}-group-${groupIndex}`"
                     data-slot="global-search-group"
                 >
                     <p
-                        :id="`${listId}-group-${groupIndex}`"
+                        :id="`${panelId}-group-${groupIndex}`"
                         class="px-2 py-1.5 text-xs font-medium text-muted-foreground"
                         data-slot="global-search-group-label"
                     >
@@ -297,7 +301,7 @@ onBeforeUnmount(() => {
                         </span>
                     </div>
                 </div>
-            </template>
+            </div>
         </div>
     </div>
 </template>
