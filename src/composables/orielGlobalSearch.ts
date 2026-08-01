@@ -1,0 +1,189 @@
+import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
+import { toast } from "vue-sonner";
+import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
+import { getJson } from "@/lib/nonVisit";
+import { isDev } from "@/protocol";
+
+// What to wait when a 429 carries no Retry-After, matching orielAsyncOptions.
+const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
+
+// The client side of global search (ADR-0052 D3). It rides the SAME read-only
+// GET transport as the async options contract (ADR-0031 D1/D3) with a grouped
+// payload instead of option pairs, so there is one non-visit dialect rather
+// than two: `?search=`, debounced, request-id ordered, throttle-aware.
+//
+// The debounce default is 500ms, which is Filament v5.7.5's own
+// (`Panel/Concerns/HasGlobalSearch.php:110`, `?? '500ms'`) and deliberately NOT
+// the 1000ms the async select uses: v5 sets these two separately and this one
+// is the faster of the pair.
+export const GLOBAL_SEARCH_DEBOUNCE_MS = 500;
+
+export interface GlobalSearchResult {
+    title: string;
+    url: string;
+    details?: Record<string, string>;
+}
+
+export interface GlobalSearchGroup {
+    label: string;
+    results: GlobalSearchResult[];
+}
+
+export interface GlobalSearchDeps {
+    url: () => string;
+    query: Ref<string>;
+    debounceMs: () => number;
+}
+
+export interface GlobalSearch {
+    // True once a non-blank term is in flight or answered, which is what
+    // switches the panel from "type to search" to results/empty.
+    active: ComputedRef<boolean>;
+    loading: Ref<boolean>;
+    groups: Ref<GlobalSearchGroup[]>;
+    // The flat count, which the live region announces and the keyboard model
+    // walks. Kept here rather than recomputed per consumer.
+    count: ComputedRef<number>;
+}
+
+/**
+ * Shape-tolerant, entry-wise, exactly as ADR-0031 D6 requires of fetched data:
+ * a malformed body dev-warns and renders the valid remainder, never throws.
+ */
+export function tolerantGroups(data: unknown): GlobalSearchGroup[] {
+    const raw: unknown = (data as { groups?: unknown } | null)?.groups;
+
+    if (!Array.isArray(raw)) {
+        if (isDev()) {
+            console.warn("[oriel] The global search endpoint returned no groups array; expected {groups: [{label, results}]}.");
+        }
+
+        return [];
+    }
+
+    const groups: GlobalSearchGroup[] = [];
+    let dropped = 0;
+
+    for (const entry of raw) {
+        const label: unknown = (entry as { label?: unknown } | null)?.label;
+        const results: unknown = (entry as { results?: unknown } | null)?.results;
+
+        if (typeof label !== "string" || !Array.isArray(results)) {
+            dropped += 1;
+
+            continue;
+        }
+
+        const valid: GlobalSearchResult[] = [];
+
+        for (const result of results) {
+            const title: unknown = (result as { title?: unknown } | null)?.title;
+            const url: unknown = (result as { url?: unknown } | null)?.url;
+            const details: unknown = (result as { details?: unknown } | null)?.details;
+
+            if (typeof title !== "string" || typeof url !== "string") {
+                dropped += 1;
+
+                continue;
+            }
+
+            valid.push({
+                title,
+                url,
+                // Canonical minimisation means the key is ABSENT on a resource
+                // that declares no details, so undefined is the ordinary case
+                // rather than an error.
+                details: typeof details === "object" && details !== null ? (details as Record<string, string>) : undefined,
+            });
+        }
+
+        if (valid.length > 0) {
+            groups.push({ label, results: valid });
+        }
+    }
+
+    if (dropped > 0 && isDev()) {
+        console.warn(`[oriel] The global search endpoint returned ${dropped} malformed entr${dropped === 1 ? "y" : "ies"}.`);
+    }
+
+    return groups;
+}
+
+export function useGlobalSearch(deps: GlobalSearchDeps): GlobalSearch {
+    const groups = ref<GlobalSearchGroup[]>([]);
+    const loading = ref(false);
+    const errors = orielErrorMessages();
+
+    const term = computed(() => deps.query.value.trim());
+    const active = computed(() => term.value.length > 0);
+    const count = computed(() => groups.value.reduce((total, group) => total + group.results.length, 0));
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let requestId = 0;
+    let throttledUntil = 0;
+
+    function fetchNow(search: string): void {
+        if (Date.now() < throttledUntil) {
+            loading.value = false;
+
+            return;
+        }
+
+        const id = ++requestId;
+        loading.value = true;
+
+        const url = deps.url();
+        const separator = url.includes("?") ? "&" : "?";
+
+        void getJson(`${url}${separator}search=${encodeURIComponent(search)}`).then((result) => {
+            if (id !== requestId) {
+                return;
+            }
+
+            loading.value = false;
+
+            if (result.ok) {
+                groups.value = tolerantGroups(result.data);
+
+                return;
+            }
+
+            groups.value = [];
+
+            if (result.failure.kind === "throttled") {
+                throttledUntil = Date.now() + (result.failure.retryAfter ?? DEFAULT_THROTTLE_COOL_OFF_MS);
+            }
+
+            const message = messageFor(result.failure, errors);
+
+            if (message !== undefined) {
+                toast.error(message);
+            }
+        });
+    }
+
+    watch(term, (search) => {
+        if (timer !== undefined) {
+            clearTimeout(timer);
+            timer = undefined;
+        }
+
+        if (search.length === 0) {
+            // Stale in-flight responses are ignored through the request id, and
+            // the groups clear so a reopened palette never flashes an old search.
+            requestId += 1;
+            groups.value = [];
+            loading.value = false;
+
+            return;
+        }
+
+        // Loading goes true on the FIRST keystroke rather than when the request
+        // leaves, so the panel never shows "no results" for a term it has not
+        // asked about yet.
+        loading.value = true;
+        timer = setTimeout(() => fetchNow(search), deps.debounceMs());
+    });
+
+    return { active, loading, groups, count };
+}

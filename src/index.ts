@@ -49,6 +49,11 @@ export { default as OrielAction } from "@/components/OrielAction.vue";
 export { default as OrielActionGroup } from "@/components/OrielActionGroup.vue";
 export { default as OrielToaster } from "@/components/OrielToaster.vue";
 export { default as OrielModalHost } from "@/components/OrielModalHost.vue";
+// The third host-mounted surface (ADR-0052 D2): mounted in the application's
+// own layout, not by the wire, so its props are a public contract.
+export { default as OrielGlobalSearch } from "@/components/OrielGlobalSearch.vue";
+export { GLOBAL_SEARCH_DEBOUNCE_MS, tolerantGroups, useGlobalSearch } from "@/composables/orielGlobalSearch";
+export type { GlobalSearch, GlobalSearchGroup, GlobalSearchResult } from "@/composables/orielGlobalSearch";
 export type { OrielField, OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";
 export type { OrielModalInstance, OrielModals } from "@/composables/orielModals";
