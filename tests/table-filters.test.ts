@@ -60,31 +60,31 @@ describe("useOrielTableState filters", () => {
     it("navigates with the spatie bracket filter parameter and a page reset", () => {
         const state = useOrielTableState({ filters: [ROLE_FILTER] });
 
-        state.setFilter("role", "member");
+        state.setFilter("role", { value: "member" });
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
-        expect(lastVisitUrl()).toContain("filter[role]=member");
+        expect(lastVisitUrl()).toContain("filter[role][value]=member");
         expect(lastVisitUrl()).toContain("page=1");
     });
 
     it("removes the filter parameter when the value is cleared", () => {
-        window.history.replaceState({}, "", "/members?filter%5Brole%5D=admin");
+        window.history.replaceState({}, "", "/members?filter%5Brole%5D%5Bvalue%5D=admin");
         const state = useOrielTableState({ filters: [ROLE_FILTER] });
 
-        state.setFilter("role", null);
+        state.setFilter("role", {});
 
-        expect(lastVisitUrl()).not.toContain("filter[role]=");
+        expect(lastVisitUrl()).not.toContain("filter[role]");
         expect(lastVisitUrl()).toContain("page=1");
     });
 
     it("resetFilters clears the search and every filter and returns to page one", () => {
-        window.history.replaceState({}, "", "/members?search=ada&filter%5Brole%5D=admin&page=3");
+        window.history.replaceState({}, "", "/members?search=ada&filter%5Brole%5D%5Bvalue%5D=admin&page=3");
         const state = useOrielTableState({ search: { enabled: true, value: "ada" }, filters: [ROLE_FILTER] });
 
         state.resetFilters();
 
         expect(lastVisitUrl()).not.toContain("search=");
-        expect(lastVisitUrl()).not.toContain("filter[role]=");
+        expect(lastVisitUrl()).not.toContain("filter[role]");
         expect(lastVisitUrl()).toContain("page=1");
     });
 });
@@ -98,7 +98,7 @@ describe("OrielTable filters", () => {
     });
 
     it("shows the active filter count when a filter has a value", () => {
-        const wrapper = renderTable({ ...FILTERED_TABLE, filters: [{ ...ROLE_FILTER, value: "admin" }] });
+        const wrapper = renderTable({ ...FILTERED_TABLE, filters: [{ ...ROLE_FILTER, value: { value: "admin" } }] });
         const count = wrapper.find('[data-slot="table-filters-count"]');
 
         expect(count.exists()).toBe(true);
@@ -113,7 +113,7 @@ describe("OrielTable filters", () => {
         const wrapper = renderTable({
             ...FILTERED_TABLE,
             rows: undefined,
-            filters: [{ ...ROLE_FILTER, value: "member" }],
+            filters: [{ ...ROLE_FILTER, value: { value: "member" } }],
             pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10, 25, 50] },
             emptyStateHeading: "No members yet",
         });
@@ -127,15 +127,15 @@ describe("OrielTable filters", () => {
 // ADR-0030: the widened composable vocabulary (explicit-clear, batch apply).
 describe("useOrielTableState filters breadth (ADR-0030)", () => {
     it("writes the explicit-clear form when clearing a defaulted filter", () => {
-        window.history.replaceState({}, "", "/members?filter%5Brole%5D=admin");
+        window.history.replaceState({}, "", "/members?filter%5Brole%5D%5Bvalue%5D=admin");
         const state = useOrielTableState({
-            filters: [{ ...ROLE_FILTER, hasDefault: true, value: "admin" }],
+            filters: [{ ...ROLE_FILTER, hasDefault: true, value: { value: "admin" } }],
         });
 
-        state.setFilter("role", null);
+        state.setFilter("role", {});
 
         expect(lastVisitUrl()).toContain("filter[role]=");
-        expect(lastVisitUrl()).not.toContain("filter[role]=admin");
+        expect(lastVisitUrl()).not.toContain("filter[role][value]=admin");
         expect(lastVisitUrl()).toContain("page=1");
     });
 
@@ -144,25 +144,26 @@ describe("useOrielTableState filters breadth (ADR-0030)", () => {
             filters: [ROLE_FILTER, { name: "verified", label: "Verified", type: "ternary" }],
         });
 
-        state.applyFilters({ role: "admin,member", verified: null });
+        state.applyFilters({ role: { values: ["admin", "member"] }, verified: {} });
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
-        expect(lastVisitUrl()).toContain("filter[role]=admin,member");
+        expect(lastVisitUrl()).toContain("filter[role][values][]=admin");
+        expect(lastVisitUrl()).toContain("filter[role][values][]=member");
         expect(lastVisitUrl()).not.toContain("filter[verified]");
         expect(lastVisitUrl()).toContain("page=1");
     });
 
     it("clears a defaulted filter to the explicit-clear form in resetFilters", () => {
-        window.history.replaceState({}, "", "/members?search=ada&filter%5Brole%5D=admin");
+        window.history.replaceState({}, "", "/members?search=ada&filter%5Brole%5D%5Bvalue%5D=admin");
         const state = useOrielTableState({
             search: { enabled: true, value: "ada" },
-            filters: [{ ...ROLE_FILTER, hasDefault: true, value: "admin" }],
+            filters: [{ ...ROLE_FILTER, hasDefault: true, value: { value: "admin" } }],
         });
 
         state.resetFilters();
 
         expect(lastVisitUrl()).toContain("filter[role]=");
-        expect(lastVisitUrl()).not.toContain("filter[role]=admin");
+        expect(lastVisitUrl()).not.toContain("filter[role][value]=admin");
         expect(lastVisitUrl()).not.toContain("search=");
     });
 });
@@ -213,7 +214,8 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
         document.body.querySelector<HTMLElement>('[data-slot="table-filters-apply"]')!.click();
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
-        expect(lastVisitUrl()).toContain("filter[role]=admin,member");
+        expect(lastVisitUrl()).toContain("filter[role][values][]=admin");
+        expect(lastVisitUrl()).toContain("filter[role][values][]=member");
         expect(lastVisitUrl()).toContain("page=1");
     });
 
@@ -224,7 +226,7 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
         document.body.querySelector<HTMLElement>('[data-slot="table-filter-member"]')!.click();
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
-        expect(lastVisitUrl()).toContain("filter[role]=admin");
+        expect(lastVisitUrl()).toContain("filter[role][values][]=admin");
         expect(document.body.querySelector('[data-slot="table-filters-apply"]')).toBeNull();
     });
 
@@ -237,7 +239,7 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
 
         document.body.querySelector<HTMLElement>('[data-slot="table-filters-apply"]')!.click();
 
-        expect(lastVisitUrl()).toContain("filter[recent]=1");
+        expect(lastVisitUrl()).toContain("filter[recent][isActive]=1");
     });
 
     it("renders a switch for a toggle() base filter", async () => {
@@ -249,7 +251,7 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
     });
 
     it("renders the ternary as a labelled select carrying its three labels", async () => {
-        const wrapper = mountTable({ ...FILTERED_TABLE, filters: [{ ...TERNARY_FILTER, value: "0" }] });
+        const wrapper = mountTable({ ...FILTERED_TABLE, filters: [{ ...TERNARY_FILTER, value: { value: "0" } }] });
         await openFilters(wrapper);
 
         const control = popover()!.querySelector('[data-slot="table-filter-verified"]');
@@ -276,7 +278,7 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
     it("counts a multi-value filter once in the trigger badge", () => {
         const wrapper = mountTable({
             ...FILTERED_TABLE,
-            filters: [{ ...MULTI_FILTER, value: ["admin", "member"] }],
+            filters: [{ ...MULTI_FILTER, value: { values: ["admin", "member"] } }],
         });
 
         expect(wrapper.find('[data-slot="table-filters-count"]').text()).toBe("1");
@@ -329,7 +331,7 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
         expect(hoisted.get).not.toHaveBeenCalled();
 
         document.body.querySelector<HTMLElement>('[data-slot="table-filters-apply"]')!.click();
-        expect(lastVisitUrl()).toContain("filter[role]=member");
+        expect(lastVisitUrl()).toContain("filter[role][value]=member");
     });
 
     it("keeps the checkbox rows for a multiple searchable filter, narrowed by the query", async () => {
@@ -342,7 +344,7 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
 
         members[0]!.click();
         document.body.querySelector<HTMLElement>('[data-slot="table-filters-apply"]')!.click();
-        expect(lastVisitUrl()).toContain("filter[role]=admin");
+        expect(lastVisitUrl()).toContain("filter[role][values][]=admin");
     });
 
     it("serves a typed query from the filter's optionsUrl with the debounce and no-results copy", async () => {

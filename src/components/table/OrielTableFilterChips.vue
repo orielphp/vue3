@@ -3,14 +3,15 @@ import { X } from "@lucide/vue";
 import { computed } from "vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { isFilterActive, type TableFilterState } from "@/composables/orielTableState";
+import { filterFields, isFilterActive, type FilterFields, type TableFilterState } from "@/composables/orielTableState";
 import type { TableTr } from "@/lib/tableTranslations";
 
 // The filter wire state and the composable mutators the chip row drives, plus
-// the parent's string resolver.
+// the parent's string resolver. setFilter now takes a field map (ADR-0051
+// D1/D4a, BREAKING), replacing the single string|null value.
 const props = defineProps<{
     filters: TableFilterState[];
-    setFilter: (name: string, value: string | null) => void;
+    setFilter: (name: string, fields: FilterFields) => void;
     clearFilters: () => void;
     tr: TableTr;
 }>();
@@ -26,15 +27,22 @@ interface FilterChip {
 }
 
 // One chip per active filter, labelled "{Filter label}: {Option label}" from
-// the filter object already on the wire (ADR-0012 amendment A2). A multiple()
-// filter renders one chip per selected value with per-value removal, a
-// recorded divergence from Filament's combined indicator (ADR-0030 D4); a
-// ternary resolves its verdict through its own labels; a base filter's chip is
-// its label alone.
+// the filter's field map (ADR-0051 D1/D4a). A multiple() filter renders one
+// chip per selected `values` member with per-value removal, a recorded
+// divergence from Filament's combined indicator (ADR-0030 D4); a ternary
+// resolves its `value` field through its own true/false labels; a base
+// filter's chip is its label alone. A filter carrying its own `schema` has no
+// option vocabulary to look a label up in, so its chip reads the filter's
+// label followed by its non-empty field values, joined readably.
 const activeFilterChips = computed<FilterChip[]>(() =>
     props.filters.filter(isFilterActive).flatMap((filter): FilterChip[] => {
-        if (Array.isArray(filter.value)) {
-            return filter.value.map((member) => ({
+        const fields = filterFields(filter);
+
+        if (filter.multiple === true) {
+            const values = fields.values;
+            const members = Array.isArray(values) ? values : [];
+
+            return members.map((member) => ({
                 key: `${filter.name}:${member}`,
                 name: filter.name,
                 label: filter.label,
@@ -48,12 +56,25 @@ const activeFilterChips = computed<FilterChip[]>(() =>
         }
 
         if (filter.type === "ternary") {
-            const optionLabel = filter.value === "1" ? (filter.trueLabel ?? "Yes") : (filter.falseLabel ?? "No");
+            const optionLabel = fields.value === "1" ? (filter.trueLabel ?? "Yes") : (filter.falseLabel ?? "No");
 
             return [{ key: filter.name, name: filter.name, label: filter.label, optionLabel }];
         }
 
-        const value = typeof filter.value === "string" ? filter.value : "";
+        if (filter.schema !== undefined) {
+            const parts = Object.values(fields).filter(
+                (value): value is string => typeof value === "string" && value !== "",
+            );
+
+            return [{
+                key: filter.name,
+                name: filter.name,
+                label: filter.label,
+                optionLabel: parts.length > 0 ? parts.join(", ") : undefined,
+            }];
+        }
+
+        const value = typeof fields.value === "string" ? fields.value : "";
 
         return [{
             key: filter.name,
@@ -68,21 +89,25 @@ function chipText(chip: FilterChip): string {
     return chip.optionLabel === undefined ? chip.label : `${chip.label}: ${chip.optionLabel}`;
 }
 
-// Removing a multiple() chip narrows the filter to its remaining values; any
-// other chip clears its filter. Both return to page 1 through setFilter, and
-// both apply immediately even under deferred filters: a chip removal is one
-// complete intent (ADR-0030 D5).
+// Removing a multiple() chip narrows the filter to its remaining `values`
+// members; any other chip clears its whole filter, an empty field map
+// (ADR-0051 D1/D4a). Both return to page 1 through setFilter, and both apply
+// immediately even under deferred filters: a chip removal is one complete
+// intent (ADR-0030 D5). An empty `values` array is itself inactive
+// (fieldsAreActive), so narrowing to zero members clears the filter exactly
+// as it always did, with no separate null case to write here.
 function removeChip(chip: FilterChip): void {
     if (chip.member === undefined) {
-        props.setFilter(chip.name, null);
+        props.setFilter(chip.name, {});
 
         return;
     }
 
     const filter = props.filters.find((candidate) => candidate.name === chip.name);
-    const remaining = (Array.isArray(filter?.value) ? filter.value : []).filter((member) => member !== chip.member);
+    const values = filter !== undefined ? filterFields(filter).values : undefined;
+    const remaining = (Array.isArray(values) ? values : []).filter((member) => member !== chip.member);
 
-    props.setFilter(chip.name, remaining.length > 0 ? remaining.join(",") : null);
+    props.setFilter(chip.name, { values: remaining });
 }
 
 // The accessible label for a chip's remove control, interpolating the localized

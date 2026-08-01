@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
-import { Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, Minus } from "@lucide/vue";
+import { Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, ListFilter, Minus } from "@lucide/vue";
 import { unrefElement } from "@vueuse/core";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
+    filterFields,
     isFilterActive,
+    type FilterFields,
     type TableFilterState,
     type TableSearchState,
     type TableSortState,
@@ -19,13 +21,22 @@ import {
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
+import {
+    filtersBlockWidthClass,
+    filtersVisibility,
+    resolveFiltersFormColumns,
+    resolveFiltersLayout,
+} from "@/lib/filterFormClasses";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
+import { panelClasses } from "@/lib/gridClasses";
 import { recordLinkColumnKey } from "@/lib/recordLink";
 import type { RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
-import type { OrielNode } from "@/protocol";
+import { isDev, type OrielNode } from "@/protocol";
 import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
+import OrielTableColumnSearch from "@/components/table/OrielTableColumnSearch.vue";
+import OrielTableFilters from "@/components/table/OrielTableFilters.vue";
 import OrielTablePagination from "@/components/table/OrielTablePagination.vue";
 import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue";
 import OrielTableLayoutRow from "@/components/table/OrielTableLayoutRow.vue";
@@ -59,6 +70,9 @@ interface TableColumn {
     toggleable?: boolean;
     toggledHiddenByDefault?: boolean;
     fixed?: boolean;
+    // ADR-0051 D3: this column gets its own search input, rendered in the
+    // column-search <tr> rather than the header cell.
+    individuallySearchable?: boolean;
     // ADR-0033: the editable block (present only when the author declared an
     // endpoint), the select/text-input config, and the per-cell link or action.
     editable?: { url: string; method?: string; disabled?: boolean };
@@ -145,6 +159,19 @@ const props = defineProps<{
     // deferFilters(false) on the wire: filters apply per change with no Apply
     // button; omitted means the deferred default (ADR-0030 D5).
     liveFilters?: boolean;
+    // ADR-0051 D2: the nine filter placements. Omitted for the default
+    // dropdown. filtersFormColumns/filtersFormWidth ride the same ADR;
+    // absent means "derive the layout's own default" and "unbounded"
+    // respectively (resolved in resolveFiltersFormColumns/filtersBlockWidthClass).
+    filtersLayout?: string;
+    filtersFormColumns?: number | Record<string, number>;
+    filtersFormWidth?: string;
+    // ADR-0051 D3: the applied per-column search terms, keyed by column. Also
+    // read by useOrielTableState (resetFilters) and useOrielSelection (the
+    // query signature a search or filter change clears the selection on) —
+    // both already fold it in; passing the whole `props` object into each is
+    // what wires it, with no extra plumbing on either composable's call.
+    columnSearches?: Record<string, string>;
     // ADR-0034 S4a: the footer summary rows, keyed by column so hiding or
     // reordering a column moves its summary with no server involvement.
     summaries?: TableSummaryRow[];
@@ -163,8 +190,20 @@ const props = defineProps<{
 // filters alone for the chip row; resetFilters clears search and filters for the
 // filtered empty state. A single instance owns the state; its handlers are
 // threaded into the toolbar, chip row, and pagination child regions.
-const { loading, isSorted, toggleSort, setSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters } =
-    useOrielTableState(props);
+const {
+    loading,
+    isSorted,
+    toggleSort,
+    setSort,
+    onPage,
+    onPerPage,
+    setSearch,
+    setFilter,
+    applyFilters,
+    resetFilters,
+    clearFilters,
+    setColumnSearch,
+} = useOrielTableState(props);
 
 // A node owned string with its English tolerance fallback (ADR-0014).
 function tr(key: keyof TableTranslations, fallback: string): string {
@@ -380,6 +419,151 @@ const activeFilterCount = computed(() => filters.value.filter(isFilterActive).le
 // a reset.
 const isFiltered = computed(() => (props.search?.value ?? "") !== "" || activeFilterCount.value > 0);
 
+// The filter type vocabulary every mounter of the shared filter-form body
+// tolerates (ADR-0030 D6, re-affirmed as a per-mounter decision by ADR-0051):
+// the untyped select (single or multiple) plus the discriminated ternary and
+// base shapes. A schema-carrying filter (ADR-0051 D1) keeps whatever type it
+// always had, so it needs no separate entry. An unknown type is dev-warned
+// and skipped (ADR-0002). This used to live in OrielTableToolbar.vue alone;
+// it moved here because the toolbar's popover is no longer the only mount
+// site — six of the nine ADR-0051 placements render OrielTableFilters
+// directly from this component's own template.
+const KNOWN_FILTER_TYPES = [undefined, "ternary", "base"];
+const supportedFilters = computed(() => filters.value.filter((filter) => KNOWN_FILTER_TYPES.includes(filter.type)));
+
+onMounted(() => {
+    if (!isDev()) {
+        return;
+    }
+
+    for (const filter of filters.value) {
+        if (!KNOWN_FILTER_TYPES.includes(filter.type)) {
+            console.warn(`[oriel] Ignoring an unknown filter type "${filter.type}" on the filter "${filter.name}".`);
+        }
+    }
+});
+
+// ADR-0051 D2: the nine filter placements, resolved to a concrete layout
+// (dropdown, absent a wire value, matching Filament's own default).
+const filtersLayout = computed(() => resolveFiltersLayout(props.filtersLayout));
+
+// One boolean serves the two overlays (popover/dialog open state) and the
+// three collapsible variants (block shown/hidden), because exactly one of
+// the nine placements is ever active for a given table render.
+const filtersOpen = ref(false);
+
+function setFiltersOpen(open: boolean): void {
+    filtersOpen.value = open;
+}
+
+// Whether this layout's content is currently visible at all (filtersVisibility
+// folds in which layouts gate their content behind filtersOpen, and which
+// render it unconditionally).
+const filtersVisible = computed(() => filtersVisibility(filtersLayout.value, filtersOpen.value));
+
+// The shared pending-filters buffer (ADR-0030 D5, re-keyed by ADR-0051
+// D1/D4a): every control writes its verdict here as a FIELD MAP, one entry
+// per Filament field name. Deferred mode applies the whole buffer on Apply;
+// live mode navigates per change. Lifted out of OrielTableToolbar.vue
+// (ADR-0051 D2): three of the nine placements read and write it from outside
+// that component's template, so it cannot live only where the dropdown's
+// popover used to keep it.
+const pendingFilters = ref<Record<string, FilterFields>>({});
+
+function seedPendingFilters(): void {
+    const pending: Record<string, FilterFields> = {};
+
+    for (const filter of supportedFilters.value) {
+        pending[filter.name] = filterFields(filter);
+    }
+
+    pendingFilters.value = pending;
+}
+
+// Reseeds from the applied wire state every time this layout's content
+// becomes visible — the dropdown/modal's open transition, a collapsible
+// block's expand, or (for the six always-visible layouts, where
+// filtersVisible never changes) once, on mount.
+watch(filtersVisible, (visible) => {
+    if (visible) {
+        seedPendingFilters();
+    }
+}, { immediate: true });
+
+// Rewrites one filter's whole field map — never merges into the prior one,
+// matching how the state composable's setFilter()/applyFilters() replace a
+// filter's whole query-string subtree — and, under live filters, applies it
+// immediately.
+//
+// Mutates the key IN PLACE rather than replacing the whole pendingFilters
+// object: OrielTableFilters holds the same reactive object by reference in
+// its `pending` prop, and a wholesale replace would only reach it on the next
+// render, which Vue batches. A checkbox group toggled twice with no `await`
+// between the two DOM events would read the FIRST toggle's write through a
+// still-stale prop and clobber it, losing the first member. An in-place
+// write on the shared object is visible to the next read immediately, with
+// no render in between to wait for.
+function setPendingFilter(name: string, fields: FilterFields): void {
+    pendingFilters.value[name] = fields;
+
+    if (props.liveFilters === true) {
+        setFilter(name, fields);
+    }
+}
+
+// Applies the buffer and, for the two overlay placements only, closes the
+// popover/dialog: an always-visible or collapsible block has no such
+// "closes on apply" affordance in v5 either, so it stays open.
+function onApplyFilters(): void {
+    applyFilters({ ...pendingFilters.value });
+
+    if (filtersLayout.value === "dropdown" || filtersLayout.value === "modal") {
+        filtersOpen.value = false;
+    }
+}
+
+// The filter form's own Reset is an immediate, complete intent covering
+// search and filters together (ADR-0012 D6 scope), unchanged by ADR-0051; the
+// local buffer clears with it so a still-open or always-visible form reflects
+// the reset at once rather than waiting for the next visible-transition reseed.
+function onResetFiltersBuffer(): void {
+    pendingFilters.value = Object.fromEntries(supportedFilters.value.map((filter) => [filter.name, {}]));
+    resetFilters();
+}
+
+// The resolved filtersFormColumns (ADR-0051 D2): an author's own setting
+// always wins, otherwise the layout family's own default. Passed straight
+// through to every OrielTableFilters mount's own `columns` prop.
+const resolvedFiltersFormColumns = computed(() => resolveFiltersFormColumns(filtersLayout.value, props.filtersFormColumns));
+
+// The props every direct OrielTableFilters mount in THIS component's own
+// template shares (the seven block placements; the toolbar builds its own
+// equivalent for the dropdown/modal pair it owns).
+const filtersFormProps = computed(() => ({
+    filters: supportedFilters.value,
+    pending: pendingFilters.value,
+    setPending: setPendingFilter,
+    liveFilters: props.liveFilters === true,
+    activeFilterCount: activeFilterCount.value,
+    onApply: onApplyFilters,
+    onReset: onResetFiltersBuffer,
+    tr,
+    columns: resolvedFiltersFormColumns.value,
+}));
+
+// before-content/after-content's own width bound (ADR-0051 D2); unbounded
+// (no class at all) when filtersFormWidth is absent, which core never sends
+// for the three always-visible layouts and need not send for these two either.
+const filtersBlockWidth = computed(() => filtersBlockWidthClass(props.filtersFormWidth));
+
+// The column-search row (ADR-0051 D3): shown whenever any VISIBLE column
+// carries individuallySearchable, regardless of whether any row matched.
+// Columns-layout mode renders no <table> at all (ADR-0034 L1), so this row
+// has nowhere to go there; it is scoped to the headed branch's own template
+// below rather than gated by an extra flag here, which is the same choice
+// the header row and every other <table>-only region already made.
+const hasColumnSearch = computed(() => visibleColumns.value.some((column) => column.individuallySearchable === true));
+
 function ariaSort(key: string): "ascending" | "descending" | "none" {
     if (!isSorted(key)) {
         return "none";
@@ -502,16 +686,56 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :selection-count="selection.count.value"
         />
 
+        <!-- above-content / above-content-collapsible (ADR-0051 D2): between
+        the header region and the toolbar. The collapsible variant renders its
+        OWN inline toggle (v5's own choice, not the toolbar trigger, which
+        renders no trigger at all for this family), which is also this
+        control's whole accessible name, so the block passes no separate
+        heading; the plain variant has no toggle of any kind, so it names
+        itself with one instead. -->
+        <div
+            v-if="filtersLayout === 'above-content' || filtersLayout === 'above-content-collapsible'"
+            data-slot="table-filters-block"
+            data-placement="above-content"
+            class="mb-4 flex flex-col gap-2"
+        >
+            <button
+                v-if="filtersLayout === 'above-content-collapsible'"
+                type="button"
+                data-slot="table-filters-toggle"
+                class="inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-foreground hover:bg-muted"
+                :aria-expanded="filtersOpen"
+                @click="setFiltersOpen(!filtersOpen)"
+            >
+                <ListFilter class="size-4" />
+                {{ tr('filters', 'Filters') }}
+                <ChevronDown v-if="!filtersOpen" class="size-3.5" />
+                <ChevronUp v-else class="size-3.5" />
+            </button>
+            <div v-if="filtersVisible" :class="panelClasses()">
+                <OrielTableFilters
+                    v-bind="filtersFormProps"
+                    :heading="filtersLayout === 'above-content' ? tr('filters', 'Filters') : undefined"
+                />
+            </div>
+        </div>
+
         <OrielTableToolbar
             v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable"
             :search="search"
-            :filters="filters"
+            :filters="supportedFilters"
             :active-filter-count="activeFilterCount"
             :live-filters="liveFilters === true"
+            :filters-layout="filtersLayout"
+            :filters-open="filtersOpen"
+            :set-filters-open="setFiltersOpen"
+            :pending-filters="pendingFilters"
+            :set-pending-filter="setPendingFilter"
+            :on-apply-filters="onApplyFilters"
+            :on-reset-filters="onResetFiltersBuffer"
+            :filters-form-columns="resolvedFiltersFormColumns"
+            :filters-form-width="filtersFormWidth"
             :set-search="setSearch"
-            :set-filter="setFilter"
-            :apply-filters="applyFilters"
-            :reset-filters="resetFilters"
             :tr="tr"
             :toolbar-actions="toolbarActions"
             :selection-count="selection.count.value"
@@ -542,6 +766,22 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :clear-selection="selection.clear"
             :tr="tr"
         />
+
+        <!-- before-content / before-content-collapsible (ADR-0051 D2): a
+        width-bounded block BEFORE the table body, as its own sibling of the
+        table container. Both variants share the toolbar's trigger; the
+        collapsible one toggles this block through it, the plain one renders
+        an always-visible block beside a trigger that names the affordance
+        without toggling anything (v5's own hasFiltersTrigger formula does
+        not distinguish the two, ADR-0051 D2). -->
+        <div
+            v-if="(filtersLayout === 'before-content' || filtersLayout === 'before-content-collapsible') && filtersVisible"
+            data-slot="table-filters-block"
+            data-placement="before-content"
+            :class="[panelClasses(), filtersBlockWidth, 'mb-4']"
+        >
+            <OrielTableFilters v-bind="filtersFormProps" />
+        </div>
 
         <!--
           COLUMNS-LAYOUT MODE (ADR-0034 L1). No <table>, no <thead>, no cells:
@@ -695,6 +935,34 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 </TableRow>
             </TableHeader>
             <TableBody>
+                <!--
+                  The per-column search row (ADR-0051 D3): the FIRST child of
+                  <tbody>, matching v5 (index.blade.php:1945-1995) exactly —
+                  its own <tr>, one <td> per rendered column, NOT inside the
+                  header <th>, and rendered even when there are zero rows
+                  (unconditional on loading/empty/data below it). The leading
+                  selection cell and trailing actions cell mirror the counts
+                  the data row below emits, so this row cannot go out of
+                  alignment with it if either ever changes.
+
+                  Columns-layout mode renders no <table> at all (ADR-0034 L1),
+                  so this row has no home there; that branch simply never
+                  reaches this template.
+                -->
+                <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row">
+                    <TableCell v-if="hasSelection" class="w-10" />
+                    <TableCell v-for="column in visibleColumns" :key="`search-${column.key}`">
+                        <OrielTableColumnSearch
+                            v-if="column.individuallySearchable"
+                            :column-key="column.key"
+                            :column-label="column.label ?? column.key"
+                            :term="columnSearches?.[column.key] ?? ''"
+                            :tr="tr"
+                            :set-column-search="setColumnSearch"
+                        />
+                    </TableCell>
+                    <TableCell v-if="hasRecordActions" />
+                </TableRow>
                 <template v-if="loading">
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
                         <TableCell v-if="hasSelection">
@@ -777,6 +1045,19 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             />
         </Table>
 
+        <!-- after-content / after-content-collapsible (ADR-0051 D2): a
+        width-bounded block AFTER the whole table container, but BEFORE the
+        pagination bar — the one thing distinguishing it in DOM order from
+        below-content, which sits after pagination instead. -->
+        <div
+            v-if="(filtersLayout === 'after-content' || filtersLayout === 'after-content-collapsible') && filtersVisible"
+            data-slot="table-filters-block"
+            data-placement="after-content"
+            :class="[panelClasses(), filtersBlockWidth, 'mt-4']"
+        >
+            <OrielTableFilters v-bind="filtersFormProps" />
+        </div>
+
         <OrielTablePagination
             v-if="pagination && pagination.total > 0"
             :pagination="pagination"
@@ -784,5 +1065,18 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :on-per-page="onPerPage"
             :tr="tr"
         />
+
+        <!-- below-content (ADR-0051 D2): inside the table container, AFTER
+        the pagination bar. v5 renders no trigger at all for this layout, so
+        it has no toolbar affordance to share and always carries its own
+        heading. -->
+        <div
+            v-if="filtersLayout === 'below-content'"
+            data-slot="table-filters-block"
+            data-placement="below-content"
+            :class="[panelClasses(), 'mt-4']"
+        >
+            <OrielTableFilters v-bind="filtersFormProps" :heading="tr('filters', 'Filters')" />
+        </div>
     </div>
 </template>

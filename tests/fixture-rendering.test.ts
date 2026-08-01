@@ -797,6 +797,76 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Ada Lovelace");
     },
 
+    "nodes/table-filter-schema.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/table-filter-schema.json");
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node } });
+
+        await wrapper.find('[data-slot="table-filters-trigger"]').trigger("click");
+
+        // ADR-0051 D1: a filter carrying its own schema (the "registered"
+        // base filter here) renders that schema's fields — the from/to date
+        // pickers inside the grid the fixture declares — in place of the
+        // built-in base-filter checkbox, never the checkbox itself. Reka's
+        // Popover teleports its content to document.body, so this queries
+        // there rather than the mounted wrapper (the idiom table-filters.test.ts
+        // already uses for the same popover).
+        const registeredFilter = document.body.querySelector('[data-slot="table-filter-registered"]');
+        expect(registeredFilter).not.toBeNull();
+
+        // OrielGridContext (the shared ADR-0028 grid region) marks itself with
+        // the "grid" utility class rather than a data-oriel-container
+        // attribute outside the table's own columns-layout rendering path
+        // (ADR-0034 L1), so the class is the real signal here.
+        expect(registeredFilter!.querySelector("div.grid")).not.toBeNull();
+
+        const labels = Array.from(registeredFilter!.querySelectorAll('[data-slot="field-label"]')).map(
+            (label) => label.textContent?.trim(),
+        );
+        expect(labels).toEqual(["From", "To"]);
+
+        // The suppression and its positive control together: the schema
+        // branch pre-empts the base filter's own checkbox entirely.
+        expect(registeredFilter!.querySelector('[data-slot="table-filter-checkbox"]')).toBeNull();
+
+        wrapper.unmount();
+        document.body.innerHTML = "";
+    },
+
+    // ADR-0051 D2: filtersLayout "before-content" renders the filter form as
+    // a sibling block ahead of the table, visible without opening any
+    // popover — not gated behind the toolbar's dropdown trigger, which is the
+    // only placement implemented as of this session (OrielTable.vue reads no
+    // filtersLayout prop yet). This assertion is written to what the shipped
+    // feature must do, not weakened to a presence check, and is expected to
+    // stay red until that placement lands.
+    "nodes/table-filters-placement.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-filters-placement.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const filterRow = wrapper.find('[data-slot="table-filter-role"]');
+        expect(filterRow.exists()).toBe(true);
+
+        const table = wrapper.find('[data-slot="table"]');
+        expect(table.exists()).toBe(true);
+        expect(filterRow.element.compareDocumentPosition(table.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+
+    // ADR-0051 D3: an individually-searchable column gets its own search
+    // input; a column that is only globally searchable (here, "name":
+    // searchable but not individuallySearchable) gets none. Neither
+    // OrielTable.vue nor an OrielTableColumnSearch component reads
+    // individuallySearchable yet, so this is written to the shipped
+    // behaviour and is expected to stay red until that lands.
+    "nodes/table-column-search.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-column-search.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table-column-search-email"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-column-search-reference"]').exists()).toBe(true);
+        // The suppression and its positive control together.
+        expect(wrapper.find('[data-slot="table-column-search-name"]').exists()).toBe(false);
+    },
+
     "pages/table-interactive.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/table-interactive.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
