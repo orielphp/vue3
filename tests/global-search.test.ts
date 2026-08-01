@@ -187,6 +187,9 @@ describe("the results", () => {
 
         expect(wrapper.find('[data-slot="global-search-loading"]').exists()).toBe(false);
         expect(wrapper.get('[data-slot="global-search-empty"]').text()).toBe("No search results found.");
+
+        // No listbox at all in a state that has no options to put in one.
+        expect(wrapper.find('[data-slot="global-search-listbox"]').exists()).toBe(false);
     });
 });
 
@@ -202,10 +205,16 @@ describe("the accessibility contract", () => {
 
         await search(wrapper, "a");
 
-        const list = wrapper.get('[data-slot="global-search-results"]');
+        const panel = wrapper.get('[data-slot="global-search-results"]');
         expect(input.attributes("aria-expanded")).toBe("true");
-        expect(input.attributes("aria-controls")).toBe(list.attributes("id"));
-        expect(list.attributes("role")).toBe("listbox");
+        expect(input.attributes("aria-controls")).toBe(panel.attributes("id"));
+
+        // The listbox is a separate element INSIDE the panel, and exists only
+        // when it has options. Putting role="listbox" on the panel itself made
+        // the loading and empty states a listbox with no children, which axe
+        // failed as critical; this assertion is what would have caught it.
+        expect(panel.attributes("role")).toBeUndefined();
+        expect(wrapper.get('[data-slot="global-search-listbox"]').attributes("role")).toBe("listbox");
 
         // Each group is a named region, taking its name from its own heading.
         const group = wrapper.get('[data-slot="global-search-group"]');
