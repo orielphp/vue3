@@ -161,11 +161,11 @@ describe("the two selection flags (ADR-0040 T2)", () => {
     it("keeps the selection across a filter change only under keepSelectionWhenFiltered", async () => {
         const dropping = reactive({
             pagination: { total: 3 },
-            filters: [{ name: "role", label: "Role", value: "" }],
+            filters: [{ name: "role", label: "Role", value: {} }],
         });
         const keeping = reactive({
             pagination: { total: 3 },
-            filters: [{ name: "role", label: "Role", value: "" }],
+            filters: [{ name: "role", label: "Role", value: {} }],
             keepSelectionWhenFiltered: true,
         });
 
@@ -175,8 +175,8 @@ describe("the two selection flags (ADR-0040 T2)", () => {
         dropped.toggle("1");
         kept.toggle("1");
 
-        dropping.filters[0]!.value = "member";
-        keeping.filters[0]!.value = "member";
+        dropping.filters[0]!.value = { value: "member" };
+        keeping.filters[0]!.value = { value: "member" };
         await nextTick();
 
         // The suppression and its positive control together: the default is v5's

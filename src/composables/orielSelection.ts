@@ -6,6 +6,13 @@ import type { TableFilterState, TableSearchState } from "./orielTableState";
 interface SelectionProps {
     search?: TableSearchState;
     filters?: TableFilterState[];
+    // The applied per-column search terms (ADR-0051 D3). A column search is
+    // query state exactly as the global term is, so it belongs in the signature
+    // below; v5 clears the selection on one too
+    // (`packages/tables/src/Concerns/CanSearchRecords.php:43-65`, verified at
+    // v5.7.5, where updatedTableColumnSearches deselects and resets the page for
+    // the same reasons updatedTableSearch does).
+    columnSearches?: Record<string, string>;
     pagination?: { total: number };
     // ADR-0040 T2: the table declined the cross-page offer, so the banner never
     // offers "Select all :total" and the selection stays what the reader sees.
@@ -75,8 +82,35 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     const selected = ref<Set<string>>(new Set());
     const deselected = ref<Set<string>>(new Set());
 
+    /**
+     * The query-state signature this selection watches. A filter's applied value
+     * is a FIELD MAP since ADR-0051 D1, so it has to be flattened rather than
+     * interpolated: every object stringifies to the same `[object Object]`, which
+     * would have left the signature constant and the selection alive across a
+     * filter change that no longer describes it. Field order is normalised so a
+     * re-serialisation that happens to emit the same fields in a different order
+     * does not read as a change.
+     */
+    function querySignature(): string {
+        const parts = [props.search?.value ?? ""];
+
+        for (const filter of props.filters ?? []) {
+            const fields = Object.entries(filter.value ?? {})
+                .map(([field, value]): string => `${field}=${Array.isArray(value) ? [...value].join(",") : (value ?? "")}`)
+                .sort();
+
+            parts.push(`${filter.name}:${fields.join("|")}`);
+        }
+
+        for (const [key, term] of Object.entries(props.columnSearches ?? {}).sort()) {
+            parts.push(`${key}~${term}`);
+        }
+
+        return parts.join(" ");
+    }
+
     watch(
-        () => [props.search?.value ?? "", ...(props.filters ?? []).map((filter) => filter.value ?? "")].join(" "),
+        querySignature,
         () => {
             // The opt-out keeps the mode too, exclude set and all, which is what
             // v5 does and what an author asking for it wants: a tracking-mode

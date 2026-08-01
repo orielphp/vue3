@@ -183,7 +183,7 @@ describe("useOrielTableState region scoping (ADR-0039 R2)", () => {
         state.toggleSort("title");
         expect(lastCallOptions()).toMatchObject({ only: ["regions.tasks"] });
 
-        state.setFilter("status", "open");
+        state.setFilter("status", { value: "open" });
         expect(lastCallOptions()).toMatchObject({ only: ["regions.tasks"] });
 
         state.onPerPage(25);

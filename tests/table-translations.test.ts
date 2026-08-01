@@ -17,7 +17,7 @@ const BASE_TABLE = {
     ],
     rows: [{ _key: "1", name: "Ada", role: "admin" }],
     search: { enabled: true },
-    filters: [{ name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: "admin" }],
+    filters: [{ name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: { value: "admin" } }],
     recordActions: [{ type: "action", props: { label: "View", url: "/members/{key}" } }],
     pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
 };

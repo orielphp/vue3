@@ -77,8 +77,8 @@ describe("an unnamespaced table (ADR-0037 T1 additivity)", () => {
         state.onPerPage(25);
         expect(lastParams().get("per_page")).toBe("25");
 
-        state.setFilter("status", "open");
-        expect(lastParams().get("filter[status]")).toBe("open");
+        state.setFilter("status", { value: "open" });
+        expect(lastParams().get("filter[status][value]")).toBe("open");
     });
 });
 
@@ -103,21 +103,21 @@ describe("a namespaced table (ADR-0037 T1)", () => {
         // unparseable tasks[filter[status]].
         const state = mountTableState({ queryStringIdentifier: "tasks" });
 
-        state.setFilter("status", "open");
+        state.setFilter("status", { value: "open" });
 
-        expect(lastParams().get("tasks[filter][status]")).toBe("open");
-        expect(lastParams().has("tasks[filter[status]]")).toBe(false);
+        expect(lastParams().get("tasks[filter][status][value]")).toBe("open");
+        expect(lastParams().has("tasks[filter[status][value]]")).toBe(false);
     });
 
     it("nests the deferred apply batch and the page reset together", () => {
         const state = mountTableState({ queryStringIdentifier: "tasks" });
 
-        state.applyFilters({ status: "done", owner: "ada" });
+        state.applyFilters({ status: { value: "done" }, owner: { value: "ada" } });
 
         const params = lastParams();
 
-        expect(params.get("tasks[filter][status]")).toBe("done");
-        expect(params.get("tasks[filter][owner]")).toBe("ada");
+        expect(params.get("tasks[filter][status][value]")).toBe("done");
+        expect(params.get("tasks[filter][owner][value]")).toBe("ada");
         // The universal page reset is namespaced too, or paging state would
         // leak across the two tables on the very interaction that resets it.
         expect(params.get("tasks[page]")).toBe("1");
@@ -127,10 +127,10 @@ describe("a namespaced table (ADR-0037 T1)", () => {
     it("clears a namespaced filter by deleting its nested key", () => {
         const state = mountTableState({ queryStringIdentifier: "tasks" });
 
-        window.history.replaceState({}, "", "/projects/1/edit?tasks%5Bfilter%5D%5Bstatus%5D=open");
-        state.setFilter("status", null);
+        window.history.replaceState({}, "", "/projects/1/edit?tasks%5Bfilter%5D%5Bstatus%5D%5Bvalue%5D=open");
+        state.setFilter("status", {});
 
-        expect(lastParams().has("tasks[filter][status]")).toBe(false);
+        expect(lastParams().has("tasks[filter][status][value]")).toBe(false);
     });
 
     it("keeps the explicit-clear form nested for a defaulted filter", () => {
@@ -142,7 +142,7 @@ describe("a namespaced table (ADR-0037 T1)", () => {
             filters: [{ name: "status", label: "Status", hasDefault: true }],
         });
 
-        state.setFilter("status", null);
+        state.setFilter("status", {});
 
         expect(lastParams().get("tasks[filter][status]")).toBe("");
     });
@@ -156,7 +156,7 @@ describe("two tables on one page", () => {
         window.history.replaceState(
             {},
             "",
-            "/projects/1/edit?sort=-name&page=4&per_page=50&filter%5Bstate%5D=active",
+            "/projects/1/edit?sort=-name&page=4&per_page=50&filter%5Bstate%5D%5Bvalue%5D=active",
         );
 
         const nested = mountTableState({ queryStringIdentifier: "tasks" });
@@ -165,7 +165,7 @@ describe("two tables on one page", () => {
         commitLastNavigation();
         // Paging LAST: applyFilters resets the page by design (ADR-0012 D7), so
         // asking for page 2 before it would assert the reset, not the paging.
-        nested.applyFilters({ status: "done" });
+        nested.applyFilters({ status: { value: "done" } });
         commitLastNavigation();
         nested.onPage(2);
 
@@ -174,13 +174,13 @@ describe("two tables on one page", () => {
         // The nested table wrote its own state...
         expect(params.get("tasks[sort]")).toBe("title");
         expect(params.get("tasks[page]")).toBe("2");
-        expect(params.get("tasks[filter][status]")).toBe("done");
+        expect(params.get("tasks[filter][status][value]")).toBe("done");
 
         // ...and the parent's survived every one of those writes verbatim.
         expect(params.get("sort")).toBe("-name");
         expect(params.get("page")).toBe("4");
         expect(params.get("per_page")).toBe("50");
-        expect(params.get("filter[state]")).toBe("active");
+        expect(params.get("filter[state][value]")).toBe("active");
     });
 
     it("leaves the nested table parameters untouched when the parent changes", () => {

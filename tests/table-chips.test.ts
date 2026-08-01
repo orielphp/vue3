@@ -29,7 +29,7 @@ const ACTIVE_TABLE = {
     ],
     rows: [{ _key: "1", name: "Ada", role: "admin" }],
     search: { enabled: true },
-    filters: [{ ...ROLE_FILTER, value: "admin" }],
+    filters: [{ ...ROLE_FILTER, value: { value: "admin" } }],
     pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
 };
 
@@ -105,8 +105,8 @@ describe("OrielTable active-filter chips", () => {
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
             filters: [
-                { name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: "admin" },
-                { name: "status", label: "Status", options: [{ value: "active", label: "Active" }], value: "active" },
+                { name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: { value: "admin" } },
+                { name: "status", label: "Status", options: [{ value: "active", label: "Active" }], value: { value: "active" } },
             ],
         });
         const removes = wrapper.findAll('[data-slot="table-filter-chip-remove"]');
@@ -152,7 +152,7 @@ describe("OrielTable filter chips breadth (ADR-0030)", () => {
     it("renders one chip per selected value of a multiple filter", () => {
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
-            filters: [{ ...ROLE_FILTER, multiple: true, value: ["admin", "member"] }],
+            filters: [{ ...ROLE_FILTER, multiple: true, value: { values: ["admin", "member"] } }],
         });
         const chips = wrapper.findAll('[data-slot="table-filter-chip"]');
 
@@ -162,13 +162,17 @@ describe("OrielTable filter chips breadth (ADR-0030)", () => {
     it("narrows a multiple filter to the remaining values on chip removal", async () => {
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
-            filters: [{ ...ROLE_FILTER, multiple: true, value: ["admin", "member"] }],
+            filters: [{ ...ROLE_FILTER, multiple: true, value: { values: ["admin", "member"] } }],
         });
 
         await wrapper.findAll('[data-slot="table-filter-chip-remove"]')[0]!.trigger("click");
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
-        expect(lastVisitUrl()).toContain("filter[role]=member");
+        // The narrowed values array keeps the untouched member (ADR-0051
+        // D1/D4a): a real repeated-bracket entry, not the retired comma join,
+        // and the removed member must not linger in the written array.
+        expect(lastVisitUrl()).toContain("filter[role][values][]=member");
+        expect(lastVisitUrl()).not.toContain("filter[role][values][]=admin");
         expect(lastVisitUrl()).toContain("page=1");
     });
 
@@ -176,7 +180,7 @@ describe("OrielTable filter chips breadth (ADR-0030)", () => {
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
             filters: [
-                { name: "verified", label: "Verified", type: "ternary", trueLabel: "Verified users", falseLabel: "Unverified", value: "0" },
+                { name: "verified", label: "Verified", type: "ternary", trueLabel: "Verified users", falseLabel: "Unverified", value: { value: "0" } },
             ],
         });
 
@@ -186,7 +190,7 @@ describe("OrielTable filter chips breadth (ADR-0030)", () => {
     it("labels a base filter chip with the label alone", () => {
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
-            filters: [{ name: "recent", label: "Recent signups", type: "base", value: true }],
+            filters: [{ name: "recent", label: "Recent signups", type: "base", value: { isActive: "1" } }],
         });
 
         expect(wrapper.find('[data-slot="table-filter-chip"]').text()).toBe("Recent signups");

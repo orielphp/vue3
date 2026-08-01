@@ -1,6 +1,7 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
 import { getCurrentInstance, inject, ref } from "vue";
+import type { OrielNode } from "@/protocol";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "./orielPage";
 
 export interface TableSortState {
@@ -18,12 +19,26 @@ export interface TableFilterOption {
     label: string;
 }
 
-// A filter's wire object (ADR-0012 D3, broadened by ADR-0030 D7): the select
-// is the untyped default; 'ternary' and 'base' ride the type discriminator.
-// value is a string for a single select or a ternary ('1'/'0'), a string list
-// for multiple(), and true for an active base filter. hasDefault marks a
-// defaulted filter, whose clear must write the explicit-clear form
-// (filter[name]=) instead of deleting the parameter.
+// A filter's field, keyed under its own Filament v5 field name (ADR-0051
+// D1/D4a, BREAKING): a string for a scalar field (a base filter's `isActive`,
+// a ternary or single select's `value`, one field of a filter's own schema),
+// a string array for a multiple select's `values`, or null when that field
+// carries nothing.
+export type FilterFieldValue = string | string[] | null;
+
+// The field map a filter's wire `value` now is: one entry per Filament field
+// name, e.g. { isActive: '1' }, { value: '0' }, { values: ['admin', 'member'] },
+// or { from: '2026-02-01', to: '2026-02-14' } for a filter with its own schema.
+export type FilterFields = Record<string, FilterFieldValue>;
+
+// A filter's wire object (ADR-0012 D3, broadened by ADR-0030 D7, re-keyed by
+// ADR-0051 D1/D4a): the select is the untyped default; 'ternary' and 'base'
+// ride the type discriminator. value is the field map above, and is absent
+// entirely when nothing is applied. hasDefault marks a defaulted filter, whose
+// clear must write the explicit-clear form (filter[name]=) instead of
+// deleting the parameter. schema carries a filter's own field nodes when it
+// renders one (ADR-0051 D4a), e.g. the two date fields of a "published"
+// filter.
 export interface TableFilterState {
     name: string;
     label: string;
@@ -39,33 +54,45 @@ export interface TableFilterState {
     // client-side, optionsUrl serves typed queries from the endpoint.
     searchable?: boolean;
     optionsUrl?: string;
-    value?: string | string[] | boolean;
+    // A filter carrying its own schema (ADR-0051 D4a), one node per field.
+    schema?: OrielNode[];
+    value?: FilterFields;
+}
+
+// Whether a field map has at least one field actually holding something: a
+// non-empty string, or a non-empty array. Shared by isFilterActive (the
+// applied filter.value) and the mutators below (a pending fields draft that
+// has not landed in props yet).
+function fieldsAreActive(fields: FilterFields): boolean {
+    return Object.values(fields).some((value) => (Array.isArray(value) ? value.length > 0 : typeof value === "string" && value !== ""));
 }
 
 // Whether a filter's wire value reads as active (drives the trigger badge, the
 // chips row, and the filtered empty state). The badge counts active filters,
 // not active values (ADR-0030 D6).
 export function isFilterActive(filter: TableFilterState): boolean {
-    if (Array.isArray(filter.value)) {
-        return filter.value.length > 0;
-    }
-
-    return filter.value === true || (typeof filter.value === "string" && filter.value !== "");
+    return fieldsAreActive(filter.value ?? {});
 }
 
-// A filter's applied value as its URL parameter string, or null when inactive:
-// multiple values join on the spatie comma, a base filter's true is the '1'
-// activation token.
-export function filterParamValue(filter: TableFilterState): string | null {
-    if (Array.isArray(filter.value)) {
-        return filter.value.length > 0 ? filter.value.join(",") : null;
+/**
+ * A filter's applied field map, or {} when nothing is applied. Replaces
+ * filterParamValue (ADR-0051 D1/D4a, BREAKING): the wire dialect is no longer
+ * one string per filter, so there is no longer one string to hand back. A
+ * caller seeding a pending-edit draft (the toolbar's popover, the chips row)
+ * reads this map directly instead of re-parsing a joined string.
+ */
+export function filterFields(filter: TableFilterState): FilterFields {
+    // A COPY, not the wire object itself. The one caller seeds a pending buffer
+    // with this, and a buffer that aliases the props it was seeded from is a
+    // footgun waiting for the first writer that mutates in place rather than
+    // replacing.
+    const fields: FilterFields = {};
+
+    for (const [field, value] of Object.entries(filter.value ?? {})) {
+        fields[field] = Array.isArray(value) ? [...value] : value;
     }
 
-    if (filter.value === true) {
-        return "1";
-    }
-
-    return typeof filter.value === "string" && filter.value !== "" ? filter.value : null;
+    return fields;
 }
 
 // The reactive table props the state machine reads. It is deliberately narrow:
@@ -83,6 +110,12 @@ interface TableStateProps {
     // on the same page cannot collide. When absent, the bare keys are written
     // exactly as before, which is what keeps the change additive.
     queryStringIdentifier?: string;
+    // The currently applied per-column search terms, keyed by column (ADR-0051
+    // D1). resetFilters() needs every key that is currently in play so it can
+    // clear each one; reading them off props mirrors how filters/search are
+    // already read, rather than re-deriving the set by parsing the URL, which
+    // would mean duplicating paramName()'s namespacing logic in reverse.
+    columnSearches?: Record<string, string>;
 }
 
 // Typing debounce before the search navigates, so a keystroke does not fire a
@@ -162,14 +195,45 @@ export function useOrielTableState(props: TableStateProps) {
             : `${identifier}[${key.slice(0, bracket)}]${key.slice(bracket)}`;
     }
 
-    function navigate(params: Record<string, string | null>): void {
+    /**
+     * dropPrefixes lets a caller drop a whole parameter subtree before writing
+     * the params that replace it (ADR-0051 D1/D4a): a filter's fields no
+     * longer live at one key, so switching a multiple select from two members
+     * to one, or clearing a filter outright, has to remove every field key
+     * that a previous state left behind, not just the ones the new state
+     * still writes. Each prefix is matched by plain NAME prefix against the
+     * already-namespaced wire key (the caller passes prefixes through
+     * paramName() itself), which is safe against a name like "role" colliding
+     * with "roleX" because every prefix this composable builds closes its own
+     * bracket (`filter[role]`, never `filter[role`).
+     *
+     * A string[] param value writes one repeated bracketed entry per member
+     * (the real array form ADR-0051 D1 replaces the retired comma-join with),
+     * deleting any prior entries under that key first so a shrinking selection
+     * cannot leave a stale trailing member.
+     */
+    function navigate(params: Record<string, string | string[] | null>, dropPrefixes: string[] = []): void {
         const url = new URL(window.location.href);
+
+        if (dropPrefixes.length > 0) {
+            for (const existingKey of new Set(url.searchParams.keys())) {
+                if (dropPrefixes.some((prefix) => existingKey.startsWith(prefix))) {
+                    url.searchParams.delete(existingKey);
+                }
+            }
+        }
 
         for (const [logical, value] of Object.entries(params)) {
             const key = paramName(logical);
 
             if (value === null) {
                 url.searchParams.delete(key);
+            } else if (Array.isArray(value)) {
+                url.searchParams.delete(key);
+
+                for (const member of value) {
+                    url.searchParams.append(key, member);
+                }
             } else {
                 url.searchParams.set(key, value);
             }
@@ -252,50 +316,115 @@ export function useOrielTableState(props: TableStateProps) {
         return filter?.hasDefault ? "" : null;
     }
 
-    // A filter travels as the spatie bracket parameter filter[name]=value; an
-    // empty selection clears it (per the filter's clear form above).
-    function setFilter(name: string, value: string | null): void {
-        navigate({ [`filter[${name}]`]: value === null || value === "" ? clearedParam(name) : value, page: "1" });
+    // A staged filter: the field-keyed params it still writes, and the
+    // subtree prefix to drop before writing them. Pure and per-filter (ADR-0051
+    // D1/D4a): a multiple select's array field becomes the repeated-bracket
+    // form navigate() knows how to write, every other field a plain string.
+    // When nothing in the map is actually active, params holds the filter's
+    // clear form instead, exactly as an inactive filter has always cleared;
+    // either way the subtree drop still runs, so a narrowed multiple selection
+    // or a fully cleared filter never leaves a stale field parameter behind.
+    function stageFilter(name: string, fields: FilterFields): { params: Record<string, string | string[] | null>; dropPrefix: string } {
+        const dropPrefix = paramName(`filter[${name}]`);
+
+        if (!fieldsAreActive(fields)) {
+            return { params: { [`filter[${name}]`]: clearedParam(name) }, dropPrefix };
+        }
+
+        const params: Record<string, string | string[] | null> = {};
+
+        for (const [field, value] of Object.entries(fields)) {
+            if (value === null) {
+                continue;
+            }
+
+            params[`filter[${name}][${field}]${Array.isArray(value) ? "[]" : ""}`] = value;
+        }
+
+        return { params, dropPrefix };
+    }
+
+    // A filter travels as the spatie bracket parameter filter[name], now
+    // field-keyed underneath it (ADR-0051 D1/D4a): stageFilter's subtree drop
+    // clears the filter's whole prior subtree before its fields are written.
+    function setFilter(name: string, fields: FilterFields): void {
+        const staged = stageFilter(name, fields);
+
+        navigate({ ...staged.params, page: "1" }, [staged.dropPrefix]);
     }
 
     // The deferred-application batch (ADR-0030 D5): one navigation carrying
-    // every pending filter verdict from the popover's Apply button. A null
-    // verdict clears per the filter's clear form.
-    function applyFilters(pending: Record<string, string | null>): void {
-        const params: Record<string, string | null> = { page: "1" };
+    // every pending filter's field map from the popover's Apply button, same
+    // per-filter subtree-drop rules as setFilter (ADR-0051 D1/D4a).
+    function applyFilters(pending: Record<string, FilterFields>): void {
+        const staged = Object.entries(pending).map(([name, fields]) => stageFilter(name, fields));
+        const params = staged.reduce<Record<string, string | string[] | null>>((merged, entry) => ({ ...merged, ...entry.params }), { page: "1" });
 
-        for (const [name, value] of Object.entries(pending)) {
-            params[`filter[${name}]`] = value === null || value === "" ? clearedParam(name) : value;
-        }
-
-        navigate(params);
+        navigate(params, staged.map((entry) => entry.dropPrefix));
     }
 
-    // Clears the search and every filter, returning to page 1. Backs the
-    // no-results reset affordance (ADR-0012 D6).
+    // Clears the search, every filter, and every per-column search, returning
+    // to page 1. Backs the no-results reset affordance (ADR-0012 D6): a
+    // leftover column search would leave the table still empty after the
+    // reader asked for everything back, so this is the one mutator that
+    // reaches past filters into column_search too (ADR-0051).
     function resetFilters(): void {
-        const params: Record<string, string | null> = { search: null, page: "1" };
+        const staged = (props.filters ?? []).map((filter) => stageFilter(filter.name, {}));
+        const filterParams = staged.reduce<Record<string, string | string[] | null>>((merged, entry) => ({ ...merged, ...entry.params }), {});
+        const columnSearchParams = Object.fromEntries(
+            Object.keys(props.columnSearches ?? {}).map((key) => [`column_search[${key}]`, null]),
+        ) as Record<string, string | string[] | null>;
 
-        for (const filter of props.filters ?? []) {
-            params[`filter[${filter.name}]`] = clearedParam(filter.name);
-        }
-
-        navigate(params);
+        navigate({ search: null, page: "1", ...filterParams, ...columnSearchParams }, staged.map((entry) => entry.dropPrefix));
     }
 
-    // Clears every filter but leaves the search term in place, returning to
-    // page 1. Backs the active-filter chip row's clear-all, which is scoped to
-    // filters alone because the search term keeps its own input (ADR-0012
-    // amendment A2).
+    // Clears every filter but leaves the search term AND every per-column
+    // search in place, returning to page 1. Backs the active-filter chip
+    // row's clear-all, which stays scoped to filters alone: the global search
+    // keeps its own input (ADR-0012 amendment A2), and column search is a
+    // distinct affordance clearFilters was never scoped to touch (ADR-0051).
     function clearFilters(): void {
-        const params: Record<string, string | null> = { page: "1" };
+        const staged = (props.filters ?? []).map((filter) => stageFilter(filter.name, {}));
+        const filterParams = staged.reduce<Record<string, string | string[] | null>>((merged, entry) => ({ ...merged, ...entry.params }), {});
 
-        for (const filter of props.filters ?? []) {
-            params[`filter[${filter.name}]`] = clearedParam(filter.name);
-        }
-
-        navigate(params);
+        navigate({ page: "1", ...filterParams }, staged.map((entry) => entry.dropPrefix));
     }
 
-    return { loading, isSorted, toggleSort, setSort, onPage, onPerPage, setSearch, setFilter, applyFilters, resetFilters, clearFilters };
+    // Per-column search terms share the single table-level debounce constant
+    // the global search uses, but not a single debounced function: a debounce
+    // closure remembers only its own last call, so one function shared across
+    // column keys would let the most recent keystroke's key win and silently
+    // drop the others typed in the same window. Each column key gets its own
+    // debounced writer instead, memoized so a key debounces against its own
+    // prior calls only.
+    const columnSearchWriters = new Map<string, (term: string) => void>();
+
+    function setColumnSearch(key: string, term: string): void {
+        let writer = columnSearchWriters.get(key);
+
+        if (writer === undefined) {
+            writer = useDebounceFn((value: string): void => {
+                navigate({ [`column_search[${key}]`]: value === "" ? null : value, page: "1" });
+            }, SEARCH_DEBOUNCE_MS);
+
+            columnSearchWriters.set(key, writer);
+        }
+
+        writer(term);
+    }
+
+    return {
+        loading,
+        isSorted,
+        toggleSort,
+        setSort,
+        onPage,
+        onPerPage,
+        setSearch,
+        setFilter,
+        applyFilters,
+        resetFilters,
+        clearFilters,
+        setColumnSearch,
+    };
 }

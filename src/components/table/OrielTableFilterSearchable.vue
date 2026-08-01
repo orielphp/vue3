@@ -5,7 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import type { ComboOption } from "@/composables/orielOptionsCombobox";
-import type { TableFilterState } from "@/composables/orielTableState";
+import type { FilterFieldValue, TableFilterState } from "@/composables/orielTableState";
 import { cn } from "@/lib/utils";
 
 // A searchable select filter's popover control (ADR-0031 D7): the combobox
@@ -19,8 +19,12 @@ import { cn } from "@/lib/utils";
 // pressing the selected row clears it.
 const props = defineProps<{
     filter: TableFilterState;
-    pending: string | null;
-    setPending: (value: string | null) => void;
+    // A single filter's pending is a string (the `value` field); a multiple()
+    // filter's is a real array (the `values` field, ADR-0051 D4a, retiring the
+    // ADR-0030 D4 comma convention this used to split/join). Which field name
+    // either resolves to is the caller's concern, not this component's.
+    pending: FilterFieldValue;
+    setPending: (value: FilterFieldValue) => void;
     searchPrompt: string;
     loadingLabel: string;
     noResultsLabel: string;
@@ -63,9 +67,11 @@ const listState = computed<"loading" | "no-results" | "search-prompt" | "no-opti
     return props.filter.optionsUrl !== undefined ? "search-prompt" : "no-options";
 });
 
-const pendingMembers = computed<string[]>(() =>
-    typeof props.pending === "string" && props.pending !== "" ? props.pending.split(",") : [],
-);
+// A multiple() filter's pending members, read directly off the real array
+// field (ADR-0051 D4a): no more splitting a joined string, which is also what
+// stops a comma inside an option value (now legal, per the same amendment)
+// from being misread as a separator.
+const pendingMembers = computed<string[]>(() => (Array.isArray(props.pending) ? props.pending : []));
 
 function toggleMember(member: string, checked: boolean): void {
     const members = pendingMembers.value.filter((candidate) => candidate !== member);
@@ -74,7 +80,7 @@ function toggleMember(member: string, checked: boolean): void {
         members.push(member);
     }
 
-    props.setPending(members.length > 0 ? members.join(",") : null);
+    props.setPending(members.length > 0 ? members : null);
 }
 
 function pressSingle(value: string): void {
