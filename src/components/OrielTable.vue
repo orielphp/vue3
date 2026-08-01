@@ -933,21 +933,30 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
                 </TableRow>
-            </TableHeader>
-            <TableBody>
                 <!--
-                  The per-column search row (ADR-0051 D3): the FIRST child of
-                  <tbody>, matching v5 (index.blade.php:1945-1995) exactly —
-                  its own <tr>, one <td> per rendered column, NOT inside the
-                  header <th>, and rendered even when there are zero rows
-                  (unconditional on loading/empty/data below it). The leading
-                  selection cell and trailing actions cell mirror the counts
-                  the data row below emits, so this row cannot go out of
+                  The per-column search row (ADR-0051 D3), one <td>-shaped cell
+                  per rendered column, rendered even when there are zero rows so
+                  a search that matches nothing keeps its inputs.
+
+                  DIVERGENCE from v5, deliberate. v5 puts this row inside
+                  <tbody> as its first child (index.blade.php:1932-1995), which
+                  makes a row of CHROME indistinguishable from a record: every
+                  `tbody tr:first-child` selector silently starts pointing at
+                  the inputs instead of the first record, and anything counting
+                  rows (assistive tech announcing "row 1 of N" included) counts
+                  one that holds no data. It lives in <thead> here, which is
+                  where a per-column filter row conventionally sits and which
+                  keeps "the first row of the body" meaning the first record for
+                  every consumer. The cells stay <th>-free: they are ordinary
+                  cells in a header row, carrying no column scope of their own.
+
+                  The leading selection cell and trailing actions cell mirror
+                  the counts the data row emits, so this row cannot go out of
                   alignment with it if either ever changes.
 
                   Columns-layout mode renders no <table> at all (ADR-0034 L1),
-                  so this row has no home there; that branch simply never
-                  reaches this template.
+                  so this row has no home there; that branch never reaches this
+                  template.
                 -->
                 <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row">
                     <TableCell v-if="hasSelection" class="w-10" />
@@ -963,6 +972,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     </TableCell>
                     <TableCell v-if="hasRecordActions" />
                 </TableRow>
+            </TableHeader>
+            <TableBody>
                 <template v-if="loading">
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
                         <TableCell v-if="hasSelection">
