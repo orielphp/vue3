@@ -160,6 +160,13 @@ describe("the results", () => {
         const labels = wrapper.findAll('[data-slot="global-search-group-label"]').map((node) => node.text());
         expect(labels).toEqual(["users", "projects"]);
 
+        // The heading is CAPITALIZED at the presentation layer and the label data
+        // stays exactly as the resource derived it, which is what v5 does too:
+        // `.fi-global-search-result-group-header` carries Tailwind's `capitalize`
+        // (verified at v5.7.5) over a `getPluralModelLabel()` that is lowercase.
+        // The text above is the data half of that claim; this is the styling half.
+        expect(wrapper.get('[data-slot="global-search-group-label"]').classes()).toContain("capitalize");
+
         const details = wrapper.findAll('[data-slot="global-search-result-details"]');
         expect(details).toHaveLength(2);
         expect(details[0]?.text()).toContain("Team: Platform");
