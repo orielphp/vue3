@@ -36,7 +36,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
 import { useOrielField } from "@/composables/orielForm";
-import { useOrielModals } from "@/composables/orielModals";
+import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { CreatedOptionPair } from "@/lib/optionResults";
 import {
     CREATED_OPTION_TOKEN_KEY,
@@ -376,9 +376,15 @@ function openOptionModal(node: OrielNode): void {
     // where an edit was expected appends the record it really created.
     registerOptionResult(token, { created: applyCreated, updated: applyUpdated });
 
+    // The prefill url is RESOLVED from the node rather than left to the marker
+    // alone: `modal.prefill` is what the node declares, and the host fetches the
+    // url the open() call hands it. Declaring the marker without resolving it is
+    // exactly how the edit modal first shipped opening empty, with a unit test
+    // green on the marker and the browser layer catching the effect.
+    //
     // A fresh token per open is what makes idempotence structural: the token is
     // consumed on arrival, so a repeated flash of the same one routes nowhere.
-    modals.open(node, undefined, undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
+    modals.open(node, resolvePrefillUrl(node), undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
 }
 
 function openCreateModal(): void {
@@ -688,7 +694,13 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             </SelectContent>
         </Select>
 
-            <!-- The create affordance sits OUTSIDE the combobox anchor on
+            <!-- The affordance size follows the CONTROL it serves rather than being
+            fixed: the plain listbox trigger is h-8 and the combobox anchor is
+            min-h-9, so one size left a 4px overhang on every plain select. That was
+            already true of the create button alone (ADR-0046) and the visual review
+            of the second one is what caught it.
+
+            The create affordance sits OUTSIDE the combobox anchor on
             purpose. The anchor's open-on-focus contract is driven by native
             listeners bound to the input itself, so a focusable sibling inside it
             would have to re-derive that contract for every select, not just the
@@ -699,7 +711,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 v-if="createOption"
                 type="button"
                 variant="outline"
-                size="icon-lg"
+                :size="combobox ? 'icon-lg' : 'icon'"
                 :disabled="disabled"
                 :aria-label="createOption.label"
                 data-oriel-select-create
@@ -718,7 +730,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 v-if="editOption && canEditOption"
                 type="button"
                 variant="outline"
-                size="icon-lg"
+                :size="combobox ? 'icon-lg' : 'icon'"
                 :disabled="disabled"
                 :aria-label="editOption.label"
                 data-oriel-select-edit

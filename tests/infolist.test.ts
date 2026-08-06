@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
@@ -552,5 +552,68 @@ describe("blank structured values", () => {
 
         expect(wrapper.find("[data-slot='badge']").text()).toBe("Active");
         expect(wrapper.find("[data-slot='entry-placeholder']").exists()).toBe(false);
+    });
+});
+
+/**
+ * ADR-0053 D1: the code entry, and the two properties that make its markup prop
+ * safe to render as markup rather than as text.
+ */
+describe("the code entry", () => {
+    const cell = {
+        code: "echo 1;",
+        html: '<pre class="phiki language-php" style="color: #24292e;--phiki-dark-color: #f0f3f6;"><code><span class="token">echo</span> <span class="token">1;</span></code></pre>',
+    };
+
+    function mountCode(overrides: Record<string, unknown> = {}) {
+        return mount(OrielNodeRenderer, {
+            props: {
+                node: {
+                    type: "code-entry",
+                    props: { label: "Snippet", value: cell, ...overrides },
+                },
+            },
+        });
+    }
+
+    it("renders the server's markup as markup, not as escaped text", () => {
+        const wrapper = mountCode();
+
+        expect(wrapper.find("pre.phiki").exists()).toBe(true);
+        expect(wrapper.findAll("span.token")).toHaveLength(2);
+        // The negative half: a renderer that printed the prop as text would show the
+        // tags to the reader, which is the visible symptom of getting this wrong.
+        expect(wrapper.text()).not.toContain("<pre");
+    });
+
+    it("shows the placeholder and no markup container when the state is blank", () => {
+        const wrapper = mountCode({ value: null, placeholder: "No snippet" });
+
+        expect(wrapper.text()).toContain("No snippet");
+        expect(wrapper.find("pre.phiki").exists()).toBe(false);
+        // The positive control is the case above, which does render one.
+    });
+
+    it("renders no copy affordance unless the entry declares one", () => {
+        expect(mountCode().find("[data-oriel-code-copy]").exists()).toBe(false);
+        expect(mountCode({ copyable: true }).find("[data-oriel-code-copy]").exists()).toBe(true);
+    });
+
+    it("copies the RAW code rather than the highlighter's markup", async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+
+        Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+
+        const wrapper = mountCode({ copyable: true });
+
+        await wrapper.find("[data-oriel-code-copy]").trigger("click");
+
+        expect(writeText).toHaveBeenCalledWith("echo 1;");
+    });
+
+    it("names the copy trigger after the entry it serves", () => {
+        const wrapper = mountCode({ copyable: true, copyLabel: "Copy :label" });
+
+        expect(wrapper.find("[data-oriel-code-copy]").attributes("aria-label")).toBe("Copy Snippet");
     });
 });
