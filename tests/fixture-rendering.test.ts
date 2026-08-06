@@ -427,7 +427,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         // ADR-0046: the affordance renders beside the combobox carrying the
         // wire's localized accessible name, and the create form itself stays in
-        // the children rather than rendering into the field.
+        // its slot rather than rendering into the field.
         const create = wrapper.find("[data-oriel-select-create]");
 
         expect(create.exists()).toBe(true);
@@ -435,6 +435,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(create.attributes("type")).toBe("button");
         expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
         expect(wrapper.find('[data-slot="input"]').exists()).toBe(false);
+    },
+
+    "nodes/select-edit-option.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-edit-option.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0053 D2: both affordances render beside the control, each carrying
+        // its own localized name, and NEITHER form renders into the field. The edit
+        // one is present because the fixture's default selects an option; the
+        // absent-selection case is a unit test rather than a fixture, since a
+        // fixture cannot express "after the reader clears the value".
+        const create = wrapper.find("[data-oriel-select-create]");
+        const edit = wrapper.find("[data-oriel-select-edit]");
+
+        expect(create.attributes("aria-label")).toBe("Create");
+        expect(edit.exists()).toBe(true);
+        expect(edit.attributes("aria-label")).toBe("Edit");
+        expect(edit.attributes("type")).toBe("button");
+        // One text input in the field's own markup would mean a form leaked out of
+        // a slot; the plain listbox renders no input at all.
+        expect(wrapper.findAll('[data-slot="input"]')).toHaveLength(0);
     },
 
     "nodes/toggle.json": () => {

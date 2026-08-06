@@ -27,7 +27,7 @@ import {
     ComboboxRoot,
     useFilter,
 } from "reka-ui";
-import { ChevronDown, Plus, X } from "@lucide/vue";
+import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { Button } from "@/components/ui/button";
@@ -37,14 +37,14 @@ import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
 import { useOrielField } from "@/composables/orielForm";
 import { useOrielModals } from "@/composables/orielModals";
-import type { CreatedOptionPair } from "@/lib/createdOptions";
+import type { CreatedOptionPair } from "@/lib/optionResults";
 import {
     CREATED_OPTION_TOKEN_KEY,
-    consumeCreatedOptions,
+    consumeOptionResults,
     mintCreatedOptionToken,
-    registerCreatedOption,
-    unregisterCreatedOption,
-} from "@/lib/createdOptions";
+    registerOptionResult,
+    unregisterOptionResult,
+} from "@/lib/optionResults";
 import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
 
@@ -76,9 +76,11 @@ const props = defineProps<{
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
     hiddenLabel?: boolean;
-    // ADR-0046: the create-option chrome. The form itself is the node's own
-    // children, which is why this adapter takes the raw node.
+    // ADR-0046 and ADR-0053: the two option-form chrome objects. The forms
+    // themselves ride the node's `create-option` and `edit-option` slots, which is
+    // why this adapter takes the raw node.
     createOption?: { url: string; label: string; heading: string };
+    editOption?: { url: string; label: string; heading: string; submitLabel: string };
     node?: OrielNode;
 }>();
 
@@ -131,11 +133,51 @@ const { contains } = useFilter({ sensitivity: "base" });
 // redirect that DOES bring it back is deduplicated by value below.
 const created = ref<SelectOption[]>([]);
 
-// What both presentations list: the wire's options plus anything created here.
+// Labels edited through this field during this visit (ADR-0053 D2). They cannot be
+// written into `created`, because the option that was edited is usually the WIRE's
+// own, and this component does not get to mutate its props. So the new label rides
+// an overrides map that is applied where the lists are composed, which covers a
+// wire option, a created one, and an async result alike.
+const editedLabels = ref(new Map<string | number, string>());
+
+/**
+ * Bumped whenever an edit changes a label, and used to KEY the control so it
+ * remounts (ADR-0053 D2).
+ *
+ * This is not blunt for want of a narrower fix; it is the narrowest fix there is,
+ * because both presentations cache the rendered label and neither re-derives it
+ * from a label change. reka's `SelectItem` captures its `textValue` once at mount
+ * (`textValue.value = ((textValue.value || node?.textContent) ?? "").trim()`), and
+ * its `ComboboxInput` re-runs `displayValue` only from `resetSearchTerm`, which
+ * fires on a selection or a close. The value is deliberately unchanged by an edit,
+ * so nothing either of them listens to has moved.
+ *
+ * Filament has the same problem and solves it the same way one layer over: its edit
+ * action deletes the cached label and re-reads it. The difference is that its
+ * re-read is a second RPC and this is a remount of one control, with the label
+ * already in hand.
+ *
+ * It is safe where it happens: the edit modal has just closed, so the control is
+ * closed and focus is returning to the field rather than sitting inside it.
+ */
+const displayRevision = ref(0);
+
+/** The pair as it should now READ, whichever list it came from. */
+function withEditedLabel(option: SelectOption): SelectOption {
+    const edited = editedLabels.value.get(option.value);
+
+    return edited === undefined ? option : { ...option, label: edited };
+}
+
+// What both presentations list: the wire's options plus anything created here, each
+// carrying whatever label an edit has since given it.
 const availableOptions = computed<SelectOption[]>(() => {
     const known = new Set((props.options ?? []).map((option) => option.value));
 
-    return [...(props.options ?? []), ...created.value.filter((option) => !known.has(option.value))];
+    return [
+        ...(props.options ?? []),
+        ...created.value.filter((option) => !known.has(option.value)),
+    ].map(withEditedLabel);
 });
 
 const async = useAsyncOptions({
@@ -145,7 +187,7 @@ const async = useAsyncOptions({
 });
 
 const combo = useOptionsCombobox({
-    options: () => (async.active.value ? async.results.value : availableOptions.value),
+    options: () => (async.active.value ? async.results.value.map(withEditedLabel) : availableOptions.value),
     selectedValues: () => values.value,
     query,
     showWhenEmpty: () => true,
@@ -201,7 +243,7 @@ const modals = useOrielModals();
 
 // Read defensively, the orielErrorMessages() pattern: a select mounted outside
 // an Inertia page (which is how every unit test mounts one) has no page object.
-const page = usePage() as { props?: { oriel?: { createdOptions?: unknown } } } | undefined;
+const page = usePage() as { props?: { oriel?: { createdOptions?: unknown; updatedOptions?: unknown } } } | undefined;
 
 // The token this select is waiting on. Held here rather than in the registry's
 // key space so a second open replaces the first, and released on unmount so a
@@ -210,7 +252,7 @@ let pendingToken: string | undefined;
 
 function releaseToken(): void {
     if (pendingToken !== undefined) {
-        unregisterCreatedOption(pendingToken);
+        unregisterOptionResult(pendingToken);
         pendingToken = undefined;
     }
 }
@@ -236,45 +278,137 @@ function applyCreated(pair: CreatedOptionPair): void {
     commitModel(props.multiple ? [...values.value, pair.value] : pair.value);
 }
 
-// The create modal's node, action-shaped so OrielModal renders it exactly as it
-// renders a clicked action's modal: props.action is where it submits, the modal
-// object is its chrome, and the children are the form.
-const createModalNode = computed<OrielNode>(() => ({
-    type: "action",
-    props: {
-        label: props.createOption?.label,
-        action: props.createOption?.url,
-        method: "post",
-        // The submit label DEFAULTS to the same localized "Create" the button
-        // carries, which is v5's default for this modal; without it the generic
-        // form default ("Submit") showed, which the visual review caught. It is
-        // a default, not a setter: v5 has no createOptionModalSubmitActionLabel
-        // either, and reaches this only through the closure that does not port.
-        modal: { heading: props.createOption?.heading, submitLabel: props.createOption?.label },
-    },
-    children: props.node?.children ?? [],
-}));
+/**
+ * An edited pair REPLACES the option it names rather than appending beside it
+ * (ADR-0053 D2). The value identifies which option was edited and does not change,
+ * which is v5's semantics: its edit action refreshes the label and never touches
+ * the field's state.
+ */
+function applyUpdated(pair: CreatedOptionPair): void {
+    pendingToken = undefined;
+
+    // Both halves of the display path, because they answer different presentations:
+    // the combobox labels from the map, the plain listbox renders the item it was
+    // given. Replacing in one and not the other is exactly the defect ADR-0046's
+    // browser layer caught on the create side, one message type earlier.
+    learn([{ value: pair.value, label: pair.label }]);
+    editedLabels.value = new Map(editedLabels.value).set(pair.value, pair.label);
+    displayRevision.value += 1;
+
+    // Re-committing the value it already holds is deliberate, not a no-op: the pair
+    // the reader is looking at has changed, so a stale verdict retires (ADR-0043)
+    // and a live() field re-checks, exactly as an arriving created option does.
+    commitModel(props.multiple ? [...values.value] : (model.value ?? ""));
+}
+
+/**
+ * A modal node for one of the two option forms, action-shaped so OrielModal renders
+ * it exactly as it renders a clicked action's modal: `action` is where it submits,
+ * the `modal` object is its chrome, and the children are the form.
+ */
+function optionModalNode(
+    chrome: { url: string; label: string; heading: string; submitLabel?: string },
+    slot: string,
+    prefill: boolean,
+): OrielNode {
+    return {
+        type: "action",
+        props: {
+            label: chrome.label,
+            action: chrome.url,
+            method: "post",
+            // The submit label is a DEFAULT rather than a setter, for both modals:
+            // v5 has neither a createOptionModalSubmitActionLabel nor an edit
+            // equivalent, reaching both only through the Action-mutating closure
+            // that does not port. The create modal's three words are all "Create",
+            // so it reuses its own label; the edit modal submits with "Save",
+            // which is what v5 hardcodes on it.
+            // Prefill is the ADR-0018 A2 seam: `true` means GET this same url when
+            // the modal opens and fill the form from the JSON it answers with. That
+            // is how the edit modal comes up filled, and it keeps v5's actual
+            // property, which is that the values are read fresh at open time.
+            modal: {
+                heading: chrome.heading,
+                submitLabel: chrome.submitLabel ?? chrome.label,
+                ...(prefill ? { prefill: true } : {}),
+            },
+        },
+        children: props.node?.slots?.[slot] ?? [],
+    };
+}
+
+const createModalNode = computed<OrielNode>(() =>
+    optionModalNode(props.createOption ?? { url: "", label: "", heading: "" }, "create-option", false),
+);
+
+/**
+ * The edit modal's node, with the selected value substituted into the url.
+ *
+ * `{key}` is the same placeholder a row action's url carries and means the same
+ * thing, so the substitution reads the same way here: the key of the one record the
+ * url addresses. The value is encoded, because it reaches a URL path.
+ */
+const editModalNode = computed<OrielNode>(() => {
+    const chrome = props.editOption;
+    const value = values.value[0];
+
+    return optionModalNode(
+        {
+            ...(chrome ?? { url: "", label: "", heading: "", submitLabel: "" }),
+            url: (chrome?.url ?? "").replaceAll("{key}", encodeURIComponent(String(value ?? ""))),
+        },
+        "edit-option",
+        true,
+    );
+});
+
+/** Whether an edit affordance can act, which is v5's `visible(fn () => filled($state))`. */
+const canEditOption = computed(() => props.editOption !== undefined && values.value.length === 1);
+
+function openOptionModal(node: OrielNode): void {
+    releaseToken();
+
+    const token = mintCreatedOptionToken();
+
+    pendingToken = token;
+    // BOTH handlers, for one token. Which one runs is decided by the key the pair
+    // arrives on rather than by the modal that was opened, so a route that creates
+    // where an edit was expected appends the record it really created.
+    registerOptionResult(token, { created: applyCreated, updated: applyUpdated });
+
+    // A fresh token per open is what makes idempotence structural: the token is
+    // consumed on arrival, so a repeated flash of the same one routes nowhere.
+    modals.open(node, undefined, undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
+}
 
 function openCreateModal(): void {
     if (props.createOption === undefined || props.disabled) {
         return;
     }
 
-    releaseToken();
+    openOptionModal(createModalNode.value);
+}
 
-    const token = mintCreatedOptionToken();
+function openEditModal(): void {
+    if (!canEditOption.value || props.disabled) {
+        return;
+    }
 
-    pendingToken = token;
-    registerCreatedOption(token, applyCreated);
-
-    // A fresh token per open is what makes idempotence structural: the token is
-    // consumed on arrival, so a repeated flash of the same one routes nowhere.
-    modals.open(createModalNode.value, undefined, undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
+    openOptionModal(editModalNode.value);
 }
 
 watch(
     () => page?.props?.oriel?.createdOptions,
-    (arrivals) => consumeCreatedOptions(arrivals),
+    (arrivals) => consumeOptionResults(arrivals, "created"),
+    { immediate: true },
+);
+
+// The edited half rides its own key beside the created one (ADR-0053 D2) and routes
+// through the SAME token registry. The key is the instruction: this watcher asks for
+// the replace handler, the one above for the append handler.
+watch(
+    () => page?.props?.oriel?.updatedOptions,
+    (arrivals) => consumeOptionResults(arrivals, "updated"),
     { immediate: true },
 );
 
@@ -395,6 +529,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         and the async path, sharing one reka composition. -->
         <ComboboxRoot
             v-if="combobox"
+            :key="`display-${displayRevision}`"
             :model-value="comboModel as never"
             :open="isOpen"
             :multiple="multiple ?? false"
@@ -533,7 +668,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         </ComboboxRoot>
 
         <!-- The plain listbox, the ADR-0006 original. -->
-        <Select v-else v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
+        <Select v-else :key="`display-${displayRevision}`" v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
             <SelectTrigger
                 :id="id"
                 :data-oriel-select="name"
@@ -572,6 +707,25 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 @click="openCreateModal()"
             >
                 <Plus class="size-4" aria-hidden="true" />
+            </Button>
+
+            <!-- The edit affordance (ADR-0053 D2), beside the create one and for
+            the same reason it sits outside the anchor. It renders only while a
+            single option is selected, which is v5's own
+            `visible(fn () => filled($this->getState()))`: an edit modal with
+            nothing to edit has no url to build. -->
+            <Button
+                v-if="editOption && canEditOption"
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                :disabled="disabled"
+                :aria-label="editOption.label"
+                data-oriel-select-edit
+                :data-oriel-select-edit-for="name"
+                @click="openEditModal()"
+            >
+                <Pencil class="size-4" aria-hidden="true" />
             </Button>
         </div>
 
