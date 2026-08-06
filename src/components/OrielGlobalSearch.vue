@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
                 >
                     <p
                         :id="`${panelId}-group-${groupIndex}`"
-                        class="px-2 py-1.5 text-xs font-medium text-muted-foreground"
+                        class="px-2 py-1.5 text-xs font-medium capitalize text-muted-foreground"
                         data-slot="global-search-group-label"
                     >
                         {{ group.label }}
