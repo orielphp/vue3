@@ -235,3 +235,63 @@
     background-color: var(--primary);
     color: var(--primary-foreground);
 }
+
+/*
+ * The code entry's dark theme (ADR-0053 D1).
+ *
+ * The highlighter renders BOTH themes into one payload on the server: the light
+ * theme lands as inline styles on the <pre> and each token, and the dark theme
+ * lands beside it as `--phiki-dark-*` custom properties. So the swap is CSS rather
+ * than a second render, a second request, or any client-side theme logic, and this
+ * is where it happens. Filament arranges its own the same way (its
+ * infolists/resources/css/components/code.css does exactly this under its own dark
+ * variant, verified at v5.7.5).
+ *
+ * `!important` is load bearing rather than lazy: the values being overridden are
+ * INLINE styles, which no selector can outrank. Filament's rule carries it for the
+ * same reason.
+ *
+ * The chrome (rounding, padding, ring, horizontal scroll) is Oriel's own and stays
+ * in one place so a code block reads like every other bordered surface here.
+ */
+/*
+ * THE SCROLL CONTAINER IS OURS, not the highlighter's <pre>, and that is an
+ * accessibility fix rather than a preference. axe fails a scrollable region that
+ * cannot be reached by keyboard (`scrollable-region-focusable`, serious), and the
+ * <pre> is generated markup this project cannot add a tabindex to. So the wrapper
+ * scrolls and carries the tabindex, and the <pre> keeps its own padding and its
+ * inline background. Caught by the browser layer on a deliberately over-wide
+ * payload; the same rule caught the table's scroll container once before.
+ */
+.oriel-code {
+    overflow-x: auto;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+}
+
+.oriel-code:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.oriel-code .phiki {
+    /* Fills the container so the theme's background covers the whole block, and
+       grows past it so the container is what scrolls. */
+    min-width: 100%;
+    width: max-content;
+    padding: 0.75rem 1rem;
+    font-family: var(--font-mono);
+    line-height: 1.5;
+    tab-size: 4;
+}
+
+.dark .oriel-code .phiki,
+.dark .oriel-code .phiki span {
+    color: var(--phiki-dark-color) !important;
+    background-color: var(--phiki-dark-background-color) !important;
+    font-style: var(--phiki-dark-font-style) !important;
+    font-weight: var(--phiki-dark-font-weight) !important;
+    text-decoration: var(--phiki-dark-text-decoration) !important;
+}

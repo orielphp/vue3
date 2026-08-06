@@ -258,6 +258,16 @@ describe("the edited-option channel", () => {
         useOrielModals().closeAll();
     });
 
+    it("asks for no prefill on the CREATE modal, which opens on field defaults", async () => {
+        // The positive control for the assertion above: a create modal that fetched
+        // its own url would be reading a collection endpoint on open.
+        const wrapper = mountEditable();
+
+        await wrapper.find("[data-oriel-select-create]").trigger("click");
+
+        expect(useOrielModals().stack.value[0]?.prefillUrl).toBeUndefined();
+    });
+
     it("substitutes the selected value into the url, which the wire left as {key}", async () => {
         const wrapper = mountEditable();
 
@@ -269,12 +279,20 @@ describe("the edited-option channel", () => {
         expect(tokenOnTopModal()).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     });
 
-    it("asks the modal to PREFILL, which is how it comes up filled", async () => {
+    it("asks the modal to PREFILL, and hands it the url to fetch", async () => {
         // Rule 9's shape at this layer: the fill is a request the client makes, so
-        // what is asserted is the instruction that makes it, not a filled input.
+        // what is asserted is the instruction that makes it.
+        //
+        // The prefillUrl on the modal INSTANCE is the load-bearing half, and the
+        // reason it is asserted separately: the first version of this feature set
+        // the node's marker and did not resolve it into the open() call, so the
+        // modal declared a prefill and fetched nothing. A marker-only assertion
+        // passed on it; the browser layer is what caught it.
         const wrapper = mountEditable();
 
         await wrapper.find("[data-oriel-select-edit]").trigger("click");
+
+        expect(useOrielModals().stack.value[0]?.prefillUrl).toBe("/oriel-teams/1");
 
         const modal = useOrielModals().stack.value[0]?.node.props?.modal as
             | { heading?: string; submitLabel?: string; prefill?: boolean }

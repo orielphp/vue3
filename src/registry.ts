@@ -4,6 +4,7 @@ import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
+import OrielCodeEntry from "@/components/OrielCodeEntry.vue";
 import OrielColorEntry from "@/components/OrielColorEntry.vue";
 import OrielColorPicker from "@/components/OrielColorPicker.vue";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
@@ -185,6 +186,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "icon-entry": OrielIconEntry,
         "image-entry": OrielImageEntry,
         "color-entry": OrielColorEntry,
+        "code-entry": OrielCodeEntry,
         "key-value-entry": OrielKeyValueEntry,
         "repeatable-entry": OrielRepeatableEntry,
         "text-input": { component: OrielTextInput, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },

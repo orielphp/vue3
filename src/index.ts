@@ -42,6 +42,7 @@ export { default as OrielInfolist } from "@/components/OrielInfolist.vue";
 export { default as OrielTextEntry } from "@/components/OrielTextEntry.vue";
 export { default as OrielIconEntry } from "@/components/OrielIconEntry.vue";
 export { default as OrielImageEntry } from "@/components/OrielImageEntry.vue";
+export { default as OrielCodeEntry } from "@/components/OrielCodeEntry.vue";
 export { default as OrielColorEntry } from "@/components/OrielColorEntry.vue";
 export { default as OrielKeyValueEntry } from "@/components/OrielKeyValueEntry.vue";
 export { default as OrielRepeatableEntry } from "@/components/OrielRepeatableEntry.vue";

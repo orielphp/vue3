@@ -437,6 +437,26 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="input"]').exists()).toBe(false);
     },
 
+    "nodes/code-entry.json": () => {
+        const node = loadFixture<OrielNode>("nodes/code-entry.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0053 D1: the highlighted markup arrives from the server and is
+        // rendered as markup, which is what makes this the one adapter with a
+        // v-html. So the assertions are about the markup being LIVE (a real <pre>
+        // with token spans in the DOM, not escaped text) and about both themes
+        // being present in one payload.
+        const pre = wrapper.find("pre.phiki");
+
+        expect(pre.exists()).toBe(true);
+        expect(pre.findAll("span.token").length).toBeGreaterThan(0);
+        expect(pre.attributes("style")).toContain("--phiki-dark-color");
+        expect(pre.text()).toContain("echo 1;");
+        // The copy affordance carries a real accessible name, and it copies the raw
+        // code rather than the markup (asserted in the unit tests).
+        expect(wrapper.find("[data-oriel-code-copy]").attributes("aria-label")).toBe("Copy Snippet");
+    },
+
     "nodes/select-edit-option.json": () => {
         const node = loadFixture<OrielNode>("nodes/select-edit-option.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
