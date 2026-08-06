@@ -19,6 +19,7 @@ import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
+import { templateNameFor } from "@/lib/itemFields";
 import { precognitionGuard } from "@/lib/precognition";
 import type { OrielNode } from "@/protocol";
 import { REACTIVE_KEY } from "@/protocol";
@@ -84,7 +85,9 @@ function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): vo
     // request, not this one. Collecting them here put a create form's `name`
     // into the parent's state and blanked the parent's own field of that name,
     // which is exactly what happened to the project form's title.
-    if (node.props?.createOption !== undefined) {
+    // An option modal's fields are not this form's fields: they belong to a form
+    // that opens over it (ADR-0046, ADR-0053 D2b), and both now ride slots.
+    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
         return;
     }
 
@@ -321,7 +324,12 @@ function reevaluate(name: string): void {
  * which is what the adapters already call on blur (`wire:model.live.blur`).
  */
 function onLiveChange(name: string): void {
-    const modifiers = liveModifiers.value.get(name);
+    // A field inside a collection ITEM may carry an index the server has never
+    // emitted, because the reader added that row with no round trip (ADR-0043 N1). Its
+    // modifiers live under the template's wildcard name, so that is the fallback:
+    // without it a live() field in an added row silently did nothing, which is how a
+    // per-row conditional came to work in the first row and nowhere else.
+    const modifiers = liveModifiers.value.get(name) ?? liveModifiers.value.get(templateNameFor(name));
 
     if (modifiers === undefined || modifiers.onBlur) {
         return;
@@ -350,6 +358,9 @@ const context: OrielFormContext = {
 
         onLiveChange(name);
     },
+    // A nested collection commits its whole array through setValue above, so the
+    // child that actually changed announces itself here (ADR-0053 D4).
+    liveChanged: (name) => onLiveChange(name),
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
     // Aggregates a compound field's own error with any dotted child errors
     // Laravel emits (tags.1, settings.apiKey), so a child-key failure surfaces
@@ -405,7 +416,7 @@ const context: OrielFormContext = {
         // field is live, so this is exactly where `live(onBlur: true)` belongs;
         // the keystroke and debounce variants have already fired from setValue,
         // and re-firing here would double every one of them.
-        if (liveModifiers.value.get(name)?.onBlur === true) {
+        if ((liveModifiers.value.get(name) ?? liveModifiers.value.get(templateNameFor(name)))?.onBlur === true) {
             reevaluate(name);
         }
     },

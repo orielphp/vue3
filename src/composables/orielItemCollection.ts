@@ -223,6 +223,47 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
 
     seedFromWire();
 
+    /**
+     * Re-reads each item's SHAPE from the wire when the wire changes, which is what
+     * makes a per-row conditional field render (ADR-0053 D4, closing the ADR-0048
+     * deferral).
+     *
+     * The correction that shaped it: the deferral said "the renderer describes every
+     * row from the one blank template", and that was only ever true of rows with no
+     * expanded node of their own. `seedFromWire()` already describes each SEEDED row
+     * from its own node, so two rows of differing shape render correctly on a first
+     * load. What was missing is this: after the first render nothing re-read the
+     * wire, and a per-row conditional flips on a REACTIVE round trip, which arrives
+     * as an `only: ['envelope']` patch of exactly that wire (ADR-0048 D1).
+     *
+     * Shapes only, never values. The client's rows stay the truth, because the reader
+     * may have typed since the request left, and a `$set` write has its own channel
+     * (`reactiveWrites`) rather than riding a re-seed. So each item keeps its id, its
+     * collapsed state and its row, and takes only the nodes and the server-resolved
+     * label from the response.
+     *
+     * A row the response does not describe keeps the shape it has. That is the
+     * client-added case, and it is why the template path stays: a row added with no
+     * round trip has no expanded node until the first one happens, which is exactly
+     * the reading ADR-0048's close-out recorded.
+     */
+    watch(
+        () => options.node(),
+        () => {
+            const seeded = expandedItems(options.node(), options.itemType);
+
+            if (seeded.length === 0) {
+                return;
+            }
+
+            items.value = items.value.map((item, index) => {
+                const node = seeded[index];
+
+                return node === undefined ? item : { ...item, ...options.describe(node) };
+            });
+        },
+    );
+
     parent?.onBeforeSubmit?.(snapshot);
 
     // A reset (ADR-0005 resetOnSuccess) replaces the whole value, and the items
@@ -433,6 +474,16 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
                 // otherwise it would never clear (amendment 1, D1).
                 removedNotices.value = [];
                 commit();
+                // The live() signal for THIS field, by its own name, and AFTER the
+                // commit above rather than before it. Both halves were found the hard
+                // way (ADR-0053 D4): without the signal a live() field inside an item
+                // did no round trip at all, because a repeater's child writes into
+                // its row and the collection commits the ARRAY, so the only name the
+                // form ever saw was the array's and no repeater is itself live. And
+                // with the signal in the wrong place the round trip posted the state
+                // as it was BEFORE the change, so the server evaluated the condition
+                // against the old value and revealed nothing.
+                parent?.liveChanged?.(name);
             }
         },
         errorFor: (name) => {

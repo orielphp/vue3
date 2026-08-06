@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { nextTick, reactive } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
-import { orphanedErrorKeys, precognitionPatterns, routeErrorKey, submittedKeyFor, withIndex } from "@/lib/itemFields";
+import {
+    orphanedErrorKeys,
+    precognitionPatterns,
+    routeErrorKey,
+    submittedKeyFor,
+    templateNameFor,
+    withIndex,
+} from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -798,5 +805,179 @@ describe("the invalid state a removal leaves behind", () => {
         expect(field).toContain("The email is invalid.");
         // ...and it says so with nothing left in the bag to read it back out of.
         expect(Object.keys(form.errors)).toEqual([]);
+    });
+});
+
+/**
+ * ADR-0053 D4 (closing the ADR-0048 deferral): a field inside a repeater item shown
+ * or hidden by that ITEM's own values.
+ *
+ * The server half has been complete since ADR-0048 (a row's `$get('kind')` resolves
+ * against its own row and the expanded item serializes with the field revealed). What
+ * these pin is the renderer half: the collection prefers the server's expanded node
+ * for rows that have one, and it keeps doing so when a REACTIVE round trip brings a
+ * new one, which is the moment a conditional actually flips.
+ */
+describe("per-row shapes", () => {
+    function conditionalItem(index: string, revealed: boolean): OrielNode {
+        return {
+            type: "repeater-item",
+            children: [
+                { type: "text-input", props: { name: `lines.${index}.description`, label: "Description" } },
+                ...(revealed ? [{ type: "text-input", props: { name: `lines.${index}.hours`, label: "Hours" } }] : []),
+            ],
+        };
+    }
+
+    function conditionalRepeater(shapes: boolean[]): OrielNode {
+        return {
+            type: "repeater",
+            props: { name: "lines", label: "Lines", addActionLabel: "Add" },
+            children: shapes.map((revealed, index) => conditionalItem(String(index), revealed)),
+            slots: { template: [conditionalItem("*", false)] },
+        };
+    }
+
+    function labelsPerRow(wrapper: ReturnType<typeof mount>): string[][] {
+        return wrapper
+            .findAll('[data-slot="oriel-repeater-item"]')
+            .map((row) => row.findAll("label").map((label) => label.text()));
+    }
+
+    it("renders ONE row's conditional field and not its sibling's", async () => {
+        // The observed property the ADR-0048 filing was missing: not "the field
+        // renders somewhere" but "it renders in the row whose state revealed it, and
+        // in no other".
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: conditionalRepeater([false, true]) },
+            global: { provide: { [orielFormKey as symbol]: stubForm() } },
+        });
+
+        await nextTick();
+
+        const rows = labelsPerRow(wrapper);
+
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toEqual(["Description"]);
+        expect(rows[1]).toEqual(["Description", "Hours"]);
+    });
+
+    it("takes a new shape from a reactive patch, which is when a conditional flips", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: conditionalRepeater([false, false]) },
+            global: { provide: { [orielFormKey as symbol]: stubForm() } },
+        });
+
+        await nextTick();
+        expect(labelsPerRow(wrapper)[1]).toEqual(["Description"]);
+
+        // The reactive round trip is an only:['envelope'] patch of this very subtree
+        // (ADR-0048 D1), so at this layer it is a node prop change.
+        await wrapper.setProps({ node: conditionalRepeater([false, true]) });
+        await nextTick();
+
+        const rows = labelsPerRow(wrapper);
+
+        expect(rows[0]).toEqual(["Description"]);
+        expect(rows[1]).toEqual(["Description", "Hours"]);
+    });
+
+    it("keeps what the reader typed when the shape changes under them", async () => {
+        // Shapes only, never values: the client's rows stay the truth, because a
+        // request in flight does not stop the reader typing.
+        const form = stubForm();
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: conditionalRepeater([false, false]) },
+            global: { provide: { [orielFormKey as symbol]: form } },
+        });
+
+        await nextTick();
+
+        const first = wrapper.findAll("input")[0]!;
+        await first.setValue("Consulting");
+
+        await wrapper.setProps({ node: conditionalRepeater([true, false]) });
+        await nextTick();
+
+        expect((wrapper.findAll("input")[0]!.element as HTMLInputElement).value).toBe("Consulting");
+        expect(labelsPerRow(wrapper)[0]).toEqual(["Description", "Hours"]);
+    });
+
+    it("leaves a row the response does not describe with the shape it has", async () => {
+        // The client-added case, and why the template path stays: a row added with no
+        // round trip has no expanded node until the first one happens.
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: conditionalRepeater([true, true]) },
+            global: { provide: { [orielFormKey as symbol]: stubForm() } },
+        });
+
+        await nextTick();
+
+        // A response that knows about one row only must not strip the second.
+        await wrapper.setProps({ node: conditionalRepeater([true]) });
+        await nextTick();
+
+        const rows = labelsPerRow(wrapper);
+
+        expect(rows).toHaveLength(2);
+        expect(rows[1]).toEqual(["Description", "Hours"]);
+    });
+});
+
+/**
+ * ADR-0053 D4, the other half of why a per-row conditional could not flip: the
+ * REQUEST was never made. A repeater's child writes into its row and the collection
+ * commits the whole array, so the only name the form ever saw was the array's, and no
+ * repeater is itself live.
+ *
+ * Rule 9's shape at this layer: what is asserted is the name the form is told
+ * changed, because that is what decides whether a round trip happens at all.
+ */
+describe("a live field inside an item", () => {
+    it("announces its OWN name to the form, not just the array's", async () => {
+        const announced: string[] = [];
+        const form = stubForm();
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: repeaterNode([{ title: "Ada" }]) },
+            global: {
+                provide: {
+                    [orielFormKey as symbol]: {
+                        ...form,
+                        liveChanged: (name: string) => announced.push(name),
+                    },
+                },
+            },
+        });
+
+        await nextTick();
+        await wrapper.findAll("input")[0]!.setValue("Grace");
+
+        expect(announced).toContain("items.0.title");
+    });
+});
+
+/**
+ * ADR-0053 D4: the name a live() field in an ADDED row is found under.
+ *
+ * The wire carries one expanded item per row the server knew about plus the blank
+ * template, so a row the reader added has a field name the server has never emitted.
+ * Anything keyed by wire names cannot find it, and the live modifiers are keyed that
+ * way: this is why a per-row conditional worked in the first row and nowhere else.
+ */
+describe("template names for added rows", () => {
+    it("replaces every index with the template wildcard", () => {
+        expect(templateNameFor("lines.2.kind")).toBe("lines.*.kind");
+        expect(templateNameFor("content.0.data.text")).toBe("content.*.data.text");
+    });
+
+    it("leaves a name with no index alone, and one already wildcarded", () => {
+        expect(templateNameFor("email")).toBe("email");
+        expect(templateNameFor("lines.*.kind")).toBe("lines.*.kind");
+    });
+
+    it("does not touch a trailing numeric segment, which is a VALUE not an index", () => {
+        // `tags.1` is a compound field's own child key (ADR-0027), not an item path,
+        // so wildcarding it would ask for a template that does not exist.
+        expect(templateNameFor("tags.1")).toBe("tags.1");
     });
 });
