@@ -36,6 +36,20 @@ export interface ItemIdentity {
     readonly id: number;
 }
 
+/**
+ * The TEMPLATE name for a live item field: every numeric segment replaced by the
+ * wildcard the core writes into a template's field names (ADR-0053 D4).
+ *
+ * A collection's wire subtree carries one expanded item per row the server knew
+ * about, plus the blank template. So a row the reader ADDED has a field name the
+ * server has never emitted (`lines.2.kind`), and anything keyed by the names on the
+ * wire cannot find it. Its template sibling (`lines.*.kind`) is what describes it,
+ * which is the same substitution the item expansion performs in the other direction.
+ */
+export function templateNameFor(name: string): string {
+    return name.replace(/\.\d+(?=\.)/g, `.${INDEX_WILDCARD}`);
+}
+
 /** Splits `items.0.title` (or `items.*.title`) into its index and the rest. */
 function parsePath(name: string, field: string): { index: string; suffix: string } | undefined {
     if (!name.startsWith(`${field}.`)) {

@@ -11,6 +11,17 @@ import { computed, inject, ref } from "vue";
 export interface OrielFormContext {
     value(name: string): unknown;
     setValue(name: string, value: unknown): void;
+    /**
+     * A live() field's change, by the field's OWN name (ADR-0053 D4).
+     *
+     * It exists because `setValue` is not enough for a field nested inside a
+     * collection: a repeater's child writes into its row and the collection then
+     * commits the whole ARRAY, so the only name that ever reached the form was the
+     * array's, and a live() field inside an item did no round trip at all. The
+     * nested context forwards this with the child's absolute name, which is the name
+     * the form's own live modifiers are keyed by.
+     */
+    liveChanged?(name: string): void;
     errorFor(name: string): string | undefined;
     /**
      * Every error under a field: its own key plus any dotted child keys
