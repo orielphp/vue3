@@ -72,7 +72,11 @@ function scalarField(name: string, field: string): string | null {
 function listField(name: string, field: string): string[] {
     const value = fieldsFor(name)[field];
 
-    return Array.isArray(value) ? value : [];
+    // Members are narrowed rather than asserted: since ADR-0054 a field's value
+    // can be a rule tree, and the built-in controls this file renders read
+    // scalar fields only. A tree reaching here would be a filter type mismatch,
+    // and answering "no members" is the reading that cannot paint a wrong one.
+    return Array.isArray(value) ? value.filter((member): member is string => typeof member === "string") : [];
 }
 
 // The base filter's own field name is `isActive` (ADR-0051 D4a, Filament's
@@ -137,10 +141,20 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
         Apply/Reset row below sit outside it, in the outer flex column, so they
         stay full width regardless of the column count. -->
         <div class="grid gap-3" :class="gridColumnsClasses(props.columns, 1)" data-oriel-table-filters-grid>
+        <!-- A query builder spans the whole grid row (ADR-0054). Filament v5
+        does the same and does it the same way — unconditionally, in the
+        filter's own `setUp()` (`Tables/Filters/QueryBuilder.php:85`,
+        `$this->columnSpanFull()`, against the trait default of `1` every other
+        filter keeps) — so the span belongs to the TYPE rather than to author
+        state, and the client can read it off the type without the wire carrying
+        a span it would never vary. It is not cosmetic: the always-visible
+        placements default to a 2-to-5 column ramp, and a rule tree holding a
+        nested group inside one fifth of a row is unusable at every width. -->
         <div
             v-for="filter in props.filters"
             :key="filter.name"
             class="flex flex-col gap-1.5"
+            :class="filter.type === 'query-builder' ? 'col-span-full' : undefined"
             :data-slot="`table-filter-${filter.name}`"
         >
             <!-- A filter carrying its own schema replaces the built-in

@@ -5,7 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import type { ComboOption } from "@/composables/orielOptionsCombobox";
-import type { FilterFieldValue, TableFilterState } from "@/composables/orielTableState";
+import type { TableFilterState } from "@/composables/orielTableState";
 import { cn } from "@/lib/utils";
 
 // A searchable select filter's popover control (ADR-0031 D7): the combobox
@@ -23,8 +23,12 @@ const props = defineProps<{
     // filter's is a real array (the `values` field, ADR-0051 D4a, retiring the
     // ADR-0030 D4 comma convention this used to split/join). Which field name
     // either resolves to is the caller's concern, not this component's.
-    pending: FilterFieldValue;
-    setPending: (value: FilterFieldValue) => void;
+    //
+    // Narrower than FilterFieldValue on purpose since ADR-0054 widened that:
+    // an option combobox's value is a scalar or a list of them and never a rule
+    // tree, so it says so here rather than accepting one and branching it away.
+    pending: string | string[] | null;
+    setPending: (value: string | string[] | null) => void;
     searchPrompt: string;
     loadingLabel: string;
     noResultsLabel: string;
