@@ -428,7 +428,12 @@ const isFiltered = computed(() => (props.search?.value ?? "") !== "" || activeFi
 // it moved here because the toolbar's popover is no longer the only mount
 // site — six of the nine ADR-0051 placements render OrielTableFilters
 // directly from this component's own template.
-const KNOWN_FILTER_TYPES = [undefined, "ternary", "base"];
+// ADR-0054 adds the fourth. It is listed rather than let through by the
+// schema-presence branch below it, because this allowlist is the deliberate
+// gate the ADR-0051 filter surface put in front of "a type this renderer has
+// never heard of": a query builder renders because this renderer knows what one
+// is, not because it happened to arrive carrying a schema.
+const KNOWN_FILTER_TYPES = [undefined, "ternary", "base", "query-builder"];
 const supportedFilters = computed(() => filters.value.filter((filter) => KNOWN_FILTER_TYPES.includes(filter.type)));
 
 onMounted(() => {

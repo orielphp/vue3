@@ -39,6 +39,7 @@ import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import OrielBuilder from "@/components/OrielBuilder.vue";
 import OrielBuilderItem from "@/components/OrielBuilderItem.vue";
+import OrielRuleBuilder from "@/components/OrielRuleBuilder.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import { expandedItems, rowFromNodes } from "@/lib/itemFields";
@@ -251,6 +252,19 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
             ownsSubtreeState: true,
         },
         "builder-item": OrielBuilderItem,
+        // ADR-0054. The rule tree is the whole value under one key, so it owns
+        // its subtree state like the repeater and the builder do — but for a
+        // different reason: not because a nested form collects names beneath it,
+        // but because there are no names beneath it at all. Its settings
+        // controls resolve against the row's own context, never the form's.
+        // The default is the EMPTY tree rather than a seeded rule, because a
+        // query builder with a rule already in it filters a table nobody asked
+        // to filter.
+        "rule-builder": {
+            component: OrielRuleBuilder,
+            fieldDefault: () => [],
+            ownsSubtreeState: true,
+        },
         "action": OrielAction,
         "action-group": OrielActionGroup,
         ...components,

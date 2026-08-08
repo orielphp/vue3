@@ -1,6 +1,8 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
 import { getCurrentInstance, inject, ref } from "vue";
+import { type FilterParamValue, flattenParams } from "@/lib/filterParams";
+import type { WireNode } from "@/lib/ruleTree";
 import type { OrielNode } from "@/protocol";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "./orielPage";
 
@@ -24,7 +26,13 @@ export interface TableFilterOption {
 // a ternary or single select's `value`, one field of a filter's own schema),
 // a string array for a multiple select's `values`, or null when that field
 // carries nothing.
-export type FilterFieldValue = string | string[] | null;
+//
+// ADR-0054 D4a adds the fourth: a RULE TREE, the first filter value that is
+// neither a scalar nor a list of them. It is spelled as its own member rather
+// than by widening the type to `unknown`, because every reader below branches
+// on the shape and a widened type would have silently admitted anything while
+// the branches kept handling three cases.
+export type FilterFieldValue = string | string[] | null | WireNode[];
 
 // The field map a filter's wire `value` now is: one entry per Filament field
 // name, e.g. { isActive: '1' }, { value: '0' }, { values: ['admin', 'member'] },
@@ -89,7 +97,11 @@ export function filterFields(filter: TableFilterState): FilterFields {
     const fields: FilterFields = {};
 
     for (const [field, value] of Object.entries(filter.value ?? {})) {
-        fields[field] = Array.isArray(value) ? [...value] : value;
+        // A rule tree is copied at its top level like any other array. Its
+        // members are not cloned deeper because nothing ever mutates one in
+        // place: the rule builder hydrates a tree into its OWN draft objects and
+        // publishes a freshly built array, so the wire nodes are only ever read.
+        fields[field] = Array.isArray(value) ? ([...value] as FilterFieldValue) : value;
     }
 
     return fields;
@@ -338,7 +350,18 @@ export function useOrielTableState(props: TableStateProps) {
                 continue;
             }
 
-            params[`filter[${name}][${field}]${Array.isArray(value) ? "[]" : ""}`] = value;
+            // A scalar and a list of scalars keep the spelling ADR-0051 D1 gave
+            // them, so no existing filter's URL changes shape. Anything deeper
+            // (today, only the ADR-0054 rule tree) goes through the shared walk,
+            // which indexes each member explicitly because a repeated bare
+            // `rules[]` cannot say which member a nested key belongs to.
+            if (typeof value === "string" || value.every((member) => typeof member === "string")) {
+                params[`filter[${name}][${field}]${Array.isArray(value) ? "[]" : ""}`] = value as string | string[];
+
+                continue;
+            }
+
+            Object.assign(params, flattenParams(`filter[${name}][${field}]`, value as FilterParamValue));
         }
 
         return { params, dropPrefix };

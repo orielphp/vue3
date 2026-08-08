@@ -1256,6 +1256,23 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[aria-label="Reorder row"]').exists()).toBe(true);
     },
 
+    "nodes/rule-builder.json": () => {
+        const node = loadFixture<OrielNode>("nodes/rule-builder.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // An empty tree says so, and offers both ways to start one. The
+        // fixture's maxNestingDepth is 2, so the root list (level 1) may hold an
+        // `or` node and the groups inside it may not — the add-group affordance
+        // exists here for exactly that reason.
+        expect(wrapper.find('[data-slot="oriel-rule-builder-empty"]').text()).toBe("No rules yet.");
+        expect(wrapper.find('[data-slot="oriel-rule-add"]').text()).toContain("Add rule");
+        expect(wrapper.find('[data-slot="oriel-rule-add-group"]').text()).toContain("Add rule group");
+
+        // Nothing incomplete yet, which is the positive control's other half:
+        // the marker below only means something because it is absent here.
+        expect(wrapper.find('[data-slot="oriel-rule-builder-incomplete"]').exists()).toBe(false);
+    },
+
     "nodes/builder.json": () => {
         const node = loadFixture<OrielNode>("nodes/builder.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

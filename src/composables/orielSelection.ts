@@ -1,4 +1,5 @@
 import { computed, type ComputedRef, ref, watch } from "vue";
+import { flattenSignature } from "@/lib/filterParams";
 import type { TableFilterState, TableSearchState } from "./orielTableState";
 
 // The reactive table props the selection reads: search and filters to know when
@@ -90,16 +91,21 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
      * filter change that no longer describes it. Field order is normalised so a
      * re-serialisation that happens to emit the same fields in a different order
      * does not read as a change.
+     *
+     * ADR-0054 makes the flattening STRUCTURAL rather than one level deep. The
+     * fix above flattened a field map whose values were scalars and lists of
+     * scalars; a rule tree is a list of OBJECTS, so `[...value].join(",")` would
+     * have produced "[object Object],[object Object]" and reinstated the exact
+     * defect at one more level of nesting — two different queries with the same
+     * rule count reading as the same query. The walk it now shares with the URL
+     * writer descends to the leaves, so a value shape neither one has seen
+     * before is never new to only one of them.
      */
     function querySignature(): string {
         const parts = [props.search?.value ?? ""];
 
         for (const filter of props.filters ?? []) {
-            const fields = Object.entries(filter.value ?? {})
-                .map(([field, value]): string => `${field}=${Array.isArray(value) ? [...value].join(",") : (value ?? "")}`)
-                .sort();
-
-            parts.push(`${filter.name}:${fields.join("|")}`);
+            parts.push(`${filter.name}:${flattenSignature("", filter.value ?? {})}`);
         }
 
         for (const [key, term] of Object.entries(props.columnSearches ?? {}).sort()) {

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, CircleCheck, CircleX, Info, Mail, OctagonX, TriangleAlert } from "@lucide/vue";
+import { Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TriangleAlert, Type } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -37,6 +37,23 @@ const registry: Record<string, Component> = {
     // in the fixture, so leaving it unregistered would make the headline case
     // of a new feature warn and render nothing.
     mail: Mail,
+    // The query builder's constraint families (ADR-0054 D1, 2026-08-08). v5
+    // gives every constraint family a default Heroicon and renders it in the
+    // picker; Oriel's `Constraint::icon()` stays opt-in with no server default
+    // (ADR-0054 D3, on the ADR-0024 D3 no-churn reading), so these exist to give
+    // an author NAMES to opt in with rather than to be applied automatically.
+    //
+    // Mapped from v5's own glyphs rather than invented: Variable → hash,
+    // Calendar → calendar, ChevronUpDown → chevrons-up-down, Language → type
+    // (lucide has no language glyph, and `type` is what a text field reads as).
+    // v5's boolean CheckCircle is already registered above as `circle-check`, so
+    // the five families cost FOUR new entries, not five — the fifth was already
+    // here for the boolean IconColumn and is reused rather than duplicated under
+    // a second name.
+    type: Type,
+    hash: Hash,
+    calendar: Calendar,
+    "chevrons-up-down": ChevronsUpDown,
 };
 
 /**
