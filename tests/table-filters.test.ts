@@ -38,7 +38,7 @@ const FILTERED_TABLE = {
     ],
     rows: [{ _key: "1", name: "Ada", role: "admin" }],
     filters: [ROLE_FILTER],
-    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
+    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10, 25, 50] },
 };
 
 function renderTable(props: Record<string, unknown>) {
@@ -114,7 +114,7 @@ describe("OrielTable filters", () => {
             ...FILTERED_TABLE,
             rows: undefined,
             filters: [{ ...ROLE_FILTER, value: { value: "member" } }],
-            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10, 25, 50] },
+            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, pageOptions: [10, 25, 50] },
             emptyStateHeading: "No members yet",
         });
 

@@ -30,7 +30,7 @@ function layoutProps(overrides: Record<string, unknown> = {}) {
             },
         ],
         rows: ROWS,
-        pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, perPageOptions: [10] },
+        pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10] },
         ...overrides,
     };
 }
@@ -68,7 +68,7 @@ describe("the mode switch", () => {
         const wrapper = mount(OrielTable, {
             props: layoutProps({
                 search: { enabled: true },
-                pagination: { page: 1, perPage: 1, total: 2, lastPage: 2, perPageOptions: [1, 10] },
+                pagination: { page: 1, perPage: 1, total: 2, lastPage: 2, pageOptions: [1, 10] },
             }),
         });
 

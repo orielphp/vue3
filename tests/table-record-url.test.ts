@@ -19,7 +19,7 @@ const RECORD_URL_TABLE = {
         { _key: "2", name: "Grace Hopper" },
     ],
     recordActions: [{ type: "action", props: { label: "View", url: "/members/{key}" } }],
-    pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, perPageOptions: [10, 25, 50] },
+    pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10, 25, 50] },
 };
 
 // Mirrors /oriel-users: an avatar ImageColumn declared last but fixed(), so the
@@ -34,7 +34,7 @@ const PINNED_AVATAR_TABLE = {
         { key: "avatar", label: "Avatar", type: "image", fixed: true },
     ],
     rows: [{ _key: "1", name: "Ada Lovelace", email: "ada@x.com", avatar: { value: "/ada.png", alt: "Ada portrait" }, _url: "/members/1" }],
-    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
+    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10, 25, 50] },
 };
 
 function renderTable(props: Record<string, unknown> = RECORD_URL_TABLE) {

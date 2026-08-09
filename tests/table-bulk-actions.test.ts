@@ -56,7 +56,7 @@ function bulkTableNode(overrides: Record<string, unknown> = {}): OrielNode {
                     },
                 },
             ],
-            pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, perPageOptions: [10, 25, 50] },
+            pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10, 25, 50] },
             translations: TRANSLATIONS,
             ...overrides,
         },
@@ -324,7 +324,7 @@ describe("fireOrielBulkAction", () => {
 });
 
 describe("OrielTable select all matching", () => {
-    const MANY_PAGINATION = { page: 1, perPage: 10, total: 50, lastPage: 5, perPageOptions: [10, 25, 50] };
+    const MANY_PAGINATION = { page: 1, perPage: 10, total: 50, lastPage: 5, pageOptions: [10, 25, 50] };
 
     // A table whose grand total exceeds the loaded page, so the offer is real.
     function manyTable(overrides: Record<string, unknown> = {}) {

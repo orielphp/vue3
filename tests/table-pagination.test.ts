@@ -36,7 +36,7 @@ function renderTable(props: Record<string, unknown>) {
 
 function paginated(page: number, extra: Record<string, unknown> = {}) {
     return {
-        pagination: { page, perPage: 10, total: 57, lastPage: 6, perPageOptions: [10, 25, 50] },
+        pagination: { page, perPage: 10, total: 57, lastPage: 6, pageOptions: [10, 25, 50] },
         ...extra,
     };
 }
@@ -102,5 +102,60 @@ describe("OrielTable pagination bar", () => {
 
         expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="table-selection"]').exists()).toBe(false);
+    });
+});
+
+// ADR-0055 D2: the `'all'` page size on the bar. The wire carries the reader's
+// chosen OPTION rather than a resolved row count, so these assert what the
+// control shows as well as what the pager draws.
+describe("the all page size", () => {
+    const ALL_TRANSLATIONS = { ...DEFAULT_TRANSLATIONS, perPageAll: "All" };
+
+    function allNode(total: number) {
+        return renderTable({
+            translations: ALL_TRANSLATIONS,
+            pagination: { page: 1, perPage: "all", total, lastPage: 1, pageOptions: [10, 25, "all"] },
+        });
+    }
+
+    it("reads the whole set as the window rather than a slice", () => {
+        // A numeric branch would compute `last` from a perPage of NaN here, so
+        // the summary is the assertion that "all" reached the range logic.
+        expect(allNode(57).get('[data-slot="table-pagination-summary"]').text()).toBe(
+            "Showing 1 to 57 of 57 results",
+        );
+    });
+
+    it("keeps the per-page control so a reader can get back out", () => {
+        // The positive control for the collapse below: the pager disappearing is
+        // only correct if the way back is still on screen.
+        expect(allNode(57).find('[data-slot="table-per-page"]').exists()).toBe(true);
+    });
+
+    it("collapses the pager to the one page that exists", () => {
+        const wrapper = allNode(57);
+
+        // One item, and it is the page the reader is on. Numeric sizes over the
+        // same 57 rows draw six.
+        expect(wrapper.findAll('[data-slot="pagination-item"]')).toHaveLength(1);
+    });
+
+    it("still draws a numbered pager when a numeric size leaves more than one page", () => {
+        // The suppression assertion above needs its own positive control: the
+        // pager must be something this fixture CAN draw.
+        const wrapper = renderTable({
+            translations: ALL_TRANSLATIONS,
+            pagination: { page: 1, perPage: 10, total: 57, lastPage: 6, pageOptions: [10, 25, "all"] },
+        });
+
+        expect(wrapper.findAll('[data-slot="pagination-item"]').length).toBeGreaterThan(0);
+    });
+
+    it("draws no bar at all on an empty table, as every page size does", () => {
+        // The bar mounts only when there are rows to page, so "all" over zero
+        // rows is the empty state and not a zero-width window. The hazard the
+        // zero total really carries (a page size of zero, which the paginator
+        // divides by) is pinned server side, where the division happens.
+        expect(allNode(0).find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
     });
 });

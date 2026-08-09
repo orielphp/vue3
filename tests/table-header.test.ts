@@ -27,7 +27,7 @@ function headerTableNode(overrides: Record<string, unknown> = {}): OrielNode {
             description: "Everyone with access to this workspace.",
             columns: [{ key: "name", label: "Name" }],
             rows: [{ _key: "1", name: "Ada Lovelace" }],
-            pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10] },
+            pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] },
             ...overrides,
         },
     };
@@ -45,7 +45,7 @@ describe("the table header region", () => {
                         id: "members",
                         columns: [{ key: "name", label: "Name" }],
                         rows: [{ _key: "1", name: "Ada Lovelace" }],
-                        pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10] },
+                        pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] },
                     },
                 } as OrielNode,
             },
@@ -174,7 +174,7 @@ describe("the table header region", () => {
                     rows: [],
                     headerActions: [newMember],
                     emptyStateHeading: "No members yet",
-                    pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10] },
+                    pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, pageOptions: [10] },
                 }),
             },
         });

@@ -92,7 +92,7 @@ const ACTIONS_TABLE = {
         { _key: "9", name: "Bob" },
     ],
     recordActions: [{ type: "action", props: { label: "View", url: "/members/{key}" } }],
-    pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, perPageOptions: [10, 25, 50] },
+    pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10, 25, 50] },
 };
 
 function renderTable(props: Record<string, unknown>) {

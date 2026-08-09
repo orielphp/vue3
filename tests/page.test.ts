@@ -41,7 +41,7 @@ const TABLE_ENVELOPE: OrielEnvelope = {
             id: "members",
             columns: [{ key: "name", label: "Name", sortable: true }],
             rows: [{ _key: "1", name: "Ada Lovelace" }],
-            pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
+            pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10, 25, 50] },
         },
     },
 };

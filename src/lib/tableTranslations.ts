@@ -4,6 +4,7 @@
 // missing prop rather than a normal path.
 export interface TableTranslations {
     perPage?: string;
+    perPageAll?: string;
     search?: string;
     filters?: string;
     filterAny?: string;
