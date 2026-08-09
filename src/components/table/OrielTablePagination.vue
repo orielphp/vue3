@@ -50,6 +50,19 @@ const rowsPerPage = computed(() =>
     props.pagination.perPage === "all" ? Math.max(1, props.pagination.total) : props.pagination.perPage,
 );
 
+// v5's gate, ported (ADR-0055 D2, executed in the V3 session). The numbered
+// pager and the previous/next controls are drawn only when there is a second
+// page to reach: `@if ((! $isSimple) && $paginator->hasPages())` wraps the whole
+// <ol> of items in v5.7.6's
+// packages/support/resources/views/components/pagination/index.blade.php:118.
+// The per-page control sits OUTSIDE that gate in v5 too (:60), and stays here
+// unconditionally, because it is the only way back out of a page size the reader
+// chose — "all" in particular collapses every table to one page by construction.
+//
+// Read off lastPage rather than off total/perPage: the server already resolved
+// it, including the 'all' case where perPage is the literal string.
+const hasPages = computed(() => props.pagination.lastPage > 1);
+
 const summaryLabel = computed(() => {
     const { page, total } = props.pagination;
     const perPage = rowsPerPage.value;
@@ -85,6 +98,7 @@ const summaryLabel = computed(() => {
         </div>
 
         <Pagination
+            v-if="hasPages"
             :page="props.pagination.page"
             :total="props.pagination.total"
             :items-per-page="rowsPerPage"
