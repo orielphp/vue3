@@ -1244,39 +1244,46 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         to a screen reader, which is the same reason the ADR-0033
                         editable cell composes its name from the record. -->
                         <TableCell v-if="hasReorderHandle" class="w-10" @click.stop>
+                            <!-- ROW, NOT A STACK, and 24px targets, because WCAG
+                            2.2 SC 2.5.8 Target Size (Minimum) is Level AA and
+                            asks for 24 by 24 CSS pixels. Measured at 20 by 12 in
+                            a vertical stack, which also failed the spacing
+                            exception because the two buttons touch. Laying them
+                            out in a row keeps the row height unchanged where
+                            stacking two 24px targets would have grown it. -->
                             <div class="flex items-center gap-0.5">
                                 <button
                                     type="button"
                                     data-oriel-row-reorder-handle
                                     data-slot="table-reorder-handle"
-                                    class="cursor-grab rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                    class="inline-flex size-6 cursor-grab items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                                     :aria-label="rowReorderAria('reorderRecord', 'Reorder :label', row._key)"
                                     @keydown="handleRowReorderKeydown($event, row._key)"
                                 >
                                     <GripVertical class="size-4" aria-hidden="true" />
                                 </button>
-                                <div class="flex flex-col">
+                                <div class="flex items-center">
                                     <button
                                         type="button"
                                         data-oriel-row-reorder-up
                                         data-slot="table-reorder-up"
-                                        class="rounded-sm px-1 text-muted-foreground hover:text-foreground disabled:opacity-40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                        class="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                                         :disabled="rowIndex === 0"
                                         :aria-label="rowReorderAria('reorderRecordUp', 'Move :label up', row._key)"
                                         @click="stepRow(row._key, -1)"
                                     >
-                                        <ArrowUp class="size-3" aria-hidden="true" />
+                                        <ArrowUp class="size-3.5" aria-hidden="true" />
                                     </button>
                                     <button
                                         type="button"
                                         data-oriel-row-reorder-down
                                         data-slot="table-reorder-down"
-                                        class="rounded-sm px-1 text-muted-foreground hover:text-foreground disabled:opacity-40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                        class="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                                         :disabled="rowIndex === orderedRows.length - 1"
                                         :aria-label="rowReorderAria('reorderRecordDown', 'Move :label down', row._key)"
                                         @click="stepRow(row._key, 1)"
                                     >
-                                        <ArrowDown class="size-3" aria-hidden="true" />
+                                        <ArrowDown class="size-3.5" aria-hidden="true" />
                                     </button>
                                 </div>
                             </div>
