@@ -23,6 +23,7 @@ export { default as OrielText } from "@/components/OrielText.vue";
 export { default as OrielBadge } from "@/components/OrielBadge.vue";
 export { default as OrielForm } from "@/components/OrielForm.vue";
 export { default as OrielTextInput } from "@/components/OrielTextInput.vue";
+export { default as OrielMarkdownEditor } from "@/components/OrielMarkdownEditor.vue";
 export { default as OrielTextarea } from "@/components/OrielTextarea.vue";
 export { default as OrielCheckbox } from "@/components/OrielCheckbox.vue";
 export { default as OrielToggle } from "@/components/OrielToggle.vue";
