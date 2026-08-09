@@ -132,12 +132,22 @@ describe("the all page size", () => {
         expect(allNode(57).find('[data-slot="table-per-page"]').exists()).toBe(true);
     });
 
-    it("collapses the pager to the one page that exists", () => {
+    it("draws no pager at all when there is only the one page", () => {
         const wrapper = allNode(57);
 
-        // One item, and it is the page the reader is on. Numeric sizes over the
-        // same 57 rows draw six.
-        expect(wrapper.findAll('[data-slot="pagination-item"]')).toHaveLength(1);
+        // CHANGED SIDES 2026-08-09 (ADR-0055 D2, executed). This pin used to
+        // assert ONE item, the page the reader is already on. That was the drift
+        // rather than the contract: D2 recorded that at one page "the numbered
+        // pager and the previous/next controls have nothing to draw and
+        // disappear", and v5 gates the whole <ol> behind `$paginator->hasPages()`
+        // (v5.7.6 packages/support/resources/views/components/pagination/index.blade.php:118).
+        // A lone "1" beside a previous and a next that cannot go anywhere is
+        // three controls that do nothing. The test is kept and renamed for what
+        // it now guarantees rather than deleted, because it is what exposed the
+        // gap.
+        expect(wrapper.findAll('[data-slot="pagination-item"]')).toHaveLength(0);
+        expect(wrapper.find('[data-slot="pagination-previous"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="pagination-next"]').exists()).toBe(false);
     });
 
     it("still draws a numbered pager when a numeric size leaves more than one page", () => {
