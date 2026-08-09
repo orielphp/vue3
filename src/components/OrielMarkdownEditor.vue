@@ -141,6 +141,7 @@ interface EditorLike {
         on(event: string, handler: () => void): void;
         focus(): void;
         replaceSelection(text: string): void;
+        getInputField?(): HTMLTextAreaElement | null;
     };
     toTextArea(): void;
     cleanup?: () => void;
@@ -205,6 +206,29 @@ onMounted(async () => {
 
         if (typeof action === "function") {
             actions.value[button] = action;
+        }
+    }
+
+    /**
+     * CodeMirror moves editing into a hidden textarea of its own and leaves the
+     * one this component rendered behind it, so the FieldLabel's `for` now points
+     * at an element the reader can no longer reach. That hidden input is a real
+     * form control as far as assistive technology is concerned, and unlabelled it
+     * is a CRITICAL axe failure ("Form elements must have labels") — which is
+     * exactly what the first run of this component's browser test reported.
+     *
+     * v5 does the same repair (`markdown-editor.js` sets `aria-label` on
+     * `getInputField()`) but ONLY when a label was configured, so a hiddenLabel or
+     * unlabelled editor stays unnamed there. Here the fallback chain always ends
+     * in a name, which is the parity-is-the-floor line again.
+     */
+    const input = instance.codemirror.getInputField?.();
+
+    if (input !== undefined && input !== null) {
+        input.setAttribute("aria-label", props.label ?? t("toolbar"));
+
+        if (props.required === true) {
+            input.setAttribute("aria-required", "true");
         }
     }
 
