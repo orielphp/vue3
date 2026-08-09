@@ -41,7 +41,7 @@ function selectionTableNode(overrides: Record<string, unknown> = {}): OrielNode 
                 { _key: "2", name: "Grace Hopper", _selectable: false },
                 { _key: "3", name: "Alan Turing" },
             ],
-            pagination: { page: 1, perPage: 10, total: 3, lastPage: 1, perPageOptions: [10, 25, 50] },
+            pagination: { page: 1, perPage: 10, total: 3, lastPage: 1, pageOptions: [10, 25, 50] },
             translations: TRANSLATIONS,
             ...overrides,
         },

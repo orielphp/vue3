@@ -105,10 +105,10 @@ interface TableColumn {
 
 interface TablePagination {
     page: number;
-    perPage: number;
+    perPage: number | "all";
     total: number;
     lastPage: number;
-    perPageOptions: number[];
+    pageOptions: (number | "all")[];
 }
 
 // _url is the reserved ADR-0017 D5 sibling of _key: present only when the
@@ -211,7 +211,13 @@ function tr(key: keyof TableTranslations, fallback: string): string {
 }
 
 const displayRows = computed<TableRowData[]>(() => props.rows ?? []);
-const skeletonRowCount = computed(() => Math.min(props.pagination?.perPage ?? 5, 5));
+// Capped at five regardless, so "all" needs no row count of its own here: the
+// skeleton is a hint about shape, not a promise about how many rows land.
+const skeletonRowCount = computed(() => {
+    const perPage = props.pagination?.perPage;
+
+    return typeof perPage === "number" ? Math.min(perPage, 5) : 5;
+});
 
 /**
  * Columns-layout mode (ADR-0034 L1): a SECOND RENDERING MODE, not an additive

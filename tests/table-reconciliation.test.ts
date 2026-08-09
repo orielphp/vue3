@@ -49,7 +49,7 @@ function tableNode(overrides: Record<string, unknown> = {}): OrielNode {
                 { _key: "2", name: "Grace Hopper" },
                 { _key: "3", name: "Alan Turing" },
             ],
-            pagination: { page: 1, perPage: 10, total: 3, lastPage: 1, perPageOptions: [10, 25, 50] },
+            pagination: { page: 1, perPage: 10, total: 3, lastPage: 1, pageOptions: [10, 25, 50] },
             translations: TRANSLATIONS,
             ...overrides,
         },
@@ -140,7 +140,7 @@ describe("the survivors arriving", () => {
 
     it("carries the MODE back, so an all-mode selection stays all-mode with a pruned exclude list", async () => {
         // A total larger than the page, so the cross-page offer exists at all.
-        const paged = { pagination: { page: 1, perPage: 3, total: 9, lastPage: 3, perPageOptions: [3] } };
+        const paged = { pagination: { page: 1, perPage: 3, total: 9, lastPage: 3, pageOptions: [3] } };
         const wrapper = mountTable(tableNode(paged));
 
         await wrapper.find('[data-slot="table-select-page"]').trigger("click");

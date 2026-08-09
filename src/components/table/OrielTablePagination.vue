@@ -12,12 +12,14 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { TableTr } from "@/lib/tableTranslations";
 
+type PageOption = number | "all";
+
 interface TablePagination {
     page: number;
-    perPage: number;
+    perPage: PageOption;
     total: number;
     lastPage: number;
-    perPageOptions: number[];
+    pageOptions: PageOption[];
 }
 
 // The pagination state, the composable's page and per-page handlers, and the
@@ -31,6 +33,7 @@ const props = defineProps<{
 }>();
 
 const perPageLabel = computed(() => props.tr("perPage", "Rows per page"));
+const allLabel = computed(() => props.tr("perPageAll", "All"));
 const previousLabel = computed(() => props.tr("paginationPrevious", "Previous page"));
 const nextLabel = computed(() => props.tr("paginationNext", "Next page"));
 const moreLabel = computed(() => props.tr("paginationMore", "More pages"));
@@ -39,8 +42,17 @@ const moreLabel = computed(() => props.tr("paginationMore", "More pages"));
 // precedent): the server ships the template, the renderer fills the window it
 // computes from the live page and per-page. last is clamped to total so the
 // final page never overreports (ADR-0020).
+// "all" is one page holding every matching row, so the window is the whole
+// set rather than a slice. Reading it off page/total rather than off a resolved
+// row count is what lets the wire carry the reader's chosen OPTION, so the
+// control below still shows "All" after the round trip.
+const rowsPerPage = computed(() =>
+    props.pagination.perPage === "all" ? Math.max(1, props.pagination.total) : props.pagination.perPage,
+);
+
 const summaryLabel = computed(() => {
-    const { page, perPage, total } = props.pagination;
+    const { page, total } = props.pagination;
+    const perPage = rowsPerPage.value;
     const first = total === 0 ? 0 : (page - 1) * perPage + 1;
     const last = Math.min(page * perPage, total);
 
@@ -65,8 +77,8 @@ const summaryLabel = computed(() => {
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem v-for="option in props.pagination.perPageOptions" :key="option" :value="String(option)">
-                        {{ option }}
+                    <SelectItem v-for="option in props.pagination.pageOptions" :key="option" :value="String(option)">
+                        {{ option === "all" ? allLabel : option }}
                     </SelectItem>
                 </SelectContent>
             </Select>
@@ -75,7 +87,7 @@ const summaryLabel = computed(() => {
         <Pagination
             :page="props.pagination.page"
             :total="props.pagination.total"
-            :items-per-page="props.pagination.perPage"
+            :items-per-page="rowsPerPage"
             @update:page="props.onPage"
         >
             <PaginationContent v-slot="{ items }">

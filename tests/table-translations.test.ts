@@ -19,7 +19,7 @@ const BASE_TABLE = {
     search: { enabled: true },
     filters: [{ name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: { value: "admin" } }],
     recordActions: [{ type: "action", props: { label: "View", url: "/members/{key}" } }],
-    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, perPageOptions: [10, 25, 50] },
+    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10, 25, 50] },
 };
 
 const DE_TRANSLATIONS = {
@@ -69,7 +69,7 @@ describe("OrielTable strings from the wire", () => {
         const wrapper = renderTable({
             ...BASE_TABLE,
             rows: undefined,
-            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10, 25, 50] },
+            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, pageOptions: [10, 25, 50] },
             translations: { ...DE_TRANSLATIONS, filteredEmptyHeading: "Keine Treffer", filteredEmptyReset: "Zurücksetzen" },
         });
 

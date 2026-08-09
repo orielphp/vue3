@@ -25,7 +25,7 @@ const TABLE_PROPS = {
         { _key: "2", name: "Grace Hopper", email: "grace@example.com" },
     ],
     sort: { column: "name", direction: "asc" },
-    pagination: { page: 1, perPage: 10, total: 40, lastPage: 4, perPageOptions: [10, 25, 50] },
+    pagination: { page: 1, perPage: 10, total: 40, lastPage: 4, pageOptions: [10, 25, 50] },
 };
 
 function renderTable(props: Record<string, unknown> = TABLE_PROPS) {
@@ -117,7 +117,7 @@ describe("OrielTable", () => {
         const wrapper = renderTable({
             id: "members",
             columns: [{ key: "name", label: "Name" }],
-            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, perPageOptions: [10, 25, 50] },
+            pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, pageOptions: [10, 25, 50] },
             emptyStateHeading: "No members yet",
             emptyStateDescription: "Members you add will appear here.",
         });

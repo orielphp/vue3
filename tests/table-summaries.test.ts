@@ -170,7 +170,7 @@ describe("OrielTable summary region", () => {
             { _key: "1", name: "Apollo", status: "active", budget: "12000" },
             { _key: "2", name: "Borealis", status: "done", budget: "8400" },
         ],
-        pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, perPageOptions: [10] },
+        pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10] },
         summaries: [{ heading: "Total", values: { budget: "20,400" } }],
     };
 
