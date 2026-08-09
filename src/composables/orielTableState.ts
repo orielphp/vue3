@@ -310,6 +310,21 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ page: String(page) });
     }
 
+    /**
+     * The reorder mode flag (ADR-0055 D5). It lives in the query string like
+     * every other table parameter, so it namespaces through paramName() with no
+     * second code path, it is shareable, and the back button leaves the mode.
+     *
+     * BACK TO PAGE 1 ON ENTRY, and NOT on exit. Entering the mode replaces the
+     * reader's sort with the sequence order, so the rows on page 3 of the old
+     * order are not the rows on page 3 of the new one and staying there would
+     * land them somewhere arbitrary. Leaving restores the sort they had, so the
+     * page they were on is the page they get back.
+     */
+    function setReordering(active: boolean): void {
+        navigate(active ? { reordering: "1", page: "1" } : { reordering: null });
+    }
+
     function onPerPage(value: unknown): void {
         navigate({ per_page: String(value), page: "1" });
     }
@@ -443,6 +458,7 @@ export function useOrielTableState(props: TableStateProps) {
         setSort,
         onPage,
         onPerPage,
+        setReordering,
         setSearch,
         setFilter,
         applyFilters,
