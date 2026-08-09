@@ -1,4 +1,4 @@
-import { Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TriangleAlert, Type } from "@lucide/vue";
+import { Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TriangleAlert, Type, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -54,6 +54,21 @@ const registry: Record<string, Component> = {
     hash: Hash,
     calendar: Calendar,
     "chevrons-up-down": ChevronsUpDown,
+    // The relationship family (ADR-0054 slice 2), and the one glyph in this
+    // block NOT mapped from v5's own. v5 defaults RelationshipConstraint to
+    // Heroicon ArrowsPointingOut, which is the four-corner "expand" glyph and
+    // says nothing about a relation; ported straight it would read as a resize
+    // control sitting under a list of attributes. `waypoints` is lucide's
+    // connected-nodes glyph, which is what the thing IS — the same
+    // reads-as-what-it-is reasoning that put Language on `type` above.
+    //
+    // This entry is also the D3 verdict, taken ON THE SCREENSHOT as the
+    // decide-by-looking protocol asks. Built with no icon first, the picker put
+    // "Tasks" alone at the LABEL column while every sibling's label sat one
+    // slot right of its glyph, so the only unillustrated row read as a section
+    // HEADING rather than as a choice. The icon is alignment before it is
+    // decoration.
+    waypoints: Waypoints,
 };
 
 /**
