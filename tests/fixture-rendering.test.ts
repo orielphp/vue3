@@ -344,6 +344,58 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Message");
     },
 
+    // ADR-0056. EasyMDE is a dynamic import that never resolves under happy-dom
+    // here, so what these two assert is everything AROUND the editing surface:
+    // the toolbar Oriel owns, its ARIA contract, and the chrome the server
+    // localized. The editor itself is exercised at the browser layer, which is
+    // the only place a real CodeMirror instance exists.
+    "nodes/markdown-editor.json": () => {
+        const node = loadFixture<OrielNode>("nodes/markdown-editor.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Description");
+
+        const toolbar = wrapper.find('[role="toolbar"]');
+        expect(toolbar.exists()).toBe(true);
+        expect(toolbar.attributes("aria-label")).toBe("Formatting");
+
+        // The default toolbar is not on the wire, so this also proves the adapter
+        // reproduces v5's five groups rather than rendering nothing.
+        const buttons = toolbar.findAll("button");
+        expect(buttons.length).toBe(12);
+        expect(buttons.map((button) => button.attributes("aria-label"))).toContain("Bold");
+
+        // Icon-only controls, so every one of them carries a name.
+        for (const button of buttons) {
+            expect(button.attributes("aria-label")).toBeTruthy();
+        }
+
+        // Roving tabindex: exactly one button is reachable by Tab.
+        expect(buttons.filter((button) => button.attributes("tabindex") === "0").length).toBe(1);
+
+        // No preview endpoint on this fixture, so no write/preview switch.
+        expect(wrapper.text()).not.toContain("Preview");
+    },
+
+    "nodes/markdown-editor-preview.json": () => {
+        const node = loadFixture<OrielNode>("nodes/markdown-editor-preview.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The wire's grouped toolbar, rendered as declared: seven buttons.
+        const buttons = wrapper.find('[role="toolbar"]').findAll("button");
+        expect(buttons.length).toBe(7);
+        expect(buttons.map((button) => button.attributes("aria-label"))).toContain("Attach a file");
+
+        // A preview endpoint IS declared here, so the switch appears.
+        expect(wrapper.text()).toContain("Preview");
+        expect(wrapper.text()).toContain("Write");
+
+        // The attachment input narrows the picker to the declared types.
+        const input = wrapper.find('input[type="file"]');
+        expect(input.exists()).toBe(true);
+        expect(input.attributes("accept")).toBe("image/png,image/jpeg");
+    },
+
     "nodes/checkbox.json": () => {
         const node = loadFixture<OrielNode>("nodes/checkbox.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

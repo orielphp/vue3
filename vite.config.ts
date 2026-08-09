@@ -35,6 +35,15 @@ export default defineConfig({
                 "@lucide/vue",
                 "@tanstack/vue-table",
                 "vue-sonner",
+                // ADR-0056 D1, the standing-rule-2 exception. External for the
+                // usual reason AND for one specific to it: externalising keeps
+                // the adapter's dynamic `import("easymde")` a bare specifier in
+                // dist, so the HOST bundler splits it into its own chunk and a
+                // consumer with no markdown field never downloads its 483KB.
+                // Bundling it here would inline that weight into index.js for
+                // everyone. It is an OPTIONAL peer dependency for the same
+                // reason: a consumer who never renders one need not install it.
+                "easymde",
             ],
         },
     },
