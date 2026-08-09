@@ -1,0 +1,322 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
+import { postRecordReorder } from "@/lib/recordReorder";
+import { resetInlineBag } from "@/lib/inlineBag";
+import { useRecordReorder } from "@/composables/orielRecordReorder";
+import { clearXsrfCookie, seedXsrfCookie, settle, stubXhr } from "./xhr-stub";
+
+// ADR-0055 D4/D5/D6: the reorder claim, and the three input paths that produce
+// one. Like the cell-edit suite these stub XMLHttpRequest rather than Inertia's
+// client, so the REAL XhrHttpClient runs and the CSRF header asserted here is
+// the one that goes on the wire. That is not belt and braces: the ADR-0033 cell
+// edit shipped green while 419ing on every real click, because both Pest layers
+// sit inside Laravel's CSRF testing exemption and neither could see it.
+
+beforeEach(() => {
+    resetInlineBag();
+    clearXsrfCookie();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+describe("postRecordReorder", () => {
+    async function dispatch(url = "/rows/reorder", method = "post", payload = { keys: ["2", "1"] }) {
+        const captured = stubXhr();
+        const pending = postRecordReorder(url, method, payload);
+
+        await settle();
+
+        return { request: captured[0]!, pending };
+    }
+
+    it("posts the full ordered key list, which IS the feature", async () => {
+        const { request, pending } = await dispatch();
+
+        expect(request.url).toBe("/rows/reorder");
+        expect(request.method).toBe("POST");
+        // The whole claim, in order. Not a moved key and a position: a stateless
+        // server has nothing to reconstruct the order that gave a position its
+        // meaning.
+        expect(JSON.parse(String(request.body))).toEqual({ keys: ["2", "1"] });
+        expect(request.headers.Accept).toBe("application/json");
+
+        request.respond(200, {});
+        await expect(pending).resolves.toMatchObject({ ok: true });
+    });
+
+    it("keeps the caller's query string, which is what scopes the claim server side", async () => {
+        // Table::validateReorder() resolves the filtered set out of exactly these
+        // parameters. Strip them and every filtered reorder becomes an
+        // out-of-scope refusal.
+        const { request, pending } = await dispatch("/rows/reorder?tasks%5Bfilter%5D%5Bdone%5D=1");
+
+        expect(request.url).toBe("/rows/reorder?tasks%5Bfilter%5D%5Bdone%5D=1");
+
+        request.respond(200, {});
+        await pending;
+    });
+
+    it("sends the XSRF cookie back as the X-XSRF-TOKEN header, URL-decoded", async () => {
+        seedXsrfCookie("eyJpdiI6ImFiYyJ9==");
+
+        const { request, pending } = await dispatch();
+
+        expect(request.headers["X-XSRF-TOKEN"]).toBe("eyJpdiI6ImFiYyJ9==");
+        expect(request.headers["X-Requested-With"]).toBe("XMLHttpRequest");
+
+        request.respond(200, {});
+        await pending;
+    });
+
+    it("honours a non-default method", async () => {
+        const { request, pending } = await dispatch("/rows/reorder", "patch");
+
+        expect(request.method).toBe("PATCH");
+
+        request.respond(200, {});
+        await pending;
+    });
+
+    it("reads the boundary's message out of a 422 bag", async () => {
+        const { request, pending } = await dispatch();
+
+        request.respond(422, {
+            message: "fallback",
+            errors: { keys: ["That new order names a row this table does not currently show."] },
+        });
+
+        const response = await pending;
+
+        expect(response.ok).toBe(false);
+        expect(response.error).toBe("That new order names a row this table does not currently show.");
+        expect(response.fatal).toBe(false);
+    });
+
+    it("marks a 419 expired rather than a validation failure", async () => {
+        const { request, pending } = await dispatch();
+
+        request.respond(419, {});
+
+        await expect(pending).resolves.toMatchObject({ ok: false, expired: true, fatal: true });
+    });
+
+    it("marks a 429 throttled", async () => {
+        const { request, pending } = await dispatch();
+
+        request.respond(429, {});
+
+        await expect(pending).resolves.toMatchObject({ ok: false, throttled: true });
+    });
+});
+
+describe("useRecordReorder", () => {
+    function harness(keys = ["a", "b", "c"], active = true) {
+        const serverKeys = ref(keys);
+
+        const reorder = useRecordReorder({
+            endpoint: () => ({ url: "/rows/reorder", method: "post", active }),
+            serverKeys: () => serverKeys.value,
+            labelFor: (key) => key.toUpperCase(),
+            tr: (_key, fallback) => fallback,
+        });
+
+        return { reorder, serverKeys };
+    }
+
+    it("does nothing at all while the mode is off", () => {
+        const captured = stubXhr();
+        const { reorder } = harness(["a", "b", "c"], false);
+
+        reorder.step("a", 1);
+
+        expect(reorder.order.value).toEqual(["a", "b", "c"]);
+        expect(captured).toHaveLength(0);
+    });
+
+    // THE THREE INPUT PATHS, each asserted on the REQUEST it makes rather than on
+    // the DOM (rule 9): the server produces the same rows either way, so a DOM
+    // assertion passes just as happily on a feature that never posts.
+
+    it("commits the whole new order when a BUTTON moves a row down", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+
+        expect(reorder.order.value).toEqual(["b", "a", "c"]);
+        expect(JSON.parse(String(captured[0]!.body))).toEqual({ keys: ["b", "a", "c"] });
+    });
+
+    it("commits once on DROP, not once per arrow press, on the keyboard path", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: " " }), "a");
+        expect(reorder.grabbedKey.value).toBe("a");
+        expect(reorder.announcement.value).toContain("Grabbed A");
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "ArrowDown" }), "a");
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "ArrowDown" }), "a");
+        await settle();
+
+        // Two moves, no request yet: the row is still being positioned.
+        expect(reorder.order.value).toEqual(["b", "c", "a"]);
+        expect(captured).toHaveLength(0);
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: " " }), "a");
+        await settle();
+
+        expect(reorder.grabbedKey.value).toBeNull();
+        expect(captured).toHaveLength(1);
+        expect(JSON.parse(String(captured[0]!.body))).toEqual({ keys: ["b", "c", "a"] });
+    });
+
+    it("commits the sequence the POINTER drag read out of the DOM", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.applyOrder(["c", "a", "b"]);
+        await settle();
+
+        expect(JSON.parse(String(captured[0]!.body))).toEqual({ keys: ["c", "a", "b"] });
+    });
+
+    it("uses the up and down axis, where the ADR-0025 column reorder uses left and right", () => {
+        stubXhr();
+        const { reorder } = harness();
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: " " }), "b");
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "ArrowLeft" }), "b");
+
+        // A left arrow means nothing to a row, so nothing moved.
+        expect(reorder.order.value).toEqual(["a", "b", "c"]);
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "ArrowUp" }), "b");
+        expect(reorder.order.value).toEqual(["b", "a", "c"]);
+    });
+
+    it("restores the order the grab started from when Escape cancels, and posts nothing", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "Enter" }), "a");
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "ArrowDown" }), "a");
+        expect(reorder.order.value).toEqual(["b", "a", "c"]);
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "Escape" }), "a");
+        await settle();
+
+        expect(reorder.order.value).toEqual(["a", "b", "c"]);
+        expect(reorder.grabbedKey.value).toBeNull();
+        expect(reorder.announcement.value).toContain("cancelled");
+        expect(captured).toHaveLength(0);
+    });
+
+    it("posts nothing for a lift that put the row back where it started", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: " " }), "b");
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "ArrowUp" }), "b");
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: "ArrowDown" }), "b");
+        reorder.onReorderKeydown(new KeyboardEvent("keydown", { key: " " }), "b");
+        await settle();
+
+        expect(reorder.order.value).toEqual(["a", "b", "c"]);
+        expect(captured).toHaveLength(0);
+    });
+
+    it("announces the new row position, one-based, out of the total", () => {
+        stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", 1);
+
+        expect(reorder.announcement.value).toBe("Moved A to row 2 of 3.");
+        expect(reorder.positionOf("a")).toBe(2);
+    });
+
+    it("refuses to move past either end", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", -1);
+        reorder.step("c", 1);
+        await settle();
+
+        expect(reorder.order.value).toEqual(["a", "b", "c"]);
+        expect(captured).toHaveLength(0);
+    });
+
+    it("ignores a drag result that is not a permutation of the rows on screen", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.applyOrder(["a", "b"]);
+        reorder.applyOrder(["a", "b", "z"]);
+        await settle();
+
+        expect(reorder.order.value).toEqual(["a", "b", "c"]);
+        expect(captured).toHaveLength(0);
+    });
+
+    it("rolls the order back to what the server last served when a claim is refused", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+        expect(reorder.order.value).toEqual(["b", "a", "c"]);
+
+        captured[0]!.respond(422, { errors: { keys: ["Nope."] } });
+        // waitFor rather than settle: a response travels further through the
+        // client's own promise chain than a send does (the cellEdit suite's
+        // precedent).
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
+
+        expect(reorder.order.value).toEqual(["a", "b", "c"]);
+    });
+
+    it("settles on the second of two fast moves, never on whichever response lands last", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+        reorder.step("c", -1);
+        await settle();
+
+        expect(captured).toHaveLength(2);
+
+        // The SECOND response lands first, then the stale first one.
+        captured[1]!.respond(200, {});
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(true));
+        captured[0]!.respond(422, { errors: { keys: ["Stale."] } });
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
+
+        // The stale refusal did not roll anything back.
+        expect(reorder.order.value).toEqual(["b", "c", "a"]);
+    });
+
+    it("re-seeds from a new server order, but not while a claim is in flight", async () => {
+        const captured = stubXhr();
+        const { reorder, serverKeys } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+
+        // A partial reload landing mid-flight must not yank the rows out from
+        // under the move the reader is waiting on.
+        serverKeys.value = ["c", "b", "a"];
+        await settle();
+        expect(reorder.order.value).toEqual(["b", "a", "c"]);
+
+        captured[0]!.respond(200, {});
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
+
+        serverKeys.value = ["c", "a", "b"];
+        await settle();
+        expect(reorder.order.value).toEqual(["c", "a", "b"]);
+    });
+});

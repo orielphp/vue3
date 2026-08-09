@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
-import { Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, ListFilter, Minus } from "@lucide/vue";
+import { toast } from "vue-sonner";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, ListFilter, Minus } from "@lucide/vue";
 import { unrefElement } from "@vueuse/core";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
@@ -19,6 +20,7 @@ import {
     useOrielTableState,
 } from "@/composables/orielTableState";
 import { useColumnManager } from "@/composables/orielColumnManager";
+import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import {
@@ -154,6 +156,10 @@ const props = defineProps<{
     selectable?: boolean;
     // ADR-0040 T2: suppress the cross-page "Select all :total" offer.
     selectCurrentPageOnly?: boolean;
+    // ADR-0055 D4/D5: the app-owned reorder endpoint, and whether the reader has
+    // the mode switched on. Absent on every table that never declared one, which
+    // is what keeps this additive.
+    reorder?: RecordReorderEndpoint;
     // The ADR-0040 amendment: keep the selection across a search or filter change.
     keepSelectionWhenFiltered?: boolean;
     // deferFilters(false) on the wire: filters apply per change with no Apply
@@ -197,6 +203,7 @@ const {
     setSort,
     onPage,
     onPerPage,
+    setReordering,
     setSearch,
     setFilter,
     applyFilters,
@@ -402,10 +409,180 @@ const selection = useOrielSelection(props, isRowSelectable);
 const pageKeys = computed(() => displayRows.value.map((row) => row._key));
 const headerState = computed(() => selection.pageState(pageKeys.value));
 
+// ---------------------------------------------------------------------------
+// Record reordering (ADR-0055 D4/D5/D6)
+// ---------------------------------------------------------------------------
+
+// The mode is a query-string flag read back off the wire, never client state.
+// Oriel has no component to hold a boolean in, and a URL-bound mode is shareable
+// and survives the back button. The toggle below writes it through the same
+// navigate() every sort, filter and page change uses.
+const bodyRef = ref<HTMLElement | null>(null);
+const reorderEndpoint = computed<RecordReorderEndpoint | undefined>(() => props.reorder);
+const isReordering = computed(() => props.reorder?.active === true);
+
+// THE DRAG HANDLE DISPLACES THE CHECKBOX (D5's matrix), rather than sitting
+// beside it. One leading cell either way, so the header, the skeleton, the
+// column-search row, the summary footer and the empty-state colspan all keep
+// counting the same number of columns. Selection itself is NOT cleared: it
+// survives the mode toggle, and only the bulk-action menu hides while the mode
+// is on, because a reorder is not a bulk operation on the selection.
+const hasReorderHandle = computed(() => isReordering.value);
+const hasLeadingCell = computed(() => hasReorderHandle.value || hasSelection.value);
+
+// A row's human identity for the announcements and the handle's accessible name.
+// The same column the row anchor descends to (ADR-0017), so the name a screen
+// reader hears for "row 3" is the text a sighted reader reads in it. A row whose
+// identity column is empty falls back to its key, which is never pretty but is
+// never ambiguous either.
+function reorderLabelFor(key: string): string {
+    const row = displayRows.value.find((candidate) => candidate._key === key);
+    const value = identityKey.value === undefined ? undefined : row?.[identityKey.value];
+    const text = typeof value === "object" && value !== null && "value" in value ? (value as { value: unknown }).value : value;
+
+    return typeof text === "string" && text !== "" ? text : key;
+}
+
+const recordReorder = useRecordReorder({
+    endpoint: () => reorderEndpoint.value,
+    serverKeys: () => displayRows.value.map((row) => row._key),
+    labelFor: reorderLabelFor,
+    tr,
+    onFailure: (failure) => {
+        if (failure.expired) {
+            toast.error(tr("editExpired", "Your session has expired. Reload the page and try again."));
+
+            return;
+        }
+
+        // The server's own Notification wins when it sent one, exactly as the
+        // cell edit's does: an app that speaks for itself must not be spoken
+        // over (ADR-0033 D4).
+        if (failure.spokenByServer) {
+            return;
+        }
+
+        toast.error(tr("reorderRecordFailed", "Could not save the new order."), { description: failure.message });
+    },
+});
+
+// The rows in the order the READER put them, which is the working order while a
+// commit is in flight and the server's order at every other moment. Non-reorder
+// tables never touch it, so their body renders straight off the wire.
+const orderedRows = computed<TableRowData[]>(() => {
+    if (!isReordering.value) {
+        return displayRows.value;
+    }
+
+    const byKey = new Map(displayRows.value.map((row) => [row._key, row]));
+
+    return recordReorder.order.value
+        .map((key) => byKey.get(key))
+        .filter((row): row is TableRowData => row !== undefined);
+});
+
+/** Writes the mode flag through the shared state machine, so it is namespaced like every other parameter. */
+function toggleReordering(): void {
+    setReordering(!isReordering.value);
+}
+
+// The pointer path (D1, elected at the V3 checkpoint): the same useSortable the
+// ADR-0025 column drag uses, at the same version v5 itself bundles, with the same
+// revert-then-drive-state shape. Sortable moves a <tr>, we read the new key order
+// out of the DOM, put the node back so Vue's keyed render stays the single source
+// of truth, and apply the order to state, which commits.
+let rowDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
+
+useSortable(bodyRef, [], {
+    handle: "[data-oriel-row-reorder-handle]",
+    draggable: "[data-oriel-reorderable-row]",
+    animation: 150,
+    onStart: (event: Sortable.SortableEvent) => {
+        rowDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
+    },
+    onUpdate: (event: Sortable.SortableEvent) => {
+        const parent = event.from;
+        const sequence = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable-row]"))
+            .map((element) => element.dataset.orielRowKey)
+            .filter((key): key is string => typeof key === "string");
+
+        if (rowDragOrigin !== null) {
+            parent.insertBefore(rowDragOrigin.item, rowDragOrigin.nextSibling);
+            rowDragOrigin = null;
+        }
+
+        recordReorder.applyOrder(sequence);
+    },
+});
+
+/**
+ * The ADR-0025 focus-follows-grip contract, ported to rows. A keyboard move
+ * re-renders the body and relocates the moved <tr>, which drops focus off its
+ * handle and strands the reader mid-move. Re-acquire it on the row's own handle,
+ * keyed by row so focus rides the moved node.
+ */
+function handleRowReorderKeydown(event: KeyboardEvent, key: string): void {
+    recordReorder.onReorderKeydown(event, key);
+
+    if (event.defaultPrevented) {
+        void nextTick(() => focusRowReorderHandle(key));
+    }
+}
+
+/** The same re-acquisition after a move-up / move-down button press. */
+function stepRow(key: string, direction: -1 | 1): void {
+    recordReorder.step(key, direction);
+    void nextTick(() => focusRowReorderHandle(key, direction));
+}
+
+function focusRowReorderHandle(key: string, direction?: -1 | 1): void {
+    const body = unrefElement(bodyRef);
+    const row = body?.querySelector<HTMLElement>(`[data-oriel-row-key="${CSS.escape(key)}"]`);
+    const selector = direction === -1 ? "[data-oriel-row-reorder-up]" : direction === 1 ? "[data-oriel-row-reorder-down]" : "[data-oriel-row-reorder-handle]";
+
+    // A row at an edge loses the button that moved it there (it is disabled), so
+    // focus falls back to the grip rather than being dropped on the document.
+    const target = row?.querySelector<HTMLElement>(selector);
+    const usable = target !== null && target !== undefined && !(target as HTMLButtonElement).disabled ? target : row?.querySelector<HTMLElement>("[data-oriel-row-reorder-handle]");
+
+    usable?.focus();
+}
+
+/**
+ * A per-row accessible name carrying the row's own identity. A table of
+ * identically named "Reorder" buttons is unusable to a screen reader, which is
+ * the same reason the ADR-0033 editable cell composes its name from the record.
+ */
+function rowReorderAria(key: "reorderRecord" | "reorderRecordUp" | "reorderRecordDown", fallback: string, rowKey: string): string {
+    return tr(key, fallback).replaceAll(":label", reorderLabelFor(rowKey));
+}
+
+/**
+ * A navigable row is clickable, EXCEPT while reordering: a row anchor and a drag
+ * gesture on the same element fight each other, and a reader who nudges a row
+ * would navigate away from the table they were sorting.
+ */
+function rowClass(row: TableRowData): string | undefined {
+    if (isReordering.value) {
+        // AN OUTLINE, NOT A BACKGROUND, and axe is what settled it. A `bg-muted`
+        // lift indicator changes the backdrop under everything in the row, and on
+        // a table carrying a destructive row action that took the button's
+        // contrast from passing to 4.17:1 against the muted fill. An outline sits
+        // outside the content box and changes no computed contrast at all, while
+        // still reading as "this row is lifted" in both modes.
+        return recordReorder.grabbedKey.value === row._key
+            ? "outline outline-2 -outline-offset-2 outline-ring"
+            : undefined;
+    }
+
+    return row._url !== undefined ? "cursor-pointer hover:bg-muted dark:hover:bg-muted/50" : undefined;
+}
+
 // The row-action and selection columns each widen the header, skeleton, and
-// empty-state spans.
+// empty-state spans. The reorder handle displaces the checkbox rather than
+// adding to it, so the leading cell is counted once for either.
 const columnSpan = computed(
-    () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasSelection.value ? 1 : 0),
+    () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasLeadingCell.value ? 1 : 0),
 );
 
 // The footer summary rows (ADR-0034). Suppressed while loading, because a
@@ -672,7 +849,7 @@ function onRecordLinkClick(event: MouseEvent, url: string | undefined): void {
 // dropdown menu's own content is portalled outside the row entirely, so only
 // its trigger button ever reaches this guard in practice.
 function onRowClick(event: MouseEvent, row: TableRowData): void {
-    if (row._url === undefined || isInteractiveDescendant(event.target)) {
+    if (isReordering.value || row._url === undefined || isInteractiveDescendant(event.target)) {
         return;
     }
 
@@ -683,6 +860,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 <template>
     <div :aria-busy="loading || undefined">
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
+
+        <!-- The RECORD reorder's own live region (ADR-0055 D6), separate from the
+        ADR-0025 column one above. Two regions rather than one shared string,
+        because the two reorders can be announced in the same session and a
+        single node would have to be cleared between them to re-announce the same
+        text. Both exist in the DOM from first paint and are only ever written
+        into, which is the documented condition for a live region to be observed
+        at all. -->
+        <div class="sr-only" role="status" aria-live="assertive" data-slot="table-record-reorder-live">{{ recordReorder.announcement.value }}</div>
 
         <!-- ADR-0044 H1. First, above the toolbar, and outside every branch
         below it: the region survives columns-layout mode and an empty table
@@ -732,7 +918,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         </div>
 
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined"
             :search="search"
             :filters="supportedFilters"
             :active-filter-count="activeFilterCount"
@@ -752,6 +938,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :selection-count="selection.count.value"
             :selection-payload="selection.payload"
             :clear-selection="selection.clear"
+            :reorderable="reorderEndpoint !== undefined"
+            :reorder-active="isReordering"
+            :on-toggle-reorder="toggleReordering"
             :column-manager-active="isManageable"
             :column-manager-columns="toggleableColumns"
             :is-column-hidden="isHidden"
@@ -894,7 +1083,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <Table v-else>
             <TableHeader>
                 <TableRow ref="headerRowRef">
-                    <TableHead v-if="hasSelection" class="w-10">
+                    <!-- The reorder handle DISPLACES the checkbox (ADR-0055 D5),
+                    so the leading cell is one cell either way and every span that
+                    counts columns keeps counting the same number. The header cell
+                    is deliberately empty and not a <th> with a label: the column
+                    holds a per-row control whose own accessible name names the
+                    row, so a column heading would be read before every one of
+                    them and say nothing. -->
+                    <TableHead v-if="hasReorderHandle" class="w-10" data-slot="table-reorder-header" />
+                    <TableHead v-else-if="hasSelection" class="w-10">
                         <Checkbox
                             :model-value="headerState"
                             :aria-label="tr('selectPage', 'Select all on this page')"
@@ -926,9 +1123,19 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             >
                                 <GripVertical class="size-4" />
                             </button>
+                            <!-- The sort control is SUPPRESSED while the reorder
+                            mode is on (ADR-0055 D5). The server has already
+                            forced the order to the sequence column and dropped
+                            the reader's sort, so a header that still offered to
+                            sort would be offering something the next render
+                            ignores. v5 suppresses the same control the same way,
+                            gating isColumnSortable on the mode
+                            (index.blade.php:1749, v5.7.6). The heading itself
+                            stays, as plain text, so the column is still named. -->
                             <button
-                                v-if="column.sortable"
+                                v-if="column.sortable && !isReordering"
                                 type="button"
+                                data-slot="table-sort-column"
                                 class="-mx-2 inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-muted"
                                 @click="toggleSort(column.key)"
                             >
@@ -970,7 +1177,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                   template.
                 -->
                 <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row">
-                    <TableCell v-if="hasSelection" class="w-10" />
+                    <TableCell v-if="hasLeadingCell" class="w-10" />
                     <TableCell v-for="column in visibleColumns" :key="`search-${column.key}`">
                         <OrielTableColumnSearch
                             v-if="column.individuallySearchable"
@@ -984,10 +1191,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <TableCell v-if="hasRecordActions" />
                 </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody ref="bodyRef">
                 <template v-if="loading">
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
-                        <TableCell v-if="hasSelection">
+                        <TableCell v-if="hasLeadingCell">
                             <Skeleton class="h-4 w-4" />
                         </TableCell>
                         <TableCell v-for="column in visibleColumns" :key="column.key">
@@ -1017,12 +1224,64 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 </TableEmpty>
                 <template v-else>
                     <TableRow
-                        v-for="row in displayRows"
+                        v-for="(row, rowIndex) in orderedRows"
                         :key="row._key"
-                        :class="row._url !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined"
+                        :data-oriel-row-key="row._key"
+                        :data-oriel-reorderable-row="hasReorderHandle ? '' : undefined"
+                        :data-oriel-row-grabbed="recordReorder.grabbedKey.value === row._key ? '' : undefined"
+                        :class="rowClass(row)"
                         @click="onRowClick($event, row)"
                     >
-                        <TableCell v-if="hasSelection" class="w-10" @click.stop>
+                        <!-- The reorder cell, which REPLACES the checkbox while
+                        the mode is on (ADR-0055 D5). Three controls, one move:
+                        the grip is the pointer drag handle AND the keyboard
+                        lift, and the two arrows are the single-pointer path with
+                        no dragging that WCAG 2.2 SC 2.5.7 asks for. All three end
+                        at the same step(), so they cannot disagree.
+
+                        Every accessible name interpolates the row's own identity,
+                        because a table of identical "Reorder" buttons is unusable
+                        to a screen reader, which is the same reason the ADR-0033
+                        editable cell composes its name from the record. -->
+                        <TableCell v-if="hasReorderHandle" class="w-10" @click.stop>
+                            <div class="flex items-center gap-0.5">
+                                <button
+                                    type="button"
+                                    data-oriel-row-reorder-handle
+                                    data-slot="table-reorder-handle"
+                                    class="cursor-grab rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                    :aria-label="rowReorderAria('reorderRecord', 'Reorder :label', row._key)"
+                                    @keydown="handleRowReorderKeydown($event, row._key)"
+                                >
+                                    <GripVertical class="size-4" aria-hidden="true" />
+                                </button>
+                                <div class="flex flex-col">
+                                    <button
+                                        type="button"
+                                        data-oriel-row-reorder-up
+                                        data-slot="table-reorder-up"
+                                        class="rounded-sm px-1 text-muted-foreground hover:text-foreground disabled:opacity-40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                        :disabled="rowIndex === 0"
+                                        :aria-label="rowReorderAria('reorderRecordUp', 'Move :label up', row._key)"
+                                        @click="stepRow(row._key, -1)"
+                                    >
+                                        <ArrowUp class="size-3" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-oriel-row-reorder-down
+                                        data-slot="table-reorder-down"
+                                        class="rounded-sm px-1 text-muted-foreground hover:text-foreground disabled:opacity-40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                        :disabled="rowIndex === orderedRows.length - 1"
+                                        :aria-label="rowReorderAria('reorderRecordDown', 'Move :label down', row._key)"
+                                        @click="stepRow(row._key, 1)"
+                                    >
+                                        <ArrowDown class="size-3" aria-hidden="true" />
+                                    </button>
+                                </div>
+                            </div>
+                        </TableCell>
+                        <TableCell v-else-if="hasSelection" class="w-10" @click.stop>
                             <Checkbox
                                 v-if="row._selectable !== false"
                                 :model-value="selection.isSelected(row._key)"
@@ -1061,7 +1320,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             <OrielTableSummary
                 :rows="summaryRows"
                 :columns="visibleColumns"
-                :has-selection="hasSelection"
+                :has-selection="hasLeadingCell"
                 :has-record-actions="hasRecordActions"
                 :tr="tr"
             />

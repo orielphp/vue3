@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ListFilter } from "@lucide/vue";
+import { ArrowUpDown, ListFilter } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -71,6 +71,13 @@ const props = defineProps<{
     clearSelection: () => void;
     // The column manager (ADR-0025), owned by OrielTable and threaded through to
     // the A1 right slot. Always supplied by the sole consumer (OrielTable).
+    // Record reordering (ADR-0055 D5). `reorderable` is the endpoint's presence,
+    // so the toggle exists exactly where the author declared one; `reorderActive`
+    // is the reader's mode, which hides every selection-carrying control while it
+    // is on, because a reorder is not a bulk operation on the selection.
+    reorderable: boolean;
+    reorderActive: boolean;
+    onToggleReorder: () => void;
     columnManagerActive: boolean;
     columnManagerColumns: { key: string; label?: string }[];
     isColumnHidden: (key: string) => boolean;
@@ -166,7 +173,7 @@ function onTriggerClick(): void {
         <!-- Bulk actions collect behind one trigger, pinned to the leading edge,
         surfacing only once a selection exists (ADR-0020, Filament placement). -->
         <OrielTableBulkActionsMenu
-            v-if="props.selectionCount > 0 && bulkActions.length > 0"
+            v-if="props.selectionCount > 0 && bulkActions.length > 0 && !props.reorderActive"
             :nodes="bulkActions"
             :payload="props.selectionPayload"
             :count="props.selectionCount"
@@ -187,7 +194,7 @@ function onTriggerClick(): void {
             visible, disabled while nothing is selected, and dispatched through
             the same fireOrielBulkAction path a bulk action uses. -->
             <OrielBulkAction
-                v-for="(node, index) in selectionActions"
+                v-for="(node, index) in props.reorderActive ? [] : selectionActions"
                 :key="node.key ?? `selection-${index}`"
                 :node="node"
                 :payload="props.selectionPayload"
@@ -291,6 +298,25 @@ function onTriggerClick(): void {
                     </span>
                 </Button>
             </template>
+
+            <!-- The reorder-mode toggle (ADR-0055 D5), beside the column
+            manager because both are table-chrome switches rather than actions on
+            the data. A real toggle button carrying aria-pressed, so the state is
+            announced by the control rather than by a label that flips: v5's own
+            trigger is an ordinary button whose label swaps, which says the state
+            twice and disagrees with itself on the frame between. -->
+            <Button
+                v-if="props.reorderable"
+                type="button"
+                variant="outline"
+                size="sm"
+                data-slot="table-reorder-toggle"
+                :aria-pressed="props.reorderActive"
+                @click="props.onToggleReorder()"
+            >
+                <ArrowUpDown class="size-4" aria-hidden="true" />
+                {{ props.reorderActive ? props.tr('reorderRecordsDone', 'Done reordering') : props.tr('reorderRecords', 'Reorder rows') }}
+            </Button>
 
             <!-- The column manager (ADR-0025) sits at the tail of the A1 right
             slot, after search and filters. -->

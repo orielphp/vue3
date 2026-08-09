@@ -30,6 +30,22 @@ export interface TableTranslations {
     toggleColumn?: string;
     reorderColumn?: string;
     reorderGrabbed?: string;
+    // Record reordering (ADR-0055 D6). RECORD-SCOPED KEYS, deliberately distinct
+    // from the ADR-0025 column reorder pair above: rows move on a different axis
+    // and :label is a row identity rather than a column heading. Declaring them
+    // here is what makes a typo a build failure rather than a silent fallback to
+    // the English literal.
+    reorderRecords?: string;
+    reorderRecordsDone?: string;
+    reorderRecord?: string;
+    reorderRecordUp?: string;
+    reorderRecordDown?: string;
+    reorderRecordGrabbed?: string;
+    reorderRecordMoved?: string;
+    reorderRecordDropped?: string;
+    reorderRecordCancelled?: string;
+    reorderRecordSaved?: string;
+    reorderRecordFailed?: string;
     reorderMoved?: string;
     reorderDropped?: string;
     reorderCancelled?: string;

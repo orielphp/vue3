@@ -952,6 +952,36 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("ADMIN");
     },
 
+    // ADR-0055 D4/D5/D6. The fixture declares the endpoint but NOT the active
+    // mode, which is the resting state of a reorderable table: the toggle is
+    // offered, and nothing else about the table has changed yet.
+    "nodes/table-reorder.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-reorder.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The toggle is what the endpoint buys. It is a real toggle button, so
+        // its state is announced by aria-pressed rather than by a label that
+        // flips and says it twice.
+        const toggle = wrapper.get('[data-slot="table-reorder-toggle"]');
+        expect(toggle.attributes("aria-pressed")).toBe("false");
+        expect(toggle.text()).toContain("Reorder rows");
+
+        // Nothing else appears until the reader switches the mode on: no handle,
+        // no move buttons, no leading cell.
+        expect(wrapper.find('[data-slot="table-reorder-handle"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-reorder-up"]').exists()).toBe(false);
+
+        // The live region exists from FIRST PAINT and is empty, which is the
+        // documented condition for a live region to be observed at all: injecting
+        // the element and its text in one tick is missed by many screen readers.
+        const live = wrapper.get('[data-slot="table-record-reorder-live"]');
+        expect(live.attributes("aria-live")).toBe("assertive");
+        expect(live.text()).toBe("");
+
+        // Three rows, three keys, in the order the server served them.
+        expect(wrapper.findAll("tbody tr").map((row) => row.attributes("data-oriel-row-key"))).toEqual(["1", "2", "3"]);
+    },
+
     "nodes/table-editable.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-editable.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
