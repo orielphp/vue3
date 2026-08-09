@@ -138,13 +138,13 @@ function onActivate(button: string) {
         role="toolbar"
         :aria-label="toolbarLabel"
         aria-orientation="horizontal"
-        class="flex flex-wrap items-center gap-1 rounded-t-md border border-b-0 border-input bg-muted/40 px-2 py-1.5"
+        class="flex flex-wrap items-center gap-0.5 rounded-t-md border border-b-0 border-input bg-muted/40 px-1.5 py-1.5"
     >
         <template v-for="(group, groupIndex) in groups" :key="groupIndex">
             <span
                 v-if="groupIndex > 0"
                 aria-hidden="true"
-                class="mx-1 h-5 w-px shrink-0 bg-border"
+                class="mx-0.5 h-5 w-px shrink-0 bg-border"
             />
             <Button
                 v-for="button in group"
