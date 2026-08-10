@@ -485,3 +485,84 @@
 .oriel-prose hr {
     border-color: var(--border);
 }
+
+/* ---------------------------------------------------------------------------
+   The rich editor (ADR-0057) and the alignment classes its content carries.
+   --------------------------------------------------------------------------- */
+
+/*
+ * THE FOUR ALIGNMENT CLASSES. They exist because Tiptap's TextAlign writes an
+ * inline `style` by default and Filament v5 keeps that working by re-allowing
+ * `style` on every element, which its own docs flag as a danger since the
+ * sanitizer does not parse CSS. Oriel emits a class instead and allows no
+ * `style` at all, so this stylesheet is the other half of that decision: the
+ * server's allow-list names exactly these four tokens, and nothing renders
+ * alignment unless they are defined here.
+ */
+.oriel-align-start { text-align: start; }
+.oriel-align-center { text-align: center; }
+.oriel-align-end { text-align: end; }
+.oriel-align-justify { text-align: justify; }
+
+.oriel-rich-editor .ProseMirror {
+    min-height: 10rem;
+    outline: none;
+}
+
+.oriel-rich-editor[data-invalid="true"] {
+    border-color: var(--destructive);
+}
+
+/* The placeholder, drawn from the data attribute the adapter sets, because a
+   contenteditable div has no placeholder of its own. */
+.oriel-rich-editor .ProseMirror.is-editor-empty:first-child::before,
+.oriel-rich-editor .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--muted-foreground);
+    float: inline-start;
+    height: 0;
+    pointer-events: none;
+}
+
+.oriel-rich-editor .ProseMirror table,
+.oriel-prose table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.oriel-rich-editor .ProseMirror th,
+.oriel-rich-editor .ProseMirror td,
+.oriel-prose th,
+.oriel-prose td {
+    border: 1px solid var(--border);
+    padding: 0.375rem 0.5rem;
+    text-align: start;
+}
+
+.oriel-rich-editor .ProseMirror th,
+.oriel-prose th {
+    background-color: var(--muted);
+    font-weight: 600;
+}
+
+.oriel-rich-editor .ProseMirror .selectedCell::after {
+    background-color: color-mix(in oklch, var(--primary) 18%, transparent);
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+}
+
+.oriel-rich-editor .ProseMirror .selectedCell {
+    position: relative;
+}
+
+.oriel-prose img,
+.oriel-rich-editor .ProseMirror img {
+    border-radius: var(--radius);
+    max-width: 100%;
+}
+
+.oriel-rich-editor .ProseMirror img.ProseMirror-selectednode {
+    outline: 2px solid var(--primary);
+}

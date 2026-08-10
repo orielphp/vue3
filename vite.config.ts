@@ -44,6 +44,12 @@ export default defineConfig({
                 // everyone. It is an OPTIONAL peer dependency for the same
                 // reason: a consumer who never renders one need not install it.
                 "easymde",
+                // ADR-0057 D1, the second standing-rule-2 exception, external
+                // for exactly the same two reasons as easymde above: the
+                // adapter's dynamic imports stay bare specifiers in dist so the
+                // HOST bundler splits them, and a consumer with no rich field
+                // never downloads the 662KB. All eight are OPTIONAL peers.
+                /^@tiptap\/(\w|-)+$/,
             ],
         },
     },

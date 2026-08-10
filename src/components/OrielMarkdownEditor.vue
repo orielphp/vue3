@@ -1,7 +1,25 @@
 <script setup lang="ts">
-import { Eye, LoaderCircle, Pencil } from "@lucide/vue";
+import {
+    Bold,
+    Code,
+    Eye,
+    Heading,
+    Italic,
+    Link,
+    List,
+    ListOrdered,
+    LoaderCircle,
+    Paperclip,
+    Pencil,
+    Quote,
+    Redo2,
+    Strikethrough,
+    Table,
+    Undo2,
+} from "@lucide/vue";
+import type { Component } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
-import OrielMarkdownToolbar from "@/components/markdown/OrielMarkdownToolbar.vue";
+import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { useOrielField } from "@/composables/orielForm";
@@ -57,6 +75,27 @@ const props = defineProps<{
 }>();
 
 const id = useId();
+
+/**
+ * This editor's thirteen button names to their icons. It lived in the toolbar
+ * until ADR-0057 made that component shared: the toolbar knows about groups,
+ * labels and keyboard order, and each editor knows its own vocabulary.
+ */
+const ICONS: Record<string, Component> = {
+    bold: Bold,
+    italic: Italic,
+    strike: Strikethrough,
+    link: Link,
+    heading: Heading,
+    blockquote: Quote,
+    codeBlock: Code,
+    bulletList: List,
+    orderedList: ListOrdered,
+    table: Table,
+    attachFiles: Paperclip,
+    undo: Undo2,
+    redo: Redo2,
+};
 
 const FALLBACKS: Record<string, string> = {
     write: "Write",
@@ -431,9 +470,10 @@ async function onFileChosen(event: Event) {
                 </Button>
             </div>
 
-            <OrielMarkdownToolbar
+            <OrielEditorToolbar
                 v-show="mode === 'write'"
                 :groups="groups"
+                :icons="ICONS"
                 :disabled="disabled"
                 :labels="buttonLabels"
                 :toolbar-label="t('toolbar')"
