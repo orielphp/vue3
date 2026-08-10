@@ -111,6 +111,15 @@ function onKeydown(event: KeyboardEvent, button: string) {
     }
 }
 
+/**
+ * `mousedown.prevent` on every button, and it is a correctness fix rather than a
+ * flourish. A pointer press moves focus out of the editing surface BEFORE the
+ * click handler runs, and a WYSIWYG command applies to the selection that press
+ * has just destroyed: selecting a word and clicking Bold left the word unbolded.
+ * The browser layer is what caught it, because nothing below that layer has a
+ * real selection to lose. Preventing the default keeps focus and selection where
+ * they were; keyboard focus is unaffected, so the roving tabindex still works.
+ */
 function onActivate(button: string) {
     activeIndex.value = Math.max(0, flat.value.indexOf(button));
     emit("action", button);
@@ -155,6 +164,7 @@ function pressedFor(button: string): boolean | undefined {
                 :aria-label="labels[button] ?? button"
                 :aria-pressed="pressedFor(button)"
                 :title="labels[button] ?? button"
+                @mousedown.prevent
                 @click="onActivate(button)"
                 @keydown="onKeydown($event, button)"
             >

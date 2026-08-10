@@ -445,7 +445,12 @@ async function onFileChosen(event: Event) {
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
-        <div class="flex flex-col">
+        <!--
+            The field-level class distinguishes this editor's toolbar from the rich
+            editor's when both are on one page (ADR-0057): both are named
+            "Formatting", which is the right name for each.
+        -->
+        <div class="oriel-markdown-field flex flex-col">
             <!-- The write/preview switch, present only when an endpoint is. -->
             <div v-if="hasPreview" class="mb-2 flex items-center gap-1">
                 <Button
