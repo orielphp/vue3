@@ -93,11 +93,20 @@ const selectLabel = computed(() =>
                         {{ descriptor.description }}
                     </p>
                 </div>
+                <!-- BESIDE the title, never pushed to the far end of the cell.
+                The header spans every column, and a wide table scrolls
+                horizontally, so an `ml-auto` here put the only fold control off
+                the right edge of the viewport: present, focusable, and invisible
+                until the reader scrolled sideways looking for something they had
+                no reason to think was there. Found in the rule 3 visual pass, not
+                by a test, since presence and axe both pass on it. v5 places it
+                the same way, its header being a plain flex row with the button
+                as the next child rather than a pushed one. -->
                 <button
                     v-if="collapsible"
                     type="button"
                     data-slot="table-group-toggle"
-                    class="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :aria-label="toggleLabel"
                     :aria-expanded="!collapsed"
                     @click="onToggle(descriptor.key)"
