@@ -23,23 +23,24 @@
         "dev": "vite build --watch",
         "build": "vite build && npm run check:alias && npm run check:classes",
         "check:alias": "! grep -rn '@/' dist/index.js dist/index.d.ts",
-        "check:classes": "grep -q 'lg:grid-cols-2' dist/index.js && grep -q '2xl:col-span-full' dist/index.js && grep -q 'md:grid-cols-12' dist/index.js && grep -q 'col-span-full' dist/index.js && grep -q 'md:order-3' dist/index.js && grep -q '2xl:-order-12' dist/index.js && grep -q 'lg:order-first' dist/index.js && grep -q 'xl:col-start-7' dist/index.js && grep -q 'sm:-col-start-4' dist/index.js && grep -q 'md:col-start-auto' dist/index.js && grep -q 'flex-col md:flex-row' dist/index.js && grep -q 'justify-between' dist/index.js && grep -q 'items-center' dist/index.js && grep -q 'overflow-y-hidden' dist/index.js && grep -qF '[scrollbar-width:none]' dist/index.js && grep -qF '[&::-webkit-scrollbar]:hidden' dist/index.js && grep -qF '[&_[data-slot=tabs-trigger]]:after:hidden' dist/index.js && grep -q 'hover:bg-transparent hover:underline' dist/index.js && grep -q 'underline-offset-4 hover:underline' dist/index.js && grep -q 'h-8 min-w-0' dist/index.js && grep -q 'size-6 rounded-md ring-1 ring-border ring-inset' dist/index.js && grep -q 'text-muted-foreground font-normal' dist/index.js && grep -q 'text-muted-foreground font-normal' dist/index.js && grep -q 'flex flex-wrap items-center gap-2' dist/index.js && grep -q 'flex w-full justify-end' dist/index.js && grep -q 'flex w-full justify-center' dist/index.js && grep -q 'text-current underline' dist/index.js && grep -q 'flex-col gap-2 md:flex-row md:items-center md:gap-3' dist/index.js && grep -q 'flex-row items-center gap-3' dist/index.js && grep -q 'rounded-lg bg-muted/40 p-4 ring-1 ring-border ring-inset' dist/index.js && grep -q 'items-end' dist/index.js && grep -q 'gap-1' dist/index.js && grep -qF 'data-[side=right]:sm:max-w-md' dist/index.js && grep -qF 'data-[side=right]:sm:max-w-3xl' dist/index.js && grep -qF 'overflow-y-auto p-6' dist/index.js && grep -qF 'sm:auto-cols-fr sm:grid-flow-col' dist/index.js && grep -qF 'group-data-[state=active]:bg-primary' dist/index.js && grep -qF 'data-[state=complete]:border-primary/40' dist/index.js && grep -qF 'border-input rounded-lg border p-4' dist/index.js && grep -qF 'cursor-grab' dist/index.js && grep -qF 'text-foreground flex flex-col gap-3' dist/index.js && grep -qF 'w-fit' dist/index.js && grep -qF 'sm:[grid-template-columns:var(--oriel-repeatable-columns)]' dist/index.js && grep -qF 'sm:[&>[data-slot=stack]]:grid' dist/index.js && grep -qF 'sm:[&_[data-slot=entry-label]]:sr-only' dist/index.js && grep -qF 'sm:ms-auto' dist/index.js && grep -qF 'flex items-start gap-2' dist/index.js && grep -qF 'relative min-w-0 flex-1' dist/index.js && grep -qF -e '-space-x-1' dist/index.js && grep -qF -e '-space-x-8' dist/index.js && grep -qF 'ring-2 ring-background' dist/index.js && grep -qF 'ring-4 ring-background' dist/index.js && grep -qF 'font-thin' dist/index.js && grep -qF 'font-semibold' dist/index.js && grep -qF 'font-black' dist/index.js && grep -qF 'text-base' dist/index.js && grep -qF '[&>*]:rounded-xl [&>*]:border [&>*]:bg-card [&>*]:p-4 [&>*]:text-card-foreground' dist/index.js && grep -qF 'scheme-light dark:scheme-dark' dist/index.js && grep -qF '[&::-webkit-color-swatch-wrapper]:p-0' dist/index.js && grep -qF '[&::-webkit-color-swatch]:rounded-md' dist/index.js && grep -qF 'bg-muted/50 hover:bg-muted/50' dist/index.js && grep -qF 'size-7 shrink-0' dist/index.js && grep -qF 'sr-only sm:not-sr-only' dist/index.js",
+        "check:classes": "grep -q 'lg:grid-cols-2' dist/index.js && grep -q '2xl:col-span-full' dist/index.js && grep -q 'md:grid-cols-12' dist/index.js && grep -q 'col-span-full' dist/index.js && grep -q 'md:order-3' dist/index.js && grep -q '2xl:-order-12' dist/index.js && grep -q 'lg:order-first' dist/index.js && grep -q 'xl:col-start-7' dist/index.js && grep -q 'sm:-col-start-4' dist/index.js && grep -q 'md:col-start-auto' dist/index.js && grep -q 'flex-col md:flex-row' dist/index.js && grep -q 'justify-between' dist/index.js && grep -q 'items-center' dist/index.js && grep -q 'overflow-y-hidden' dist/index.js && grep -qF '[scrollbar-width:none]' dist/index.js && grep -qF '[&::-webkit-scrollbar]:hidden' dist/index.js && grep -qF '[&_[data-slot=tabs-trigger]]:after:hidden' dist/index.js && grep -q 'hover:bg-transparent hover:underline' dist/index.js && grep -q 'underline-offset-4 hover:underline' dist/index.js && grep -q 'h-8 min-w-0' dist/index.js && grep -q 'size-6 rounded-md ring-1 ring-border ring-inset' dist/index.js && grep -q 'text-muted-foreground font-normal' dist/index.js && grep -q 'text-muted-foreground font-normal' dist/index.js && grep -q 'flex flex-wrap items-center gap-2' dist/index.js && grep -q 'flex w-full justify-end' dist/index.js && grep -q 'flex w-full justify-center' dist/index.js && grep -q 'text-current underline' dist/index.js && grep -q 'flex-col gap-2 md:flex-row md:items-center md:gap-3' dist/index.js && grep -q 'flex-row items-center gap-3' dist/index.js && grep -q 'rounded-lg bg-muted/40 p-4 ring-1 ring-border ring-inset' dist/index.js && grep -q 'items-end' dist/index.js && grep -q 'gap-1' dist/index.js && grep -qF 'data-[side=right]:sm:max-w-md' dist/index.js && grep -qF 'data-[side=right]:sm:max-w-3xl' dist/index.js && grep -qF 'overflow-y-auto p-6' dist/index.js && grep -qF 'sm:auto-cols-fr sm:grid-flow-col' dist/index.js && grep -qF 'group-data-[state=active]:bg-primary' dist/index.js && grep -qF 'data-[state=complete]:border-primary/40' dist/index.js && grep -qF 'border-input rounded-lg border p-4' dist/index.js && grep -qF 'cursor-grab' dist/index.js && grep -qF 'text-foreground flex flex-col gap-3' dist/index.js && grep -qF 'w-fit' dist/index.js && grep -qF 'sm:[grid-template-columns:var(--oriel-repeatable-columns)]' dist/index.js && grep -qF 'sm:[&>[data-slot=stack]]:grid' dist/index.js && grep -qF 'sm:[&_[data-slot=entry-label]]:sr-only' dist/index.js && grep -qF 'sm:ms-auto' dist/index.js && grep -qF 'flex items-start gap-2' dist/index.js && grep -qF 'relative min-w-0 flex-1' dist/index.js && grep -qF -e '-space-x-1' dist/index.js && grep -qF -e '-space-x-8' dist/index.js && grep -qF 'ring-2 ring-background' dist/index.js && grep -qF 'ring-4 ring-background' dist/index.js && grep -qF 'font-thin' dist/index.js && grep -qF 'font-semibold' dist/index.js && grep -qF 'font-black' dist/index.js && grep -qF 'text-base' dist/index.js && grep -qF '[&>*]:rounded-xl [&>*]:border [&>*]:bg-card [&>*]:p-4 [&>*]:text-card-foreground' dist/index.js && grep -qF 'scheme-light dark:scheme-dark' dist/index.js && grep -qF '[&::-webkit-color-swatch-wrapper]:p-0' dist/index.js && grep -qF '[&::-webkit-color-swatch]:rounded-md' dist/index.js && grep -qF 'bg-muted/50 hover:bg-muted/50' dist/index.js && grep -qF 'size-7 shrink-0' dist/index.js && grep -qF 'sr-only sm:not-sr-only' dist/index.js && grep -qF 'mt-1 block truncate tabular-nums' dist/index.js && grep -qF 'text-3xl' dist/index.js && grep -qF 'size-3.5 shrink-0' dist/index.js",
         "typecheck": "vue-tsc --noEmit",
         "test": "vitest run",
         "lint": "eslint ."
     },
     "peerDependencies": {
         "@inertiajs/vue3": "^3",
-        "vue": "^3.5",
-        "easymde": "^2.21.0",
         "@tiptap/core": "^3.29.2",
-        "@tiptap/pm": "^3.29.2",
-        "@tiptap/starter-kit": "^3.29.2",
+        "@tiptap/extension-image": "^3.29.2",
         "@tiptap/extension-subscript": "^3.29.2",
         "@tiptap/extension-superscript": "^3.29.2",
+        "@tiptap/extension-table": "^3.29.2",
         "@tiptap/extension-text-align": "^3.29.2",
-        "@tiptap/extension-image": "^3.29.2",
-        "@tiptap/extension-table": "^3.29.2"
+        "@tiptap/pm": "^3.29.2",
+        "@tiptap/starter-kit": "^3.29.2",
+        "easymde": "^2.21.0",
+        "vue": "^3.5",
+        "chart.js": "^4.5.1"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
@@ -56,6 +57,7 @@
         "@types/sortablejs": "^1.15.8",
         "@vitejs/plugin-vue": "^6.0.7",
         "@vue/test-utils": "^2.4.11",
+        "chart.js": "^4.5.1",
         "easymde": "^2.21.0",
         "eslint": "^10.7.0",
         "eslint-plugin-vue": "^10.9.2",
@@ -109,6 +111,9 @@
             "optional": true
         },
         "@tiptap/extension-table": {
+            "optional": true
+        },
+        "chart.js": {
             "optional": true
         }
     }

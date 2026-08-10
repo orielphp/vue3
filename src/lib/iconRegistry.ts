@@ -1,4 +1,4 @@
-import { Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TriangleAlert, Type, Waypoints } from "@lucide/vue";
+import { Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -37,6 +37,13 @@ const registry: Record<string, Component> = {
     // in the fixture, so leaving it unregistered would make the headline case
     // of a new feature warn and render nothing.
     mail: Mail,
+    // A stat's description icon (ADR-0059 D5). The direction of a trend is what
+    // a descriptionIcon() almost always says, and it is the glyph v5's own
+    // documentation reaches for in the first stats-overview example it shows,
+    // so leaving the pair unregistered would make the headline case warn and
+    // render nothing.
+    "trending-up": TrendingUp,
+    "trending-down": TrendingDown,
     // The query builder's constraint families (ADR-0054 D1, 2026-08-08). v5
     // gives every constraint family a default Heroicon and renders it in the
     // picker; Oriel's `Constraint::icon()` stays opt-in with no server default
