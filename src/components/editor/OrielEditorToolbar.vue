@@ -1,75 +1,60 @@
 <script setup lang="ts">
-import {
-    Bold,
-    Code,
-    Heading,
-    Italic,
-    Link,
-    List,
-    ListOrdered,
-    Paperclip,
-    Quote,
-    Redo2,
-    Strikethrough,
-    Table,
-    Undo2,
-} from "@lucide/vue";
 import type { Component } from "vue";
 import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
 
 /**
- * The markdown editor's toolbar (ADR-0056 D4).
+ * The toolbar BOTH editor fields render (ADR-0056 D4, generalised by ADR-0057).
  *
- * ORIEL RENDERS THIS RATHER THAN EasyMDE, and the reason is concrete rather than
- * stylistic: EasyMDE's own toolbar emits FontAwesome icon classes (26 of them),
- * and this renderer ships no FontAwesome, so its buttons would paint as empty
- * boxes. Rebuilding them would mean overriding every icon and every rule in a
- * third party's stylesheet, without owning the markup underneath. Owning the
- * markup instead puts the axe gate and the target-size measurement on our side of
- * the line, which is also what standing rule 2 asks for: the wire semantics live
- * in the Oriel adapter and the library stays a mechanism.
+ * WHY IT MOVED. ADR-0056 wrote this for the markdown editor, and everything in it
+ * except one map turned out to be about toolbars rather than about markdown: the
+ * grouping, the roving-tabindex keyboard model, the target size, and the
+ * server-resolved labels. The one coupled part was a hardcoded icon map, so that
+ * became a prop and the component became shared. Filament v5 factors the same
+ * surface out on the PHP side (`InteractsWithToolbarButtons`) and NOT on the
+ * client side, where its two editors have entirely separate toolbar markup.
  *
- * THE KEYBOARD MODEL IS THE ARIA TOOLBAR PATTERN, which is a divergence from v5
- * in the direction the doctrine points. v5's toolbar is a row of individually
- * focusable buttons, so reaching the editing surface from the label costs
- * thirteen Tab presses. Here the toolbar is ONE tab stop and the arrow keys rove
- * within it, so Tab moves label -> toolbar -> editor -> preview.
+ * ORIEL RENDERS THIS RATHER THAN THE LIBRARY'S OWN, and the reason is concrete
+ * rather than stylistic: EasyMDE's toolbar emits FontAwesome icon classes and this
+ * renderer ships no FontAwesome, while Tiptap ships no toolbar at all. Owning the
+ * markup puts the axe gate and the target-size measurement on our side of the
+ * line, which is also what standing rule 2 asks for.
+ *
+ * THE KEYBOARD MODEL IS THE ARIA TOOLBAR PATTERN, and here the divergence from v5
+ * is at its widest. v5's rich editor gives every toolbar button a hard-coded
+ * `tabindex="-1"` with no roving tabindex and no arrow-key handler anywhere in its
+ * JS (verified at v5.7.6: `RichEditorTool.php:219`, and grepping the component for
+ * `keydown|ArrowRight|roving` finds only the comment explaining why `role=toolbar`
+ * is withheld). The net effect there is not "many tab stops" but ZERO: the toolbar
+ * cannot be reached by Tab at all. Here it is one tab stop and the arrow keys rove
+ * within it, so `role="toolbar"` is accurate rather than aspirational.
  *
  * TARGET SIZE is `size-7` (28px), above the 24x24 CSS px floor WCAG 2.2 SC 2.5.8
- * sets. axe does not check target size at all, so this is measured in the visual
+ * sets. axe does not check target size at all, so it is measured in the visual
  * pass rather than assumed from the class name.
  */
 const props = defineProps<{
     /** Grouped exactly as the wire carries them; the grouping draws the separators. */
     groups: string[][];
-    disabled?: boolean;
+    /** One icon per button name. Each editor owns its own vocabulary, so each owns its own map. */
+    icons: Record<string, Component>;
     labels: Record<string, string>;
     toolbarLabel: string;
+    disabled?: boolean;
+    /**
+     * Which buttons are currently ON, for editors that have a selection state.
+     * The markdown editor passes nothing (a textarea has no "the cursor is inside
+     * bold text"); the rich editor passes Tiptap's `isActive` per button.
+     */
+    active?: Record<string, boolean>;
 }>();
 
 const emit = defineEmits<{ (event: "action", button: string): void }>();
 
-const ICONS: Record<string, Component> = {
-    bold: Bold,
-    italic: Italic,
-    strike: Strikethrough,
-    link: Link,
-    heading: Heading,
-    blockquote: Quote,
-    codeBlock: Code,
-    bulletList: List,
-    orderedList: ListOrdered,
-    table: Table,
-    attachFiles: Paperclip,
-    undo: Undo2,
-    redo: Redo2,
-};
-
 /** The flat order the arrow keys walk, which crosses group boundaries as one row. */
 const flat = computed(() => props.groups.flat());
 
-const active = ref(0);
+const activeIndex = ref(0);
 const buttons = ref<Record<string, HTMLButtonElement | null>>({});
 
 function setRef(button: string) {
@@ -80,7 +65,7 @@ function setRef(button: string) {
 
 /** Roving tabindex: exactly one button is reachable by Tab, and it is the last one used. */
 function tabIndexFor(button: string): number {
-    return flat.value[active.value] === button ? 0 : -1;
+    return flat.value[activeIndex.value] === button ? 0 : -1;
 }
 
 function focusAt(index: number) {
@@ -91,9 +76,9 @@ function focusAt(index: number) {
     }
 
     // Wraps, which is what the ARIA toolbar pattern specifies for a single-row toolbar.
-    active.value = (index + total) % total;
+    activeIndex.value = (index + total) % total;
 
-    const name = flat.value[active.value];
+    const name = flat.value[activeIndex.value];
     if (name) {
         buttons.value[name]?.focus();
     }
@@ -127,8 +112,18 @@ function onKeydown(event: KeyboardEvent, button: string) {
 }
 
 function onActivate(button: string) {
-    active.value = Math.max(0, flat.value.indexOf(button));
+    activeIndex.value = Math.max(0, flat.value.indexOf(button));
     emit("action", button);
+}
+
+/**
+ * `aria-pressed` only for buttons whose editor reports a toggle state. A button
+ * that cannot be "on" (undo, attachFiles, a table insert) must not carry the
+ * attribute at all, because `aria-pressed="false"` announces a toggle that is off
+ * rather than a command.
+ */
+function pressedFor(button: string): boolean | undefined {
+    return props.active === undefined ? undefined : (props.active[button] ?? undefined);
 }
 </script>
 
@@ -154,14 +149,16 @@ function onActivate(button: string) {
                 variant="ghost"
                 size="icon"
                 class="size-7 text-muted-foreground hover:text-foreground"
+                :class="pressedFor(button) ? 'bg-accent text-foreground' : undefined"
                 :disabled="disabled"
                 :tabindex="tabIndexFor(button)"
                 :aria-label="labels[button] ?? button"
+                :aria-pressed="pressedFor(button)"
                 :title="labels[button] ?? button"
                 @click="onActivate(button)"
                 @keydown="onKeydown($event, button)"
             >
-                <component :is="ICONS[button]" v-if="ICONS[button]" class="size-4" aria-hidden="true" />
+                <component :is="icons[button]" v-if="icons[button]" class="size-4" aria-hidden="true" />
             </Button>
         </template>
     </div>

@@ -36,6 +36,7 @@ import OrielStack from "@/components/OrielStack.vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
 import OrielMarkdownEditor from "@/components/OrielMarkdownEditor.vue";
+import OrielRichEditor from "@/components/OrielRichEditor.vue";
 import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import OrielBuilder from "@/components/OrielBuilder.vue";
@@ -196,6 +197,10 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // ADR-0056. Plain string state, seeded exactly like the other text
         // fields: the markdown IS the value, with no compound shape around it.
         "markdown-editor": { component: OrielMarkdownEditor, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        // ADR-0057. Plain string state for the same reason: D2 elected v5's own
+        // default, an HTML STRING, so the document model stays inside Tiptap and
+        // never reaches the wire, the FormRequest or this seed.
+        "rich-editor": { component: OrielRichEditor, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         // A multiple() select is array state (ADR-0031 D4 per the ADR-0027
         // contract): it seeds [] when the wire carries no default.
         "select": {

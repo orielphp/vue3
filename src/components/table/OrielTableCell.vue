@@ -83,6 +83,32 @@ const kind = computed<"text" | "icon" | "image" | "color">(() => {
     return "text";
 });
 
+// ---- rich content (ADR-0057 D5) ----
+
+/**
+ * The SECOND markup prop in the protocol, after ADR-0053's code entry, and the
+ * only other place this renderer uses `v-html`.
+ *
+ * The trust statement is the server's: what arrives here has already been through
+ * `RichContentRenderer`, whose allow-list drops every script, iframe and event
+ * handler, and whose class filter leaves only the four alignment tokens. The
+ * client adds no sanitisation of its own and must not be relied on for any, which
+ * is why this branch is the one call site and why the cell carries no other key.
+ *
+ * Distinguished from a code entry's `{code, html}` pair by the absence of `code`:
+ * that one renders through its own component, and conflating them here would let
+ * a future code column take this branch.
+ */
+const richHtml = computed<string | undefined>(() => {
+    const cell = structured.value;
+
+    if (cell === null || typeof cell.html !== "string" || cell.code !== undefined) {
+        return undefined;
+    }
+
+    return cell.html;
+});
+
 // ---- text ----
 
 const rawText = computed<string>(() => {
@@ -273,6 +299,15 @@ const overflowClass = computed<string[]>(() => [
 
     <!-- Image cell: a plain img with a required, always-present alt (ADR-0024 D5). -->
     <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass">
+
+    <!--
+      Rich content (ADR-0057 D5). Sanitised on the SERVER; see richHtml above for
+      the trust statement. It renders before the tooltip and copy branches
+      deliberately, because a document is not a scalar: the core emits no
+      decoration alongside `html` for the same reason.
+    -->
+    <!-- eslint-disable-next-line vue/no-v-html -->
+    <div v-else-if="richHtml !== undefined" class="oriel-prose" v-html="richHtml" />
 
     <!--
       Text cell. The tooltip is a real reka tooltip rather than the native

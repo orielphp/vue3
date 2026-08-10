@@ -396,6 +396,81 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(input.attributes("accept")).toBe("image/png,image/jpeg");
     },
 
+    // ADR-0057. Tiptap is loaded through a dynamic import in onMounted and no
+    // real ProseMirror instance exists under happy-dom, so what these assert is
+    // everything AROUND the editing surface, exactly as the markdown pair above
+    // does. The editor itself is exercised at the browser layer.
+    "nodes/rich-editor.json": () => {
+        const node = loadFixture<OrielNode>("nodes/rich-editor.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Body");
+
+        const toolbar = wrapper.find('[role="toolbar"]');
+        expect(toolbar.exists()).toBe(true);
+        expect(toolbar.attributes("aria-label")).toBe("Formatting");
+
+        // The default toolbar is not on the wire, so this also proves the adapter
+        // reproduces v5's six groups rather than rendering nothing. Twenty
+        // buttons: seven marks, two headings, three alignments, four blocks,
+        // table, and undo/redo. No attachFiles, because no endpoint is declared.
+        const buttons = toolbar.findAll("button");
+        expect(buttons.length).toBe(19);
+        expect(buttons.map((button) => button.attributes("aria-label"))).toContain("Superscript");
+        expect(buttons.map((button) => button.attributes("aria-label"))).not.toContain("Attach a file");
+
+        // Icon-only controls, so every one of them carries a name.
+        for (const button of buttons) {
+            expect(button.attributes("aria-label")).toBeTruthy();
+        }
+
+        // Roving tabindex: exactly one button is reachable by Tab.
+        expect(buttons.filter((button) => button.attributes("tabindex") === "0").length).toBe(1);
+
+        // The docked table toolbar exists only while the caret is inside a table,
+        // so a freshly mounted editor draws exactly one toolbar rather than an
+        // always-present row of controls that do nothing.
+        expect(wrapper.findAll('[role="toolbar"]').length).toBe(1);
+    },
+
+    "nodes/rich-editor-attachments.json": () => {
+        const node = loadFixture<OrielNode>("nodes/rich-editor-attachments.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The wire's grouped toolbar, rendered as declared: eight buttons.
+        const buttons = wrapper.find('[role="toolbar"]').findAll("button");
+        expect(buttons.length).toBe(8);
+        expect(buttons.map((button) => button.attributes("aria-label"))).toContain("Attach a file");
+
+        // The attachment input narrows the picker to the declared types.
+        const input = wrapper.find('input[type="file"]');
+        expect(input.exists()).toBe(true);
+        expect(input.attributes("accept")).toBe("image/png,image/jpeg");
+    },
+
+    // ADR-0057 D5, the read side. The fixture's own record carried a <script>
+    // that the SERVER already removed, so this asserts two different things at
+    // once: that the adapter renders the markup as markup, and that what it was
+    // handed is what survived sanitisation.
+    "nodes/text-entry-html.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-entry-html.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const prose = wrapper.find(".oriel-prose");
+        expect(prose.exists()).toBe(true);
+
+        // Rendered as elements rather than as escaped text.
+        expect(prose.find("h2").exists()).toBe(true);
+        expect(prose.find("strong").text()).toBe("early");
+
+        // The alignment class survived the server's class filter and reached the DOM.
+        expect(prose.find("h2").classes()).toContain("oriel-align-center");
+
+        // And the payload did not.
+        expect(prose.html()).not.toContain("<script");
+        expect(prose.html()).not.toContain("alert(1)");
+    },
+
     "nodes/checkbox.json": () => {
         const node = loadFixture<OrielNode>("nodes/checkbox.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
