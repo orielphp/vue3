@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { FilterFields, TableFilterState, TableSearchState } from "@/composables/orielTableState";
+import type {
+    FilterFields,
+    TableFilterState,
+    TableGroupOption,
+    TableGroupState,
+    TableSearchState,
+} from "@/composables/orielTableState";
 import {
     filtersHasTrigger,
     filtersModalWidthClass,
@@ -19,6 +25,7 @@ import { isDev, type OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielBulkAction from "./OrielBulkAction.vue";
 import OrielColumnManager from "./OrielColumnManager.vue";
+import OrielTableGroupControl from "./OrielTableGroupControl.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 import OrielTableFilters from "./OrielTableFilters.vue";
 
@@ -83,6 +90,12 @@ const props = defineProps<{
     isColumnHidden: (key: string) => boolean;
     toggleColumn: (key: string) => void;
     resetColumns: () => void;
+    // Record grouping (ADR-0058 D4). The toolbar renders the control and owns
+    // none of its state, exactly as it does for the column manager.
+    groupOptions?: TableGroupOption[];
+    groupDirectionHidden?: boolean;
+    group?: TableGroupState;
+    setGroup: (key: string | undefined, direction: "asc" | "desc") => void;
 }>();
 
 // The search box is seeded from the server-rendered value and resynced when the
@@ -317,6 +330,22 @@ function onTriggerClick(): void {
                 <ArrowUpDown class="size-4" aria-hidden="true" />
                 {{ props.reorderActive ? props.tr('reorderRecordsDone', 'Done reordering') : props.tr('reorderRecords', 'Reorder rows') }}
             </Button>
+
+            <!-- The grouping selector (ADR-0058 D4), before the column manager
+            because both are table-chrome switches and this one changes what the
+            reader sees far more than a column toggle does. Hidden entirely while
+            reordering, which is v5's own rule: its own
+            $areGroupingSettingsVisible carries a (! $isReordering) term, and the
+            server has already stopped resolving a grouping by then, so leaving
+            the control up would offer a choice with no effect. -->
+            <OrielTableGroupControl
+                v-if="props.groupOptions !== undefined && props.groupOptions.length > 0 && !props.reorderActive"
+                :options="props.groupOptions"
+                :group="props.group"
+                :direction-hidden="props.groupDirectionHidden"
+                :set-group="props.setGroup"
+                :tr="props.tr"
+            />
 
             <!-- The column manager (ADR-0025) sits at the tail of the A1 right
             slot, after search and filters. -->
