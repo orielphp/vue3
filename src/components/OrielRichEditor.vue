@@ -33,7 +33,7 @@ import {
     Undo2,
 } from "@lucide/vue";
 import type { Component } from "vue";
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from "vue";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { useOrielField } from "@/composables/orielForm";
@@ -302,7 +302,16 @@ interface EditorLike {
     setEditable(editable: boolean): void;
 }
 
-const editor = ref<EditorLike | null>(null);
+/**
+ * shallowRef and markRaw, NOT ref, and this is load-bearing rather than an
+ * optimisation. A deep `ref` wraps the Editor in a reactive Proxy, and
+ * ProseMirror compares document and state identity by reference: through a Proxy
+ * those comparisons fail, and the editor throws "Applying a mismatched
+ * transaction" while toolbar commands silently do nothing. Tiptap's own Vue
+ * binding stores the instance in a shallowRef for exactly this reason. The
+ * browser layer is what surfaced it; nothing below it drives a real transaction.
+ */
+const editor = shallowRef<EditorLike | null>(null);
 const inTable = ref(false);
 const activeButtons = ref<Record<string, boolean>>({});
 const attaching = ref(false);
@@ -435,7 +444,7 @@ onMounted(async () => {
     instance.on("selectionUpdate", readActiveState);
     instance.on("transaction", readActiveState);
 
-    editor.value = instance;
+    editor.value = markRaw(instance);
     readActiveState();
 });
 
@@ -634,7 +643,12 @@ async function onFileChosen(event: Event) {
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
-        <div class="flex flex-col">
+        <!--
+            The field-level class is what distinguishes this editor's toolbar from
+            the markdown editor's when both are on one page: the two carry the same
+            accessible name, "Formatting", because that is the right name for both.
+        -->
+        <div class="oriel-rich-field flex flex-col">
             <OrielEditorToolbar
                 :groups="groups"
                 :icons="ICONS"
