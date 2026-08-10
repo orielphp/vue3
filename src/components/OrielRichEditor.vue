@@ -7,8 +7,10 @@ import {
     Bold,
     Code,
     Code2,
-    Columns2,
-    Combine,
+    ArrowDownToLine,
+    ArrowLeftToLine,
+    ArrowRightToLine,
+    ArrowUpToLine,
     Eraser,
     Heading1,
     Heading2,
@@ -22,8 +24,11 @@ import {
     Pilcrow,
     Quote,
     Redo2,
-    Rows2,
-    Split,
+    PanelTop,
+    TableCellsMerge,
+    TableCellsSplit,
+    TableColumnsSplit,
+    TableRowsSplit,
     Strikethrough,
     Subscript,
     Superscript,
@@ -127,15 +132,18 @@ const ICONS: Record<string, Component> = {
     clearFormatting: Eraser,
     undo: Undo2,
     redo: Redo2,
-    tableAddColumnBefore: Columns2,
-    tableAddColumnAfter: Columns2,
-    tableDeleteColumn: Columns2,
-    tableAddRowBefore: Rows2,
-    tableAddRowAfter: Rows2,
-    tableDeleteRow: Rows2,
-    tableMergeCells: Combine,
-    tableSplitCell: Split,
-    tableToggleHeaderRow: Rows2,
+    // One glyph per operation. The first draft reused three icons across six
+    // buttons, which the visual review caught: eleven controls in a row, several
+    // of them identical, is a toolbar a reader has to hover to read.
+    tableAddColumnBefore: ArrowLeftToLine,
+    tableAddColumnAfter: ArrowRightToLine,
+    tableDeleteColumn: TableColumnsSplit,
+    tableAddRowBefore: ArrowUpToLine,
+    tableAddRowAfter: ArrowDownToLine,
+    tableDeleteRow: TableRowsSplit,
+    tableMergeCells: TableCellsMerge,
+    tableSplitCell: TableCellsSplit,
+    tableToggleHeaderRow: PanelTop,
     tableToggleHeaderCell: Table,
     tableDelete: Trash2,
 };
@@ -671,7 +679,7 @@ async function onFileChosen(event: Event) {
                 :disabled="disabled"
                 :labels="buttonLabels"
                 :toolbar-label="t('tableToolbar')"
-                class="rounded-none border-t-0"
+                class="rounded-none"
                 @action="onToolbarAction"
             />
 
