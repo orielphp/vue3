@@ -11,6 +11,33 @@ export interface TableSortState {
     direction: "asc" | "desc";
 }
 
+/**
+ * The ACTIVE grouping (ADR-0058 D1). Shaped like the sort state because it
+ * answers the same question, and carrying the collapse flags because only one
+ * group is ever active, so they cannot vary between descriptors.
+ */
+export interface TableGroupState {
+    key: string;
+    direction?: "asc" | "desc";
+    collapsible?: true;
+    collapsedByDefault?: true;
+}
+
+/** One CONTIGUOUS run of records on this page, sharing a group key. */
+export interface TableGroupDescriptor {
+    key: string;
+    title: string;
+    count: number;
+    description?: string;
+    /** The run carried over from the previous page (ADR-0058 D2). */
+    continued?: true;
+}
+
+export interface TableGroupOption {
+    value: string;
+    label: string;
+}
+
 export interface TableSearchState {
     enabled: boolean;
     value?: string;
@@ -306,6 +333,33 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ sort: direction === "desc" ? `-${key}` : key, page: "1" });
     }
 
+    /**
+     * The active grouping (ADR-0058 D4). One parameter carrying both the group
+     * and its direction, in the dialect `sort` already speaks: a leading `-`
+     * means descending. v5 spells the same state `status:desc`; the semantics are
+     * identical, and one dialect per query string beats two.
+     *
+     * BACK TO PAGE 1, which v5 does NOT do. Its `CanGroupRecords` declares
+     * `updatedTableGroupColumn()` while the property is `$tableGrouping`, so the
+     * Livewire hook never fires and the reader keeps whatever page number they
+     * were on while every row beneath them changes. Sort, search, filters and per
+     * page all reset here, and grouping reshuffles the whole result set more than
+     * any of them.
+     *
+     * An empty string rather than a null when the reader picks "no grouping": a
+     * deleted parameter is indistinguishable from an absent one, and a table with
+     * a defaultGroup() could then never be ungrouped.
+     */
+    function setGroup(key: string | undefined, direction: "asc" | "desc"): void {
+        if (key === undefined) {
+            navigate({ group: "", page: "1" });
+
+            return;
+        }
+
+        navigate({ group: direction === "desc" ? `-${key}` : key, page: "1" });
+    }
+
     function onPage(page: number): void {
         navigate({ page: String(page) });
     }
@@ -456,6 +510,7 @@ export function useOrielTableState(props: TableStateProps) {
         isSorted,
         toggleSort,
         setSort,
+        setGroup,
         onPage,
         onPerPage,
         setReordering,

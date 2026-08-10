@@ -1289,6 +1289,49 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(rows[1]!.text()).toContain("Unassigned");
     },
 
+    "nodes/table-record-groups.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-record-groups.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0058 D1: one header row per server-declared run, rendered where the
+        // descriptors say and nowhere else.
+        const headers = wrapper.findAll('[data-slot="table-group-header"]');
+        expect(headers).toHaveLength(3);
+
+        // This fixture also declares collapsedGroupsByDefault(), so every run
+        // starts folded and the four records are REMOVED from the DOM rather than
+        // hidden with display:none as v5's .fi-collapsed does. Both leave the
+        // accessibility tree; removing also stops a folded row holding state.
+        expect(wrapper.findAll("tbody tr")).toHaveLength(3);
+
+        // The finished title travels, prefix included: derivation is server work
+        // because a getTitleFromRecordUsing() closure cannot ride a wire.
+        expect(headers.map((header) => header.get('[data-slot="table-group-heading"]').text())).toEqual([
+            "Role: owner",
+            "Role: member",
+            "Role: None",
+        ]);
+
+        // The description rides the descriptor that has one, and the blank group's
+        // closure returned null, so its descriptor omits the key entirely.
+        expect(headers[0]!.get('[data-slot="table-group-description"]').text()).toBe(
+            "Everyone whose role is owner",
+        );
+        expect(headers[2]!.find('[data-slot="table-group-description"]').exists()).toBe(false);
+
+        // The heading is a real heading element one level below the table's own
+        // h3, so the grouping is navigable rather than only visible.
+        expect(headers[0]!.get('[data-slot="table-group-heading"]').element.tagName).toBe("H4");
+
+        // ADR-0058 D5: collapsible() plus collapsedGroupsByDefault() means every
+        // run starts folded, so no body row renders under the headers, and the
+        // toggle says so through aria-expanded rather than through a label.
+        const toggles = wrapper.findAll('[data-slot="table-group-toggle"]');
+        expect(toggles).toHaveLength(3);
+        expect(toggles[0]!.attributes("aria-expanded")).toBe("false");
+        expect(toggles[0]!.attributes("aria-label")).toBe("Toggle Role: owner");
+    },
+
     "nodes/table-selection.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-selection.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -1732,6 +1775,29 @@ describe("fixture rendering", () => {
     for (const [fixture, assertion] of Object.entries(fixtureAssertions)) {
         it(`renders ${fixture}`, assertion);
     }
+
+
+    it("keeps a fold per group when one is unfolded", async () => {
+        // The positive control the doctrine requires beside the suppression
+        // above: "no rows render" passes just as happily on a table that renders
+        // nothing at all, so unfolding one group has to bring its own rows back
+        // and only its own.
+        const node = loadFixture<OrielNode>("nodes/table-record-groups.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        await wrapper.findAll('[data-slot="table-group-toggle"]')[0]!.trigger("click");
+
+        // The two owner rows join the three headers, and the other two runs stay
+        // folded, so the fold is per group rather than global.
+        expect(wrapper.findAll("tbody tr")).toHaveLength(5);
+        expect(wrapper.text()).toContain("Ada Lovelace");
+        expect(wrapper.text()).toContain("Grace Hopper");
+        expect(wrapper.text()).not.toContain("Alan Turing");
+
+        const toggles = wrapper.findAll('[data-slot="table-group-toggle"]');
+        expect(toggles[0]!.attributes("aria-expanded")).toBe("true");
+        expect(toggles[1]!.attributes("aria-expanded")).toBe("false");
+    });
 
     it("has a rendering test for every fixture", () => {
         const missing = fixtureFiles().filter(

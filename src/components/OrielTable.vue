@@ -15,6 +15,9 @@ import {
     isFilterActive,
     type FilterFields,
     type TableFilterState,
+    type TableGroupDescriptor,
+    type TableGroupOption,
+    type TableGroupState,
     type TableSearchState,
     type TableSortState,
     useOrielTableState,
@@ -46,6 +49,7 @@ import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCel
 import OrielTableSortControl from "@/components/table/OrielTableSortControl.vue";
 import OrielTableHeader from "@/components/table/OrielTableHeader.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
+import OrielTableGroupHeader from "@/components/table/OrielTableGroupHeader.vue";
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
 import type { TableSummaryRow } from "@/components/table/OrielTableSummary.vue";
 import OrielTableToolbar from "@/components/table/OrielTableToolbar.vue";
@@ -181,6 +185,12 @@ const props = defineProps<{
     // ADR-0034 S4a: the footer summary rows, keyed by column so hiding or
     // reordering a column moves its summary with no server involvement.
     summaries?: TableSummaryRow[];
+    // Record grouping (ADR-0058). Three keys, each absent on an ungrouped table:
+    // the selector's choices, the ACTIVE grouping, and this page's runs.
+    groupOptions?: TableGroupOption[];
+    groupDirectionHidden?: boolean;
+    group?: TableGroupState;
+    groups?: TableGroupDescriptor[];
     // ADR-0034 L1: columns-layout mode. Set when any declared column is a
     // layout container, in which case `columns` carries a tree rather than a
     // flat list and the whole body renders as a record list instead of a table.
@@ -201,6 +211,7 @@ const {
     isSorted,
     toggleSort,
     setSort,
+    setGroup,
     onPage,
     onPerPage,
     setReordering,
@@ -585,6 +596,119 @@ const columnSpan = computed(
     () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasLeadingCell.value ? 1 : 0),
 );
 
+// ---------------------------------------------------------------------------
+// Record grouping (ADR-0058)
+// ---------------------------------------------------------------------------
+
+// The server hands over finished descriptors, so the client derives nothing: no
+// title, no boundary, no collapse key. That is D1's whole point — a title can
+// come from a getTitleFromRecordUsing() closure, and a closure cannot travel, so
+// derivation is server work by construction rather than by preference.
+//
+// What IS computed here is the inverse index the template needs: which row index
+// opens which run, and which run every row belongs to. Both fall out of walking
+// the descriptors' counts once.
+const groupedRows = computed(() => {
+    const headerAt = new Map<number, TableGroupDescriptor>();
+    const keyAt = new Map<number, string>();
+
+    let index = 0;
+
+    for (const descriptor of props.groups ?? []) {
+        headerAt.set(index, descriptor);
+
+        for (let offset = 0; offset < descriptor.count; offset++) {
+            keyAt.set(index + offset, descriptor.key);
+        }
+
+        index += descriptor.count;
+    }
+
+    return { headerAt, keyAt };
+});
+
+const isGrouped = computed(() => (props.groups?.length ?? 0) > 0 && !isReordering.value);
+
+// The reader's collapse toggles, stored as the DELTA from what the server
+// declared rather than as absolute state — the discipline OrielSection's
+// persisted collapse already established. It means collapsedGroupsByDefault()
+// changing on the server does not leave the client asserting a stale absolute.
+//
+// Purely in memory, and no request (D5). v5's is the same: `groupVisibility` is a
+// plain Alpine array with no localStorage, no sessionStorage and no $persist
+// behind it, so its collapse dies on reload too.
+const collapseToggled = ref(new Set<string>());
+
+function isGroupCollapsed(key: string): boolean {
+    const toggled = collapseToggled.value.has(key);
+
+    return props.group?.collapsedByDefault === true ? !toggled : toggled;
+}
+
+function toggleGroup(key: string): void {
+    const next = new Set(collapseToggled.value);
+
+    if (next.has(key)) {
+        next.delete(key);
+    } else {
+        next.add(key);
+    }
+
+    collapseToggled.value = next;
+}
+
+// Picking a different group resets the folds, which v5 also does
+// (x-on:change="resetCollapsedGroups()"). Without this the toggles would survive
+// the visit — navigate() preserves component state — and a key from the old
+// grouping could collide with one from the new.
+watch(
+    () => props.group?.key,
+    () => {
+        collapseToggled.value = new Set();
+    },
+);
+
+function isRowCollapsed(rowIndex: number): boolean {
+    if (!isGrouped.value) {
+        return false;
+    }
+
+    const key = groupedRows.value.keyAt.get(rowIndex);
+
+    return key !== undefined && isGroupCollapsed(key);
+}
+
+// The group checkbox is PAGE SCOPED (D6): it ticks the run rendered here, which
+// the client already holds, and composes with the existing per-page select-all
+// without touching ADR-0022's mode envelope. v5 resolves the whole group across
+// every page instead, which needs a server surface this slice files rather than
+// half-builds.
+function groupPageKeys(groupKey: string): string[] {
+    const keys: string[] = [];
+
+    orderedRows.value.forEach((row, index) => {
+        if (groupedRows.value.keyAt.get(index) === groupKey && isRowSelectable(row._key)) {
+            keys.push(row._key);
+        }
+    });
+
+    return keys;
+}
+
+function groupSelectState(groupKey: string): boolean | "indeterminate" | null {
+    if (!hasSelection.value) {
+        return null;
+    }
+
+    const keys = groupPageKeys(groupKey);
+
+    return keys.length === 0 ? null : selection.pageState(keys);
+}
+
+function toggleGroupSelection(groupKey: string): void {
+    selection.togglePage(groupPageKeys(groupKey));
+}
+
 // The footer summary rows (ADR-0034). Suppressed while loading, because a
 // skeleton table has no settled values to total, and suppressed on an empty
 // result, where a footer under nothing reads as a stray row.
@@ -918,7 +1042,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         </div>
 
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined || (groupOptions?.length ?? 0) > 0"
             :search="search"
             :filters="supportedFilters"
             :active-filter-count="activeFilterCount"
@@ -946,6 +1070,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :is-column-hidden="isHidden"
             :toggle-column="toggle"
             :reset-columns="reset"
+            :group-options="groupOptions"
+            :group-direction-hidden="groupDirectionHidden"
+            :group="group"
+            :set-group="setGroup"
         />
 
         <OrielTableFilterChips
@@ -1223,9 +1351,25 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     </div>
                 </TableEmpty>
                 <template v-else>
+                    <template v-for="(row, rowIndex) in orderedRows" :key="row._key">
+                    <!-- The group header is a real row BETWEEN the runs it
+                    separates (ADR-0058 D1), emitted wherever the server's
+                    descriptors say a run opens. The client decides nothing about
+                    where that is. -->
+                    <OrielTableGroupHeader
+                        v-if="isGrouped && groupedRows.headerAt.get(rowIndex) !== undefined"
+                        :descriptor="groupedRows.headerAt.get(rowIndex)!"
+                        :colspan="columnSpan - (hasLeadingCell ? 1 : 0)"
+                        :has-leading-cell="hasLeadingCell"
+                        :collapsible="group?.collapsible === true"
+                        :collapsed="isGroupCollapsed(groupedRows.headerAt.get(rowIndex)!.key)"
+                        :select-state="groupSelectState(groupedRows.headerAt.get(rowIndex)!.key)"
+                        :tr="tr"
+                        :on-toggle="toggleGroup"
+                        :on-select="toggleGroupSelection"
+                    />
                     <TableRow
-                        v-for="(row, rowIndex) in orderedRows"
-                        :key="row._key"
+                        v-if="!isRowCollapsed(rowIndex)"
                         :data-oriel-row-key="row._key"
                         :data-oriel-reorderable-row="hasReorderHandle ? '' : undefined"
                         :data-oriel-row-grabbed="recordReorder.grabbedKey.value === row._key ? '' : undefined"
@@ -1322,6 +1466,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :row-key="row._key"
                         />
                     </TableRow>
+                    </template>
                 </template>
             </TableBody>
             <OrielTableSummary

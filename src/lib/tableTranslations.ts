@@ -84,6 +84,18 @@ export interface TableTranslations {
     sortDirection?: string;
     sortAscending?: string;
     sortDescending?: string;
+    // Record grouping (ADR-0058), riding a table that declares groups. The two
+    // direction strings above are REUSED rather than duplicated, because a
+    // direction means the same thing whichever control states it. groupCollapse,
+    // groupContinued and groupSelect are interpolated client side with the
+    // group's own :title: a page whose toggles all announce identically is
+    // unusable, which is the reasoning the copy and reorder chrome already carry.
+    group?: string;
+    groupBy?: string;
+    groupNone?: string;
+    groupCollapse?: string;
+    groupContinued?: string;
+    groupSelect?: string;
     // The per-row disclosure for a collapsible layout container.
     toggleRowDetails?: string;
     paginationPrevious?: string;
