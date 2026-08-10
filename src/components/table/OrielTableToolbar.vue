@@ -195,8 +195,15 @@ function onTriggerClick(): void {
         />
 
         <!-- The trailing group: any plain actions, then the search box, then the
-        icon-only filter trigger (ADR-0012 A1 home, restyled to Filament). -->
-        <div class="ml-auto flex items-center gap-2" data-slot="table-toolbar-actions">
+        icon-only filter trigger (ADR-0012 A1 home, restyled to Filament).
+        `min-w-0` plus `flex-wrap` because a flex item defaults to
+        `min-width: auto`, so without them this group holds its max-content
+        width and pushes the document past the viewport: the projects toolbar
+        measured a 495px scroll extent at 390px, handing that page a horizontal
+        scrollbar (fixed 2026-08-10, pinned by the scroll-extent tests in
+        OrielProjectsTest). `justify-end` keeps it trailing once it wraps, which
+        `ml-auto` alone no longer guarantees for the wrapped rows. -->
+        <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="table-toolbar-actions">
             <OrielAction
                 v-for="(node, index) in plainActions"
                 :key="node.key ?? `toolbar-${index}`"
