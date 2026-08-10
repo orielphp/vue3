@@ -1,0 +1,136 @@
+/**
+ * ADR-0059 D1: the Chart.js loader, and the third standing-rule-2 exception.
+ *
+ * `chart.js` is an OPTIONAL peer dependency, externalised in the library build
+ * and reached only through the dynamic `import()` below, so a consumer whose
+ * pages carry no chart and no stat sparkline never downloads a byte of it.
+ * Every wire semantic lives in the adapters; this module knows nothing about
+ * the protocol beyond the shapes it is handed.
+ *
+ * REGISTRATION IS MODULAR, where v5 imports `chart.js/auto`. Its own sparkline
+ * moved the same way between 5.6.7 and 5.7.6 (206,491 bytes to 148,033), which
+ * is the strongest evidence that this is the maintained direction rather than a
+ * micro-optimisation. The set below is exactly what v5's eight chart types
+ * need and nothing more.
+ *
+ * EXPLICITLY OUT, and the consequence stated rather than discovered later:
+ * `chartjs-adapter-luxon` and `luxon`, which v5 bundles alongside Chart.js for
+ * its time scale. No `TimeScale` or `TimeSeriesScale` is registered, so a date
+ * axis is a category axis whose labels the SERVER formatted. That is a thing a
+ * server-driven framework can always do, and it keeps two more dependencies and
+ * a date-formatting dialect out of the renderer.
+ */
+
+/** The minimal Chart.js surface the adapters use, enumerated rather than indexed. */
+export interface ChartLike {
+    data: { labels?: unknown[]; datasets: Array<Record<string, unknown>> };
+    options: Record<string, unknown>;
+    update(mode?: string): void;
+    resize(): void;
+    destroy(): void;
+}
+
+export interface ChartConstructor {
+    new (canvas: HTMLCanvasElement, config: Record<string, unknown>): ChartLike;
+}
+
+let loading: Promise<ChartConstructor> | undefined;
+
+/**
+ * Loads Chart.js once per page and registers the controllers, elements, scales
+ * and plugins v5's eight types need. Subsequent callers share the same promise,
+ * so a dashboard of six widgets performs one import and one registration.
+ */
+export function loadChart(): Promise<ChartConstructor> {
+    loading ??= import("chart.js").then((module) => {
+        const {
+            Chart,
+            BarController,
+            LineController,
+            PieController,
+            DoughnutController,
+            PolarAreaController,
+            RadarController,
+            ScatterController,
+            BubbleController,
+            BarElement,
+            LineElement,
+            PointElement,
+            ArcElement,
+            CategoryScale,
+            LinearScale,
+            RadialLinearScale,
+            Filler,
+            Legend,
+            Tooltip,
+            Title,
+        } = module;
+
+        Chart.register(
+            BarController,
+            LineController,
+            PieController,
+            DoughnutController,
+            PolarAreaController,
+            RadarController,
+            ScatterController,
+            BubbleController,
+            BarElement,
+            LineElement,
+            PointElement,
+            ArcElement,
+            CategoryScale,
+            LinearScale,
+            RadialLinearScale,
+            Filler,
+            Legend,
+            Tooltip,
+            Title,
+        );
+
+        return Chart as unknown as ChartConstructor;
+    });
+
+    return loading;
+}
+
+/**
+ * The ADR-0008 colour vocabulary resolved to a real CSS colour, read off the
+ * live computed style so the chart follows the host's theme and the ADR-0010
+ * light/dark switch without a second source of truth.
+ *
+ * Chart.js paints into a canvas, which no CSS custom property can reach, so the
+ * value has to be read out of the cascade and handed over as a literal. The
+ * element passed in is the chart's own container, so a scoped override on an
+ * ancestor resolves correctly.
+ */
+export function chartColorValue(element: Element, color: string | undefined): string {
+    const token = color === undefined || color === "primary" ? "--primary" : COLOR_TOKENS[color] ?? "--primary";
+    const value = getComputedStyle(element).getPropertyValue(token).trim();
+
+    return value === "" ? "currentColor" : value;
+}
+
+const COLOR_TOKENS: Record<string, string> = {
+    primary: "--primary",
+    danger: "--destructive",
+    success: "--success",
+    warning: "--warning",
+    info: "--info",
+    gray: "--muted-foreground",
+};
+
+/** The palette a multi-series chart cycles through when no series names a colour. */
+export const CHART_SERIES_COLORS = ["primary", "info", "success", "warning", "danger", "gray"] as const;
+
+/** The foreground and grid colours the axes and legend paint in. */
+export function chartChromeColors(element: Element): { text: string; grid: string } {
+    const style = getComputedStyle(element);
+    const text = style.getPropertyValue("--muted-foreground").trim();
+    const grid = style.getPropertyValue("--border").trim();
+
+    return {
+        text: text === "" ? "currentColor" : text,
+        grid: grid === "" ? "currentColor" : grid,
+    };
+}

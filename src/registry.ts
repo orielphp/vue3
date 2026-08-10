@@ -2,6 +2,7 @@ import type { Component, InjectionKey, Ref } from "vue";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
+import OrielChart from "@/components/OrielChart.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielCodeEntry from "@/components/OrielCodeEntry.vue";
@@ -33,6 +34,7 @@ import OrielFileUpload from "@/components/OrielFileUpload.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import OrielRegion from "@/components/OrielRegion";
 import OrielStack from "@/components/OrielStack.vue";
+import OrielStat from "@/components/OrielStat.vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
 import OrielMarkdownEditor from "@/components/OrielMarkdownEditor.vue";
@@ -178,6 +180,11 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         wizard: OrielWizard,
         flex: OrielFlex,
         heading: OrielHeading,
+        // ADR-0059. Two types and no widget container: a stats overview is
+        // a Grid of these, which is the composition finding rather than a gap.
+        stat: OrielStat,
+        chart: OrielChart,
+
         text: OrielText,
         badge: OrielBadge,
         "form": OrielForm,

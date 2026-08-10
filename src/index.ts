@@ -21,6 +21,9 @@ export { default as OrielFlex } from "@/components/OrielFlex.vue";
 export { default as OrielHeading } from "@/components/OrielHeading.vue";
 export { default as OrielText } from "@/components/OrielText.vue";
 export { default as OrielBadge } from "@/components/OrielBadge.vue";
+// ADR-0059: the two widget nodes.
+export { default as OrielStat } from "@/components/OrielStat.vue";
+export { default as OrielChart } from "@/components/OrielChart.vue";
 export { default as OrielForm } from "@/components/OrielForm.vue";
 export { default as OrielTextInput } from "@/components/OrielTextInput.vue";
 export { default as OrielMarkdownEditor } from "@/components/OrielMarkdownEditor.vue";

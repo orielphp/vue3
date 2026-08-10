@@ -43,6 +43,13 @@ export default defineConfig({
                 // Bundling it here would inline that weight into index.js for
                 // everyone. It is an OPTIONAL peer dependency for the same
                 // reason: a consumer who never renders one need not install it.
+                // ADR-0059 D1, the THIRD standing-rule-2 exception, external for
+                // exactly the two reasons the previous two are: the adapter's
+                // dynamic `import("chart.js")` stays a bare specifier in dist,
+                // so the host bundler splits it into its own chunk and a
+                // consumer with no chart and no stat sparkline never downloads
+                // it. It is an OPTIONAL peer dependency for the same reason.
+                "chart.js",
                 "easymde",
                 // ADR-0057 D1, the second standing-rule-2 exception, external
                 // for exactly the same two reasons as easymde above: the

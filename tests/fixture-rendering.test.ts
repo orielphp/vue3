@@ -19,7 +19,8 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
-import { orielRegionsKey } from "@/composables/orielPage";
+import { orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
+import { activeOrielPolls } from "@/composables/orielPoll";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 
@@ -93,6 +94,77 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(items[0]?.className.split(" ")).toEqual(["col-span-1", "lg:col-span-2"]);
         expect(items[1]?.className.split(" ")).toEqual(["col-span-1", "md:col-span-2", "xl:col-span-3"]);
         expect(items[2]?.className.split(" ")).toEqual(["col-span-full"]);
+    },
+
+    // ADR-0059. The stats overview is a Grid of tiles and nothing more, which
+    // is what this asserts: three cards inside one grid, no container node
+    // between them.
+    "nodes/stat.json": () => {
+        const node = loadFixture<OrielNode>("nodes/stat.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const tiles = wrapper.findAll('[data-slot="stat"]');
+        expect(tiles).toHaveLength(3);
+        // A bare columns(3) means "three from lg up, one below" (the
+        // GridVocabulary implicit base), so a stats row stacks on a phone.
+        expect(wrapper.find(".grid").classes()).toEqual(expect.arrayContaining(["grid", "grid-cols-1", "lg:grid-cols-3"]));
+
+        expect(tiles[0]?.find('[data-slot="stat-label"]').text()).toBe("Open projects");
+        expect(tiles[0]?.find('[data-slot="stat-value"]').text()).toBe("42");
+        expect(tiles[0]?.find('[data-slot="stat-description"]').text()).toBe("7% more than last month");
+
+        // A url wraps the VALUE rather than the card, so a tile that also
+        // carried an action would not nest two interactive controls.
+        const linked = tiles[0]?.find('[data-slot="stat-value"]');
+        expect(linked?.element.tagName).toBe("A");
+        expect(linked?.attributes("href")).toBe("/projects?status=active");
+
+        // The sparkline canvas is decorative, exactly as v5 marks its own.
+        expect(tiles[0]?.find('[data-slot="stat-chart"] canvas').attributes("aria-hidden")).toBe("true");
+
+        // The third tile carries neither, so the optional chrome is genuinely
+        // omitted rather than rendered empty.
+        expect(tiles[2]?.find('[data-slot="stat-description"]').exists()).toBe(false);
+        expect(tiles[2]?.find('[data-slot="stat-chart"]').exists()).toBe(false);
+        expect(tiles[2]?.find('[data-slot="stat-value"]').element.tagName).toBe("P");
+    },
+
+    // ADR-0059 D6. The canvas carries the SHORT description and the disclosure
+    // carries the LONG one. The table is asserted rather than the canvas
+    // because a canvas has no assertable content at all, which is the same
+    // reason it is there for a reader.
+    "nodes/chart.json": () => {
+        const node = loadFixture<OrielNode>("nodes/chart.json");
+
+        // Mounted INSIDE a region, because that is the only place a polling
+        // widget is legal: the server refuses one anywhere else (ADR-0059 D2),
+        // so rendering it outside would be pinning a shape that cannot reach a
+        // browser. The unmount at the end is what stops its timer, which is the
+        // same disposal path the mutation check points at.
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node },
+            global: { provide: { [orielRegionNameKey as symbol]: "live" } },
+        });
+
+        expect(wrapper.find('[data-slot="chart-heading"]').text()).toBe("Projects created");
+
+        const canvas = wrapper.find("canvas");
+        expect(canvas.attributes("role")).toBe("img");
+        expect(canvas.attributes("aria-label")).toBe("Projects created. The last six months.");
+
+        // Every number on the wire reaches the DOM, in the same order.
+        const rows = wrapper.findAll('[data-slot="chart-table"] tbody tr');
+        expect(rows).toHaveLength(6);
+        expect(rows[0]?.text()).toContain("March");
+        expect(rows.map((row) => row.findAll("td")[0]?.text())).toEqual(["4", "9", "7", "12", "11", "15"]);
+        expect(rows.map((row) => row.findAll("td")[1]?.text())).toEqual(["1", "2", "2", "3", "5", "4"]);
+
+        const heads = wrapper.findAll('[data-slot="chart-table"] thead th');
+        expect(heads.map((head) => head.text())).toEqual(["Label", "Created", "Archived"]);
+
+        expect(activeOrielPolls()).toEqual({ live: 30000 });
+        wrapper.unmount();
+        expect(activeOrielPolls()).toEqual({});
     },
 
     "nodes/section.json": () => {
@@ -750,6 +822,30 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(tables[0]!.text()).toContain("Apollo");
         expect(tables[1]!.text()).toContain("Draft the brief");
         expect(wrapper.text()).toContain("Tasks");
+    },
+
+    // ADR-0059. A dashboard is a Page holding a Grid: no widget container, no
+    // dashboard node, nothing new above the two tiles types themselves.
+    "pages/dashboard.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/dashboard.json");
+
+        const wrapper = mount(OrielRenderer, {
+            props: { envelope },
+            global: {
+                provide: {
+                    [orielRegionsKey as symbol]: computed(() => ({ live: [] })),
+                },
+            },
+        });
+
+        expect(wrapper.find("h1").text()).toBe("Dashboard");
+        expect(wrapper.findAll('[data-slot="stat"]')).toHaveLength(3);
+        expect(wrapper.find('[data-slot="chart-heading"]').text()).toBe("Projects created");
+
+        // The chart's own numbers are reachable as text, which is the only
+        // level at which a canvas's data can be asserted at all.
+        const rows = wrapper.findAll('[data-slot="chart-table"] tbody tr');
+        expect(rows.map((row) => row.findAll("td")[0]?.text())).toEqual(["4", "9", "7", "12"]);
     },
 
     "pages/page-with-region.json": () => {
