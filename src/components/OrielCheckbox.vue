@@ -4,16 +4,24 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { useOrielField } from "@/composables/orielForm";
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
-    default?: boolean;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
-}>();
+// inline defaults to true: the wire omits it at that default and emits false
+// only on opt-out. Vue coerces an absent boolean prop to false, so withDefaults
+// restores the true default when the flag is absent (the same pattern the
+// DatePicker uses for native and TagsInput uses for showSuggestionsWhenEmpty).
+const props = withDefaults(
+    defineProps<{
+        name?: string;
+        label?: string;
+        helperText?: string;
+        default?: boolean;
+        disabled?: boolean;
+        required?: boolean;
+        live?: boolean;
+        hiddenLabel?: boolean;
+        inline?: boolean;
+    }>(),
+    { inline: true },
+);
 
 const id = useId();
 const { model, error, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
@@ -21,7 +29,7 @@ const errors = computed(() => (error.value ? [error.value] : undefined));
 </script>
 
 <template>
-    <Field orientation="horizontal" :data-invalid="error ? true : undefined">
+    <Field :orientation="inline ? 'horizontal' : 'vertical'" :data-invalid="error ? true : undefined">
         <Checkbox
             :id="id"
             v-model="model"

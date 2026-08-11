@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils";
+import { Check, CircleX } from "@lucide/vue";
 import { computed, nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
@@ -404,6 +405,33 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(label.text()).toContain("Email address");
         expect(label.text()).toContain("*");
         expect(wrapper.find('[data-slot="field-description"]').text()).toBe("We never share your email.");
+
+        // Positive control for the affix suppression below (doctrine: a
+        // suppression assertion needs a positive control): this fixture carries
+        // no affix props at all, so OrielAffixes must render the input bare, with
+        // no wrapper element, rather than an empty one.
+        expect(wrapper.find('[data-slot="affixes"]').exists()).toBe(false);
+    },
+
+    // ADR-0060: the six shared affix props (prefix/suffix text and icon, plus
+    // icon color), wired through the one OrielAffixes child every affixable
+    // surface shares rather than reimplemented per adapter.
+    "nodes/text-input-affixes.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-input-affixes.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="affix-prefix"]').text()).toBe("$");
+        expect(wrapper.find('[data-slot="affix-suffix"]').text()).toBe("USD");
+
+        const prefixIcon = wrapper.find('[data-slot="affix-prefix-icon"]');
+        expect(prefixIcon.exists()).toBe(true);
+        expect(prefixIcon.attributes("aria-hidden")).toBe("true");
+
+        const input = wrapper.find('[data-slot="input"]');
+        expect(input.attributes("maxlength")).toBe("12");
+        expect(input.attributes("minlength")).toBe("2");
+        expect(input.attributes("inputmode")).toBe("decimal");
+        expect(input.attributes("step")).toBe("0.01");
     },
 
     "nodes/textarea.json": () => {
@@ -414,6 +442,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(textarea.exists()).toBe(true);
         expect(textarea.attributes("rows")).toBe("6");
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Message");
+    },
+
+    // autosize grows the box with its content via CSS `field-sizing`, never a
+    // ResizeObserver or a JS height calculation, so what a DOM test can assert
+    // is that the class is actually resolved and reaches the element, plus the
+    // maxlength attribute riding alongside it.
+    "nodes/textarea-autosize.json": () => {
+        const node = loadFixture<OrielNode>("nodes/textarea-autosize.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const textarea = wrapper.find('[data-slot="textarea"]');
+        expect(textarea.exists()).toBe(true);
+        expect(textarea.classes()).toContain("field-sizing-content");
+        expect(textarea.classes()).toContain("resize-none");
+        expect(textarea.attributes("maxlength")).toBe("500");
     },
 
     // ADR-0056. EasyMDE is a dynamic import that never resolves under happy-dom
@@ -553,6 +596,26 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Subscribe to the newsletter");
     },
 
+    // inline: false is the vertical/default orientation (label above the
+    // control), which the resolved data-orientation must actually show.
+    "nodes/checkbox-inline.json": () => {
+        const node = loadFixture<OrielNode>("nodes/checkbox-inline.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field"]').attributes("data-orientation")).toBe("vertical");
+
+        // Positive control: the wire omits `inline` at its TRUE default, and
+        // Vue coerces an absent boolean prop to false rather than undefined
+        // (the recorded trap this adapter has to guard against), so the SAME
+        // node with `inline` stripped out entirely must still resolve to the
+        // true default (horizontal) rather than silently inheriting the false
+        // reading above. Absent and broken must stay distinguishable.
+        const { inline: _inline, ...propsWithoutInline } = node.props ?? {};
+        const nodeWithoutInline = { ...node, props: propsWithoutInline };
+        const defaultWrapper = mount(OrielNodeRenderer, { props: { node: nodeWithoutInline } });
+        expect(defaultWrapper.find('[data-slot="field"]').attributes("data-orientation")).toBe("horizontal");
+    },
+
     "nodes/form.json": () => {
         const node = loadFixture<OrielNode>("nodes/form.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -685,6 +748,29 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(toggle.exists()).toBe(true);
         expect(toggle.attributes("aria-checked")).toBe("true");
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Enable notifications");
+    },
+
+    // The icons are decorative (the switch's own role/aria-checked already
+    // announce the state), so each one must carry aria-hidden, and which one
+    // shows must actually follow the model rather than being pinned to one.
+    "nodes/toggle-icons.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/toggle-icons.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // No `default` on this wire, so the model starts false: the OFF icon
+        // (circle-x) renders, and the ON icon does not.
+        const offIcon = wrapper.findComponent(CircleX);
+        expect(offIcon.exists()).toBe(true);
+        expect(offIcon.attributes("aria-hidden")).toBe("true");
+        expect(wrapper.findComponent(Check).exists()).toBe(false);
+
+        await wrapper.find('[data-slot="switch"]').trigger("click");
+
+        // Flipped true: the ON icon (check) swaps in and the OFF one is gone.
+        const onIcon = wrapper.findComponent(Check);
+        expect(onIcon.exists()).toBe(true);
+        expect(onIcon.attributes("aria-hidden")).toBe("true");
+        expect(wrapper.findComponent(CircleX).exists()).toBe(false);
     },
 
     "nodes/action.json": () => {
@@ -1507,6 +1593,52 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(boxes[0]!.attributes("aria-checked")).toBe("true");
     },
 
+    // ADR-0027 D6. searchable() and bulkToggleable() land together because
+    // toggleAllCheckboxes() operates over the same filtered view a reader sees.
+    "nodes/checkbox-list-searchable.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/checkbox-list-searchable.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // searchable: the filter box carries the wire's own accessible name.
+        // The positive control for the narrowing assertion below is right
+        // here: every option renders before a query is typed.
+        const search = wrapper.find('input[aria-label="Start typing to search…"]');
+        expect(search.exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="checkbox"]')).toHaveLength(3);
+
+        // bulkToggleable: the pair renders, labelled from the wire's translations.
+        const buttonText = () => wrapper.findAll("button").map((button) => button.text());
+        expect(buttonText()).toContain("Select all");
+        expect(buttonText()).toContain("Deselect all");
+
+        // Typing narrows the rendered options to the ones matching the label,
+        // case-insensitively. The options are already on the wire, so this is
+        // client-side filtering with no request involved.
+        await search.setValue("vu");
+        expect(wrapper.findAll('[data-slot="checkbox"]')).toHaveLength(1);
+        expect(wrapper.text()).toContain("Vue");
+        expect(wrapper.text()).not.toContain("PHP");
+
+        // *** THE LOAD-BEARING ASSERTION ***: select-all under this filter
+        // reaches only the option the reader can see. A naive "select every
+        // option" implementation looks identical until this exact moment: PHP
+        // and Rust would come back checked once the filter clears. (The full
+        // scoping matrix, including a pre-existing selection the filter hides,
+        // is driven directly in tests/checkboxListBulkToggle.test.ts.)
+        const selectAll = wrapper.findAll("button").find((button) => button.text() === "Select all");
+        await selectAll!.trigger("click");
+        await search.setValue("");
+        const boxes = wrapper.findAll('[data-slot="checkbox"]');
+        expect(boxes).toHaveLength(3);
+        expect(boxes.map((box) => box.attributes("aria-checked"))).toEqual(["false", "true", "false"]);
+
+        // A query matching nothing shows the wire's own no-results translation
+        // instead of an empty grid with no explanation.
+        await search.setValue("golang");
+        expect(wrapper.findAll('[data-slot="checkbox"]')).toHaveLength(0);
+        expect(wrapper.text()).toContain("No results found");
+    },
+
     "nodes/tags-input.json": () => {
         const node = loadFixture<OrielNode>("nodes/tags-input.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -1550,6 +1682,39 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((keys[0]!.element as HTMLInputElement).value).toBe("role");
         // reorderable adds the grip.
         expect(wrapper.find('[aria-label="Reorder row"]').exists()).toBe(true);
+
+        // editableKeys, editableValues, addable, and deletable are all ABSENT
+        // here and must read TRUE, their v5 default: the row's key and value
+        // stay editable (never readonly), the add button renders with the
+        // wire's own label, and the remove button renders too. This is the
+        // positive control the "nodes/key-value-locked.json" suppressions
+        // below need: both buttons DO appear under the true default.
+        expect(keys[0]!.attributes("readonly")).toBeUndefined();
+        expect(wrapper.find('[aria-label="Detail"]').attributes("readonly")).toBeUndefined();
+        expect(wrapper.findAll("button").map((button) => button.text())).toContain("Add property");
+        expect(wrapper.find('[aria-label="Remove row"]').exists()).toBe(true);
+    },
+
+    // ADR-0027 D8 amendment. editableKeys(false) renders the key input
+    // READONLY rather than disabled, so a keyboard reader stays able to reach
+    // and hear it; addable(false)/deletable(false) drop their buttons
+    // entirely. This fixture seeds no rows and offers no way to add one (the
+    // wire's own "permanently empty, fully locked" shape), so what is
+    // observable here is addable's suppression; editableKeys/editableValues/
+    // deletable's effect on an actual row is asserted directly against the
+    // adapter (with a seeded row) in tests/form-field-wave.test.ts, where the
+    // positive control (the true default leaves a row editable) sits beside it.
+    "nodes/key-value-locked.json": () => {
+        const node = loadFixture<OrielNode>("nodes/key-value-locked.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Limits");
+
+        // No default rows and addable: false, so there is no button at all:
+        // nothing to add. The positive control (the button DOES render under
+        // its true default) is the "nodes/key-value.json" case above.
+        expect(wrapper.findAll("button")).toHaveLength(0);
+        expect(wrapper.findAll("input")).toHaveLength(0);
     },
 
     "nodes/rule-builder.json": () => {

@@ -23,21 +23,36 @@ interface Row {
     value: string;
 }
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
-    keyLabel?: string;
-    valueLabel?: string;
-    addActionLabel?: string;
-    reorderable?: boolean;
-    default?: Record<string, string>;
-    translations?: KeyValueTranslations;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
-}>();
+// editableKeys, editableValues, addable, and deletable all default TRUE on
+// the wire (Filament's own defaults), so the builder omits every one of them
+// at that default per ADR-0002 canonical form and emits only the false case.
+// Vue coerces an absent boolean prop to false rather than undefined, so
+// withDefaults restores the true default when a flag is absent, the same
+// pattern OrielDatePicker's native and OrielTagsInput's
+// showSuggestionsWhenEmpty use. Getting this wrong would lock every
+// existing key-value field in the codebase the moment these props landed.
+const props = withDefaults(
+    defineProps<{
+        name?: string;
+        label?: string;
+        helperText?: string;
+        keyLabel?: string;
+        valueLabel?: string;
+        addActionLabel?: string;
+        reorderable?: boolean;
+        default?: Record<string, string>;
+        translations?: KeyValueTranslations;
+        disabled?: boolean;
+        required?: boolean;
+        live?: boolean;
+        hiddenLabel?: boolean;
+        editableKeys?: boolean;
+        editableValues?: boolean;
+        addable?: boolean;
+        deletable?: boolean;
+    }>(),
+    { editableKeys: true, editableValues: true, addable: true, deletable: true },
+);
 
 const labelId = useId();
 const { model, errors, validate } = useOrielField<Record<string, string>>(() => props.name, props.default ?? {});
@@ -198,7 +213,13 @@ onBeforeUnmount(() => sortable?.destroy());
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
-        <div role="group" :aria-labelledby="labelId" :aria-invalid="invalid" class="flex flex-col gap-2">
+        <div
+            role="group"
+            data-slot="key-value"
+            :aria-labelledby="labelId"
+            :aria-invalid="invalid"
+            class="flex flex-col gap-2"
+        >
             <div
                 v-if="rows.length"
                 class="flex items-center gap-2 text-xs font-medium text-muted-foreground"
@@ -228,6 +249,7 @@ onBeforeUnmount(() => sortable?.destroy());
                             class="flex-1"
                             :placeholder="keyLabel ?? 'Key'"
                             :disabled="disabled"
+                            :readonly="!editableKeys"
                             :aria-label="keyLabel ?? 'Key'"
                             :aria-invalid="duplicateIds.has(row.id) ? true : undefined"
                             :aria-describedby="duplicateIds.has(row.id) ? duplicateMessageId(row.id) : undefined"
@@ -238,11 +260,14 @@ onBeforeUnmount(() => sortable?.destroy());
                             class="flex-1"
                             :placeholder="valueLabel ?? 'Value'"
                             :disabled="disabled"
+                            :readonly="!editableValues"
                             :aria-label="valueLabel ?? 'Value'"
                             @update:model-value="(value) => updateValue(row, value)"
                         />
                         <Button
+                            v-if="deletable"
                             type="button"
+                            data-slot="key-value-remove"
                             variant="ghost"
                             size="icon"
                             :disabled="disabled"
@@ -267,7 +292,9 @@ onBeforeUnmount(() => sortable?.destroy());
             </div>
 
             <Button
+                v-if="addable"
                 type="button"
+                data-slot="key-value-add"
                 variant="outline"
                 size="sm"
                 class="w-fit"

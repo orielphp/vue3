@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import OrielChartTable from "@/components/chart/OrielChartTable.vue";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { orielRegionNameKey } from "@/composables/orielPage";
@@ -23,15 +24,26 @@ import { CHART_SERIES_COLORS, chartChromeColors, chartColorValue, loadChart, onO
  * - the SHORT description, `role="img"` plus an `aria-label` built from the
  *   heading and description. This is exactly what v5.7.6 ships, and v5.6.7
  *   shipped nothing at all.
- * - the LONG description, a real table of the same numbers behind a disclosure.
- *   v5 has no equivalent. It is visible rather than screen-reader-only,
- *   because a hidden table serves assistive technology alone and leaves
- *   sighted keyboard, zoom and cognitive users without the same drill-down.
+ * - the LONG description, a real table of the same numbers. AMENDED
+ *   2026-08-11: it is now VISUALLY opt-in, with three states rather than one.
+ *   By default the table renders `sr-only`, so the numbers stay in the
+ *   document (and stay the surface every assertion reads) while the canvas is
+ *   not followed by a disclosure control most readers never open.
+ *   `dataTable: "visible"` reaches ADR-0059's shipped `<details>`, which is
+ *   the posture the visible-beats-hidden argument was made for and which an
+ *   author now elects per chart. `dataTable: "none"` removes the table
+ *   altogether, and the author then owes the canvas an equivalent.
  *
  * The always-present hidden data table is CONVENTION assembled from parts (one
  * hedged WCAG 1.1.1 Understanding example, USWDS, Highcharts' on-demand
  * disclosure) rather than a documented standard, and it is recorded as
  * convention in ADR-0059 rather than cited as a rule.
+ *
+ * `dataTable` is a STRING on the wire rather than a boolean because the state
+ * is three-valued and Vue coerces an absent boolean prop to `false` rather
+ * than `undefined` — the trap the DatePicker's `native` and the TagsInput's
+ * `showSuggestionsWhenEmpty` both recorded — which here would silently collapse
+ * the screen-reader default into the "removed" case.
  */
 const props = defineProps<{
     heading?: string;
@@ -42,6 +54,7 @@ const props = defineProps<{
     maxHeight?: string;
     options?: Record<string, unknown>;
     pollingInterval?: number;
+    dataTable?: "visible" | "none";
 }>();
 
 const region = inject(orielRegionNameKey, undefined);
@@ -69,51 +82,21 @@ const accessibleLabel = computed(() =>
 const plotsPoints = computed(() => props.type === "scatter" || props.type === "bubble");
 
 /**
- * The long description's rows. For a label-based chart that is one row per
- * label with a cell per series; for a point chart it is one row per point,
- * which is the only honest tabulation of an (x, y) pair.
+ * The long description's posture. An absent prop is the screen-reader default,
+ * and a chart whose canvas could not be drawn PROMOTES to the visible
+ * disclosure, open — because at that point the table is the only rendering of
+ * the numbers there is, which is the whole meaning of the fallback being the
+ * feature. An explicit `none` is not promoted: the author declared they owe the
+ * canvas an equivalent, and quietly reinstating ours would make that promise
+ * untestable for them.
  */
-const tableRows = computed<Array<{ head: string; cells: string[] }>>(() => {
-    if (plotsPoints.value) {
-        return series.value.flatMap((dataset) =>
-            (dataset.data ?? []).map((point, index) => ({
-                head: `${dataset.label ?? ""} ${index + 1}`,
-                cells: [formatPoint(point)],
-            })),
-        );
+const tablePosture = computed<"visible" | "screen-reader" | "none">(() => {
+    if (props.dataTable === "none") {
+        return "none";
     }
 
-    return (props.labels ?? []).map((label, index) => ({
-        head: label,
-        cells: series.value.map((dataset) => formatValue(dataset.data?.[index])),
-    }));
+    return props.dataTable === "visible" || unavailable.value ? "visible" : "screen-reader";
 });
-
-const tableHeads = computed(() =>
-    plotsPoints.value ? ["Value"] : series.value.map((dataset, index) => dataset.label ?? `Series ${index + 1}`),
-);
-
-function formatValue(value: number | null | { x: number; y: number; r?: number } | undefined): string {
-    if (value === null || value === undefined) {
-        // A gap is expressed as null on the wire, and an empty cell would read
-        // as a zero to anyone hearing the table read out.
-        return "No data";
-    }
-
-    return typeof value === "number" ? String(value) : formatPoint(value);
-}
-
-function formatPoint(point: number | null | { x: number; y: number; r?: number } | undefined): string {
-    if (point === null || point === undefined) {
-        return "No data";
-    }
-
-    if (typeof point === "number") {
-        return String(point);
-    }
-
-    return point.r === undefined ? `${point.x}, ${point.y}` : `${point.x}, ${point.y}, ${point.r}`;
-}
 
 async function draw(): Promise<void> {
     const element = canvas.value;
@@ -221,41 +204,26 @@ onUnmounted(() => {
                 <canvas v-if="!unavailable" ref="canvas" role="img" :aria-label="accessibleLabel" />
             </div>
 
-            <!-- The long description. Open by default when the canvas could not
-            be drawn, so the data is never one interaction further away than it
-            has to be. -->
-            <details data-slot="chart-table" class="mt-3" :open="unavailable">
+            <!-- The long description, in whichever of its three postures the
+            wire elected. Both rendered postures carry the same data-slot, so an
+            assertion that reads the numbers reads them either way; only the
+            wrapper differs, which is the whole change. -->
+            <details v-if="tablePosture === 'visible'" data-slot="chart-table" class="mt-3" :open="unavailable">
                 <summary class="text-muted-foreground w-fit cursor-pointer text-sm underline-offset-4 hover:underline">
                     View as data table
                 </summary>
 
+                <!-- The scroll container belongs to the VISIBLE posture only:
+                a narrow viewport can scroll a painted table sideways, and there
+                is nothing to scroll inside `sr-only`. -->
                 <div class="mt-2 overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <caption class="sr-only">{{ accessibleLabel }}</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col" class="text-muted-foreground py-1 pe-3 text-start font-medium">
-                                    {{ plotsPoints ? "Point" : "Label" }}
-                                </th>
-                                <th
-                                    v-for="head in tableHeads"
-                                    :key="head"
-                                    scope="col"
-                                    class="text-muted-foreground py-1 pe-3 text-start font-medium"
-                                >
-                                    {{ head }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="row in tableRows" :key="row.head" class="border-border border-t">
-                                <th scope="row" class="py-1 pe-3 text-start font-normal">{{ row.head }}</th>
-                                <td v-for="(cell, index) in row.cells" :key="index" class="py-1 pe-3 tabular-nums">{{ cell }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <OrielChartTable :labels="labels" :datasets="series" :plots-points="plotsPoints" :caption="accessibleLabel" />
                 </div>
             </details>
+
+            <div v-else-if="tablePosture === 'screen-reader'" data-slot="chart-table" class="sr-only">
+                <OrielChartTable :labels="labels" :datasets="series" :plots-points="plotsPoints" :caption="accessibleLabel" />
+            </div>
         </CardContent>
     </Card>
 </template>
