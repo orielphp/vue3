@@ -3,6 +3,7 @@ import { parseDate } from "@internationalized/date";
 import { CalendarIcon } from "@lucide/vue";
 import type { DateValue } from "reka-ui";
 import { computed, ref, useId } from "vue";
+import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Button } from "@/components/ui/button";
 import { Calendar, type LayoutTypes } from "@/components/ui/calendar";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -48,6 +49,12 @@ const props = withDefaults(
         required?: boolean;
         live?: boolean;
         hiddenLabel?: boolean;
+        prefix?: string;
+        suffix?: string;
+        prefixIcon?: string;
+        suffixIcon?: string;
+        prefixIconColor?: string;
+        suffixIconColor?: string;
     }>(),
     { native: true, seconds: true },
 );
@@ -173,65 +180,74 @@ const triggerLabel = computed(() => {
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
-        <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
-             picker chrome follows the app's light/dark theme with no host CSS,
-             since color-scheme is scoped to the element it is set on. -->
-        <Input
-            v-if="!useCalendar"
-            :id="id"
-            :model-value="wireValue"
-            type="datetime-local"
-            class="scheme-light dark:scheme-dark"
-            :min="nativeMin"
-            :max="nativeMax"
-            :step="step"
-            :disabled="disabled"
-            :aria-required="required || undefined"
-            :aria-invalid="error ? true : undefined"
-            @update:model-value="onNative"
-            @blur="live && validate()"
-        />
+        <OrielAffixes
+            :prefix="prefix"
+            :suffix="suffix"
+            :prefix-icon="prefixIcon"
+            :suffix-icon="suffixIcon"
+            :prefix-icon-color="prefixIconColor"
+            :suffix-icon-color="suffixIconColor"
+        >
+            <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
+                 picker chrome follows the app's light/dark theme with no host CSS,
+                 since color-scheme is scoped to the element it is set on. -->
+            <Input
+                v-if="!useCalendar"
+                :id="id"
+                :model-value="wireValue"
+                type="datetime-local"
+                class="scheme-light dark:scheme-dark"
+                :min="nativeMin"
+                :max="nativeMax"
+                :step="step"
+                :disabled="disabled"
+                :aria-required="required || undefined"
+                :aria-invalid="error ? true : undefined"
+                @update:model-value="onNative"
+                @blur="live && validate()"
+            />
 
-        <!-- The trigger's accessible name is the FIELD LABEL via a computed
-             aria-label, never the placeholder or the value, and aria-label rather
-             than aria-labelledby because reka names the popover through
-             aria-labelledby -> this element (see OrielDatePicker for the full
-             account of why only this form names both). -->
-        <Popover v-else>
-            <PopoverTrigger as-child>
-                <Button
-                    type="button"
-                    variant="outline"
-                    :disabled="disabled"
-                    class="w-full justify-start font-normal"
-                    :class="{ 'text-muted-foreground': !model }"
-                    :aria-label="label"
-                    :aria-required="required || undefined"
-                    :aria-invalid="error ? true : undefined"
-                >
-                    <CalendarIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
-                    {{ triggerLabel }}
-                </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-auto p-0">
-                <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" />
-                <!-- The time half sits under the calendar inside the same panel,
-                     so one popover holds the whole value. -->
-                <div class="border-t p-3">
-                    <OrielTimeFields
-                        :model-value="timeValue"
-                        :seconds="seconds"
-                        :hours-step="hoursStep"
-                        :minutes-step="minutesStep"
-                        :seconds-step="secondsStep"
+            <!-- The trigger's accessible name is the FIELD LABEL via a computed
+                 aria-label, never the placeholder or the value, and aria-label rather
+                 than aria-labelledby because reka names the popover through
+                 aria-labelledby -> this element (see OrielDatePicker for the full
+                 account of why only this form names both). -->
+            <Popover v-else>
+                <PopoverTrigger as-child>
+                    <Button
+                        type="button"
+                        variant="outline"
                         :disabled="disabled"
-                        :field-label="label"
-                        :invalid="error ? true : undefined"
-                        @update:model-value="onTime"
-                    />
-                </div>
-            </PopoverContent>
-        </Popover>
+                        class="w-full justify-start font-normal"
+                        :class="{ 'text-muted-foreground': !model }"
+                        :aria-label="label"
+                        :aria-required="required || undefined"
+                        :aria-invalid="error ? true : undefined"
+                    >
+                        <CalendarIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
+                        {{ triggerLabel }}
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent class="w-auto p-0">
+                    <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" />
+                    <!-- The time half sits under the calendar inside the same panel,
+                         so one popover holds the whole value. -->
+                    <div class="border-t p-3">
+                        <OrielTimeFields
+                            :model-value="timeValue"
+                            :seconds="seconds"
+                            :hours-step="hoursStep"
+                            :minutes-step="minutesStep"
+                            :seconds-step="secondsStep"
+                            :disabled="disabled"
+                            :field-label="label"
+                            :invalid="error ? true : undefined"
+                            @update:model-value="onTime"
+                        />
+                    </div>
+                </PopoverContent>
+            </Popover>
+        </OrielAffixes>
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="errors" />

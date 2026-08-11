@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
@@ -36,6 +37,12 @@ const props = defineProps<{
     required?: boolean;
     live?: boolean;
     hiddenLabel?: boolean;
+    prefix?: string;
+    suffix?: string;
+    prefixIcon?: string;
+    suffixIcon?: string;
+    prefixIconColor?: string;
+    suffixIconColor?: string;
 }>();
 
 const id = useId();
@@ -91,31 +98,40 @@ function onSwatch(event: Event): void {
         <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
-        <div class="flex items-center gap-2">
-            <!-- The vendored Input is a text control, so the swatch is a raw
-                 element rather than an Oriel-ised primitive: the shadcn-vue
-                 registry has no colour input to vendor. The pseudo-element
-                 utilities strip the UA's own swatch padding and border so the
-                 block reads as one colour in both themes; they are static class
-                 literals, so they survive the dist scan. -->
-            <input
-                type="color"
-                data-slot="color-swatch"
-                :value="swatch"
-                :disabled="disabled"
-                :aria-label="swatchLabel"
-                class="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-input bg-transparent p-1 disabled:pointer-events-none disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0"
-                @input="onSwatch"
-            >
-            <Input
-                :id="id"
-                v-model="model"
-                :disabled="disabled"
-                :aria-required="required || undefined"
-                :aria-invalid="error ? true : undefined"
-                @blur="live && validate()"
-            />
-        </div>
+        <OrielAffixes
+            :prefix="prefix"
+            :suffix="suffix"
+            :prefix-icon="prefixIcon"
+            :suffix-icon="suffixIcon"
+            :prefix-icon-color="prefixIconColor"
+            :suffix-icon-color="suffixIconColor"
+        >
+            <div class="flex items-center gap-2">
+                <!-- The vendored Input is a text control, so the swatch is a raw
+                     element rather than an Oriel-ised primitive: the shadcn-vue
+                     registry has no colour input to vendor. The pseudo-element
+                     utilities strip the UA's own swatch padding and border so the
+                     block reads as one colour in both themes; they are static class
+                     literals, so they survive the dist scan. -->
+                <input
+                    type="color"
+                    data-slot="color-swatch"
+                    :value="swatch"
+                    :disabled="disabled"
+                    :aria-label="swatchLabel"
+                    class="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-input bg-transparent p-1 disabled:pointer-events-none disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0"
+                    @input="onSwatch"
+                >
+                <Input
+                    :id="id"
+                    v-model="model"
+                    :disabled="disabled"
+                    :aria-required="required || undefined"
+                    :aria-invalid="error ? true : undefined"
+                    @blur="live && validate()"
+                />
+            </div>
+        </OrielAffixes>
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="errors" />
     </Field>

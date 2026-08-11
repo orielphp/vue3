@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { computed, ref } from "vue";
 import OrielEntryFrame from "@/components/entries/OrielEntryFrame.vue";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
@@ -35,6 +36,12 @@ const props = defineProps<{
     words?: number;
     copyable?: boolean;
     copyMessage?: string;
+    prefix?: string;
+    suffix?: string;
+    prefixIcon?: string;
+    suffixIcon?: string;
+    prefixIconColor?: string;
+    suffixIconColor?: string;
     listWithLineBreaks?: boolean;
     bulleted?: boolean;
     limitList?: number;
@@ -84,53 +91,62 @@ function toggle(): void {
         :url-in-new-tab="urlInNewTab"
         :action="action"
     >
-        <template v-if="asList">
-            <ul v-if="bulleted" class="list-disc space-y-1 ps-5" data-slot="entry-list">
-                <li v-for="(item, index) in visibleItems" :key="index">{{ item }}</li>
-            </ul>
-            <!-- listWithLineBreaks without bulleted: plain lines, no markers. -->
-            <div v-else class="flex flex-col" data-slot="entry-list">
-                <span v-for="(item, index) in visibleItems" :key="index">{{ item }}</span>
-            </div>
-            <!--
-                A real <button>, not a link styled to look like one: it toggles
-                local state rather than navigating, so it needs button
-                semantics and keyboard activation, not anchor ones. The visible
-                text IS the accessible name, so "Show :n more" already answers
-                how many more there are without a separate aria-label.
-            -->
-            <button
-                v-if="showToggle"
-                type="button"
-                class="mt-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-                :aria-expanded="expanded"
-                data-slot="entry-list-toggle"
-                @click="toggle"
-            >
-                {{ expanded ? "Show less" : `Show ${hiddenCount} more` }}
-            </button>
-        </template>
-        <!-- The label doubles as the cell's key, which is what names a copy
-             trigger ("Copy Email"): an entry has no column key of its own. -->
-        <OrielTableCell
-            v-else
-            :column="{
-                key: label,
-                type: 'text',
-                badge,
-                color,
-                limit,
-                tooltip,
-                weight,
-                size,
-                icon,
-                iconPosition,
-                iconColor,
-                words,
-                copyable,
-                copyMessage,
-            }"
-            :value="value"
-        />
+        <OrielAffixes
+            :prefix="prefix"
+            :suffix="suffix"
+            :prefix-icon="prefixIcon"
+            :suffix-icon="suffixIcon"
+            :prefix-icon-color="prefixIconColor"
+            :suffix-icon-color="suffixIconColor"
+        >
+            <template v-if="asList">
+                <ul v-if="bulleted" class="list-disc space-y-1 ps-5" data-slot="entry-list">
+                    <li v-for="(item, index) in visibleItems" :key="index">{{ item }}</li>
+                </ul>
+                <!-- listWithLineBreaks without bulleted: plain lines, no markers. -->
+                <div v-else class="flex flex-col" data-slot="entry-list">
+                    <span v-for="(item, index) in visibleItems" :key="index">{{ item }}</span>
+                </div>
+                <!--
+                    A real <button>, not a link styled to look like one: it toggles
+                    local state rather than navigating, so it needs button
+                    semantics and keyboard activation, not anchor ones. The visible
+                    text IS the accessible name, so "Show :n more" already answers
+                    how many more there are without a separate aria-label.
+                -->
+                <button
+                    v-if="showToggle"
+                    type="button"
+                    class="mt-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    :aria-expanded="expanded"
+                    data-slot="entry-list-toggle"
+                    @click="toggle"
+                >
+                    {{ expanded ? "Show less" : `Show ${hiddenCount} more` }}
+                </button>
+            </template>
+            <!-- The label doubles as the cell's key, which is what names a copy
+                 trigger ("Copy Email"): an entry has no column key of its own. -->
+            <OrielTableCell
+                v-else
+                :column="{
+                    key: label,
+                    type: 'text',
+                    badge,
+                    color,
+                    limit,
+                    tooltip,
+                    weight,
+                    size,
+                    icon,
+                    iconPosition,
+                    iconColor,
+                    words,
+                    copyable,
+                    copyMessage,
+                }"
+                :value="value"
+            />
+        </OrielAffixes>
     </OrielEntryFrame>
 </template>

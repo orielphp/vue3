@@ -414,6 +414,73 @@ describe("OrielKeyValue adapter", () => {
 
         expect(wrapper.find('[data-slot="field-error"]').text()).toContain("Invalid role.");
     });
+
+    // ADR-0027 D8 amendment. All four default TRUE (the wire omits them at
+    // that default), so a seeded row is fully editable and both buttons render
+    // with no props set at all: the positive control every suppression below
+    // needs.
+    it("defaults editableKeys, editableValues, addable, and deletable all to true when absent from the wire", () => {
+        const { context } = makeContext({ metadata: { role: "admin" } });
+        const wrapper = mount(OrielKeyValue, { props: { name: "metadata" }, ...withForm(context) });
+
+        expect(wrapper.find('[aria-label="Key"]').attributes("readonly")).toBeUndefined();
+        expect(wrapper.find('[aria-label="Value"]').attributes("readonly")).toBeUndefined();
+        expect(wrapper.findAll("button").map((button) => button.text())).toContain("Add row");
+        expect(wrapper.find('[aria-label="Remove row"]').exists()).toBe(true);
+    });
+
+    it("renders a locked key as readonly rather than disabled, keeping it focusable and announced", async () => {
+        const { context, values } = makeContext({ metadata: { role: "admin" } });
+        const wrapper = mount(OrielKeyValue, { props: { name: "metadata", editableKeys: false }, ...withForm(context) });
+
+        const key = wrapper.find('[aria-label="Key"]');
+        // readonly, NOT disabled: a disabled input drops out of the tab order,
+        // which is the exact defect this divergence from v5 avoids.
+        expect(key.attributes("readonly")).toBeDefined();
+        expect(key.attributes("disabled")).toBeUndefined();
+
+        // The value stays editable; the lock is scoped to the key alone.
+        const value = wrapper.find('[aria-label="Value"]');
+        expect(value.attributes("readonly")).toBeUndefined();
+
+        await value.setValue("owner");
+        expect(values.metadata).toEqual({ role: "owner" });
+    });
+
+    it("renders a locked value as readonly rather than disabled", () => {
+        const { context } = makeContext({ metadata: { role: "admin" } });
+        const wrapper = mount(OrielKeyValue, { props: { name: "metadata", editableValues: false }, ...withForm(context) });
+
+        const value = wrapper.find('[aria-label="Value"]');
+        expect(value.attributes("readonly")).toBeDefined();
+        expect(value.attributes("disabled")).toBeUndefined();
+
+        // The key stays editable; the lock is scoped to the value alone.
+        expect(wrapper.find('[aria-label="Key"]').attributes("readonly")).toBeUndefined();
+    });
+
+    it("drops the add-row button entirely when addable is false, even with rows already present", () => {
+        const { context } = makeContext({ metadata: { role: "admin" } });
+        const wrapper = mount(OrielKeyValue, {
+            props: { name: "metadata", addable: false, addActionLabel: "Add row" },
+            ...withForm(context),
+        });
+
+        expect(wrapper.findAll("button").map((button) => button.text())).not.toContain("Add row");
+        // The row itself is unaffected: this is the button suppressed, not the field.
+        expect(wrapper.find('[aria-label="Key"]').exists()).toBe(true);
+    });
+
+    it("drops the per-row remove button entirely when deletable is false, even with rows already present", () => {
+        const { context } = makeContext({ metadata: { role: "admin" } });
+        const wrapper = mount(OrielKeyValue, {
+            props: { name: "metadata", deletable: false, translations: { remove: "Remove row" } },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[aria-label="Remove row"]').exists()).toBe(false);
+        expect(wrapper.find('[aria-label="Key"]').exists()).toBe(true);
+    });
 });
 
 // hiddenLabel() reaches these group-label fields through the same shared

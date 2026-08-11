@@ -30,6 +30,7 @@ import {
 import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -76,6 +77,12 @@ const props = defineProps<{
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
     hiddenLabel?: boolean;
+    prefix?: string;
+    suffix?: string;
+    prefixIcon?: string;
+    suffixIcon?: string;
+    prefixIconColor?: string;
+    suffixIconColor?: string;
     // ADR-0046 and ADR-0053: the two option-form chrome objects. The forms
     // themselves ride the node's `create-option` and `edit-option` slots, which is
     // why this adapter takes the raw node.
@@ -530,6 +537,14 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         present so the two cases share one structure; the control is the only
         flex child without a create button, which is why its geometry is
         unchanged (asserted, per rule 3(c), rather than assumed). -->
+        <OrielAffixes
+            :prefix="prefix"
+            :suffix="suffix"
+            :prefix-icon="prefixIcon"
+            :suffix-icon="suffixIcon"
+            :prefix-icon-color="prefixIconColor"
+            :suffix-icon-color="suffixIconColor"
+        >
         <div class="flex items-start gap-2">
         <!-- The combobox modes (ADR-0031): searchable single, chips multiple,
         and the async path, sharing one reka composition. -->
@@ -740,6 +755,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 <Pencil class="size-4" aria-hidden="true" />
             </Button>
         </div>
+        </OrielAffixes>
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="combobox ? errors : singleErrors" />

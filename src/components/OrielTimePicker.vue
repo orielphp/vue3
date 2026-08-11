@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import OrielTimeFields from "@/components/fields/OrielTimeFields.vue";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,12 @@ const props = withDefaults(
         required?: boolean;
         live?: boolean;
         hiddenLabel?: boolean;
+        prefix?: string;
+        suffix?: string;
+        prefixIcon?: string;
+        suffixIcon?: string;
+        prefixIconColor?: string;
+        suffixIconColor?: string;
     }>(),
     { native: true, seconds: true },
 );
@@ -81,42 +88,51 @@ function onUnits(value: string): void {
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
 
-        <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
-             time control's chrome follows the app's light/dark theme with no host
-             CSS, since color-scheme is scoped to the element it is set on. -->
-        <Input
-            v-if="!useUnitInputs"
-            :id="id"
-            :model-value="model"
-            type="time"
-            class="scheme-light dark:scheme-dark"
-            :step="step"
-            :placeholder="placeholder"
-            :disabled="disabled"
-            :aria-required="required || undefined"
-            :aria-invalid="error ? true : undefined"
-            @update:model-value="onNative"
-            @blur="live && validate()"
-        />
+        <OrielAffixes
+            :prefix="prefix"
+            :suffix="suffix"
+            :prefix-icon="prefixIcon"
+            :suffix-icon="suffixIcon"
+            :prefix-icon-color="prefixIconColor"
+            :suffix-icon-color="suffixIconColor"
+        >
+            <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
+                 time control's chrome follows the app's light/dark theme with no host
+                 CSS, since color-scheme is scoped to the element it is set on. -->
+            <Input
+                v-if="!useUnitInputs"
+                :id="id"
+                :model-value="model"
+                type="time"
+                class="scheme-light dark:scheme-dark"
+                :step="step"
+                :placeholder="placeholder"
+                :disabled="disabled"
+                :aria-required="required || undefined"
+                :aria-invalid="error ? true : undefined"
+                @update:model-value="onNative"
+                @blur="live && validate()"
+            />
 
-        <!-- No calendar and no popover: a time-only field has no second half to
-             coordinate, so the unit inputs sit inline where the native control
-             would be. Each carries its own accessible name composed from this
-             field's label, which is why the label element addresses none of them
-             (the ADR-0027 precedent: the name a screen reader reads is the
-             composed one). -->
-        <OrielTimeFields
-            v-else
-            :model-value="model"
-            :seconds="seconds"
-            :hours-step="hoursStep"
-            :minutes-step="minutesStep"
-            :seconds-step="secondsStep"
-            :disabled="disabled"
-            :field-label="label"
-            :invalid="error ? true : undefined"
-            @update:model-value="onUnits"
-        />
+            <!-- No calendar and no popover: a time-only field has no second half to
+                 coordinate, so the unit inputs sit inline where the native control
+                 would be. Each carries its own accessible name composed from this
+                 field's label, which is why the label element addresses none of them
+                 (the ADR-0027 precedent: the name a screen reader reads is the
+                 composed one). -->
+            <OrielTimeFields
+                v-else
+                :model-value="model"
+                :seconds="seconds"
+                :hours-step="hoursStep"
+                :minutes-step="minutesStep"
+                :seconds-step="secondsStep"
+                :disabled="disabled"
+                :field-label="label"
+                :invalid="error ? true : undefined"
+                @update:model-value="onUnits"
+            />
+        </OrielAffixes>
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="errors" />
