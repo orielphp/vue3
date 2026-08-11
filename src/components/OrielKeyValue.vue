@@ -244,9 +244,15 @@ onBeforeUnmount(() => sortable?.destroy());
                         >
                             <GripVertical class="size-4" />
                         </button>
+                        <!-- A locked field is readonly rather than disabled (ADR-0060), so
+                             it keeps its place in the tab order -- but readonly alone
+                             looks exactly like an editable input, leaving nothing to
+                             say the lock exists. The muted fill is that signal, and it
+                             is a fill rather than a text treatment so the value keeps
+                             its full contrast. -->
                         <Input
                             :model-value="row.key"
-                            class="flex-1"
+                            class="flex-1 read-only:bg-muted/50"
                             :placeholder="keyLabel ?? 'Key'"
                             :disabled="disabled"
                             :readonly="!editableKeys"
@@ -257,7 +263,7 @@ onBeforeUnmount(() => sortable?.destroy());
                         />
                         <Input
                             :model-value="row.value"
-                            class="flex-1"
+                            class="flex-1 read-only:bg-muted/50"
                             :placeholder="valueLabel ?? 'Value'"
                             :disabled="disabled"
                             :readonly="!editableValues"
