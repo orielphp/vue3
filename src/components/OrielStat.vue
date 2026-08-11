@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, inject, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, inject, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { Card, CardContent } from "@/components/ui/card";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { orielRegionNameKey } from "@/composables/orielPage";
-import { chartColorValue, loadChart, type ChartLike } from "@/lib/chart";
+import { chartColorValue, loadChart, onOrielThemeChange, type ChartLike } from "@/lib/chart";
 import { textColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
@@ -106,48 +106,68 @@ async function draw(values: number[]): Promise<void> {
         return;
     }
 
-    let Chart;
-
     try {
-        Chart = await loadChart();
-    } catch {
-        // The peer dependency is optional, so a consumer who renders a
-        // sparkline without installing chart.js gets a tile with no trend
-        // rather than a broken page.
-        failed.value = true;
+        // The WHOLE body is guarded, not only the import: a throw inside an
+        // async draw() is an unhandled rejection that surfaces nowhere, which
+        // is how a getComputedStyle() call against a component instance rather
+        // than an element left this canvas silently blank while every test in
+        // the suite stayed green.
+        const Chart = await loadChart();
 
-        return;
+        sparkline.value?.destroy();
+
+        const stroke = chartColorValue(box, props.chartColor ?? props.color);
+
+        sparkline.value = new Chart(element, {
+            type: "line",
+            data: {
+                labels: values.map((_, index) => String(index)),
+                datasets: [
+                    {
+                        data: values,
+                        borderColor: stroke,
+                        backgroundColor: stroke,
+                        fill: "start",
+                        tension: 0.5,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                scales: { x: { display: false }, y: { display: false } },
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+            },
+        });
+    } catch {
+        // chart.js is an OPTIONAL peer, so a consumer who renders a sparkline
+        // without installing it gets a tile with no trend rather than a broken
+        // page. The label and value, which are what the tile is for, are
+        // untouched.
+        failed.value = true;
+    }
+}
+
+// onMounted for the first draw, never an immediate watcher: an immediate one
+// runs before the template ref exists and leaves a permanently blank canvas.
+let unsubscribeTheme: (() => void) | undefined;
+
+onMounted(() => {
+    if ((props.chart?.length ?? 0) > 0) {
+        void draw(props.chart ?? []);
     }
 
-    sparkline.value?.destroy();
-
-    const stroke = chartColorValue(box, props.chartColor ?? props.color);
-
-    sparkline.value = new Chart(element, {
-        type: "line",
-        data: {
-            labels: values.map((_, index) => String(index)),
-            datasets: [
-                {
-                    data: values,
-                    borderColor: stroke,
-                    backgroundColor: stroke,
-                    fill: "start",
-                    tension: 0.5,
-                    borderWidth: 2,
-                    pointRadius: 0,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: false,
-            scales: { x: { display: false }, y: { display: false } },
-            plugins: { legend: { display: false }, tooltip: { enabled: false } },
-        },
+    // Same reason as the chart: the stroke is a resolved literal, so a theme
+    // flip repaints rather than recolours.
+    unsubscribeTheme = onOrielThemeChange(() => {
+        if ((props.chart?.length ?? 0) > 0) {
+            void draw(props.chart ?? []);
+        }
     });
-}
+});
 
 watch(
     () => props.chart,
@@ -161,17 +181,20 @@ watch(
 
         void draw(values);
     },
-    { immediate: true, flush: "post" },
+    { flush: "post" },
 );
 
 onUnmounted(() => {
+    unsubscribeTheme?.();
     sparkline.value?.destroy();
     sparkline.value = undefined;
 });
 </script>
 
 <template>
-    <Card ref="container" data-slot="stat" class="gap-0 py-4">
+    <!-- h-full so tiles in one grid row share a height: a sparkline on one
+    tile would otherwise make its whole row ragged. -->
+    <Card data-slot="stat" class="h-full gap-0 py-4">
         <CardContent class="px-4">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
@@ -230,7 +253,7 @@ onUnmounted(() => {
 
             <!-- Decorative, exactly as v5 marks its own: the label and value
             above already carry what the trend says. -->
-            <div v-if="(props.chart?.length ?? 0) > 0 && !failed" data-slot="stat-chart" class="mt-3 h-10">
+            <div v-if="(props.chart?.length ?? 0) > 0 && !failed" ref="container" data-slot="stat-chart" class="mt-3 h-10">
                 <canvas ref="canvas" aria-hidden="true" />
             </div>
 

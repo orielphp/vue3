@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, inject, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { orielRegionNameKey } from "@/composables/orielPage";
-import { CHART_SERIES_COLORS, chartChromeColors, chartColorValue, loadChart, type ChartLike } from "@/lib/chart";
+import { CHART_SERIES_COLORS, chartChromeColors, chartColorValue, loadChart, onOrielThemeChange, type ChartLike } from "@/lib/chart";
 
 /**
  * ADR-0059: a chart.
@@ -126,6 +126,10 @@ async function draw(): Promise<void> {
     let Chart;
 
     try {
+        // Guarded around the whole construction, not only the import: a throw
+        // anywhere inside an async draw() is an unhandled rejection nothing
+        // surfaces, and a silently blank canvas passes presence, axe and the
+        // data table alike.
         Chart = await loadChart();
     } catch {
         // The peer dependency is optional. A consumer who renders a chart
@@ -177,13 +181,29 @@ async function draw(): Promise<void> {
     });
 }
 
+// The first draw is onMounted and NOT an immediate watcher, which is the
+// distinction a blank canvas taught: an immediate watcher runs during setup,
+// before the template ref exists, so draw() returned early and nothing ever
+// triggered it again. Presence, axe and the data table all passed on that,
+// which is rule 3(c) one level deeper than a layout flag.
+let unsubscribeTheme: (() => void) | undefined;
+
+onMounted(() => {
+    void draw();
+
+    // A canvas holds painted literals, so a theme flip has to redraw it. v5
+    // watches the same pair of sources.
+    unsubscribeTheme = onOrielThemeChange(() => void draw());
+});
+
 watch(
     () => [props.datasets, props.labels, props.type] as const,
     () => void draw(),
-    { immediate: true, deep: true, flush: "post" },
+    { deep: true, flush: "post" },
 );
 
 onUnmounted(() => {
+    unsubscribeTheme?.();
     chart.value?.destroy();
     chart.value = undefined;
 });
