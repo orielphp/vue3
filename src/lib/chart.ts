@@ -134,3 +134,38 @@ export function chartChromeColors(element: Element): { text: string; grid: strin
         grid: grid === "" ? "currentColor" : grid,
     };
 }
+
+/**
+ * Runs `callback` whenever the active colour scheme changes.
+ *
+ * A canvas holds PAINTED LITERALS: `chartColorValue()` resolves a CSS custom
+ * property to a concrete colour at draw time, and nothing re-resolves it when
+ * the cascade changes underneath. So a chart drawn in light mode keeps its
+ * light-mode colours after the reader flips to dark, which is a defect the
+ * visual pass found and no test could have: presence, axe and the data table
+ * all pass on a chart painted in the wrong palette.
+ *
+ * Two sources, because ADR-0010 has two: the host toggles a class on the root
+ * element, and the operating system reports its own preference. v5 watches the
+ * same pair (an Alpine store effect plus a `prefers-color-scheme` listener).
+ *
+ * Returns the unsubscribe function.
+ */
+export function onOrielThemeChange(callback: () => void): () => void {
+    if (typeof document === "undefined" || typeof window === "undefined") {
+        return () => {};
+    }
+
+    const observer = new MutationObserver(callback);
+
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+
+    query.addEventListener("change", callback);
+
+    return () => {
+        observer.disconnect();
+        query.removeEventListener("change", callback);
+    };
+}
