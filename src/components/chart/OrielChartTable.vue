@@ -16,6 +16,10 @@ const props = defineProps<{
     datasets: Array<{ label?: string; data?: Array<number | null | { x: number; y: number; r?: number }> }>;
     plotsPoints: boolean;
     caption: string;
+    // Server-resolved chrome (ADR-0061 Part 0b). Required rather than optional:
+    // the parent always has it, defaults and all, so an optional prop here would
+    // be a second place for English to live.
+    chrome: Record<"data_table" | "label" | "point" | "value" | "no_data" | "series", string>;
 }>();
 
 /**
@@ -40,14 +44,16 @@ const tableRows = computed<Array<{ head: string; cells: string[] }>>(() => {
 });
 
 const tableHeads = computed(() =>
-    props.plotsPoints ? ["Value"] : props.datasets.map((dataset, index) => dataset.label ?? `Series ${index + 1}`),
+    props.plotsPoints
+        ? [props.chrome.value]
+        : props.datasets.map((dataset, index) => dataset.label ?? props.chrome.series.replace(":number", String(index + 1))),
 );
 
 function formatValue(value: number | null | { x: number; y: number; r?: number } | undefined): string {
     if (value === null || value === undefined) {
         // A gap is expressed as null on the wire, and an empty cell would read
         // as a zero to anyone hearing the table read out.
-        return "No data";
+        return props.chrome.no_data;
     }
 
     return typeof value === "number" ? String(value) : formatPoint(value);
@@ -55,7 +61,7 @@ function formatValue(value: number | null | { x: number; y: number; r?: number }
 
 function formatPoint(point: number | null | { x: number; y: number; r?: number } | undefined): string {
     if (point === null || point === undefined) {
-        return "No data";
+        return props.chrome.no_data;
     }
 
     if (typeof point === "number") {
@@ -77,7 +83,7 @@ function formatPoint(point: number | null | { x: number; y: number; r?: number }
         <thead>
             <tr>
                 <th scope="col" class="text-muted-foreground py-1 pe-3 text-start font-medium">
-                    {{ plotsPoints ? "Point" : "Label" }}
+                    {{ plotsPoints ? chrome.point : chrome.label }}
                 </th>
                 <th
                     v-for="head in tableHeads"

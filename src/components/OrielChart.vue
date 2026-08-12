@@ -55,7 +55,22 @@ const props = defineProps<{
     options?: Record<string, unknown>;
     pollingInterval?: number;
     dataTable?: "visible" | "none";
+    // The data table's chrome (ADR-0061 Part 0b). Server-resolved through the
+    // ADR-0014 bag; the English defaults below are the tolerance fallback for a
+    // node built by something that predates the bag, never the source of truth.
+    translations?: Partial<Record<"data_table" | "label" | "point" | "value" | "no_data" | "series", string>>;
 }>();
+
+const CHART_CHROME = {
+    data_table: "View as data table",
+    label: "Label",
+    point: "Point",
+    value: "Value",
+    no_data: "No data",
+    series: "Series :number",
+} as const;
+
+const tableChrome = computed(() => ({ ...CHART_CHROME, ...(props.translations ?? {}) }));
 
 const region = inject(orielRegionNameKey, undefined);
 
@@ -210,19 +225,19 @@ onUnmounted(() => {
             wrapper differs, which is the whole change. -->
             <details v-if="tablePosture === 'visible'" data-slot="chart-table" class="mt-3" :open="unavailable">
                 <summary class="text-muted-foreground w-fit cursor-pointer text-sm underline-offset-4 hover:underline">
-                    View as data table
+                    {{ tableChrome.data_table }}
                 </summary>
 
                 <!-- The scroll container belongs to the VISIBLE posture only:
                 a narrow viewport can scroll a painted table sideways, and there
                 is nothing to scroll inside `sr-only`. -->
                 <div class="mt-2 overflow-x-auto">
-                    <OrielChartTable :labels="labels" :datasets="series" :plots-points="plotsPoints" :caption="accessibleLabel" />
+                    <OrielChartTable :labels="labels" :datasets="series" :plots-points="plotsPoints" :caption="accessibleLabel" :chrome="tableChrome" />
                 </div>
             </details>
 
             <div v-else-if="tablePosture === 'screen-reader'" data-slot="chart-table" class="sr-only">
-                <OrielChartTable :labels="labels" :datasets="series" :plots-points="plotsPoints" :caption="accessibleLabel" />
+                <OrielChartTable :labels="labels" :datasets="series" :plots-points="plotsPoints" :caption="accessibleLabel" :chrome="tableChrome" />
             </div>
         </CardContent>
     </Card>
