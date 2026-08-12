@@ -4,9 +4,11 @@ import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import { useCellEdit } from "@/composables/orielCellEdit";
 import { orielErrorMessages } from "@/composables/orielErrors";
 import type { CellEditEndpoint } from "@/composables/orielCellEdit";
+import { resolveCellEditUrl } from "@/lib/cellEdit";
 import { isDev } from "@/protocol";
 
 /**
@@ -22,15 +24,35 @@ import { isDev } from "@/protocol";
  * switch in a cell and a switch in a form are the same switch.
  */
 
+interface OptionPair {
+    value: unknown;
+    label: unknown;
+}
+
 interface EditableColumn {
     key: string;
     label?: string;
     type?: string;
     editable?: CellEditEndpoint;
-    options?: { value: unknown; label: unknown }[];
+    options?: OptionPair[];
+    /**
+     * The ADR-0061 V1 marker: this column's options resolve per row, so the list
+     * is on the CELL and not here. Positive-only, because Vue coerces an absent
+     * boolean prop to false.
+     */
+    optionsPerRecord?: boolean;
+    /** The per-row options endpoint, carrying {key} where the row key goes. */
+    optionsUrl?: string;
     placeholder?: string;
     selectablePlaceholder?: boolean;
     inputType?: string;
+}
+
+/** A per-row select cell: the value, plus whichever option shape its mode uses. */
+interface SelectCell {
+    value?: unknown;
+    options?: OptionPair[];
+    selectedOptions?: OptionPair[];
 }
 
 const props = defineProps<{
@@ -50,6 +72,12 @@ const props = defineProps<{
     failedLabel: string;
     /** The 419 message: the session expired, so reloading is the way out. */
     expiredLabel: string;
+    /**
+     * The two per-row option states (ADR-0061 V1). A lazy list is absent until it
+     * arrives and an empty dropdown reads as broken, so both states say a word.
+     */
+    optionsLoadingLabel: string;
+    optionsEmptyLabel: string;
 }>();
 
 defineOptions({ inheritAttrs: false });
@@ -115,13 +143,70 @@ const selectValue = computed<string>(() => {
     return current === null || current === undefined || current === "" ? EMPTY : String(current);
 });
 
-const selectOptions = computed(() => props.column.options ?? []);
+// WHERE A CELL'S OPTIONS COME FROM (ADR-0061 V1), in three modes the server
+// decides between and this only reads:
+//
+//   table-wide   the column carries `options`, every row shares them
+//   per-row      the CELL carries its own `options`, resolved for that record
+//   lazy         the column carries `optionsUrl` and the cell carries only the
+//                pair for the value it holds; the list arrives on first open
+//
+// The whitelist the server enforces is re-derived from the same declaration in
+// every mode, so nothing here needs to be trusted for the edit to be safe.
+const selectCell = computed<SelectCell>(() => {
+    const cell = props.cell;
+
+    return typeof cell === "object" && cell !== null ? (cell as SelectCell) : {};
+});
+
+const lazyOptionsUrl = computed<string | undefined>(() => {
+    const url = props.column.optionsUrl;
+
+    // The same {key} substitution the edit endpoint uses, on the same helper: a
+    // per-row options url without the row key would ask every row the same
+    // question, which is why the builder refuses one.
+    return url === undefined || url === "" ? undefined : resolveCellEditUrl(url, props.rowKey);
+});
+
+const lazy = computed<boolean>(() => lazyOptionsUrl.value !== undefined);
+
+// No search box in a cell yet, so the term stays empty and the composable's
+// debounce never runs; what is used is its single unsearched fetch on open,
+// deduped per cell, with the throttle and failure handling that already ship.
+const optionsQuery = ref("");
+
+const asyncOptions = useAsyncOptions({
+    url: () => lazyOptionsUrl.value,
+    query: optionsQuery,
+    debounceMs: () => 0,
+    lazy: () => lazy.value,
+});
+
+const selectOptions = computed<OptionPair[]>(() => {
+    if (lazy.value) {
+        return asyncOptions.results.value;
+    }
+
+    return (props.column.optionsPerRecord === true ? selectCell.value.options : props.column.options) ?? [];
+});
+
+// Under the lazy mode the list is empty until it has been asked for, which is
+// not the same as a row that offers nothing: only the second deserves the empty
+// message, and only once the fetch has settled.
+const optionsPending = computed<boolean>(() => lazy.value && (asyncOptions.loading.value || !asyncOptions.active.value));
 
 const selectedLabel = computed<string | undefined>(() => {
-    const match = selectOptions.value.find((option) => String(option.value) === selectValue.value);
+    const pairs = [...selectOptions.value, ...(selectCell.value.selectedOptions ?? [])];
+    const match = pairs.find((option) => String(option.value) === selectValue.value);
 
     return match === undefined ? undefined : String(match.label);
 });
+
+function onSelectOpen(open: boolean): void {
+    if (open) {
+        asyncOptions.open();
+    }
+}
 
 function onSelect(next: unknown): void {
     if (typeof next !== "string") {
@@ -219,6 +304,7 @@ const known = computed<boolean>(() => {
             :model-value="selectValue"
             :disabled="disabled || pending"
             @update:model-value="onSelect($event)"
+            @update:open="onSelectOpen($event)"
         >
             <SelectTrigger
                 :aria-label="controlLabel"
@@ -238,6 +324,27 @@ const known = computed<boolean>(() => {
                 <SelectItem v-for="option in selectOptions" :key="String(option.value)" :value="String(option.value)">
                     {{ String(option.label) }}
                 </SelectItem>
+                <!--
+                  Two states a table-wide list never reaches. Neither is an
+                  option: a plain <p> rather than a SelectItem, so nothing
+                  focusable or selectable is announced for a row that has
+                  nothing to offer, and the reader is told which of the two
+                  they are looking at instead of an empty box.
+                -->
+                <p
+                    v-if="optionsPending && selectOptions.length === 0"
+                    class="text-muted-foreground px-2 py-1.5 text-sm"
+                    data-slot="table-edit-select-loading"
+                >
+                    {{ optionsLoadingLabel }}
+                </p>
+                <p
+                    v-else-if="selectOptions.length === 0"
+                    class="text-muted-foreground px-2 py-1.5 text-sm"
+                    data-slot="table-edit-select-empty"
+                >
+                    {{ optionsEmptyLabel }}
+                </p>
             </SelectContent>
         </Select>
         <span v-if="pending" class="sr-only">{{ savingLabel }}</span>

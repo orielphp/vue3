@@ -57,6 +57,8 @@ function cellAriaLabel(): string {
         :saving-label="tr('editSaving', 'Saving')"
         :failed-label="tr('editFailed', 'Could not save :label').replace(':label', column.label ?? column.key)"
         :expired-label="tr('editExpired', 'Your session has expired. Reload the page and try again.')"
+        :options-loading-label="tr('editOptionsLoading', 'Loading…')"
+        :options-empty-label="tr('editOptionsEmpty', 'No options')"
     />
     <a
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'cell-link'"

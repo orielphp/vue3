@@ -67,6 +67,12 @@ export interface TableTranslations {
     // The 419 message (ADR-0033 amendment): an expired session is not a
     // rejected value, so it does not reuse editFailed.
     editExpired?: string;
+    // The per-row option states (ADR-0061 V1), riding a select column whose
+    // options resolve per row: a lazy list is briefly absent while it is in
+    // flight, and a per-row list can be legitimately empty for one row while its
+    // neighbour has choices. A table-wide list reaches neither state.
+    editOptionsLoading?: string;
+    editOptionsEmpty?: string;
     // ADR-0034: the footer summary region's accessible name. The two row
     // headings ("This page", "Total") are NOT here: which rows exist is a
     // server decision, so they ride the rows themselves.

@@ -1326,6 +1326,34 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(input.attributes("placeholder")).toBe("Hours");
     },
 
+    "nodes/table-editable-async.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-editable-async.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Three select columns, two rows.
+        expect(wrapper.findAll('[data-slot="table-edit-select"]')).toHaveLength(6);
+
+        // The per-row EAGER column reads its list off the cell, so the two rows
+        // show different current labels resolved from different lists.
+        const triggers = wrapper.findAll('[data-slot="table-edit-select"]');
+        const statusRowOne = triggers.find((t) => t.attributes("aria-label") === "Status for Ship the wire")!;
+        const statusRowTwo = triggers.find((t) => t.attributes("aria-label") === "Status for Write the guide")!;
+        expect(statusRowOne.text()).toBe("To do");
+        expect(statusRowTwo.text()).toBe("Doing");
+
+        // The LAZY column has no list at all until it is opened, and still names
+        // the value it holds, from the cell's own pair (ADR-0031 D5 at cell
+        // scale). Row 2 holds nothing, so it shows the placeholder.
+        const ownerRowOne = triggers.find((t) => t.attributes("aria-label") === "Owner for Ship the wire")!;
+        const ownerRowTwo = triggers.find((t) => t.attributes("aria-label") === "Owner for Write the guide")!;
+        expect(ownerRowOne.text()).toBe("Ada Lovelace");
+        expect(ownerRowTwo.text()).toBe("Unassigned");
+
+        // Nothing was fetched to render any of that: the lazy request happens on
+        // open, and this is the mounted state.
+        expect(wrapper.html()).not.toContain("Grace Hopper");
+    },
+
     "nodes/table-cell-links.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-cell-links.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
