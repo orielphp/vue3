@@ -1,14 +1,27 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useCellEdit } from "@/composables/orielCellEdit";
 import { orielErrorMessages } from "@/composables/orielErrors";
 import type { CellEditEndpoint } from "@/composables/orielCellEdit";
 import { resolveCellEditUrl } from "@/lib/cellEdit";
+import type { CreatedOptionPair } from "@/lib/optionResults";
+import {
+    CREATED_OPTION_TOKEN_KEY,
+    consumeOptionResults,
+    mintCreatedOptionToken,
+    registerOptionResult,
+    unregisterOptionResult,
+} from "@/lib/optionResults";
+import type { OrielNode } from "@/protocol";
+import { Button } from "@/components/ui/button";
+import { Plus } from "@lucide/vue";
+import { usePage } from "@inertiajs/vue3";
 import { isDev } from "@/protocol";
 
 /**
@@ -43,6 +56,12 @@ interface EditableColumn {
     optionsPerRecord?: boolean;
     /** The per-row options endpoint, carrying {key} where the row key goes. */
     optionsUrl?: string;
+    /**
+     * The ADR-0061 D5 create-option modal: where it submits, its two words, and
+     * the fields, which ride the prop rather than a slot because a column has
+     * none.
+     */
+    createOption?: { url: string; label: string; heading: string; fields: OrielNode[] };
     placeholder?: string;
     selectablePlaceholder?: boolean;
     inputType?: string;
@@ -183,11 +202,23 @@ const asyncOptions = useAsyncOptions({
 });
 
 const selectOptions = computed<OptionPair[]>(() => {
-    if (lazy.value) {
-        return asyncOptions.results.value;
+    const served = lazy.value
+        ? asyncOptions.results.value
+        : ((props.column.optionsPerRecord === true ? selectCell.value.options : props.column.options) ?? []);
+
+    const merged = [...served];
+
+    for (const option of learned.value) {
+        if (!merged.some((existing) => String(existing.value) === String(option.value))) {
+            merged.push(option);
+        }
     }
 
-    return (props.column.optionsPerRecord === true ? selectCell.value.options : props.column.options) ?? [];
+    return merged.map((option) => {
+        const label = relabelled.value.get(String(option.value));
+
+        return label === undefined ? option : { value: option.value, label };
+    });
 });
 
 // Under the lazy mode the list is empty until it has been asked for, which is
@@ -202,11 +233,114 @@ const selectedLabel = computed<string | undefined>(() => {
     return match === undefined ? undefined : String(match.label);
 });
 
+// The listbox's open state is CONTROLLED here, which the create affordance needs:
+// a dialog opened from inside an open reka Select would sit inside the region that
+// select has just marked aria-hidden, so the select closes first and the modal
+// opens after it.
+const selectOpen = ref(false);
+
 function onSelectOpen(open: boolean): void {
+    selectOpen.value = open;
+
     if (open) {
         asyncOptions.open();
     }
 }
+
+// ---- the create-option surface (ADR-0061 D5), past v5 ----
+
+const page = usePage<{ oriel?: { createdOptions?: unknown; updatedOptions?: unknown } }>();
+const modals = useOrielModals();
+
+// Options this cell learned from the channel rather than from the server's render:
+// they join the list so the freshly created value has something to render as.
+const learned = ref<OptionPair[]>([]);
+const relabelled = ref(new Map<unknown, unknown>());
+
+let pendingToken: string | undefined;
+
+function releaseToken(): void {
+    if (pendingToken !== undefined) {
+        unregisterOptionResult(pendingToken);
+        pendingToken = undefined;
+    }
+}
+
+/**
+ * A created pair joins the list and is then COMMITTED through the cell's own
+ * endpoint, which is what makes it an edit rather than a local decoration. The
+ * per-row whitelist still governs it: if the app created something this row does
+ * not offer, the commit is refused and the cell rolls back, which is the honest
+ * outcome rather than a value that looks saved.
+ */
+function applyCreated(pair: CreatedOptionPair): void {
+    pendingToken = undefined;
+
+    if (!learned.value.some((option) => String(option.value) === String(pair.value))) {
+        learned.value = [...learned.value, { value: pair.value, label: pair.label }];
+    }
+
+    commit(pair.value);
+}
+
+/**
+ * An edited pair REPLACES a label in place and does not re-commit (ADR-0053 D2):
+ * the value identifies which option was edited and has not changed, so there is
+ * nothing to write. Registered beside the create handler for one token because the
+ * KEY the pair arrives on is the instruction, not the modal that was opened.
+ */
+function applyUpdated(pair: CreatedOptionPair): void {
+    pendingToken = undefined;
+    relabelled.value = new Map(relabelled.value).set(String(pair.value), pair.label);
+}
+
+async function startCreate(): Promise<void> {
+    const chrome = props.column.createOption;
+
+    if (chrome === undefined || disabled.value || pending.value) {
+        return;
+    }
+
+    // Close first, then open: see selectOpen above.
+    selectOpen.value = false;
+    await nextTick();
+
+    releaseToken();
+
+    const token = mintCreatedOptionToken();
+
+    pendingToken = token;
+    registerOptionResult(token, { created: applyCreated, updated: applyUpdated });
+
+    const node: OrielNode = {
+        type: "action",
+        props: {
+            label: chrome.label,
+            // The row key is substituted here too, so a create can post to a
+            // row-scoped collection.
+            action: resolveCellEditUrl(chrome.url, props.rowKey),
+            method: "post",
+            modal: { heading: chrome.heading, submitLabel: chrome.label },
+        },
+        children: chrome.fields,
+    };
+
+    modals.open(node, resolvePrefillUrl(node), undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
+}
+
+watch(
+    () => page?.props?.oriel?.createdOptions,
+    (arrivals) => consumeOptionResults(arrivals, "created"),
+    { immediate: true },
+);
+
+watch(
+    () => page?.props?.oriel?.updatedOptions,
+    (arrivals) => consumeOptionResults(arrivals, "updated"),
+    { immediate: true },
+);
+
+onBeforeUnmount(releaseToken);
 
 function onSelect(next: unknown): void {
     if (typeof next !== "string") {
@@ -302,6 +436,7 @@ const known = computed<boolean>(() => {
              in the playground suite. -->
         <Select
             :model-value="selectValue"
+            :open="selectOpen"
             :disabled="disabled || pending"
             @update:model-value="onSelect($event)"
             @update:open="onSelectOpen($event)"
@@ -345,6 +480,27 @@ const known = computed<boolean>(() => {
                 >
                     {{ optionsEmptyLabel }}
                 </p>
+                <!--
+                  The create affordance (ADR-0061 D5). A real <button> and NOT a
+                  SelectItem: an option that opens a modal instead of selecting
+                  itself would announce as a choice and then not behave like one,
+                  which is the same objection that kept interactive content out of
+                  role="option". It sits inside the content because a 32px cell has
+                  no room beside the trigger, and it closes the listbox before the
+                  dialog opens.
+                -->
+                <Button
+                    v-if="column.createOption"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="w-full justify-start gap-1.5"
+                    data-slot="table-edit-select-create"
+                    @click="startCreate()"
+                >
+                    <Plus class="size-3.5 shrink-0" aria-hidden="true" />
+                    {{ column.createOption.label }}
+                </Button>
             </SelectContent>
         </Select>
         <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
