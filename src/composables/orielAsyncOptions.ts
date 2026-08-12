@@ -20,14 +20,24 @@ export interface AsyncOptionsDeps {
     url: () => string | undefined;
     query: Ref<string>;
     debounceMs: () => number;
+    // The wire's `lazyOptions` (ADR-0061 D1): this field has no embedded option
+    // list, so the endpoint owns the unsearched first page too, not only the
+    // search. Absent means the options rode the node and nothing is fetched
+    // until the user types, which is the shipped behaviour unchanged.
+    lazy?: () => boolean;
 }
 
 export interface AsyncOptions {
-    // Whether the current (trimmed, non-empty) query is served by the
-    // endpoint, which switches the list source and disables client filtering.
+    // Whether the current query is served by the endpoint, which switches the
+    // list source and disables client filtering. Under `lazy` that is true from
+    // the moment the first page lands, since there are no static options to
+    // filter and an empty query is still a server answer.
     active: ComputedRef<boolean>;
     loading: Ref<boolean>;
     results: Ref<ComboOption[]>;
+    // Called when the list opens. Fetches the unsearched first page exactly
+    // once per field, and only in the lazy mode.
+    open: () => void;
 }
 
 export function tolerantPairs(data: unknown): ComboOption[] {
@@ -68,10 +78,19 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     const errors = orielErrorMessages();
 
     const term = computed(() => deps.query.value.trim());
-    const active = computed(() => deps.url() !== undefined && term.value.length > 0);
+    const lazy = computed(() => deps.lazy?.() === true && deps.url() !== undefined);
+    // The unsearched first page, held so clearing the search box restores it
+    // instead of re-fetching it. Undefined until the first open primes it.
+    const primed = ref<ComboOption[] | undefined>(undefined);
+    const active = computed(() => deps.url() !== undefined && (term.value.length > 0 || (lazy.value && primed.value !== undefined)));
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let requestId = 0;
+    // Whether the unsearched page has been ASKED for, which is not the same as
+    // having arrived: a second open while the first request is still in flight
+    // must not fire a second one, and a failed fetch must not re-fire on every
+    // subsequent open either.
+    let openFetched = false;
     // The throttle cool-off (ADR-0035 Part B). This endpoint fires per keystroke,
     // so it is the one non-visit call a rate limiter realistically catches, and
     // hammering it through the limiter's window would keep it closed. Nothing
@@ -107,6 +126,10 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
             if (result.ok) {
                 results.value = tolerantPairs(result.data);
 
+                if (search === "") {
+                    primed.value = results.value;
+                }
+
                 return;
             }
 
@@ -137,9 +160,11 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
         if (deps.url() === undefined || search.length === 0) {
             // Back to the static options: stale in-flight responses are
             // ignored through the request id, and the last results clear so a
-            // reopened list never flashes an old search.
+            // reopened list never flashes an old search. Under `lazy` there are
+            // no static options to fall back to, so the primed first page is
+            // restored from memory rather than re-requested.
             requestId += 1;
-            results.value = [];
+            results.value = lazy.value && primed.value !== undefined ? primed.value : [];
             loading.value = false;
 
             return;
@@ -149,5 +174,14 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
         timer = setTimeout(() => fetchNow(search), deps.debounceMs());
     });
 
-    return { active, loading, results };
+    function open(): void {
+        if (!lazy.value || openFetched) {
+            return;
+        }
+
+        openFetched = true;
+        fetchNow("");
+    }
+
+    return { active, loading, results, open };
 }

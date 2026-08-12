@@ -74,6 +74,7 @@ const props = defineProps<{
     multiple?: boolean;
     searchable?: boolean;
     optionsUrl?: string;
+    lazyOptions?: boolean;
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
     hiddenLabel?: boolean;
@@ -191,6 +192,7 @@ const async = useAsyncOptions({
     url: () => props.optionsUrl,
     query,
     debounceMs: () => props.searchDebounce ?? 1000,
+    lazy: () => props.lazyOptions ?? false,
 });
 
 const combo = useOptionsCombobox({
@@ -469,6 +471,13 @@ function openList(): void {
     }
 
     isOpen.value = true;
+
+    // The lazy mode's one request (ADR-0061 D1). It fires here rather than on
+    // mount, because a field the user never opens should cost nothing, and it
+    // fires once rather than per open, which is where this exceeds v5: v5's
+    // dynamic-options select re-requests the identical list on every open with
+    // no cache of any kind (`select.js:1443-1494` at v5.7.6).
+    async.open();
 
     // A single select opens browsing all options: reka seeds the search term
     // with the display value, which would filter the list down to the current
