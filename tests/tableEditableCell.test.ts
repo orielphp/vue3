@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "vue-sonner";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
+import { Select } from "@/components/ui/select";
 import { resetInlineBag } from "@/lib/inlineBag";
 import { clearXsrfCookie, lastBody as bodyOf, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
 
@@ -20,6 +21,8 @@ function mountCell(column: Record<string, unknown>, cell: unknown) {
             savingLabel: "Saving",
             failedLabel: "Could not save Field",
             expiredLabel: "Your session has expired. Reload the page and try again.",
+            optionsLoadingLabel: "Loading…",
+            optionsEmptyLabel: "No options",
         },
     });
 }
@@ -94,6 +97,144 @@ describe("select cell", () => {
         );
 
         expect(wrapper.get('[data-slot="table-edit-select"]').attributes("aria-label")).toBe("Field for Apollo");
+    });
+
+    // ---- ADR-0061 V1: per-row and lazy option sources ----
+
+    it("reads a per-row list off the cell, not the column", () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                optionsPerRecord: true,
+                // A table-wide list on the same column would be the wrong answer
+                // for a per-row column; the marker says the cell owns the list.
+                options: [{ value: "wrong", label: "Table wide" }],
+            },
+            { value: "b", options: [{ value: "b", label: "This row only" }] },
+        );
+
+        expect(wrapper.get('[data-slot="table-edit-select"]').text()).toContain("This row only");
+        expect(wrapper.html()).not.toContain("Table wide");
+    });
+
+    it("fetches a lazy list once, on open, from the row's own url", async () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                optionsPerRecord: true,
+                optionsUrl: "/tasks/{key}/owner-options",
+            },
+            { value: 3, selectedOptions: [{ value: 3, label: "Ada Lovelace" }] },
+        );
+
+        // The label renders with no request at all: that is the edit-value
+        // guarantee, and it is why mounting a table of these costs nothing.
+        expect(wrapper.get('[data-slot="table-edit-select"]').text()).toContain("Ada Lovelace");
+        expect(requests).toHaveLength(0);
+
+        await wrapper.findComponent(Select).vm.$emit("update:open", true);
+        await settle();
+
+        // Rule 9: the REQUEST is the behaviour. The row key is substituted, and
+        // the term is the empty one the lazy mode asks for.
+        expect(requests).toHaveLength(1);
+        expect(requests[0]!.method).toBe("GET");
+        expect(requests[0]!.url).toBe("/tasks/7/owner-options?search=");
+
+        requests[0]!.respond(200, [
+            { value: 3, label: "Ada Lovelace" },
+            { value: 4, label: "Grace Hopper" },
+        ]);
+        await settle();
+
+        // The list itself lives inside reka's portal and is asserted in the
+        // browser suite; what proves it ARRIVED here is the trigger, which is
+        // rendered: the label still reads from the seeded pair, and a cell whose
+        // value had no seeded pair takes its label from the fetched list.
+        expect(wrapper.get('[data-slot="table-edit-select"]').text()).toContain("Ada Lovelace");
+
+        // Re-opening asks nothing further: one list per cell, deduped.
+        await wrapper.findComponent(Select).vm.$emit("update:open", false);
+        await wrapper.findComponent(Select).vm.$emit("update:open", true);
+        await settle();
+
+        expect(requests).toHaveLength(1);
+    });
+
+    it("names a value the fetched list explains and the cell did not", async () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                optionsPerRecord: true,
+                optionsUrl: "/tasks/{key}/owner-options",
+            },
+            // No selectedOptions: the server could not name this value, so the
+            // raw value shows until the list can (ADR-0031 D5's honest omission).
+            { value: 4 },
+        );
+
+        expect(wrapper.get('[data-slot="table-edit-select"]').text()).not.toContain("Grace Hopper");
+
+        await wrapper.findComponent(Select).vm.$emit("update:open", true);
+        await settle();
+        requests[0]!.respond(200, [{ value: 4, label: "Grace Hopper" }]);
+        // Twice: the response resolves through the client's own promise chain
+        // before the render it causes.
+        await settle();
+        await settle();
+
+        expect(wrapper.get('[data-slot="table-edit-select"]').text()).toContain("Grace Hopper");
+    });
+
+    // The loading and empty words live inside SelectContent, which reka renders
+    // only while the listbox is really open, and emitting update:open on the root
+    // does not open it — it only runs the handler this layer is here to pin. Both
+    // states are asserted in the playground browser suite, where the listbox
+    // opens for real; what this layer owns is the request and the state feeding
+    // them, below.
+    it("keeps a lazy list pending until its first answer arrives", async () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                optionsPerRecord: true,
+                optionsUrl: "/tasks/{key}/owner-options",
+            },
+            { value: null },
+        );
+
+        await wrapper.findComponent(Select).vm.$emit("update:open", true);
+        await settle();
+
+        expect(requests).toHaveLength(1);
+
+        // An answered request with nothing in it is a row that offers nothing,
+        // which is a different thing from a request still in flight, and the
+        // second open must not re-ask either way.
+        requests[0]!.respond(200, []);
+        await settle();
+
+        await wrapper.findComponent(Select).vm.$emit("update:open", true);
+        await settle();
+
+        expect(requests).toHaveLength(1);
+    });
+
+    it("commits a per-row option through the same endpoint", async () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/tasks/{key}/cell", method: "patch" }, optionsPerRecord: true },
+            { value: "todo", options: [{ value: "doing", label: "Doing" }] },
+        );
+
+        await wrapper.findComponent(Select).vm.$emit("update:modelValue", "doing");
+        await settle();
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0]!.url).toBe("/tasks/7/cell");
+        expect(lastBody()).toEqual({ key: "7", column: "field", value: "doing" });
     });
 });
 
