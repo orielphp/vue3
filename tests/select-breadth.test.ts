@@ -472,3 +472,105 @@ describe("async options failures (ADR-0035 Part B)", () => {
         vi.useRealTimers();
     });
 });
+
+// ---- ADR-0061 D1: the lazy mode's request discipline ----
+//
+// Rule 9 territory. What is under test is something the CLIENT decides (when to
+// ask the endpoint), and the rendered list looks identical whether the page was
+// fetched once, twice, or on every open, so every assertion here counts
+// REQUESTS. Each suppression ships beside the control that proves the same
+// field can fetch at all, per the positive-control doctrine.
+describe("lazyOptions (ADR-0061 D1)", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    function mountLazy(lazy: boolean) {
+        const { context } = makeContext();
+
+        return mount(OrielSelect, {
+            props: { name: "team", optionsUrl: "/teams/options", lazyOptions: lazy, searchable: true, translations: chrome },
+            ...withForm(context),
+        });
+    }
+
+    async function type(term: string, wrapper: ReturnType<typeof mount>): Promise<void> {
+        await wrapper.find("input").setValue(term);
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+    }
+
+    it("fetches the unsearched first page once when the list opens", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Platform" }]));
+
+        const wrapper = mountLazy(true);
+
+        // Nothing on mount: a field the user never opens costs nothing.
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        await wrapper.find("input").trigger("click");
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenCalledWith("/teams/options?search=");
+    });
+
+    it("does not fetch again on a second open", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Platform" }]));
+
+        const wrapper = mountLazy(true);
+
+        await wrapper.find("input").trigger("click");
+        await vi.runAllTimersAsync();
+        await wrapper.find("input").trigger("click");
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        // v5 re-requests the identical list on every open with no cache of any
+        // kind (select.js:1443-1494 at v5.7.6). This is the exceeding half.
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+    });
+
+    it("restores the first page from memory when the search clears, with no second request for it", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation((url: string) =>
+            Promise.resolve(url.endsWith("search=") ? [{ value: 1, label: "Platform" }] : [{ value: 2, label: "Design" }]),
+        );
+
+        const wrapper = mountLazy(true);
+
+        await wrapper.find("input").trigger("click");
+        await vi.runAllTimersAsync();
+        await type("des", wrapper);
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(2);
+
+        await type("", wrapper);
+
+        // Clearing is not a search: the primed page comes back from memory.
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(2);
+        expect(wrapper.text()).toContain("Platform");
+    });
+
+    it("is the control: an async select that is NOT lazy still fetches nothing on open", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Platform" }]));
+
+        const wrapper = mountLazy(false);
+
+        await wrapper.find("input").trigger("click");
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        // ...and the same field does fetch once something is typed, so the
+        // silence above is discipline rather than a broken endpoint.
+        await type("des", wrapper);
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+    });
+});
