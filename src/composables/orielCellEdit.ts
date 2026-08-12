@@ -38,6 +38,18 @@ export interface UseCellEdit<T> {
     commit: (next: T) => void;
     /** Discards an uncommitted edit and restores the last settled value. */
     revert: () => void;
+    /**
+     * The whole cell the server answered with, once one has arrived (ADR-0061 V1).
+     *
+     * `value` is only the state; a cell also carries what a server closure
+     * computed for it, and for a per-row select that includes THE OPTIONS THIS ROW
+     * NOW OFFERS. A status that has just moved from planned to active offers a
+     * different set than it did a moment ago, and the client cannot derive that,
+     * which is the same argument D4 made for returning a cell rather than an
+     * acknowledgement. Undefined until a commit succeeds, and cleared by a real
+     * re-serialization, which outranks it.
+     */
+    serverCell: Ref<unknown>;
 }
 
 export interface CellEditFailure {
@@ -88,6 +100,7 @@ function defaultReadCell<T>(cell: unknown): T | undefined {
 export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
     const settled = ref(options.serverValue()) as Ref<T>;
     const value = ref(options.serverValue()) as Ref<T>;
+    const serverCell = ref<unknown>(undefined);
 
     // The ticket the newest commit took, and the newest one to have settled.
     let issued = 0;
@@ -109,6 +122,9 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
 
             settled.value = next;
             value.value = next;
+            // A fresh serialization is authoritative over anything an earlier
+            // edit's response left here.
+            serverCell.value = undefined;
         },
     );
 
@@ -174,8 +190,12 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
 
             settled.value = authoritative;
             value.value = authoritative;
+
+            if (response.cell !== undefined) {
+                serverCell.value = response.cell;
+            }
         });
     }
 
-    return { value, pending, commit, revert };
+    return { value, pending, commit, revert, serverCell };
 }

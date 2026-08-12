@@ -223,6 +223,43 @@ describe("select cell", () => {
         expect(requests).toHaveLength(1);
     });
 
+    it("takes the row's new option set from the answering cell", async () => {
+        // The defect the live pass found: the server answers a committed edit with
+        // the options the row offers NOW, and the cell used to keep rendering the
+        // set it was first painted with. A status that has just become active
+        // offers a different transition set, and no client can derive that.
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/tasks/{key}/cell", method: "patch" },
+                optionsPerRecord: true,
+            },
+            { value: "planned", options: [{ value: "planned", label: "Planned" }, { value: "active", label: "Active" }] },
+        );
+
+        await wrapper.findComponent(Select).vm.$emit("update:modelValue", "active");
+        await settle();
+
+        requests[0]!.respond(200, {
+            cell: {
+                value: "active",
+                options: [{ value: "active", label: "Active" }, { value: "done", label: "Done" }],
+            },
+        });
+        await settle();
+        await settle();
+
+        // The trigger reads from the new set, and the value the server confirmed.
+        expect(wrapper.get('[data-slot="table-edit-select"]').text()).toContain("Active");
+
+        // A stale set would still name planned; the fresh one cannot.
+        await wrapper.findComponent(Select).vm.$emit("update:modelValue", "done");
+        await settle();
+
+        expect(requests).toHaveLength(2);
+        expect(lastBody()).toEqual({ key: "7", column: "field", value: "done" });
+    });
+
     it("commits a per-row option through the same endpoint", async () => {
         const wrapper = mountCell(
             { type: "select", editable: { url: "/tasks/{key}/cell", method: "patch" }, optionsPerRecord: true },

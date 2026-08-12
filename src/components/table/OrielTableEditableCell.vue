@@ -117,7 +117,7 @@ function readValue(cell: unknown): unknown {
 // prop because it rides the table's own translations bag, which predates this.
 const errors = orielErrorMessages();
 
-const { value, pending, commit, revert } = useCellEdit<unknown>({
+const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
     endpoint: { ...endpoint.value, disabled: disabled.value },
     rowKey: props.rowKey,
     column: props.column.key,
@@ -173,7 +173,11 @@ const selectValue = computed<string>(() => {
 // The whitelist the server enforces is re-derived from the same declaration in
 // every mode, so nothing here needs to be trusted for the edit to be safe.
 const selectCell = computed<SelectCell>(() => {
-    const cell = props.cell;
+    // The server's own cell wins once an edit has answered with one: a committed
+    // value can change WHICH OPTIONS THE ROW OFFERS, and only the server knows
+    // the new set. Falls back to the rendered cell until then, and a real
+    // navigation clears it inside the composable.
+    const cell = serverCell.value ?? props.cell;
 
     return typeof cell === "object" && cell !== null ? (cell as SelectCell) : {};
 });
@@ -425,6 +429,23 @@ const known = computed<boolean>(() => {
     </template>
 
     <template v-else-if="known && column.type === 'select'">
+        <!--
+          The cell's controls sit in one row: the select, and, when the column
+          declares one, the create affordance.
+
+          THE AFFORDANCE IS OUTSIDE THE LISTBOX, and that is not a layout
+          preference. Rendering it inside SelectContent put a <button> inside
+          reka's role="listbox", which axe reports as a CRITICAL
+          aria-required-children violation: a listbox's children must be options.
+          Measuring the open cell is what found it. Outside, it is also reachable
+          without scrolling past every option, which the vendored SelectContent
+          would have required since it renders its slot inside reka's scroll
+          viewport.
+
+          This is the same shape OrielSelect uses for the form field, so one
+          vocabulary serves both surfaces.
+        -->
+        <div class="flex min-w-0 items-center gap-1">
         <!-- No :modal="false" here, unlike the ADR-0015 action-group menu.
              reka's SelectContentImpl calls useHideOthers(content)
              unconditionally, with no prop gating it, so an open Select always
@@ -480,29 +501,27 @@ const known = computed<boolean>(() => {
                 >
                     {{ optionsEmptyLabel }}
                 </p>
-                <!--
-                  The create affordance (ADR-0061 D5). A real <button> and NOT a
-                  SelectItem: an option that opens a modal instead of selecting
-                  itself would announce as a choice and then not behave like one,
-                  which is the same objection that kept interactive content out of
-                  role="option". It sits inside the content because a 32px cell has
-                  no room beside the trigger, and it closes the listbox before the
-                  dialog opens.
-                -->
-                <Button
-                    v-if="column.createOption"
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    class="w-full justify-start gap-1.5"
-                    data-slot="table-edit-select-create"
-                    @click="startCreate()"
-                >
-                    <Plus class="size-3.5 shrink-0" aria-hidden="true" />
-                    {{ column.createOption.label }}
-                </Button>
             </SelectContent>
         </Select>
+            <!--
+              A real <button> with a real accessible name rather than a bare
+              icon, which is the parity-is-the-floor line the DatePicker trigger
+              already walks.
+            -->
+            <Button
+                v-if="column.createOption"
+                type="button"
+                variant="outline"
+                size="icon"
+                class="size-8 shrink-0"
+                :disabled="disabled || pending"
+                :aria-label="column.createOption.label"
+                data-slot="table-edit-select-create"
+                @click="startCreate()"
+            >
+                <Plus class="size-3.5" aria-hidden="true" />
+            </Button>
+        </div>
         <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
     </template>
 
