@@ -80,3 +80,42 @@ describe("the chart data table's three postures", () => {
         }
     });
 });
+
+// ---- ADR-0061 Part 0b: the chrome is server-resolved ----
+describe("the data table's chrome", () => {
+    it("renders the wire's strings, so a translated app reaches every part of the table", () => {
+        const wrapper = mount(OrielChart, {
+            props: {
+                ...numbers,
+                dataTable: "visible",
+                datasets: [{ data: [4, null] }],
+                translations: {
+                    data_table: "Voir le tableau",
+                    label: "Étiquette",
+                    point: "Point",
+                    value: "Valeur",
+                    no_data: "Pas de données",
+                    series: "Série :number",
+                },
+            },
+        });
+
+        expect(wrapper.find("summary").text()).toBe("Voir le tableau");
+
+        const heads = wrapper.findAll('[data-slot="chart-table"] thead th');
+        expect(heads[0]!.text()).toBe("Étiquette");
+        // The unlabelled-dataset fallback, with :number interpolated the way the
+        // tags input's remove label already interpolates :label.
+        expect(heads[1]!.text()).toBe("Série 1");
+
+        // A gap reads as the translated copy rather than as an empty cell.
+        expect(wrapper.findAll('[data-slot="chart-table"] tbody tr')[1]!.text()).toContain("Pas de données");
+    });
+
+    it("falls back to English when a node predates the bag, which is tolerance and not a source of truth", () => {
+        const wrapper = mount(OrielChart, { props: { ...numbers, dataTable: "visible" } });
+
+        expect(wrapper.find("summary").text()).toBe("View as data table");
+        expect(wrapper.findAll('[data-slot="chart-table"] thead th')[0]!.text()).toBe("Label");
+    });
+});
