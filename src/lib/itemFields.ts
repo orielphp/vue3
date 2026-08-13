@@ -158,7 +158,15 @@ export function rowFromNodes(
                 // is guarded against a dotted name), so this is a no-op there; a
                 // builder's `data.text` becomes the nested `{data: {text}}` that
                 // its stored shape actually is.
-                writeInto(into, parsed.suffix.split("."), node.props?.default ?? fallback(node));
+                //
+                // Cloned at the hand-off (ADR-0063 V3): a wire default is an
+                // object the NODE owns, and this call runs once per row built
+                // from that node, so writing it by reference gave every row
+                // added from one template one shared map — with each other and
+                // with the wire itself. Not live only because no field mutates
+                // its model in place, which is exactly how the ADR-0062 Builder
+                // clone defect started.
+                writeInto(into, parsed.suffix.split("."), deepCloneRow(node.props?.default ?? fallback(node)));
             }
         }
 

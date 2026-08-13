@@ -19,7 +19,7 @@ import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { templateNameFor } from "@/lib/itemFields";
+import { deepCloneRow, templateNameFor } from "@/lib/itemFields";
 import { precognitionGuard } from "@/lib/precognition";
 import type { OrielNode } from "@/protocol";
 import { REACTIVE_KEY } from "@/protocol";
@@ -72,7 +72,10 @@ function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): vo
     const name = node.props?.name;
 
     if (resolveDefault && typeof name === "string") {
-        into[name] = resolveDefault(node, activeRegistry) as FieldValue;
+        // Cloned at the hand-off (ADR-0063 V3): useForm's live state is a
+        // shallow spread of this object, so an uncloned compound default would
+        // make the field's MODEL the wire node's own object.
+        into[name] = deepCloneRow(resolveDefault(node, activeRegistry)) as FieldValue;
     }
 
     // A repeater owns every value beneath it (ADR-0043): its own key holds the
