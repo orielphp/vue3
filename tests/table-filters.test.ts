@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve([])) }));
@@ -292,6 +293,9 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
     afterEach(() => {
         vi.useRealTimers();
         document.body.innerHTML = "";
+        // Without this the endpoint spy carries the previous test's calls, so a
+        // request-count assertion reads a neighbour's fetch as its own.
+        hoisted.httpGet.mockReset();
     });
 
     function mountTable(props: Record<string, unknown>) {
@@ -369,5 +373,136 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
 
         expect(hoisted.httpGet).toHaveBeenCalledWith("/teams/options?search=pla");
         expect(document.body.querySelector('[data-oriel-filter-option="9"]')).not.toBeNull();
+    });
+
+    // ADR-0061 V5: the filter's lazy mode. Rule 9's territory — the rendered list
+    // is identical whether the page shipped it or fetched it, so the REQUEST is
+    // what tells a working lazy filter from a broken one.
+    it("fetches a lazy filter's unsearched first page when the filters open, and only then", async () => {
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "1", label: "Platform" }]));
+
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{ name: "team", label: "Team", searchable: true, optionsUrl: "/teams/options", options: [], lazyOptions: true }],
+        });
+
+        // Nothing on mount: the popover's content is not rendered while closed.
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        await openFilters(wrapper);
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenCalledWith("/teams/options?search=");
+        expect(document.body.querySelector('[data-oriel-filter-option="1"]')).not.toBeNull();
+    });
+
+    it("leaves an EAGER filter's request count at zero while still painting its options", async () => {
+        // The positive control beside the zero: "fires no request" and "failed to
+        // render" are the same reading without one.
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{ name: "team", label: "Team", searchable: true, optionsUrl: "/teams/options", options: [{ value: "1", label: "Platform" }] }],
+        });
+
+        await openFilters(wrapper);
+        await Promise.resolve();
+
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+        expect(document.body.querySelector('[data-oriel-filter-option="1"]')).not.toBeNull();
+    });
+
+    // Rule 11: the property a reader actually described. The chip's TEXT is what
+    // broke — it read the raw key — so the chip's text is what this asserts.
+    it("labels a lazy filter's chip from selectedOptions, where its own options cannot", async () => {
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{
+                name: "team",
+                label: "Team",
+                searchable: true,
+                optionsUrl: "/teams/options",
+                options: [],
+                lazyOptions: true,
+                selectedOptions: [{ value: "4", label: "Platform" }],
+                value: { value: "4" },
+            }],
+        });
+
+        expect(wrapper.find('[data-slot="table-active-filters"]').text()).toContain("Team: Platform");
+        // The defect: without the server-resolved pair the chip names the key.
+        expect(wrapper.find('[data-slot="table-active-filters"]').text()).not.toContain("Team: 4");
+    });
+
+    it("falls back to the raw value when neither source holds the applied pair", async () => {
+        // The negative control: the fallback still exists, so the assertion above
+        // is reading the new source rather than a coincidence.
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{
+                name: "team",
+                label: "Team",
+                searchable: true,
+                optionsUrl: "/teams/options",
+                options: [],
+                lazyOptions: true,
+                value: { value: "4" },
+            }],
+        });
+
+        expect(wrapper.find('[data-slot="table-active-filters"]').text()).toContain("Team: 4");
+    });
+
+    it("keeps the applied option in a lazy list whose fetched page omits it", async () => {
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "1", label: "Design" }]));
+
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{
+                name: "team",
+                label: "Team",
+                searchable: true,
+                optionsUrl: "/teams/options",
+                options: [],
+                lazyOptions: true,
+                selectedOptions: [{ value: "4", label: "Platform" }],
+                value: { value: "4" },
+            }],
+        });
+
+        await openFilters(wrapper);
+        await Promise.resolve();
+        await Promise.resolve();
+
+        // The fetched page holds Design only; the applied Platform is still listed,
+        // so a reader reopening the filters can see which one is chosen.
+        expect(document.body.querySelector('[data-oriel-filter-option="1"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-oriel-filter-option="4"]')).not.toBeNull();
+    });
+
+    it("shows the loading copy while a lazy filter's opening request is in flight, not the search prompt", async () => {
+        let settle: (pairs: unknown) => void = () => {};
+        hoisted.httpGet.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{ name: "team", label: "Team", searchable: true, optionsUrl: "/teams/options", options: [], lazyOptions: true }],
+        });
+
+        await openFilters(wrapper);
+        await Promise.resolve();
+
+        // The defect this asserts against: an empty lazy list reads as "start
+        // typing" while it is in fact waiting for its own first page.
+        expect(document.body.querySelector("[data-oriel-filter-loading]")).not.toBeNull();
+        expect(document.body.querySelector("[data-oriel-filter-search-prompt]")).toBeNull();
+
+        settle([{ value: "1", label: "Platform" }]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await nextTick();
+
+        expect(document.body.querySelector('[data-oriel-filter-option="1"]')).not.toBeNull();
+        expect(document.body.querySelector("[data-oriel-filter-loading]")).toBeNull();
     });
 });

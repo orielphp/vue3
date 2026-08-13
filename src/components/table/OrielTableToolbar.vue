@@ -262,7 +262,18 @@ function onTriggerClick(): void {
                             </span>
                         </Button>
                     </PopoverTrigger>
-                    <PopoverContent class="w-72" data-slot="table-filters" align="end">
+                    <!-- BOUNDED, and it has to be (found by measuring, ADR-0061 V5).
+                    The panel grows with the number of declared filters and had
+                    `max-height: none` with `overflow-y: visible`, so a fifth filter
+                    pushed the panel 69px past a 900px viewport: the last option rows
+                    were painted, focusable, and unreachable, because a fixed popover
+                    cannot be scrolled into view by the page. reka publishes the space
+                    it actually has, so the panel takes that and scrolls inside it. -->
+                    <PopoverContent
+                        class="max-h-[var(--reka-popover-content-available-height)] w-72 overflow-y-auto"
+                        data-slot="table-filters"
+                        align="end"
+                    >
                         <OrielTableFilters v-bind="filtersFormProps" />
                     </PopoverContent>
                 </Popover>

@@ -99,7 +99,7 @@ const activeFilterChips = computed<FilterChip[]>(() =>
                 key: `${filter.name}:${member}`,
                 name: filter.name,
                 label: filter.label,
-                optionLabel: (filter.options ?? []).find((option) => option.value === member)?.label ?? member,
+                optionLabel: optionLabelFor(filter, member),
                 member,
             }));
         }
@@ -161,10 +161,28 @@ const activeFilterChips = computed<FilterChip[]>(() =>
             key: filter.name,
             name: filter.name,
             label: filter.label,
-            optionLabel: (filter.options ?? []).find((option) => option.value === value)?.label ?? value,
+            optionLabel: optionLabelFor(filter, value),
         }];
     }),
 );
+
+/**
+ * One applied value's label, read off the filter's own options and then off
+ * `selectedOptions` (ADR-0061 V5). A LAZY filter's options never rode the node,
+ * so the second source is the only one that can name the applied value; without
+ * it a chip reads its raw key ("Team: 4" rather than "Team: Platform"), which is
+ * the field's ADR-0031 D5 guarantee reaching the filter. Falls back to the raw
+ * value, as it always did, when neither source holds it.
+ */
+function optionLabelFor(filter: TableFilterState, value: string): string {
+    const declared = (filter.options ?? []).find((option) => String(option.value) === value)?.label;
+
+    if (declared !== undefined) {
+        return declared;
+    }
+
+    return (filter.selectedOptions ?? []).find((option) => String(option.value) === value)?.label ?? value;
+}
 
 function chipText(chip: FilterChip): string {
     return chip.optionLabel === undefined ? chip.label : `${chip.label}: ${chip.optionLabel}`;
