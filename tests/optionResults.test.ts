@@ -102,6 +102,34 @@ describe("the created-option channel", () => {
         expect(modal?.submitLabel).toBe("Create");
     });
 
+    // ADR-0061 V3: the two Oriel-only chrome setters reach the SAME modal keys an
+    // Action's own modalWidth() and modalSubmitActionLabel() use, so OrielModal
+    // needs no change to honour them.
+    it("passes a declared submit label and width straight onto the modal node", async () => {
+        const wrapper = mountSelect({
+            createOption: { url: "/oriel-teams", label: "Create", heading: "New team", submitLabel: "Add it", width: "2xl" },
+        });
+
+        await wrapper.find("[data-oriel-select-create]").trigger("click");
+
+        const modal = useOrielModals().stack.value[0]?.node.props?.modal as { submitLabel?: string; width?: string } | undefined;
+
+        expect(modal?.submitLabel).toBe("Add it");
+        expect(modal?.width).toBe("2xl");
+    });
+
+    it("omits width entirely when none is declared, so the modal keeps its own default", async () => {
+        // The negative control beside the assertion above: an absent key rather
+        // than a serialized default is what lets OrielModal fall back.
+        const wrapper = mountSelect();
+
+        await wrapper.find("[data-oriel-select-create]").trigger("click");
+
+        const modal = useOrielModals().stack.value[0]?.node.props?.modal as Record<string, unknown> | undefined;
+
+        expect(modal).not.toHaveProperty("width");
+    });
+
     it("appends the created pair AND selects it, showing the new label", async () => {
         const wrapper = mountSelect();
 
