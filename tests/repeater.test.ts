@@ -981,3 +981,45 @@ describe("template names for added rows", () => {
         expect(templateNameFor("tags.1")).toBe("tags.1");
     });
 });
+
+/**
+ * The positive control that SCOPES the ADR-0062 clone defect. A repeater escaped
+ * the aliasing that broke the builder, and the reason is depth rather than luck:
+ * a repeater's leaf write replaces at the row's top level, while a builder's
+ * walks INTO the shared `data` object to reach `data.text`. Pinned here so the
+ * claim "the repeater was never affected" is a test rather than an assertion,
+ * and so a future row that grows a nested value cannot quietly reintroduce it.
+ */
+describe("a duplicated item is its own item (ADR-0062 scope control)", () => {
+    it("leaves the source row's value alone when the copy is edited", async () => {
+        const node = repeaterNode([{ title: "A" }]);
+        node.props!.cloneable = true;
+        node.props!.translations = { ...(node.props!.translations as object), clone: "Duplicate item :position" };
+
+        const { form, wrapper } = mountRepeater(node);
+
+        await wrapper.find('[aria-label="Duplicate item 1"]').trigger("click");
+        await nextTick();
+        await items(wrapper)[1]!.findAll("input")[0]!.setValue("Edited copy");
+        await nextTick();
+
+        expect(form.state.items).toEqual([
+            { title: "A", email: "" },
+            { title: "Edited copy", email: "" },
+        ]);
+    });
+
+    it("hands the form a payload that no later edit reaches into", async () => {
+        const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }]));
+
+        const submitted = form.state.items;
+
+        await wrapper.findAll("input")[0]!.setValue("Changed after commit");
+        await nextTick();
+
+        // The array the form held before the edit must not have been mutated in
+        // place: a payload that changes under a request in flight is the shallow
+        // commit this fix also closed.
+        expect(submitted).toEqual([{ title: "A", email: "" }]);
+    });
+});

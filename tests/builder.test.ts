@@ -560,3 +560,61 @@ describe("precognitionPatterns()", () => {
         ]);
     });
 });
+
+/**
+ * ADR-0062. A duplicated block shared its `data` object with the block it came
+ * from, because the row copy was shallow and a builder's nested write path walks
+ * INTO that object to reach `data.text`. The reader's report is the property
+ * under test (rule 11): editing the COPY changed the ORIGINAL, on screen and in
+ * the payload.
+ */
+describe("a duplicated block is its own block (ADR-0062)", () => {
+    function cloneableBuilder(): OrielNode {
+        const node = builderNode([{ type: "heading", text: "Original" }]);
+        node.props!.cloneable = true;
+        node.props!.translations = { ...(node.props!.translations as object), clone: "Duplicate block :position" };
+
+        return node;
+    }
+
+    it("leaves the source block's value alone when the copy is edited", async () => {
+        const { form, wrapper } = mountBuilder(cloneableBuilder());
+
+        await wrapper.find('[aria-label="Duplicate block 1"]').trigger("click");
+        await nextTick();
+        await items(wrapper)[1]!.findAll("input")[0]!.setValue("Edited copy");
+        await nextTick();
+
+        // The payload, per rule 9: the DOM alone could show either block's value.
+        expect(form.state.content).toEqual([
+            { type: "heading", data: { text: "Original" } },
+            { type: "heading", data: { text: "Edited copy" } },
+        ]);
+    });
+
+    it("leaves the source block's rendered value alone too, which is what the reader sees", async () => {
+        const { wrapper } = mountBuilder(cloneableBuilder());
+
+        await wrapper.find('[aria-label="Duplicate block 1"]').trigger("click");
+        await nextTick();
+        await items(wrapper)[1]!.findAll("input")[0]!.setValue("Edited copy");
+        await nextTick();
+
+        expect((items(wrapper)[0]!.findAll("input")[0]!.element as HTMLInputElement).value).toBe("Original");
+        expect((items(wrapper)[1]!.findAll("input")[0]!.element as HTMLInputElement).value).toBe("Edited copy");
+    });
+
+    it("edits the source without touching the copy, the same separation the other way", async () => {
+        const { form, wrapper } = mountBuilder(cloneableBuilder());
+
+        await wrapper.find('[aria-label="Duplicate block 1"]').trigger("click");
+        await nextTick();
+        await items(wrapper)[0]!.findAll("input")[0]!.setValue("Edited source");
+        await nextTick();
+
+        expect(form.state.content).toEqual([
+            { type: "heading", data: { text: "Edited source" } },
+            { type: "heading", data: { text: "Original" } },
+        ]);
+    });
+});
