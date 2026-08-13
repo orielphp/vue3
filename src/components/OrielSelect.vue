@@ -60,6 +60,20 @@ import type { OrielNode } from "@/protocol";
 // when the options miss it, so a prefilled form renders its label with zero
 // fetches (the ADR-0031 D5 edit-value guarantee); an unresolvable value
 // falls back to its raw string form.
+/**
+ * One option modal's chrome. `submitLabel` and `width` are both optional because
+ * both are Oriel-only setters (ADR-0061 V3) and the create modal serializes
+ * neither by default: its submit label falls back to its own label, and an
+ * undeclared width takes OrielModal's default exactly as an Action's does.
+ */
+interface OptionModalChrome {
+    url: string;
+    label: string;
+    heading: string;
+    submitLabel?: string;
+    width?: string;
+}
+
 const props = defineProps<{
     name?: string;
     label?: string;
@@ -87,8 +101,8 @@ const props = defineProps<{
     // ADR-0046 and ADR-0053: the two option-form chrome objects. The forms
     // themselves ride the node's `create-option` and `edit-option` slots, which is
     // why this adapter takes the raw node.
-    createOption?: { url: string; label: string; heading: string };
-    editOption?: { url: string; label: string; heading: string; submitLabel: string };
+    createOption?: OptionModalChrome;
+    editOption?: OptionModalChrome;
     node?: OrielNode;
 }>();
 
@@ -316,7 +330,7 @@ function applyUpdated(pair: CreatedOptionPair): void {
  * the `modal` object is its chrome, and the children are the form.
  */
 function optionModalNode(
-    chrome: { url: string; label: string; heading: string; submitLabel?: string },
+    chrome: OptionModalChrome,
     slot: string,
     prefill: boolean,
 ): OrielNode {
@@ -326,12 +340,14 @@ function optionModalNode(
             label: chrome.label,
             action: chrome.url,
             method: "post",
-            // The submit label is a DEFAULT rather than a setter, for both modals:
-            // v5 has neither a createOptionModalSubmitActionLabel nor an edit
-            // equivalent, reaching both only through the Action-mutating closure
-            // that does not port. The create modal's three words are all "Create",
-            // so it reuses its own label; the edit modal submits with "Save",
-            // which is what v5 hardcodes on it.
+            // The submit label and the width are AUTHOR-TUNABLE since ADR-0061 V3,
+            // through one Oriel-only pair that serves both modals (v5 has neither
+            // name, reaching both only through the Action-mutating closure that does
+            // not port). Absent from the create modal's chrome means "unset", so it
+            // still falls back to its own label — its three words are all "Create" —
+            // while the edit modal always serializes a default of "Save".
+            // Width rides the same key and the same enum an Action's modalWidth()
+            // uses, so OrielModal maps it with no change at all.
             // Prefill is the ADR-0018 A2 seam: `true` means GET this same url when
             // the modal opens and fill the form from the JSON it answers with. That
             // is how the edit modal comes up filled, and it keeps v5's actual
@@ -339,6 +355,7 @@ function optionModalNode(
             modal: {
                 heading: chrome.heading,
                 submitLabel: chrome.submitLabel ?? chrome.label,
+                ...(chrome.width !== undefined ? { width: chrome.width } : {}),
                 ...(prefill ? { prefill: true } : {}),
             },
         },
