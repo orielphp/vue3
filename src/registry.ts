@@ -53,8 +53,15 @@ import type { OrielNode } from "./protocol";
  * Resolves a field type's initial value from its wire node. A field type may
  * declare one so OrielForm seeds the value when it walks the form subtree
  * (ADR-0011 D6); a host can register its own alongside a custom field.
+ *
+ * The ACTIVE registry rides along so a compound resolver can resolve its
+ * children's own empty values per type (ADR-0063 V1). The repeater's seed used
+ * to hard-code "" for any child without a wire default, which is right for a
+ * text input and wrong for every compound child: a KeyValue inside a
+ * server-expanded item submitted "" where a top-level one submits {}. A
+ * resolver that needs no children ignores the argument.
  */
-export type OrielFieldDefault = (node: OrielNode) => unknown;
+export type OrielFieldDefault = (node: OrielNode, registry: OrielRegistry) => unknown;
 
 /** A component paired with its optional field default resolver. */
 export interface OrielRegistryEntry {
@@ -92,7 +99,20 @@ export interface OrielRegistry {
  * its data comes back off the placeholder the server emitted, which is what makes
  * BD5's tolerance a round trip rather than a deletion.
  */
-function builderRows(node: OrielNode): Array<Record<string, unknown>> {
+/**
+ * The fallback for a field inside an item that arrived with no wire default:
+ * that TYPE's own empty value, resolved through the active registry, exactly
+ * as the collection components resolve it (ADR-0063 V1). These two paths seed
+ * the same rows and must agree; the form's copy hard-coding "" while the
+ * component resolved per type is how an untouched KeyValue at depth submitted
+ * "" where a top-level one submits {} — and seedFromWire() adopts the form's
+ * copy as the truth, so the form's fallback was the one that shipped.
+ */
+function itemFieldDefault(registry: OrielRegistry): (node: OrielNode) => unknown {
+    return (node) => registry.fieldDefault(node.type)?.(node, registry) ?? "";
+}
+
+function builderRows(node: OrielNode, registry: OrielRegistry): Array<Record<string, unknown>> {
     const field = typeof node.props?.name === "string" ? node.props.name : "";
 
     return expandedItems(node, "builder-item").map((item: OrielNode) => {
@@ -104,14 +124,16 @@ function builderRows(node: OrielNode): Array<Record<string, unknown>> {
             return { type: blockType, data: typeof kept === "object" && kept !== null ? { ...kept } : {} };
         }
 
-        return { type: blockType, ...rowFromNodes(item.children ?? [], field, () => "") };
+        return { type: blockType, ...rowFromNodes(item.children ?? [], field, itemFieldDefault(registry)) };
     });
 }
 
-function repeaterRows(node: OrielNode): Array<Record<string, unknown>> {
+function repeaterRows(node: OrielNode, registry: OrielRegistry): Array<Record<string, unknown>> {
     const field = typeof node.props?.name === "string" ? node.props.name : "";
 
-    return expandedItems(node, "repeater-item").map((item: OrielNode) => rowFromNodes(item.children ?? [], field, () => ""));
+    return expandedItems(node, "repeater-item").map((item: OrielNode) =>
+        rowFromNodes(item.children ?? [], field, itemFieldDefault(registry)),
+    );
 }
 
 function isRegistryEntry(value: Component | OrielRegistryEntry): value is OrielRegistryEntry {
@@ -254,7 +276,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // it is registered only so the type resolves at all.
         "repeater": {
             component: OrielRepeater,
-            fieldDefault: (node) => repeaterRows(node),
+            fieldDefault: (node, registry) => repeaterRows(node, registry),
             ownsSubtreeState: true,
         },
         "repeater-item": OrielRepeaterItem,
@@ -264,7 +286,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // the builder renders itself, registered only so the type resolves.
         "builder": {
             component: OrielBuilder,
-            fieldDefault: (node) => builderRows(node),
+            fieldDefault: (node, registry) => builderRows(node, registry),
             ownsSubtreeState: true,
         },
         "builder-item": OrielBuilderItem,

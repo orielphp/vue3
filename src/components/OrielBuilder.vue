@@ -128,7 +128,7 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
 
 /** A blank value, so a field with no default still has a slot to write into. */
 function emptyValueFor(node: OrielNode): unknown {
-    return registry.value.fieldDefault(node.type)?.(node) ?? "";
+    return registry.value.fieldDefault(node.type)?.(node, registry.value) ?? "";
 }
 
 function blockTypeOf(node: OrielNode): string {

@@ -107,8 +107,8 @@ describe("registry", () => {
     it("carries default resolvers for the core field types and none for display types", () => {
         const registry = createDefaultRegistry();
 
-        expect(registry.fieldDefault("text-input")?.({ type: "text-input", props: { name: "x", default: "seed" } })).toBe("seed");
-        expect(registry.fieldDefault("checkbox")?.({ type: "checkbox", props: { name: "x" } })).toBe(false);
+        expect(registry.fieldDefault("text-input")?.({ type: "text-input", props: { name: "x", default: "seed" } }, registry)).toBe("seed");
+        expect(registry.fieldDefault("checkbox")?.({ type: "checkbox", props: { name: "x" } }, registry)).toBe(false);
         expect(registry.fieldDefault("text")).toBeUndefined();
     });
 });
