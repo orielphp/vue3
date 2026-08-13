@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from "vue";
+import { computed, onMounted, ref, useId } from "vue";
 import { useFilter } from "reka-ui";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -43,20 +43,53 @@ const async = useAsyncOptions({
     url: () => props.filter.optionsUrl,
     query,
     debounceMs: () => 1000,
+    // ADR-0061 V5: the filter's own lazy mode, the same composable and the same
+    // flag the form-side select uses.
+    lazy: () => props.filter.lazyOptions === true,
 });
+
+// A lazy filter has no embedded list, so the unsearched first page is fetched
+// when the list becomes visible. THIS COMPONENT'S MOUNT *IS* THAT MOMENT: in the
+// dropdown and popover placements reka unmounts closed PopoverContent, so nothing
+// is asked for until a reader opens the filters; in the inline placements
+// (ADR-0051) the list is painted on page load, so its first page is fetched then,
+// because an always-visible list that stays empty until someone types is a
+// different control. Deduped by the composable either way.
+onMounted(() => async.open());
 
 const staticOptions = computed<ComboOption[]>(() => props.filter.options ?? []);
 
 const displayOptions = computed<ComboOption[]>(() => {
     if (async.active.value) {
-        return async.results.value;
+        return withSelected(async.results.value);
     }
 
-    return staticOptions.value.filter((option) => contains(option.label, query.value));
+    return withSelected(staticOptions.value.filter((option) => contains(option.label, query.value)));
 });
 
+// The applied value's own pair, kept in the list (ADR-0061 V5). A lazy filter's
+// first page need not contain the option that is currently applied — an
+// optionsLimit past it, or a search that moved on — and a reader reopening the
+// filters must still see WHICH one is chosen, not an unpressed list. Only
+// unsearched: once a term is typed the list is answering that term.
+function withSelected(options: ComboOption[]): ComboOption[] {
+    const selected = props.filter.selectedOptions ?? [];
+
+    if (selected.length === 0 || query.value.trim().length > 0) {
+        return options;
+    }
+
+    const present = new Set(options.map((option) => String(option.value)));
+
+    return [...selected.filter((option) => !present.has(String(option.value))), ...options];
+}
+
 const listState = computed<"loading" | "no-results" | "search-prompt" | "no-options" | "options">(() => {
-    if (async.active.value && async.loading.value) {
+    // The lazy arm reads `loading` without `active`, because the FIRST page has
+    // not landed yet and `active` only turns true once it has: without this, a
+    // lazy filter shows "start typing" while its own opening request is in
+    // flight, which is the one thing it is not waiting for.
+    if (async.loading.value && (async.active.value || props.filter.lazyOptions === true)) {
         return "loading";
     }
 
@@ -93,7 +126,11 @@ function pressSingle(value: string): void {
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5" data-oriel-filter-searchable>
+    <!-- The root carries its filter's NAME since ADR-0061 V5. One popover can
+    hold two searchable filters (a lazy one and a preloaded one is the shipped
+    demo), and without the name every option row and search input matches both,
+    so a test cannot say which list it is reading. -->
+    <div class="flex flex-col gap-1.5" data-oriel-filter-searchable :data-oriel-filter-searchable-for="props.filter.name">
         <span :id="listId" class="text-sm font-medium">{{ filter.label }}</span>
         <Input
             :model-value="query"

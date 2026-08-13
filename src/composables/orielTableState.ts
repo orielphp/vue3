@@ -89,6 +89,16 @@ export interface TableFilterState {
     // client-side, optionsUrl serves typed queries from the endpoint.
     searchable?: boolean;
     optionsUrl?: string;
+    // The lazy options mode (ADR-0061 V5), the filter's half of the field's
+    // ADR-0061 D1 flag: no option list rode the node, so the endpoint owns the
+    // unsearched first page too. A POSITIVE flag, because Vue coerces an absent
+    // boolean prop to false.
+    lazyOptions?: boolean;
+    // The applied value's own pair(s), server-resolved (ADR-0061 V5). A lazy
+    // filter ships no option list, so this is the only thing that can name the
+    // value a chip or an option row is showing — the filter's half of the field's
+    // ADR-0031 D5 edit-value guarantee.
+    selectedOptions?: TableFilterOption[];
     // A filter carrying its own schema (ADR-0051 D4a), one node per field.
     schema?: OrielNode[];
     value?: FilterFields;
