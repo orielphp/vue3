@@ -46,7 +46,7 @@ export interface CollectionItem {
 /** What `describe()` reads off a wire node: an item minus the parts this owns. */
 export type ItemDescriptor = Omit<CollectionItem, "id" | "collapsed">;
 
-export interface ItemCollectionOptions {
+export interface ItemCollectionOptions<TRow = Record<string, unknown>> {
     /** This field's own name, which every item path is built from. */
     field: () => string;
     /** The field's wire node, whose children are the server-expanded items. */
@@ -60,9 +60,9 @@ export interface ItemCollectionOptions {
     /** Reads a wire item (expanded or template) into an item descriptor. */
     describe: (node: OrielNode) => ItemDescriptor;
     /** The row a freshly added item starts from, given the template it came from. */
-    newRow: (template: OrielNode) => Record<string, unknown>;
+    newRow: (template: OrielNode) => TRow;
     /** The row an expanded wire item arrived holding. */
-    seedRow: (node: OrielNode) => Record<string, unknown>;
+    seedRow: (node: OrielNode) => TRow;
     /**
      * The item descriptor for a row that arrived from OUTSIDE the wire subtree,
      * which is a prefilled modal or a reset (ADR-0018 A2, ADR-0005). There is no
@@ -70,20 +70,20 @@ export interface ItemCollectionOptions {
      * template instead, and a TYPED field has to pick the template the row's own
      * type names. Returning undefined means the row cannot be shown.
      */
-    describeForRow: (row: Record<string, unknown>) => ItemDescriptor | undefined;
+    describeForRow: (row: TRow) => ItemDescriptor | undefined;
     /** The field-level notice for an error whose item is gone. */
     removedNotice: (position: number, message: string | undefined) => string;
 }
 
-export interface ItemCollection {
+export interface ItemCollection<TRow = Record<string, unknown>> {
     items: Ref<CollectionItem[]>;
-    rows: Ref<Record<string, unknown>[]>;
+    rows: Ref<TRow[]>;
     atMin: Ref<boolean>;
     atMax: Ref<boolean>;
     /** The field's own array-level errors plus the notices for items that are gone. */
     displayErrors: Ref<string[] | undefined>;
     nestedContext: OrielFormContext;
-    addItem: (template: OrielNode | undefined, row?: Record<string, unknown>) => void;
+    addItem: (template: OrielNode | undefined, row?: TRow) => void;
     duplicateItem: (position: number) => void;
     removeItem: (position: number) => void;
     move: (from: number, to: number) => void;
@@ -92,18 +92,26 @@ export interface ItemCollection {
     snapshot: () => void;
 }
 
-export function useItemCollection(options: ItemCollectionOptions): ItemCollection {
+/**
+ * Generic over the ROW (ADR-0064): a repeater's row is a keyed object, a
+ * builder's is the stored `{type, data}` shape, and a simple() repeater's is
+ * the bare value itself — which is why nothing in here may assume a row is an
+ * object except the two path walkers, which guard for it.
+ */
+export function useItemCollection<TRow = Record<string, unknown>>(
+    options: ItemCollectionOptions<TRow>,
+): ItemCollection<TRow> {
     const parent = inject(orielFormKey, undefined);
     const field = computed(() => options.field());
 
-    const { model, validate } = useOrielField<Record<string, unknown>[]>(() => options.field(), [], {
+    const { model, validate } = useOrielField<TRow[]>(() => options.field(), [], {
         ownsSubtreeState: true,
     });
 
     let nextItemId = 0;
 
     const items = ref<CollectionItem[]>([]);
-    const rows = ref<Record<string, unknown>[]>([]);
+    const rows = ref([]) as Ref<TRow[]>;
 
     /**
      * The submit-time snapshot, and the whole of what makes an index-keyed error
@@ -126,7 +134,7 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
     }
 
     /** An item for a row that has no wire node of its own, or undefined when none can be built. */
-    function describedItem(row: Record<string, unknown>): CollectionItem | undefined {
+    function describedItem(row: TRow): CollectionItem | undefined {
         const descriptor = options.describeForRow(row);
 
         return descriptor === undefined ? undefined : { id: nextItemId++, ...descriptor, collapsed: false };
@@ -183,7 +191,7 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
      * the items to match. Items are kept by position, so an adopt that only changes
      * values leaves every id (and therefore every routed error) where it was.
      */
-    function adopt(next: readonly Record<string, unknown>[]): void {
+    function adopt(next: readonly TRow[]): void {
         // An adopt that GROWS has no expanded wire node for the new items, so each
         // one is described from a TEMPLATE instead. This is the prefilled-modal
         // path, and it is load bearing: a modal's subtree is expanded with no
@@ -195,7 +203,11 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
             .filter((item): item is CollectionItem => item !== undefined);
 
         claimOrphans(nextItems);
-        rows.value = next.map((row) => ({ ...row }));
+        // Deep rather than the shallow spread this used to be (ADR-0064): a
+        // simple() row is not spreadable at all, and a shallow copy of a keyed
+        // row left its nested objects shared with the adopted source — the
+        // ADR-0062 aliasing family, one hand-off further out.
+        rows.value = next.map((row) => deepCloneRow(row));
         items.value = nextItems;
     }
 
@@ -217,7 +229,7 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
         const existing = parent?.value(field.value);
 
         if (Array.isArray(existing) && existing.length > 0) {
-            adopt(existing as Record<string, unknown>[]);
+            adopt(existing as TRow[]);
 
             return;
         }
@@ -283,7 +295,7 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
                 return;
             }
 
-            adopt(next as Record<string, unknown>[]);
+            adopt(next as TRow[]);
         },
     );
 
@@ -299,7 +311,7 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
         return min !== undefined && items.value.length <= min;
     });
 
-    function addItem(template: OrielNode | undefined, row?: Record<string, unknown>): void {
+    function addItem(template: OrielNode | undefined, row?: TRow): void {
         if (atMax.value || options.disabled() || template === undefined) {
             return;
         }
@@ -396,29 +408,32 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
     }
 
     /**
-     * Resolves a child's absolute name to the row holding its value and the path
-     * within that row.
+     * Resolves a child's absolute name to the row index holding its value and
+     * the path within that row.
      *
      * The path may be several segments deep, which is the whole of what a Builder
      * needed: a repeater's child is `items.0.title` and addresses `title`, while a
-     * builder's is `content.0.data.text` and addresses `data.text`. Reading and
-     * writing therefore walk the path rather than indexing once.
+     * builder's is `content.0.data.text` and addresses `data.text`. A simple()
+     * repeater's child is the BARE `items.0` (ADR-0064 D1), whose path is EMPTY:
+     * the row itself is the value, so a read returns it and a write replaces it
+     * at the index — which is why the address carries the index rather than the
+     * row object.
      */
-    function addressOf(name: string): { row: Record<string, unknown>; path: string[] } | undefined {
+    function addressOf(name: string): { index: number; path: string[] } | undefined {
         if (!name.startsWith(`${field.value}.`)) {
             return undefined;
         }
 
         const rest = name.slice(field.value.length + 1);
         const separator = rest.indexOf(".");
+        const indexPart = separator === -1 ? rest : rest.slice(0, separator);
+        const index = Number(indexPart);
 
-        if (separator < 1) {
+        if (indexPart === "" || !Number.isInteger(index) || index < 0) {
             return undefined;
         }
 
-        const row = rows.value[Number(rest.slice(0, separator))];
-
-        return row === undefined ? undefined : { row, path: rest.slice(separator + 1).split(".") };
+        return { index, path: separator === -1 ? [] : rest.slice(separator + 1).split(".") };
     }
 
     function readPath(row: Record<string, unknown>, path: readonly string[]): unknown {
@@ -467,31 +482,58 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
         value: (name) => {
             const address = addressOf(name);
 
-            return address === undefined ? undefined : readPath(address.row, address.path);
+            if (address === undefined) {
+                return undefined;
+            }
+
+            const row = rows.value[address.index];
+
+            if (address.path.length === 0) {
+                return row;
+            }
+
+            return typeof row === "object" && row !== null
+                ? readPath(row as Record<string, unknown>, address.path)
+                : undefined;
         },
         setValue: (name, value) => {
             const address = addressOf(name);
 
-            if (address !== undefined) {
-                writePath(address.row, address.path, value);
-                // The edited field's own key is retired by useOrielField before
-                // this is ever called. What is left is the removed-item block,
-                // which names items no longer on screen: no edit can be aimed at
-                // it directly, so any edit inside the field answers it, and
-                // otherwise it would never clear (amendment 1, D1).
-                removedNotices.value = [];
-                commit();
-                // The live() signal for THIS field, by its own name, and AFTER the
-                // commit above rather than before it. Both halves were found the hard
-                // way (ADR-0053 D4): without the signal a live() field inside an item
-                // did no round trip at all, because a repeater's child writes into
-                // its row and the collection commits the ARRAY, so the only name the
-                // form ever saw was the array's and no repeater is itself live. And
-                // with the signal in the wrong place the round trip posted the state
-                // as it was BEFORE the change, so the server evaluated the condition
-                // against the old value and revealed nothing.
-                parent?.liveChanged?.(name);
+            if (address === undefined || address.index >= rows.value.length) {
+                return;
             }
+
+            if (address.path.length === 0) {
+                // A bare write REPLACES the row (ADR-0064 D1): a simple() row is
+                // the value itself, so there is nothing inside it to walk into.
+                rows.value[address.index] = value as TRow;
+            } else {
+                const row = rows.value[address.index];
+
+                if (typeof row !== "object" || row === null) {
+                    return;
+                }
+
+                writePath(row as Record<string, unknown>, address.path, value);
+            }
+
+            // The edited field's own key is retired by useOrielField before
+            // this is ever called. What is left is the removed-item block,
+            // which names items no longer on screen: no edit can be aimed at
+            // it directly, so any edit inside the field answers it, and
+            // otherwise it would never clear (amendment 1, D1).
+            removedNotices.value = [];
+            commit();
+            // The live() signal for THIS field, by its own name, and AFTER the
+            // commit above rather than before it. Both halves were found the hard
+            // way (ADR-0053 D4): without the signal a live() field inside an item
+            // did no round trip at all, because a repeater's child writes into
+            // its row and the collection commits the ARRAY, so the only name the
+            // form ever saw was the array's and no repeater is itself live. And
+            // with the signal in the wrong place the round trip posted the state
+            // as it was BEFORE the change, so the server evaluated the condition
+            // against the old value and revealed nothing.
+            parent?.liveChanged?.(name);
         },
         errorFor: (name) => {
             const key = liveKeyFor(name);

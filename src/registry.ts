@@ -46,7 +46,7 @@ import OrielBuilderItem from "@/components/OrielBuilderItem.vue";
 import OrielRuleBuilder from "@/components/OrielRuleBuilder.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
-import { expandedItems, rowFromNodes } from "@/lib/itemFields";
+import { expandedItems, rowFromNodes, simpleRowValue } from "@/lib/itemFields";
 import type { OrielNode } from "./protocol";
 
 /**
@@ -128,8 +128,18 @@ function builderRows(node: OrielNode, registry: OrielRegistry): Array<Record<str
     });
 }
 
-function repeaterRows(node: OrielNode, registry: OrielRegistry): Array<Record<string, unknown>> {
+function repeaterRows(node: OrielNode, registry: OrielRegistry): unknown[] {
     const field = typeof node.props?.name === "string" ? node.props.name : "";
+
+    // A simple() repeater's rows are the bare values themselves (ADR-0064 D1),
+    // read through the same per-type resolver the keyed path takes — the
+    // ADR-0063 seam: a mode that reinvented its seed fallback would re-create
+    // the "" defect that section exists to record.
+    if (node.props?.simple === true) {
+        return expandedItems(node, "repeater-item").map(
+            (item: OrielNode) => simpleRowValue(item.children ?? [], field, itemFieldDefault(registry)) ?? "",
+        );
+    }
 
     return expandedItems(node, "repeater-item").map((item: OrielNode) =>
         rowFromNodes(item.children ?? [], field, itemFieldDefault(registry)),

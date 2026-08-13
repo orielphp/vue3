@@ -82,7 +82,28 @@ export function templateNameFor(name: string): string {
     return name.replace(/\.\d+(?=\.)/g, `.${INDEX_WILDCARD}`);
 }
 
-/** Splits `items.0.title` (or `items.*.title`) into its index and the rest. */
+/**
+ * The bare-path variant (ADR-0064 D1): also wildcards a TRAILING numeric
+ * segment, which templateNameFor deliberately refuses — `tags.1` is a compound
+ * field's own child key (ADR-0027), not an item path. A caller uses this as a
+ * LAST fallback only: the keys it is matched against are wire field names, and
+ * only a simple() repeater's template ever carries a bare-wildcard name
+ * (`items.*`), so a value key wildcarded here matches nothing rather than the
+ * wrong thing.
+ */
+export function bareTemplateNameFor(name: string): string {
+    return templateNameFor(name).replace(/\.\d+$/, `.${INDEX_WILDCARD}`);
+}
+
+/**
+ * Splits `items.0.title` (or `items.*.title`) into its index and the rest.
+ *
+ * A BARE path — `items.0` with nothing after the index — parses with an empty
+ * suffix (ADR-0064 D1): a simple() repeater's one field is named by the row's
+ * own path because the row IS the value, so the suffix has nothing to say.
+ * Everything downstream that joins the parts back together goes through
+ * joinPath(), which is what keeps a bare name from growing a trailing dot.
+ */
 function parsePath(name: string, field: string): { index: string; suffix: string } | undefined {
     if (!name.startsWith(`${field}.`)) {
         return undefined;
@@ -91,11 +112,20 @@ function parsePath(name: string, field: string): { index: string; suffix: string
     const rest = name.slice(field.length + 1);
     const separator = rest.indexOf(".");
 
+    if (separator === -1) {
+        return rest === "" ? undefined : { index: rest, suffix: "" };
+    }
+
     if (separator < 1) {
         return undefined;
     }
 
     return { index: rest.slice(0, separator), suffix: rest.slice(separator + 1) };
+}
+
+/** The inverse of parsePath: a bare suffix joins back without a trailing dot. */
+function joinPath(field: string, index: number | string, suffix: string): string {
+    return suffix === "" ? `${field}.${index}` : `${field}.${index}.${suffix}`;
 }
 
 /**
@@ -113,7 +143,7 @@ export function withIndex(nodes: readonly OrielNode[], field: string, index: num
             const parsed = parsePath(name, field);
 
             if (parsed !== undefined) {
-                next.props = { ...node.props, name: `${field}.${index}.${parsed.suffix}` };
+                next.props = { ...node.props, name: joinPath(field, index, parsed.suffix) };
             }
         }
 
@@ -152,12 +182,15 @@ export function rowFromNodes(
         if (typeof name === "string") {
             const parsed = parsePath(name, field);
 
-            if (parsed !== undefined) {
+            if (parsed !== undefined && parsed.suffix !== "") {
                 // Written along the suffix PATH rather than at a flat key. A
                 // repeater's suffix is always one segment (a field inside an item
                 // is guarded against a dotted name), so this is a no-op there; a
                 // builder's `data.text` becomes the nested `{data: {text}}` that
-                // its stored shape actually is.
+                // its stored shape actually is. A BARE name (empty suffix) is a
+                // simple() row, which is not an object at all — simpleRowValue()
+                // is its reader, so it is skipped here rather than written at a
+                // key nothing owns.
                 //
                 // Cloned at the hand-off (ADR-0063 V3): a wire default is an
                 // object the NODE owns, and this call runs once per row built
@@ -178,6 +211,42 @@ export function rowFromNodes(
     }
 
     return into;
+}
+
+/**
+ * The one bare value a simple() repeater's item arrived holding (ADR-0064 D1).
+ *
+ * The counterpart of rowFromNodes() for a row that is not an object: the item
+ * holds exactly one field, named by the row's own bare path (`items.0`,
+ * `items.*`), and its resolved default IS the row. The fallback is the same
+ * per-type resolver rowFromNodes() takes — the ADR-0063 seam — so a blank
+ * scalar row and a blank keyed row resolve their emptiness through one
+ * machinery.
+ */
+export function simpleRowValue(
+    nodes: readonly OrielNode[],
+    field: string,
+    fallback: (node: OrielNode) => unknown,
+): unknown {
+    for (const node of nodes) {
+        const name = node.props?.name;
+
+        if (typeof name === "string") {
+            const parsed = parsePath(name, field);
+
+            if (parsed !== undefined && parsed.suffix === "") {
+                return deepCloneRow(node.props?.default ?? fallback(node));
+            }
+        }
+
+        const fromChildren = simpleRowValue(node.children ?? [], field, fallback);
+
+        if (fromChildren !== undefined) {
+            return fromChildren;
+        }
+    }
+
+    return undefined;
 }
 
 /** The item containers the server expanded, in order. */
@@ -328,7 +397,7 @@ export function submittedKeyFor<TItem extends ItemIdentity>(
 
     // An item added after the submit was never sent, so nothing in the error bag
     // can belong to it. Reporting no error is correct rather than lenient.
-    return submittedIndex === -1 ? undefined : `${field}.${submittedIndex}.${parsed.suffix}`;
+    return submittedIndex === -1 ? undefined : joinPath(field, submittedIndex, parsed.suffix);
 }
 
 /**

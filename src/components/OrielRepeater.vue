@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
-import { precognitionPatterns, rowFromNodes, templateItem, withIndex } from "@/lib/itemFields";
+import { precognitionPatterns, rowFromNodes, simpleRowValue, templateItem, withIndex } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
@@ -43,6 +43,17 @@ interface Translations {
     clone?: string;
     collapse?: string;
     expand?: string;
+    reorder_column?: string;
+    actions_column?: string;
+}
+
+/** One column heading of a table() rendering, as core serializes it (ADR-0064 D2). */
+interface RepeaterTableColumn {
+    label: string;
+    alignment?: string;
+    width?: string;
+    wrapHeader?: boolean;
+    hiddenHeaderLabel?: boolean;
 }
 
 // ADR-0063. `itemHeaders` and `truncateLabel` are TRUE by default and reach the
@@ -72,6 +83,8 @@ const props = withDefaults(
         addActionAlignment?: string;
         itemHeaders?: boolean;
         truncateLabel?: boolean;
+        simple?: boolean;
+        tableColumns?: RepeaterTableColumn[];
         translations?: Partial<Translations>;
     }>(),
     { itemHeaders: true, truncateLabel: true },
@@ -105,6 +118,8 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
         clone: "Duplicate item :position",
         collapse: "Collapse item :position",
         expand: "Expand item :position",
+        reorder_column: "Reorder",
+        actions_column: "Actions",
     };
 
     const template = props.translations?.[key] ?? fallback[key];
@@ -122,6 +137,18 @@ function emptyValueFor(node: OrielNode): unknown {
 
 const template = computed(() => templateItem(props.node));
 
+const simple = computed(() => props.simple === true);
+const tableColumns = computed(() => props.tableColumns ?? []);
+const isTable = computed(() => tableColumns.value.length > 0);
+
+/**
+ * A simple() row is the field's bare value, seeded through the same per-type
+ * resolver the keyed path takes (the ADR-0063 seam, via emptyValueFor above).
+ */
+function simpleRow(node: OrielNode): unknown {
+    return simpleRowValue(node.children ?? [], field.value, emptyValueFor) ?? "";
+}
+
 /**
  * Everything about owning an ordered collection of items lives in the shared
  * composable (ADR-0043 B1): the stable ids, the submit-time snapshot that routes
@@ -130,7 +157,7 @@ const template = computed(() => templateItem(props.node));
  * its hooks are all one-liners; the Builder's differ only in which template an add
  * instantiates and in what an item's descriptor carries.
  */
-const collection = useItemCollection({
+const collection = useItemCollection<unknown>({
     field: () => field.value,
     node: () => props.node,
     itemType: "repeater-item",
@@ -142,8 +169,10 @@ const collection = useItemCollection({
         nodes: node.children ?? [],
         label: typeof node.props?.label === "string" ? node.props.label : undefined,
     }),
-    newRow: (template) => rowFromNodes(template.children ?? [], field.value, emptyValueFor),
-    seedRow: (node) => rowFromNodes(node.children ?? [], field.value, emptyValueFor),
+    newRow: (template) =>
+        simple.value ? simpleRow(template) : rowFromNodes(template.children ?? [], field.value, emptyValueFor),
+    seedRow: (node) =>
+        simple.value ? simpleRow(node) : rowFromNodes(node.children ?? [], field.value, emptyValueFor),
     // One template, so every adopted row is described from it.
     describeForRow: () =>
         template.value === undefined
@@ -209,6 +238,84 @@ const renderedItems = computed(() =>
         nodes: withIndex(item.nodes, field.value, position),
     })),
 );
+
+/**
+ * The node with its label forced visually hidden. Both modes suppress the
+ * field's own visible label the way v5's simple() does (`hiddenLabel()`,
+ * Repeater.php:1332, v5.7.6) — but as a RENDER concern rather than a wire one,
+ * so the children stay byte-identical to the stacked rendering's and every
+ * control keeps its sr-only accessible name. v5's table never suppresses at
+ * all: its cells show the column header AND the field's label, and its
+ * documented hiddenLabel() workaround erases the mobile card view's only
+ * visible labels.
+ */
+function withHiddenLabel(node: OrielNode): OrielNode {
+    return { ...node, props: { ...node.props, hiddenLabel: true } };
+}
+
+/**
+ * One rendered cell per declared column, paired against the TEMPLATE's order
+ * (ADR-0064 D2). Pairing is by re-indexed NAME wherever the template entry has
+ * one, because a per-row conditionally hidden field is OMITTED from that item's
+ * wire subtree entirely (ADR-0017 D3): positional pairing would shift every
+ * later cell under the wrong heading, where a name miss keeps the header and
+ * empties exactly the one cell. An unnamed entry (a layout container) falls
+ * back to its template position. Hidden-type nodes pair with no column at all;
+ * hiddenNodesFor() is what still renders them.
+ */
+function cellsFor(entry: { nodes: OrielNode[]; position: number }): Array<OrielNode | undefined> {
+    const pairable = (template.value?.children ?? []).filter((child) => child.type !== "hidden");
+    const nodes = entry.nodes.filter((node) => node.type !== "hidden");
+
+    return pairable.map((templateChild, column) => {
+        const templateName = templateChild.props?.name;
+
+        if (typeof templateName === "string") {
+            const expected = templateName.replace(`${field.value}.*.`, `${field.value}.${entry.position}.`);
+            const match = nodes.find((node) => node.props?.name === expected);
+
+            return match === undefined ? undefined : withHiddenLabel(match);
+        }
+
+        const positional = nodes[column];
+
+        return positional === undefined ? undefined : withHiddenLabel(positional);
+    });
+}
+
+/** The Hidden-type nodes of one row: no column, but their values still ride. */
+function hiddenNodesFor(entry: { nodes: OrielNode[] }): OrielNode[] {
+    return entry.nodes.filter((node) => node.type === "hidden");
+}
+
+/**
+ * Whether the column's paired field marks itself required. The header's
+ * asterisk DERIVES from the field where v5's `markAsRequired()` is a second,
+ * unsynced flag an author must keep aligned by hand (ADR-0064 D2).
+ */
+function columnRequired(column: number): boolean {
+    const pairable = (template.value?.children ?? []).filter((child) => child.type !== "hidden");
+
+    return pairable[column]?.props?.required === true;
+}
+
+/**
+ * A column alignment, applied to the header AND its cells. The read-only
+ * repeatable keeps v5's header-only alignment because its child entries carry
+ * an alignment() of their own; a form field has no such tuner, so here the
+ * column is the only place a cell's alignment can come from.
+ */
+function alignmentClass(alignment: string | undefined): string | undefined {
+    if (alignment === "center") {
+        return "text-center";
+    }
+
+    if (alignment === "end" || alignment === "right") {
+        return "text-end";
+    }
+
+    return undefined;
+}
 
 // The exact patterns a wizard step containing this repeater has to send, exposed
 // so the step can ask rather than guess (ADR-0043 I1).
@@ -299,7 +406,7 @@ async function focusGrip(id: number): Promise<void> {
             own Field sits deeper and sets the colour itself.
         -->
         <ul
-            v-if="renderedItems.length > 0"
+            v-if="renderedItems.length > 0 && !simple && !isTable"
             ref="list"
             class="text-foreground flex flex-col gap-3"
             data-slot="oriel-repeater-items"
@@ -421,6 +528,176 @@ async function focusGrip(id: number): Promise<void> {
                 </div>
             </li>
         </ul>
+
+        <!--
+            Simple mode (ADR-0064 D1): no item header at all, which is v5's own
+            shape — the one field IS the row, its label rendered sr-only via
+            withHiddenLabel so every control keeps its accessible name, and the
+            per-item controls sit inline beside the value. `text-foreground` is
+            the same containment amendment 2 required of the stacked list.
+        -->
+        <ul
+            v-else-if="renderedItems.length > 0 && simple"
+            ref="list"
+            class="text-foreground flex flex-col gap-2"
+            data-slot="oriel-repeater-items"
+        >
+            <li
+                v-for="entry in renderedItems"
+                :key="entry.item.id"
+                class="flex items-start gap-2"
+                data-slot="oriel-repeater-item"
+                :data-item-id="entry.item.id"
+            >
+                <button
+                    v-if="reorderable"
+                    type="button"
+                    class="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring mt-1.5 inline-flex cursor-grab items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    data-oriel-repeater-grip
+                    :aria-label="tr('reorder', { position: String(entry.position + 1) })"
+                    @keydown="onReorderKeydown($event, entry.position)"
+                >
+                    <GripVertical class="size-4" aria-hidden="true" />
+                </button>
+
+                <div class="min-w-0 flex-1" data-slot="oriel-repeater-item-content">
+                    <OrielNodeRenderer
+                        v-for="(child, childIndex) in entry.nodes"
+                        :key="child.key ?? childIndex"
+                        :node="withHiddenLabel(child)"
+                    />
+                </div>
+
+                <Button
+                    v-if="cloneable"
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    :disabled="disabled === true || atMax"
+                    :aria-label="tr('clone', { position: String(entry.position + 1) })"
+                    @click="duplicateItem(entry.position)"
+                >
+                    <Copy class="size-4" aria-hidden="true" />
+                </Button>
+
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    :disabled="disabled === true || atMin"
+                    :aria-label="tr('remove', { position: String(entry.position + 1) })"
+                    @click="removeItem(entry.position)"
+                >
+                    <X class="size-4" aria-hidden="true" />
+                </Button>
+            </li>
+        </ul>
+
+        <!--
+            Table mode (ADR-0064 D2): a semantic table, at EVERY viewport. v5
+            reshapes its rows into stacked cards below xl (display toggles, no
+            table semantics left), which is also what makes its documented
+            hiddenLabel() advice erase the mobile view's only labels. Oriel
+            keeps the table and lets it scroll in its own box instead — the
+            wrapper's overflow-x is the rule-3(c) geometry the browser suite
+            measures at 390.
+        -->
+        <div
+            v-else-if="renderedItems.length > 0"
+            class="text-foreground border-input overflow-x-auto rounded-lg border"
+            data-slot="oriel-repeater-table-wrap"
+        >
+            <table class="w-full text-sm" data-slot="oriel-repeater-table">
+                <thead>
+                    <tr class="border-input border-b">
+                        <th v-if="reorderable" scope="col" class="w-10 p-2">
+                            <span class="sr-only">{{ tr("reorder_column") }}</span>
+                        </th>
+                        <th
+                            v-for="(column, columnIndex) in tableColumns"
+                            :key="columnIndex"
+                            scope="col"
+                            class="text-muted-foreground p-3 text-start text-sm font-medium"
+                            :class="[alignmentClass(column.alignment), column.wrapHeader ? undefined : 'whitespace-nowrap']"
+                            :style="column.width ? { width: column.width } : undefined"
+                        >
+                            <span :class="column.hiddenHeaderLabel ? 'sr-only' : undefined">{{ column.label }}</span><span v-if="columnRequired(columnIndex)" aria-hidden="true" class="text-destructive"> *</span>
+                        </th>
+                        <th scope="col" class="w-20 p-2">
+                            <span class="sr-only">{{ tr("actions_column") }}</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody ref="list">
+                    <tr
+                        v-for="entry in renderedItems"
+                        :key="entry.item.id"
+                        class="border-input border-b last:border-b-0"
+                        data-slot="oriel-repeater-item"
+                        :data-item-id="entry.item.id"
+                    >
+                        <td v-if="reorderable" class="p-2 pt-3 align-top">
+                            <button
+                                type="button"
+                                class="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring inline-flex cursor-grab items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+                                data-oriel-repeater-grip
+                                :aria-label="tr('reorder', { position: String(entry.position + 1) })"
+                                @keydown="onReorderKeydown($event, entry.position)"
+                            >
+                                <GripVertical class="size-4" aria-hidden="true" />
+                            </button>
+                        </td>
+                        <!--
+                            A cell can be EMPTY while its header stays: a per-row
+                            conditionally hidden field is omitted from that item's
+                            wire subtree, and name-keyed pairing empties exactly
+                            that cell rather than shifting its neighbours (v5
+                            reaches the same reader-visible state through an empty
+                            fi-hidden td).
+                        -->
+                        <td
+                            v-for="(cell, columnIndex) in cellsFor(entry)"
+                            :key="columnIndex"
+                            class="p-3 align-top"
+                            :class="alignmentClass(tableColumns[columnIndex]?.alignment)"
+                            data-slot="oriel-repeater-cell"
+                        >
+                            <OrielNodeRenderer v-if="cell" :node="cell" />
+                        </td>
+                        <td class="p-2 pt-2.5 align-top">
+                            <div class="flex justify-end gap-1">
+                                <OrielNodeRenderer
+                                    v-for="(hiddenNode, hiddenIndex) in hiddenNodesFor(entry)"
+                                    :key="hiddenNode.key ?? `hidden-${hiddenIndex}`"
+                                    :node="hiddenNode"
+                                />
+                                <Button
+                                    v-if="cloneable"
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    :disabled="disabled === true || atMax"
+                                    :aria-label="tr('clone', { position: String(entry.position + 1) })"
+                                    @click="duplicateItem(entry.position)"
+                                >
+                                    <Copy class="size-4" aria-hidden="true" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    :disabled="disabled === true || atMin"
+                                    :aria-label="tr('remove', { position: String(entry.position + 1) })"
+                                    @click="removeItem(entry.position)"
+                                >
+                                    <X class="size-4" aria-hidden="true" />
+                                </Button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
         <p v-else class="text-muted-foreground text-sm" data-slot="oriel-repeater-empty">
             {{ tr("add_first") }}

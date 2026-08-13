@@ -1891,6 +1891,65 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll("input")).not.toHaveLength(0);
     },
 
+    "nodes/repeater-simple.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeater-simple.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Two bare-value rows, each rendering the ONE field with the value the
+        // server resolved for it (ADR-0064 D1).
+        const items = wrapper.findAll('[data-slot="oriel-repeater-item"]');
+        expect(items).toHaveLength(2);
+        expect((items[0]!.find("input").element as HTMLInputElement).value).toBe("ada@example.com");
+        expect((items[1]!.find("input").element as HTMLInputElement).value).toBe("grace@example.com");
+
+        // No item header at all — v5's own simple shape — and the field's label
+        // rendered sr-only so each row's control keeps its accessible name,
+        // which is the half v5 drops.
+        expect(wrapper.find('[data-slot="oriel-repeater-item-header"]').exists()).toBe(false);
+        const rowLabel = items[0]!.find('[data-slot="field-label"]');
+        expect(rowLabel.text()).toContain("Email address");
+        expect(rowLabel.classes()).toContain("sr-only");
+
+        expect(wrapper.find('[data-slot="oriel-repeater-add"]').exists()).toBe(true);
+    },
+
+    "nodes/repeater-table.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeater-table.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A semantic table: real th cells under scope=col, one per declared
+        // column plus the reorder and actions cells (ADR-0064 D2).
+        const headers = wrapper.findAll("th");
+        expect(headers).toHaveLength(4);
+        expect(headers.every((header) => header.attributes("scope") === "col")).toBe(true);
+        expect(headers[1]!.text()).toContain("Item");
+        expect(headers[2]!.text()).toContain("Amount");
+
+        // The header asterisk DERIVES from the paired field's own required
+        // prop, where v5's markAsRequired() is a second unsynced flag.
+        expect(headers[1]!.text()).toContain("*");
+        expect(headers[2]!.text()).not.toContain("*");
+
+        // The declared width and alignment land on the header cell.
+        expect(headers[2]!.attributes("style")).toContain("width: 8rem");
+        expect(headers[2]!.classes()).toContain("text-end");
+
+        // One row per item, each cell rendering its paired field with the
+        // server-resolved value and its own label sr-only.
+        const rows = wrapper.findAll("tbody tr");
+        expect(rows).toHaveLength(2);
+        expect((rows[0]!.findAll("td input")[0]!.element as HTMLInputElement).value).toBe("Venue");
+        expect((rows[1]!.findAll("td input")[1]!.element as HTMLInputElement).value).toBe("800");
+        const cellLabel = rows[0]!.find('[data-slot="field-label"]');
+        expect(cellLabel.classes()).toContain("sr-only");
+
+        // reorderable() in table mode: a grip per row, plus the sr-only
+        // reorder column heading the chrome bag carries only in this mode.
+        expect(rows[0]!.find("[data-oriel-repeater-grip]").exists()).toBe(true);
+        expect(headers[0]!.text()).toContain("Reorder");
+        expect(headers[3]!.text()).toContain("Actions");
+    },
+
     "pages/profile-form.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/profile-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });

@@ -19,7 +19,7 @@ import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { deepCloneRow, templateNameFor } from "@/lib/itemFields";
+import { bareTemplateNameFor, deepCloneRow, templateNameFor } from "@/lib/itemFields";
 import { precognitionGuard } from "@/lib/precognition";
 import type { OrielNode } from "@/protocol";
 import { REACTIVE_KEY } from "@/protocol";
@@ -331,8 +331,13 @@ function onLiveChange(name: string): void {
     // emitted, because the reader added that row with no round trip (ADR-0043 N1). Its
     // modifiers live under the template's wildcard name, so that is the fallback:
     // without it a live() field in an added row silently did nothing, which is how a
-    // per-row conditional came to work in the first row and nowhere else.
-    const modifiers = liveModifiers.value.get(name) ?? liveModifiers.value.get(templateNameFor(name));
+    // per-row conditional came to work in the first row and nowhere else. The bare
+    // variant is LAST (ADR-0064): only a simple() template registers a bare-wildcard
+    // name, so it hits nothing anywhere else.
+    const modifiers =
+        liveModifiers.value.get(name) ??
+        liveModifiers.value.get(templateNameFor(name)) ??
+        liveModifiers.value.get(bareTemplateNameFor(name));
 
     if (modifiers === undefined || modifiers.onBlur) {
         return;
@@ -419,7 +424,13 @@ const context: OrielFormContext = {
         // field is live, so this is exactly where `live(onBlur: true)` belongs;
         // the keystroke and debounce variants have already fired from setValue,
         // and re-firing here would double every one of them.
-        if ((liveModifiers.value.get(name) ?? liveModifiers.value.get(templateNameFor(name)))?.onBlur === true) {
+        if (
+            (
+                liveModifiers.value.get(name) ??
+                liveModifiers.value.get(templateNameFor(name)) ??
+                liveModifiers.value.get(bareTemplateNameFor(name))
+            )?.onBlur === true
+        ) {
             reevaluate(name);
         }
     },
