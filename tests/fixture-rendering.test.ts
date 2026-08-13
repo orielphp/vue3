@@ -1810,6 +1810,20 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="oriel-builder-item"]')[0]!.html()).toContain("grid");
     },
 
+    "nodes/builder-picker.json": () => {
+        // ADR-0063 V2. The class half only: the picker's menu is portalled and
+        // opens on interaction, so what a fixture render pins is that the node
+        // mounts, the trigger exists, and the levers rode the wire in the shape
+        // the adapter reads (builder.test.ts covers the opened menu's classes,
+        // and the browser layer owns the painted geometry).
+        const node = loadFixture<OrielNode>("nodes/builder-picker.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(node.props?.blockPickerColumns).toEqual({ default: 2, lg: 3 });
+        expect(node.props?.blockPickerWidth).toBe("2xl");
+        expect(wrapper.find('[data-slot="oriel-builder-add"]').exists()).toBe(true);
+    },
+
     "nodes/builder-unknown-type.json": () => {
         // The dev warning is part of BD5's contract, not noise: the reader is told
         // by the placeholder, and whoever wrote the schema is told here. Asserted
