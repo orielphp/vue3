@@ -1181,3 +1181,250 @@ describe("the item chrome (ADR-0063)", () => {
         expect(wrapperOf("end")?.className).toContain("justify-end");
     });
 });
+
+describe("simple mode (ADR-0064 D1)", () => {
+    function simpleItemNode(index: string, value?: string, type = "text-input"): OrielNode {
+        return {
+            type: "repeater-item",
+            children: [
+                {
+                    type,
+                    props: {
+                        name: `attendees.${index}`,
+                        label: "Email address",
+                        ...(value !== undefined ? { default: value } : {}),
+                    },
+                },
+            ],
+        };
+    }
+
+    function simpleNode(values: string[] = [], type = "text-input"): OrielNode {
+        return {
+            type: "repeater",
+            props: {
+                name: "attendees",
+                label: "Attendees",
+                simple: true,
+                addActionLabel: "Add item",
+                reorderable: true,
+                translations: {
+                    remove: "Remove item :position",
+                    add_first: "No items yet.",
+                    reorder: "Reorder item :position",
+                    removed_item: "Row :position was removed after it failed validation.",
+                },
+            },
+            ...(values.length > 0 ? { children: values.map((value, index) => simpleItemNode(String(index), value, type)) } : {}),
+            slots: { template: [simpleItemNode("*", undefined, type)] },
+        };
+    }
+
+    it("commits the FLAT list: bare scalars, no keyed rows", () => {
+        const { form } = mountRepeater(simpleNode(["ada@example.com", "grace@example.com"]));
+
+        // The submitted shape is the feature (rule 9): what the form holds for
+        // this key is what the request body will carry.
+        expect(form.state["attendees"]).toEqual(["ada@example.com", "grace@example.com"]);
+    });
+
+    it("replaces the row wholesale when its field writes", async () => {
+        const { form, wrapper } = mountRepeater(simpleNode(["ada@example.com", "grace@example.com"]));
+
+        await items(wrapper)[0]!.find("input").setValue("lovelace@example.com");
+
+        expect(form.state["attendees"]).toEqual(["lovelace@example.com", "grace@example.com"]);
+    });
+
+    it("instantiates an added row from the template and binds it at the BARE path", async () => {
+        const { form, wrapper } = mountRepeater(simpleNode(["ada@example.com"]));
+
+        await wrapper.find('[data-slot="oriel-repeater-add"]').trigger("click");
+
+        expect(items(wrapper)).toHaveLength(2);
+        expect(form.state["attendees"]).toEqual(["ada@example.com", ""]);
+
+        // Writing into the added row lands at ITS index and nowhere else, which
+        // is the bare-name instantiation proven end to end: the template's
+        // `attendees.*` became `attendees.1` and the write replaced row 1.
+        await items(wrapper)[1]!.find("input").setValue("grace@example.com");
+
+        expect(form.state["attendees"]).toEqual(["ada@example.com", "grace@example.com"]);
+    });
+
+    it("seeds an added row through the PER-TYPE resolver, not a hardcoded string", async () => {
+        // The ADR-0063 seam: a tags-input's empty value is [], and a mode that
+        // reinvented its seed path would hand it "" again — the exact defect
+        // that record documents.
+        const { form, wrapper } = mountRepeater(simpleNode([], "tags-input"));
+
+        await wrapper.find('[data-slot="oriel-repeater-add"]').trigger("click");
+
+        expect(form.state["attendees"]).toEqual([[]]);
+    });
+
+    it("routes a bare error key to the row that occupied that index, across a reorder", async () => {
+        const { form, wrapper } = mountRepeater(simpleNode(["a@x.test", "b@x.test", "c@x.test"]));
+
+        form.submit();
+        form.errors["attendees.1"] = "The email is invalid.";
+        await nextTick();
+
+        expect(items(wrapper)[1]!.text()).toContain("The email is invalid.");
+        expect(items(wrapper)[0]!.text()).not.toContain("The email is invalid.");
+
+        // b@x.test was submitted at index 1 and moves to the top; the message
+        // travels with it. This is the failing-middle-row proof at unit level.
+        await items(wrapper)[1]!.find('[aria-label="Reorder item 2"]').trigger("keydown", { key: "ArrowUp" });
+        await nextTick();
+
+        expect(items(wrapper)[0]!.text()).toContain("The email is invalid.");
+        expect(items(wrapper)[1]!.text()).not.toContain("The email is invalid.");
+    });
+
+    it("surfaces a removed row's bare-key error at field level and drops the key", async () => {
+        const { form, wrapper } = mountRepeater(simpleNode(["a@x.test", "b@x.test"]));
+
+        form.submit();
+        form.errors["attendees.1"] = "The email is invalid.";
+        await nextTick();
+
+        await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        const field = wrapper.find('[data-slot="oriel-repeater"]');
+
+        expect(field.text()).toContain("Row 2 was removed");
+        expect(field.text()).toContain("The email is invalid.");
+        expect(form.errors["attendees.1"]).toBeUndefined();
+    });
+
+    it("draws no item header and keeps the field label sr-only as the accessible name", () => {
+        const { wrapper } = mountRepeater(simpleNode(["a@x.test"]));
+
+        expect(wrapper.find('[data-slot="oriel-repeater-item-header"]').exists()).toBe(false);
+
+        const label = items(wrapper)[0]!.find('[data-slot="field-label"]');
+
+        expect(label.text()).toContain("Email address");
+        expect(label.classes()).toContain("sr-only");
+    });
+});
+
+describe("table mode (ADR-0064 D2)", () => {
+    function tableItemNode(index: string, defaults: Record<string, string> = {}, names: string[] = ["item", "amount"]): OrielNode {
+        return {
+            type: "repeater-item",
+            children: names.map((name) => ({
+                type: "text-input",
+                props: {
+                    name: `lines.${index}.${name}`,
+                    label: name,
+                    ...(defaults[name] !== undefined ? { default: defaults[name] } : {}),
+                },
+            })),
+        };
+    }
+
+    function tableNode(
+        rows: Array<Record<string, string>>,
+        options: { columns?: Array<Record<string, unknown>>; rowNames?: string[][]; hidden?: boolean } = {},
+    ): OrielNode {
+        const columns = options.columns ?? [{ label: "Item" }, { label: "Amount" }];
+
+        return {
+            type: "repeater",
+            props: {
+                name: "lines",
+                label: "Budget lines",
+                tableColumns: columns,
+                addActionLabel: "Add item",
+                translations: {
+                    remove: "Remove item :position",
+                    add_first: "No items yet.",
+                    removed_item: "Row :position was removed after it failed validation.",
+                    actions_column: "Actions",
+                },
+            },
+            children: rows.map((row, index) => {
+                const item = tableItemNode(String(index), row, options.rowNames?.[index] ?? ["item", "amount"]);
+
+                if (options.hidden === true) {
+                    item.children = [
+                        ...(item.children ?? []),
+                        { type: "hidden", props: { name: `lines.${index}.kind`, default: "line" } },
+                    ];
+                }
+
+                return item;
+            }),
+            slots: {
+                template: [
+                    (() => {
+                        const item = tableItemNode("*");
+
+                        if (options.hidden === true) {
+                            item.children = [
+                                ...(item.children ?? []),
+                                { type: "hidden", props: { name: "lines.*.kind", default: "line" } },
+                            ];
+                        }
+
+                        return item;
+                    })(),
+                ],
+            },
+        };
+    }
+
+    it("is submit-neutral: the committed payload matches the stacked rendering's exactly", () => {
+        const rows = [
+            { item: "Venue", amount: "1200" },
+            { item: "Catering", amount: "800" },
+        ];
+
+        const stacked: OrielNode = { ...tableNode(rows) };
+        delete (stacked.props as Record<string, unknown>)["tableColumns"];
+
+        const { form: stackedForm } = mountRepeater(stacked);
+        const { form: tabledForm } = mountRepeater(tableNode(rows));
+
+        expect(tabledForm.state["lines"]).toEqual(stackedForm.state["lines"]);
+        expect(tabledForm.state["lines"]).toEqual(rows);
+    });
+
+    it("keeps the header and empties exactly the cell whose field a condition removed", () => {
+        // Row 1's `item` field is OMITTED from the wire, which is what a
+        // per-row conditional does (ADR-0017 D3 omits the subtree; ADR-0053 B4
+        // makes it per row). Name-keyed pairing keeps `amount` under its own
+        // heading rather than shifting it left.
+        const { wrapper } = mountRepeater(
+            tableNode([{ item: "Venue", amount: "1200" }, { amount: "800" }], {
+                rowNames: [
+                    ["item", "amount"],
+                    ["amount"],
+                ],
+            }),
+        );
+
+        expect(wrapper.findAll("th")).toHaveLength(3);
+
+        const cellsOf = (row: number) =>
+            wrapper.findAll("tbody tr")[row]!.findAll('[data-slot="oriel-repeater-cell"]');
+
+        expect(cellsOf(0)).toHaveLength(2);
+        expect(cellsOf(1)).toHaveLength(2);
+        expect(cellsOf(1)[0]!.find("input").exists()).toBe(false);
+        expect((cellsOf(1)[1]!.find("input").element as HTMLInputElement).value).toBe("800");
+    });
+
+    it("pairs a Hidden field with no column while its value still rides the payload", () => {
+        const { form, wrapper } = mountRepeater(tableNode([{ item: "Venue", amount: "1200" }], { hidden: true }));
+
+        // Two declared columns for two visible fields; the hidden field draws
+        // no cell of its own and loses nothing — v5 silently drops a trailing
+        // Hidden from the DOM once the columns run out.
+        expect(wrapper.findAll("tbody tr")[0]!.findAll('[data-slot="oriel-repeater-cell"]')).toHaveLength(2);
+        expect(form.state["lines"]).toEqual([{ item: "Venue", amount: "1200", kind: "line" }]);
+    });
+});
