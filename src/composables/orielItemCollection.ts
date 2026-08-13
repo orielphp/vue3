@@ -1,6 +1,6 @@
 import { computed, inject, type Ref, ref, watch } from "vue";
 import { orielFormKey, type OrielFormContext, useOrielField } from "@/composables/orielForm";
-import { expandedItems, orphanedErrorKeys, submittedKeyFor } from "@/lib/itemFields";
+import { deepCloneRow, expandedItems, orphanedErrorKeys, submittedKeyFor } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -133,7 +133,11 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
     }
 
     function commit(): void {
-        model.value = rows.value.map((row) => ({ ...row }));
+        // Deep for the same reason duplicateItem() is: a shallow copy hands the
+        // form a payload still pointing at this field's own nested objects, so a
+        // later in-place write reaches into state that has already been handed
+        // over, including state a request may be carrying (ADR-0062).
+        model.value = rows.value.map((row) => deepCloneRow(row));
     }
 
     function snapshot(): void {
@@ -318,7 +322,10 @@ export function useItemCollection(options: ItemCollectionOptions): ItemCollectio
             { ...source, id: nextItemId++ },
             ...items.value.slice(position + 1),
         ];
-        rows.value = [...rows.value.slice(0, position + 1), { ...row }, ...rows.value.slice(position + 1)];
+        // Deep, not shallow. A shallow copy left a duplicated Builder block
+        // sharing its `data` object with the block it came from, so editing the
+        // copy rewrote the original (ADR-0062); see deepCloneRow.
+        rows.value = [...rows.value.slice(0, position + 1), deepCloneRow(row), ...rows.value.slice(position + 1)];
         commit();
     }
 

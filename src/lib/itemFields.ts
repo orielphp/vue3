@@ -24,6 +24,38 @@ import type { OrielNode } from "@/protocol";
 export const INDEX_WILDCARD = "*";
 
 /**
+ * A row copied deeply enough that nothing inside it is still shared with the row
+ * it came from (ADR-0062).
+ *
+ * A shallow `{...row}` is not enough, and the defect it caused is the reason
+ * this exists. A Builder's row is `{type, data: {...}}`, so a shallow copy left
+ * the CLONE and its SOURCE pointing at one `data` object; the nested write path
+ * walks INTO that object to reach `data.text`, so editing a duplicated block
+ * silently rewrote the block it was duplicated from. A Repeater escaped it only
+ * because its leaf writes replace at the row's top level and never walk in,
+ * which makes this a difference in depth rather than in kind, and exactly the
+ * kind of thing that comes back the moment a row grows a nested value.
+ *
+ * Plain objects and arrays are rebuilt; everything else is carried by reference
+ * on purpose. A File chosen in an upload, a Date, a Blob: these are values a row
+ * legitimately holds and that a structural copy would either corrupt or refuse,
+ * and none of them is a container this write path can descend into.
+ */
+export function deepCloneRow<T>(value: T): T {
+    if (Array.isArray(value)) {
+        return value.map((entry) => deepCloneRow(entry)) as T;
+    }
+
+    if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) {
+        return value;
+    }
+
+    return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([key, entry]) => [key, deepCloneRow(entry)]),
+    ) as T;
+}
+
+/**
  * All these functions need of an item: its stable client id. Kept this narrow so
  * the routing helpers stay indifferent to what else an item carries, which is
  * what let a typed builder block reuse them unchanged.
