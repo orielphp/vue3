@@ -15,6 +15,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
+import { gridColumnsClasses } from "@/lib/gridClasses";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { precognitionPatterns, rowFromNodes, templateFor, templateItems, withIndex } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
@@ -84,9 +85,68 @@ const props = withDefaults(
     addActionAlignment?: string;
     itemHeaders?: boolean;
     truncateLabel?: boolean;
+    blockPickerColumns?: number | Record<string, number>;
+    blockPickerWidth?: string;
     translations?: Partial<Translations>;
     }>(),
     { itemHeaders: true, truncateLabel: true },
+);
+
+/*
+ * The picker width tokens (ADR-0063 V2), v5's own mechanism: `w-screen` puts a
+ * REAL width under the `max-w-*` bound, so the bound is what decides. Without
+ * it the vendored menu content is sized to its trigger
+ * (`w-(--reka-dropdown-menu-trigger-width)`), which is how the first build of
+ * these levers painted a multi-column grid into a ~128px menu: a max-width
+ * over that is a bound over nothing. tailwind-merge collapses the two `w-*`
+ * classes to this one (verified against the vendored cn()). Literal strings,
+ * never concatenated: the host's Tailwind scan reads the built dist verbatim
+ * (the gridClasses rule), and check:classes pins each token's survival.
+ */
+const PICKER_WIDTHS: Record<string, string> = {
+    "xs": "w-screen max-w-xs",
+    "sm": "w-screen max-w-sm",
+    "md": "w-screen max-w-md",
+    "lg": "w-screen max-w-lg",
+    "xl": "w-screen max-w-xl",
+    "2xl": "w-screen max-w-2xl",
+    "3xl": "w-screen max-w-3xl",
+    "4xl": "w-screen max-w-4xl",
+    "5xl": "w-screen max-w-5xl",
+    "6xl": "w-screen max-w-6xl",
+    "7xl": "w-screen max-w-7xl",
+    "screen": "w-screen max-w-[calc(100vw-2rem)]",
+};
+
+const pickerWidthClass = computed(() => {
+    if (props.blockPickerWidth === undefined) {
+        return undefined;
+    }
+
+    const mapped = PICKER_WIDTHS[props.blockPickerWidth];
+
+    if (mapped === undefined) {
+        // ADR-0002 tolerant runtime, the gridClasses posture: warn and ignore;
+        // the core Width enum makes this unreachable for PHP-built schemas.
+        console.warn("[oriel] Ignoring an out-of-vocabulary blockPickerWidth value:", props.blockPickerWidth);
+
+        return undefined;
+    }
+
+    return mapped;
+});
+
+/*
+ * The entry grid rides a wrapper INSIDE the menu so the picker label never
+ * becomes a grid cell — the second thing the shed build got wrong, its label
+ * wrapping to three lines in the first track. gridColumnsClasses returns the
+ * track classes only, so `grid` is supplied here (the ADR-0063 lesson: every
+ * consumer owns its own display).
+ */
+const pickerGridClasses = computed(() =>
+    props.blockPickerColumns === undefined
+        ? undefined
+        : ["grid", "gap-1", ...gridColumnsClasses(props.blockPickerColumns, 1)],
 );
 
 /** Core normalises left/right to start/end and omits the prop at start. */
@@ -507,19 +567,29 @@ async function focusGrip(id: number): Promise<void> {
                     </Button>
                 </DropdownMenuTrigger>
 
-                <DropdownMenuContent align="start" data-slot="oriel-builder-picker">
+                <!--
+                    The width classes ride the CONTENT (the panel that paints),
+                    and the entry grid rides a wrapper that holds only the
+                    entries, so the label above it spans the menu whatever the
+                    track count. Both are inert until the wire declares them:
+                    an undeclared picker keeps the vendored trigger-width menu
+                    it has always had.
+                -->
+                <DropdownMenuContent align="start" data-slot="oriel-builder-picker" :class="pickerWidthClass">
                     <DropdownMenuLabel>{{ tr("picker_label") }}</DropdownMenuLabel>
 
-                    <DropdownMenuItem
-                        v-for="entry in blockTypes"
-                        :key="entry.blockType"
-                        :disabled="pickerEntryDisabled(entry)"
-                        :data-block-type="entry.blockType"
-                        @select="addBlock(entry.template)"
-                    >
-                        <component :is="entry.icon" v-if="entry.icon" class="size-4" aria-hidden="true" />
-                        {{ entry.label }}
-                    </DropdownMenuItem>
+                    <div :class="pickerGridClasses" data-slot="oriel-builder-picker-entries">
+                        <DropdownMenuItem
+                            v-for="entry in blockTypes"
+                            :key="entry.blockType"
+                            :disabled="pickerEntryDisabled(entry)"
+                            :data-block-type="entry.blockType"
+                            @select="addBlock(entry.template)"
+                        >
+                            <component :is="entry.icon" v-if="entry.icon" class="size-4" aria-hidden="true" />
+                            {{ entry.label }}
+                        </DropdownMenuItem>
+                    </div>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>

@@ -669,3 +669,123 @@ describe("the block chrome (ADR-0063)", () => {
         expect(parentOf({ addActionAlignment: "end" })?.className).toContain("justify-end");
     });
 });
+
+/**
+ * ADR-0063 V2, the class half of the picker levers. The GEOMETRY (a track's
+ * painted width, the panel's painted width) belongs to the browser layer: the
+ * first build of these passed a track-count assertion at this layer while the
+ * painted menu was ~128px wide and unusable, so nothing here claims a pixel.
+ * What this layer owns is which classes ride which element, and that the label
+ * is structurally OUTSIDE the entry grid so no track can ever hold it.
+ */
+describe("the picker levers (ADR-0063 V2)", () => {
+    function pickerContent(): HTMLElement | null {
+        return document.body.querySelector('[data-slot="oriel-builder-picker"]');
+    }
+
+    function entriesWrapper(): HTMLElement | null {
+        return document.body.querySelector('[data-slot="oriel-builder-picker-entries"]');
+    }
+
+    it("keeps the vendored trigger-width menu and an inert wrapper until the wire declares a lever", async () => {
+        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+            attachTo: document.body,
+        });
+
+        await openPicker(wrapper);
+
+        expect(pickerContent()?.className).toContain("w-(--reka-dropdown-menu-trigger-width)");
+        expect(pickerContent()?.className).not.toContain("w-screen");
+        expect(entriesWrapper()).not.toBeNull();
+        expect(entriesWrapper()?.className).toBe("");
+
+        wrapper.unmount();
+    });
+
+    it("puts w-screen under the declared width token so the max-width bound is the width that paints", async () => {
+        const { wrapper } = mountBuilder(
+            builderNode([{ type: "heading", text: "A" }], { blockPickerWidth: "2xl" }),
+            stubForm(),
+            { attachTo: document.body },
+        );
+
+        await openPicker(wrapper);
+
+        expect(pickerContent()?.className).toContain("w-screen");
+        expect(pickerContent()?.className).toContain("max-w-2xl");
+        // The vendored trigger-width class lost the tailwind-merge, so exactly
+        // one width utility remains.
+        expect(pickerContent()?.className).not.toContain("w-(--reka-dropdown-menu-trigger-width)");
+
+        wrapper.unmount();
+    });
+
+    it("maps a breakpoint-keyed column count through the shared grid vocabulary, on the entries wrapper only", async () => {
+        const { wrapper } = mountBuilder(
+            builderNode([{ type: "heading", text: "A" }], {
+                blockPickerColumns: { default: 2, lg: 3 },
+                blockPickerWidth: "2xl",
+            }),
+            stubForm(),
+            { attachTo: document.body },
+        );
+
+        await openPicker(wrapper);
+
+        const entries = entriesWrapper();
+
+        expect(entries?.className).toContain("grid");
+        expect(entries?.className).toContain("grid-cols-2");
+        expect(entries?.className).toContain("lg:grid-cols-3");
+
+        // The label sits BESIDE the wrapper, never inside it: the shed build's
+        // label became a wrapping grid cell, and structure is what rules that
+        // out rather than a span class.
+        const label = pickerContent()?.querySelector('[data-slot="dropdown-menu-label"]');
+
+        expect(label).not.toBeNull();
+        expect(label?.closest('[data-slot="oriel-builder-picker-entries"]')).toBeNull();
+
+        for (const item of pickerItems()) {
+            expect(item.closest('[data-slot="oriel-builder-picker-entries"]')).not.toBeNull();
+        }
+
+        wrapper.unmount();
+    });
+
+    it("treats a bare column count as the lg-up shorthand the vocabulary already speaks", async () => {
+        const { wrapper } = mountBuilder(
+            builderNode([{ type: "heading", text: "A" }], { blockPickerColumns: 2, blockPickerWidth: "md" }),
+            stubForm(),
+            { attachTo: document.body },
+        );
+
+        await openPicker(wrapper);
+
+        expect(entriesWrapper()?.className).toContain("grid-cols-1");
+        expect(entriesWrapper()?.className).toContain("lg:grid-cols-2");
+
+        wrapper.unmount();
+    });
+
+    it("warns and adds nothing for a width token outside the bounded map", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        const { wrapper } = mountBuilder(
+            builderNode([{ type: "heading", text: "A" }], { blockPickerWidth: "gigantic" }),
+            stubForm(),
+            { attachTo: document.body },
+        );
+
+        await openPicker(wrapper);
+
+        expect(pickerContent()?.className).not.toContain("w-screen");
+        expect(warn).toHaveBeenCalledWith(
+            "[oriel] Ignoring an out-of-vocabulary blockPickerWidth value:",
+            "gigantic",
+        );
+
+        warn.mockRestore();
+        wrapper.unmount();
+    });
+});
