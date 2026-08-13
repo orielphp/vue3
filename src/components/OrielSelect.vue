@@ -16,6 +16,24 @@ export interface SelectOption {
     value: string | number;
     label: string;
 }
+
+/**
+ * One option modal's chrome. `submitLabel` and `width` are both optional because
+ * both are Oriel-only setters (ADR-0061 V3) and the create modal serializes
+ * neither by default: its submit label falls back to its own label, and an
+ * undeclared width takes OrielModal's default exactly as an Action's does.
+ *
+ * Exported for the same reason SelectOption is: the emitted declaration
+ * references it through the props type, and a local interface makes the dts
+ * pass report TS4025 while still exiting zero.
+ */
+export interface OptionModalChrome {
+    url: string;
+    label: string;
+    heading: string;
+    submitLabel?: string;
+    width?: string;
+}
 </script>
 
 <script setup lang="ts">
@@ -60,20 +78,6 @@ import type { OrielNode } from "@/protocol";
 // when the options miss it, so a prefilled form renders its label with zero
 // fetches (the ADR-0031 D5 edit-value guarantee); an unresolvable value
 // falls back to its raw string form.
-/**
- * One option modal's chrome. `submitLabel` and `width` are both optional because
- * both are Oriel-only setters (ADR-0061 V3) and the create modal serializes
- * neither by default: its submit label falls back to its own label, and an
- * undeclared width takes OrielModal's default exactly as an Action's does.
- */
-interface OptionModalChrome {
-    url: string;
-    label: string;
-    heading: string;
-    submitLabel?: string;
-    width?: string;
-}
-
 const props = defineProps<{
     name?: string;
     label?: string;
