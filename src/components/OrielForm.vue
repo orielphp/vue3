@@ -72,7 +72,7 @@ function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): vo
     const name = node.props?.name;
 
     if (resolveDefault && typeof name === "string") {
-        into[name] = resolveDefault(node) as FieldValue;
+        into[name] = resolveDefault(node, activeRegistry) as FieldValue;
     }
 
     // A repeater owns every value beneath it (ADR-0043): its own key holds the

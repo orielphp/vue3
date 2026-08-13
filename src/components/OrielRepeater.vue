@@ -117,7 +117,7 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
 
 /** A blank row, so a field with no default still has a slot to write into. */
 function emptyValueFor(node: OrielNode): unknown {
-    return registry.value.fieldDefault(node.type)?.(node) ?? "";
+    return registry.value.fieldDefault(node.type)?.(node, registry.value) ?? "";
 }
 
 const template = computed(() => templateItem(props.node));
