@@ -45,24 +45,49 @@ interface Translations {
     expand?: string;
 }
 
-const props = defineProps<{
-    node: OrielNode;
-    name?: string;
-    label?: string;
-    helperText?: string;
-    hiddenLabel?: boolean;
-    required?: boolean;
-    disabled?: boolean;
-    live?: boolean;
-    minItems?: number;
-    maxItems?: number;
-    reorderable?: boolean;
-    collapsible?: boolean;
-    collapsed?: boolean;
-    cloneable?: boolean;
-    addActionLabel?: string;
-    translations?: Partial<Translations>;
-}>();
+// ADR-0063. `itemHeaders` and `truncateLabel` are TRUE by default and reach the
+// wire only when turned off (ADR-0002 canonical form). Vue coerces an ABSENT
+// boolean prop to `false` rather than undefined, so withDefaults is what restores
+// the true default — the trap OrielKeyValue, OrielDatePicker's `native` and
+// OrielTagsInput's `showSuggestionsWhenEmpty` each already record. Without it
+// every existing repeater in the codebase would have lost its item headers the
+// moment these props landed, which is what the suite said the first time.
+const props = withDefaults(
+    defineProps<{
+        node: OrielNode;
+        name?: string;
+        label?: string;
+        helperText?: string;
+        hiddenLabel?: boolean;
+        required?: boolean;
+        disabled?: boolean;
+        live?: boolean;
+        minItems?: number;
+        maxItems?: number;
+        reorderable?: boolean;
+        collapsible?: boolean;
+        collapsed?: boolean;
+        cloneable?: boolean;
+        addActionLabel?: string;
+        addActionAlignment?: string;
+        itemHeaders?: boolean;
+        truncateLabel?: boolean;
+        translations?: Partial<Translations>;
+    }>(),
+    { itemHeaders: true, truncateLabel: true },
+);
+
+/**
+ * Where the add control sits. Core normalises `left`/`right` to `start`/`end` and
+ * omits the prop entirely at `start`, so three values map here and absent is start.
+ */
+const addAlignmentClass = computed(() =>
+    props.addActionAlignment === "center"
+        ? "justify-center"
+        : props.addActionAlignment === "end"
+          ? "justify-end"
+          : "justify-start",
+);
 
 const labelId = useId();
 const field = computed(() => props.name ?? "");
@@ -301,7 +326,18 @@ async function focusGrip(id: number): Promise<void> {
                     which is why this is asserted as geometry rather than as
                     presence.
                 -->
+                <!--
+                    ADR-0063. itemHeaders(false) removes this row outright, which
+                    is v5's own behaviour: it relocates nothing, so the grip, the
+                    collapse toggle, the clone and the remove control all go with
+                    it. Core REFUSES the flag beside reorderable(), collapsible()
+                    or cloneable() for exactly that reason, where v5 permits the
+                    combination and leaves those controls undrawable. Removal is
+                    the one control that goes quietly, there being no deletable()
+                    to turn it off with; see docs/05-forms/14-repeater.md.
+                -->
                 <div
+                    v-if="itemHeaders"
                     class="flex items-center gap-2"
                     :class="collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2'"
                     data-slot="oriel-repeater-item-header"
@@ -317,7 +353,11 @@ async function focusGrip(id: number): Promise<void> {
                         <GripVertical class="size-4" aria-hidden="true" />
                     </button>
 
-                    <p class="min-w-0 flex-1 truncate text-sm font-medium" data-slot="oriel-repeater-item-label">
+                    <p
+                        class="min-w-0 flex-1 text-sm font-medium"
+                        :class="truncateLabel ? 'truncate' : undefined"
+                        data-slot="oriel-repeater-item-label"
+                    >
                         {{ entry.heading }}
                     </p>
 
@@ -360,7 +400,19 @@ async function focusGrip(id: number): Promise<void> {
                     </div>
                 </div>
 
-                <div v-show="!(collapsible && entry.item.collapsed)" class="flex flex-col gap-4 pt-4">
+                <!--
+                    The header's own bottom padding and rule are what separated it
+                    from the fields, so with no header there is nothing above to
+                    clear and the top padding goes with it. Asserted as computed
+                    geometry rather than presence (rule 3(c)): this class is the
+                    whole difference between a tidy card and one carrying an empty
+                    16px band above its first field.
+                -->
+                <div
+                    v-show="!(collapsible && entry.item.collapsed)"
+                    class="flex flex-col gap-4"
+                    :class="itemHeaders ? 'pt-4' : undefined"
+                >
                     <OrielNodeRenderer
                         v-for="(child, childIndex) in entry.nodes"
                         :key="child.key ?? childIndex"
@@ -388,7 +440,7 @@ async function focusGrip(id: number): Promise<void> {
             label. Asserted as computed width rather than presence (rule 3(c)),
             because the class was present the whole time it was doing nothing.
         -->
-        <div>
+        <div class="flex" :class="addAlignmentClass">
             <Button
                 v-if="!atMax"
                 type="button"

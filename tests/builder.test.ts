@@ -618,3 +618,54 @@ describe("a duplicated block is its own block (ADR-0062)", () => {
         ]);
     });
 });
+
+/**
+ * ADR-0063, the block chrome. The Builder's half of the shared concern, plus the
+ * two picker levers that are its own.
+ *
+ * ADR-0062's rule-10 table listed these as `truncateItemLabel()` and
+ * `itemHeaders()`, which are the REPEATER's names; v5 spells the Builder's
+ * `truncateBlockLabel()` and `blockHeaders()`, so the capability is a pair of
+ * setters over one wire prop rather than one setter.
+ */
+describe("the block chrome (ADR-0063)", () => {
+    it("draws the block header by default and removes it outright when told to", () => {
+        expect(mountBuilder(builderNode([{ type: "heading", text: "A" }])).wrapper
+            .find('[data-slot="oriel-builder-item-header"]').exists()).toBe(true);
+
+        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }], { itemHeaders: false }));
+
+        expect(wrapper.find('[data-slot="oriel-builder-item-header"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="oriel-builder-item-label"]').exists()).toBe(false);
+    });
+
+    it("leaves a header-less block operable, and its submitted value unchanged", async () => {
+        // Chrome must not change what posts, which is what makes this the
+        // interesting assertion rather than the DOM one.
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }], { itemHeaders: false }));
+
+        await wrapper.findAll("input")[0]!.setValue("Edited with no header");
+        await nextTick();
+
+        expect(form.state.content).toEqual([{ type: "heading", data: { text: "Edited with no header" } }]);
+    });
+
+    it("truncates a block heading by default and stops when told to", () => {
+        expect(mountBuilder(builderNode([{ type: "heading", text: "A" }])).wrapper
+            .find('[data-slot="oriel-builder-item-label"]').classes()).toContain("truncate");
+
+        expect(mountBuilder(builderNode([{ type: "heading", text: "A" }], { truncateLabel: false })).wrapper
+            .find('[data-slot="oriel-builder-item-label"]').classes()).not.toContain("truncate");
+    });
+
+    it("aligns the picker trigger where the wire says", () => {
+        // reka's DropdownMenu root renders no element and the trigger is as-child,
+        // so the button's own parent is already the alignment wrapper.
+        const parentOf = (props: Record<string, unknown>) =>
+            mountBuilder(builderNode([{ type: "heading" }], props)).wrapper
+                .find('[data-slot="oriel-builder-add"]').element.parentElement;
+
+        expect(parentOf({})?.className).toContain("justify-start");
+        expect(parentOf({ addActionAlignment: "end" })?.className).toContain("justify-end");
+    });
+});

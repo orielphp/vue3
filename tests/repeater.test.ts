@@ -1022,4 +1022,162 @@ describe("a duplicated item is its own item (ADR-0062 scope control)", () => {
         // commit this fix also closed.
         expect(submitted).toEqual([{ title: "A", email: "" }]);
     });
+
+    /**
+     * ADR-0062 D5, built in ADR-0063 — and it CORRECTS the scope claim above
+     * rather than confirming it.
+     *
+     * ADR-0062 recorded that a repeater escaped the clone defect on depth, and
+     * warned that "the moment a repeater row grows a nested value it would have
+     * joined the builder". That is FALSE, and the check is what showed it:
+     * building exactly such a row (a KeyValue, the first repeater value that is
+     * itself an object) and then reverting `deepCloneRow` to the shallow `{...row}`
+     * leaves this test GREEN while all three builder tests go red.
+     *
+     * The distinguishing property was never the value's shape, it is the WRITE
+     * PATH. `addressOf()` resolves `items.0.meta` to the one-segment path
+     * ['meta'], so a repeater's write always REPLACES at the row's top level
+     * whatever the value's own shape is, while a builder's `content.0.data.text`
+     * resolves to ['data', 'text'] and descends into the shared object. A
+     * repeater item's field can never carry more than one segment, because
+     * `bindItemFields()` refuses a dotted name at construction. The immunity is
+     * structural, not luck and not depth.
+     *
+     * So this is coverage of a combination nothing exercised, not a regression
+     * guard for the clone: it pins that a duplicated row's map is independent of
+     * its source's, which the implementation now achieves twice over. Filament v5
+     * nests a KeyValue in a Repeater nowhere in its tests, demo app or docs, so
+     * these assertions are the contract rather than a mirror of one.
+     */
+    it("keeps a nested object value its own when the row carrying it is duplicated", async () => {
+        const node = repeaterNode([{ title: "A" }]);
+        node.props!.cloneable = true;
+        node.props!.translations = { ...(node.props!.translations as object), clone: "Duplicate item :position" };
+
+        // The row grows an object-valued field, named at the item's own path.
+        for (const [index, item] of [...(node.children ?? []), ...(node.slots?.template ?? [])].entries()) {
+            item.children!.push({
+                type: "key-value",
+                props: {
+                    name: `items.${index === 0 ? "0" : "*"}.meta`,
+                    keyLabel: "Key",
+                    valueLabel: "Value",
+                    addActionLabel: "Add row",
+                    translations: { remove: "Remove row", duplicate: "Keys must be unique." },
+                    ...(index === 0 ? { default: { colour: "red" } } : {}),
+                },
+            });
+        }
+
+        const { form, wrapper } = mountRepeater(node);
+
+        expect((form.state.items as Array<Record<string, unknown>>)[0]!.meta).toEqual({ colour: "red" });
+
+        await wrapper.find('[aria-label="Duplicate item 1"]').trigger("click");
+        await nextTick();
+
+        // Editing the COPY's map must leave the source's alone.
+        const copyValueInputs = items(wrapper)[1]!.findAll("input");
+
+        await copyValueInputs[copyValueInputs.length - 1]!.setValue("blue");
+        await nextTick();
+
+        const rows = form.state.items as Array<Record<string, unknown>>;
+
+        expect(rows[0]!.meta).toEqual({ colour: "red" });
+        expect(rows[1]!.meta).toEqual({ colour: "blue" });
+    });
+});
+
+/**
+ * ADR-0063, the item chrome. Every flag here is TRUE by default and reaches the
+ * wire only when turned off, so each case ships beside the positive control that
+ * proves the default still holds — otherwise "the class is gone" would pass on a
+ * prop that had stopped arriving at all.
+ *
+ * The computed-geometry half of the header case (rule 3(c)) lives in the
+ * playground's browser suite, where real CSS resolves; happy-dom has no Tailwind
+ * to compute against, so what is assertable here is the class contract.
+ */
+describe("the item chrome (ADR-0063)", () => {
+    it("draws the item header by default and removes it outright when told to", async () => {
+        const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }]));
+
+        expect(wrapper.find('[data-slot="oriel-repeater-item-header"]').exists()).toBe(true);
+
+        const headerless = repeaterNode([{ title: "A" }]);
+        headerless.props!.itemHeaders = false;
+
+        const { wrapper: without } = mountRepeater(headerless);
+
+        expect(without.find('[data-slot="oriel-repeater-item-header"]').exists()).toBe(false);
+        // And the heading goes with the row rather than surviving it bare.
+        expect(without.find('[data-slot="oriel-repeater-item-label"]').exists()).toBe(false);
+    });
+
+    it("leaves a header-less item fully operable: its fields render, edit and submit", async () => {
+        // The claim the guard rests on. Removing the chrome must not remove the
+        // item's reason to exist, so this asserts the SUBMITTED state rather than
+        // the DOM: chrome is not supposed to change what posts.
+        const headerless = repeaterNode([{ title: "A" }]);
+        headerless.props!.itemHeaders = false;
+
+        const { form, wrapper } = mountRepeater(headerless);
+
+        const inputs = wrapper.findAll("input");
+
+        expect(inputs.length).toBe(2);
+
+        await inputs[0]!.setValue("Edited without a header");
+        await nextTick();
+
+        expect(form.state.items).toEqual([{ title: "Edited without a header", email: "" }]);
+
+        // The add control is outside the header, so it survives and still works.
+        await wrapper.find('[data-slot="oriel-repeater-add"]').trigger("click");
+        await nextTick();
+
+        expect((form.state.items as unknown[]).length).toBe(2);
+    });
+
+    it("drops the content region's top padding with the header, since nothing is above it", () => {
+        // Rule 3(c) in the form this layer can assert: the class that IS the
+        // spacing. The browser suite asserts the resolved pixels.
+        const headerless = repeaterNode([{ title: "A" }]);
+        headerless.props!.itemHeaders = false;
+
+        const withHeader = mountRepeater(repeaterNode([{ title: "A" }])).wrapper;
+        const without = mountRepeater(headerless).wrapper;
+
+        expect(items(withHeader)[0]!.find(".flex.flex-col.gap-4").classes()).toContain("pt-4");
+        expect(items(without)[0]!.find(".flex.flex-col.gap-4").classes()).not.toContain("pt-4");
+    });
+
+    it("truncates an item heading by default and stops when told to", () => {
+        const plain = mountRepeater(repeaterNode([{ title: "A" }])).wrapper;
+
+        expect(plain.find('[data-slot="oriel-repeater-item-label"]').classes()).toContain("truncate");
+
+        const untruncated = repeaterNode([{ title: "A" }]);
+        untruncated.props!.truncateLabel = false;
+
+        expect(mountRepeater(untruncated).wrapper.find('[data-slot="oriel-repeater-item-label"]').classes())
+            .not.toContain("truncate");
+    });
+
+    it("aligns the add control where the wire says, and at the start by default", () => {
+        const wrapperOf = (alignment?: string) => {
+            const node = repeaterNode([{ title: "A" }]);
+
+            if (alignment !== undefined) {
+                node.props!.addActionAlignment = alignment;
+            }
+
+            return mountRepeater(node).wrapper.find('[data-slot="oriel-repeater-add"]').element.parentElement;
+        };
+
+        expect(wrapperOf()?.className).toContain("justify-start");
+        expect(wrapperOf("center")?.className).toContain("justify-center");
+        expect(wrapperOf("end")?.className).toContain("justify-end");
+    });
 });
