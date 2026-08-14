@@ -402,7 +402,13 @@ async function focusGrip(id: number): Promise<void> {
 </script>
 
 <template>
-    <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-repeater">
+    <!--
+        data-oriel-repeater carries the FIELD NAME, the data-oriel-select
+        precedent: a form legitimately holds several repeaters, and a test (or
+        Playwright's strict locators) needs one anchor per field that exists
+        whatever the item count — :has()-based scoping dies on an empty field.
+    -->
+    <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-repeater" :data-oriel-repeater="name">
         <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
