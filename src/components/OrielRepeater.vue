@@ -615,12 +615,31 @@ async function focusGrip(id: number): Promise<void> {
             wrapper's overflow-x is the rule-3(c) geometry the browser suite
             measures at 390.
         -->
+        <!--
+            [contain:layout] is load bearing beside the overflow-x. Chromium
+            propagates a TABLE's layout overflow to the ROOT scroller straight
+            through its own scroll container once the table outgrows the
+            viewport, so a squeezed page grew a horizontal scrollbar over
+            nothing paintable — the wrap clipped correctly the whole time.
+            Layout containment stops the propagation at this box; the visual
+            pass measured root scrollWidth 652 over a 390 viewport without it
+            and 390 with it, with the wrap's own scroll extents identical.
+        -->
         <div
             v-else-if="renderedItems.length > 0"
-            class="text-foreground border-input overflow-x-auto rounded-lg border"
+            class="text-foreground border-input overflow-x-auto rounded-lg border [contain:layout]"
             data-slot="oriel-repeater-table-wrap"
         >
-            <table class="w-full text-sm" data-slot="oriel-repeater-table">
+            <!--
+                The min-width floor is what makes the 390 squeeze a SCROLL
+                rather than a crush: without it the browser shrinks the one
+                un-widthed column's inputs toward zero while the declared
+                column widths hold, which the visual pass saw as a 40px Item
+                input beside an intact 11rem Kind. max-content keeps every
+                cell at its intrinsic width and hands the overflow to the
+                wrapper's own scroll box; at desktop widths w-full still wins.
+            -->
+            <table class="w-full min-w-max text-sm" data-slot="oriel-repeater-table">
                 <thead>
                     <tr class="border-input border-b">
                         <th v-if="reorderable" scope="col" class="w-10 p-2">
