@@ -34,8 +34,15 @@ const props = withDefaults(
         id?: string;
         resetOnSuccess?: boolean;
         // Initial field values that override the registry defaults, used when a
-        // modal seeds the form from a fetch (ADR-0018 D3). Keyed by field name.
-        prefill?: Record<string, string | number | boolean>;
+        // modal seeds the form from a fetch (ADR-0018 D3) or from literal data
+        // carried on the node (ADR-0065 D1). Keyed by field name.
+        //
+        // `unknown` rather than the scalar union it used to declare. A field's
+        // value is not always a scalar (a repeater holds rows, a KeyValue a map),
+        // so the old type was already untrue of a fetched prefill for any form
+        // holding one; the literal mode carries the same shapes and the two now
+        // agree.
+        prefill?: Record<string, unknown>;
         // A bulk form modal (ADR-0026 D2) supplies the selection envelope getter
         // merged into the submit body; a page or single-record form omits it.
         selection?: () => SelectionPayload;
@@ -164,9 +171,15 @@ function collectFieldNames(node: OrielNode): Set<string> {
 const initialData: Record<string, FieldValue> = {};
 collectFieldData(props.node, initialData);
 
-// A fetched prefill overrides the registry defaults for the fields it names,
-// leaving any field it omits at its default (ADR-0018 D3).
-Object.assign(initialData, props.prefill ?? {});
+// A prefill overrides the registry defaults for the fields it names, leaving any
+// field it omits at its default (ADR-0018 D3). Both prefill modes land here, so
+// literal data and fetched data seed a form identically (ADR-0065 D1).
+//
+// The cast is where the payload stops being arbitrary JSON and starts being form
+// state. Nothing validates it against the schema on purpose: an omitted key keeps
+// its field default and a key naming no field is inert, which is the tolerance
+// the fetched mode has always had.
+Object.assign(initialData, (props.prefill ?? {}) as Record<string, FieldValue>);
 
 const method = (props.method ?? "post") as "post" | "put" | "patch" | "delete";
 const form = useForm(method, props.action ?? "", initialData);

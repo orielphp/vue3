@@ -14,14 +14,21 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
-import { orielModalKey } from "@/composables/orielModals";
+import { orielModalKey, resolvePrefillData } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { getJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 
-type FieldValue = string | number | boolean;
+/**
+ * A prefill payload's values are ordinary JSON, and `unknown` is the honest type
+ * for them (ADR-0065 D1). It was `string | number | boolean`, which was already
+ * untrue of the FETCHED mode: a form holding a repeater has always had nested
+ * rows come back from its prefill url, and the cast below simply asserted
+ * otherwise. The literal mode carries the same shapes, so both widen together.
+ */
+type PrefillData = Record<string, unknown>;
 
 const props = defineProps<{
     node: OrielNode;
@@ -146,7 +153,13 @@ const formNode = computed<OrielNode>(() => ({ type: "form", children: fields.val
 
 type Status = "loading" | "ready" | "error";
 const status = ref<Status>(props.prefillUrl ? "loading" : "ready");
-const prefill = ref<Record<string, FieldValue>>({});
+// Literal data (ADR-0065 D1) rides the node itself, so it is read here rather
+// than threaded through open(): unlike a url, which a bulk modal rewrites with
+// the selection envelope before opening, the data needs nothing from the caller.
+// It seeds the ref outright, so the modal opens in the ready state with no fetch,
+// no spinner, and no failure branch to reach. The two modes cannot both be
+// present: one wire key holds one value.
+const prefill = ref<PrefillData>(resolvePrefillData(props.node) ?? {});
 const errors = orielErrorMessages();
 
 // The read-only prefill fetch (ADR-0018 D3): one of the project's three
@@ -169,7 +182,7 @@ function load(): void {
 
     void getJson(props.prefillUrl).then((result) => {
         if (result.ok) {
-            prefill.value = typeof result.data === "object" && result.data !== null ? (result.data as Record<string, FieldValue>) : {};
+            prefill.value = typeof result.data === "object" && result.data !== null ? (result.data as PrefillData) : {};
             status.value = "ready";
 
             return;

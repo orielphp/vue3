@@ -86,11 +86,10 @@ export const orielModalKey: InjectionKey<OrielModalContext> = Symbol("oriel-moda
  * effect-opened path so both derive the fetch identically.
  */
 export function resolvePrefillUrl(node: OrielNode): string | undefined {
-    const props = node.props as { action?: string; modal?: { prefill?: boolean | string } } | undefined;
-    const prefill = props?.modal?.prefill;
+    const prefill = modalPrefill(node);
 
     if (prefill === true) {
-        return props?.action;
+        return (node.props as { action?: string } | undefined)?.action;
     }
 
     if (typeof prefill === "string") {
@@ -98,6 +97,34 @@ export function resolvePrefillUrl(node: OrielNode): string | undefined {
     }
 
     return undefined;
+}
+
+/**
+ * The literal prefill data on a modal action (ADR-0065 D1), or undefined when
+ * this action prefills by fetching or not at all.
+ *
+ * One wire key, three readings, discriminated by TYPE: `true` fetches the
+ * action's own url, a string fetches that url, an object IS the data. That is why
+ * this and resolvePrefillUrl() can never both answer for the same node, and why
+ * "a literal beside a url" is not a state the client has to arbitrate: the server
+ * held one value in one setter, so only one of the two can be present.
+ */
+export function resolvePrefillData(node: OrielNode): Record<string, unknown> | undefined {
+    const prefill = modalPrefill(node);
+
+    // Deliberately not `typeof === "object"`: an array is an object in JS, and a
+    // prefill payload is a keyed bag of field values rather than a list.
+    if (prefill === null || typeof prefill !== "object" || Array.isArray(prefill)) {
+        return undefined;
+    }
+
+    return prefill;
+}
+
+function modalPrefill(node: OrielNode): boolean | string | Record<string, unknown> | undefined {
+    const props = node.props as { modal?: { prefill?: boolean | string | Record<string, unknown> } } | undefined;
+
+    return props?.modal?.prefill;
 }
 
 /**
