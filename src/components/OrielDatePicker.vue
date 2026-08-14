@@ -10,11 +10,17 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useOrielField } from "@/composables/orielForm";
+import { displayLabel } from "@/lib/temporalDisplay";
 
-// The wire value is always an ISO Y-m-d string (ADR-0027 D4). The native input
-// is the default; native === false elects the vendored calendar. displayFormat
-// is carried for the calendar; v1 renders a locale medium date there, and the
-// native input's display is browser owned (a recorded divergence).
+// The stored value is always an ISO Y-m-d string (ADR-0027 D4). A date-only field
+// has exactly one legal storage shape, which is why ADR-0066 gave this field no
+// format() while giving one to its two siblings.
+//
+// displayFormat IS READ HERE as of ADR-0066 D2. It had been declared and read by
+// nothing since ADR-0027 while the docs and the parity row both described it
+// working, so an author's format was silently dropped. It applies to the vendored
+// calendar's trigger only; a native input's display belongs to the browser and
+// its locale, which is inert in v5 for the same reason.
 // native defaults to true: the wire omits it at its true default and emits
 // false only for the calendar. Vue coerces an absent boolean prop to false, so
 // withDefaults restores the native-input default when the flag is absent.
@@ -79,14 +85,26 @@ const calendarValue = computed<DateValue | undefined>({
 const minValue = computed(() => toDateValue(props.minDate));
 const maxValue = computed(() => toDateValue(props.maxDate));
 
-const triggerLabel = computed(() => {
-    const value = toDateValue(model.value);
+function onNative(value: string | number): void {
+    model.value = String(value);
+}
 
+const triggerLabel = computed(() => {
+    const stored = model.value ?? "";
+    const value = toDateValue(stored);
+
+    // A stored value the control cannot parse falls back to the placeholder, and
+    // crucially does NOT write anything back: `model` is untouched here and the
+    // native input below is bound one-way, so a value this renderer cannot show
+    // still submits exactly as it arrived (ADR-0066 D3).
     if (value === undefined) {
         return props.placeholder ?? "";
     }
 
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(value.toDate("UTC"));
+    return (
+        displayLabel(stored, "", props.displayFormat) ??
+        new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(value.toDate("UTC"))
+    );
 });
 </script>
 
@@ -109,10 +127,15 @@ const triggerLabel = computed(() => {
                  since color-scheme is scoped to the element it is set on.
                  scheme-light/scheme-dark are static Tailwind v4 utilities, so the
                  literal tokens survive the dist scan. -->
+            <!-- Bound ONE WAY, like both sibling pickers. A native date input
+                 sanitizes a value it cannot parse to the empty string (measured),
+                 so a two-way binding would let the act of DISPLAYING an
+                 unparseable stored value be what erases it. Writes travel back
+                 only through the explicit handler, on a real edit (ADR-0066 D3). -->
             <Input
                 v-if="!useCalendar"
                 :id="id"
-                v-model="model"
+                :model-value="model ?? ''"
                 type="date"
                 class="scheme-light dark:scheme-dark"
                 :min="minDate"
@@ -120,6 +143,7 @@ const triggerLabel = computed(() => {
                 :disabled="disabled"
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
+                @update:model-value="onNative"
                 @blur="live && validate()"
             />
 

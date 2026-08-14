@@ -26,13 +26,21 @@ import { composeTime, splitTime } from "@/lib/temporalFields";
 
 const props = defineProps<{
     /**
-     * The wire time, `H:i:s`, or "" for no value. Optional because a field's
+     * The stored time, `H:i:s` or `H:i`, or "" for no value. Optional because a field's
      * value is undefined until the enclosing form has seeded it, and a control
      * that warned about that would warn on every standalone mount.
      */
     modelValue?: string;
     /** Whether the seconds input renders. The wire's flag is already resolved by the parent field. */
     seconds: boolean;
+    /**
+     * Whether the composed value carries a seconds component (ADR-0066).
+     * Deliberately separate from `seconds`: core permits a field to hide the unit
+     * and still store it, which is what a MySQL `TIME` column wants from a
+     * control that edits to the minute, so two boxes may still owe three
+     * components.
+     */
+    storeSeconds: boolean;
     hoursStep?: number;
     minutesStep?: number;
     secondsStep?: number;
@@ -59,7 +67,7 @@ function toUnit(raw: string | number): number | undefined {
 }
 
 function write(next: TimeParts): void {
-    emit("update:modelValue", composeTime(next, props.seconds));
+    emit("update:modelValue", composeTime(next, props.storeSeconds));
 }
 
 const hour = computed({

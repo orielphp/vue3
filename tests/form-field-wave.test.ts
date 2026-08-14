@@ -71,6 +71,52 @@ describe("OrielDatePicker adapter", () => {
         expect(live.validated).toEqual(["birthday"]);
     });
 
+    it("renders the declared displayFormat on the calendar trigger (ADR-0066 D2)", () => {
+        // The prop shipped in ADR-0027 and was read by NOTHING for three records,
+        // while the parity row and the docs both described it working.
+        const { context } = makeContext({ birthday: "1990-05-01" });
+        const wrapper = mount(OrielDatePicker, {
+            props: { name: "birthday", label: "Birthday", native: false, displayFormat: "d/m/Y" },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="popover-trigger"]').text()).toContain("01/05/1990");
+    });
+
+    it("keeps its locale default when no displayFormat is declared", () => {
+        // The positive control: the assertion above is the format being applied,
+        // not the trigger happening to render digits in that order.
+        const { context } = makeContext({ birthday: "1990-05-01" });
+        const wrapper = mount(OrielDatePicker, {
+            props: { name: "birthday", label: "Birthday", native: false },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="popover-trigger"]').text()).not.toContain("01/05/1990");
+    });
+
+    it("shows nothing for a stored value it cannot parse, and does not rewrite it (ADR-0066 D3)", async () => {
+        // A native date input sanitizes a non-conforming value to "" (measured),
+        // so the act of displaying one must not be what erases it. The control is
+        // bound one way and only a real edit writes back.
+        const { context, values } = makeContext({ birthday: "01/05/1990" });
+        const wrapper = mount(OrielDatePicker, {
+            props: { name: "birthday", label: "Birthday", native: false, placeholder: "Select a date" },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="popover-trigger"]').text()).toContain("Select a date");
+        // The property that matters: the unparseable value still submits as it arrived.
+        expect(values.birthday).toBe("01/05/1990");
+
+        const native = mount(OrielDatePicker, {
+            props: { name: "birthday", label: "Birthday" },
+            ...withForm(context),
+        });
+        await native.vm.$nextTick();
+        expect(values.birthday).toBe("01/05/1990");
+    });
+
     it("scopes color-scheme on the native input so its picker chrome follows the theme (ADR-0027 date amendment)", () => {
         const { context } = makeContext();
         const wrapper = mount(OrielDatePicker, { props: { name: "birthday" }, ...withForm(context) });

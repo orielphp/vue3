@@ -11,14 +11,19 @@ import OrielTimeFields from "@/components/fields/OrielTimeFields.vue";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useOrielField } from "@/composables/orielForm";
-import { datePartOf, nativeTimeStep, timePartOf, toWireTime } from "@/lib/temporalFields";
+import { displayLabel } from "@/lib/temporalDisplay";
+import { composeStorage, datePartOf, nativeTimeStep, storageShape, timePartOf, toNativeDateTime, toStorage } from "@/lib/temporalFields";
 
-// The wire value is always an ISO local datetime string, `Y-m-d\TH:i:s` with no
-// timezone (ADR-0049, riding ADR-0027 D4), whichever control renders. That is
-// also the native `datetime-local` input's own value format, with one wrinkle
-// the native control forces: it drops the seconds component from its value
-// whenever the seconds spinner is hidden, so every write is normalised back to
-// the wire shape through toWireTime().
+// The stored value is a local datetime string with no timezone, and WHICH one is
+// the ADR-0066 storage contract: `Y-m-d H:i:s` by default (v5's own separator,
+// Carbon's toDateTimeString(), a MySQL DATETIME literal), shortened by
+// seconds(false), and switchable to the `T`-separated form through format().
+//
+// Reading is tolerant where writing is exact, because the native control does two
+// things to its own value: it always reports the `T` separator whatever it was
+// given, and it drops the seconds component whenever that component is `:00`.
+// Both are measured rather than assumed. So every write is normalised back into
+// the declared shape through toStorage().
 //
 // native and seconds BOTH default to true: the wire omits each at its true
 // default and emits false only for the vendored calendar / the hidden seconds.
@@ -35,10 +40,12 @@ const props = withDefaults(
         native?: boolean;
         minDate?: string;
         maxDate?: string;
-        // Carried for parity with the DatePicker and inert for the same reason:
-        // the vendored trigger renders a locale medium date beside a 24-hour
-        // time, and the native input's display is browser owned (ADR-0027 D4).
+        // READ as of ADR-0066 D2, on the vendored trigger only; a native input's
+        // display belongs to the browser, which is inert in v5 too.
         displayFormat?: string;
+        // The declared storage format, absent whenever it equals the derivation
+        // this component performs off `seconds` (ADR-0002 canonical form).
+        format?: string;
         captionLayout?: LayoutTypes;
         // Whether the seconds unit renders at all, mapped from v5's seconds().
         seconds?: boolean;
@@ -64,6 +71,11 @@ const { model, error, validate } = useOrielField<string>(() => props.name, props
 const errors = computed(() => (error.value ? [error.value] : undefined));
 
 const useCalendar = computed(() => props.native === false);
+
+// The shape every write is composed into. `seconds` drives whether the seconds
+// INPUT renders; the shape drives whether the stored string carries a seconds
+// component, and core permits the two to differ in exactly one direction.
+const shape = computed(() => storageShape(props.format, props.seconds));
 
 // A field's value is undefined until the enclosing form has seeded it (and stays
 // undefined for a name the form does not carry), so every read goes through this
@@ -117,7 +129,7 @@ const timeValue = computed(() => {
 });
 
 function writeValue(date: string, time: string): void {
-    model.value = date === "" ? "" : `${date}T${time === "" ? "00:00:00" : time}`;
+    model.value = composeStorage(date, time === "" ? "00:00:00" : time, shape.value);
 }
 
 const calendarValue = computed<DateValue | undefined>({
@@ -157,17 +169,30 @@ function onTime(value: string): void {
 }
 
 function onNative(value: string | number): void {
-    model.value = toWireTime(String(value));
+    model.value = toStorage(String(value), shape.value);
 }
 
+// One way, for the native input's `value` only: the HTML5 microsyntax fixes that
+// at `T`-separated. Nothing is written back by rendering it, so a stored value
+// this control cannot show still submits as it arrived (ADR-0066 D3).
+const nativeValue = computed(() => toNativeDateTime(wireValue.value));
+
 const triggerLabel = computed(() => {
-    const date = toDateValue(datePartOf(wireValue.value));
+    const datePart = datePartOf(wireValue.value);
+    const date = toDateValue(datePart);
 
     if (date === undefined) {
         return props.placeholder ?? "";
     }
 
     const time = timeValue.value === "" ? "00:00:00" : timeValue.value;
+
+    const declared = displayLabel(datePart, time, props.displayFormat);
+
+    if (declared !== undefined) {
+        return declared;
+    }
+
     const shown = props.seconds ? time : time.slice(0, 5);
 
     return `${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date.toDate("UTC"))} ${shown}`;
@@ -194,7 +219,7 @@ const triggerLabel = computed(() => {
             <Input
                 v-if="!useCalendar"
                 :id="id"
-                :model-value="wireValue"
+                :model-value="nativeValue"
                 type="datetime-local"
                 class="scheme-light dark:scheme-dark"
                 :min="nativeMin"
@@ -236,6 +261,7 @@ const triggerLabel = computed(() => {
                         <OrielTimeFields
                             :model-value="timeValue"
                             :seconds="seconds"
+                            :store-seconds="shape.seconds"
                             :hours-step="hoursStep"
                             :minutes-step="minutesStep"
                             :seconds-step="secondsStep"
