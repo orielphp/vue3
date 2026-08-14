@@ -5,12 +5,13 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import OrielTimeFields from "@/components/fields/OrielTimeFields.vue";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
-import { nativeTimeStep, toWireTime } from "@/lib/temporalFields";
+import { nativeTimeStep, storageShape, toStorage } from "@/lib/temporalFields";
 
-// The wire value is always an ISO `H:i:s` string (ADR-0049): no date, no
-// timezone, whichever control renders. A native `<input type="time">` drops the
-// seconds component from its own value whenever the seconds spinner is hidden,
-// so every write is normalised back to the wire shape through toWireTime().
+// The stored value carries no date and no timezone, and its shape is the ADR-0066
+// storage contract: `H:i:s` by default, shortened to `H:i` by seconds(false)
+// exactly as v5 shortens it. A native `<input type="time">` drops the seconds
+// component from its own value whenever the seconds spinner is hidden, so every
+// write is normalised back into the declared shape through toStorage().
 //
 // This field carries NO date props at all (no min/max date, no display format,
 // no caption layout): none of them mean anything without a date component, and
@@ -35,6 +36,9 @@ const props = withDefaults(
         default?: string;
         native?: boolean;
         seconds?: boolean;
+        // The declared storage format, absent whenever it equals the derivation
+        // this component performs off `seconds` (ADR-0002 canonical form).
+        format?: string;
         hoursStep?: number;
         minutesStep?: number;
         secondsStep?: number;
@@ -58,6 +62,10 @@ const errors = computed(() => (error.value ? [error.value] : undefined));
 
 const useUnitInputs = computed(() => props.native === false);
 
+// Whether the STORED string carries seconds, which is not the same question as
+// whether the seconds input renders (ADR-0066).
+const shape = computed(() => storageShape(props.format, props.seconds));
+
 // In seconds, and the reason the native control shows or hides its own seconds
 // spinner (v5's DateTimePicker::getStep(), re-read at v5.7.5).
 const step = computed(() =>
@@ -70,7 +78,7 @@ const step = computed(() =>
 );
 
 function onNative(value: string | number): void {
-    model.value = toWireTime(String(value));
+    model.value = toStorage(String(value), shape.value);
 }
 
 function onUnits(value: string): void {
@@ -124,6 +132,7 @@ function onUnits(value: string): void {
                 v-else
                 :model-value="model"
                 :seconds="seconds"
+                :store-seconds="shape.seconds"
                 :hours-step="hoursStep"
                 :minutes-step="minutesStep"
                 :seconds-step="secondsStep"

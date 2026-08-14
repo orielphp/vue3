@@ -22,7 +22,17 @@ vi.mock("@inertiajs/vue3", async () => {
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielColorPicker, OrielDateTimePicker, OrielHidden, OrielNodeRenderer, OrielTimePicker, orielFormKey } from "@/index";
 import { formatColor, parseColor, toColorFormat, toSwatchHex } from "@/lib/colorFormat";
-import { composeTime, nativeTimeStep, splitTime, toWireTime } from "@/lib/temporalFields";
+import {
+    composeStorage,
+    composeTime,
+    datePartOf,
+    nativeTimeStep,
+    splitTime,
+    storageShape,
+    timePartOf,
+    toNativeDateTime,
+    toStorage,
+} from "@/lib/temporalFields";
 import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
 
@@ -92,23 +102,70 @@ describe("nativeTimeStep (v5 DateTimePicker::getStep, re-read at v5.7.5)", () =>
     });
 });
 
-describe("wire time normalisation", () => {
+describe("the storage shape (ADR-0066)", () => {
+    it("derives v5's own format when the wire carries none", () => {
+        // Core omits the prop whenever the format equals this derivation, so an
+        // absent format is the common case rather than a missing value.
+        expect(storageShape(undefined, true)).toEqual({ seconds: true, separator: " " });
+        expect(storageShape(undefined, false)).toEqual({ seconds: false, separator: " " });
+    });
+
+    it("reads both bits off a declared format, which is authoritative", () => {
+        expect(storageShape("Y-m-d\\TH:i:s", true)).toEqual({ seconds: true, separator: "T" });
+        expect(storageShape("Y-m-d\\TH:i", false)).toEqual({ seconds: false, separator: "T" });
+        expect(storageShape("Y-m-d H:i", false)).toEqual({ seconds: false, separator: " " });
+        // The one legal disagreement core permits: the unit is hidden, the value
+        // still carries it (what a MySQL TIME column wants).
+        expect(storageShape("H:i:s", false)).toEqual({ seconds: true, separator: " " });
+    });
+});
+
+describe("normalising a control's value into the storage shape", () => {
     it("restores the seconds a native control drops from its own value", () => {
-        expect(toWireTime("10:30")).toBe("10:30:00");
-        expect(toWireTime("2026-03-04T10:30")).toBe("2026-03-04T10:30:00");
+        expect(toStorage("10:30", { seconds: true, separator: " " })).toBe("10:30:00");
+        expect(toStorage("2026-03-04T10:30", { seconds: true, separator: " " })).toBe("2026-03-04 10:30:00");
     });
 
-    it("leaves a value that already carries seconds alone, and passes the empty value through", () => {
-        expect(toWireTime("10:30:45")).toBe("10:30:45");
-        expect(toWireTime("2026-03-04T10:30:45")).toBe("2026-03-04T10:30:45");
-        expect(toWireTime("")).toBe("");
+    it("rewrites the separator the native control always reports back", () => {
+        // Measured, not assumed: a datetime-local given `2026-08-14 10:00:00`
+        // reads back `2026-08-14T10:00`. Reading is tolerant, writing is exact.
+        expect(toStorage("2026-03-04T10:30:45", { seconds: true, separator: " " })).toBe("2026-03-04 10:30:45");
+        expect(toStorage("2026-03-04 10:30:45", { seconds: true, separator: "T" })).toBe("2026-03-04T10:30:45");
     });
 
-    it("reads and recomposes the units, zeroing the seconds when the field hides them", () => {
+    it("trims to the stored precision, and passes the empty value through", () => {
+        expect(toStorage("10:30:45", { seconds: false, separator: " " })).toBe("10:30");
+        expect(toStorage("2026-03-04T10:30:45", { seconds: false, separator: " " })).toBe("2026-03-04 10:30");
+        expect(toStorage("", { seconds: true, separator: " " })).toBe("");
+    });
+
+    it("splits a stored value on either separator", () => {
+        expect(datePartOf("2026-03-04 10:30:45")).toBe("2026-03-04");
+        expect(datePartOf("2026-03-04T10:30:45")).toBe("2026-03-04");
+        expect(timePartOf("2026-03-04 10:30:45")).toBe("10:30:45");
+        expect(timePartOf("2026-03-04T10:30:45")).toBe("10:30:45");
+        expect(timePartOf("10:30:45")).toBe("");
+    });
+
+    it("projects a stored value into the native control's own T-separated format", () => {
+        expect(toNativeDateTime("2026-03-04 10:30:45")).toBe("2026-03-04T10:30:45");
+        expect(toNativeDateTime("2026-03-04T10:30")).toBe("2026-03-04T10:30");
+        expect(toNativeDateTime("10:30:45")).toBe("10:30:45");
+    });
+
+    it("composes a date and a time into the declared shape", () => {
+        expect(composeStorage("2026-03-04", "10:30:45", { seconds: true, separator: " " })).toBe("2026-03-04 10:30:45");
+        expect(composeStorage("2026-03-04", "10:30:45", { seconds: false, separator: "T" })).toBe("2026-03-04T10:30");
+        expect(composeStorage("", "10:30:45", { seconds: true, separator: " " })).toBe("");
+    });
+
+    it("reads and recomposes the units, storing seconds only when the shape carries them", () => {
         expect(splitTime("09:05:45")).toEqual({ hour: 9, minute: 5, second: 45 });
         expect(splitTime("")).toEqual({ hour: undefined, minute: undefined, second: undefined });
         expect(composeTime({ hour: 9, minute: 5, second: 45 }, true)).toBe("09:05:45");
-        expect(composeTime({ hour: 9, minute: 5, second: 45 }, false)).toBe("09:05:00");
+        // The breaking half: a field that does not store seconds now writes none,
+        // where it used to write :00 for a unit the reader could not set.
+        expect(composeTime({ hour: 9, minute: 5, second: 45 }, false)).toBe("09:05");
         expect(composeTime({ hour: 9, minute: undefined, second: undefined }, true)).toBe("09:00:00");
     });
 });
@@ -206,14 +263,71 @@ describe("OrielDateTimePicker adapter", () => {
         expect(input.attributes("max")).toBe("2026-12-31T23:59:59");
     });
 
-    it("normalises a native write back to the Y-m-d H:i:s wire shape", async () => {
+    it("normalises a native write into the declared storage shape", async () => {
         const { context, values } = makeContext();
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment", seconds: false }, ...withForm(context) });
 
-        // What a datetime-local input hands back with its seconds spinner hidden.
+        // What a datetime-local input hands back with its seconds spinner hidden:
+        // T-separated and one component short. seconds(false) means the declared
+        // format is `Y-m-d H:i`, so the separator is rewritten and no seconds are
+        // invented (ADR-0066's two breaking halves, in one assertion).
+        await wrapper.find('[data-slot="input"]').setValue("2026-03-04T10:30");
+
+        expect(values.appointment).toBe("2026-03-04 10:30");
+    });
+
+    it("writes the T separator when the format declares it, over the same native readback", async () => {
+        // The separator is the free axis ADR-0066 left on this field, and the wire
+        // carries the format only because it diverges from the derivation.
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielDateTimePicker, {
+            props: { name: "appointment", format: "Y-m-d\\TH:i:s" },
+            ...withForm(context),
+        });
+
         await wrapper.find('[data-slot="input"]').setValue("2026-03-04T10:30");
 
         expect(values.appointment).toBe("2026-03-04T10:30:00");
+        wrapper.unmount();
+    });
+
+    it("shows a stored value in the native control's own format without rewriting it", async () => {
+        // The projection is one way: the input needs T-separated, the value stays
+        // space-separated in state until a real edit (ADR-0066 D3).
+        const { context, values } = makeContext({ appointment: "2026-03-04 10:30:00" });
+        const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment" }, ...withForm(context) });
+        await wrapper.vm.$nextTick();
+
+        // The element normalises what it is handed, dropping a `:00` seconds
+        // component — the same behaviour measured in Chromium, and the reason
+        // toStorage() has to put the seconds back on the way in rather than
+        // trusting the readback.
+        expect((wrapper.find('[data-slot="input"]').element as HTMLInputElement).value).toBe("2026-03-04T10:30");
+        // The property that matters: nothing was written back by rendering it.
+        expect(values.appointment).toBe("2026-03-04 10:30:00");
+        wrapper.unmount();
+    });
+
+    it("renders the declared displayFormat on the calendar trigger (ADR-0066 D2)", () => {
+        const { context } = makeContext({ appointment: "2026-03-04 10:30:00" });
+        const wrapper = mount(OrielDateTimePicker, {
+            props: { name: "appointment", label: "Appointment", native: false, displayFormat: "d/m/Y H:i" },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="popover-trigger"]').text()).toContain("04/03/2026 10:30");
+        wrapper.unmount();
+    });
+
+    it("keeps its locale default when no displayFormat is declared", () => {
+        const { context } = makeContext({ appointment: "2026-03-04 10:30:00" });
+        const wrapper = mount(OrielDateTimePicker, {
+            props: { name: "appointment", label: "Appointment", native: false },
+            ...withForm(context),
+        });
+
+        expect(wrapper.find('[data-slot="popover-trigger"]').text()).not.toContain("04/03/2026 10:30");
+        wrapper.unmount();
     });
 
     it("scopes color-scheme on the native input so its picker chrome follows the theme", () => {
@@ -308,7 +422,7 @@ describe("OrielDateTimePicker adapter", () => {
 
         // The parked time is not discarded: the date arrives and the whole value
         // is composed from both.
-        expect(values.appointment).toMatch(/^\d{4}-\d{2}-\d{2}T09:00:00$/);
+        expect(values.appointment).toMatch(/^\d{4}-\d{2}-\d{2} 09:00$/);
         wrapper.unmount();
     });
 
@@ -326,7 +440,7 @@ describe("OrielDateTimePicker adapter", () => {
         minute.dispatchEvent(new Event("input", { bubbles: true }));
         await wrapper.vm.$nextTick();
 
-        expect(values.appointment).toBe("2026-03-04T10:45:00");
+        expect(values.appointment).toBe("2026-03-04 10:45");
         wrapper.unmount();
     });
 
@@ -388,13 +502,32 @@ describe("OrielTimePicker adapter", () => {
         expect(wrapper.find('[data-slot="input"]').attributes("step")).toBe("900");
     });
 
-    it("normalises a native write back to the H:i:s wire shape", async () => {
+    it("normalises a native write into the declared storage shape", async () => {
         const { context, values } = makeContext();
         const wrapper = mount(OrielTimePicker, { props: { name: "slot", seconds: false }, ...withForm(context) });
+
+        // What a time input hands back with its seconds spinner hidden. Under
+        // seconds(false) the declared format is `H:i`, so no seconds are invented.
+        await wrapper.find('[data-slot="input"]').setValue("10:30");
+
+        expect(values.slot).toBe("10:30");
+    });
+
+    it("still stores the seconds a field hides but declares, which is the legal disagreement", async () => {
+        // The positive control for the assertion above: `H:i` is not simply what
+        // seconds(false) always produces. Core permits seconds(false) beside
+        // format('H:i:s') — a control that edits to the minute over a column that
+        // wants three components — and the format is authoritative.
+        const { context, values } = makeContext();
+        const wrapper = mount(OrielTimePicker, {
+            props: { name: "slot", seconds: false, format: "H:i:s" },
+            ...withForm(context),
+        });
 
         await wrapper.find('[data-slot="input"]').setValue("10:30");
 
         expect(values.slot).toBe("10:30:00");
+        wrapper.unmount();
     });
 
     it("scopes color-scheme on the native input so its picker chrome follows the theme", () => {
@@ -448,7 +581,7 @@ describe("OrielTimePicker adapter", () => {
         expect(wrapper.findAll('input[type="number"]').map((unit) => unit.attributes("step"))).toEqual(["2", "15", "5"]);
     });
 
-    it("writes a whole H:i:s value from a single unit, and reads the units back out of it", async () => {
+    it("writes a whole stored value from a single unit, and reads the units back out of it", async () => {
         const { context, values } = makeContext();
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", label: "Time slot", native: false, seconds: false },
@@ -457,15 +590,16 @@ describe("OrielTimePicker adapter", () => {
 
         const units = wrapper.findAll('input[type="number"]');
         await units[0]!.setValue("9");
-        expect(values.slot).toBe("09:00:00");
+        // seconds(false) stores `H:i`, as v5 does (ADR-0066's second breaking half).
+        expect(values.slot).toBe("09:00");
 
         await units[1]!.setValue("30");
-        expect(values.slot).toBe("09:30:00");
+        expect(values.slot).toBe("09:30");
         // The inputs hold no state of their own: they read the value back.
         expect((units[0]!.element as HTMLInputElement).value).toBe("9");
     });
 
-    it("keeps a hidden-seconds field's seconds at zero rather than carrying a stale value", async () => {
+    it("drops a stale seconds component rather than carrying it into a stored value that has none", async () => {
         const { context, values } = makeContext({ slot: "09:05:45" });
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", native: false, seconds: false },
@@ -474,7 +608,9 @@ describe("OrielTimePicker adapter", () => {
 
         await wrapper.findAll('input[type="number"]')[0]!.setValue("11");
 
-        expect(values.slot).toBe("11:05:00");
+        // The :45 the stored value arrived with is gone rather than preserved
+        // behind a control that cannot edit it.
+        expect(values.slot).toBe("11:05");
     });
 
     it("marks every unit input invalid so the whole value reads as the failure it is", () => {
