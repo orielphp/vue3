@@ -6,6 +6,7 @@ import { toast } from "vue-sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { inlineNotifications } from "@/lib/inlineBag";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { shouldShowNotification } from "@/lib/notifications";
 import { textColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
 import OrielToastActions from "@/components/toast/OrielToastActions.vue";
@@ -74,16 +75,12 @@ const STATUS_ICON: Record<NotificationStatus, string> = {
 };
 
 /**
- * Each notification is shown once, keyed on the server-assigned id. A repeat of
- * an id already on screen UPDATES that toast rather than stacking a second one
- * (ADR-0035 N1b): vue-sonner keys on the id passed here, so re-publishing with
- * the same id replaces its content in place. An IDENTICAL repeat is skipped,
- * because a resurfaced prop or a re-render must not restart a toast's timer.
- *
- * The signature is the whole payload, so any visible change counts as a change.
- * One map serves both delivery paths (the shared prop and the inline bag).
+ * Each notification is shown once, keyed on the server-assigned id, with the
+ * ADR-0035 N1b update-in-place semantics. The bookkeeping itself now lives in
+ * `lib/notifications`, because a close-notification effect (ADR-0065 D3) has to
+ * forget an id as well as dismiss it, and that effect is consumed in the effects
+ * host rather than here.
  */
-const seen = new Map<string, string>();
 
 /**
  * The icon vue-sonner should render, or undefined to leave it to the status
@@ -155,13 +152,9 @@ function durationFor(notification: OrielNotification): number | undefined {
 // OrielToaster stays mounted.
 function flush(list: OrielNotification[]): void {
     for (const notification of list) {
-        const signature = JSON.stringify(notification);
-
-        if (seen.get(notification.id) === signature) {
+        if (! shouldShowNotification(notification.id, JSON.stringify(notification))) {
             continue;
         }
-
-        seen.set(notification.id, signature);
 
         const fire = notification.status ? toastFor[notification.status] : toast;
         fire(notification.title, {

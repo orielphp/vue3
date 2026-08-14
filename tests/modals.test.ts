@@ -21,9 +21,17 @@ vi.mock("@inertiajs/vue3", () => ({
     router: { reload },
 }));
 
+// The close-notification effect (ADR-0065 D3) reaches vue-sonner's imperative
+// dismiss. Only that call is mocked; the bookkeeping half of closing is real, so
+// the interplay pin below asserts the actual signature map rather than a double.
+const vueSonner = vi.hoisted(() => ({ toast: { dismiss: vi.fn() } }));
+vi.mock("vue-sonner", () => vueSonner);
+
 import type { OrielNode } from "@/index";
 import { OrielModalHost, useOrielModals } from "@/index";
-import { resolvePrefillUrl } from "@/composables/orielModals";
+import { resolvePrefillData, resolvePrefillUrl } from "@/composables/orielModals";
+import { resetEffectBookkeeping } from "@/lib/effects";
+import { resetNotificationBookkeeping, shouldShowNotification } from "@/lib/notifications";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
@@ -37,6 +45,10 @@ const modals = useOrielModals();
 beforeEach(() => {
     oriel.effects = [];
     pageRegions.value = undefined;
+    // The two bookkeeping records are module-level, so a shared id would leak
+    // between tests and silently no-op the second one.
+    resetEffectBookkeeping();
+    resetNotificationBookkeeping();
     reload.mockReset();
     modals.closeAll();
     spies.warn.mockClear();
@@ -228,5 +240,182 @@ describe("the refresh effect", () => {
 
         expect(reload).toHaveBeenCalledWith({ only: ["regions.tasks"] });
         expect(modals.stack.value).toHaveLength(1);
+    });
+});
+
+// ADR-0065 D2: the window event. The one effect whose whole job is to leave
+// Oriel, so what is asserted is the DOM event a host listener would actually
+// receive rather than anything about the renderer's own state.
+describe("the event effect", () => {
+    function record(name: string): { calls: CustomEvent[]; stop: () => void } {
+        const calls: CustomEvent[] = [];
+        const listener = ((event: Event) => calls.push(event as CustomEvent)) as EventListener;
+
+        window.addEventListener(name, listener);
+
+        return { calls, stop: () => window.removeEventListener(name, listener) };
+    }
+
+    it("dispatches a window CustomEvent carrying the payload as detail", () => {
+        const heard = record("shop:cart-updated");
+        oriel.effects = [{ id: "v1", type: "event", name: "shop:cart-updated", payload: { count: 3 } }];
+
+        shallowMount(OrielModalHost);
+
+        expect(heard.calls).toHaveLength(1);
+        expect(heard.calls[0]?.detail).toEqual({ count: 3 });
+        heard.stop();
+    });
+
+    it("dispatches an empty detail for a name-only event", () => {
+        // The wire omits `payload` entirely when there is none (canonical form),
+        // so the listener must still get an object rather than undefined.
+        const heard = record("printed");
+        oriel.effects = [{ id: "v2", type: "event", name: "printed" }];
+
+        shallowMount(OrielModalHost);
+
+        expect(heard.calls).toHaveLength(1);
+        expect(heard.calls[0]?.detail).toEqual({});
+        heard.stop();
+    });
+
+    // RULE 9, THE IDEMPOTENCE PIN. An effect is a flash consumed on arrival, and
+    // for this member double consumption is directly observable: the listener
+    // fires twice. Counting is the only assertion that can see it, which is why
+    // this counts rather than checking that the event happened.
+    it("fires exactly once for a repeated effect id, however many times it appears", () => {
+        const heard = record("printed");
+        oriel.effects = [
+            { id: "same", type: "event", name: "printed" },
+            { id: "same", type: "event", name: "printed" },
+        ];
+
+        const host = shallowMount(OrielModalHost);
+        // A second mount re-reads the same list, which is the resurfaced-prop path
+        // a partial reload takes; the seen set is module-level so it holds across
+        // hosts exactly as it does across flushes.
+        shallowMount(OrielModalHost);
+        host.unmount();
+
+        expect(heard.calls).toHaveLength(1);
+        heard.stop();
+    });
+
+    it("fires twice for two DISTINCT ids of the same event name", () => {
+        // The positive control for the pin above: "fired once" is only meaningful
+        // if two genuinely different effects still both arrive.
+        const heard = record("printed");
+        oriel.effects = [
+            { id: "one", type: "event", name: "printed" },
+            { id: "two", type: "event", name: "printed" },
+        ];
+
+        shallowMount(OrielModalHost);
+
+        expect(heard.calls).toHaveLength(2);
+        heard.stop();
+    });
+
+    it("dev-warns and dispatches nothing for an event effect naming no event", () => {
+        oriel.effects = [{ id: "v3", type: "event" }];
+
+        shallowMount(OrielModalHost);
+
+        expect(spies.warn).toHaveBeenCalledWith(expect.stringContaining("names no event"));
+        spies.warn.mockClear();
+    });
+});
+
+// ADR-0065 D3: closing a notification by id. The renderer holds the dismissal
+// because Oriel's toaster owns a store rather than a window listener, so unlike
+// v5 this cannot be an application of the event effect above.
+describe("the close-notification effect", () => {
+    it("dismisses the targeted toast and forgets it", () => {
+        const { toast } = vueSonner;
+        toast.dismiss.mockClear();
+
+        oriel.effects = [{ id: "n1", type: "close-notification", target: "greeting" }];
+        shallowMount(OrielModalHost);
+
+        expect(toast.dismiss).toHaveBeenCalledWith("greeting");
+    });
+
+    // THE INTERPLAY PIN. Dismissing is only half of closing. The ADR-0035 N1b
+    // signature map skips an IDENTICAL repeat, so a close that dismissed without
+    // forgetting would leave that signature behind and the same notification
+    // could never be shown again for the life of the page.
+    it("lets the identical notification be shown again after a close", () => {
+        const signature = JSON.stringify({ id: "greeting", title: "Hello" });
+
+        expect(shouldShowNotification("greeting", signature)).toBe(true);
+        // Without the close in between, the identical repeat is correctly skipped.
+        expect(shouldShowNotification("greeting", signature)).toBe(false);
+
+        oriel.effects = [{ id: "n2", type: "close-notification", target: "greeting" }];
+        shallowMount(OrielModalHost);
+
+        expect(shouldShowNotification("greeting", signature)).toBe(true);
+    });
+
+    it("is a silent no-op for an id that is not on screen", () => {
+        // v5's own tolerance (Notifications::removeNotification opens with a
+        // has($id) guard) and closeModal's. A toast that auto-dismissed before the
+        // handler ran is the ordinary case, so this must not warn.
+        oriel.effects = [{ id: "n3", type: "close-notification", target: "long-gone" }];
+
+        expect(() => shallowMount(OrielModalHost)).not.toThrow();
+        expect(spies.warn).not.toHaveBeenCalled();
+    });
+
+    it("consumes a close-notification exactly once", () => {
+        const { toast } = vueSonner;
+        toast.dismiss.mockClear();
+
+        oriel.effects = [
+            { id: "n4", type: "close-notification", target: "greeting" },
+            { id: "n4", type: "close-notification", target: "greeting" },
+        ];
+        shallowMount(OrielModalHost);
+
+        expect(toast.dismiss).toHaveBeenCalledTimes(1);
+    });
+});
+
+// ADR-0065 D1: literal prefill data, on the same wire key the url modes use.
+describe("literal prefill resolution", () => {
+    function modalNode(modal: Record<string, unknown>): OrielNode {
+        return { type: "action", props: { label: "Edit", action: "/users/7", modal }, children: [] };
+    }
+
+    it("reads the data off the node and fetches nothing", () => {
+        const node = modalNode({ prefill: { name: "Ada", role: "admin" } });
+
+        expect(resolvePrefillData(node)).toEqual({ name: "Ada", role: "admin" });
+        expect(resolvePrefillUrl(node)).toBeUndefined();
+    });
+
+    it("keeps nested data whole, so a repeater's rows survive the seam", () => {
+        const node = modalNode({ prefill: { lines: [{ kind: "hours" }, { kind: "fixed" }] } });
+
+        expect(resolvePrefillData(node)).toEqual({ lines: [{ kind: "hours" }, { kind: "fixed" }] });
+    });
+
+    it("answers for exactly one mode, so the two can never both apply", () => {
+        // One wire key, three readings, discriminated by type. This is what makes
+        // "a literal beside a url" not a state the client has to arbitrate.
+        const url = modalNode({ prefill: "/users/7/data" });
+        const marker = modalNode({ prefill: true });
+
+        expect(resolvePrefillData(url)).toBeUndefined();
+        expect(resolvePrefillData(marker)).toBeUndefined();
+        expect(resolvePrefillUrl(url)).toBe("/users/7/data");
+        expect(resolvePrefillUrl(marker)).toBe("/users/7");
+    });
+
+    it("treats an array as no data, a payload being a keyed bag rather than a list", () => {
+        expect(resolvePrefillData(modalNode({ prefill: ["a", "b"] }))).toBeUndefined();
+        expect(resolvePrefillData(modalNode({}))).toBeUndefined();
+        expect(resolvePrefillData(modalNode({ prefill: false }))).toBeUndefined();
     });
 });

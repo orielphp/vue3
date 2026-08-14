@@ -5,7 +5,9 @@ import { isDev } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { orielRegionPropPath } from "@/composables/orielPage";
+import { shouldConsumeEffect } from "@/lib/effects";
 import { inlineEffects } from "@/lib/inlineBag";
+import { closeNotification } from "@/lib/notifications";
 import OrielModal from "./OrielModal.vue";
 
 // A flashed client transition (ADR-0018 D1). Effects are one-shot; the host
@@ -16,6 +18,10 @@ interface OrielEffect {
     node?: OrielNode;
     target?: string;
     region?: string;
+    // ADR-0065 D2: the window event's name and its optional payload. `payload` is
+    // absent rather than empty when the event carries no data, per canonical form.
+    name?: string;
+    payload?: Record<string, unknown>;
 }
 
 interface OrielModalsChrome {
@@ -58,10 +64,20 @@ const chrome = computed(() => {
  *
  * It lives in this host because the host is where effects are CONSUMED, and
  * keeping one switch is what preserves the seen-id dedupe and the unknown-type
- * tolerance for every effect whatever transport carried it. The naming debt is
- * real and recorded: this component owns the modal stack and now also handles a
- * non-modal effect. Extracting an effects host is worth doing when a third
- * non-modal effect arrives, not for the first.
+ * tolerance for every effect whatever transport carried it.
+ *
+ * THE THIRD NON-MODAL EFFECT HAS NOW ARRIVED, which is the threshold this note
+ * used to set for extracting a separate effects host, and the extraction is
+ * REFUSED on inspection rather than deferred again (ADR-0065). A second host
+ * would mount beside this one and read the same effects list, so it would need
+ * its own seen set, and two seen sets over one list is how every effect comes to
+ * be consumed twice: the modal host would fire the event effects it does not
+ * handle straight past its `default` branch while the effects host fired them
+ * too. Consumption has to happen exactly once, which means exactly one consumer.
+ *
+ * So the debt is paid by naming rather than by splitting. This component is the
+ * effects host that also owns the modal stack; the stack is what could be
+ * extracted, not the switch.
  *
  * `router.reload` is an ordinary Inertia visit, so it is outside the non-visit
  * seam by construction: no fetch, no client of our own, and the same partial
@@ -93,17 +109,44 @@ function refreshRegion(region: string | undefined): void {
     router.reload({ only: [orielRegionPropPath(region)] });
 }
 
-// Each effect is processed once, guarded by its server id, the same seen-set
-// discipline OrielToaster uses for notifications.
-const seen = new Set<string>();
-
-function consume(list: OrielEffect[]): void {
-    for (const effect of list) {
-        if (seen.has(effect.id)) {
-            continue;
+/**
+ * The ADR-0065 D2 window event: fire a DOM CustomEvent so the host application's
+ * own JavaScript learns that something happened.
+ *
+ * This is the one effect whose whole job is to leave Oriel. Nothing here
+ * interprets the name or the payload, and nothing executes: `detail` is data
+ * handed to listeners the HOST registered, so what reaches them is whatever the
+ * server said and what they do with it is theirs. The name was already checked
+ * server-side for a shape that cannot shadow a native DOM event.
+ *
+ * `bubbles` is left at its default of false. The event is dispatched ON window,
+ * which is where a `.window`-style listener already sits, and bubbling from the
+ * top of the tree reaches nothing further anyway.
+ *
+ * An effect carrying no name is ignored with a development warning, the same
+ * tolerance `refresh` gives a nameless region: an effect is one-shot and may
+ * legitimately outlive the page shape that raised it.
+ */
+function fireEvent(name: string | undefined, payload: Record<string, unknown> | undefined): void {
+    if (name === undefined || name === "") {
+        if (isDev()) {
+            console.warn("[oriel] Ignoring an event effect that names no event.");
         }
 
-        seen.add(effect.id);
+        return;
+    }
+
+    window.dispatchEvent(new CustomEvent(name, { detail: payload ?? {} }));
+}
+
+// Each effect is acted on once, guarded by its server id. The record lives in
+// `lib/effects` rather than here, so the guarantee is "once" rather than "once
+// per host lifetime"; see that module for why the distinction started mattering.
+function consume(list: OrielEffect[]): void {
+    for (const effect of list) {
+        if (! shouldConsumeEffect(effect.id)) {
+            continue;
+        }
 
         switch (effect.type) {
             case "open-modal":
@@ -127,6 +170,20 @@ function consume(list: OrielEffect[]): void {
                 break;
             case "refresh":
                 refreshRegion(effect.region);
+
+                break;
+            case "event":
+                fireEvent(effect.name, effect.payload);
+
+                break;
+            case "close-notification":
+                // Silent on an id that is not on screen (ADR-0065 D3): a toast
+                // that dismissed itself before the handler ran is the ordinary
+                // case, not an author error, so unlike an unknown region this
+                // warns about nothing.
+                if (effect.target !== undefined) {
+                    closeNotification(effect.target);
+                }
 
                 break;
             default:
