@@ -317,6 +317,19 @@ function alignmentClass(alignment: string | undefined): string | undefined {
     return undefined;
 }
 
+/**
+ * The header's alignment, with the start default EXPLICIT. A th's UA default
+ * is `text-align: center`, so start has to be a class of its own — and it
+ * cannot sit in the static class list, because these are plain CSS classes
+ * with equal specificity: a static `text-start` beside a bound `text-end`
+ * resolves by STYLESHEET order, and the visual pass caught the Amount heading
+ * painting start-aligned while the `text-end` class sat right there in the
+ * DOM. One binding, one alignment class, no fight.
+ */
+function headerAlignmentClass(alignment: string | undefined): string {
+    return alignmentClass(alignment) ?? "text-start";
+}
+
 // The exact patterns a wizard step containing this repeater has to send, exposed
 // so the step can ask rather than guess (ADR-0043 I1).
 defineExpose({ precognitionPatterns: () => precognitionPatterns(props.node, field.value) });
@@ -617,8 +630,8 @@ async function focusGrip(id: number): Promise<void> {
                             v-for="(column, columnIndex) in tableColumns"
                             :key="columnIndex"
                             scope="col"
-                            class="text-muted-foreground p-3 text-start text-sm font-medium"
-                            :class="[alignmentClass(column.alignment), column.wrapHeader ? undefined : 'whitespace-nowrap']"
+                            class="text-muted-foreground p-3 text-sm font-medium"
+                            :class="[headerAlignmentClass(column.alignment), column.wrapHeader ? undefined : 'whitespace-nowrap']"
                             :style="column.width ? { width: column.width } : undefined"
                         >
                             <span :class="column.hiddenHeaderLabel ? 'sr-only' : undefined">{{ column.label }}</span><span v-if="columnRequired(columnIndex)" aria-hidden="true" class="text-destructive"> *</span>
