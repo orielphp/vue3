@@ -4,6 +4,16 @@ import { deepCloneRow, expandedItems, orphanedErrorKeys, submittedKeyFor } from 
 import type { OrielNode } from "@/protocol";
 
 /**
+ * The reserved name a submitted row carries its record key under (ADR-0067 D1).
+ *
+ * It must match `Repeater::RECORD_KEY` in the core package. It is a fixed
+ * reserved name rather than the relation's own key name so an author's field
+ * called `id` can never be mistaken for the identity, and so the server strips
+ * it with one unconditional unset before the row reaches the write.
+ */
+export const RECORD_KEY = "__key";
+
+/**
  * The machinery behind a field that owns an ordered collection of item subtrees
  * (ADR-0043 B1).
  *
@@ -40,6 +50,18 @@ export interface CollectionItem {
     readonly label?: string;
     /** The block type, for a field whose items are typed. Absent for a repeater. */
     readonly blockType?: string;
+    /**
+     * The related record this item IS, when the field is relationship-backed
+     * (ADR-0067 D1). Server-sourced, unlike `id` above, and it DOES go back on
+     * the wire — under the reserved row key, so the server can tell which row of
+     * the relation a submitted item claims.
+     *
+     * Absent means "no claim", which is exactly what a newly added row and a
+     * clone both are. Nothing here addresses by it: reads and writes still go
+     * through `addressOf()`'s positional index, and a reorder still goes through
+     * the client-minted `id`.
+     */
+    readonly recordKey?: string | number;
     collapsed: boolean;
 }
 
@@ -145,7 +167,22 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         // form a payload still pointing at this field's own nested objects, so a
         // later in-place write reaches into state that has already been handed
         // over, including state a request may be carrying (ADR-0062).
-        model.value = rows.value.map((row) => deepCloneRow(row));
+        //
+        // Identity is merged in HERE rather than held in the row, so nothing
+        // below this line can edit it: a row is the author's field values and
+        // stays that, and the reserved key is attached at the moment the payload
+        // leaves. An item with no key contributes none, which is the create
+        // marker (ADR-0067 D1).
+        model.value = rows.value.map((row, position) => {
+            const clone = deepCloneRow(row);
+            const recordKey = items.value[position]?.recordKey;
+
+            if (recordKey === undefined || clone === null || typeof clone !== "object" || Array.isArray(clone)) {
+                return clone;
+            }
+
+            return { ...(clone as Record<string, unknown>), [RECORD_KEY]: recordKey } as TRow;
+        });
     }
 
     function snapshot(): void {
@@ -329,9 +366,19 @@ export function useItemCollection<TRow = Record<string, unknown>>(
             return;
         }
 
+        // The clone takes a fresh client id AND drops any record key: a copy of a
+        // row is a NEW record, never a second claim on the one it came from
+        // (ADR-0067 D4b). Keeping it would make two submitted rows claim one
+        // record, and the second would overwrite the first. v5 lands the same way
+        // by accident — its clone mints a fresh uuid, so the copy misses the
+        // existing-records map — but it copies the source's whole attribute set
+        // INCLUDING the primary key into the new row's data, which a
+        // mass-assignable model then fills.
+        const { recordKey: _cloned, ...identityless } = source;
+
         items.value = [
             ...items.value.slice(0, position + 1),
-            { ...source, id: nextItemId++ },
+            { ...identityless, id: nextItemId++ },
             ...items.value.slice(position + 1),
         ];
         // Deep, not shallow. A shallow copy left a duplicated Builder block
