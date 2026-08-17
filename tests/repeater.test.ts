@@ -1427,6 +1427,58 @@ describe("table mode (ADR-0064 D2)", () => {
         expect(wrapper.findAll("tbody tr")[0]!.findAll('[data-slot="oriel-repeater-cell"]')).toHaveLength(2);
         expect(form.state["lines"]).toEqual([{ item: "Venue", amount: "1200", kind: "line" }]);
     });
+
+    // ADR-0064 amendment 2026-08-17 (V0). One vertical-align class per cell, and
+    // exactly one: `align-top` and `align-middle` have equal specificity, so a
+    // leftover static default beside a bound override would resolve by
+    // stylesheet order — the defect the header alignment already paid for.
+    it("resolves each column's vertical alignment onto its own cells, one class each", () => {
+        const { wrapper } = mountRepeater(
+            tableNode([{ item: "Venue", amount: "1200" }], {
+                columns: [
+                    { label: "Item", verticalAlignment: "center" },
+                    { label: "Amount", verticalAlignment: "end" },
+                ],
+            }),
+        );
+
+        const cells = wrapper.findAll("tbody tr")[0]!.findAll('[data-slot="oriel-repeater-cell"]');
+
+        expect(cells[0]!.classes()).toContain("align-middle");
+        expect(cells[1]!.classes()).toContain("align-bottom");
+
+        // The negative half: no cell carries two of them.
+        for (const cell of cells) {
+            expect(cell.classes().filter((name) => name.startsWith("align-"))).toHaveLength(1);
+        }
+    });
+
+    it("falls back to align-top when a column declares no vertical alignment", () => {
+        // The positive control for the omitted "start" default core serializes:
+        // a column with no verticalAlignment key must paint what every table
+        // repeater painted before this prop existed.
+        const { wrapper } = mountRepeater(tableNode([{ item: "Venue", amount: "1200" }]));
+
+        for (const cell of wrapper.findAll("tbody tr")[0]!.findAll('[data-slot="oriel-repeater-cell"]')) {
+            expect(cell.classes()).toContain("align-top");
+            expect(cell.classes()).not.toContain("align-middle");
+        }
+    });
+
+    it("leaves the header alone, because v5 reads this on the cell only", () => {
+        // Not a coverage nicety: this is the one assertion that pins cell-only.
+        // A verticalAlignment that leaked into headerAlignmentClass would still
+        // pass both tests above.
+        const { wrapper } = mountRepeater(
+            tableNode([{ item: "Venue", amount: "1200" }], {
+                columns: [{ label: "Item", verticalAlignment: "center" }, { label: "Amount" }],
+            }),
+        );
+
+        for (const header of wrapper.findAll("th")) {
+            expect(header.classes().filter((name) => name.startsWith("align-"))).toHaveLength(0);
+        }
+    });
 });
 
 /**

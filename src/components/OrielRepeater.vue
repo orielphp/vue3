@@ -51,6 +51,7 @@ interface Translations {
 interface RepeaterTableColumn {
     label: string;
     alignment?: string;
+    verticalAlignment?: string;
     width?: string;
     wrapHeader?: boolean;
     hiddenHeaderLabel?: boolean;
@@ -335,6 +336,29 @@ function alignmentClass(alignment: string | undefined): string | undefined {
  */
 function headerAlignmentClass(alignment: string | undefined): string {
     return alignmentClass(alignment) ?? "text-start";
+}
+
+/**
+ * A column's CROSS-axis alignment, on its cells only (ADR-0064 amendment
+ * 2026-08-17). v5 reads this in exactly one place too, on the td
+ * (`Repeater.php:2070`), and a header row one line tall has no cross-axis space
+ * to distribute, so there is no header twin here and no divergence to record.
+ *
+ * The start default is EXPLICIT for the reason headerAlignmentClass above spells
+ * out: `align-top` and `align-middle` are plain classes of equal specificity, so
+ * a static `align-top` beside a bound `align-middle` would resolve by stylesheet
+ * order rather than by intent. One binding, one vertical-align class.
+ */
+function cellVerticalAlignmentClass(verticalAlignment: string | undefined): string {
+    if (verticalAlignment === "center") {
+        return "align-middle";
+    }
+
+    if (verticalAlignment === "end") {
+        return "align-bottom";
+    }
+
+    return "align-top";
 }
 
 // The exact patterns a wizard step containing this repeater has to send, exposed
@@ -703,8 +727,11 @@ async function focusGrip(id: number): Promise<void> {
                         <td
                             v-for="(cell, columnIndex) in cellsFor(entry)"
                             :key="columnIndex"
-                            class="p-3 align-top"
-                            :class="alignmentClass(tableColumns[columnIndex]?.alignment)"
+                            class="p-3"
+                            :class="[
+                                alignmentClass(tableColumns[columnIndex]?.alignment),
+                                cellVerticalAlignmentClass(tableColumns[columnIndex]?.verticalAlignment),
+                            ]"
                             data-slot="oriel-repeater-cell"
                         >
                             <OrielNodeRenderer v-if="cell" :node="cell" />
