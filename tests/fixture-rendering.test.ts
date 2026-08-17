@@ -1891,6 +1891,30 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll("input")).not.toHaveLength(0);
     },
 
+    "nodes/repeater-relationship.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeater-relationship.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The identity is INERT to the rendering, which is the point: two rows
+        // that look exactly like a plain repeater's, with the record key riding
+        // as data rather than as anything the reader can see (ADR-0067 D1).
+        const items = wrapper.findAll('[data-slot="oriel-repeater-item"]');
+        expect(items).toHaveLength(2);
+        expect((items[0]!.find("input").element as HTMLInputElement).value).toBe("Draft the brief");
+        expect((items[1]!.find("input").element as HTMLInputElement).value).toBe("Book the room");
+
+        // The key is DATA, never chrome: it appears nowhere in what the reader
+        // sees. The submitted payload is where it does appear, and that is
+        // asserted in repeater.test.ts against a real form context.
+        expect(wrapper.text()).not.toContain("7");
+        expect(wrapper.text()).not.toContain("12");
+
+        // Reordering is drawn, because the fixture declares an order column for
+        // it to persist to. Read off the grip's accessible name, which is the
+        // control's own identity rather than a wrapper's slot.
+        expect(wrapper.findAll('[aria-label^="Reorder item"]')).toHaveLength(2);
+    },
+
     "nodes/repeater-simple.json": () => {
         const node = loadFixture<OrielNode>("nodes/repeater-simple.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

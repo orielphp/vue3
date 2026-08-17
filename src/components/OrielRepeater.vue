@@ -168,6 +168,13 @@ const collection = useItemCollection<unknown>({
     describe: (node) => ({
         nodes: node.children ?? [],
         label: typeof node.props?.label === "string" ? node.props.label : undefined,
+        // ADR-0067 D1. Only a relationship-backed repeater's EXPANDED items carry
+        // one; the template never does, so a row instantiated from it is a create
+        // by construction rather than by a rule anybody had to write.
+        recordKey:
+            typeof node.props?.recordKey === "string" || typeof node.props?.recordKey === "number"
+                ? node.props.recordKey
+                : undefined,
     }),
     newRow: (template) =>
         simple.value ? simpleRow(template) : rowFromNodes(template.children ?? [], field.value, emptyValueFor),

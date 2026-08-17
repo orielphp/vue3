@@ -1428,3 +1428,92 @@ describe("table mode (ADR-0064 D2)", () => {
         expect(form.state["lines"]).toEqual([{ item: "Venue", amount: "1200", kind: "line" }]);
     });
 });
+
+/**
+ * ADR-0067 D1: the identity the client carries, asserted where rule 9 says it
+ * has to be — in the PAYLOAD the client would send, not in the DOM the server
+ * could have produced either way.
+ */
+describe("repeater relationship identity", () => {
+    function relationshipNode(keys: Array<number | undefined>): OrielNode {
+        const node = repeaterNode(keys.map(() => ({})));
+
+        node.children = (node.children ?? []).map((child, index) => {
+            const key = keys[index];
+
+            return key === undefined ? child : { ...child, props: { ...child.props, recordKey: key } };
+        });
+
+        return node;
+    }
+
+    it("submits each existing row's key under the reserved name, beside its values", () => {
+        const { form } = mountRepeater(relationshipNode([7, 12]));
+
+        expect(form.state["items"]).toEqual([
+            { title: "", email: "", __key: 7 },
+            { title: "", email: "", __key: 12 },
+        ]);
+    });
+
+    it("submits no key at all for a repeater whose items carry none", () => {
+        const { form } = mountRepeater(repeaterNode([{}, {}]));
+
+        // The create marker is ABSENCE, so a plain repeater's body is unchanged
+        // by this feature — the wire does not move for anything that was already
+        // shipping.
+        expect(form.state["items"]).toEqual([
+            { title: "", email: "" },
+            { title: "", email: "" },
+        ]);
+    });
+
+    it("gives a newly added row no key, which is what marks it a create", async () => {
+        const { form, wrapper } = mountRepeater(relationshipNode([7]));
+
+        await wrapper.find('[data-slot="oriel-repeater-add"]').trigger("click");
+
+        const rows = form.state["items"] as Array<Record<string, unknown>>;
+
+        expect(rows).toHaveLength(2);
+        expect(rows[0]!["__key"]).toBe(7);
+        expect(rows[1]).not.toHaveProperty("__key");
+    });
+
+    it("DROPS the key when a row is cloned, so the copy is a new record", () => {
+        const { form, wrapper } = mountRepeater(relationshipNode([7, 12]));
+        const component = wrapper.findComponent({ name: "OrielRepeater" });
+
+        (component.vm as unknown as { duplicateItem: (position: number) => void }).duplicateItem(0);
+
+        const rows = form.state["items"] as Array<Record<string, unknown>>;
+
+        // Three rows, and only the two originals claim anything. A clone that
+        // kept its source's key would make two rows claim one record, and the
+        // second would overwrite the first.
+        expect(rows).toHaveLength(3);
+        expect(rows[0]!["__key"]).toBe(7);
+        expect(rows[1]).not.toHaveProperty("__key");
+        expect(rows[2]!["__key"]).toBe(12);
+    });
+
+    it("keeps each key with its own row through a reorder", () => {
+        const { form, wrapper } = mountRepeater(relationshipNode([7, 12]));
+        const component = wrapper.findComponent({ name: "OrielRepeater" });
+
+        (component.vm as unknown as { move: (from: number, to: number) => void }).move(0, 1);
+
+        const rows = form.state["items"] as Array<Record<string, unknown>>;
+
+        expect(rows.map((row) => row["__key"])).toEqual([12, 7]);
+    });
+
+    it("drops a removed row's key with the row", () => {
+        const { form, wrapper } = mountRepeater(relationshipNode([7, 12]));
+        const component = wrapper.findComponent({ name: "OrielRepeater" });
+
+        (component.vm as unknown as { removeItem: (position: number) => void }).removeItem(0);
+
+        expect((form.state["items"] as Array<Record<string, unknown>>).map((row) => row["__key"])).toEqual([12]);
+    });
+});
