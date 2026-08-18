@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, X } from "@lucide/vue
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
 import { computed, inject, nextTick, provide, ref, useId, watchEffect } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,15 +67,8 @@ interface Translations {
 // the true default — the trap OrielKeyValue, OrielDatePicker's `native` and
 // OrielTagsInput's `showSuggestionsWhenEmpty` each already record.
 const props = withDefaults(
-    defineProps<{
+    defineProps<OrielFieldProps & {
     node: OrielNode;
-    name?: string;
-    label?: string;
-    helperText?: string;
-    hiddenLabel?: boolean;
-    required?: boolean;
-    disabled?: boolean;
-    live?: boolean;
     minItems?: number;
     maxItems?: number;
     reorderable?: boolean;

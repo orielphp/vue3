@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import OrielTimeFields from "@/components/fields/OrielTimeFields.vue";
@@ -25,14 +26,11 @@ import { nativeTimeStep, storageShape, toStorage } from "@/lib/temporalFields";
 // `<input type="time">`, so getting that wrong would replace the default
 // rendering rather than an edge case.
 const props = withDefaults(
-    defineProps<{
-        name?: string;
-        label?: string;
+    defineProps<OrielFieldProps & OrielAffixProps & {
         // Rendered by the native control only: the vendored unit inputs carry
         // their own HH/MM/SS placeholders, since a single hint cannot sit in
         // three boxes.
         placeholder?: string;
-        helperText?: string;
         default?: string;
         native?: boolean;
         seconds?: boolean;
@@ -42,23 +40,12 @@ const props = withDefaults(
         hoursStep?: number;
         minutesStep?: number;
         secondsStep?: number;
-        disabled?: boolean;
-        required?: boolean;
-        live?: boolean;
-        hiddenLabel?: boolean;
-        prefix?: string;
-        suffix?: string;
-        prefixIcon?: string;
-        suffixIcon?: string;
-        prefixIconColor?: string;
-        suffixIconColor?: string;
     }>(),
     { native: true, seconds: true },
 );
 
 const id = useId();
-const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
 const useUnitInputs = computed(() => props.native === false);
 

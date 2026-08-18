@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import {useId} from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { useOrielField } from "@/composables/orielForm";
@@ -9,23 +10,15 @@ import { useOrielField } from "@/composables/orielForm";
 // restores the true default when the flag is absent (the same pattern the
 // DatePicker uses for native and TagsInput uses for showSuggestionsWhenEmpty).
 const props = withDefaults(
-    defineProps<{
-        name?: string;
-        label?: string;
-        helperText?: string;
+    defineProps<OrielFieldProps & {
         default?: boolean;
-        disabled?: boolean;
-        required?: boolean;
-        live?: boolean;
-        hiddenLabel?: boolean;
         inline?: boolean;
     }>(),
     { inline: true },
 );
 
 const id = useId();
-const { model, error, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
 </script>
 
 <template>

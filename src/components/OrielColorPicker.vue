@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -26,28 +27,13 @@ import { formatColor, parseColor, toColorFormat, toSwatchHex } from "@/lib/color
  * does not fix it. There is no translations bag on this node (core emits only
  * name, label, format, and default), so the name is composed from the label.
  */
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
+const props = defineProps<OrielFieldProps & OrielAffixProps & {
     default?: string;
     /** hex (the wire default, and absent then), hsl, rgb, or rgba. */
-    format?: string;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
-    prefix?: string;
-    suffix?: string;
-    prefixIcon?: string;
-    suffixIcon?: string;
-    prefixIconColor?: string;
-    suffixIconColor?: string;
-}>();
+    format?: string;}>();
 
 const id = useId();
-const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
 // Absent means hex on the wire (ADR-0002 canonical form), and an unknown string
 // is treated as hex rather than trusted: core validates the format at build time,

@@ -11,6 +11,7 @@ import {
     useFilter,
 } from "reka-ui";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { TagsInputItem, TagsInputItemDelete, TagsInputItemText } from "@/components/ui/tags-input";
 import { useTagsCombobox } from "@/composables/orielTagsCombobox";
@@ -30,19 +31,12 @@ import { cn } from "@/lib/utils";
 // so withDefaults restores the browse-all default when the flag is absent (the
 // same pattern the DatePicker uses for native).
 const props = withDefaults(
-    defineProps<{
-        name?: string;
-        label?: string;
+    defineProps<OrielFieldProps & {
         placeholder?: string;
-        helperText?: string;
         suggestions?: string[];
         default?: string[];
         translations?: { remove?: string; suggestions?: string; no_suggestions?: string };
-        disabled?: boolean;
-        required?: boolean;
-        live?: boolean;
         showSuggestionsWhenEmpty?: boolean;
-        hiddenLabel?: boolean;
     }>(),
     { showSuggestionsWhenEmpty: true },
 );

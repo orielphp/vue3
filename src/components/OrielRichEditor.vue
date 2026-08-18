@@ -39,8 +39,10 @@ import {
 } from "@lucide/vue";
 import type { Component } from "vue";
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
 import { sendForm } from "@/lib/nonVisit";
 
@@ -80,16 +82,9 @@ import { sendForm } from "@/lib/nonVisit";
  * tab stop, in the document order, and measurable. It also removes the need for
  * `@tiptap/extension-bubble-menu` entirely.
  */
-const props = defineProps<{
-    name?: string;
-    label?: string;
+const props = defineProps<OrielFieldProps & {
     placeholder?: string;
-    helperText?: string;
     default?: string;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
     toolbarButtons?: string[][];
     fileAttachmentsUrl?: string;
     fileAttachmentsMethod?: string;
@@ -100,8 +95,7 @@ const props = defineProps<{
      * hand-built node (a test, a fixture) still renders named controls rather than
      * bare icons.
      */
-    translations?: Record<string, string>;
-}>();
+    translations?: Record<string, string>;}>();
 
 const id = useId();
 
@@ -197,11 +191,7 @@ function t(key: string): string {
     return props.translations?.[key] ?? FALLBACKS[key] ?? key;
 }
 
-const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
-
-const DEFAULT_ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
-const DEFAULT_ATTACHMENT_MAX_SIZE = 12288;
+const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
 /** The eleven cell operations, fixed rather than configurable, exactly as the core declares them. */
 const TABLE_TOOLS = [

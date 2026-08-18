@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import {useId} from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useOrielField } from "@/composables/orielForm";
@@ -11,23 +12,14 @@ interface RadioOption {
     label: string;
 }
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
+const props = defineProps<OrielFieldProps & {
     options?: RadioOption[];
     descriptions?: Record<string, string>;
     default?: string | number;
-    inline?: boolean;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
-}>();
+    inline?: boolean;}>();
 
 const labelId = useId();
-const { model, error, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
 
 function optionId(value: string | number): string {
     return `${labelId}-${String(value)}`;

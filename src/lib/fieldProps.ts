@@ -1,0 +1,42 @@
+/**
+ * The prop sets an adapter shares with its siblings, declared once.
+ *
+ * Every field adapter maps the same handful of wire keys — the name it binds to,
+ * its label and helper text, and the three flags the core emits only when true.
+ * Seventeen adapters declared those seven lines independently, and the six affix
+ * keys were declared seven more times on top of the child component that owns
+ * their shape, so adding one shared field concern to the protocol meant editing
+ * seventeen files by hand and remembering all of them.
+ *
+ * These are TYPES ONLY, erased at compile time: Vue reads them to generate the
+ * same runtime prop declarations the inline literals generated, so no rendered
+ * output changes. Each adapter still spells out the props that are ITS OWN
+ * (a default's type differs per field, and so do its tuners), which is where the
+ * per-adapter reading value actually is.
+ *
+ * An adapter that declares only SOME of a set keeps its literal rather than
+ * joining: adding a prop an adapter never declared would take that key out of
+ * attribute fall-through, which is a behaviour change and not a cleanup.
+ */
+export interface OrielFieldProps {
+    name?: string;
+    label?: string;
+    helperText?: string;
+    disabled?: boolean;
+    required?: boolean;
+    live?: boolean;
+    hiddenLabel?: boolean;
+}
+
+/**
+ * The affix keys, shared by the six fields that draw one and by `OrielTextEntry`,
+ * which renders the same decoration on a read-only surface.
+ */
+export interface OrielAffixProps {
+    prefix?: string;
+    suffix?: string;
+    prefixIcon?: string;
+    suffixIcon?: string;
+    prefixIconColor?: string;
+    suffixIconColor?: string;
+}

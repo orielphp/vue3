@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -28,21 +29,13 @@ interface CheckboxListTranslations {
     deselect_all?: string;
 }
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
+const props = defineProps<OrielFieldProps & {
     options?: CheckboxOption[];
     columns?: number;
     default?: OptionValue[];
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
     searchable?: boolean;
     bulkToggleable?: boolean;
-    translations?: CheckboxListTranslations;
-}>();
+    translations?: CheckboxListTranslations;}>();
 
 const labelId = useId();
 const { model, error, validate } = useOrielField<OptionValue[]>(() => props.name, props.default ?? []);

@@ -2,28 +2,20 @@
 import { computed, useId } from "vue";
 import { Switch } from "@/components/ui/switch";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { useOrielField } from "@/composables/orielForm";
 import { surfaceColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
+const props = defineProps<OrielFieldProps & {
     default?: boolean;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
     onIcon?: string;
     offIcon?: string;
     onColor?: string;
-    offColor?: string;
-}>();
+    offColor?: string;}>();
 
 const id = useId();
-const { model, error, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
 
 // The icon rides INSIDE the vendored thumb through its own `thumb` slot
 // (SwitchThumb already exposes one; the vendored file needs no edit), and is
