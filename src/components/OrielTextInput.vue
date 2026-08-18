@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import {useId} from "vue";
+import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -14,32 +15,17 @@ import { useOrielField } from "@/composables/orielForm";
  * they constrain typing and nothing else; the FormRequest stays the validation
  * authority (ADR-0005), which is exactly what the attribute pair means in v5 too.
  */
-const props = defineProps<{
-    name?: string;
-    label?: string;
+const props = defineProps<OrielFieldProps & OrielAffixProps & {
     placeholder?: string;
-    helperText?: string;
     default?: string;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
-    prefix?: string;
-    suffix?: string;
-    prefixIcon?: string;
-    suffixIcon?: string;
-    prefixIconColor?: string;
-    suffixIconColor?: string;
     maxLength?: number;
     minLength?: number;
     inputMode?: string;
     step?: number | string;
-    inputType?: string;
-}>();
+    inputType?: string;}>();
 
 const id = useId();
-const { model, error, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
 </script>
 
 <template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
@@ -43,10 +44,7 @@ interface Translations {
     too_many: string;
 }
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
+const props = defineProps<OrielFieldProps & {
     uploadUrl?: string;
     multiple?: boolean;
     maxFiles?: number;
@@ -57,12 +55,7 @@ const props = defineProps<{
     minSize?: number;
     default?: string | string[];
     files?: FileDescriptor[];
-    translations?: Partial<Translations>;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
-}>();
+    translations?: Partial<Translations>;}>();
 
 type Value = string | string[];
 

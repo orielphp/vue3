@@ -48,6 +48,7 @@ import {
 import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -78,37 +79,23 @@ import type { OrielNode } from "@/protocol";
 // when the options miss it, so a prefilled form renders its label with zero
 // fetches (the ADR-0031 D5 edit-value guarantee); an unresolvable value
 // falls back to its raw string form.
-const props = defineProps<{
-    name?: string;
-    label?: string;
+const props = defineProps<OrielFieldProps & OrielAffixProps & {
     placeholder?: string;
-    helperText?: string;
     options?: SelectOption[];
     selectedOptions?: SelectOption[];
     default?: string | number | Array<string | number>;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
     multiple?: boolean;
     searchable?: boolean;
     optionsUrl?: string;
     lazyOptions?: boolean;
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
-    hiddenLabel?: boolean;
-    prefix?: string;
-    suffix?: string;
-    prefixIcon?: string;
-    suffixIcon?: string;
-    prefixIconColor?: string;
-    suffixIconColor?: string;
     // ADR-0046 and ADR-0053: the two option-form chrome objects. The forms
     // themselves ride the node's `create-option` and `edit-option` slots, which is
     // why this adapter takes the raw node.
     createOption?: OptionModalChrome;
     editOption?: OptionModalChrome;
-    node?: OrielNode;
-}>();
+    node?: OrielNode;}>();
 
 const id = useId();
 const combobox = computed(() => (props.multiple ?? false) || (props.searchable ?? false) || props.optionsUrl !== undefined);
@@ -116,7 +103,6 @@ const combobox = computed(() => (props.multiple ?? false) || (props.searchable ?
 const fallback = props.multiple ? (Array.isArray(props.default) ? props.default : []) : (props.default ?? "");
 const { model, error, errors, validate } = useOrielField<unknown>(() => props.name, fallback);
 const hasError = computed(() => errors.value.length > 0);
-const singleErrors = computed(() => (error.value ? [error.value] : undefined));
 
 // The selected values, mode-normalized: a multiple select holds a list, a
 // single select holds one scalar mapped to a zero-or-one list.
@@ -788,6 +774,6 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         </OrielAffixes>
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="combobox ? errors : singleErrors" />
+        <FieldError :errors="errors" />
     </Field>
 </template>

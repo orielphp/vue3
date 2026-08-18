@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { CalendarDate, parseDate } from "@internationalized/date";
+import { CalendarDate } from "@internationalized/date";
 import { CalendarIcon } from "@lucide/vue";
 import type { DateValue } from "reka-ui";
+import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
+import { toDateValue } from "@/lib/temporalFields";
 import { computed, useId } from "vue";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Button } from "@/components/ui/button";
@@ -25,11 +27,8 @@ import { displayLabel } from "@/lib/temporalDisplay";
 // false only for the calendar. Vue coerces an absent boolean prop to false, so
 // withDefaults restores the native-input default when the flag is absent.
 const props = withDefaults(
-    defineProps<{
-        name?: string;
-        label?: string;
+    defineProps<OrielFieldProps & OrielAffixProps & {
         placeholder?: string;
-        helperText?: string;
         default?: string;
         native?: boolean;
         minDate?: string;
@@ -39,37 +38,14 @@ const props = withDefaults(
         // the month and year into dropdowns. Absent renders the plain prev/next
         // heading. Inert on the native input.
         captionLayout?: LayoutTypes;
-        disabled?: boolean;
-        required?: boolean;
-        live?: boolean;
-        hiddenLabel?: boolean;
-        prefix?: string;
-        suffix?: string;
-        prefixIcon?: string;
-        suffixIcon?: string;
-        prefixIconColor?: string;
-        suffixIconColor?: string;
     }>(),
     { native: true },
 );
 
 const id = useId();
-const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
 const useCalendar = computed(() => props.native === false);
-
-function toDateValue(value: string | undefined): DateValue | undefined {
-    if (value === undefined || value === "") {
-        return undefined;
-    }
-
-    try {
-        return parseDate(value);
-    } catch {
-        return undefined;
-    }
-}
 
 const calendarValue = computed<DateValue | undefined>({
     get: () => toDateValue(model.value),

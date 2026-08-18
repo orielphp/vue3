@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { OrielAffixProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { computed, ref } from "vue";
 import OrielEntryFrame from "@/components/entries/OrielEntryFrame.vue";
@@ -10,7 +11,7 @@ import type { OrielNode } from "@/protocol";
 // value renders entirely through OrielEntryFrame and OrielTableCell.
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<{
+const props = defineProps<OrielAffixProps & {
     label: string;
     hiddenLabel?: boolean;
     value: unknown;
@@ -36,17 +37,10 @@ const props = defineProps<{
     words?: number;
     copyable?: boolean;
     copyMessage?: string;
-    prefix?: string;
-    suffix?: string;
-    prefixIcon?: string;
-    suffixIcon?: string;
-    prefixIconColor?: string;
-    suffixIconColor?: string;
     listWithLineBreaks?: boolean;
     bulleted?: boolean;
     limitList?: number;
-    expandableLimitedList?: boolean;
-}>();
+    expandableLimitedList?: boolean;}>();
 
 const blank = computed(() => isBlank(props.value));
 

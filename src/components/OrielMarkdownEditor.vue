@@ -19,9 +19,11 @@ import {
 } from "@lucide/vue";
 import type { Component } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
 import { sendForm, sendJson } from "@/lib/nonVisit";
 
@@ -47,16 +49,9 @@ import { sendForm, sendJson } from "@/lib/nonVisit";
  * explicitly below, the preview this component offers goes to the server instead,
  * and a browser test presses Cmd-P to prove nothing renders.
  */
-const props = defineProps<{
-    name?: string;
-    label?: string;
+const props = defineProps<OrielFieldProps & {
     placeholder?: string;
-    helperText?: string;
     default?: string;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
-    hiddenLabel?: boolean;
     minHeight?: string;
     maxHeight?: string;
     toolbarButtons?: string[][];
@@ -71,8 +66,7 @@ const props = defineProps<{
      * chrome uses. The fallbacks below are English so a hand-built node (a test,
      * a fixture) still renders named controls rather than bare icons.
      */
-    translations?: Record<string, string>;
-}>();
+    translations?: Record<string, string>;}>();
 
 const id = useId();
 
@@ -124,8 +118,7 @@ const FALLBACKS: Record<string, string> = {
 function t(key: string): string {
     return props.translations?.[key] ?? FALLBACKS[key] ?? key;
 }
-const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
 /**
  * v5's own defaults, held here rather than sent on every envelope: the core omits
@@ -133,8 +126,6 @@ const errors = computed(() => (error.value ? [error.value] : undefined));
  * where the default lives. Verified against v5.7.6.
  */
 const DEFAULT_MIN_HEIGHT = "11.25rem";
-const DEFAULT_ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
-const DEFAULT_ATTACHMENT_MAX_SIZE = 12288;
 
 const hasAttachments = computed(() => typeof props.fileAttachmentsUrl === "string");
 

@@ -1,28 +1,20 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrielField } from "@/composables/orielForm";
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
+const props = defineProps<OrielFieldProps & {
     placeholder?: string;
-    helperText?: string;
     default?: string;
-    disabled?: boolean;
-    required?: boolean;
-    live?: boolean;
     rows?: number;
-    hiddenLabel?: boolean;
     autosize?: boolean;
     maxLength?: number;
-    minLength?: number;
-}>();
+    minLength?: number;}>();
 
 const id = useId();
-const { model, error, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
 
 // autosize grows the box to fit its content via the CSS `field-sizing`
 // property (Filament's own mechanism, not a ResizeObserver or a JS height

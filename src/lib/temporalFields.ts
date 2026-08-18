@@ -1,3 +1,5 @@
+import { type DateValue, parseDate } from "@internationalized/date";
+
 /**
  * The STORAGE half of the ADR-0049 temporal fields, shared by OrielTimePicker
  * and OrielDateTimePicker (and by the internal OrielTimeFields they both
@@ -106,6 +108,27 @@ function separatorIndex(value: string): number {
     const t = value.indexOf("T");
 
     return t === -1 ? value.indexOf(" ") : t;
+}
+
+/**
+ * A stored `YYYY-MM-DD` string as a calendar value, or undefined when it is
+ * absent or unparseable.
+ *
+ * Both pickers wrapped `parseDate` in this same try/catch, one accepting
+ * `string | undefined` and one `string`; the wider signature serves both. The
+ * catch is the point: a reader's stored value can be anything the column holds,
+ * and a throw here would take the whole field's render with it.
+ */
+export function toDateValue(value: string | undefined): DateValue | undefined {
+    if (value === undefined || value === "") {
+        return undefined;
+    }
+
+    try {
+        return parseDate(value);
+    } catch {
+        return undefined;
+    }
 }
 
 /** The date half of a stored date-time string, or "" when it carries none. */

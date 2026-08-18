@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import type { OrielAffixProps } from "@/lib/fieldProps";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { textColor } from "@/lib/colorVariant";
 
@@ -32,14 +33,7 @@ import { textColor } from "@/lib/colorVariant";
  * Affix TEXT is not hidden: a currency symbol or a unit is content a reader
  * needs, and it is the one part of an affix that carries meaning.
  */
-const props = defineProps<{
-    prefix?: string;
-    suffix?: string;
-    prefixIcon?: string;
-    suffixIcon?: string;
-    prefixIconColor?: string;
-    suffixIconColor?: string;
-}>();
+const props = defineProps<OrielAffixProps>();
 
 const leadingIcon = computed(() => (props.prefixIcon === undefined ? null : resolveIcon(props.prefixIcon)));
 const trailingIcon = computed(() => (props.suffixIcon === undefined ? null : resolveIcon(props.suffixIcon)));

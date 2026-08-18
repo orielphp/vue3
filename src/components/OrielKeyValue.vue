@@ -2,6 +2,7 @@
 import { GripVertical, Plus, X } from "@lucide/vue";
 import Sortable from "sortablejs";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -32,20 +33,13 @@ interface Row {
 // showSuggestionsWhenEmpty use. Getting this wrong would lock every
 // existing key-value field in the codebase the moment these props landed.
 const props = withDefaults(
-    defineProps<{
-        name?: string;
-        label?: string;
-        helperText?: string;
+    defineProps<OrielFieldProps & {
         keyLabel?: string;
         valueLabel?: string;
         addActionLabel?: string;
         reorderable?: boolean;
         default?: Record<string, string>;
         translations?: KeyValueTranslations;
-        disabled?: boolean;
-        required?: boolean;
-        live?: boolean;
-        hiddenLabel?: boolean;
         editableKeys?: boolean;
         editableValues?: boolean;
         addable?: boolean;

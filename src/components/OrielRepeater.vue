@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, X } from "@lucide/vue
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
 import { computed, inject, nextTick, provide, ref, useId } from "vue";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -65,15 +66,8 @@ interface RepeaterTableColumn {
 // every existing repeater in the codebase would have lost its item headers the
 // moment these props landed, which is what the suite said the first time.
 const props = withDefaults(
-    defineProps<{
+    defineProps<OrielFieldProps & {
         node: OrielNode;
-        name?: string;
-        label?: string;
-        helperText?: string;
-        hiddenLabel?: boolean;
-        required?: boolean;
-        disabled?: boolean;
-        live?: boolean;
         minItems?: number;
         maxItems?: number;
         reorderable?: boolean;

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { parseDate } from "@internationalized/date";
 import { CalendarIcon } from "@lucide/vue";
 import type { DateValue } from "reka-ui";
 import { computed, ref, useId } from "vue";
+import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import { Button } from "@/components/ui/button";
 import { Calendar, type LayoutTypes } from "@/components/ui/calendar";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useOrielField } from "@/composables/orielForm";
 import { displayLabel } from "@/lib/temporalDisplay";
-import { composeStorage, datePartOf, nativeTimeStep, storageShape, timePartOf, toNativeDateTime, toStorage } from "@/lib/temporalFields";
+import { composeStorage, datePartOf, nativeTimeStep, storageShape, timePartOf, toDateValue, toNativeDateTime, toStorage } from "@/lib/temporalFields";
 
 // The stored value is a local datetime string with no timezone, and WHICH one is
 // the ADR-0066 storage contract: `Y-m-d H:i:s` by default (v5's own separator,
@@ -31,11 +31,8 @@ import { composeStorage, datePartOf, nativeTimeStep, storageShape, timePartOf, t
 // true` fallback would read an absent flag as false; withDefaults is what makes
 // an absent flag read TRUE (the DatePicker's own precedent).
 const props = withDefaults(
-    defineProps<{
-        name?: string;
-        label?: string;
+    defineProps<OrielFieldProps & OrielAffixProps & {
         placeholder?: string;
-        helperText?: string;
         default?: string;
         native?: boolean;
         minDate?: string;
@@ -52,23 +49,12 @@ const props = withDefaults(
         hoursStep?: number;
         minutesStep?: number;
         secondsStep?: number;
-        disabled?: boolean;
-        required?: boolean;
-        live?: boolean;
-        hiddenLabel?: boolean;
-        prefix?: string;
-        suffix?: string;
-        prefixIcon?: string;
-        suffixIcon?: string;
-        prefixIconColor?: string;
-        suffixIconColor?: string;
     }>(),
     { native: true, seconds: true },
 );
 
 const id = useId();
-const { model, error, validate } = useOrielField<string>(() => props.name, props.default ?? "");
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
 const useCalendar = computed(() => props.native === false);
 
@@ -101,20 +87,8 @@ const step = computed(() =>
 const nativeMin = computed(() => (props.minDate === undefined ? undefined : `${props.minDate}T00:00:00`));
 const nativeMax = computed(() => (props.maxDate === undefined ? undefined : `${props.maxDate}T23:59:59`));
 
-function toDateValue(value: string): DateValue | undefined {
-    if (value === "") {
-        return undefined;
-    }
-
-    try {
-        return parseDate(value);
-    } catch {
-        return undefined;
-    }
-}
-
-const minValue = computed(() => (props.minDate === undefined ? undefined : toDateValue(props.minDate)));
-const maxValue = computed(() => (props.maxDate === undefined ? undefined : toDateValue(props.maxDate)));
+const minValue = computed(() => toDateValue(props.minDate));
+const maxValue = computed(() => toDateValue(props.maxDate));
 
 // A time entered before a date has nowhere to go: the wire value carries both
 // halves or neither, exactly as a native datetime-local input produces no value
