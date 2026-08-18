@@ -44,6 +44,7 @@ import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
+import { isDisplayBeltUri } from "@/lib/richLinkBelt";
 import { sendForm } from "@/lib/nonVisit";
 
 /**
@@ -403,7 +404,15 @@ onMounted(async () => {
         editable: props.disabled !== true,
         content: model.value ?? "",
         extensions: [
-            StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+            StarterKit.configure({
+                heading: { levels: [1, 2, 3] },
+                // The narrowed link belt (security audit L1). Configured through
+                // StarterKit because that is where its Link extension comes from.
+                link: {
+                    isAllowedUri: (url: string, ctx: { defaultValidate: (candidate: string) => boolean }) =>
+                        isDisplayBeltUri(url, ctx.defaultValidate),
+                },
+            }),
             subscript.Subscript,
             superscript.Superscript,
             AlignByClass,
