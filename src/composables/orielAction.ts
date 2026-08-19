@@ -53,6 +53,12 @@ export interface OrielActionProps {
      * where v5 applies its own LINK default.
      */
     variant?: "button" | "link";
+    /**
+     * The action commits its enclosing form's non-navigating save (ADR-0068 D4).
+     * It carries no url of its own, so it never reaches fireOrielAction: the
+     * endpoint belongs to the form, and OrielAction routes the click there.
+     */
+    savesForm?: boolean;
 }
 
 /**

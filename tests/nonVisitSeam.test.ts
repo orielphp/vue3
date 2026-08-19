@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 // The non-visit seam guard (ADR-0035 Part B, promoted to an enforced rule).
 //
-// Oriel has exactly three requests that are not Inertia visits: a modal's
-// prefill fetch (ADR-0018 D3), an async options fetch (ADR-0031 D1), and an
-// inline cell edit (ADR-0033 D1). Part B gave all three one failure
-// classification, but nothing stopped a fourth call site from appearing with a
-// bare fetch and inventing a fourth silence, which is exactly the defect Part B
-// existed to close. This test makes the seam structural: network access lives in
+// The non-visit calls, kept current because a count that rots is worse than no
+// count: a modal's prefill fetch (ADR-0018 D3), an async options fetch (ADR-0031
+// D1), a markdown preview (ADR-0056), three upload/attachment posts (ADR-0042,
+// ADR-0056, ADR-0057), and three WRITES — the inline cell edit (ADR-0033 D1), the
+// record reorder (ADR-0055 D4) and the non-navigating form save (ADR-0068 D1).
+// Part B gave them one failure classification, but nothing stopped the next call
+// site from appearing with a bare fetch and inventing its own silence, which is
+// exactly the defect Part B existed to close. This test makes the seam structural: network access lives in
 // the one sanctioned module below and nowhere else in src/, so a new non-visit
 // call is a conversation (an ADR) rather than an import.
 //

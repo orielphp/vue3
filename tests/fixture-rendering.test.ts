@@ -648,6 +648,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         }
     },
 
+    // ADR-0068: a savable form renders as an ordinary form. The endpoint and both
+    // trigger shapes are wire props the adapter CONSUMES, so what this asserts is
+    // that they are consumed and not leaked onto the DOM, the same contract the
+    // reactive fixture above pins. The action trigger is the one visible
+    // difference: it draws a real button that carries no href, because the
+    // endpoint belongs to the form rather than to the button.
+    "nodes/form-save.json": () => {
+        const node = loadFixture<OrielNode>("nodes/form-save.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const form = wrapper.find("form");
+
+        expect(form.exists()).toBe(true);
+        expect(wrapper.find('[data-slot="switch"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("Save access");
+        expect(wrapper.find("a[href]").exists()).toBe(false);
+
+        for (const leaked of ["save", "savesonchange", "savesonblur", "savesform"]) {
+            expect(form.attributes(leaked)).toBeUndefined();
+        }
+    },
+
     "nodes/select.json": () => {
         const node = loadFixture<OrielNode>("nodes/select.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
