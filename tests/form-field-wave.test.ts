@@ -261,6 +261,27 @@ describe("OrielCheckboxList adapter", () => {
 
         expect(wrapper.html()).toContain("grid-template-columns");
     });
+
+    it("aggregates a child-key error under the field (ADR-0027 D2)", () => {
+        const { context, errors } = makeContext({ interests: ["news", "offers"] });
+        errors["interests.1"] = "Unavailable interest.";
+        const wrapper = mount(OrielCheckboxList, { props: { name: "interests", options }, ...withForm(context) });
+
+        expect(wrapper.find('[data-slot="field-error"]').text()).toContain("Unavailable interest.");
+        expect(wrapper.find('[data-slot="field"]').attributes("data-invalid")).toBe("true");
+    });
+
+    // The positive control the suppression above needs: with no error in the bag
+    // at all, neither the message region nor the invalid flag appears, so the
+    // assertion pair proves a reaction to the child key rather than a field that
+    // always paints itself red.
+    it("renders no error region and no invalid flag when the bag is empty", () => {
+        const { context } = makeContext({ interests: ["news"] });
+        const wrapper = mount(OrielCheckboxList, { props: { name: "interests", options }, ...withForm(context) });
+
+        expect(wrapper.find('[data-slot="field-error"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="field"]').attributes("data-invalid")).toBeUndefined();
+    });
 });
 
 describe("OrielTagsInput adapter", () => {

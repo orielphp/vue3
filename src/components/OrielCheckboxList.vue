@@ -38,8 +38,16 @@ const props = defineProps<OrielFieldProps & {
     translations?: CheckboxListTranslations;}>();
 
 const labelId = useId();
-const { model, error, validate } = useOrielField<OptionValue[]>(() => props.name, props.default ?? []);
-const errors = computed(() => (error.value ? [error.value] : undefined));
+const { model, errors, validate } = useOrielField<OptionValue[]>(() => props.name, props.default ?? []);
+
+// A checkbox list is array valued, so a failure can land on a CHILD key
+// (`interests.1`) rather than on the field's own. `errorsFor()` is the fold that
+// includes those (ADR-0027 D2) and `useOrielField` documents this adapter as one
+// of the three compound ones that render it; reading the scalar `error` instead
+// dropped every child message on the floor, which is the sibling shape TagsInput
+// and KeyValue already use.
+const displayErrors = computed(() => (errors.value.length > 0 ? errors.value : undefined));
+const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 
 const gridStyle = computed(() =>
     props.columns && props.columns > 1 ? { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` } : undefined,
@@ -130,7 +138,7 @@ function deselectAll(): void {
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
+    <Field :data-invalid="invalid">
         <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
@@ -172,7 +180,7 @@ function deselectAll(): void {
         <div
             role="group"
             :aria-labelledby="labelId"
-            :aria-invalid="error ? true : undefined"
+            :aria-invalid="invalid"
             class="grid gap-2"
             :style="gridStyle"
         >
@@ -199,6 +207,6 @@ function deselectAll(): void {
             </div>
         </div>
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
+        <FieldError :errors="displayErrors" />
     </Field>
 </template>
