@@ -23,7 +23,7 @@ import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES } from "@/lib/editorAttachments";
+import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
 import { sendForm, sendJson } from "@/lib/nonVisit";
 
@@ -381,8 +381,9 @@ async function onFileChosen(event: Event) {
     const accepted = props.fileAttachmentsAcceptedFileTypes ?? DEFAULT_ATTACHMENT_TYPES;
 
     // The pre-flight refusal, which is an affordance rather than the enforcement:
-    // the core's validateFileAttachment() re-checks both on the server.
-    if (accepted.length > 0 && !accepted.includes(file.type)) {
+    // the core's validateFileAttachment() re-checks both on the server. The rule
+    // itself is shared with the rich editor, which used to spell it differently.
+    if (refusesAttachmentType(file.type, accepted)) {
         attachmentError.value = t("wrong_type");
 
         return;
