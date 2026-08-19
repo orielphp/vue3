@@ -154,7 +154,17 @@ function deselectAll(): void {
             :disabled="disabled"
         />
 
-        <div v-if="bulkToggleable" class="mb-2 flex gap-2">
+        <!--
+            `text-foreground` is load bearing on both this row and the option grid
+            below (the ADR-0043 amendment 2 trap, which this field had never been
+            given the remedy for). The Field above carries the vendored
+            `data-[invalid=true]:text-destructive`, which is right for a field whose
+            content IS one control, and wrong here: without these resets a single
+            failing option paints all five option labels and both bulk buttons red,
+            so the field reports that everything in it failed. The field's own label
+            and the message keep the colour, which is the signal that belongs.
+        -->
+        <div v-if="bulkToggleable" class="text-foreground mb-2 flex gap-2">
             <Button
                 type="button"
                 data-slot="checkbox-list-select-all"
@@ -181,7 +191,7 @@ function deselectAll(): void {
             role="group"
             :aria-labelledby="labelId"
             :aria-invalid="invalid"
-            class="grid gap-2"
+            class="text-foreground grid gap-2"
             :style="gridStyle"
         >
             <p
