@@ -33,7 +33,21 @@ export type NonVisitFailureKind =
     | "expired"
     /** 429: refused for asking too often. Only waiting fixes it. */
     | "throttled"
-    /** Any other non-2xx: a 500, a 403, a 404. */
+    /**
+     * 403: the application looked at who was asking and refused (ADR-0035 Part B
+     * amendment, ADR-0068). Split out of `fatal` when the first surface arrived
+     * that produces a 403 ON PURPOSE rather than by accident: a non-navigating
+     * save runs its per-record authorization check server side and answers 403
+     * when it refuses, so this is an expected outcome of a working feature.
+     *
+     * `fatal` is deliberately SILENT, because a 500 and a dead network are things
+     * the surface's own error state already shows and a toast per dropped request
+     * is noise. A refusal is the opposite: nothing else on the page says it, and a
+     * reader who flipped a toggle and saw it flip back has been told nothing at
+     * all. So it needs its own kind in order to have its own message.
+     */
+    | "forbidden"
+    /** Any other non-2xx: a 500, a 404. */
     | "fatal"
     /** No response at all: the network died, or the request was aborted. */
     | "offline";
@@ -119,6 +133,10 @@ export function classifyStatus(status: number): NonVisitFailureKind {
 
     if (status === 429) {
         return "throttled";
+    }
+
+    if (status === 403) {
+        return "forbidden";
     }
 
     return "fatal";
