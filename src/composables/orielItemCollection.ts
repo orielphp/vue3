@@ -604,6 +604,17 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         // Per-item live validation is deliberately the array's own check, the same
         // contract ADR-0027 D2 set for every compound field.
         validate: () => validate(),
+        // Forwarded with the child's ABSOLUTE name, exactly as liveChanged is and
+        // for the same reason: the form's trigger maps are keyed by the name the
+        // wire emitted, and a child inside a row is only reachable under that key
+        // or its template's wildcard (ADR-0068 D4).
+        blurred: (name) => {
+            const key = liveKeyFor(name);
+
+            if (key !== undefined) {
+                parent?.blurred?.(key);
+            }
+        },
         validateOnly: (patterns, outcome) => parent?.validateOnly(patterns, outcome),
         onBeforeSubmit: (callback) => parent?.onBeforeSubmit?.(callback),
     };

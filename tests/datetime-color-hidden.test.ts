@@ -42,6 +42,7 @@ function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });
     const errors: Record<string, string> = {};
     const validated: string[] = [];
+    const blurredNames: string[] = [];
 
     const context: OrielFormContext = {
         value: (name) => values[name],
@@ -60,11 +61,15 @@ function makeContext(initial: Record<string, unknown> = {}) {
         validate: (name) => {
             validated.push(name);
         },
+        // ADR-0068 D4: the adapter reports the blur and the FORM decides.
+        blurred: (name) => {
+            blurredNames.push(name);
+        },
         clearErrors: () => {},
         validateOnly: () => {},
     };
 
-    return { context, values, errors, validated };
+    return { context, values, errors, validated, blurred: blurredNames };
 }
 
 function withForm(context: OrielFormContext) {
@@ -444,17 +449,21 @@ describe("OrielDateTimePicker adapter", () => {
         wrapper.unmount();
     });
 
-    it("validates on blur only when live", async () => {
+    // ADR-0068 D4 moved the decision to the form (see fields.test.ts for the full
+    // note). The live-field-only rule is pinned in form.test.ts; what the adapter
+    // owes is the report, and that it decides nothing itself.
+    it("reports a blur to the form under its own name, and decides nothing", async () => {
         const live = makeContext();
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment", live: true }, ...withForm(live.context) });
         await wrapper.find('[data-slot="input"]').trigger("blur");
 
-        expect(live.validated).toEqual(["appointment"]);
+        expect(live.blurred).toEqual(["appointment"]);
 
         const quiet = makeContext();
         const other = mount(OrielDateTimePicker, { props: { name: "appointment" }, ...withForm(quiet.context) });
         await other.find('[data-slot="input"]').trigger("blur");
 
+        expect(quiet.blurred).toEqual(["appointment"]);
         expect(quiet.validated).toEqual([]);
     });
 

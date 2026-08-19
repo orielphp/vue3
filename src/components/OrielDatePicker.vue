@@ -43,7 +43,7 @@ const props = withDefaults(
 );
 
 const id = useId();
-const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
+const { model, error, errors, validate, blurred } = useOrielField<string>(() => props.name, props.default ?? "");
 
 const useCalendar = computed(() => props.native === false);
 
@@ -120,7 +120,7 @@ const triggerLabel = computed(() => {
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
                 @update:model-value="onNative"
-                @blur="live && validate()"
+                @blur="blurred()"
             />
 
             <!-- The trigger's accessible name is the FIELD LABEL via a computed

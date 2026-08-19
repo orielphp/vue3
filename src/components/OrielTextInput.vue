@@ -25,7 +25,7 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     inputType?: string;}>();
 
 const id = useId();
-const { model, error, errors, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
+const { model, error, errors, blurred } = useOrielField<string | number>(() => props.name, props.default ?? "");
 </script>
 
 <template>
@@ -53,7 +53,7 @@ const { model, error, errors, validate } = useOrielField<string | number>(() => 
                 :step="step"
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
-                @blur="live && validate()"
+                @blur="blurred()"
             />
         </OrielAffixes>
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>

@@ -22,6 +22,22 @@ export interface OrielFormContext {
      * the form's own live modifiers are keyed by.
      */
     liveChanged?(name: string): void;
+    /**
+     * The field was LEFT, by its own name (ADR-0068 D4).
+     *
+     * It exists because two different features want the blur event and each has
+     * its own rule about it: `live()` asks Precognition to validate, and
+     * `savesOnChange(onBlur: true)` commits the form. Before this, six adapter
+     * templates each carried `@blur="live && validate()"`, which put half of one
+     * feature's rule in six places and left the other feature no way in at all.
+     * The adapter now just reports that a blur happened and the FORM decides what
+     * it means, which is the same division collectLiveModifiers already drew for
+     * the change event.
+     *
+     * Optional so a nested context that forwards everything else need not invent
+     * one, though the item collection does forward it.
+     */
+    blurred?(name: string): void;
     errorFor(name: string): string | undefined;
     /**
      * Every error under a field: its own key plus any dotted child keys
@@ -114,8 +130,28 @@ export interface OrielWizardHost {
 
 export const orielWizardHostKey: InjectionKey<OrielWizardHost> = Symbol("oriel-wizard-host");
 
+/**
+ * What a form hands a descendant that TRIGGERS its non-navigating save
+ * (ADR-0068 D4). Today the one consumer is an action carrying `savesForm`.
+ *
+ * It is its own injection key rather than a member of OrielFormContext because
+ * the consumer is not a field: an action has no name, no value and no error, so
+ * giving it the field contract would hand it eight members it must not use. The
+ * pairing is the same one OrielWizardHost already draws for the submit.
+ */
+export interface OrielFormSave {
+    /** Commits the form's current state. Safe to call while one is already in flight. */
+    save: () => void;
+    /** True while a save is in flight, so a trigger can disable itself. */
+    saving: ComputedRef<boolean>;
+}
+
+export const orielFormSaveKey: InjectionKey<OrielFormSave> = Symbol("oriel-form-save");
+
 export interface OrielField<T> {
     model: WritableComputedRef<T>;
+    /** Reports that the control was left, for the form to interpret (ADR-0068). */
+    blurred: () => void;
     error: ComputedRef<string | undefined>;
     /**
      * The field's own error plus any aggregated dotted child errors (ADR-0027
@@ -200,7 +236,15 @@ export function useOrielField<T>(
         }
     }
 
-    return { model, error, errors, validate, bound };
+    function blurred(): void {
+        const key = name();
+
+        if (context && key !== undefined) {
+            context.blurred?.(key);
+        }
+    }
+
+    return { model, error, errors, validate, blurred, bound };
 }
 
 /**

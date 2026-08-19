@@ -45,7 +45,7 @@ const props = withDefaults(
 );
 
 const id = useId();
-const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
+const { model, error, errors, validate, blurred } = useOrielField<string>(() => props.name, props.default ?? "");
 
 const useUnitInputs = computed(() => props.native === false);
 
@@ -106,7 +106,7 @@ function onUnits(value: string): void {
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
                 @update:model-value="onNative"
-                @blur="live && validate()"
+                @blur="blurred()"
             />
 
             <!-- No calendar and no popover: a time-only field has no second half to

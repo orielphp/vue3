@@ -33,7 +33,7 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     format?: string;}>();
 
 const id = useId();
-const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
+const { model, error, errors, validate, blurred } = useOrielField<string>(() => props.name, props.default ?? "");
 
 // Absent means hex on the wire (ADR-0002 canonical form), and an unknown string
 // is treated as hex rather than trusted: core validates the format at build time,
@@ -114,7 +114,7 @@ function onSwatch(event: Event): void {
                     :disabled="disabled"
                     :aria-required="required || undefined"
                     :aria-invalid="error ? true : undefined"
-                    @blur="live && validate()"
+                    @blur="blurred()"
                 />
             </div>
         </OrielAffixes>

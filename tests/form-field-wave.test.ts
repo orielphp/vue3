@@ -13,6 +13,7 @@ function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });
     const errors: Record<string, string> = {};
     const validated: string[] = [];
+    const blurredNames: string[] = [];
 
     const context: OrielFormContext = {
         value: (name) => values[name],
@@ -31,11 +32,15 @@ function makeContext(initial: Record<string, unknown> = {}) {
         validate: (name) => {
             validated.push(name);
         },
+        // ADR-0068 D4: the adapter reports the blur and the FORM decides.
+        blurred: (name) => {
+            blurredNames.push(name);
+        },
         clearErrors: () => {},
         validateOnly: () => {},
     };
 
-    return { context, values, errors, validated };
+    return { context, values, errors, validated, blurred: blurredNames };
 }
 
 function withForm(context: OrielFormContext) {
@@ -64,11 +69,14 @@ describe("OrielDatePicker adapter", () => {
         expect(values.birthday).toBe("1990-05-01");
     });
 
-    it("validates on blur only when live", async () => {
+    // ADR-0068 D4 moved the decision to the form (see fields.test.ts for the full
+    // note). The live-field-only rule is pinned in form.test.ts, where the wire
+    // tree carrying `live` exists; what the adapter owes is the report.
+    it("reports a blur to the form under its own name", async () => {
         const live = makeContext();
         const wrapper = mount(OrielDatePicker, { props: { name: "birthday", live: true }, ...withForm(live.context) });
         await wrapper.find('[data-slot="input"]').trigger("blur");
-        expect(live.validated).toEqual(["birthday"]);
+        expect(live.blurred).toEqual(["birthday"]);
     });
 
     it("renders the declared displayFormat on the calendar trigger (ADR-0066 D2)", () => {
