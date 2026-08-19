@@ -18,7 +18,7 @@ describe("classifyStatus", () => {
         [401, "expired"],
         [419, "expired"],
         [429, "throttled"],
-        [403, "fatal"],
+        [403, "forbidden"],
         [404, "fatal"],
         [500, "fatal"],
     ])("maps %i to %s", (status, kind) => {

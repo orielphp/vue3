@@ -63,7 +63,7 @@ describe("the precognition guard", () => {
     it.each([
         [401, "expired"],
         [429, "throttled"],
-        [403, "fatal"],
+        [403, "forbidden"],
         [500, "fatal"],
     ])("absorbs a %i and classifies it as %s", (status, kind) => {
         const report = vi.fn();

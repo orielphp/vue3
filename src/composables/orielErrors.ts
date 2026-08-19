@@ -18,11 +18,18 @@ import type { NonVisitFailure } from "@/lib/nonVisit";
 const FALLBACKS = {
     expired: "Your session has expired. Reload the page and try again.",
     throttled: "Too many requests. Wait a moment and try again.",
+    forbidden: "You are not allowed to make that change.",
 } as const;
 
 export interface OrielErrorMessages {
     expired: string;
     throttled: string;
+    /**
+     * A 403 (ADR-0068). Added with the kind itself: a refusal is the one failure
+     * where the surface shows the reader nothing, because the value simply goes
+     * back to what it was, so it is the one that most needs saying out loud.
+     */
+    forbidden: string;
 }
 
 export function orielErrorMessages(): OrielErrorMessages {
@@ -36,6 +43,7 @@ export function orielErrorMessages(): OrielErrorMessages {
     return {
         expired: shared?.errors?.expired ?? FALLBACKS.expired,
         throttled: shared?.errors?.throttled ?? FALLBACKS.throttled,
+        forbidden: shared?.errors?.forbidden ?? FALLBACKS.forbidden,
     };
 }
 
@@ -52,6 +60,10 @@ export function messageFor(failure: NonVisitFailure, messages: OrielErrorMessage
 
     if (failure.kind === "throttled") {
         return messages.throttled;
+    }
+
+    if (failure.kind === "forbidden") {
+        return messages.forbidden;
     }
 
     return undefined;
