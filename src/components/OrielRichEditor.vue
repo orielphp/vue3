@@ -42,7 +42,7 @@ import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, useId, 
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES } from "@/lib/editorAttachments";
+import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
 import { isDisplayBeltUri } from "@/lib/richLinkBelt";
 import { sendForm } from "@/lib/nonVisit";
@@ -598,7 +598,10 @@ async function onFileChosen(event: Event) {
 
     const types = props.fileAttachmentsAcceptedFileTypes ?? DEFAULT_ATTACHMENT_TYPES;
 
-    if (!types.includes(file.type)) {
+    // Shared with the markdown editor rather than spelled again: these two
+    // disagreed on an empty list until 2026-08-19, this one refusing every file
+    // its own server would have accepted.
+    if (refusesAttachmentType(file.type, types)) {
         attachmentError.value = t("wrong_type");
 
         return;

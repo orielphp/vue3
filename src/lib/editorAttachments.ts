@@ -14,3 +14,22 @@ export const DEFAULT_ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/gif",
 
 /** Kilobytes, matching the wire's own unit. */
 export const DEFAULT_ATTACHMENT_MAX_SIZE = 12288;
+
+/**
+ * Whether an attachment's MIME type is refused by the author's declared list.
+ *
+ * The ONE rule both editors ask, because they each used to spell it and the two
+ * spellings disagreed: on an empty list Markdown accepted everything and Rich
+ * refused everything (fixed 2026-08-19). An empty list means the author declared
+ * no restriction, which is what the server already does for both editors
+ * (`HasFileAttachments::validateFileAttachment()` adds a `mimetypes:` rule only
+ * when the list is non-empty) and what HTML's own `accept=""` means. Refusing
+ * every attachment is expressed by declaring no endpoint, so it needs no second
+ * spelling here.
+ *
+ * This is the pre-flight affordance, never the enforcement: the core re-checks
+ * the type and the size on the server.
+ */
+export function refusesAttachmentType(type: string, accepted: readonly string[]): boolean {
+    return accepted.length > 0 && !accepted.includes(type);
+}
