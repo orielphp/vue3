@@ -24,6 +24,9 @@ export interface StubForm {
     transform: (callback: (data: Record<string, unknown>) => Record<string, unknown>) => void;
     defaults: (fields?: Record<string, unknown>) => void;
     data: () => Record<string, unknown>;
+    // ADR-0068: a non-navigating save writes a 422 bag back through setError, and
+    // reads the body it sends from data(). Both are real `useForm` members.
+    setError: (errors: Record<string, string>) => void;
     validate: (name: string) => void;
     submit: (options?: unknown) => void;
     reset: (...fields: string[]) => void;
@@ -48,7 +51,22 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         // guards on that second half.
         transform: () => {},
         defaults: () => {},
-        data: () => ({ ...data }),
+        // CURRENT state, not the creation-time snapshot. Inertia's own data() reads
+        // live values, and this returned `{...data}` (the object captured at
+        // construction) until ADR-0068 needed the body a save actually sends. A
+        // stub that answers a stale value is a stub that cannot see the defect.
+        data: () => {
+            const current: Record<string, unknown> = {};
+
+            for (const key of Object.keys(data)) {
+                current[key] = form[key];
+            }
+
+            return current;
+        },
+        setError: (errors: Record<string, string>) => {
+            Object.assign(form.errors, errors);
+        },
         clearErrors: (...fields: string[]) => {
             for (const key of fields.length > 0 ? fields : Object.keys(form.errors)) {
                 delete form.errors[key];

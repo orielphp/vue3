@@ -10,12 +10,13 @@ export default {
 
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
-import { computed } from "vue";
+import { computed, inject } from "vue";
 import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { type OrielActionProps, useOrielAction } from "@/composables/orielAction";
+import { orielFormSaveKey } from "@/composables/orielForm";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { OrielNode } from "@/protocol";
 import { surfaceColor } from "@/lib/colorVariant";
@@ -67,6 +68,19 @@ const opensModal = computed(() => hasForm.value || (props.node.slots?.["modal-co
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
 
+// ADR-0068 D4: an action carrying `savesForm` commits its enclosing form through
+// that form's own save endpoint, rather than navigating or posting to a url of
+// its own. Injected optionally, because an action outside a form (a table row
+// action, a page header action) has no host to save and must keep working
+// untouched; core's construction guard already refuses the wire combination that
+// would put a savesForm action where no savable form encloses it.
+const formSave = inject(orielFormSaveKey, undefined);
+const savesForm = computed(() => actionProps.value.savesForm === true && formSave !== undefined);
+// One spinner for both paths. A save's in-flight state belongs to the FORM, since
+// two buttons saving the same form are one request, so it is read from there
+// rather than from this action's own useOrielAction state.
+const busy = computed(() => (savesForm.value ? (formSave?.saving.value ?? false) : processing.value));
+
 // The rendered treatment (ADR-0035 N3c). `variant` is absent on every action
 // that has ever shipped, so the default stays the solid button; a toast stamps
 // `link` server-side, which is where v5 applies its own LINK default too. The
@@ -94,6 +108,16 @@ function onClick(): void {
         return;
     }
 
+    // Before dispatch(), because a save is not a visit: there is no url for
+    // useOrielAction to fire, so falling through would emit `dispatched` and then
+    // do nothing at all.
+    if (savesForm.value) {
+        emit("dispatched");
+        formSave?.save();
+
+        return;
+    }
+
     dispatch();
 }
 </script>
@@ -104,10 +128,10 @@ function onClick(): void {
             <Button
                 :variant="surface.variant"
                 :class="cn(surface.class, props.class)"
-                :disabled="disabled || processing"
+                :disabled="disabled || busy"
                 :aria-label="hasCustomContent ? label : undefined"
             >
-                <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+                <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 <slot name="content">{{ label }}</slot>
             </Button>
         </AlertDialogTrigger>
@@ -125,11 +149,11 @@ function onClick(): void {
         v-else
         :variant="surface.variant"
         :class="cn(surface.class, props.class)"
-        :disabled="disabled || processing"
+        :disabled="disabled || busy"
         :aria-label="hasCustomContent ? label : undefined"
         @click="onClick"
     >
-        <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+        <LoaderCircle v-if="busy" class="size-4 animate-spin" />
         <!-- The trigger slot belongs on BOTH paths. It was only on the
              confirming one, so an ADR-0033 cell action WITHOUT
              requiresConfirmation rendered the action's label where that record

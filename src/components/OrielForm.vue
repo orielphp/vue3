@@ -11,14 +11,16 @@ export default {
 
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { computed, inject, provide, watch, watchEffect } from "vue";
+import { computed, inject, provide, ref, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
-import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
+import { orielFormKey, orielFormSaveKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
+import { postFormSave } from "@/lib/formSave";
+import { pushInlineBag } from "@/lib/inlineBag";
 import { bareTemplateNameFor, deepCloneRow, templateNameFor } from "@/lib/itemFields";
 import { precognitionGuard } from "@/lib/precognition";
 import type { OrielNode } from "@/protocol";
@@ -58,6 +60,10 @@ const props = withDefaults(
         // (ADR-0048 D4). Present only on a response that ran a hook, and the only
         // values the client overwrites from an incoming patch.
         reactiveWrites?: string[];
+        // Where this form COMMITS without navigating (ADR-0068 D1). A url and a
+        // verb, the same pair `editable` carries on a column, and absent on every
+        // form that has no non-navigating save, which is all of them by default.
+        save?: { url: string; method?: string };
     }>(),
     { submitLabel: "Submit", method: "post" },
 );
@@ -160,6 +166,41 @@ function collectLiveModifiers(node: OrielNode, into: Map<string, LiveModifiers>)
     }
 }
 
+/**
+ * ADR-0068 D4: every field that TRIGGERS the non-navigating save, keyed by name,
+ * read off the same walk.
+ *
+ * Deliberately the same shape as collectLiveModifiers above, and for the same
+ * reason it gave: keeping the trigger here rather than in each adapter makes it
+ * ONE decision instead of twelve. An adapter keeps doing exactly what it already
+ * does (write on change, call validate on blur) and the form decides what that
+ * means, so `savesOnChange()` reached every field type at once without a single
+ * adapter changing.
+ */
+function collectSaveTriggers(node: OrielNode, into: Map<string, { onBlur: boolean }>): void {
+    const name = node.props?.name;
+
+    if (typeof name === "string" && node.props?.savesOnChange === true) {
+        into.set(name, { onBlur: node.props.savesOnBlur === true });
+    }
+
+    // A create-option modal is a form of its OWN (the same boundary
+    // collectLiveModifiers draws), so its fields never trigger this form's save.
+    if (node.props?.createOption !== undefined) {
+        return;
+    }
+
+    for (const child of node.children ?? []) {
+        collectSaveTriggers(child, into);
+    }
+
+    for (const region of Object.values(node.slots ?? {})) {
+        for (const child of region) {
+            collectSaveTriggers(child, into);
+        }
+    }
+}
+
 /** Every field name the CURRENT schema renders, for the two reactive contracts below. */
 function collectFieldNames(node: OrielNode): Set<string> {
     const names: Record<string, FieldValue> = {};
@@ -212,21 +253,28 @@ const form = useForm(method, props.action ?? "", initialData);
 // Rule::excludeIf, because a payload is a payload whatever the client believed.
 const shouldFilterToRenderedFields = props.reactive !== undefined;
 
+/**
+ * The submit body, from the form's own state. Named and shared rather than
+ * inlined into transform() because the ADR-0068 non-navigating save sends THE
+ * SAME BODY, and that identity is the whole of D1: the selection envelope, the
+ * opener's extras and the rendered-field filter apply to both transports, so one
+ * FormRequest validates both and the two cannot drift. Two copies of this would
+ * be exactly the second state model D1 refused.
+ */
+function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
+    let body = data;
+
+    if (shouldFilterToRenderedFields) {
+        const rendered = collectFieldNames(props.node);
+
+        body = Object.fromEntries(Object.entries(body).filter(([key]) => rendered.has(key)));
+    }
+
+    return { ...body, ...(props.selection?.() ?? {}), ...(props.submitExtras ?? {}) };
+}
+
 if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields) {
-    const selection = props.selection;
-    const extras = props.submitExtras;
-
-    form.transform((data) => {
-        let body = data as Record<string, unknown>;
-
-        if (shouldFilterToRenderedFields) {
-            const rendered = collectFieldNames(props.node);
-
-            body = Object.fromEntries(Object.entries(body).filter(([key]) => rendered.has(key)));
-        }
-
-        return { ...body, ...(selection?.() ?? {}), ...(extras ?? {}) };
-    });
+    form.transform((data) => bodyFrom(data as Record<string, unknown>));
 }
 
 // The one live-validation debounce for the whole form; a live field just
@@ -347,10 +395,7 @@ function onLiveChange(name: string): void {
     // per-row conditional came to work in the first row and nowhere else. The bare
     // variant is LAST (ADR-0064): only a simple() template registers a bare-wildcard
     // name, so it hits nothing anywhere else.
-    const modifiers =
-        liveModifiers.value.get(name) ??
-        liveModifiers.value.get(templateNameFor(name)) ??
-        liveModifiers.value.get(bareTemplateNameFor(name));
+    const modifiers = liveTriggerFor(name);
 
     if (modifiers === undefined || modifiers.onBlur) {
         return;
@@ -372,16 +417,219 @@ function onLiveChange(name: string): void {
     );
 }
 
+/**
+ * The ADR-0068 non-navigating save.
+ *
+ * COALESCED RATHER THAN GUARDED, and the difference is a lost update. An
+ * in-flight guard that simply drops the second call is right for a poll
+ * (ADR-0059 D2, `orielPoll`'s own `if (poll.inFlight) return`), because a skipped
+ * refresh costs nothing and the next tick will fetch the same thing. It is wrong
+ * here: a reader who flips two toggles quickly would have the second one dropped
+ * on the floor with nothing to say so. So a call arriving mid-flight sets a flag
+ * and re-fires once, and because the body is read from the form's state AT SEND
+ * TIME, the re-fire carries the latest values rather than a replay of the ones
+ * that were queued. Last write wins, and no write is lost.
+ */
+const saving = ref(false);
+let savePending = false;
+
+/**
+ * The values the SERVER is known to hold, so a refused change can be put back.
+ *
+ * Seeded from `initialData` rather than from `form.data()`, and that is the more
+ * correct baseline as well as the cheaper one: `initialData` IS the creation-time
+ * state, prefill included, which on an edit surface is the record itself because
+ * fill() has already written each value through fillDefault by then. Reading it
+ * back out of the form at setup would ask the form a question it was just given
+ * the answer to.
+ *
+ * Advanced only when a save is ACCEPTED, so it always holds what the server is
+ * known to hold. A field revealed later by a reactive round trip has no entry here
+ * until its first successful save, and rollBack() skips what it does not know
+ * rather than guessing a value for it.
+ *
+ * Without this, a refused save left the reader looking at their own change: the
+ * toggle stayed on while the record said off, which is a lie the reader then acts
+ * on. It is the same discipline the ADR-0033 cell edit has, where an optimistic
+ * cell rolls back on any failure.
+ */
+let committed: Record<string, unknown> = { ...initialData };
+
+function saveForm(): void {
+    const target = props.save;
+
+    if (target === undefined) {
+        return;
+    }
+
+    if (saving.value) {
+        savePending = true;
+
+        return;
+    }
+
+    void sendSave(target);
+}
+
+async function sendSave(target: { url: string; method?: string }): Promise<void> {
+    saving.value = true;
+
+    // The same hook a submit runs, for the same reason (ADR-0043 N2): a repeater
+    // has to snapshot the order its rows are in at the moment the request leaves,
+    // because the server keys a per-item error by the index it received.
+    runBeforeSubmit();
+
+    const body = bodyFrom(form.data() as Record<string, unknown>);
+
+    try {
+        const response = await postFormSave(target.url, target.method ?? "post", body);
+
+        // The bag first, in every outcome: a refusal may carry its own
+        // notification, and the server's word beats the client's generic one.
+        pushInlineBag(response.oriel);
+
+        if (response.ok) {
+            committed = { ...committed, ...body };
+
+            // An accepted save is a fresh verdict on everything it carried, so the
+            // errors those keys were a verdict ABOUT are retired, exactly as
+            // retireVerdict does on an edit. Scoped to what was sent rather than
+            // clearing the bag, because clearErrors() with no arguments clears all
+            // of it and another field's failure is still true.
+            const answered = Object.keys(body).filter((key) => key in form.errors);
+
+            if (answered.length > 0) {
+                (form.clearErrors as (...fields: string[]) => void)(...answered);
+            }
+
+            // What the SERVER decided, written back over the named fields only
+            // (the apply-button shape). Never the whole state: the reader may have
+            // typed into another field while this was in flight, and re-asserting
+            // everything would discard those keystrokes. Same rule, same reason,
+            // as ADR-0048's reactiveWrites.
+            for (const [name, value] of Object.entries(response.state ?? {})) {
+                fields[name] = value;
+            }
+
+            return;
+        }
+
+        // A 422 KEEPS the reader's input, because there is something for them to fix
+        // and taking it away would take the correction away with it. Every other
+        // failure means the change did not happen, so the screen must stop claiming
+        // it did.
+        if (response.errors !== undefined) {
+            (form.setError as (errors: Record<string, string>) => unknown)(response.errors);
+
+            return;
+        }
+
+        rollBack(body);
+
+        // Everything else speaks the shared ADR-0035 Part B vocabulary, which now
+        // has a word for a refusal. `fatal` stays silent by design.
+        const message = messageFor(
+            {
+                kind: response.expired
+                    ? "expired"
+                    : response.throttled
+                        ? "throttled"
+                        : response.forbidden
+                            ? "forbidden"
+                            : "fatal",
+            },
+            failureMessages,
+        );
+
+        if (message !== undefined) {
+            toast.warning(message);
+        }
+    } finally {
+        saving.value = false;
+
+        if (savePending) {
+            savePending = false;
+            saveForm();
+        }
+    }
+}
+
+/**
+ * Puts back what the server still holds, for the fields a refused save carried.
+ *
+ * Scoped by the SAME rule the success patch uses, and for the same reason: a field
+ * whose current value no longer matches what was sent has been typed into since the
+ * request left, and restoring it would discard those keystrokes. So only the
+ * untouched ones go back.
+ */
+function rollBack(sent: Record<string, unknown>): void {
+    const current = form.data() as Record<string, unknown>;
+
+    for (const [name, value] of Object.entries(sent)) {
+        if (! (name in committed)) {
+            continue;
+        }
+
+        if (JSON.stringify(current[name]) === JSON.stringify(value)) {
+            fields[name] = committed[name];
+        }
+    }
+}
+
+/**
+ * What a save-triggering field's change means (ADR-0068 D4), the exact shape
+ * onLiveChange draws for `live()`: a bare `savesOnChange()` commits here, and
+ * `savesOnChange(onBlur: true)` does not fire here at all — it fires from
+ * validate(), which is what the adapters already call on blur.
+ */
+function onSaveChange(name: string): void {
+    const trigger = saveTriggerFor(name);
+
+    if (trigger === undefined || trigger.onBlur) {
+        return;
+    }
+
+    saveForm();
+}
+
+/**
+ * The three-name lookup both trigger maps share, so a field inside a collection
+ * item resolves through its template's wildcard name (ADR-0043 N1, ADR-0064): the
+ * reader may have added that row with no round trip, so its concrete index was
+ * never emitted and only the template name is registered.
+ */
+function saveTriggerFor(name: string): { onBlur: boolean } | undefined {
+    return (
+        saveTriggers.value.get(name) ??
+        saveTriggers.value.get(templateNameFor(name)) ??
+        saveTriggers.value.get(bareTemplateNameFor(name))
+    );
+}
+
+function liveTriggerFor(name: string): LiveModifiers | undefined {
+    return (
+        liveModifiers.value.get(name) ??
+        liveModifiers.value.get(templateNameFor(name)) ??
+        liveModifiers.value.get(bareTemplateNameFor(name))
+    );
+}
+
+provide(orielFormSaveKey, { save: saveForm, saving: computed(() => saving.value) });
+
 const context: OrielFormContext = {
     value: (name) => fields[name],
     setValue: (name, value) => {
         fields[name] = value;
 
         onLiveChange(name);
+        onSaveChange(name);
     },
     // A nested collection commits its whole array through setValue above, so the
     // child that actually changed announces itself here (ADR-0053 D4).
-    liveChanged: (name) => onLiveChange(name),
+    liveChanged: (name) => {
+        onLiveChange(name);
+        onSaveChange(name);
+    },
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
     // Aggregates a compound field's own error with any dotted child errors
     // Laravel emits (tags.1, settings.apiKey), so a child-key failure surfaces
@@ -437,14 +685,29 @@ const context: OrielFormContext = {
         // field is live, so this is exactly where `live(onBlur: true)` belongs;
         // the keystroke and debounce variants have already fired from setValue,
         // and re-firing here would double every one of them.
-        if (
-            (
-                liveModifiers.value.get(name) ??
-                liveModifiers.value.get(templateNameFor(name)) ??
-                liveModifiers.value.get(bareTemplateNameFor(name))
-            )?.onBlur === true
-        ) {
+        if (liveTriggerFor(name)?.onBlur === true) {
             reevaluate(name);
+        }
+    },
+    /**
+     * WHAT LEAVING A FIELD MEANS (ADR-0068 D4). Two features want this event and
+     * each has its own rule, so both rules live here rather than in six templates.
+     *
+     * `live()` in any of its forms validates on blur, which is exactly what
+     * `@blur="live && validate()"` did in each adapter before this existed; that
+     * condition is now this first branch, unchanged in effect.
+     *
+     * `savesOnChange(onBlur: true)` commits. It needed this seam because it has no
+     * other way in: an adapter's blur handler was gated on `live`, so a field that
+     * saves on blur without being live saw no blur at all.
+     */
+    blurred: (name) => {
+        if (liveTriggerFor(name) !== undefined) {
+            context.validate(name);
+        }
+
+        if (saveTriggerFor(name)?.onBlur === true) {
+            saveForm();
         }
     },
     // The step gate (ADR-0041). `only` overrides the client's accumulated
@@ -523,6 +786,14 @@ const liveModifiers = computed(() => {
     collectLiveModifiers(props.node, modifiers);
 
     return modifiers;
+});
+
+/** ADR-0068 D4: the save triggers, beside the live modifiers they mirror. */
+const saveTriggers = computed(() => {
+    const triggers = new Map<string, { onBlur: boolean }>();
+    collectSaveTriggers(props.node, triggers);
+
+    return triggers;
 });
 
 let renderedFields = collectFieldNames(props.node);
