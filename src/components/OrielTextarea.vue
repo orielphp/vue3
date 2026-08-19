@@ -14,7 +14,7 @@ const props = defineProps<OrielFieldProps & {
     minLength?: number;}>();
 
 const id = useId();
-const { model, error, errors, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
+const { model, error, errors, blurred } = useOrielField<string | number>(() => props.name, props.default ?? "");
 
 // autosize grows the box to fit its content via the CSS `field-sizing`
 // property (Filament's own mechanism, not a ResizeObserver or a JS height
@@ -47,7 +47,7 @@ const textareaClass = computed(() => (props.autosize ? "field-sizing-content res
             :class="textareaClass"
             :aria-required="required || undefined"
             :aria-invalid="error ? true : undefined"
-            @blur="live && validate()"
+            @blur="blurred()"
         />
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="errors" />

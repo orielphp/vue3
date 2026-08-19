@@ -11,6 +11,7 @@ function makeContext() {
     const values: Record<string, unknown> = {};
     const errors: Record<string, string> = {};
     const validated: string[] = [];
+    const blurredNames: string[] = [];
 
     const context: OrielFormContext = {
         value: (name) => values[name],
@@ -29,11 +30,14 @@ function makeContext() {
         validate: (name) => {
             validated.push(name);
         },
+        blurred: (name) => {
+            blurredNames.push(name);
+        },
         clearErrors: () => {},
         validateOnly: () => {},
     };
 
-    return { context, values, errors, validated };
+    return { context, values, errors, validated, blurred: blurredNames };
 }
 
 function withForm(context: OrielFormContext) {
@@ -80,15 +84,27 @@ describe("OrielTextInput adapter", () => {
         expect(wrapper.find('[data-slot="input"]').attributes("aria-invalid")).toBe("true");
     });
 
-    it("validates on blur only when the field is live", async () => {
+    // ADR-0068 D4 moved the DECISION out of here. The adapter reports that its
+    // control was left and the form decides what that means, because two features
+    // now want the blur event with different rules (live validates, savesOnBlur
+    // commits) and the adapter cannot know either. What the adapter owes is that it
+    // reports at all, and that it reports its own name.
+    //
+    // The behaviour this test used to assert — a LIVE field validates on blur and an
+    // inert one does not — is pinned at its real home, where the wire tree that
+    // carries `live` actually exists: `form.test.ts`, "runs live validation for a
+    // live field only, through the shared form".
+    it("reports a blur to the form, under its own name, live or not", async () => {
         const live = makeContext();
         const liveWrapper = mount(OrielTextInput, { props: { name: "email", live: true }, ...withForm(live.context) });
         await liveWrapper.find('[data-slot="input"]').trigger("blur");
-        expect(live.validated).toEqual(["email"]);
+        expect(live.blurred).toEqual(["email"]);
 
         const inert = makeContext();
         const inertWrapper = mount(OrielTextInput, { props: { name: "email" }, ...withForm(inert.context) });
         await inertWrapper.find('[data-slot="input"]').trigger("blur");
+        expect(inert.blurred).toEqual(["email"]);
+        // And it does NOT decide to validate, which is what moved.
         expect(inert.validated).toEqual([]);
     });
 
