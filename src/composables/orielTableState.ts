@@ -38,6 +38,46 @@ export interface TableGroupOption {
     label: string;
 }
 
+/**
+ * One saved view on the wire (ADR-0069). Deliberately NOT carrying the stored
+ * parameters: a view is applied as `?view=<key>` and the server expands it, so
+ * the client never receives a parameter string to navigate on.
+ */
+export interface SavedViewItem {
+    key: string;
+    label: string;
+    shared?: true;
+    default?: true;
+    /** The D3 column payload. Present only on a view that opted in; `{}` means
+     * "reset to the declared layout", which is why it is an object rather than
+     * two optional lists at this level. */
+    columns?: { order?: string[]; hidden?: string[] };
+}
+
+/** An app-owned endpoint, the shipped `{url, method}` pair. */
+export interface SavedViewEndpoint {
+    url: string;
+    method?: string;
+}
+
+/**
+ * The table's saved-views block. `active`, `modified` and `unresolved` are the
+ * SERVER's answers, because only it knows which families a view contributed and
+ * which of them survived re-resolution (the D2 drift contract).
+ */
+export interface TableSavedViews {
+    items?: SavedViewItem[];
+    save?: SavedViewEndpoint;
+    delete?: SavedViewEndpoint;
+    active?: string;
+    modified?: true;
+    /** The stored families that no longer resolve, as family KEYS so a test can
+     * assert them and a translation can name them. */
+    unresolved?: string[];
+    /** A `view` parameter naming a view that no longer exists at all. */
+    unknown?: string;
+}
+
 export interface TableSearchState {
     enabled: boolean;
     value?: string;
@@ -165,6 +205,7 @@ interface TableStateProps {
     // already read, rather than re-deriving the set by parsing the URL, which
     // would mean duplicating paramName()'s namespacing logic in reverse.
     columnSearches?: Record<string, string>;
+    savedViews?: TableSavedViews;
 }
 
 // Typing debounce before the search navigates, so a keystroke does not fire a
@@ -370,6 +411,40 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ group: direction === "desc" ? `-${key}` : key, page: "1" });
     }
 
+    /**
+     * The logical parameter families this table owns (ADR-0069). Applying a view
+     * DROPS every one of them before naming the view, which is what makes
+     * "apply" mean the view rather than the view merged into whatever the reader
+     * had. Anything else on the URL survives, because navigate() patches the live
+     * URL and never rebuilds it: another table's namespace, and the playground's
+     * own `?as=`, are untouched by construction rather than by an allow-list.
+     */
+    const OWNED_PARAMETERS = ["sort", "group", "search", "column_search", "filter", "per_page", "page", "reordering", "view"] as const;
+
+    /**
+     * Applies a saved view: drop this table's state, then name the view.
+     *
+     * The view's stored parameters are NOT written onto the URL, and that is the
+     * ADR-0069 D1 as-built refinement rather than an omission. The server expands
+     * `?view=<key>` into state, so the URL stays short and shareable, a link keeps
+     * tracking the view after it is edited, the one state family that throws is
+     * contained on a path that exists only for expansion, and no stored parameter
+     * string is ever handed to this client to navigate on.
+     */
+    function applyView(key: string): void {
+        navigate({ view: key }, OWNED_PARAMETERS.map(paramName));
+    }
+
+    /**
+     * Leaves the applied view, back to the table's own declared state. Drops the
+     * whole owned set rather than only `view`, because a reader clearing a view
+     * means "show me the plain table", not "keep everything the view happened to
+     * put in my URL minus its name".
+     */
+    function clearView(): void {
+        navigate({}, OWNED_PARAMETERS.map(paramName));
+    }
+
     function onPage(page: number): void {
         navigate({ page: String(page) });
     }
@@ -530,5 +605,7 @@ export function useOrielTableState(props: TableStateProps) {
         resetFilters,
         clearFilters,
         setColumnSearch,
+        applyView,
+        clearView,
     };
 }
