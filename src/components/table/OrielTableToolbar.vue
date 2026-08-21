@@ -10,6 +10,7 @@ import type {
     TableFilterState,
     TableGroupOption,
     TableGroupState,
+    TableSavedViews,
     TableSearchState,
 } from "@/composables/orielTableState";
 import {
@@ -25,6 +26,7 @@ import { isDev, type OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielBulkAction from "./OrielBulkAction.vue";
 import OrielColumnManager from "./OrielColumnManager.vue";
+import OrielTableSavedViews from "./OrielTableSavedViews.vue";
 import OrielTableGroupControl from "./OrielTableGroupControl.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 import OrielTableFilters from "./OrielTableFilters.vue";
@@ -90,6 +92,13 @@ const props = defineProps<{
     isColumnHidden: (key: string) => boolean;
     toggleColumn: (key: string) => void;
     resetColumns: () => void;
+    // Saved views (ADR-0069). Absent on every table that declared none, which is
+    // what keeps the toolbar byte identical for them.
+    savedViews?: TableSavedViews;
+    savedViewsCanPersistColumns: boolean;
+    savedViewsColumnState: () => { order: string[]; hidden: string[] };
+    applyView: (key: string) => void;
+    clearView: () => void;
     // Record grouping (ADR-0058 D4). The toolbar renders the control and owns
     // none of its state, exactly as it does for the column manager.
     groupOptions?: TableGroupOption[];
@@ -362,6 +371,19 @@ function onTriggerClick(): void {
                 :group="props.group"
                 :direction-hidden="props.groupDirectionHidden"
                 :set-group="props.setGroup"
+                :tr="props.tr"
+            />
+
+            <!-- The saved views picker (ADR-0069) sits ahead of the column
+            manager: it names WHAT the reader is looking at, where the manager
+            adjusts how it is drawn, so the wider-scoped control reads first. -->
+            <OrielTableSavedViews
+                v-if="props.savedViews !== undefined && !props.reorderActive"
+                :saved-views="props.savedViews"
+                :can-persist-columns="props.savedViewsCanPersistColumns"
+                :column-state="props.savedViewsColumnState"
+                :apply-view="props.applyView"
+                :clear-view="props.clearView"
                 :tr="props.tr"
             />
 

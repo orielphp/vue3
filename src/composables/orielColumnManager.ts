@@ -52,6 +52,7 @@ export interface OrielColumnManager<T extends ManagerColumn> {
     move: (fromKey: string, toKey: string) => void;
     applyReorderableOrder: (sequence: string[]) => void;
     hydrate: () => void;
+    applyViewColumns: (view: { order?: string[]; hidden?: string[] }) => void;
     onReorderKeydown: (event: KeyboardEvent, key: string) => void;
 }
 
@@ -261,6 +262,35 @@ export function useColumnManager<T extends ManagerColumn>(
         hidden.value = nextHidden;
     }
 
+    /**
+     * Seeds the reader's column state from an applied SAVED VIEW (ADR-0069 D3).
+     *
+     * The precedence D3 states, in one place: a view's column state wins for the
+     * navigation that applied it, and it WRITES THROUGH, so localStorage stays
+     * the zero-setup default and a view is the opt-in server side rather than a
+     * competing second store. After this runs there is exactly one answer to
+     * "what is my column layout", which is the property that keeps the two from
+     * drifting apart.
+     *
+     * The reconciliation is `hydrate()`'s, deliberately reused rather than
+     * rewritten: a stored key naming a column that no longer exists is dropped
+     * and a new column is appended in declaration order. That is why the D3 half
+     * of the drift contract needed no new code at all.
+     *
+     * An EMPTY view payload is a real instruction rather than a no-op, and it is
+     * why the caller passes the payload rather than a pair of lists: `{}` means
+     * the view wants the declared layout, so it resets.
+     */
+    function applyViewColumns(view: { order?: string[]; hidden?: string[] }): void {
+        const declaration = declarationOrder();
+        const present = new Set(declaration);
+        const kept = (view.order ?? []).filter((key) => present.has(key));
+        const appended = declaration.filter((key) => !kept.includes(key));
+
+        order.value = sanitizeOrder([...kept, ...appended]);
+        hidden.value = new Set((view.hidden ?? []).filter((key) => present.has(key)));
+    }
+
     const orderedColumns = computed<T[]>(() =>
         order.value.map((key) => columnByKey.value.get(key)).filter((column): column is T => column !== undefined),
     );
@@ -441,6 +471,7 @@ export function useColumnManager<T extends ManagerColumn>(
         move,
         applyReorderableOrder,
         hydrate,
+        applyViewColumns,
         onReorderKeydown,
     };
 }

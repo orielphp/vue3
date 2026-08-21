@@ -983,6 +983,25 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Write the ADR");
     },
 
+    "nodes/table-saved-views.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-saved-views.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The picker renders because the table declared views (ADR-0069). Its
+        // trigger reads the plain label here rather than a view's name, because
+        // this is a records() fixture and a records() table is request blind, so
+        // the server sends no `active` for it (ADR-0011 D2).
+        const trigger = wrapper.find('[data-slot="table-saved-views-trigger"]');
+        expect(trigger.exists()).toBe(true);
+        expect(trigger.text()).toContain("Views");
+        expect(trigger.attributes("data-active-view")).toBeUndefined();
+
+        // No applied view means nothing drifted, so the notice strip stays away.
+        // Its positive control is in the state tests, where an `unresolved`
+        // payload does render it.
+        expect(wrapper.find('[data-slot="table-saved-view-notice"]').exists()).toBe(false);
+    },
+
     "nodes/table-interactive.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-interactive.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

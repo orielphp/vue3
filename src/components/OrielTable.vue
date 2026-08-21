@@ -18,6 +18,7 @@ import {
     type TableGroupDescriptor,
     type TableGroupOption,
     type TableGroupState,
+    type TableSavedViews,
     type TableSearchState,
     type TableSortState,
     useOrielTableState,
@@ -53,6 +54,7 @@ import OrielTableGroupHeader from "@/components/table/OrielTableGroupHeader.vue"
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
 import type { TableSummaryRow } from "@/components/table/OrielTableSummary.vue";
 import OrielTableToolbar from "@/components/table/OrielTableToolbar.vue";
+import OrielTableViewNotice from "@/components/table/OrielTableViewNotice.vue";
 
 interface TableColumn {
     key: string;
@@ -199,6 +201,8 @@ const props = defineProps<{
     // Read by the selection composable, which REPLACES its own state with it.
     // Present only on the render that follows a handler which reconciled.
     reconciledSelection?: SelectionPayload;
+    // Saved views (ADR-0069). Absent on every table that declared none.
+    savedViews?: TableSavedViews;
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -221,6 +225,8 @@ const {
     resetFilters,
     clearFilters,
     setColumnSearch,
+    applyView,
+    clearView,
 } = useOrielTableState(props);
 
 // A node owned string with its English tolerance fallback (ADR-0014).
@@ -314,7 +320,43 @@ const recordLinkKey = computed<string | undefined>(() => recordLinkColumnKey(vis
  */
 const identityKey = computed(() => recordLinkKey.value ?? visibleColumns.value[0]?.key);
 
-onMounted(() => manager.hydrate());
+/**
+ * The reader's live column state, for a save that opts into carrying it
+ * (ADR-0069 D3). Read off the MANAGER rather than off localStorage, because the
+ * manager is already the single source of truth for order and visibility and
+ * reading the store directly would be a second answer to the same question.
+ */
+function currentColumnState(): { order: string[]; hidden: string[] } {
+    return {
+        order: manager.orderedColumns.value.map((column) => column.key),
+        hidden: manager.orderedColumns.value.filter((column) => isHidden(column.key)).map((column) => column.key),
+    };
+}
+
+/**
+ * Mount order is load bearing (ADR-0069 D3). `hydrate()` restores the reader's
+ * own stored chrome first, and an APPLIED VIEW carrying column state then wins
+ * over it, which is the precedence D3 states: localStorage stays the zero-setup
+ * default and a view is the opt-in server side. Because applyViewColumns writes
+ * through the same refs the persistence watcher observes, the view's layout
+ * BECOMES the reader's stored layout, so there is one answer afterwards rather
+ * than two stores disagreeing on the next visit.
+ */
+onMounted(() => {
+    manager.hydrate();
+
+    const activeKey = props.savedViews?.active;
+
+    if (activeKey === undefined) {
+        return;
+    }
+
+    const applied = (props.savedViews?.items ?? []).find((item) => item.key === activeKey);
+
+    if (applied?.columns !== undefined) {
+        manager.applyViewColumns(applied.columns);
+    }
+});
 
 // The pointer drag (ADR-0025 D5) shares the keyboard path's reorder: SortableJS
 // moves a reorderable header cell (grip handle only), then we read the new
@@ -1041,8 +1083,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             </div>
         </div>
 
+        <OrielTableViewNotice v-if="props.savedViews !== undefined" :saved-views="props.savedViews" :tr="tr" />
+
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined || (groupOptions?.length ?? 0) > 0"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined"
             :search="search"
             :filters="supportedFilters"
             :active-filter-count="activeFilterCount"
@@ -1074,6 +1118,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :group-direction-hidden="groupDirectionHidden"
             :group="group"
             :set-group="setGroup"
+            :saved-views="props.savedViews"
+            :saved-views-can-persist-columns="isManageable"
+            :saved-views-column-state="currentColumnState"
+            :apply-view="applyView"
+            :clear-view="clearView"
         />
 
         <OrielTableFilterChips

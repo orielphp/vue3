@@ -27,6 +27,29 @@ export interface TableTranslations {
     // :position of :total).
     columnManager?: string;
     columnManagerReset?: string;
+    // Saved views (ADR-0069). The family labels name the drift contract's
+    // `unresolved` entries, which travel as family KEYS so a test can assert
+    // them and a translation can render them.
+    savedViews?: string;
+    savedViewsClear?: string;
+    savedViewsSave?: string;
+    savedViewsSaveHeading?: string;
+    savedViewsSaveLabel?: string;
+    savedViewsSaveConfirm?: string;
+    savedViewsSaveCancel?: string;
+    savedViewsSaveColumns?: string;
+    savedViewShared?: string;
+    savedViewDefault?: string;
+    savedViewModified?: string;
+    savedViewDelete?: string;
+    savedViewUnresolved?: string;
+    savedViewUnknown?: string;
+    savedViewFamilySort?: string;
+    savedViewFamilyGroup?: string;
+    savedViewFamilySearch?: string;
+    savedViewFamilyColumnSearch?: string;
+    savedViewFamilyFilter?: string;
+    savedViewFamilyPerPage?: string;
     toggleColumn?: string;
     reorderColumn?: string;
     reorderGrabbed?: string;
