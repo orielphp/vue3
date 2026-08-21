@@ -147,7 +147,18 @@ function remove(key: string): void {
                 <span class="max-w-40 truncate">{{ triggerLabel }}</span>
             </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" data-slot="table-saved-views">
+        <!-- The vendored content sizes itself to the TRIGGER
+        (`w-(--reka-dropdown-menu-trigger-width)`), and that is wrong here: a row
+        carries a label, up to two badges and a delete control, so at the trigger's
+        width the labels crushed to "Te…" and "U…". Found by the rule 3(b) visual
+        pass, not by a test, because presence assertions pass happily on an
+        unusable picker. Bounded on the other side too, so it cannot exceed a
+        narrow viewport. -->
+        <DropdownMenuContent
+            align="end"
+            data-slot="table-saved-views"
+            class="w-auto min-w-64 max-w-[calc(100vw-2rem)]"
+        >
             <DropdownMenuLabel>{{ props.tr('savedViews', 'Views') }}</DropdownMenuLabel>
             <DropdownMenuRadioGroup :model-value="active">
                 <div v-for="item in items" :key="item.key" class="flex items-center gap-1">
@@ -166,18 +177,22 @@ function remove(key: string): void {
                             {{ props.tr('savedViewShared', 'Shared') }}
                         </Badge>
                     </DropdownMenuRadioItem>
-                    <Button
+                    <!-- A DropdownMenuItem rather than a Button, and this is a
+                    correctness fix rather than a style choice: `role="menu"`
+                    permits only menu-item children, so a plain <button> inside
+                    the content fails axe's aria-required-children at the CRITICAL
+                    level. The open-state scan caught it, which is exactly why the
+                    ADR-0009 gate scans open widgets and not only default renders. -->
+                    <DropdownMenuItem
                         v-if="props.savedViews.delete !== undefined"
-                        variant="ghost"
-                        size="icon"
-                        class="size-7 shrink-0"
+                        class="size-7 shrink-0 justify-center p-0"
                         data-slot="table-saved-view-delete"
                         :data-view-key="item.key"
                         :aria-label="props.tr('savedViewDelete', 'Delete :label').replaceAll(':label', item.label)"
-                        @click="remove(item.key)"
+                        @select.prevent="remove(item.key)"
                     >
                         <Trash2 class="size-3.5 shrink-0" />
-                    </Button>
+                    </DropdownMenuItem>
                 </div>
             </DropdownMenuRadioGroup>
             <template v-if="props.savedViews.save !== undefined || active !== ''">
