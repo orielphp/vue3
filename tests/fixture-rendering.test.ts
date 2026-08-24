@@ -5,10 +5,21 @@ import { describe, expect, it, vi } from "vitest";
 
 // The form fixtures mount OrielForm, which builds an Inertia form; stub it
 // so fixture rendering stays hermetic (no Inertia app, no network).
-vi.mock("@inertiajs/vue3", async () => {
+vi.mock("@inertiajs/vue3", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
     const { makeStubForm } = await import("./oriel-form-stub");
 
     return {
+        // The REAL Deferred and WhenVisible (ADR-0070), not stubs. A stub of
+        // either would only prove the stub, and their whole contribution is
+        // arrival logic this repo does not own: Deferred's test is
+        // `get(page.props, key) !== undefined` against Inertia's own page
+        // accessor, and WhenVisible owns an IntersectionObserver. Both are safe
+        // to mount hermetically because `usePage()` reads a module-level ref
+        // that is simply undefined with no Inertia app, which resolves to
+        // exactly the "not arrived yet" state a first paint has.
+        Deferred: actual.Deferred,
+        WhenVisible: actual.WhenVisible,
         useForm: (method: string, url: string, data: Record<string, unknown>) =>
             makeStubForm(method, url, data),
         // A select fixture with an optionsUrl reaches the non-visit GET, and any
@@ -981,6 +992,70 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // The region's own content, which is not in the fixture at all.
         expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
         expect(wrapper.text()).toContain("Write the ADR");
+    },
+
+    "pages/page-with-deferred-region.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/page-with-deferred-region.json");
+
+        // ADR-0070. The three placeholders are the three states of the marker,
+        // and what this asserts is the branch each one takes with NO content
+        // available — which is the honest first-paint condition for a deferred
+        // region, since its prop is absent until its own request lands.
+        //
+        // Only the eager region is given content, and that is the positive
+        // control the two absences need: it proves the map is wired and being
+        // read, so the two skeletons are deferral rather than a page that
+        // resolved nothing at all.
+        const wrapper = mount(OrielRenderer, {
+            props: { envelope },
+            global: {
+                provide: {
+                    [orielRegionsKey as symbol]: computed(() => ({
+                        notes: [{ type: "text", props: { content: "Already here" } }],
+                    })),
+                },
+            },
+        });
+
+        // The positive control.
+        expect(wrapper.text()).toContain("Already here");
+
+        // Both deferred regions paint a skeleton, and the skeleton is an
+        // ANNOUNCED busy state rather than a decorative shimmer: the bars carry
+        // nothing, so the accessible text is the only thing it actually says.
+        const skeletons = wrapper.findAll('[data-slot="region-skeleton"]');
+        expect(skeletons).toHaveLength(2);
+
+        for (const skeleton of skeletons) {
+            expect(skeleton.attributes("role")).toBe("status");
+            expect(skeleton.attributes("aria-busy")).toBe("true");
+            expect(skeleton.find(".sr-only").text()).toBe("Loading…");
+        }
+
+        // The authored hint reaches the DOM as geometry rather than as a class
+        // name that might mean it: `live` declared a height and three lines,
+        // `cards` declared two lines and no height.
+        const [live, cards] = skeletons;
+
+        if (live === undefined || cards === undefined) {
+            throw new Error("expected both deferred regions to paint a skeleton");
+        }
+
+        expect(live.attributes("style")).toContain("height: 12rem");
+        expect(live.findAll('[data-slot="skeleton"]')).toHaveLength(3);
+        expect(cards.attributes("style")).toBeUndefined();
+        expect(cards.findAll('[data-slot="skeleton"]')).toHaveLength(2);
+
+        // Every bar is hidden from assistive technology, so the announced text
+        // is not competing with three anonymous boxes.
+        for (const bar of live.findAll('[data-slot="skeleton"]')) {
+            expect(bar.attributes("aria-hidden")).toBe("true");
+        }
+
+        // The eager region introduces no wrapper of its own, which is the
+        // ADR-0039 R3 guarantee this record had to keep: whatever the loading
+        // state wraps, an arrived region is still a bare fragment.
+        expect(wrapper.findAll('[data-slot="region-skeleton"]')).toHaveLength(2);
     },
 
     "nodes/table-saved-views.json": () => {
