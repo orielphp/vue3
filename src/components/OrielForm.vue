@@ -18,6 +18,7 @@ import type { OrielFormContext } from "@/composables/orielForm";
 import { orielFormKey, orielFormSaveKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
+import { orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { postFormSave } from "@/lib/formSave";
 import { pushInlineBag } from "@/lib/inlineBag";
@@ -78,6 +79,23 @@ const props = withDefaults(
 type FieldValue = string | number | boolean | Array<string | number | boolean> | Record<string, string>;
 
 const injectedRegistry = inject(registryKey, undefined);
+
+/**
+ * The ADR-0039 region this form sits in, if any.
+ *
+ * ADR-0070 D5 found why this has to exist. A re-evaluation was scoped to
+ * `only: ["envelope"]` unconditionally, and a form inside a REGION is not in the
+ * envelope: its nodes travel in the sibling `regions.<name>` prop. So the server
+ * re-evaluated the schema correctly and answered with a payload the client never
+ * asked for, and a conditional field inside a region never appeared. PRE-EXISTING
+ * and unrelated to deferral — an eager region had the identical hole — and it
+ * survived because no demo had ever put a reactive form in a region.
+ *
+ * The fix is the idiom `useOrielTableState` already ships for exactly this
+ * (`scopedProps()`): read the enclosing region's name off the injection
+ * `OrielRegion` provides, and address that instead of the envelope.
+ */
+const enclosingRegion = inject(orielRegionNameKey, undefined);
 const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
 
 function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): void {
@@ -371,7 +389,7 @@ function reevaluate(name: string): void {
         url,
         body,
         {
-            only: ["envelope"],
+            only: [enclosingRegion === undefined ? "envelope" : orielRegionPropPath(enclosingRegion)],
             preserveState: true,
             preserveScroll: true,
             preserveErrors: true,
