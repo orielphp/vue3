@@ -153,3 +153,63 @@ describe("OrielTable record actions", () => {
         expect(button.classes()).not.toContain("bg-transparent");
     });
 });
+
+describe("record actions position (ADR-0071's amendment)", () => {
+    // The cell-count invariant is what a moved cell breaks, by being added on
+    // one edge and not removed from the other, and it has to hold on EVERY row
+    // shape a table can draw — including the two the fixtures do not combine.
+    const groupedSelectableTable = (position?: string) => ({
+        ...ACTIONS_TABLE,
+        selectable: true,
+        columns: [
+            { key: "name", label: "Name" },
+            { key: "role", label: "Role" },
+        ],
+        rows: [
+            { _key: "7", name: "Ada", role: "owner" },
+            { _key: "9", name: "Bob", role: "member" },
+        ],
+        groups: [
+            { key: "owner", title: "Role: owner", at: 0 },
+            { key: "member", title: "Role: member", at: 1 },
+        ],
+        group: { key: "role", direction: "asc" },
+        ...(position === undefined ? {} : { recordActionsPosition: position }),
+    });
+
+    it.each([undefined, "before-cells", "before-columns", "after-columns"])(
+        "keeps a group header's cells plus its colspan equal to a body row's cell count (%s)",
+        (position) => {
+            const wrapper = renderTable(groupedSelectableTable(position));
+
+            const bodyCells = wrapper.findAll("tbody tr[data-oriel-row-key]")[0]!.findAll("td").length;
+            const header = wrapper.findAll('[data-slot="table-group-header"]')[0]!;
+            const headerCells = header.findAll("td");
+            const span = Number(headerCells[headerCells.length - 1]!.attributes("colspan") ?? 1);
+
+            // A group header spans the data columns and puts a real cell under
+            // every leading control, so its own cells plus that span must equal
+            // the row it separates. Off by one and every column below sits under
+            // the wrong heading.
+            expect(headerCells.length - 1 + span).toBe(bodyCells);
+        },
+    );
+
+    it("puts the group header's own spacers on the same edge the row uses", () => {
+        // The positive control for the arithmetic above: the counts can balance
+        // while the spacers sit on the wrong side, which would line the columns
+        // up against the wrong headings without changing any total.
+        const leading = renderTable(groupedSelectableTable("before-cells"));
+        const trailing = renderTable(groupedSelectableTable("after-columns"));
+
+        const firstCellHasCheckbox = (wrapper: ReturnType<typeof renderTable>) =>
+            wrapper
+                .findAll("tbody tr[data-oriel-row-key]")[0]!
+                .findAll("td")[0]!
+                .find('[data-slot="table-select-row"]')
+                .exists();
+
+        expect(firstCellHasCheckbox(leading)).toBe(false);
+        expect(firstCellHasCheckbox(trailing)).toBe(true);
+    });
+});
