@@ -73,9 +73,9 @@ function makeContext(seed: Record<string, unknown> = {}) {
 }
 
 function withForm(context: OrielFormContext) {
-    // attachTo: the combobox's open-on-click listener resolves the input by id
-    // through document.getElementById, so the component must live in the
-    // document (the same reason the browser suite sees focus-open work).
+    // attachTo: the combobox's open-on-click listener binds to a real DOM node,
+    // so the component must live in the document (the same reason the browser
+    // suite sees focus-open work).
     return { attachTo: document.body, global: { provide: { [orielFormKey]: context } } };
 }
 
@@ -87,9 +87,12 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.useRealTimers();
-    // Attached mounts accumulate in the body, and useId repeats across app
-    // instances, so a stale duplicate id would swallow the open-on-click
-    // listener of the next mount.
+    // Attached mounts accumulate in the body, so each test starts from an empty
+    // document. This used to be load bearing for a reason that was a DEFECT
+    // rather than hygiene: the open-on-click listener was resolved through
+    // document.getElementById, so a leftover mount's duplicate id swallowed the
+    // next mount's listener. The listener now binds through a template ref, and
+    // the two-mount pin at the foot of this file holds that fixed.
     document.body.innerHTML = "";
 });
 
@@ -572,5 +575,54 @@ describe("lazyOptions (ADR-0061 D1)", () => {
         // silence above is discipline rather than a broken endpoint.
         await type("des", wrapper);
         expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+    });
+});
+
+// ---- The multi-app duplicate-id hazard (ADR-0071 amendment, red-first) ----
+//
+// Vue's `useId()` is unique per APP INSTANCE, not per document, so two Oriel
+// apps mounted on one page both mint `v-0`. A listener resolved through
+// `document.getElementById()` then binds to whichever mount rendered FIRST, and
+// the second mount's own control is inert. Requests are counted rather than
+// open state asserted, on the ADR-0061 D1 rule-9 reasoning: the list looks the
+// same whether it was fetched or not.
+describe("two mounts on one page (the duplicate-id hazard)", () => {
+    function mountLazyAt(url: string) {
+        const { context } = makeContext();
+
+        return mount(OrielSelect, {
+            props: { name: "team", optionsUrl: url, lazyOptions: true, searchable: true, translations: chrome },
+            ...withForm(context),
+        });
+    }
+
+    it("opens the SECOND mount's own list from the SECOND mount's own input", async () => {
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Platform" }]));
+
+        const first = mountLazyAt("/first/options");
+        const second = mountLazyAt("/second/options");
+
+        // The hazard, stated as data rather than assumed: both inputs carry the
+        // same id, because each mount is its own app instance.
+        expect(first.find("input").attributes("id")).toBe(second.find("input").attributes("id"));
+
+        await second.find("input").trigger("click");
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenCalledWith(expect.stringContaining("/second/options"));
+    });
+
+    it("is the control: the FIRST mount still opens from its own input", async () => {
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Platform" }]));
+
+        const first = mountLazyAt("/first/options");
+        mountLazyAt("/second/options");
+
+        await first.find("input").trigger("click");
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenCalledWith(expect.stringContaining("/first/options"));
     });
 });

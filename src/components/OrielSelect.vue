@@ -47,6 +47,7 @@ import {
 } from "reka-ui";
 import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
+import type { ComponentPublicInstance } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
@@ -470,6 +471,12 @@ function onKeydown(event: KeyboardEvent): void {
 // browse-all case, mirroring the tags composition's proven native-listener
 // pattern; reka's own open/close decisions are mirrored through @update:open.
 const isOpen = ref(false);
+
+// The input is held by a template REF rather than looked up in the document.
+// `useId()` is unique per APP INSTANCE, so two Oriel apps on one page mint the
+// same id and a `getElementById()` lookup binds both mounts' listeners to
+// whichever rendered first, leaving the second control inert.
+const inputRef = ref<ComponentPublicInstance | null>(null);
 let inputEl: HTMLElement | null = null;
 
 function openList(): void {
@@ -500,7 +507,7 @@ onMounted(() => {
         return;
     }
 
-    inputEl = typeof document !== "undefined" ? document.getElementById(id) : null;
+    inputEl = (inputRef.value?.$el as HTMLElement | undefined) ?? null;
     inputEl?.addEventListener("focus", openList);
     inputEl?.addEventListener("click", openList);
 });
@@ -611,6 +618,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
 
                 <ComboboxInput
                     :id="id"
+                    ref="inputRef"
                     v-model="query"
                     :display-value="multiple ? () => '' : (value: unknown) => (value === null || value === undefined || value === '' ? '' : labelFor(value as string | number))"
                     :placeholder="values.length === 0 ? placeholder : undefined"

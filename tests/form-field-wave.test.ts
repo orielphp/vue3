@@ -317,6 +317,26 @@ describe("OrielTagsInput adapter", () => {
         await tick();
     }
 
+    // The multi-app duplicate-id hazard, the twin of the OrielSelect pin in
+    // tests/select-breadth.test.ts. `useId()` is unique per APP INSTANCE, so two
+    // Oriel apps on one page mint the same id and a document-wide lookup binds
+    // both mounts' open-on-click listeners to whichever rendered first.
+    it("opens the SECOND mount's own suggestion list from its own input", async () => {
+        const first = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP"] }, attachTo: document.body });
+        const second = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["Rust"] }, attachTo: document.body });
+
+        expect(first.find("input").attributes("id")).toBe(second.find("input").attributes("id"));
+
+        await second.find("input").trigger("click");
+        await tick();
+
+        expect(second.find('[data-oriel-tag-suggestion="Rust"]').exists()).toBe(true);
+        expect(first.find("[data-oriel-tag-listbox]").exists()).toBe(false);
+
+        first.unmount();
+        second.unmount();
+    });
+
     it("narrows the rendered suggestions as the query fills in", async () => {
         const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body });
 

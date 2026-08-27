@@ -10,6 +10,7 @@ import {
     TagsInputRoot,
     useFilter,
 } from "reka-ui";
+import type { ComponentPublicInstance } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -78,12 +79,15 @@ function openWhenBrowseAll(): void {
 // A native focus/click listener on the actual input, because reka's own
 // openOnFocus handler and a forwarded @focusin both fail to reach the input
 // through the as-child chain; this is the one reliable open-on-focus signal. The
-// input is found by its own id (a template ref does not resolve through the
-// ComboboxInput as-child wrapping).
+// input is held by a template REF on the INNER element of that chain rather than
+// looked up in the document: `useId()` is unique per APP INSTANCE, so two Oriel
+// apps on one page mint the same id and a `getElementById()` lookup binds both
+// mounts' listeners to whichever rendered first.
+const inputRef = ref<ComponentPublicInstance | null>(null);
 let inputEl: HTMLElement | null = null;
 
 onMounted(() => {
-    inputEl = typeof document !== "undefined" ? document.getElementById(inputId) : null;
+    inputEl = (inputRef.value?.$el as HTMLElement | undefined) ?? null;
     inputEl?.addEventListener("focus", openWhenBrowseAll);
     inputEl?.addEventListener("click", openWhenBrowseAll);
 });
@@ -167,6 +171,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
                     <ComboboxInput v-model="query" as-child>
                         <TagsInputInput
                             :id="inputId"
+                            ref="inputRef"
                             :placeholder="placeholder"
                             :aria-required="required || undefined"
                             :aria-invalid="hasError ? true : undefined"
