@@ -6,14 +6,42 @@ import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
 // The headed table's actions cell: the shared button row (OrielTableRowActions)
 // inside a <td>. Columns-layout mode mounts the same buttons with no cell,
 // because that mode has no table element at all (ADR-0034 L1).
+//
+// ALIGNMENT FOLLOWS THE POSITION (ADR-0071's amendment), and this was found by
+// measuring rather than by reading. A table cell with no width of its own takes
+// its share of the leftover track, so a LEADING actions cell measured 355px wide
+// on the playground's labels table: right-aligned inside it, the buttons sat
+// hard against the first data column with a wide gap behind them, reading as
+// though they belonged to the value on their right rather than to the row.
+//
+// The alignment alone was not enough, and the second half was found on the
+// screenshot rather than in the numbers. A `<table>` shares its leftover track
+// across cells that declare no width, so a leading actions cell grew to 355px
+// and left a ~220px HOLE between the buttons and the first data column, reading
+// as a floating column of its own. Trailing, the same slack is invisible: it
+// sits BEFORE right-aligned buttons that end at the table's edge and looks like
+// padding. So a leading cell shrinks to its content (`w-0 whitespace-nowrap`)
+// and the freed width goes to the data.
+//
+// Scoped to the leading case deliberately. Shrinking a trailing cell too would
+// arguably be better everywhere, but it would repaint every table in every
+// consumer that has row actions, which is not this member's to decide.
+//
+// v5's markup is position-identical and its alignment comes from a separate
+// `recordActionsAlignment()` this bundle did not build, defaulting to End — a
+// default that was chosen for the only position it ever applied to. Applying the
+// same intent per position is what this does; it is not a divergence from a
+// decision v5 took about leading cells, because v5 never took one.
 defineProps<{
     actions: RowActionNode[];
     rowKey: string;
+    /** True when this cell sits ahead of the data cells rather than after them. */
+    leading?: boolean;
 }>();
 </script>
 
 <template>
-    <TableCell data-slot="table-row-actions" class="text-right">
-        <OrielTableRowActions :actions="actions" :row-key="rowKey" />
+    <TableCell data-slot="table-row-actions" :class="leading === true ? 'w-0 whitespace-nowrap' : 'text-right'">
+        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" />
     </TableCell>
 </template>

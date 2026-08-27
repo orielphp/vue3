@@ -44,6 +44,13 @@ const props = defineProps<{
     identityKey?: string;
     openInNewTab?: boolean;
     hasSelection?: boolean;
+    // ADR-0071's RecordActionsPosition, narrowed to the ONE case that means
+    // anything in this mode. v5's default here is `after-content`, which is what
+    // this row already did; `before-columns` is the case its own view still
+    // honours, as an ordering class on the actions block
+    // (`index.blade.php:1349`, v5.7.6). The two cell positions are refused at
+    // construction, so they cannot arrive.
+    actionsBeforeColumns?: boolean;
     isSelected?: boolean;
     recordActions?: RowActionNode[];
     tr: TableTr;
@@ -105,6 +112,15 @@ function columnOf(node: LayoutNode) {
                 @update:model-value="onToggleSelect(row._key)"
             />
 
+            <div
+                v-if="actionsBeforeColumns === true && hasActions"
+                class="flex shrink-0 items-center gap-1"
+                data-slot="table-layout-actions"
+                @click.stop
+            >
+                <OrielTableRowActions :actions="recordActions ?? []" :row-key="row._key" />
+            </div>
+
             <div class="min-w-0 flex-1" data-slot="table-layout-content">
                 <template v-for="(node, index) in contentNodes" :key="index">
                     <OrielTableContainer
@@ -131,8 +147,8 @@ function columnOf(node: LayoutNode) {
                 </template>
             </div>
 
-            <div v-if="hasActions || collapsible" class="flex shrink-0 items-center gap-1" @click.stop>
-                <OrielTableRowActions v-if="hasActions" :actions="recordActions ?? []" :row-key="row._key" />
+            <div v-if="(hasActions && actionsBeforeColumns !== true) || collapsible" class="flex shrink-0 items-center gap-1" data-slot="table-layout-actions" @click.stop>
+                <OrielTableRowActions v-if="hasActions && actionsBeforeColumns !== true" :actions="recordActions ?? []" :row-key="row._key" />
                 <!--
                   text-foreground, not text-muted-foreground: this is a control,
                   and the muted token measures 4.34:1 against the muted surface a

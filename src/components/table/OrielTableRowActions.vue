@@ -25,6 +25,15 @@ const ROW_ACTION_GHOST = "bg-transparent text-foreground hover:bg-muted hover:te
 const props = defineProps<{
     actions: RowActionNode[];
     rowKey: string;
+    /**
+     * True when the row places its actions AHEAD of the data (ADR-0071's
+     * RecordActionsPosition). The justification lives here rather than on the
+     * cell because this flex row is what actually decides it: `text-align` on
+     * the enclosing <td> is inert against a flex container, which is what a
+     * measured pass caught — the cell's class changed and the buttons did not
+     * move a pixel.
+     */
+    leading?: boolean;
 }>();
 
 // An uncolored row action reads as a ghost; an explicit color keeps its surface.
@@ -34,7 +43,7 @@ function rowActionClass(action: RowActionNode): string {
 </script>
 
 <template>
-    <div class="flex justify-end gap-2">
+    <div class="flex gap-2" :class="leading === true ? 'justify-start' : 'justify-end'">
         <template v-for="(action, index) in props.actions" :key="index">
             <OrielActionGroup
                 v-if="action.type === 'action-group'"

@@ -34,6 +34,11 @@ const props = defineProps<{
     descriptor: TableGroupDescriptor;
     colspan: number;
     hasLeadingCell: boolean;
+    // ADR-0071's RecordActionsPosition. A group header's cells mirror the body
+    // row's, so a moved actions cell moves this spacer too; the parent already
+    // shortened `colspan` by however many of these precede the heading.
+    actionsBeforeCells: boolean;
+    actionsBeforeColumns: boolean;
     collapsible: boolean;
     collapsed: boolean;
     selectState: boolean | "indeterminate" | null;
@@ -70,6 +75,7 @@ const selectLabel = computed(() =>
         <!-- The leading cell mirrors the body rows' own, so every column below
         still lines up under its heading. It holds the page-scoped group
         checkbox when the table has a selection, and stays empty otherwise. -->
+        <TableCell v-if="actionsBeforeCells" class="w-0" />
         <TableCell v-if="hasLeadingCell" class="w-10">
             <Checkbox
                 v-if="selectState !== null"
@@ -79,6 +85,7 @@ const selectLabel = computed(() =>
                 @update:model-value="onSelect(descriptor.key)"
             />
         </TableCell>
+        <TableCell v-if="actionsBeforeColumns" class="w-0" />
         <TableCell :colspan="colspan">
             <div class="flex items-center gap-3">
                 <div class="flex min-w-0 flex-col gap-0.5">

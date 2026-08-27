@@ -33,6 +33,14 @@ export interface RecordReorderEndpoint {
     method?: string;
     /** True when the reader has the mode switched on (the wire's `active`). */
     active?: boolean;
+    /**
+     * The mode toggle's icon per state, from `reorderRecordsTriggerAction()`
+     * (ADR-0071 D2). Absent unless an author replaced one: the toolbar draws
+     * v5's own default pair otherwise, so an unconditional key would say what
+     * the renderer already knows.
+     */
+    icon?: string;
+    activeIcon?: string;
 }
 
 export interface RecordReorderFailure {

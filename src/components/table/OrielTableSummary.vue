@@ -29,6 +29,11 @@ const props = defineProps<{
     columns: SummaryColumn[];
     hasSelection: boolean;
     hasRecordActions: boolean;
+    // ADR-0071's RecordActionsPosition, as two booleans rather than the enum:
+    // the footer only ever needs to know WHICH SIDE the actions spacer goes,
+    // and the parent has already resolved the mode default.
+    actionsBeforeCells: boolean;
+    actionsBeforeColumns: boolean;
     tr: TableTr;
 }>();
 
@@ -131,7 +136,9 @@ const regionLabel = computed(() => props.tr("summary", "Summary"));
                  footer's cell count matches a body row's and the columns line
                  up. Empty rather than absent: a missing cell would shift every
                  summary one column to the left. -->
+            <TableCell v-if="actionsBeforeCells" class="w-0" />
             <TableCell v-if="hasSelection" class="w-10" />
+            <TableCell v-if="actionsBeforeColumns" class="w-0" />
             <TableCell
                 :colspan="headingSpan(row)"
                 class="text-muted-foreground font-normal"
@@ -153,7 +160,7 @@ const regionLabel = computed(() => props.tr("summary", "Summary"));
                     <span v-if="entry.label" class="text-muted-foreground mr-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
                 </div>
             </TableCell>
-            <TableCell v-if="hasRecordActions" />
+            <TableCell v-if="hasRecordActions && !actionsBeforeCells && !actionsBeforeColumns" />
         </TableRow>
     </TableFooter>
 </template>

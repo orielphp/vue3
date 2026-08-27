@@ -6,6 +6,20 @@ import type { WireNode } from "@/lib/ruleTree";
 import type { OrielNode } from "@/protocol";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "./orielPage";
 
+/**
+ * Where a row's actions sit relative to its cells (ADR-0071's
+ * `RecordActionsPosition`). Four cases where v5 has five: `after-cells` is
+ * byte-identical to `after-columns` unless v5's separate `RecordCheckboxPosition`
+ * moves the checkbox to the trailing edge, and Oriel's selection cell is always
+ * leading, so the core refuses that case by name rather than shipping one that
+ * silently equals another.
+ *
+ * `after-content` belongs to columns-layout mode, where there are no cells to
+ * follow; the other three belong to the classic table. The core refuses a case
+ * its mode cannot honour, so this type is wider than any one mode's legal set.
+ */
+export type RecordActionsPosition = "before-cells" | "before-columns" | "after-columns" | "after-content";
+
 export interface TableSortState {
     column: string;
     direction: "asc" | "desc";
