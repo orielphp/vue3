@@ -82,6 +82,12 @@ export interface TableTranslations {
     bulkActions?: string;
     selectAllMatching?: string;
     allSelected?: string;
+    /**
+     * ADR-0071's maxSelectableRecords(). Interpolated client side with `:max`,
+     * because only the client knows which control is being refused; the server
+     * ships the template exactly as it ships `:count` and `:total`.
+     */
+    selectionCapReached?: string;
     // ADR-0033 editable cells: the composed control name (:label, :record),
     // the pending announcement, and the failure toast title (:label).
     editCell?: string;

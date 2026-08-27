@@ -145,6 +145,45 @@ describe("per-row selectability (ADR-0040 S2)", () => {
     });
 });
 
+describe("an unpaginated table's matching total (ADR-0071 amendment)", () => {
+    // `paginated(false)` omits the pagination block, and the matching total was
+    // read off that block alone. ADR-0071 D2 measured this cell as UNAFFECTED,
+    // which was true of v5 and false here: without the fix the all-mode count
+    // goes to zero, the cross-page offer disappears, and the banner paints
+    // "All 0 selected" on a table where everything is in fact selected.
+    it("reads the matching total off the rendered rows when there is no pagination block", () => {
+        const rows = [{ _key: "1" }, { _key: "2" }, { _key: "3" }];
+
+        const unpaginated = useOrielSelection({ rows });
+
+        // The positive control: the same three rows WITH a block. If the block
+        // path broke, the assertion below would still pass on its own.
+        const paginated = useOrielSelection({ rows, pagination: { total: 3 } });
+
+        unpaginated.selectAllMatching();
+        paginated.selectAllMatching();
+
+        expect(paginated.total.value).toBe(3);
+        expect(unpaginated.total.value).toBe(3);
+        expect(unpaginated.count.value).toBe(3);
+        expect(unpaginated.allSelected.value).toBe(true);
+    });
+
+    it("still offers select-all-matching on an unpaginated table with a partial selection", () => {
+        const rows = [{ _key: "1" }, { _key: "2" }, { _key: "3" }];
+
+        const selection = useOrielSelection({ rows });
+
+        selection.toggle("1");
+
+        // count 1 of a matching 3, which is exactly the condition the offer
+        // exists for. A zeroed total makes `count < total` false and the offer
+        // vanishes with nothing reporting a problem.
+        expect(selection.count.value).toBe(1);
+        expect(selection.canSelectAll.value).toBe(true);
+    });
+});
+
 describe("the two selection flags (ADR-0040 T2)", () => {
     it("withholds the cross-page offer under selectCurrentPageOnly", () => {
         const withOffer = useOrielSelection({ pagination: { total: 50 } });

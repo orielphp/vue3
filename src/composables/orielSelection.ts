@@ -15,9 +15,17 @@ interface SelectionProps {
     // the same reasons updatedTableSearch does).
     columnSearches?: Record<string, string>;
     pagination?: { total: number };
+    // The rendered rows, read ONLY to answer "how many records match" on a
+    // table that carries no pagination block (ADR-0071 amendment). See the
+    // `total` computed below for why that is the correct answer rather than a
+    // fallback.
+    rows?: unknown[];
     // ADR-0040 T2: the table declined the cross-page offer, so the banner never
     // offers "Select all :total" and the selection stays what the reader sees.
     selectCurrentPageOnly?: boolean;
+    // ADR-0071's maxSelectableRecords(). The CLIENT half of a cap the server
+    // enforces twice as well; absent on every table that declared none.
+    maxSelectableRecords?: number;
     // The ADR-0040 amendment: deselectAllRecordsWhenFiltered(false) on the core
     // side. Positive on the wire rather than a false-valued mirror of the setter,
     // because Vue coerces an ABSENT boolean defineProps prop to false, so a
@@ -53,6 +61,15 @@ export interface OrielSelection {
     deselectedKeys: ComputedRef<string[]>;
     allSelected: ComputedRef<boolean>;
     canSelectAll: ComputedRef<boolean>;
+    /** ADR-0071: the declared cap, or null on a table that set none. */
+    cap: ComputedRef<number | null>;
+    /**
+     * ADR-0071: whether ticking these keys would stay within the cap. v5's own
+     * `areRecordsToggleable()` (`resources/js/components/table.js:269-289`),
+     * including its two early trues: no cap, and a cap of one, which is v5's
+     * radio mode where the checkbox column is suppressed outright.
+     */
+    canToggle: (keys: string[]) => boolean;
     isSelected: (key: string) => boolean;
     toggle: (key: string) => void;
     togglePage: (pageKeys: string[]) => void;
@@ -137,7 +154,14 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // the internal ref is the source the transitions below write.
     const modeView = computed<SelectionMode>(() => mode.value);
 
-    const total = computed(() => props.pagination?.total ?? 0);
+    // The number of records the current query MATCHES, which is not the same
+    // question as how many are on screen — except on a table that does not
+    // paginate, where it is exactly the same question. `paginated(false)` omits
+    // the pagination block (ADR-0071 D2), so the row count IS the matching total
+    // there, and reading `?? 0` instead would zero the all-mode count, hide the
+    // select-all-matching offer and paint "All 0 selected". ADR-0071 D2 measured
+    // this cell as unaffected, which was true of v5 and false here.
+    const total = computed(() => props.pagination?.total ?? props.rows?.length ?? 0);
 
     const count = computed(() =>
         mode.value === "all" ? Math.max(0, total.value - deselected.value.size) : selected.value.size,
@@ -150,10 +174,49 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // is the "All :total selected" banner state and hides the select-all offer.
     const allSelected = computed(() => mode.value === "all" && deselected.value.size === 0);
 
+    // ADR-0071's cap. Null rather than Infinity, so "no cap" is a distinguishable
+    // state a template can read rather than a sentinel it has to compare against.
+    const cap = computed(() => props.maxSelectableRecords ?? null);
+
+    function canToggle(keys: string[]): boolean {
+        const limit = cap.value;
+
+        if (limit === null) {
+            return true;
+        }
+
+        // v5's own early true for a cap of one, and it is not a courtesy: that
+        // is its radio mode, where every checkbox site is gated on
+        // `$maxSelectableRecords !== 1` and no checkbox renders at all
+        // (`resources/views/index.blade.php:772`, v5.7.6).
+        if (limit === 1) {
+            return true;
+        }
+
+        const already = keys.filter((key) => isSelected(key));
+
+        // Untelling is always allowed: a click that only REMOVES cannot exceed
+        // a maximum, and refusing it would trap a reader who overshot.
+        if (already.length === keys.length) {
+            return true;
+        }
+
+        return count.value + (keys.length - already.length) <= limit;
+    }
+
     // The Filament-eager offer (ADR-0022 D3): shown whenever a selection exists
     // and not every matching record is already selected, so after a single row.
+    //
+    // ADR-0071 adds the cap: v5 hides the cross-page offer outright once the
+    // matching set is larger than the cap rather than offering a truncated one
+    // (`table.js:207-235`), which is the right call — a "Select all 400" that
+    // selects 50 would be a lie in the label.
     const canSelectAll = computed(
-        () => props.selectCurrentPageOnly !== true && count.value > 0 && count.value < total.value,
+        () =>
+            props.selectCurrentPageOnly !== true &&
+            count.value > 0 &&
+            count.value < total.value &&
+            (cap.value === null || total.value <= cap.value),
     );
 
     // A row the predicate refuses never reads selected, which matters most in
@@ -174,6 +237,13 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         // either: the guard lives here rather than only in the template, so the
         // two answers cannot drift (ADR-0040 S2).
         if (!isRowSelectable(key)) {
+            return;
+        }
+
+        // The cap, checked HERE as well as on the disabled attribute, for the
+        // same reason the predicate above is: the two answers cannot be allowed
+        // to drift, and a programmatic toggle bypasses the template entirely.
+        if (!canToggle([key])) {
             return;
         }
 
@@ -202,6 +272,13 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         const pageKeys = keys.filter((key) => isRowSelectable(key));
         const allOnPageSelected = pageKeys.length > 0 && pageKeys.every((key) => isSelected(key));
 
+        // All or nothing at the cap, which is v5's shape: its header checkbox is
+        // disabled outright when ticking the page's remainder would overshoot,
+        // rather than ticking as many as fit.
+        if (!canToggle(pageKeys)) {
+            return;
+        }
+
         if (mode.value === "all") {
             const next = new Set(deselected.value);
 
@@ -226,6 +303,12 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // Takes the "Select all :total" offer: switch to all mode with an empty
     // exclude set, so every matching record across every page is selected.
     function selectAllMatching(): void {
+        // The offer is hidden past the cap, and the guard is here too because
+        // this is a public method the host could call directly.
+        if (cap.value !== null && total.value > cap.value) {
+            return;
+        }
+
         mode.value = "all";
         selected.value = new Set();
         deselected.value = new Set();
@@ -332,6 +415,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         deselectedKeys,
         allSelected,
         canSelectAll,
+        cap,
+        canToggle,
         replaceWith,
         isSelected,
         toggle,

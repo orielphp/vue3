@@ -249,6 +249,37 @@ describe("useOrielPoll", () => {
         wrapper.unmount();
     });
 
+    it("stops a RUNNING poll when its interval resolves to nothing", async () => {
+        // The terminal stop (ADR-0071 D3, re-sized to XS by the seventh
+        // election because the capability already ships). The suite covered
+        // interval-to-interval above and mounted-already-undefined at the top,
+        // and neither is this transition: a poll that was genuinely running and
+        // then loses its interval, which is what a server-side condition
+        // answering `null` produces.
+        const { wrapper, value } = mountPoller("live", 5000);
+
+        // The positive control, and it is what makes the silence below mean
+        // anything: this timer was live and it really did fire.
+        expect(activeOrielPolls()).toEqual({ live: 5000 });
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        settle();
+
+        // The server says "nothing left to poll for" by OMITTING the prop
+        // (`pollingInterval(fn () => null)` serializes the key absent), and the
+        // poll's own reload is an ordinary Inertia visit, so Inertia replaces
+        // the page props and Vue carries the disappearance into the watcher.
+        value.value = undefined;
+        await wrapper.vm.$nextTick();
+
+        expect(activeOrielPolls()).toEqual({});
+
+        vi.advanceTimersByTime(60_000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+    });
+
     it("warns and installs nothing for a widget outside every region", () => {
         // Unreachable through the builders, which refuse it at serialization,
         // and reachable through a hand-wired envelope: silence there would be

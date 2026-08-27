@@ -21,6 +21,7 @@ import {
     type TableSavedViews,
     type TableSearchState,
     type TableSortState,
+    type RecordActionsPosition,
     useOrielTableState,
 } from "@/composables/orielTableState";
 import { useColumnManager } from "@/composables/orielColumnManager";
@@ -172,10 +173,19 @@ const props = defineProps<{
     selectable?: boolean;
     // ADR-0040 T2: suppress the cross-page "Select all :total" offer.
     selectCurrentPageOnly?: boolean;
+    // ADR-0071's cap. DECLARED HERE and not only on the composable's own prop
+    // interface: `useOrielSelection(props, ...)` reads this component's resolved
+    // props, and Vue exposes only what defineProps names, so an undeclared key
+    // reaches the composable as undefined however faithfully the wire carried it.
+    maxSelectableRecords?: number;
     // ADR-0055 D4/D5: the app-owned reorder endpoint, and whether the reader has
     // the mode switched on. Absent on every table that never declared one, which
     // is what keeps this additive.
     reorder?: RecordReorderEndpoint;
+    // ADR-0071's RecordActionsPosition, four cases (its enum's docblock carries
+    // the measurement that kills v5's fifth). Absent means the MODE's default,
+    // which is what the core minimises against.
+    recordActionsPosition?: RecordActionsPosition;
     // The ADR-0040 amendment: keep the selection across a search or filter change.
     keepSelectionWhenFiltered?: boolean;
     // deferFilters(false) on the wire: filters apply per change with no Apply
@@ -475,6 +485,25 @@ const isRowSelectable = (key: string): boolean => !unselectableKeys.value.has(ke
 
 const selection = useOrielSelection(props, isRowSelectable);
 const pageKeys = computed(() => displayRows.value.map((row) => row._key));
+
+// ADR-0071's cap message, and it is the one place this member exceeds v5. At the
+// cap a v5 reader gets a bare disabled checkbox: no lang key for it anywhere in
+// the Filament packages, no `title` attribute anywhere in its 2650-line table
+// view, and no tooltip. Here the disabled control SAYS why, as its accessible
+// name and as its tooltip, so the explanation reaches a reader who cannot see it
+// and one who can.
+const capReachedLabel = computed(() =>
+    tr("selectionCapReached", "Selection limit reached, :max maximum").replaceAll(
+        ":max",
+        String(selection.cap.value ?? ""),
+    ),
+);
+
+// The select-all-on-page control's own name, which becomes the cap message when
+// the click it offers is the one being refused.
+const pageSelectLabel = computed(() =>
+    selection.canToggle(pageKeys.value) ? tr("selectPage", "Select all on this page") : capReachedLabel.value,
+);
 const headerState = computed(() => selection.pageState(pageKeys.value));
 
 // ---------------------------------------------------------------------------
@@ -497,6 +526,26 @@ const isReordering = computed(() => props.reorder?.active === true);
 // is on, because a reorder is not a bulk operation on the selection.
 const hasReorderHandle = computed(() => isReordering.value);
 const hasLeadingCell = computed(() => hasReorderHandle.value || hasSelection.value);
+
+// ADR-0071's RecordActionsPosition. The DEFAULT IS MODE-DERIVED, which is v5's
+// own shape (`Table/Concerns/HasRecordActions.php:112-125`, v5.7.6): a classic
+// table trails its actions and a columns-layout row puts them after the content.
+// The core minimises the prop against that same default, so an untouched table
+// carries no key and this fallback is the whole contract.
+const actionsPosition = computed<RecordActionsPosition>(
+    () => props.recordActionsPosition ?? (isLayoutMode.value ? "after-content" : "after-columns"),
+);
+
+const actionsBeforeCells = computed(() => hasRecordActions.value && actionsPosition.value === "before-cells");
+const actionsBeforeColumns = computed(() => hasRecordActions.value && actionsPosition.value === "before-columns");
+const actionsAfterColumns = computed(() => hasRecordActions.value && actionsPosition.value === "after-columns");
+
+// How many cells stand ahead of the data cells. This is what a group header has
+// to skip, and it is the ONLY count the position changes: columnSpan below sums
+// both extras and so is position independent by construction.
+const leadingCellCount = computed(
+    () => (hasLeadingCell.value ? 1 : 0) + (actionsBeforeCells.value || actionsBeforeColumns.value ? 1 : 0),
+);
 
 // A row's human identity for the announcements and the handle's accessible name.
 // The same column the row anchor descends to (ADR-0017), so the name a screen
@@ -1184,6 +1233,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :reorderable="reorderEndpoint !== undefined"
             :reorder-active="isReordering"
             :on-toggle-reorder="toggleReordering"
+            :reorder-icon="reorder?.icon"
+            :reorder-active-icon="reorder?.activeIcon"
             :column-manager-active="isManageable"
             :column-manager-columns="toggleableColumns"
             :is-column-hidden="isHidden"
@@ -1324,6 +1375,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     :has-selection="hasSelection && row._selectable !== false"
                     :is-selected="selection.isSelected(row._key)"
                     :record-actions="recordActions"
+                    :actions-before-columns="actionsPosition === 'before-columns'"
                     :tr="tr"
                     :on-toggle-select="selection.toggle"
                     :on-record-link-click="onRecordLinkClick"
@@ -1342,17 +1394,30 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     holds a per-row control whose own accessible name names the
                     row, so a column heading would be read before every one of
                     them and say nothing. -->
+                    <!-- The actions cell sits in ONE of three slots
+                    (ADR-0071's RecordActionsPosition), so it is written out
+                    three times rather than moved by a class: a <td> order is
+                    document order, and reordering with CSS would leave the
+                    accessibility tree and the tab order reading the old one. -->
+                    <TableHead v-if="actionsBeforeCells" class="w-0 whitespace-nowrap" data-oriel-actions-header>
+                        <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
+                    </TableHead>
                     <TableHead v-if="hasReorderHandle" class="w-10" data-slot="table-reorder-header" />
                     <TableHead v-else-if="hasSelection" class="w-10">
                         <Checkbox
                             :model-value="headerState"
-                            :aria-label="tr('selectPage', 'Select all on this page')"
+                            :aria-label="pageSelectLabel"
+                            :title="selection.canToggle(pageKeys) ? undefined : capReachedLabel"
+                            :disabled="!selection.canToggle(pageKeys)"
                             data-slot="table-select-page"
                             @update:model-value="selection.togglePage(pageKeys)"
                         >
                             <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
                             <Check v-else class="size-3.5" />
                         </Checkbox>
+                    </TableHead>
+                    <TableHead v-if="actionsBeforeColumns" class="w-0 whitespace-nowrap" data-oriel-actions-header>
+                        <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
                     <TableHead
                         v-for="column in visibleColumns"
@@ -1399,7 +1464,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             <span v-else>{{ column.label ?? column.key }}</span>
                         </div>
                     </TableHead>
-                    <TableHead v-if="hasRecordActions" class="text-right">
+                    <TableHead v-if="actionsAfterColumns" class="text-right" data-oriel-actions-header>
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
                 </TableRow>
@@ -1429,7 +1494,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                   template.
                 -->
                 <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row">
+                    <TableCell v-if="actionsBeforeCells" class="w-0" />
                     <TableCell v-if="hasLeadingCell" class="w-10" />
+                    <TableCell v-if="actionsBeforeColumns" class="w-0" />
                     <TableCell v-for="column in visibleColumns" :key="`search-${column.key}`">
                         <OrielTableColumnSearch
                             v-if="column.individuallySearchable"
@@ -1440,19 +1507,25 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :set-column-search="setColumnSearch"
                         />
                     </TableCell>
-                    <TableCell v-if="hasRecordActions" />
+                    <TableCell v-if="actionsAfterColumns" />
                 </TableRow>
             </TableHeader>
             <TableBody ref="bodyRef">
                 <template v-if="loading">
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
+                        <TableCell v-if="actionsBeforeCells" class="w-0">
+                            <Skeleton class="h-4 w-10" />
+                        </TableCell>
                         <TableCell v-if="hasLeadingCell">
                             <Skeleton class="h-4 w-4" />
+                        </TableCell>
+                        <TableCell v-if="actionsBeforeColumns" class="w-0">
+                            <Skeleton class="h-4 w-10" />
                         </TableCell>
                         <TableCell v-for="column in visibleColumns" :key="column.key">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
-                        <TableCell v-if="hasRecordActions">
+                        <TableCell v-if="actionsAfterColumns">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
                     </TableRow>
@@ -1483,8 +1556,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <OrielTableGroupHeader
                         v-if="isGrouped && groupedRows.headerAt.get(rowIndex) !== undefined"
                         :descriptor="groupedRows.headerAt.get(rowIndex)!"
-                        :colspan="columnSpan - (hasLeadingCell ? 1 : 0)"
+                        :colspan="columnSpan - leadingCellCount"
                         :has-leading-cell="hasLeadingCell"
+                        :actions-before-cells="actionsBeforeCells"
+                        :actions-before-columns="actionsBeforeColumns"
                         :collapsible="group?.collapsible === true"
                         :collapsed="isGroupCollapsed(groupedRows.headerAt.get(rowIndex)!.key)"
                         :select-state="groupSelectState(groupedRows.headerAt.get(rowIndex)!.key)"
@@ -1511,6 +1586,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         because a table of identical "Reorder" buttons is unusable
                         to a screen reader, which is the same reason the ADR-0033
                         editable cell composes its name from the record. -->
+                        <OrielTableRowActionsCell
+                            v-if="actionsBeforeCells"
+                            leading
+                            :actions="recordActions"
+                            :row-key="row._key"
+                        />
                         <TableCell v-if="hasReorderHandle" class="w-10" @click.stop>
                             <!-- ROW, NOT A STACK, and 24px targets, because WCAG
                             2.2 SC 2.5.8 Target Size (Minimum) is Level AA and
@@ -1560,11 +1641,19 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             <Checkbox
                                 v-if="row._selectable !== false"
                                 :model-value="selection.isSelected(row._key)"
-                                :aria-label="tr('selectRow', 'Select row')"
+                                :aria-label="selection.canToggle([row._key]) ? tr('selectRow', 'Select row') : capReachedLabel"
+                                :title="selection.canToggle([row._key]) ? undefined : capReachedLabel"
+                                :disabled="!selection.canToggle([row._key])"
                                 data-slot="table-select-row"
                                 @update:model-value="selection.toggle(row._key)"
                             />
                         </TableCell>
+                        <OrielTableRowActionsCell
+                            v-if="actionsBeforeColumns"
+                            leading
+                            :actions="recordActions"
+                            :row-key="row._key"
+                        />
                         <!--
                           One wrapper per cell, chosen by wrapperFor(), which is
                           the only place in the renderer that decides this
@@ -1585,7 +1674,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             />
                         </TableCell>
                         <OrielTableRowActionsCell
-                            v-if="hasRecordActions"
+                            v-if="actionsAfterColumns"
                             :actions="recordActions"
                             :row-key="row._key"
                         />
@@ -1598,6 +1687,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 :columns="visibleColumns"
                 :has-selection="hasLeadingCell"
                 :has-record-actions="hasRecordActions"
+                :actions-before-cells="actionsBeforeCells"
+                :actions-before-columns="actionsBeforeColumns"
                 :tr="tr"
             />
         </Table>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpDown, ListFilter } from "@lucide/vue";
+import { ListFilter } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -20,6 +20,7 @@ import {
     type FiltersLayout,
 } from "@/lib/filterFormClasses";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
+import { resolveIcon } from "@/lib/iconRegistry";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
 import { isDev, type OrielNode } from "@/protocol";
@@ -87,6 +88,10 @@ const props = defineProps<{
     reorderable: boolean;
     reorderActive: boolean;
     onToggleReorder: () => void;
+    // The toggle's icon per state (ADR-0071 D2's amendment). Absent unless an
+    // author replaced one, so the defaults below are the renderer's own.
+    reorderIcon?: string;
+    reorderActiveIcon?: string;
     columnManagerActive: boolean;
     columnManagerColumns: { key: string; label?: string }[];
     isColumnHidden: (key: string) => boolean;
@@ -106,6 +111,23 @@ const props = defineProps<{
     group?: TableGroupState;
     setGroup: (key: string | undefined, direction: "asc" | "desc") => void;
 }>();
+
+// The toggle's icon, and the DEFAULT PAIR IS A SWAP (ADR-0071 D2's amendment).
+// Oriel drew one arrow in both states, where v5 swaps to a check while
+// reordering (`Heroicon::ArrowsUpDown` / `Heroicon::Check`,
+// `Table/Concerns/CanReorderRecords.php:76`, v5.7.6). The wire overrides either
+// state independently, so a table that renamed only the idle icon keeps the
+// default for the other.
+const REORDER_ICON = "arrow-up-down";
+const REORDER_DONE_ICON = "check";
+
+const reorderIconComponent = computed(() =>
+    resolveIcon(
+        props.reorderActive
+            ? (props.reorderActiveIcon ?? REORDER_DONE_ICON)
+            : (props.reorderIcon ?? REORDER_ICON),
+    ),
+);
 
 // The search box is seeded from the server-rendered value and resynced when the
 // server returns a new one; user input navigates through the debounced setter.
@@ -354,7 +376,7 @@ function onTriggerClick(): void {
                 :aria-pressed="props.reorderActive"
                 @click="props.onToggleReorder()"
             >
-                <ArrowUpDown class="size-4" aria-hidden="true" />
+                <component :is="reorderIconComponent" v-if="reorderIconComponent" class="size-4" aria-hidden="true" />
                 {{ props.reorderActive ? props.tr('reorderRecordsDone', 'Done reordering') : props.tr('reorderRecords', 'Reorder rows') }}
             </Button>
 

@@ -1,4 +1,4 @@
-import { Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
+import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -76,6 +76,13 @@ const registry: Record<string, Component> = {
     // HEADING rather than as a choice. The icon is alignment before it is
     // decoration.
     waypoints: Waypoints,
+    // The reorder toggle's own default idle glyph (ADR-0071 D2's amendment),
+    // v5's `Heroicon::ArrowsUpDown` in lucide's spelling. Unlike every entry
+    // above this one is not an opt-in NAME for an author: the toolbar resolves
+    // it itself, so leaving it out would make the shipped default warn and draw
+    // nothing. Its active-state partner, `check`, is already registered above
+    // for the wizard and is reused rather than duplicated.
+    "arrow-up-down": ArrowUpDown,
 };
 
 /**

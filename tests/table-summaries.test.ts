@@ -23,6 +23,8 @@ function summary(overrides: Record<string, unknown> = {}) {
             columns: COLUMNS,
             hasSelection: false,
             hasRecordActions: false,
+            actionsBeforeCells: false,
+            actionsBeforeColumns: false,
             tr: (_key: string, fallback: string) => fallback,
             ...overrides,
         },

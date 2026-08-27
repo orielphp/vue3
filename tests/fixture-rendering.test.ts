@@ -1428,6 +1428,134 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll("tbody tr").map((row) => row.attributes("data-oriel-row-key"))).toEqual(["1", "2", "3"]);
     },
 
+    // ADR-0071 D2's `paginated(false)`, built by that record's amendment. What
+    // the fixture pins on the wire is a set of ABSENCES, so what it has to pin
+    // here is that the absence produces no bar AND does not break the feature
+    // that read the missing block: the selection's matching total.
+    "nodes/table-unpaginated.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-unpaginated.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // No block, so no bar, and the per-page control goes with it rather
+        // than being left behind on its own.
+        expect(wrapper.find('[data-slot="table-per-page"]').exists()).toBe(false);
+        expect(wrapper.find("nav").exists()).toBe(false);
+        expect(wrapper.findAll("tbody tr")).toHaveLength(3);
+
+        // The interplay ADR-0071 D2 measured as unaffected, which was true of
+        // v5 and false here until the amendment: the matching total came off
+        // the pagination block alone, so an unpaginated selectable table
+        // offered "Select all 0" and counted nothing.
+        return wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click").then(() => {
+            expect(wrapper.get('[data-slot="table-selection-count"]').text()).toContain("1 selected");
+            expect(wrapper.get('[data-slot="table-select-all-matching"]').text()).toContain("Select all 3");
+        });
+    },
+
+    // ADR-0071's `maxSelectableRecords()`, built by that record's amendment.
+    // Cap 2 over 3 rows, so every state the cap has is reachable in one mount.
+    "nodes/table-selection-cap.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-selection-cap.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const boxes = () => wrapper.findAll('[data-slot="table-select-row"]');
+
+        // The positive control, and it comes FIRST: below the cap every row is
+        // tickable and named the ordinary way. Without it, the disabled
+        // assertions below would pass on a checkbox that was simply broken.
+        expect(boxes()[2]!.attributes("aria-label")).toBe("Select row");
+        expect(boxes()[2]!.attributes("disabled")).toBeUndefined();
+
+        // The select-all-on-page control is refused from first paint, because
+        // this page holds more rows than the cap allows. v5 disables it the same
+        // all-or-nothing way rather than ticking as many as fit.
+        const page = wrapper.get('[data-slot="table-select-page"]');
+        expect(page.attributes("disabled")).toBeDefined();
+        expect(page.attributes("aria-label")).toBe("Selection limit reached, 2 maximum");
+
+        return boxes()[0]!
+            .trigger("click")
+            .then(() => boxes()[1]!.trigger("click"))
+            .then(() => {
+                expect(wrapper.get('[data-slot="table-selection-count"]').text()).toContain("2 selected");
+
+                // At the cap the third row's control stops working AND SAYS SO,
+                // which is the deliberate divergence: v5 leaves it bare.
+                const third = boxes()[2]!;
+                expect(third.attributes("disabled")).toBeDefined();
+                expect(third.attributes("aria-label")).toBe("Selection limit reached, 2 maximum");
+                expect(third.attributes("title")).toBe("Selection limit reached, 2 maximum");
+
+                // The two that ARE ticked stay tickable, because a click that
+                // only removes cannot exceed a maximum.
+                expect(boxes()[0]!.attributes("disabled")).toBeUndefined();
+
+                // And the cross-page offer is withheld rather than truncated: a
+                // "Select all 3" that could only select 2 would lie in its own
+                // label.
+                expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(false);
+            });
+    },
+
+    // ADR-0071's `RecordActionsPosition` at `before-cells`, built by that
+    // record's amendment. Rule 3(c) territory: the property under test is
+    // PAINTED POSITION, meaning which index the actions cell occupies in each
+    // row, so every assertion here reads an index rather than a presence.
+    // Presence passed on the old renderer too — it just put the cell last.
+    "nodes/table-record-actions-position.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-record-actions-position.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The header: the actions <th> is index 0, ahead of the select-all cell.
+        const heads = wrapper.get("thead").findAll("th");
+        expect(heads[0]!.attributes("data-oriel-actions-header")).toBe("");
+        expect(heads[1]!.find('[data-slot="table-select-page"]').exists()).toBe(true);
+
+        // The body: same index, on every row, ahead of the row checkbox.
+        for (const row of wrapper.findAll("tbody tr")) {
+            const cells = row.findAll("td");
+            expect(cells[0]!.attributes("data-slot")).toBe("table-row-actions");
+            expect(cells[1]!.find('[data-slot="table-select-row"]').exists()).toBe(true);
+        }
+
+        // The footer, which is where the two spacers sit on OPPOSITE edges and
+        // so is the row a position change is most likely to break: the actions
+        // spacer led, the selection spacer followed, and NOTHING trails the
+        // summary values. Three data columns' worth of cells, not four.
+        const footerCells = wrapper.get("tfoot").findAll("td");
+        expect(footerCells).toHaveLength(4);
+        expect(footerCells[3]!.attributes("data-oriel-summary-key")).toBe("hours");
+
+        // Every row in the table carries the same cell count, which is the
+        // invariant a moved cell breaks by being added on one edge and not
+        // removed from the other.
+        const bodyCells = wrapper.findAll("tbody tr")[0]!.findAll("td").length;
+        expect(bodyCells).toBe(footerCells.length);
+        expect(heads).toHaveLength(footerCells.length);
+    },
+
+    // ADR-0071 D2's `reorderRecordsTriggerAction()`, built by that record's
+    // amendment. The split is the thing: the LABEL arrives through the
+    // translations block it already lived in, the ICON through the reorder
+    // block, which had no icon key before.
+    "nodes/table-reorder-trigger.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-reorder-trigger.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const toggle = wrapper.get('[data-slot="table-reorder-toggle"]');
+
+        // The author's label, and the pressed state Oriel keeps and v5 has
+        // nowhere in its own rendering chain.
+        expect(toggle.text()).toContain("Rearrange chapters");
+        expect(toggle.attributes("aria-pressed")).toBe("false");
+
+        // The author's idle icon, and its own positive control: the DEFAULT
+        // idle glyph is absent, so this is the wire's answer rather than the
+        // renderer's.
+        expect(toggle.find(".lucide-chevrons-up-down").exists()).toBe(true);
+        expect(toggle.find(".lucide-arrow-up-down").exists()).toBe(false);
+    },
+
     "nodes/table-editable.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-editable.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
