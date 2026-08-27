@@ -1376,6 +1376,28 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("ADMIN");
     },
 
+    // ADR-0071. The fixture says only that striping is on and that the extreme
+    // links were asked for; WHICH rows carry the stripe is the renderer's own
+    // rule, and the pager controls are behind a multi-page gate this
+    // single-page static table does not clear. Both halves are read here.
+    "nodes/table-row-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-row-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const dataRows = wrapper.findAll("tbody tr[data-oriel-row-key]");
+        expect(dataRows).toHaveLength(3);
+
+        // v5's alternation: the first row bare, the second tinted.
+        expect(dataRows[0]!.classes()).not.toContain("bg-muted/40");
+        expect(dataRows[1]!.classes()).toContain("bg-muted/40");
+        expect(dataRows[2]!.classes()).not.toContain("bg-muted/40");
+
+        // The flag rides a static source so the two sources keep one pagination
+        // shape, and a static source is always ONE page, so nothing draws.
+        expect(wrapper.find('[data-slot="pagination-first"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="pagination-last"]').exists()).toBe(false);
+    },
+
     // ADR-0055 D4/D5/D6. The fixture declares the endpoint but NOT the active
     // mode, which is the resting state of a reorderable table: the toggle is
     // offered, and nothing else about the table has changed yet.

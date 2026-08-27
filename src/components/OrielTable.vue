@@ -121,7 +121,17 @@ interface TablePagination {
 
 // _url is the reserved ADR-0017 D5 sibling of _key: present only when the
 // table's recordUrl() resolved a url for this row.
-type TableRowData = Record<string, unknown> & { _key: string; _url?: string; _selectable?: boolean };
+type TableRowData = Record<string, unknown> & {
+    _key: string;
+    _url?: string;
+    _selectable?: boolean;
+    /**
+     * `recordClasses()` on the wire (ADR-0071), already RESOLVED: the server
+     * ran the closure and flattened Filament's conditional class-array form, so
+     * this is one class string or nothing.
+     */
+    _class?: string;
+};
 
 // The wire props of the table node (ADR-0011, the ADR-0012 search prop, and the
 // ADR-0014 translations bag). OrielNodeRenderer filters incoming wire props to
@@ -170,6 +180,11 @@ const props = defineProps<{
     keepSelectionWhenFiltered?: boolean;
     // deferFilters(false) on the wire: filters apply per change with no Apply
     // button; omitted means the deferred default (ADR-0030 D5).
+    /**
+     * `striped()` on the wire (ADR-0071): draw every SECOND row on a tinted
+     * background. Absent means off, which is v5's default too.
+     */
+    striped?: boolean;
     liveFilters?: boolean;
     // ADR-0051 D2: the nine filter placements. Omitted for the default
     // dropdown. filtersFormColumns/filtersFormWidth ride the same ADR;
@@ -615,7 +630,21 @@ function rowReorderAria(key: "reorderRecord" | "reorderRecordUp" | "reorderRecor
  * gesture on the same element fight each other, and a reader who nudges a row
  * would navigate away from the table they were sorting.
  */
-function rowClass(row: TableRowData): string | undefined {
+function rowClass(row: TableRowData, rowIndex: number): string | undefined {
+    // The stripe rides EVERY state, including the reorder mode: it is the
+    // table's own alternation and a reader loses their place in the rows if it
+    // disappears while they drag. `bg-muted/40` is deliberately weaker than the
+    // hover and selection fills, both of which carry a pseudo-class or data
+    // attribute and so win the cascade over a bare utility without needing any
+    // ordering luck.
+    const classes: string[] = stripedRows.value.has(rowIndex) ? ["bg-muted/40"] : [];
+
+    // The author's own classes, LAST of the three sources so a deliberate
+    // per-row treatment wins over the stripe it shares a row with. It is bound
+    // through Vue's class binding like every other class here, which escapes
+    // the value: a record-derived class name cannot break out of the attribute.
+    const authored = typeof row._class === "string" && row._class !== "" ? [row._class] : [];
+
     if (isReordering.value) {
         // AN OUTLINE, NOT A BACKGROUND, and axe is what settled it. A `bg-muted`
         // lift indicator changes the backdrop under everything in the row, and on
@@ -623,12 +652,18 @@ function rowClass(row: TableRowData): string | undefined {
         // contrast from passing to 4.17:1 against the muted fill. An outline sits
         // outside the content box and changes no computed contrast at all, while
         // still reading as "this row is lifted" in both modes.
-        return recordReorder.grabbedKey.value === row._key
-            ? "outline outline-2 -outline-offset-2 outline-ring"
-            : undefined;
+        if (recordReorder.grabbedKey.value === row._key) {
+            classes.push("outline", "outline-2", "-outline-offset-2", "outline-ring");
+        }
+
+        return [...classes, ...authored].join(" ") || undefined;
     }
 
-    return row._url !== undefined ? "cursor-pointer hover:bg-muted dark:hover:bg-muted/50" : undefined;
+    if (row._url !== undefined) {
+        classes.push("cursor-pointer", "hover:bg-muted", "dark:hover:bg-muted/50");
+    }
+
+    return [...classes, ...authored].join(" ") || undefined;
 }
 
 // The row-action and selection columns each widen the header, skeleton, and
@@ -670,6 +705,46 @@ const groupedRows = computed(() => {
 });
 
 const isGrouped = computed(() => (props.groups?.length ?? 0) > 0 && !isReordering.value);
+
+/**
+ * Which row indexes carry the stripe (ADR-0071), computed once per render
+ * rather than per row.
+ *
+ * v5's rule, ported exactly: the flag starts FALSE and flips after each row
+ * closes, so the first row is bare and the second is tinted, and it RESETS at
+ * every group header so each group starts bare again
+ * (`tables/resources/views/index.blade.php:1999,2207,2436` at v5.7.6). Reset at
+ * the header rather than a global alternation is what keeps a two-row group
+ * from reading as though its second row were selected.
+ *
+ * A collapsed group's rows are counted even though they are not rendered, which
+ * is invisible by construction: the count only feeds the alternation INSIDE the
+ * group, and the next group resets regardless.
+ */
+const stripedRows = computed<Set<number>>(() => {
+    const striped = new Set<number>();
+
+    if (props.striped !== true) {
+        return striped;
+    }
+
+    const headers = groupedRows.value.headerAt;
+    let tinted = false;
+
+    for (let index = 0; index < orderedRows.value.length; index++) {
+        if (isGrouped.value && headers.get(index) !== undefined) {
+            tinted = false;
+        }
+
+        if (tinted) {
+            striped.add(index);
+        }
+
+        tinted = !tinted;
+    }
+
+    return striped;
+});
 
 // The reader's collapse toggles, stored as the DELTA from what the server
 // declared rather than as absolute state — the discipline OrielSection's
@@ -1422,7 +1497,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :data-oriel-row-key="row._key"
                         :data-oriel-reorderable-row="hasReorderHandle ? '' : undefined"
                         :data-oriel-row-grabbed="recordReorder.grabbedKey.value === row._key ? '' : undefined"
-                        :class="rowClass(row)"
+                        :class="rowClass(row, rowIndex)"
                         @click="onRowClick($event, row)"
                     >
                         <!-- The reorder cell, which REPLACES the checkbox while

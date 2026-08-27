@@ -47,6 +47,19 @@ const props = withDefaults(
          * application may already use.
          */
         keyBindings?: string[];
+        /**
+         * The hint drawn inside the trailing edge of the field (v5's
+         * `globalSearchFieldSuffix()`). Plain text; it is decorative, and the
+         * shortcut it names is announced through `aria-keyshortcuts` instead.
+         */
+        suffix?: string;
+        /**
+         * Derive the suffix from the first key binding instead of naming it
+         * (v5's `globalSearchFieldKeyBindingSuffix()`). An explicit `suffix`
+         * wins, mirroring v5, where both methods write the same property and
+         * the last call on the chain is the one that survives.
+         */
+        keyBindingSuffix?: boolean;
         debounceMs?: number;
         emptyMessage?: string;
         loadingMessage?: string;
@@ -56,6 +69,8 @@ const props = withDefaults(
         label: "Search",
         placeholder: "Search…",
         keyBindings: () => [],
+        suffix: undefined,
+        keyBindingSuffix: false,
         debounceMs: GLOBAL_SEARCH_DEBOUNCE_MS,
         emptyMessage: "No search results found.",
         loadingMessage: "Searching…",
@@ -197,6 +212,125 @@ function matchesBinding(event: KeyboardEvent, binding: string): boolean {
     );
 }
 
+// The suffix's key-binding derivation (ADR-0071), and the ONE place this
+// diverges from v5 on purpose. v5 derives the glyphs server side from
+// `Platform::detect()`, which is three `str_contains` checks against the
+// request's User-Agent (`Support/Enums/Platform.php`), and returns NOTHING at
+// all for `Platform::Other`. A renderer can just ask the machine it is running
+// on, which is right behind a proxy that rewrites the header, right for a UA
+// string none of those three substrings match, and right when the same
+// server-rendered response is read on two different machines.
+const MAC_GLYPHS: Record<string, string> = {
+    alt: "⌥",
+    option: "⌥",
+    meta: "⌘",
+    command: "⌘",
+    mod: "⌘",
+    ctrl: "⌃",
+    control: "⌃",
+};
+
+const OTHER_NAMES: Record<string, string> = {
+    option: "Alt",
+    alt: "Alt",
+    command: "Meta",
+    meta: "Meta",
+    mod: "Ctrl",
+    ctrl: "Ctrl",
+    control: "Ctrl",
+};
+
+function isMac(): boolean {
+    if (typeof navigator === "undefined") {
+        return false;
+    }
+
+    const platform =
+        (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ??
+        navigator.platform ??
+        "";
+
+    return /mac/i.test(platform);
+}
+
+/** One binding rendered the way a reader on THIS machine writes it. */
+function bindingLabel(binding: string): string {
+    const mac = isMac();
+
+    return binding
+        .split("+")
+        .map((part) => {
+            const key = part.trim().toLowerCase();
+
+            if (key === "shift") {
+                return "⇧";
+            }
+
+            const named = mac ? MAC_GLYPHS[key] : OTHER_NAMES[key];
+
+            return named ?? key.toUpperCase();
+        })
+        // v5 keeps the "+" between every part, including between a glyph and
+        // the key, so "mod+k" reads "⌘+K" rather than the compact "⌘K". Mac
+        // convention is the compact form and v5's own docs show the compact
+        // form in their screenshot, so the separator is dropped where every
+        // modifier rendered as a glyph.
+        .join(mac ? "" : "+");
+}
+
+const resolvedSuffix = computed<string | undefined>(() => {
+    if (props.suffix !== undefined) {
+        return props.suffix;
+    }
+
+    if (!props.keyBindingSuffix) {
+        return undefined;
+    }
+
+    const first = props.keyBindings[0];
+
+    return first === undefined ? undefined : bindingLabel(first);
+});
+
+/**
+ * The shortcut as ARIA states it, which is what a screen reader announces. v5
+ * paints the suffix as loose visible text with no relationship to the input at
+ * all (no `aria-hidden`, no `aria-describedby`, and the field's own accessible
+ * name comes from a separate sr-only label), so a reader who cannot see it is
+ * never told the shortcut exists. `aria-keyshortcuts` is the attribute for
+ * exactly this, so it rides the input whenever bindings are declared, whether
+ * or not a suffix is drawn.
+ */
+const ariaKeyShortcuts = computed<string | undefined>(() => {
+    if (props.keyBindings.length === 0) {
+        return undefined;
+    }
+
+    const canonical: Record<string, string> = {
+        meta: "Meta",
+        command: "Meta",
+        mod: "Meta",
+        ctrl: "Control",
+        control: "Control",
+        alt: "Alt",
+        option: "Alt",
+        shift: "Shift",
+    };
+
+    return props.keyBindings
+        .map((binding) =>
+            binding
+                .split("+")
+                .map((part) => {
+                    const key = part.trim().toLowerCase();
+
+                    return canonical[key] ?? key.toUpperCase();
+                })
+                .join("+"),
+        )
+        .join(" ");
+});
+
 function onGlobalKeydown(event: KeyboardEvent): void {
     if (!props.keyBindings.some((binding) => matchesBinding(event, binding))) {
         return;
@@ -227,9 +361,10 @@ onBeforeUnmount(() => {
             v-model="query"
             type="search"
             role="combobox"
-            class="ps-8"
+            :class="resolvedSuffix === undefined ? 'ps-8' : 'ps-8 pe-16'"
             data-slot="global-search-input"
             :aria-label="props.label"
+            :aria-keyshortcuts="ariaKeyShortcuts"
             :placeholder="props.placeholder"
             :aria-expanded="showPanel"
             :aria-controls="showPanel ? panelId : undefined"
@@ -239,6 +374,17 @@ onBeforeUnmount(() => {
             @focus="open = true"
             @keydown="onKeydown"
         />
+
+        <!-- The trailing hint (ADR-0071). aria-hidden because it is a second
+        rendering of what aria-keyshortcuts on the input already says, and
+        pointer-events-none so it can never swallow a click meant for the
+        field. -->
+        <span
+            v-if="resolvedSuffix !== undefined"
+            class="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 select-none text-xs text-muted-foreground"
+            data-slot="global-search-suffix"
+            aria-hidden="true"
+            >{{ resolvedSuffix }}</span>
 
         <!-- Announced out of band, so the count reaches a screen reader without
         moving focus off the input. v5 has no equivalent. -->

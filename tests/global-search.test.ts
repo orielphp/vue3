@@ -374,3 +374,108 @@ describe("the open shortcut", () => {
         expect(document.activeElement).not.toBe(wrapper.get('[data-slot="global-search-input"]').element);
     });
 });
+
+// ---- ADR-0071: the field suffix ----
+//
+// v5's two methods write ONE property, so an explicit suffix and a derived one
+// are the same slot with two ways to fill it, and the last call wins. Here they
+// are two props, so the precedence has to be asserted rather than inherited.
+// The derivation itself is the deliberate divergence: v5 resolves the platform
+// SERVER side from the User-Agent and returns nothing at all for a UA it does
+// not recognise, which a renderer has no reason to reproduce.
+describe("the field suffix (ADR-0071)", () => {
+    const platform = Object.getOwnPropertyDescriptor(window.navigator, "platform");
+
+    function pretendPlatform(value: string): void {
+        Object.defineProperty(window.navigator, "platform", { value, configurable: true });
+    }
+
+    afterEach(() => {
+        if (platform !== undefined) {
+            Object.defineProperty(window.navigator, "platform", platform);
+        }
+    });
+
+    it("draws no suffix by default, which is v5's default too", () => {
+        const wrapper = mountSearch();
+
+        expect(wrapper.find('[data-slot="global-search-suffix"]').exists()).toBe(false);
+    });
+
+    it("draws an explicit suffix verbatim", () => {
+        const wrapper = mountSearch({ suffix: "⌘K" });
+
+        expect(wrapper.get('[data-slot="global-search-suffix"]').text()).toBe("⌘K");
+    });
+
+    it("derives the suffix from the first key binding, in glyphs, on a Mac", () => {
+        pretendPlatform("MacIntel");
+        const wrapper = mountSearch({ keyBindings: ["meta+k", "ctrl+k"], keyBindingSuffix: true });
+
+        expect(wrapper.get('[data-slot="global-search-suffix"]').text()).toBe("⌘K");
+    });
+
+    // Deliberate divergence, recorded: v5 uppercases the WHOLE derived string
+    // (`->upper()`), so it renders "CTRL+K" on Windows and "⌘+K" on a Mac.
+    // Neither is the platform's own convention for writing a shortcut, and this
+    // is chrome a reader reads rather than a behaviour anything depends on.
+    it("derives a named shortcut off a Mac, where a glyph would mean nothing", () => {
+        pretendPlatform("Win32");
+        const wrapper = mountSearch({ keyBindings: ["ctrl+k"], keyBindingSuffix: true });
+
+        expect(wrapper.get('[data-slot="global-search-suffix"]').text()).toBe("Ctrl+K");
+    });
+
+    it("still derives on a platform v5 gives up on, which is the divergence", () => {
+        // v5's Platform::detect() has three substring checks and returns
+        // Platform::Other for everything else, and Other renders NO suffix at
+        // all. A renderer knows what it is running on.
+        pretendPlatform("FreeBSD amd64");
+        const wrapper = mountSearch({ keyBindings: ["ctrl+k"], keyBindingSuffix: true });
+
+        expect(wrapper.get('[data-slot="global-search-suffix"]').text()).toBe("Ctrl+K");
+    });
+
+    it("lets an explicit suffix win over the derived one, as v5's last-call-wins does", () => {
+        pretendPlatform("MacIntel");
+        const wrapper = mountSearch({ keyBindings: ["meta+k"], keyBindingSuffix: true, suffix: "Search" });
+
+        expect(wrapper.get('[data-slot="global-search-suffix"]').text()).toBe("Search");
+    });
+
+    it("derives nothing when the flag is on but no binding was declared", () => {
+        const wrapper = mountSearch({ keyBindingSuffix: true });
+
+        expect(wrapper.find('[data-slot="global-search-suffix"]').exists()).toBe(false);
+    });
+
+    it("hides the suffix from assistive tech and states the shortcut through aria-keyshortcuts instead", () => {
+        pretendPlatform("MacIntel");
+        const wrapper = mountSearch({ keyBindings: ["meta+k", "ctrl+k"], keyBindingSuffix: true });
+
+        expect(wrapper.get('[data-slot="global-search-suffix"]').attributes("aria-hidden")).toBe("true");
+        expect(wrapper.get('[data-slot="global-search-input"]').attributes("aria-keyshortcuts")).toBe("Meta+K Control+K");
+    });
+
+    it("states the shortcut even with no suffix drawn, because the two are separate concerns", () => {
+        const wrapper = mountSearch({ keyBindings: ["meta+k"] });
+
+        expect(wrapper.find('[data-slot="global-search-suffix"]').exists()).toBe(false);
+        expect(wrapper.get('[data-slot="global-search-input"]').attributes("aria-keyshortcuts")).toBe("Meta+K");
+    });
+
+    it("omits aria-keyshortcuts entirely when nothing is bound, which is the positive control's other half", () => {
+        const wrapper = mountSearch();
+
+        expect(wrapper.get('[data-slot="global-search-input"]').attributes("aria-keyshortcuts")).toBeUndefined();
+    });
+
+    it("reserves room for the suffix so a long query never runs under it", () => {
+        const wrapper = mountSearch({ suffix: "⌘K" });
+
+        expect(wrapper.get('[data-slot="global-search-input"]').classes()).toContain("pe-16");
+        // The positive control: without a suffix the field keeps its full width
+        // rather than reserving space for something that is not drawn.
+        expect(mountSearch().get('[data-slot="global-search-input"]').classes()).not.toContain("pe-16");
+    });
+});
