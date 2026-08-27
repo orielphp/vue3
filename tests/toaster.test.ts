@@ -56,8 +56,12 @@ async function waitForToastCount(expected: number): Promise<void> {
     }
 }
 
-function mountToaster() {
-    return mount(OrielToaster, { attachTo: document.body });
+function mountToaster(props: Record<string, unknown> = {}) {
+    return mount(OrielToaster, { props, attachTo: document.body });
+}
+
+function toasterList(): Element | null {
+    return document.querySelector("[data-sonner-toaster]");
 }
 
 function renderedToasts(): Element[] {
@@ -385,5 +389,70 @@ describe("actions in a toast", () => {
         expect(button.getAttribute("tabindex")).toBeNull();
 
         wrapper.unmount();
+    });
+});
+
+// ---- ADR-0071: toaster placement ----
+//
+// Filament v5 carries two axes (`Notifications::alignment()` and
+// `verticalAlignment()`); vue-sonner carries one `position` prop with six
+// members and no vertically centred one. What is under test is therefore the
+// MAPPING, read off the two data attributes vue-sonner writes onto its list
+// element, plus the one authored class that places the third vertical case.
+// Reading `position` back off the component's own props would prove only that
+// the prop was set; these attributes are what actually positions the toaster.
+describe("toaster placement (ADR-0071)", () => {
+    it("defaults to v5's own defaults: right, and the top edge", async () => {
+        mountToaster();
+        await settle();
+
+        const list = toasterList();
+        expect(list?.getAttribute("data-x-position")).toBe("right");
+        expect(list?.getAttribute("data-y-position")).toBe("top");
+        expect(list?.className).not.toContain("oriel-toaster-middle");
+    });
+
+    it.each([
+        ["start", "left"],
+        ["left", "left"],
+        ["center", "center"],
+        ["end", "right"],
+        ["right", "right"],
+    ])("maps alignment %s onto the %s edge, keeping v5's Start/Left and End/Right aliases", async (alignment, expected) => {
+        mountToaster({ alignment });
+        await settle();
+
+        expect(toasterList()?.getAttribute("data-x-position")).toBe(expected);
+    });
+
+    it.each([
+        ["start", "top"],
+        ["end", "bottom"],
+    ])("maps verticalAlignment %s onto the %s edge", async (verticalAlignment, expected) => {
+        mountToaster({ verticalAlignment });
+        await settle();
+
+        expect(toasterList()?.getAttribute("data-y-position")).toBe(expected);
+    });
+
+    it("places the centred case with the authored class, keeping the top edge for the slide-in", async () => {
+        mountToaster({ verticalAlignment: "center", alignment: "start" });
+        await settle();
+
+        const list = toasterList();
+        expect(list?.className).toContain("oriel-toaster-middle");
+        // The edge is deliberately unchanged: only the resting place moves, so
+        // the entry animation is the one the default already teaches.
+        expect(list?.getAttribute("data-y-position")).toBe("top");
+        expect(list?.getAttribute("data-x-position")).toBe("left");
+    });
+
+    it("still renders a real toast under a non-default placement, which is the positive control for the four assertions above", async () => {
+        state.notifications = [{ id: "placed", title: "Placed", status: "info" }];
+        mountToaster({ alignment: "start", verticalAlignment: "end" });
+        await settle();
+
+        expect(renderedToasts()).toHaveLength(1);
+        expect(document.body.textContent).toContain("Placed");
     });
 });

@@ -1,7 +1,9 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn() } }));
+const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
+
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
@@ -167,5 +169,81 @@ describe("the all page size", () => {
         // zero total really carries (a page size of zero, which the paginator
         // divides by) is pinned server side, where the division happens.
         expect(allNode(0).find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
+    });
+});
+
+// ---- ADR-0071: extremePaginationLinks() ----
+//
+// Pager chrome, so what is under test is presence-and-placement plus the PAGE
+// each control asks for. A first/last control that renders but jumps to the
+// wrong page passes any existence assertion, and the page it asks for is the
+// only thing that distinguishes it from previous/next.
+describe("extremePaginationLinks (ADR-0071)", () => {
+    function extreme(page: number) {
+        return {
+            pagination: { page, perPage: 10, total: 57, lastPage: 6, pageOptions: [10, 25, 50], extremeLinks: true },
+            translations: { ...DEFAULT_TRANSLATIONS, paginationFirst: "First page", paginationLast: "Last page" },
+        };
+    }
+
+    it("draws neither control by default, which is v5's default too", () => {
+        const wrapper = renderTable(paginated(3));
+
+        expect(wrapper.find('[data-slot="pagination-first"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="pagination-last"]').exists()).toBe(false);
+        // The control: the pager itself is there, so the absence above is the
+        // flag rather than a missing bar.
+        expect(wrapper.find('[data-slot="pagination-previous"]').exists()).toBe(true);
+    });
+
+    it("draws both controls, outside the previous/next pair, when the flag is on", () => {
+        const wrapper = renderTable(extreme(3));
+
+        const slots = wrapper
+            .findAll("[data-slot]")
+            .map((el) => el.attributes("data-slot"))
+            .filter((slot) => slot !== undefined && slot.startsWith("pagination-"));
+
+        expect(slots.indexOf("pagination-first")).toBeLessThan(slots.indexOf("pagination-previous"));
+        expect(slots.indexOf("pagination-last")).toBeGreaterThan(slots.indexOf("pagination-next"));
+    });
+
+    it("names each control, since both are icon-only", () => {
+        const wrapper = renderTable(extreme(3));
+
+        expect(wrapper.get('[data-slot="pagination-first"]').attributes("aria-label")).toBe("First page");
+        expect(wrapper.get('[data-slot="pagination-last"]').attributes("aria-label")).toBe("Last page");
+    });
+
+    // Rule 9: the page is the SERVER's, so a click here changes nothing the DOM
+    // shows until a response lands. What distinguishes a jump-to-first from a
+    // previous is the page it ASKS for, so that is what is read.
+    it("asks for page one and for the last page, which is what makes them extreme", async () => {
+        hoisted.get.mockClear();
+        const wrapper = renderTable(extreme(3));
+
+        await wrapper.get('[data-slot="pagination-first"]').trigger("click");
+        expect(String(hoisted.get.mock.calls.at(-1)?.[0])).toContain("page=1");
+
+        await wrapper.get('[data-slot="pagination-last"]').trigger("click");
+        expect(String(hoisted.get.mock.calls.at(-1)?.[0])).toContain("page=6");
+
+        // The control: previous from page 3 asks for 2, so "page=1" above is
+        // the jump rather than a pager that always sends the first page.
+        await wrapper.get('[data-slot="pagination-previous"]').trigger("click");
+        expect(String(hoisted.get.mock.calls.at(-1)?.[0])).toContain("page=2");
+    });
+
+    it("draws neither on a single-page table, inside the same gate the numbered pager is behind", () => {
+        const wrapper = renderTable({
+            pagination: { page: 1, perPage: 10, total: 3, lastPage: 1, pageOptions: [10, 25, 50], extremeLinks: true },
+            translations: { ...DEFAULT_TRANSLATIONS, paginationFirst: "First page", paginationLast: "Last page" },
+        });
+
+        expect(wrapper.find('[data-slot="pagination-first"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="pagination-last"]').exists()).toBe(false);
+        // ...and the per-page control survives, because it sits outside that
+        // gate and is the only way back out of a page size a reader chose.
+        expect(wrapper.find('[data-slot="table-per-page"]').exists()).toBe(true);
     });
 });

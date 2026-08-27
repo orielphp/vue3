@@ -130,6 +130,9 @@ export interface TableTranslations {
     paginationPrevious?: string;
     paginationNext?: string;
     paginationMore?: string;
+    /** ADR-0071: emitted only by a table that declared extremePaginationLinks(). */
+    paginationFirst?: string;
+    paginationLast?: string;
     paginationSummary?: string;
 }
 

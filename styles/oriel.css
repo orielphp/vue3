@@ -566,3 +566,51 @@
 .oriel-rich-editor .ProseMirror img.ProseMirror-selectednode {
     outline: 2px solid var(--primary);
 }
+
+/*
+ * The vertically centred toaster (ADR-0071). Filament v5 exposes two axes,
+ * `Notifications::alignment()` and `verticalAlignment()`, and its
+ * `VerticalAlignment::Center` is a real branch (`notifications.css` gives it
+ * `flex-col justify-center`). vue-sonner carries both axes in ONE `position`
+ * prop whose six members have no vertically centred one, so the horizontal axis
+ * and the two edges map straight through and only this third vertical case
+ * needs placing. It is placed here rather than by fighting the library, in the
+ * same authored-rule-on-a-vue-sonner-data-attribute shape the toast status
+ * surfaces above already use.
+ *
+ * `top` stays the anchor so the entry animation keeps sliding from the edge a
+ * reader already knows from the default; only the resting place moves.
+ *
+ * The redundant-looking `[data-y-position]` is load bearing and was found by
+ * execution rather than by reading. It raises this rule to (0,3,0) so it beats
+ * vue-sonner's own `[data-sonner-toaster][data-y-position=top]` (0,2,0) on
+ * SPECIFICITY rather than on source order, which cannot be relied on: a host
+ * that vendors its own sonner component imports `vue-sonner/style.css` from
+ * JavaScript, and that stylesheet then lands AFTER oriel.css no matter where
+ * oriel.css sits in the host's CSS entry. The playground is exactly such a host
+ * (`resources/js/components/ui/sonner/Sonner.vue` imports it), and an
+ * order-only rule measured 24px from the top there while matching the element
+ * correctly.
+ */
+[data-sonner-toaster][data-y-position].oriel-toaster-middle {
+    top: 50%;
+    bottom: auto;
+    /*
+     * The independent `translate` property rather than `transform`, and this
+     * too was found by measuring. vue-sonner centres the HORIZONTAL axis with
+     * `transform: translate(-50%)` on the same element
+     * (`[data-sonner-toaster][data-x-position=center]`), so a `transform` here
+     * replaces it outright and a centre-centre toaster lands half its own width
+     * off. `translate` composes with `transform` instead of competing with it.
+     *
+     * And it translates by half the FRONT TOAST's height rather than by -50%,
+     * which was the first draft and was wrong in a way only a measurement at
+     * 390 showed. The list element is a fixed-position box whose toasts are
+     * positioned inside it, so its own height is zero and `-50%` of zero moves
+     * nothing: the container's top EDGE landed on the centre line and the toast
+     * hung below it by half its height. `--front-toast-height` is vue-sonner's
+     * own published custom property, set inline on this element, and is the
+     * same kind of library-supplied hook the toast status surfaces above read.
+     */
+    translate: 0 calc(-0.5 * var(--front-toast-height, 0px));
+}

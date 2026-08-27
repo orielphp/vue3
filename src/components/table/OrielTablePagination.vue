@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "@lucide/vue";
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon, MoreHorizontalIcon } from "@lucide/vue";
 import { computed } from "vue";
 import {
     Pagination,
     PaginationContent,
     PaginationEllipsis,
+    PaginationFirst,
     PaginationItem,
+    PaginationLast,
     PaginationNext,
     PaginationPrevious,
 } from "@/components/ui/pagination";
@@ -20,6 +22,12 @@ interface TablePagination {
     total: number;
     lastPage: number;
     pageOptions: PageOption[];
+    /**
+     * `extremePaginationLinks()` on the wire (ADR-0071): jump-to-first and
+     * jump-to-last controls beside the numbered pager. Absent means off, which
+     * is v5's default.
+     */
+    extremeLinks?: boolean;
 }
 
 // The pagination state, the composable's page and per-page handlers, and the
@@ -37,6 +45,15 @@ const allLabel = computed(() => props.tr("perPageAll", "All"));
 const previousLabel = computed(() => props.tr("paginationPrevious", "Previous page"));
 const nextLabel = computed(() => props.tr("paginationNext", "Next page"));
 const moreLabel = computed(() => props.tr("paginationMore", "More pages"));
+const firstLabel = computed(() => props.tr("paginationFirst", "First page"));
+const lastLabel = computed(() => props.tr("paginationLast", "Last page"));
+
+// Inside the same multi-page gate the numbered pager is behind, which is v5's
+// own placement: its extreme links sit within `@if ((! $isSimple) &&
+// $paginator->hasPages())`, so a single-page table draws neither them nor the
+// pager (`support/resources/views/components/pagination/index.blade.php:118-134,
+// 190-203`, v5.7.6).
+const hasExtremeLinks = computed(() => props.pagination.extremeLinks === true);
 
 // The record summary is interpolated client side (the ADR-0014 :token
 // precedent): the server ships the template, the renderer fills the window it
@@ -105,6 +122,9 @@ const summaryLabel = computed(() => {
             @update:page="props.onPage"
         >
             <PaginationContent v-slot="{ items }">
+                <PaginationFirst v-if="hasExtremeLinks" :aria-label="firstLabel">
+                    <ChevronsLeftIcon class="size-4" />
+                </PaginationFirst>
                 <PaginationPrevious :aria-label="previousLabel">
                     <ChevronLeftIcon class="size-4" />
                 </PaginationPrevious>
@@ -124,6 +144,9 @@ const summaryLabel = computed(() => {
                 <PaginationNext :aria-label="nextLabel">
                     <ChevronRightIcon class="size-4" />
                 </PaginationNext>
+                <PaginationLast v-if="hasExtremeLinks" :aria-label="lastLabel">
+                    <ChevronsRightIcon class="size-4" />
+                </PaginationLast>
             </PaginationContent>
         </Pagination>
     </div>

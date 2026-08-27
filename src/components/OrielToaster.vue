@@ -30,9 +30,59 @@ interface OrielNotification {
     actions?: OrielNode[];
 }
 
+// Where the toasts sit (ADR-0071). Filament v5 configures this globally from a
+// service provider through `Notifications::alignment()` and
+// `verticalAlignment()`; Oriel has no core surface for the toaster at all, so
+// these land as props on the host-mounted component, the same shape ADR-0052
+// used for the global search's `keyBindings` and `debounceMs`.
+//
+// The names are v5's two enums. `Alignment::Start`/`Left` and `End`/`Right` are
+// aliases in v5's own stylesheet (`notifications.css` maps both members of each
+// pair to the same `items-*` rule), so they are aliases here too rather than
+// four distinct positions. `Alignment::Justify` and `Alignment::Between` are
+// NOT reproduced: both are legal enum cases in v5 and settable through the
+// setter, but neither has a `fi-align-*` rule anywhere in
+// `packages/notifications/resources/css/notifications.css`, so passing one is a
+// silent no-op. An inert control is not ported (the parity-is-the-floor
+// doctrine, and the precedent of v5's dead column-manager trigger).
+type ToasterAlignment = "start" | "left" | "center" | "end" | "right";
+type ToasterVerticalAlignment = "start" | "center" | "end";
+
 // vue-sonner's theme does not follow a class-based dark toggle on its own, so
 // the host passes its resolved appearance; 'system' follows the OS otherwise.
-withDefaults(defineProps<{ theme?: "light" | "dark" | "system" }>(), { theme: "system" });
+const props = withDefaults(
+    defineProps<{
+        theme?: "light" | "dark" | "system";
+        alignment?: ToasterAlignment;
+        verticalAlignment?: ToasterVerticalAlignment;
+    }>(),
+    // v5's own defaults: `Alignment::Right`, `VerticalAlignment::Start`
+    // (`Livewire/Notifications.php:22,24`).
+    { theme: "system", alignment: "right", verticalAlignment: "start" },
+);
+
+// vue-sonner carries the two axes in ONE `position` prop with six members, and
+// it has no vertically centred member. So the horizontal axis maps straight
+// through, the vertical axis picks the edge the toasts slide in from, and the
+// centred case is placed by one authored rule in `styles/oriel.css` keyed on
+// the class below, exactly as the toast status surfaces are (ADR-0010
+// amendment). The edge stays `top` under centring so the slide-in direction
+// remains the one a reader already knows from the default.
+const HORIZONTAL: Record<ToasterAlignment, "left" | "center" | "right"> = {
+    start: "left",
+    left: "left",
+    center: "center",
+    end: "right",
+    right: "right",
+};
+
+const position = computed(
+    () => `${props.verticalAlignment === "end" ? "bottom" : "top"}-${HORIZONTAL[props.alignment]}` as const,
+);
+
+// vue-sonner puts a `class` prop straight onto the `[data-sonner-toaster]` list
+// element, which is what the rule in oriel.css selects.
+const positionClass = computed(() => (props.verticalAlignment === "center" ? "oriel-toaster-middle" : undefined));
 
 const page = usePage();
 
@@ -177,5 +227,5 @@ watch(notifications, flush);
       Oriel tokens through vue-sonner's `--normal-*` hooks in oriel.css, keyed on
       the `data-type` each toastFor entry sets. One theming system.
     -->
-    <Toaster :theme="theme" :container-aria-label="containerLabel" />
+    <Toaster :theme="theme" :position="position" :class="positionClass" :container-aria-label="containerLabel" />
 </template>
