@@ -393,6 +393,15 @@ function reevaluate(name: string): void {
             preserveState: true,
             preserveScroll: true,
             preserveErrors: true,
+            // The endpoint is POST-only and exists to rebuild THIS page, so the
+            // browser's location must stay the page's own URL. Without this the
+            // visit made `{page}/_oriel/reactive` the location, and every request
+            // after it carried that as its Referer: Laravel's ValidationException
+            // redirects to previous(), which prefers the Referer, so a FAILED submit
+            // of a reactive form GET-followed a POST-only route and rendered a 405
+            // where the reader expected the messages (ADR-0048 amendment, 2026-09-03,
+            // found by ADR-0073's demo, the first to exercise that failure path).
+            preserveUrl: true,
         },
     );
 }
