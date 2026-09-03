@@ -15,6 +15,7 @@ import { computed, inject, provide, ref, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
+import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedErrors";
 import { orielFormKey, orielFormSaveKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
@@ -36,6 +37,11 @@ const props = withDefaults(
         submitLabel?: string;
         id?: string;
         resetOnSuccess?: boolean;
+        // The form's own chrome (ADR-0074). Always present on the wire, because
+        // the server cannot know at serialization time whether the response it
+        // is about to send will carry an error key no field answers for; the
+        // fallback below is a tolerance for an older core only (ADR-0014).
+        translations?: { orphanErrors?: string };
         // Initial field values that override the registry defaults, used when a
         // modal seeds the form from a fetch (ADR-0018 D3) or from literal data
         // carried on the node (ADR-0065 D1). Keyed by field name.
@@ -641,6 +647,71 @@ function liveTriggerFor(name: string): LiveModifiers | undefined {
     );
 }
 
+/**
+ * THE ERRORS NOTHING ON THIS PAGE CAN DRAW (ADR-0074).
+ *
+ * The contract this closes is stated in the forms documentation: "a form may
+ * never hide a validation failure". A reader who submits, is refused, and finds
+ * no message anywhere has no way forward, and until this notice existed that was
+ * a reachable state rather than a hypothetical: an error keyed to a field the
+ * schema does not render was drawn NOWHERE, and the DOM could not tell that
+ * apart from a 422 onto the visible fields alone (ADR-0073 D8, where a browser
+ * suite stayed green under a mutant that produced exactly this).
+ *
+ * WHICH KEYS COUNT. A key is placeable when some field on the page answers for
+ * it, under the same fold the form context applies: its own name, or a dotted
+ * descendant of it. That single rule draws the two boundaries this notice needs.
+ * A key with a field is left to that field. A key under a COMPOUND field's name
+ * is left to the compound field, which is what keeps this notice off the
+ * removed-repeater-row case the collection already owns with its own wording
+ * (ADR-0043 amendment 2): `lines` is placeable, so `lines.4.hours` is too, and
+ * the collection decides whether it becomes a removed-row notice.
+ *
+ * WHAT IT SAYS. The chrome sentence, then the SERVER'S OWN messages verbatim.
+ * It invents no field label, because the field it would name is the one thing
+ * this situation guarantees is not on screen; the server's message is the only
+ * honest description of the failure available here.
+ */
+const placeableNames = computed<readonly string[]>(() =>
+    collectPlaceableNames(props.node.children ?? [], activeRegistry),
+);
+
+/**
+ * WHY THIS IS SCOPED TO THIS FORM'S OWN SUBMIT, and it is not a refinement.
+ *
+ * Inertia's error bag is the PAGE's, and a form that sets no errorBag reads the
+ * same object every other form on the page reads. So a page holding two forms
+ * (the reactive demo holds exactly two) would have the second one report the
+ * first one's failure as unplaceable, because it genuinely is unplaceable
+ * THERE — every key of a sibling form is a key this form has no field for. The
+ * notice would then fire on the form the reader never touched, which is worse
+ * than the silence it replaces.
+ *
+ * The truthful predicate is therefore not "this bag holds a key I cannot draw"
+ * but "the answer to MY submit holds a key I cannot draw", and only the form
+ * that submitted knows which of those it is. `onError` is where Inertia says so.
+ */
+const answeredOwnSubmit = ref(false);
+
+const orphanErrors = computed<readonly string[]>(() => {
+    if (!answeredOwnSubmit.value) {
+        return [];
+    }
+
+    const bag = form.errors as Record<string, string | undefined>;
+    const names = placeableNames.value;
+
+    return Object.entries(bag)
+        .filter(([key, message]) => message !== undefined && !names.some((name) => answersFor(name, key)))
+        .map(([, message]) => message as string);
+});
+
+const orphanNotice = computed(
+    () =>
+        props.translations?.orphanErrors ??
+        "This form could not be saved, and the problem below is not shown beside any field on this page.",
+);
+
 provide(orielFormSaveKey, { save: saveForm, saving: computed(() => saving.value) });
 
 const context: OrielFormContext = {
@@ -898,9 +969,19 @@ if (modal) {
 function onSubmit(): void {
     runBeforeSubmit();
 
+    // A fresh submit retires the previous one's verdict (ADR-0074). Left set, a
+    // notice from an earlier failure would sit above a form that has since been
+    // answered differently.
+    answeredOwnSubmit.value = false;
+
     form.submit({
         preserveScroll: true,
+        onError: () => {
+            answeredOwnSubmit.value = true;
+        },
         onSuccess: () => {
+            answeredOwnSubmit.value = false;
+
             // Reported before the close decision so it runs under keepOpen too
             // (ADR-0040 T2): a create-another loop that also deselects still
             // deselects, and the modal stays open.
@@ -929,6 +1010,22 @@ function onSubmit(): void {
           which is v5's submit-then-extras order (ADR-0040 M3); a page form
           leaves it empty and the row renders as the single button it always was.
         -->
+        <!--
+          The notice sits with the submit rather than at the top of the form,
+          because that is where the reader's attention already is: they pressed
+          the button beneath it and nothing happened. role=alert announces it
+          regardless of where it sits, so placement is a sighted reader's
+          question and this is the answer for a long form.
+        -->
+        <div
+            v-if="orphanErrors.length > 0"
+            role="alert"
+            class="flex flex-col gap-1 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+            data-slot="oriel-form-orphan-errors"
+        >
+            <p class="font-medium">{{ orphanNotice }}</p>
+            <p v-for="(message, index) in orphanErrors" :key="index">{{ message }}</p>
+        </div>
         <div v-if="!wizardOwnsSubmit" class="flex flex-wrap items-center gap-2">
             <Button type="submit" class="w-fit" :disabled="form.processing">
                 {{ submitLabel }}

@@ -397,3 +397,276 @@ describe("a create-option form's fields belong to their own request", () => {
         expect(currentForm()).toHaveProperty("owner_id");
     });
 });
+
+/**
+ * ADR-0074: the notice for an error the renderer can place on no field.
+ *
+ * The contract under test is the forms documentation's own: "a form may never
+ * hide a validation failure". ADR-0073 D8 found this reachable rather than
+ * hypothetical, and found it the hard way round: a browser suite stayed GREEN
+ * under a mutant that returned a 422 keyed to fields no longer on the page,
+ * because a message drawn nowhere looks, in the DOM, exactly like a 422 onto the
+ * visible fields alone.
+ *
+ * Every suppression assertion here carries its positive control in the same
+ * mount (project doctrine): "no notice" is asserted beside a key that DOES
+ * produce one, so it cannot pass on a notice that is merely broken.
+ */
+describe("OrielForm and an error it can place on no field", () => {
+    const ORPHAN_NOTICE = "This form could not be saved, and the problem below is not shown beside any field on this page.";
+
+    const NOTICE_FORM: OrielNode = {
+        type: "form",
+        props: {
+            action: "/account",
+            submitLabel: "Save",
+            translations: { orphanErrors: ORPHAN_NOTICE },
+        },
+        children: [{ type: "text-input", props: { name: "reference", label: "Reference" } }],
+    };
+
+    function notice(wrapper: ReturnType<typeof renderForm>) {
+        return wrapper.find('[data-slot="oriel-form-orphan-errors"]');
+    }
+
+    /**
+     * A FAILING SUBMIT, which is what makes the bag this form's own answer
+     * rather than the page's. Inertia's bag is shared across every form on a
+     * page, so the notice is deliberately inert until this form has been told
+     * that ITS submit failed.
+     */
+    async function failSubmit(wrapper: ReturnType<typeof renderForm>, form: StubForm) {
+        form.failNextSubmit = true;
+        await wrapper.find("form").trigger("submit");
+    }
+
+    it("draws the chrome and the server's own message for a key with no field", async () => {
+        const wrapper = renderForm(NOTICE_FORM);
+        const form = currentForm();
+
+        // Nothing to say before a response says it.
+        expect(notice(wrapper).exists()).toBe(false);
+
+        await failSubmit(wrapper, form);
+        form.errors["type"] = "The account type field is required.";
+        await nextTick();
+
+        expect(notice(wrapper).exists()).toBe(true);
+        expect(notice(wrapper).text()).toContain(ORPHAN_NOTICE);
+        // The SERVER'S words, verbatim. The notice invents no label of its own,
+        // because the field it would name is the one thing this state guarantees
+        // is not on screen.
+        expect(notice(wrapper).text()).toContain("The account type field is required.");
+    });
+
+    it("is announced, so a reader who cannot see it is still told", async () => {
+        const wrapper = renderForm(NOTICE_FORM);
+        const form = currentForm();
+
+        await failSubmit(wrapper, form);
+        form.errors["type"] = "The account type field is required.";
+        await nextTick();
+
+        expect(notice(wrapper).attributes("role")).toBe("alert");
+    });
+
+    it("leaves a key its own field draws alone, beside a key nothing draws", async () => {
+        const wrapper = renderForm(NOTICE_FORM);
+        const form = currentForm();
+
+        await failSubmit(wrapper, form);
+        form.errors["reference"] = "The reference is required.";
+        await nextTick();
+
+        // THE SUPPRESSION: a field that exists owns its own message.
+        expect(notice(wrapper).exists()).toBe(false);
+        // ...and the positive control, in the same mount: add a key with no
+        // field and the notice appears, carrying only that one.
+        form.errors["type"] = "The account type field is required.";
+        await nextTick();
+
+        expect(notice(wrapper).exists()).toBe(true);
+        expect(notice(wrapper).text()).toContain("The account type field is required.");
+        expect(notice(wrapper).text()).not.toContain("The reference is required.");
+    });
+
+    it("leaves a compound field's dotted child keys to the compound field", async () => {
+        const REPEATER_NOTICE_FORM: OrielNode = {
+            type: "form",
+            props: {
+                action: "/items",
+                submitLabel: "Save",
+                translations: { orphanErrors: ORPHAN_NOTICE },
+            },
+            children: [
+                {
+                    type: "repeater",
+                    props: { name: "lines", label: "Lines" },
+                    children: [
+                        {
+                            type: "repeater-item",
+                            children: [{ type: "text-input", props: { name: "lines.0.hours", label: "Hours" } }],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const wrapper = renderForm(REPEATER_NOTICE_FORM);
+        const form = currentForm();
+
+        // A row index the page does not render. It is still the repeater's to
+        // place or to retire through its removed-row notice (ADR-0043 amendment
+        // 2), never this notice's, and the rule that draws that line is that
+        // `lines` answers for every `lines.*` key.
+        await failSubmit(wrapper, form);
+        form.errors["lines.7.hours"] = "The hours are required.";
+        form.errors["lines"] = "Too many lines.";
+        await nextTick();
+
+        expect(notice(wrapper).exists()).toBe(false);
+
+        // Positive control for the same mount.
+        form.errors["type"] = "The account type field is required.";
+        await nextTick();
+
+        expect(notice(wrapper).exists()).toBe(true);
+    });
+
+    /**
+     * THE REGRESSION THIS SCOPING EXISTS FOR, found while building rather than
+     * by a report. Inertia's error bag belongs to the PAGE, so two forms on one
+     * page read the same object, and every key of a sibling form is a key this
+     * form has no field for. Without the own-submit gate the notice would fire
+     * on the form the reader never touched.
+     *
+     * The reactive demo page holds exactly two forms, so this is the shipped
+     * shape and not a contrived one.
+     */
+    it("stays silent when it was a SIBLING form's submit that failed", async () => {
+        const TWO_FORMS: OrielNode = {
+            type: "stack",
+            children: [
+                {
+                    type: "form",
+                    props: {
+                        action: "/account",
+                        submitLabel: "Save account",
+                        translations: { orphanErrors: ORPHAN_NOTICE },
+                    },
+                    children: [{ type: "text-input", props: { name: "type", label: "Account type" } }],
+                },
+                {
+                    type: "form",
+                    props: {
+                        action: "/order",
+                        submitLabel: "Save order",
+                        translations: { orphanErrors: ORPHAN_NOTICE },
+                    },
+                    children: [{ type: "text-input", props: { name: "reference", label: "Reference" } }],
+                },
+            ],
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node: TWO_FORMS } });
+        const account = hoisted.forms[hoisted.forms.length - 2] as StubForm;
+        const order = hoisted.forms[hoisted.forms.length - 1] as StubForm;
+        const forms = wrapper.findAll("form");
+
+        expect(forms).toHaveLength(2);
+
+        // The ACCOUNT form submits and fails on a key it can draw itself.
+        account.failNextSubmit = true;
+        await forms[0]!.trigger("submit");
+        // The page bag is shared, so the order form sees this key too.
+        account.errors["type"] = "The account type field is required.";
+        order.errors["type"] = "The account type field is required.";
+        await nextTick();
+
+        // Neither form draws the notice: the account form HAS a `type` field,
+        // and the order form has not submitted at all.
+        expect(wrapper.findAll('[data-slot="oriel-form-orphan-errors"]')).toHaveLength(0);
+
+        // THE POSITIVE CONTROL, in the same mount: when the ORDER form is the one
+        // that submitted, the same shared key is reported, and by that form only.
+        order.failNextSubmit = true;
+        await forms[1]!.trigger("submit");
+        await nextTick();
+
+        const notices = wrapper.findAll('[data-slot="oriel-form-orphan-errors"]');
+
+        expect(notices).toHaveLength(1);
+        expect(notices[0]!.text()).toContain("The account type field is required.");
+    });
+
+    /**
+     * The masking case that is real, and it is not the one a first reading
+     * suggests. A repeater's rows carry QUALIFIED names on the wire
+     * (`items.0.title`), so descending through one could never mask a top-level
+     * key. A Select's create-option schema is the case that can: it rides in a
+     * slot and its fields carry BARE names (ADR-0046), so a create-option form
+     * with a field called `name` would make a top-level `name` failure look
+     * drawable while nothing on the page draws it.
+     */
+    it("does not let a create-option field mask a top-level key of the same name", async () => {
+        const SELECT_FORM: OrielNode = {
+            type: "form",
+            props: {
+                action: "/account",
+                submitLabel: "Save",
+                translations: { orphanErrors: ORPHAN_NOTICE },
+            },
+            children: [
+                {
+                    type: "select",
+                    props: {
+                        name: "team_id",
+                        label: "Team",
+                        options: [{ value: 1, label: "Platform" }],
+                        createOption: { url: "/teams", label: "Create", heading: "New team" },
+                    },
+                    slots: {
+                        "create-option": [
+                            { type: "text-input", props: { name: "name", label: "Name", required: true } },
+                        ],
+                    },
+                },
+            ],
+        };
+
+        const wrapper = renderForm(SELECT_FORM);
+        const form = currentForm();
+
+        await failSubmit(wrapper, form);
+        // `name` belongs to the create-option form's request, never to this one,
+        // so nothing on this page draws a `name` failure for THIS submit.
+        form.errors["name"] = "The name is required.";
+        await nextTick();
+
+        expect(notice(wrapper).exists()).toBe(true);
+        expect(notice(wrapper).text()).toContain("The name is required.");
+
+        // POSITIVE CONTROL that the select is genuinely collected, so the pass
+        // above is not simply "this walk finds nothing": the select's own key is
+        // drawn by the select and never reaches the notice.
+        form.errors["team_id"] = "The team is required.";
+        await nextTick();
+
+        expect(notice(wrapper).text()).not.toContain("The team is required.");
+    });
+
+    it("falls back to English when an older core sends no chrome", async () => {
+        const wrapper = renderForm({
+            type: "form",
+            props: { action: "/account", submitLabel: "Save" },
+            children: [{ type: "text-input", props: { name: "reference", label: "Reference" } }],
+        });
+        const form = currentForm();
+
+        await failSubmit(wrapper, form);
+        form.errors["type"] = "The account type field is required.";
+        await nextTick();
+
+        expect(notice(wrapper).text()).toContain("not shown beside any field on this page");
+    });
+});
