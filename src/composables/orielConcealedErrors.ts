@@ -74,6 +74,72 @@ export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRe
 }
 
 /**
+ * Collects the field names an enclosing form can DRAW A MESSAGE ON, which is a
+ * different question from collectFieldNames() above and answers it with a
+ * different walk (ADR-0074).
+ *
+ * The difference is one line: this walk STOPS AT A FIELD rather than descending
+ * through it. A field's own name already covers every key beneath it, because
+ * the form context folds dotted child keys under their field (errorsFor(),
+ * ADR-0027 D2), so `lines` answers for `lines.4.hours` and descending adds
+ * nothing.
+ *
+ * WHERE IT STOPS MATTERING, measured rather than assumed. A repeater's expanded
+ * rows and its template both carry QUALIFIED names on the wire
+ * (`items.0.title`, `items.*.title` — see fixtures/nodes/repeater.json), so
+ * descending through a repeater could not mask a top-level key even if it
+ * happened. The case that is real is a Select's create-option schema, which
+ * rides in a `create-option` SLOT and carries BARE names
+ * (fixtures/nodes/select-create-option.json emits a field called `name` under a
+ * select called `team_id`). Those keys belong to a different request and a
+ * different form (ADR-0046), so collecting them would let this form report a
+ * top-level `name` failure as drawable when nothing on the page draws it, which
+ * is exactly the state the notice exists to catch. Stopping at the field
+ * subsumes the explicit createOption guard the sibling walk needs.
+ */
+export function collectPlaceableNames(
+    nodes: readonly OrielNode[],
+    registry: OrielRegistry,
+    into: string[] = [],
+): string[] {
+    for (const node of nodes) {
+        const name = node.props?.name;
+        const isField = registry.fieldDefault(node.type) !== undefined;
+
+        if (isField && typeof name === "string") {
+            into.push(name);
+
+            continue;
+        }
+
+        // A NESTED form is its own error surface with its own notice, so its
+        // fields are not this form's to draw on. Descending would let the outer
+        // form claim a key only the inner one can place.
+        if (node.type === "form") {
+            continue;
+        }
+
+        collectPlaceableNames(node.children ?? [], registry, into);
+
+        for (const region of Object.values(node.slots ?? {})) {
+            collectPlaceableNames(region, registry, into);
+        }
+    }
+
+    return into;
+}
+
+/**
+ * Whether `key` is one the field named `name` answers for: its own key, or one
+ * of the dotted descendants errorKeysFor() folds under it (ADR-0027 D2). This is
+ * the same fold the form context applies, spelled once so the notice and the bag
+ * cannot drift apart on what "drawable" means.
+ */
+export function answersFor(name: string, key: string): boolean {
+    return key === name || key.startsWith(`${name}.`);
+}
+
+/**
  * Wires a concealing container to its enclosing form's error bag. Outside a form
  * there is nothing to conceal a failure from, so the composable is inert: no
  * form context means no erroring regions and no reveal.
