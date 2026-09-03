@@ -82,5 +82,9 @@ it("still scopes to the envelope for a form that is in no region", async () => {
 
     await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
 
-    expect(hoisted.post.mock.calls[0]![2]).toMatchObject({ only: ["envelope"] });
+    // preserveUrl is load-bearing, not cosmetic: the endpoint is POST-only, and a
+    // visit that made it the browser's location left every later request carrying
+    // it as Referer, so a FAILED submit GET-followed a POST-only route and rendered
+    // a 405 where the messages belonged (ADR-0048 amendment 2026-09-03).
+    expect(hoisted.post.mock.calls[0]![2]).toMatchObject({ only: ["envelope"], preserveUrl: true });
 });
