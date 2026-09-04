@@ -51,6 +51,20 @@ export default defineConfig({
                 // it. It is an OPTIONAL peer dependency for the same reason.
                 "chart.js",
                 "easymde",
+                // ADR-0076 D1, the FOURTH standing-rule-2 exception, external
+                // for the same two reasons. It is the smallest of the four by an
+                // order of magnitude: gzip -9 over each package's own published
+                // bundle measures it at 5,370 bytes against chart.js at 70,523
+                // and EasyMDE at 106,698, so ADR-0059's "lightest of the three"
+                // now names the second lightest. It also has ZERO runtime
+                // dependencies, which means externalising buys less here than it
+                // did for EasyMDE. It is done anyway, because the bound this
+                // exception was granted under is that a consumer with no
+                // currency field installs and downloads nothing, and an OPTIONAL
+                // peer dependency plus the adapter's dynamic
+                // `import("vue-currency-input")` ENFORCE that bound rather than
+                // promising it.
+                "vue-currency-input",
                 // ADR-0057 D1, the second standing-rule-2 exception, external
                 // for exactly the same two reasons as easymde above: the
                 // adapter's dynamic imports stay bare specifiers in dist so the

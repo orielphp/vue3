@@ -2465,6 +2465,72 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(swatch.attributes("aria-label")).toBe("Brand color picker");
     },
 
+    // ADR-0076. Country carries NO node of its own: the fixture's type is
+    // `select`, which is the record's own claim made checkable — if a country
+    // node ever appeared, this test would be looking at the wrong component.
+    "nodes/country.json": () => {
+        const node = loadFixture<OrielNode>("nodes/country.json");
+        expect(node.type).toBe("select");
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Country");
+
+        // The contract this fixture exists to pin: uppercase ISO 3166-1 alpha-2
+        // codes as VALUES with localized names as labels, ordered by label
+        // rather than by code. The value is what the FormRequest writes its
+        // Rule::in() against, so it is the half that must not drift.
+        expect(node.props?.options).toEqual([
+            { value: "AU", label: "Australia" },
+            { value: "NZ", label: "New Zealand" },
+            { value: "GB", label: "United Kingdom" },
+        ]);
+
+        // And it renders through the Select adapter, combobox and all, rather
+        // than through anything country-shaped.
+        expect(wrapper.find('[data-slot="field"]').exists()).toBe(true);
+        expect(wrapper.html()).toContain("Select a country");
+    },
+
+    "nodes/currency.json": () => {
+        const node = loadFixture<OrielNode>("nodes/currency.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Amount");
+        // The library is an optional peer loaded through an async chunk, so what
+        // renders synchronously here is the Suspense fallback. The assertion that
+        // matters at this layer is that the DECIMAL STRING is what the field
+        // holds — never the formatted display string the wire never carries.
+        const input = wrapper.find("input");
+        expect((input.element as HTMLInputElement).value).toBe("1234.50");
+        expect(input.attributes("inputmode")).toBe("decimal");
+    },
+
+    "nodes/phone.json": () => {
+        const node = loadFixture<OrielNode>("nodes/phone.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Phone");
+
+        // The picker is the platform's own select (ADR-0049 ColorPicker
+        // precedent), carrying its own accessible name because the field label
+        // already names the number input.
+        // The vendored NativeSelect sets its own data-slot on the element
+        // AFTER spreading $attrs, so it wins over one passed in; the vendored
+        // name is what is stable to select on.
+        const picker = wrapper.find('select[data-slot="native-select"]');
+        expect(picker.attributes("aria-label")).toBe("Phone country calling code");
+        expect(picker.findAll("option")).toHaveLength(3);
+        expect(picker.findAll("option")[1]?.text()).toBe("New Zealand (+64)");
+
+        // defaultCountry selects NZ even with no value present.
+        expect((picker.element as HTMLSelectElement).value).toBe("NZ");
+
+        const national = wrapper.find('input[data-slot="phone-national"]');
+        expect(national.attributes("type")).toBe("tel");
+        expect(national.attributes("inputmode")).toBe("tel");
+    },
+
     "nodes/hidden.json": () => {
         const node = loadFixture<OrielNode>("nodes/hidden.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
