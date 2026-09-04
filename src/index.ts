@@ -11,6 +11,7 @@ export { registerIcons, resolveIcon } from "@/lib/iconRegistry";
 export { default as OrielRenderer } from "@/components/OrielRenderer";
 export { default as OrielNodeRenderer } from "@/components/OrielNodeRenderer";
 export { default as OrielPage } from "@/components/OrielPage";
+export { default as OrielRecordNavigation } from "@/components/OrielRecordNavigation.vue";
 export { default as OrielRegion } from "@/components/OrielRegion";
 export { default as OrielStack } from "@/components/OrielStack.vue";
 export { default as OrielSection } from "@/components/OrielSection.vue";
