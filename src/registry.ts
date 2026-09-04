@@ -8,6 +8,7 @@ import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielCodeEntry from "@/components/OrielCodeEntry.vue";
 import OrielColorEntry from "@/components/OrielColorEntry.vue";
 import OrielColorPicker from "@/components/OrielColorPicker.vue";
+import OrielCurrency from "@/components/OrielCurrency.vue";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
 import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
 import OrielHidden from "@/components/OrielHidden.vue";
@@ -25,6 +26,7 @@ import OrielRecordNavigation from "@/components/OrielRecordNavigation.vue";
 import OrielRepeater from "@/components/OrielRepeater.vue";
 import OrielRepeaterItem from "@/components/OrielRepeaterItem.vue";
 import OrielKeyValueEntry from "@/components/OrielKeyValueEntry.vue";
+import OrielPhone from "@/components/OrielPhone.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielSection from "@/components/OrielSection.vue";
@@ -266,6 +268,13 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "date-time-picker": { component: OrielDateTimePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         "time-picker": { component: OrielTimePicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         "color-picker": { component: OrielColorPicker, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        // ADR-0076. Both are leaves seeding the empty string, and in both cases
+        // that string IS the value contract rather than a placeholder for one: a
+        // currency amount is a decimal string in major units ("1234.50"), and a
+        // phone number is canonical E.164 ("+6421234567"). Neither seeds a
+        // number, because neither submits one.
+        "currency": { component: OrielCurrency, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
+        "phone": { component: OrielPhone, fieldDefault: (node) => (node.props?.default as string | undefined) ?? "" },
         // A hidden field is a field like any other to the form walk: it is
         // registered WITH a resolver precisely so its value is collected,
         // submitted, and matched against the error bag (ADR-0032 T2's reveal
