@@ -58,8 +58,14 @@ export function mintCreatedOptionToken(): string {
         return uuid;
     }
 
-    // happy-dom and older browsers: a token of the same alphabet and length
-    // class, since the server guards the shape rather than the source.
+    // A token of the same alphabet and length class, since the server guards
+    // the shape rather than the source, and the token authorizes nothing (the
+    // 2026-08-17 security audit's L2, decided 2026-09-07).
+    //
+    // This fallback is NOT for happy-dom, which supplies crypto.randomUUID.
+    // It is for a SECURE-CONTEXT miss: randomUUID is unavailable over plain
+    // HTTP on a non-localhost host, so without this a consumer deploying that
+    // way would mint no token at all and every create-option flow would throw.
     return `t-${Math.floor(Math.random() * 1e16).toString(36)}-${Math.floor(Math.random() * 1e16).toString(36)}`;
 }
 
