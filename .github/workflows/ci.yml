@@ -12,9 +12,44 @@ on:
 permissions:
   contents: read
 
+# UNTESTED PATH, NAMED RATHER THAN ASSUMED (added 2026-09-07 with the gate below).
+#
+# The session that added this gate could NOT exercise it in a Dependabot-context
+# run. Triggering one means posting `@dependabot rebase`, which is outbound
+# communication a session does not send, and `act` is not installed locally, so
+# the `if:` expressions were never evaluated by GitHub's own evaluator.
+#
+# WHAT WAS VERIFIED: the expressions parse and use legal contexts (actionlint
+# 1.7.12, clean, with negative controls confirming it rejects `secrets` in a
+# step-level `if:` and both `secrets` and `env` in a job-level one — which is why
+# the secret is mapped to `env` below); the reduced-lane command runs and covers
+# 1338 of 1482 tests; and the push lane stayed green on the commits that landed
+# with it.
+#
+# WHAT AWAITS THE NEXT DEPENDABOT EVENT: whether these conditions actually take
+# the intended branch in that context. Expected truth table, so a future reader
+# can check it against a real run rather than re-deriving it:
+#
+#   context                            token  sibling checkout  guard   tests
+#   push (secret present)              set    runs              skips   full
+#   push (PAT lapsed)                  ''     skips             FAILS   none, job red
+#   Dependabot PR (Dependabot secret)  set    runs              skips   full
+#   Dependabot PR (secret not set)     ''     skips             skips   reduced, green
+#   fork PR                            ''     skips             skips   reduced, green
+#
+# TRIGGER: the next Dependabot PR or scan on this repo, or a maintainer-issued
+# `@dependabot rebase` on an open one.
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Mapped to a job-level env var on purpose: the `secrets` context is NOT
+    # available in a step-level `if:`, and mapping a secret to `env` is GitHub's
+    # own documented way round that ("Conditionally run steps based on secrets",
+    # workflow-syntax reference). Reading it here does not leak it: `env` holds
+    # the value, and only the steps that reference it below ever see it.
+    env:
+      SIBLING_TOKEN: ${{ secrets.ORIEL_CHECKOUT_TOKEN }}
     steps:
       - name: Checkout renderer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +68,19 @@ jobs:
       # orielphp/oriel is private this checkout resolves the token fallback below
       # to the ORIEL_CHECKOUT_TOKEN secret (a fine-grained read-only PAT). See
       # the CLAUDE.md CI section (ADR-0023 amendment).
+      #
+      # WHY THIS STEP IS GATED, and it is not the `||` fallback doing the work.
+      # A SECRETLESS CONTEXT gets no repository secret at all, so the `||` falls
+      # through to a token that cannot read a private sibling and the step dies
+      # with `fatal: repository 'https://github.com/orielphp/oriel/' not found`
+      # before any test runs. Two contexts are secretless: a Dependabot pull
+      # request (GitHub treats it as coming from a fork and gives it the separate
+      # DEPENDABOT secrets store, not this one) and a fork pull request. That is
+      # not hypothetical — it held three renderer Dependabot PRs red for weeks,
+      # one of them a security bump, with the same workflow green on `push` at the
+      # same SHA as the positive control.
       - name: Checkout oriel (fixtures source)
+        if: env.SIBLING_TOKEN != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: orielphp/oriel
@@ -41,6 +88,34 @@ jobs:
           path: oriel
           token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
           persist-credentials: false
+
+      # THE LOUD HALF OF THE GATE. Skipping quietly is right where absence is
+      # EXPECTED (Dependabot, forks) and wrong everywhere else: ADR-0023's own
+      # trade-off note says the fine-grained PAT expires and "CI breaks silently
+      # when it lapses", and a bare presence gate would turn that silent break
+      # into a PASSING reduced lane, which is strictly worse than today's red.
+      # So absence in a context that should have had the secret fails here.
+      #
+      # `github.event.pull_request.user.login` rather than `github.actor`: it is
+      # the PR author and is immutable, where `github.actor` becomes whoever
+      # clicked re-run. It is also the expression GitHub's own Dependabot docs use
+      # and the one `orielphp/oriel`'s dependabot-auto-merge.yml:14 already uses.
+      # On a `push` the field is null, so the comparison is true and the guard
+      # stays armed, which is what a lapsed PAT needs.
+      #
+      # A Dependabot PR is NOT a fork PR: its branch lives in this repo
+      # (`dependabot/npm_and_yarn/...`), so `head.repo.fork` is false for it and
+      # the two conditions are genuinely separate rather than redundant.
+      - name: Sibling token missing where one was expected
+        if: env.SIBLING_TOKEN == '' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.head.repo.fork != true
+        run: |
+          echo "::error::ORIEL_CHECKOUT_TOKEN is absent in a context that should carry it."
+          echo "This is not the Dependabot or fork lane, so the secret should have resolved."
+          echo "Most likely the fine-grained PAT expired (ADR-0023 records ~1 year max) or was removed."
+          echo "Fix: re-issue a fine-grained PAT (resource owner orielphp, Contents: Read on"
+          echo "orielphp/oriel) and set it as ORIEL_CHECKOUT_TOKEN in BOTH the Actions and the"
+          echo "Dependabot secrets stores."
+          exit 1
 
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
@@ -62,10 +137,39 @@ jobs:
         run: npm run typecheck
 
       - name: Test (Oriel fixtures via the ADR-0001 ORIEL_FIXTURES_DIR seam)
+        if: env.SIBLING_TOKEN != ''
         working-directory: oriel-vue3
         env:
           ORIEL_FIXTURES_DIR: ${{ github.workspace }}/oriel/fixtures
         run: npm run test
+
+      # THE REDUCED LANE, and its contents are stated rather than implied.
+      # Only three test files read the sibling's fixtures through the ADR-0001
+      # seam (`tests/fixtures.ts` is imported by fixture-rendering, ruleTree and
+      # smoke, and by nothing else). Excluding them leaves 1338 of 1482 tests
+      # across 79 of 82 files, measured 2026-09-07, not estimated.
+      #
+      # WHAT THIS LANE PROVES: lint, typecheck, the build with its dist alias and
+      # class guards, the reka-ui externalisation check, and every unit and
+      # component test that does not read a fixture.
+      #
+      # WHAT IT DOES NOT PROVE, stated plainly because a green here would
+      # otherwise read as full coverage: FIXTURE CONFORMANCE. Fixtures are the
+      # protocol spec (CLAUDE.md: "Fixtures are the spec"), so this lane cannot
+      # tell you the renderer still renders the wire tree Oriel serialises. For a
+      # dependency bump that is a well-matched trade, because a JS dependency
+      # cannot change the protocol; for anything touching an adapter it is not,
+      # and the maintainer's local full run is what covers it before merge.
+      - name: Test (REDUCED — no private sibling, fixture conformance NOT covered)
+        if: env.SIBLING_TOKEN == ''
+        working-directory: oriel-vue3
+        run: |
+          echo "::warning::Reduced lane: no ORIEL_CHECKOUT_TOKEN in this context, so the"
+          echo "::warning::private sibling was not checked out. Fixture conformance is NOT covered."
+          npm run test -- \
+            --exclude 'tests/fixture-rendering.test.ts' \
+            --exclude 'tests/ruleTree.test.ts' \
+            --exclude 'tests/smoke.test.ts'
 
       # Build also runs the dist alias guard (build script is
       # "vite build && npm run check:alias"), so a leaked @/ into dist fails here.
