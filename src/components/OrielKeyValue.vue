@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { GripVertical, Plus, X } from "@lucide/vue";
-import Sortable from "sortablejs";
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { useSortable } from "@vueuse/integrations/useSortable";
+import type Sortable from "sortablejs";
+import { computed, ref, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -182,23 +183,46 @@ const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 // Pointer drag through sortablejs (already a dependency), matched by the arrow
 // key path above so the reorder is reachable without a mouse (ADR-0025 D5).
 const rowsContainer = ref<HTMLElement | null>(null);
-let sortable: Sortable | undefined;
 
-onMounted(() => {
-    if (props.reorderable && rowsContainer.value) {
-        sortable = Sortable.create(rowsContainer.value, {
-            handle: "[data-oriel-kv-grip]",
-            animation: 150,
-            onEnd: (event) => {
-                if (event.oldIndex !== undefined && event.newIndex !== undefined) {
-                    move(event.oldIndex, event.newIndex);
-                }
-            },
-        });
-    }
-});
-
-onBeforeUnmount(() => sortable?.destroy());
+/**
+ * Bound through useSortable, like its three siblings (OrielRepeater,
+ * OrielBuilder, OrielTable) rather than through a Sortable.create() in
+ * onMounted, which is what this file did until 2026-09-04. Of the three defects
+ * OrielRepeater's own note records for that pattern, TWO DO NOT APPLY here and
+ * were checked before the swap: rowsContainer sits behind no v-if, so there is
+ * always an element at mount, and the container's only child is the row v-for,
+ * so nothing else can become a drag source and the index arithmetic cannot
+ * skew. Neither is a reason to convert; being the one consumer that binds a
+ * shared dependency its own way is.
+ *
+ * watchElement mirrors the sibling deliberately. It is not needed for the
+ * v-if case, which does not exist here, but reorderable arrives on the wire and
+ * a node re-rendered from false to true would otherwise stay unbound for the
+ * life of the page.
+ *
+ * THE THIRD DEFECT STILL APPLIES AND IS NOT FIXED HERE. OrielRepeater reverts
+ * Sortable's own DOM mutation to the captured origin before applying the
+ * reorder through state, so Vue's keyed render stays the single source of
+ * truth; this handler calls move() straight out of onEnd with no such revert.
+ * That is a behaviour fix, filed separately as a red-first candidate, and this
+ * commit is behaviour-preserving: passing onEnd overrides useSortable's own
+ * default onUpdate (moveArrayElement, which would have reverted), so the swap
+ * changes nothing about what a drop does.
+ */
+useSortable(
+    () => (props.reorderable === true ? rowsContainer.value : null),
+    [],
+    {
+        watchElement: true,
+        handle: "[data-oriel-kv-grip]",
+        animation: 150,
+        onEnd: (event: Sortable.SortableEvent) => {
+            if (event.oldIndex !== undefined && event.newIndex !== undefined) {
+                move(event.oldIndex, event.newIndex);
+            }
+        },
+    },
+);
 </script>
 
 <template>
@@ -224,7 +248,7 @@ onBeforeUnmount(() => sortable?.destroy());
                 <span class="w-8" aria-hidden="true" />
             </div>
 
-            <div ref="rowsContainer" class="flex flex-col gap-2">
+            <div ref="rowsContainer" data-slot="key-value-rows" class="flex flex-col gap-2">
                 <div v-for="(row, index) in rows" :key="row.id" class="flex flex-col gap-1">
                     <div class="flex items-center gap-2">
                         <button
