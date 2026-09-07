@@ -30,7 +30,7 @@
   },
   "peerDependencies": {
     "@inertiajs/vue3": "^3",
-    "@tiptap/core": "^3.29.2",
+    "@tiptap/core": "^3.30.4",
     "@tiptap/extension-image": "^3.29.2",
     "@tiptap/extension-subscript": "^3.29.2",
     "@tiptap/extension-superscript": "^3.29.2",
@@ -46,7 +46,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@inertiajs/vue3": "^3.6.1",
-    "@tiptap/core": "^3.29.2",
+    "@tiptap/core": "^3.30.4",
     "@tiptap/extension-image": "^3.29.2",
     "@tiptap/extension-subscript": "^3.29.2",
     "@tiptap/extension-superscript": "^3.29.2",
