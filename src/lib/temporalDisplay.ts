@@ -21,14 +21,13 @@
  *
  * The token subset is bounded and core refuses anything outside it, so an
  * unsupported token is an error the author sees rather than a letter rendered
- * literally into a date.
+ * literally into a date. THE SUBSET IS NOT RESTATED HERE. A `DISPLAY_TOKENS`
+ * constant mirroring core's guard sat in this file, exported and read by
+ * nothing, with the two constants it concatenated equally unread — a second
+ * copy of core's whitelist that could drift from it silently. The switch in
+ * `token()` below is the renderer's real and only token list (removed
+ * 2026-09-04).
  */
-
-/** The PHP date() tokens `displayFormat()` understands, mirroring core's own guard. */
-const DATE_TOKENS = "djmnMFYyDl";
-const TIME_TOKENS = "HGishgAa";
-
-export const DISPLAY_TOKENS = `${DATE_TOKENS}${TIME_TOKENS}`;
 
 function monthName(date: Date, locale: string | undefined, month: "short" | "long"): string {
     return new Intl.DateTimeFormat(locale, { month, timeZone: "UTC" }).format(date);
