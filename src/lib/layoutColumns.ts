@@ -13,8 +13,6 @@ import type { WrappableColumn } from "@/lib/cellWrapper";
 /** The container types this renderer knows how to draw. */
 export const LAYOUT_CONTAINER_TYPES = ["split", "stack", "grid", "panel"] as const;
 
-export type LayoutContainerType = (typeof LAYOUT_CONTAINER_TYPES)[number];
-
 export interface LayoutContainer {
     type?: string;
     children: LayoutNode[];

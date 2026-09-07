@@ -1,6 +1,17 @@
+// THE EXPORT SET AND THE REGISTRY SET ARE NOT THE SAME SET, and the difference
+// is functional rather than an oversight. Six components are registered here
+// and NOT exported (OrielBuilder, OrielBuilderItem, OrielRepeater,
+// OrielRepeaterItem, OrielRuleBuilder, OrielWizard): the registry resolves them
+// from a wire type string, nothing imports them by name, and exporting them
+// would manufacture a public contract for a class of component that has none.
+// Six are exported and NOT registered (OrielRenderer, OrielNodeRenderer,
+// OrielPage, OrielToaster, OrielModalHost, OrielGlobalSearch): a host
+// application mounts these in its own layout, so their props ARE a public
+// contract, documented as carefully as a node (ADR-0052 D2). Recorded here
+// after the set difference was filed three times as residue (2026-09-04).
 export type { OrielEnvelope, OrielNode } from "./protocol";
 export { REACTIVE_KEY, SUPPORTED_PROTOCOL } from "./protocol";
-export type { OrielFieldDefault, OrielRegistry, OrielRegistryEntry } from "./registry";
+export type { OrielRegistry } from "./registry";
 export { createDefaultRegistry, createRegistry } from "./registry";
 // ADR-0024 D3 documents the curated icon registry as something "a host extends
 // with registerIcons()", but the function was never exported, so that path was
@@ -62,8 +73,7 @@ export { default as OrielModalHost } from "@/components/OrielModalHost.vue";
 // own layout, not by the wire, so its props are a public contract.
 export { default as OrielGlobalSearch } from "@/components/OrielGlobalSearch.vue";
 export { GLOBAL_SEARCH_DEBOUNCE_MS, tolerantGroups, useGlobalSearch } from "@/composables/orielGlobalSearch";
-export type { GlobalSearch, GlobalSearchGroup, GlobalSearchResult } from "@/composables/orielGlobalSearch";
-export type { OrielField, OrielFormContext } from "@/composables/orielForm";
+export type { GlobalSearchResult } from "@/composables/orielGlobalSearch";
+export type { OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";
-export type { OrielModalInstance, OrielModals } from "@/composables/orielModals";
 export { useOrielModals } from "@/composables/orielModals";
