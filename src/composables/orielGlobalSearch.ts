@@ -18,10 +18,48 @@ const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
 // is the faster of the pair.
 export const GLOBAL_SEARCH_DEBOUNCE_MS = 500;
 
+/**
+ * One action beside one result (ADR-0078). The keys are `Action`'s, because the
+ * server descriptor deliberately emits `Action`'s vocabulary rather than a
+ * second one: `url` XOR `action`, `method` (post when absent), `color`
+ * (primary when absent), and the three flags present only when true.
+ *
+ * `url` and `action` are exclusive on the server, which is what lets the
+ * renderer derive the ELEMENT from them: a navigating action is an anchor, a
+ * mutating one is a button. Nothing authors that choice twice.
+ */
+export interface GlobalSearchResultAction {
+    label: string;
+    /** Navigation. Renders an anchor. */
+    url?: string;
+    /** Mutation. Renders a button that posts through the non-visit seam. */
+    action?: string;
+    method?: "post" | "put" | "patch" | "delete";
+    icon?: string;
+    iconPosition?: "before" | "after";
+    iconSize?: string;
+    color?: string;
+    badge?: string | number;
+    badgeColor?: string;
+    badgeSize?: string;
+    size?: string;
+    weight?: string;
+    tooltip?: string;
+    disabled?: boolean;
+    hiddenLabel?: boolean;
+    urlInNewTab?: boolean;
+}
+
 export interface GlobalSearchResult {
     title: string;
     url: string;
     details?: Record<string, string>;
+    /**
+     * Absent for a resource that declares none, which is the common case and
+     * the reason the key is optional rather than an empty array: the popup
+     * stays exactly what ADR-0052 shipped when nothing declares actions.
+     */
+    actions?: GlobalSearchResultAction[];
 }
 
 export interface GlobalSearchGroup {
@@ -50,6 +88,38 @@ export interface GlobalSearch {
  * Shape-tolerant, entry-wise, exactly as ADR-0031 D6 requires of fetched data:
  * a malformed body dev-warns and renders the valid remainder, never throws.
  */
+/**
+ * The actions on one result, kept to the same tolerance rule as the results
+ * themselves (ADR-0078): an action needs a label AND somewhere to go, and one
+ * that has neither is dropped rather than rendered as a control that does
+ * nothing when clicked. The server refuses to serialize such an action at all,
+ * so reaching this branch means a hand-rolled endpoint, which is exactly the
+ * case tolerance exists for.
+ *
+ * Everything else is passed through as declared. The renderer owns the
+ * defaults, so an absent key here means "the renderer decides", which is the
+ * same contract canonical minimisation gives every other surface.
+ */
+function tolerantActions(raw: unknown[]): GlobalSearchResultAction[] {
+    const actions: GlobalSearchResultAction[] = [];
+
+    for (const entry of raw) {
+        const action = entry as GlobalSearchResultAction | null;
+
+        if (typeof action?.label !== "string") {
+            continue;
+        }
+
+        if (typeof action.url !== "string" && typeof action.action !== "string") {
+            continue;
+        }
+
+        actions.push(action);
+    }
+
+    return actions;
+}
+
 export function tolerantGroups(data: unknown): GlobalSearchGroup[] {
     const raw: unknown = (data as { groups?: unknown } | null)?.groups;
 
@@ -80,12 +150,16 @@ export function tolerantGroups(data: unknown): GlobalSearchGroup[] {
             const title: unknown = (result as { title?: unknown } | null)?.title;
             const url: unknown = (result as { url?: unknown } | null)?.url;
             const details: unknown = (result as { details?: unknown } | null)?.details;
+            const actions: unknown = (result as { actions?: unknown } | null)?.actions;
 
             if (typeof title !== "string" || typeof url !== "string") {
                 dropped += 1;
 
                 continue;
             }
+
+            const validActions = Array.isArray(actions) ? tolerantActions(actions) : [];
+            dropped += Array.isArray(actions) ? actions.length - validActions.length : 0;
 
             valid.push({
                 title,
@@ -94,6 +168,10 @@ export function tolerantGroups(data: unknown): GlobalSearchGroup[] {
                 // that declares no details, so undefined is the ordinary case
                 // rather than an error.
                 details: typeof details === "object" && details !== null ? (details as Record<string, string>) : undefined,
+                // Likewise absent for a resource declaring no actions. Kept
+                // undefined rather than [] so the renderer's "no actions"
+                // branch is one check rather than two.
+                actions: validActions.length > 0 ? validActions : undefined,
             });
         }
 

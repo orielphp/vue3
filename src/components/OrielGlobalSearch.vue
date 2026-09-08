@@ -3,7 +3,18 @@ import { router } from "@inertiajs/vue3";
 import { Search } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { Input } from "@/components/ui/input";
-import { GLOBAL_SEARCH_DEBOUNCE_MS, useGlobalSearch, type GlobalSearchResult } from "@/composables/orielGlobalSearch";
+import {
+    GLOBAL_SEARCH_DEBOUNCE_MS,
+    useGlobalSearch,
+    type GlobalSearchResult,
+    type GlobalSearchResultAction,
+} from "@/composables/orielGlobalSearch";
+import OrielBadge from "@/components/OrielBadge.vue";
+import { textColor } from "@/lib/colorVariant";
+import { sizeClass, weightClass } from "@/lib/displayTuners";
+import { resolveIcon } from "@/lib/iconRegistry";
+import { pushInlineBag } from "@/lib/inlineBag";
+import { sendJson } from "@/lib/nonVisit";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,12 +37,29 @@ import { cn } from "@/lib/utils";
  * Accessibility is a deliberate divergence rather than a port. v5's
  * `global-search.blade.php` contains zero `aria` attributes and no `role`: no
  * combobox semantics, no live region, and result navigation done purely with
- * Alpine focus moves. Verified at v5.7.5 by grepping that template. Per the
- * project doctrine (parity is the floor), this implements the WAI-ARIA combobox
- * pattern properly: `role="combobox"` with `aria-expanded`/`aria-controls`/
- * `aria-activedescendant`, a `role="listbox"` panel whose groups are
- * `role="group"` labelled by their heading, and a polite live region that
- * announces the result count.
+ * Alpine focus moves. Re-verified at v5.8.1 by grepping that template, against
+ * positive controls (`role=` appears in 10 v5 blade files, `aria` in 35). Per
+ * the project doctrine (parity is the floor), this implements the WAI-ARIA
+ * combobox pattern properly: `role="combobox"` with `aria-expanded`/
+ * `aria-controls`/`aria-activedescendant`, and a polite live region announcing
+ * the result count.
+ *
+ * THE POPUP IS A GRID, not a listbox (ADR-0078), and the reason is structural
+ * rather than cosmetic. A result that carries actions carries focusable
+ * descendants, and `role="option"` may not have any: an anchor inside one
+ * raises `nested-interactive` at serious on every option, which was measured
+ * with axe rather than reasoned about. `gridcell` is the one popup position
+ * that permits them, so the panel follows APG's combobox-with-grid-popup
+ * pattern: `role="grid"` with `aria-haspopup="grid"` on the field (ARIA 1.2
+ * makes that a MUST, since combobox's implicit default is `listbox`), one
+ * `rowgroup` per resource labelled by its heading, one `row` per result, and
+ * `gridcell`s for the result and each of its actions.
+ *
+ * The keyboard model gains a second axis and gives up nothing. Up/down still
+ * walk results across group boundaries and wrap, Enter still opens the active
+ * result, and Escape still closes then clears. Left/right walk the cells of an
+ * active row and are swallowed ONLY while a row is active, so with no cursor in
+ * the popup they remain ordinary caret keys.
  */
 const props = withDefaults(
     defineProps<{
@@ -81,6 +109,11 @@ const props = withDefaults(
 const query = ref("");
 const open = ref(false);
 const activeIndex = ref(-1);
+// The SECOND axis (ADR-0078). Cell 0 is the result itself; 1..n are its action
+// cells. Entering a row lands on cell 0, which is the grid role's own guidance:
+// the element that receives focus SHOULD be a gridcell, so there is no
+// "the row itself" state to be in.
+const activeCell = ref(0);
 // The ref lands on the vendored Input COMPONENT, whose root element is the
 // <input> itself, so focusing goes through $el. Reading .focus() off the
 // component instance silently does nothing until it throws, which is exactly
@@ -95,6 +128,8 @@ const panelId = useId();
 // readable were the two that were broken.
 const listboxId = `${panelId}-listbox`;
 const optionId = (index: number): string => `${panelId}-option-${index}`;
+// Cell 0 is the result itself; 1..n are its action cells.
+const cellId = (row: number, cell: number): string => `${panelId}-cell-${row}-${cell}`;
 
 const { active, loading, groups, count } = useGlobalSearch({
     url: () => props.url,
@@ -110,6 +145,43 @@ const indexOf = (groupIndex: number, resultIndex: number): number =>
     groups.value.slice(0, groupIndex).reduce((total, group) => total + group.results.length, 0) + resultIndex;
 
 const showPanel = computed(() => open.value && (active.value || loading.value));
+
+/**
+ * The activedescendant chain. It names a CELL rather than a row, which is what
+ * the ARIA grid role asks for ("authors SHOULD ensure the element that receives
+ * focus is a gridcell, rowheader, or columnheader element") and what APG's own
+ * grid-popup combobox example does on every move. It is also the better
+ * announcement, measured rather than assumed: the title cell is named
+ * "Novaline Rollout" where the row is named "Novaline RolloutEditArchive",
+ * because a row's accessible name concatenates its action labels too.
+ */
+const activeDescendant = computed<string | undefined>(() => {
+    if (activeIndex.value < 0) {
+        return undefined;
+    }
+
+    return cellId(activeIndex.value, activeCell.value);
+});
+
+/**
+ * APG's own `gridFocused` guard, and the answer to the question the parity row
+ * left open. Left/right are swallowed ONLY while a row is active; with no row
+ * active they are ordinary text-editing keys and the caret moves normally. So
+ * the second axis is opt-in rather than imposed: a reader who never walks into
+ * the popup never loses a key.
+ */
+const gridFocused = computed(() => activeIndex.value >= 0);
+
+/** The actions on one result. Absent is the common case. */
+const actionsOf = (result: GlobalSearchResult | undefined): GlobalSearchResultAction[] => result?.actions ?? [];
+
+/**
+ * The active row's own last cell index. Rows are RAGGED on purpose: two groups
+ * come from two resources, which need not declare the same number of actions,
+ * and no aria-colcount is emitted precisely so the grid is not claiming a
+ * uniform width it does not have.
+ */
+const lastCell = computed(() => actionsOf(flat.value[activeIndex.value]).length);
 
 // What the live region says. Loading is announced too, because a slow endpoint
 // with no announcement is indistinguishable from a broken one.
@@ -130,6 +202,7 @@ const announcement = computed(() => {
 // else entirely.
 watch(flat, () => {
     activeIndex.value = -1;
+    activeCell.value = 0;
 });
 
 function move(delta: number): void {
@@ -141,6 +214,78 @@ function move(delta: number): void {
 
     // Wraps, matching every other list in this codebase.
     activeIndex.value = next < 0 ? flat.value.length - 1 : next >= flat.value.length ? 0 : next;
+    // A row move always re-enters at the title cell, never mid-row, so a
+    // ragged neighbour can never leave the cursor past its last cell.
+    activeCell.value = 0;
+}
+
+/**
+ * The cell axis. It wraps inside ONE row rather than spilling into the next the
+ * way APG's example does, which is a deliberate divergence: APG's grid is a
+ * table of data where every cell is peer content, whereas here cell 0 is the
+ * result and the rest are things you can do to it. Rolling off the end into
+ * another record's actions would be a way to archive the wrong row.
+ */
+function moveCell(delta: number): void {
+    if (activeIndex.value < 0) {
+        return;
+    }
+
+    const last = lastCell.value;
+    const next = activeCell.value + delta;
+
+    activeCell.value = next < 0 ? last : next > last ? 0 : next;
+}
+
+/**
+ * Running one action. A navigating action is an anchor and a mutating one is a
+ * button, and this is the keyboard path to both, so Enter on a cell does
+ * exactly what clicking that cell does.
+ *
+ * The mutation rides `sendJson`, the one non-visit seam, which is what makes it
+ * carry the XSRF header: the ADR-0033 amendment recorded a bespoke fetch that
+ * 419'd on every real click while both test layers passed, and nothing about
+ * being outside the envelope changes that lesson. The response's `oriel` bag is
+ * pushed into the inline channel, which `OrielToaster` and `OrielModalHost`
+ * already consume as host-mounted siblings of this component.
+ */
+async function runAction(action: GlobalSearchResultAction): Promise<void> {
+    if (action.disabled === true) {
+        return;
+    }
+
+    if (typeof action.url === "string") {
+        close();
+
+        if (action.urlInNewTab === true) {
+            window.open(action.url, "_blank", "noopener");
+
+            return;
+        }
+
+        query.value = "";
+        router.visit(action.url);
+
+        return;
+    }
+
+    if (typeof action.action !== "string") {
+        return;
+    }
+
+    close();
+
+    const result = await sendJson(action.method ?? "post", action.action);
+
+    if (result.ok) {
+        const body = result.data;
+
+        pushInlineBag(
+            body !== null && typeof body === "object" && "oriel" in body
+                ? ((body as { oriel?: Parameters<typeof pushInlineBag>[0] }).oriel)
+                : undefined,
+        );
+    }
 }
 
 function choose(result: GlobalSearchResult | undefined): void {
@@ -156,6 +301,7 @@ function choose(result: GlobalSearchResult | undefined): void {
 function close(): void {
     open.value = false;
     activeIndex.value = -1;
+    activeCell.value = 0;
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -174,11 +320,44 @@ function onKeydown(event: KeyboardEvent): void {
         return;
     }
 
+    // The cell axis. The guard is APG's own: the key is only swallowed while a
+    // row is active, so a reader who never walked into the popup still gets
+    // ordinary caret movement out of the same two keys.
+    if (event.key === "ArrowRight") {
+        if (gridFocused.value) {
+            event.preventDefault();
+            moveCell(1);
+        }
+
+        return;
+    }
+
+    if (event.key === "ArrowLeft") {
+        if (gridFocused.value) {
+            event.preventDefault();
+            moveCell(-1);
+        }
+
+        return;
+    }
+
     if (event.key === "Enter") {
         // Only when the reader has actually picked a row. With no cursor, Enter
         // is left alone so a surrounding form behaves normally.
         if (activeIndex.value >= 0) {
             event.preventDefault();
+
+            if (activeCell.value > 0) {
+                // An action cell activates its action instead of the result.
+                const action = actionsOf(flat.value[activeIndex.value])[activeCell.value - 1];
+
+                if (action !== undefined) {
+                    void runAction(action);
+                }
+
+                return;
+            }
+
             choose(flat.value[activeIndex.value]);
         }
 
@@ -368,7 +547,8 @@ onBeforeUnmount(() => {
             :placeholder="props.placeholder"
             :aria-expanded="showPanel"
             :aria-controls="showPanel ? panelId : undefined"
-            :aria-activedescendant="activeIndex >= 0 ? optionId(activeIndex) : undefined"
+            :aria-activedescendant="activeDescendant"
+            aria-haspopup="grid"
             aria-autocomplete="list"
             autocomplete="off"
             @focus="open = true"
@@ -404,11 +584,11 @@ onBeforeUnmount(() => {
                 {{ props.emptyMessage }}
             </p>
 
-            <div v-else :id="listboxId" role="listbox" :aria-label="props.label" data-slot="global-search-listbox">
+            <div v-else :id="listboxId" role="grid" :aria-label="props.label" data-slot="global-search-listbox">
                 <div
                     v-for="(group, groupIndex) in groups"
                     :key="group.label"
-                    role="group"
+                    role="rowgroup"
                     :aria-labelledby="`${panelId}-group-${groupIndex}`"
                     data-slot="global-search-group"
                 >
@@ -424,27 +604,114 @@ onBeforeUnmount(() => {
                         v-for="(result, resultIndex) in group.results"
                         :id="optionId(indexOf(groupIndex, resultIndex))"
                         :key="result.url"
-                        role="option"
+                        role="row"
                         :aria-selected="activeIndex === indexOf(groupIndex, resultIndex)"
                         data-slot="global-search-result"
                         :class="
                             cn(
-                                'cursor-pointer rounded-sm px-2 py-1.5 text-sm',
+                                'flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm',
                                 activeIndex === indexOf(groupIndex, resultIndex) && 'bg-accent text-accent-foreground',
                             )
                         "
                         @pointermove="activeIndex = indexOf(groupIndex, resultIndex)"
-                        @click="choose(result)"
                     >
-                        <span class="block truncate">{{ result.title }}</span>
-
-                        <span
-                            v-if="result.details"
-                            class="block truncate text-xs text-muted-foreground"
-                            data-slot="global-search-result-details"
+                        <div
+                            :id="cellId(indexOf(groupIndex, resultIndex), 0)"
+                            role="gridcell"
+                            :class="
+                                cn(
+                                    'min-w-0 flex-1 cursor-pointer rounded-sm',
+                                    activeIndex === indexOf(groupIndex, resultIndex) && activeCell === 0 && 'ring-2 ring-ring',
+                                )
+                            "
+                            data-slot="global-search-result-title"
+                            @click="choose(result)"
                         >
-                            <template v-for="(value, key) in result.details" :key="key">{{ key }}: {{ value }}&nbsp; </template>
-                        </span>
+                            <span class="block truncate">{{ result.title }}</span>
+
+                            <span
+                                v-if="result.details"
+                                class="block truncate text-xs text-muted-foreground"
+                                data-slot="global-search-result-details"
+                            >
+                                <template v-for="(value, key) in result.details" :key="key">{{ key }}: {{ value }}&nbsp; </template>
+                            </span>
+                        </div>
+
+                        <!-- The action cells (ADR-0078). A gridcell is the one
+                        popup position that may hold a focusable descendant,
+                        which is exactly what the listbox popup could not: an
+                        anchor inside a role="option" raises nested-interactive
+                        at serious on every option, measured with axe.
+
+                        Every control is tabindex="-1" deliberately. DOM focus
+                        never leaves the input in an aria-activedescendant
+                        combobox, so a tabbable control here would put a tab
+                        stop inside a transient popup and take focus off the
+                        field the reader is typing in. -->
+                        <div
+                            v-for="(action, actionIndex) in actionsOf(result)"
+                            :id="cellId(indexOf(groupIndex, resultIndex), actionIndex + 1)"
+                            :key="action.label"
+                            role="gridcell"
+                            data-slot="global-search-result-action"
+                            :class="
+                                cn(
+                                    'shrink-0 rounded-sm',
+                                    activeIndex === indexOf(groupIndex, resultIndex) &&
+                                        activeCell === actionIndex + 1 &&
+                                        'ring-2 ring-ring',
+                                )
+                            "
+                        >
+                            <!-- The element is DERIVED from url XOR action, so
+                            an author cannot contradict their own choice: v5
+                            authors this as a `tag` prop, which can disagree
+                            with the href beside it. -->
+                            <component
+                                :is="action.url === undefined ? 'button' : 'a'"
+                                :type="action.url === undefined ? 'button' : undefined"
+                                :href="action.url"
+                                :target="action.urlInNewTab === true ? '_blank' : undefined"
+                                :rel="action.urlInNewTab === true ? 'noopener noreferrer' : undefined"
+                                :disabled="action.url === undefined && action.disabled === true ? true : undefined"
+                                :aria-disabled="action.disabled === true ? 'true' : undefined"
+                                :title="action.tooltip"
+                                tabindex="-1"
+                                data-slot="global-search-result-action-control"
+                                :class="
+                                    cn(
+                                        'flex items-center gap-1 rounded-sm px-2 py-0.5 underline-offset-4 hover:underline',
+                                        action.iconPosition === 'after' && 'flex-row-reverse',
+                                        action.disabled === true && 'pointer-events-none opacity-50',
+                                        sizeClass(action.size ?? 'xs'),
+                                        weightClass(action.weight),
+                                        textColor(action.color, 'search result action'),
+                                    )
+                                "
+                                @click.prevent="runAction(action)"
+                            >
+                                <component
+                                    :is="resolveIcon(action.icon)"
+                                    v-if="action.icon !== undefined && resolveIcon(action.icon) !== undefined"
+                                    :class="cn('shrink-0', sizeClass(action.iconSize ?? 'sm'))"
+                                    aria-hidden="true"
+                                />
+
+                                <!-- hiddenLabel hides the label VISUALLY and
+                                never drops it: an icon-only control still has
+                                to say what it does. -->
+                                <span :class="action.hiddenLabel === true ? 'sr-only' : undefined">{{ action.label }}</span>
+
+                                <OrielBadge
+                                    v-if="action.badge !== undefined"
+                                    :color="action.badgeColor"
+                                    :class="sizeClass(action.badgeSize)"
+                                    >
+{{ action.badge }}
+</OrielBadge>
+                            </component>
+                        </div>
                     </div>
                 </div>
             </div>
