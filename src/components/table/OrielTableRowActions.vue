@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
@@ -34,7 +35,43 @@ const props = defineProps<{
      * move a pixel.
      */
     leading?: boolean;
+    /**
+     * The wire's `recordActionsAlignment` (ADR-0071 amendment 2). Absent means
+     * the table did not move it off the default its POSITION implies, which the
+     * server has already resolved, so `leading` remains the fallback and this
+     * prop only ever carries a deliberate choice.
+     */
+    align?: string;
 }>();
+
+/**
+ * v5's own arm set, from `index.blade.php:2263` at v5.8.0: `left` folds into
+ * `start` and `right` into `end`, and `justify` into `between`.
+ *
+ * It maps more of the shared `Alignment` vocabulary than a column's alignment
+ * does, and that is the enum's own recorded contract rather than drift ("the
+ * remaining members ride the wire and degrade ... until a renderer maps them").
+ * `between` is meaningless on a table cell's text and useful on a row of
+ * buttons, which is why this surface maps it and that one does not.
+ */
+const ALIGNMENTS: Record<string, string> = {
+    start: "justify-start",
+    left: "justify-start",
+    center: "justify-center",
+    end: "justify-end",
+    right: "justify-end",
+    between: "justify-between",
+    justify: "justify-between",
+};
+
+const alignClass = computed<string>(() => {
+    const declared = props.align === undefined ? undefined : ALIGNMENTS[props.align];
+
+    // An unmapped member degrades to the positional default rather than to no
+    // justification at all, so a wire value this renderer has not learned yet
+    // still paints where the reader expects it.
+    return declared ?? (props.leading === true ? "justify-start" : "justify-end");
+});
 
 // An uncolored row action reads as a ghost; an explicit color keeps its surface.
 function rowActionClass(action: RowActionNode): string {
@@ -43,7 +80,7 @@ function rowActionClass(action: RowActionNode): string {
 </script>
 
 <template>
-    <div class="flex gap-2" :class="leading === true ? 'justify-start' : 'justify-end'">
+    <div class="flex gap-2" :class="alignClass">
         <template v-for="(action, index) in props.actions" :key="index">
             <OrielActionGroup
                 v-if="action.type === 'action-group'"

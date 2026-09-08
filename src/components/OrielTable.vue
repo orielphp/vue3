@@ -186,6 +186,12 @@ const props = defineProps<{
     // the measurement that kills v5's fifth). Absent means the MODE's default,
     // which is what the core minimises against.
     recordActionsPosition?: RecordActionsPosition;
+    /**
+     * ADR-0071 amendment 2. Absent means the table resolved to the default its
+     * POSITION implies, which the server minimises against, so this prop only
+     * ever carries a deliberate choice by the author.
+     */
+    recordActionsAlignment?: string;
     // The ADR-0040 amendment: keep the selection across a search or filter change.
     keepSelectionWhenFiltered?: boolean;
     // deferFilters(false) on the wire: filters apply per change with no Apply
@@ -1375,6 +1381,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     :has-selection="hasSelection && row._selectable !== false"
                     :is-selected="selection.isSelected(row._key)"
                     :record-actions="recordActions"
+                    :record-actions-alignment="recordActionsAlignment"
                     :actions-before-columns="actionsPosition === 'before-columns'"
                     :tr="tr"
                     :on-toggle-select="selection.toggle"
@@ -1588,6 +1595,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         editable cell composes its name from the record. -->
                         <OrielTableRowActionsCell
                             v-if="actionsBeforeCells"
+                            :align="recordActionsAlignment"
                             leading
                             :actions="recordActions"
                             :row-key="row._key"
@@ -1650,6 +1658,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         </TableCell>
                         <OrielTableRowActionsCell
                             v-if="actionsBeforeColumns"
+                            :align="recordActionsAlignment"
                             leading
                             :actions="recordActions"
                             :row-key="row._key"
@@ -1675,6 +1684,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         </TableCell>
                         <OrielTableRowActionsCell
                             v-if="actionsAfterColumns"
+                            :align="recordActionsAlignment"
                             :actions="recordActions"
                             :row-key="row._key"
                         />

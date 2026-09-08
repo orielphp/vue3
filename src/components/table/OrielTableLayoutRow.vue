@@ -53,6 +53,8 @@ const props = defineProps<{
     actionsBeforeColumns?: boolean;
     isSelected?: boolean;
     recordActions?: RowActionNode[];
+    /** The wire's `recordActionsAlignment`, passed to the actions row. */
+    recordActionsAlignment?: string;
     tr: TableTr;
     onToggleSelect: (key: string) => void;
     onRecordLinkClick: (event: MouseEvent, url: string | undefined) => void;
@@ -118,7 +120,7 @@ function columnOf(node: LayoutNode) {
                 data-slot="table-layout-actions"
                 @click.stop
             >
-                <OrielTableRowActions :actions="recordActions ?? []" :row-key="row._key" />
+                <OrielTableRowActions :actions="recordActions ?? []" :row-key="row._key" :align="recordActionsAlignment" />
             </div>
 
             <div class="min-w-0 flex-1" data-slot="table-layout-content">
@@ -148,7 +150,12 @@ function columnOf(node: LayoutNode) {
             </div>
 
             <div v-if="(hasActions && actionsBeforeColumns !== true) || collapsible" class="flex shrink-0 items-center gap-1" data-slot="table-layout-actions" @click.stop>
-                <OrielTableRowActions v-if="hasActions && actionsBeforeColumns !== true" :actions="recordActions ?? []" :row-key="row._key" />
+                <OrielTableRowActions
+                    v-if="hasActions && actionsBeforeColumns !== true"
+                    :actions="recordActions ?? []"
+                    :row-key="row._key"
+                    :align="recordActionsAlignment"
+                />
                 <!--
                   text-foreground, not text-muted-foreground: this is a control,
                   and the muted token measures 4.34:1 against the muted surface a

@@ -37,11 +37,18 @@ defineProps<{
     rowKey: string;
     /** True when this cell sits ahead of the data cells rather than after them. */
     leading?: boolean;
+    /**
+     * The wire's `recordActionsAlignment`, passed straight through. It stays
+     * off the <td>: a measured pass proved `text-align` here is inert against
+     * the flex row inside, so the justification belongs on that row and only
+     * the cell's WIDTH is decided here.
+     */
+    align?: string;
 }>();
 </script>
 
 <template>
     <TableCell data-slot="table-row-actions" :class="leading === true ? 'w-0 whitespace-nowrap' : 'text-right'">
-        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" />
+        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" />
     </TableCell>
 </template>

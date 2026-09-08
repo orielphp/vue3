@@ -1591,6 +1591,34 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(heads).toHaveLength(footerCells.length);
     },
 
+    // ADR-0071 amendment 2's `recordActionsAlignment()`, v5's separate setter
+    // for how the actions justify WITHIN their cell. The wire value has to
+    // reach the flex row rather than the <td>: a measured pass proved
+    // `text-align` on the cell is inert against the flex container inside it,
+    // so an assertion on the cell would pass while the buttons did not move.
+    // The PAINTED position is asserted in the playground browser suite, where
+    // a real layout exists; this asserts the mechanism reaches the right
+    // element, which is what a unit layer can honestly answer.
+    "nodes/table-record-actions-alignment.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-record-actions-alignment.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const cells = wrapper.findAll('[data-slot="table-row-actions"]');
+        expect(cells.length).toBeGreaterThan(0);
+
+        for (const cell of cells) {
+            const row = cell.get("div.flex");
+
+            expect(row.classes()).toContain("justify-center");
+            // The positional default this REPLACED. Without asserting its
+            // absence the test would pass on a row carrying both, which is the
+            // shape a naive class append produces.
+            expect(row.classes()).not.toContain("justify-end");
+            // And it stays off the cell, where it would be inert.
+            expect(cell.classes()).not.toContain("justify-center");
+        }
+    },
+
     // ADR-0071 D2's `reorderRecordsTriggerAction()`, built by that record's
     // amendment. The split is the thing: the LABEL arrives through the
     // translations block it already lived in, the ICON through the reorder
