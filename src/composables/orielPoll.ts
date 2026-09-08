@@ -42,16 +42,57 @@ import { isDev } from "@/protocol";
  * - **Errors.** Livewire inspects no status and keeps firing at full rate
  *   forever. Ours backs off, doubling to a cap, and resets on the first success,
  *   so a page left open against a 500 stops hammering it.
+ *
+ * ## The fifth lever, which is not a stop
+ *
+ * The four above are stops: each answers "should this tick fire at all". The
+ * success ramp is the opposite sign and is listed apart from them for that
+ * reason. It never stops a poll and never ends one; it lengthens the gap
+ * between ticks while the server keeps answering, to a bounded ceiling, and
+ * hands the interval straight back when the reader returns to the tab or the
+ * server errors. Livewire has no equivalent in either direction. It comes from
+ * the one measured consumer rather than from Filament, which is why it mirrors
+ * Force's shape (ramp on every success, no change check) rather than inventing
+ * a change-detection rule none of the shipped seams can answer cheaply.
  */
 
 /** Doubling starts here and stops at the cap; both are in multiples of the declared interval. */
 const BACKOFF_CAP = 8;
+
+/**
+ * The success ramp's ceiling, also in multiples of the declared interval.
+ *
+ * The ramp GROWS LINEARLY where the backoff doubles, and it takes a RUN of
+ * successes per step where the backoff moves on every single error. Both
+ * asymmetries are deliberate, and the second was arrived at by building the
+ * naive mirror first and measuring what it did.
+ *
+ * Doubling on error is meant to retreat fast, because the server is already
+ * failing. Nothing is failing on the success side, so the ramp has to be as
+ * gentle as the capability it ports. The one measured consumer is Force's
+ * `delay += 1000`, uncapped, commented "slowly increase timeout to avoid
+ * spamming server": against its own base that is a stretch of roughly a fifth
+ * per poll. A ramp that stepped on EVERY success would stretch by a WHOLE
+ * declared interval the first time the server answered, which is a doubling,
+ * and is the smallest step this tick-multiplier machinery can express. That
+ * form was written, and it broke three existing assertions about the declared
+ * cadence. That is the measurement rather than a style objection: a freshly
+ * loaded dashboard would never have polled twice in a row at the rate it asked
+ * for. Spreading one step across a run of successes is how the same machinery
+ * says "a fifth" instead of "double".
+ */
+const RAMP_CAP = 4;
+
+/** Consecutive successes per ramp step. See RAMP_CAP for why this is not 1. */
+const RAMP_AFTER = 4;
 
 interface PollController {
     /** Whether a reload this composable started is outstanding. Exposed for tests. */
     readonly inFlight: boolean;
     /** The current backoff multiplier: 1 while healthy. Exposed for tests. */
     readonly backoff: number;
+    /** The current success ramp multiplier: 1 at rest. Exposed for tests. */
+    readonly ramp: number;
     stop(): void;
 }
 
@@ -61,8 +102,16 @@ interface PollController {
  *
  * This is the sub-question the D2 verdict left open, defaulted and recorded: a
  * reload refreshes the whole region whatever asked for it, so a second timer
- * would fetch the same payload twice, and taking the minimum keeps every
- * widget's own promise (it refreshes at least as often as it declared).
+ * would fetch the same payload twice, and taking the minimum is the shortest
+ * cadence any of them asked for.
+ *
+ * THE PARENTHESIS THIS REPLACES SAID "it refreshes at least as often as it
+ * declared", AND THAT IS NO LONGER TRUE (2026-09-08, the success ramp). It was
+ * already only true of a healthy server, since the error backoff has always
+ * stretched the interval up to eightfold; the ramp makes it untrue of a healthy
+ * one too. The honest statement is that the declared interval is the FLOOR on
+ * how often a region is fetched, never a guarantee of how often it is, and both
+ * multipliers are bounded and both reset.
  */
 interface RegionPoll {
     subscribers: Map<symbol, number>;
@@ -70,8 +119,26 @@ interface RegionPoll {
     interval: number;
     inFlight: boolean;
     backoff: number;
-    /** Ticks skipped so far under the current backoff. */
+    /** The success ramp multiplier: 1 at rest, growing while the server keeps answering. */
+    ramp: number;
+    /** Consecutive successes since the last ramp step. */
+    settled: number;
+    /** Ticks skipped so far under the current stride. */
     skipped: number;
+}
+
+/**
+ * The effective number of declared intervals between two requests.
+ *
+ * The two multipliers are held apart rather than folded into one counter,
+ * because they answer different questions and each resets the other: the
+ * backoff says "the server is failing, retreat", the ramp says "nothing is
+ * urgent here, relax". Taking the larger means a server that starts erroring
+ * during a long quiet stretch still retreats at the backoff's rate rather than
+ * at the ramp's.
+ */
+function stride(poll: RegionPoll): number {
+    return Math.max(poll.backoff, poll.ramp);
 }
 
 const polls = new Map<string, RegionPoll>();
@@ -91,9 +158,10 @@ function fire(name: string, poll: RegionPoll): void {
         return;
     }
 
-    // Backoff is expressed as skipped ticks rather than as a second timer, so
-    // there is one interval per region no matter what the server is doing.
-    if (poll.skipped < poll.backoff - 1) {
+    // Both multipliers are expressed as skipped ticks rather than as a second
+    // timer, so there is one interval per region no matter what the server is
+    // doing or how long it has been quiet.
+    if (poll.skipped < stride(poll) - 1) {
         poll.skipped += 1;
 
         return;
@@ -106,9 +174,24 @@ function fire(name: string, poll: RegionPoll): void {
         only: [orielRegionPropPath(name)],
         onSuccess: () => {
             poll.backoff = 1;
+            // Ramps on EVERY success with no change check. That is not a
+            // shortcut around change detection, it is the capability the one
+            // measured consumer actually has: Force ramps unconditionally, and
+            // the reading that a ramp fires only when a poll "returns nothing
+            // new" was this project's own refinement rather than a fact the
+            // consumer forces. Reading the payload to decide would be a
+            // different feature, priced separately.
+            poll.settled += 1;
+
+            if (poll.settled >= RAMP_AFTER) {
+                poll.settled = 0;
+                poll.ramp = Math.min(poll.ramp + 1, RAMP_CAP);
+            }
         },
         onError: () => {
             poll.backoff = Math.min(poll.backoff * 2, BACKOFF_CAP);
+            poll.ramp = 1;
+            poll.settled = 0;
         },
         onFinish: () => {
             poll.inFlight = false;
@@ -195,6 +278,8 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
             interval: ms,
             inFlight: false,
             backoff: 1,
+            ramp: 1,
+            settled: 0,
             skipped: 0,
         };
 
@@ -206,8 +291,13 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
     watch(interval, attach, { immediate: true });
 
     // A hidden tab stops rather than throttling. The listener is per
-    // subscriber and idempotent: firing on return simply resets the skip
-    // counter so the next tick is not swallowed by a stale backoff.
+    // subscriber and idempotent: firing on return resets the skip counter so
+    // the next tick is not swallowed by a stale stride.
+    //
+    // It drops the RAMP as well, and that is the reset the ramp most needs. A
+    // reader who comes back to a tab is the one moment we know the data is
+    // being looked at, so a region that had relaxed to a quarter of its rate
+    // while nobody was watching answers at its declared rate again.
     function onVisibility(): void {
         if (name === undefined) {
             return;
@@ -216,7 +306,9 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
         const poll = polls.get(name);
 
         if (poll !== undefined && visible()) {
-            poll.skipped = poll.backoff - 1;
+            poll.ramp = 1;
+            poll.settled = 0;
+            poll.skipped = stride(poll) - 1;
         }
     }
 
@@ -238,6 +330,9 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
         },
         get backoff(): number {
             return name !== undefined ? (polls.get(name)?.backoff ?? 1) : 1;
+        },
+        get ramp(): number {
+            return name !== undefined ? (polls.get(name)?.ramp ?? 1) : 1;
         },
         stop: detach,
     };

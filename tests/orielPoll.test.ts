@@ -222,7 +222,117 @@ describe("useOrielPoll", () => {
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
         settle("success");
 
-        // Reset: back to every tick.
+        // Reset: back to every tick. The success ramp does NOT interfere here,
+        // because it takes a run of four successes to move one step and an
+        // error had just cleared its counter.
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+
+        settle();
+        wrapper.unmount();
+    });
+
+    /**
+     * The success ramp (ninth election verdict 5, 2026-09-08). Rule 9 makes the
+     * REQUEST CADENCE the property under test in every assertion below, never
+     * anything rendered: the server answers identically whether the client
+     * ramped or not, so a DOM assertion here would pass on a ramp that never
+     * ramped.
+     */
+    function keepAnswering(times: number, interval = 5000): void {
+        for (let i = 0; i < times; i += 1) {
+            // Advance far enough to clear any stride currently in force.
+            vi.advanceTimersByTime(interval * 8);
+            settle("success");
+        }
+    }
+
+    it("holds the declared cadence for a run of successes before it relaxes at all", () => {
+        const { wrapper } = mountPoller("live", 5000);
+
+        // Four consecutive ticks at the declared rate, each one asserted. This
+        // is the half the naive one-step-per-success form got wrong: it
+        // doubled the interval the first time the server answered.
+        for (let tick = 0; tick < 4; tick += 1) {
+            vi.advanceTimersByTime(5000);
+            expect(hoisted.reload).toHaveBeenCalledTimes(1);
+            settle("success");
+        }
+
+        // The fourth success took the first step, so now a tick is skipped.
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+
+        settle();
+        wrapper.unmount();
+    });
+
+    it("ramps to a ceiling and keeps polling there rather than walking to silence", () => {
+        const { wrapper } = mountPoller("live", 5000);
+
+        // Drive far past the cap: sixteen successes would be four steps if the
+        // ramp were unbounded, and RAMP_CAP is four.
+        keepAnswering(40);
+
+        // At the ceiling the stride is four intervals: three skipped, then one
+        // fires. Asserted as a pair so "it stopped polling" cannot pass.
+        vi.advanceTimersByTime(15_000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        settle("success");
+
+        // And it is a CEILING rather than a pause: the same pattern repeats
+        // instead of growing, which is what an uncapped ramp would not do.
+        vi.advanceTimersByTime(15_000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+
+        settle();
+        wrapper.unmount();
+    });
+
+    it("hands the declared interval back when the server errors", () => {
+        const { wrapper } = mountPoller("live", 5000);
+
+        keepAnswering(40);
+
+        // Positive control that the ramp is live before its reset is asserted:
+        // without this, the pair below would pass on a ramp that never ramped.
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(15_000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+
+        // An error drops the ramp to 1 and doubles the backoff to 2, so the
+        // stride FALLS from four to two rather than compounding to eight. That
+        // is what holding the two multipliers apart and taking the larger buys.
+        settle("error");
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+
+        settle();
+        wrapper.unmount();
+    });
+
+    it("drops the ramp when the reader comes back to the tab", () => {
+        const { wrapper } = mountPoller("live", 5000);
+
+        keepAnswering(40);
+
+        // Ramped: the next tick is skipped. Positive control for the reset.
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+
+        document.dispatchEvent(new Event("visibilitychange"));
+
+        // Back at the declared interval, because a reader returning to a tab is
+        // the one moment we know the data is being looked at.
         vi.advanceTimersByTime(5000);
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
 
