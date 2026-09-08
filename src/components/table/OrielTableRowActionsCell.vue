@@ -28,10 +28,10 @@ import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
 // consumer that has row actions, which is not this member's to decide.
 //
 // v5's markup is position-identical and its alignment comes from a separate
-// `recordActionsAlignment()` this bundle did not build, defaulting to End — a
-// default that was chosen for the only position it ever applied to. Applying the
-// same intent per position is what this does; it is not a divergence from a
-// decision v5 took about leading cells, because v5 never took one.
+// `recordActionsAlignment()`, which SHIPPED on 2026-09-08 and is the `align`
+// prop below. Its default is still derived per position rather than v5's flat
+// End, which is the divergence recorded above; what changed is that an author
+// who wants something else can now say so instead of living with the default.
 defineProps<{
     actions: RowActionNode[];
     rowKey: string;
