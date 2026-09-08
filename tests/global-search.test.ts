@@ -7,8 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // same way, behind Inertia's own HTTP client.
 const hoisted = vi.hoisted(() => ({
     httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve({ groups: [] })),
+    // The whole request, so a mutating result action's verb and endpoint can be
+    // asserted rather than inferred from the url alone (ADR-0078, rule 9).
+    request: vi.fn(),
     visit: vi.fn(),
     toastError: vi.fn(),
+    windowOpen: vi.fn(),
 }));
 
 vi.mock("vue-sonner", () => ({ toast: { error: hoisted.toastError } }));
@@ -16,8 +20,13 @@ vi.mock("vue-sonner", () => ({ toast: { error: hoisted.toastError } }));
 vi.mock("@inertiajs/vue3", () => ({
     http: {
         getClient: () => ({
-            request: ({ url }: { url: string }) =>
-                hoisted.httpGet(url).then((data: unknown) => ({ status: 200, data: JSON.stringify(data), headers: {} })),
+            request: (config: { url: string; method?: string; data?: unknown }) => {
+                hoisted.request(config);
+
+                return hoisted
+                    .httpGet(config.url)
+                    .then((data: unknown) => ({ status: 200, data: JSON.stringify(data), headers: {} }));
+            },
         }),
     },
     router: { visit: hoisted.visit },
@@ -63,8 +72,11 @@ async function search(wrapper: ReturnType<typeof mountSearch>, term: string): Pr
 beforeEach(() => {
     vi.useFakeTimers();
     hoisted.httpGet.mockReset().mockResolvedValue(payload);
+    hoisted.request.mockReset();
     hoisted.visit.mockReset();
     hoisted.toastError.mockReset();
+    hoisted.windowOpen.mockReset();
+    vi.stubGlobal("open", hoisted.windowOpen);
 });
 
 afterEach(() => {
@@ -216,32 +228,47 @@ describe("the accessibility contract", () => {
         expect(input.attributes("aria-expanded")).toBe("true");
         expect(input.attributes("aria-controls")).toBe(panel.attributes("id"));
 
-        // The listbox is a separate element INSIDE the panel, and exists only
-        // when it has options. Putting role="listbox" on the panel itself made
-        // the loading and empty states a listbox with no children, which axe
+        // The grid is a separate element INSIDE the panel, and exists only
+        // when it has rows. Putting the popup role on the panel itself made
+        // the loading and empty states a popup with no children, which axe
         // failed as critical; this assertion is what would have caught it.
         expect(panel.attributes("role")).toBeUndefined();
-        expect(wrapper.get('[data-slot="global-search-listbox"]').attributes("role")).toBe("listbox");
 
-        // Each group is a named region, taking its name from its own heading.
+        // ADR-0078 moved this from listbox to grid, because a listbox option
+        // may not carry a focusable descendant and an action is one.
+        expect(wrapper.get('[data-slot="global-search-listbox"]').attributes("role")).toBe("grid");
+
+        // ARIA 1.2 makes this a MUST rather than a nicety: combobox's implicit
+        // aria-haspopup is `listbox`, so a grid popup that says nothing is
+        // telling assistive tech the wrong popup type.
+        expect(input.attributes("aria-haspopup")).toBe("grid");
+
+        // Each group is a named row group, taking its name from its own heading.
         const group = wrapper.get('[data-slot="global-search-group"]');
         const heading = wrapper.get('[data-slot="global-search-group-label"]');
-        expect(group.attributes("role")).toBe("group");
+        expect(group.attributes("role")).toBe("rowgroup");
         expect(group.attributes("aria-labelledby")).toBe(heading.attributes("id"));
 
-        expect(wrapper.get('[data-slot="global-search-result"]').attributes("role")).toBe("option");
+        expect(wrapper.get('[data-slot="global-search-result"]').attributes("role")).toBe("row");
+        expect(wrapper.get('[data-slot="global-search-result-title"]').attributes("role")).toBe("gridcell");
     });
 
-    it("points aria-activedescendant at the option the cursor is on", async () => {
+    it("points aria-activedescendant at the title CELL of the row the cursor is on", async () => {
         const wrapper = mountSearch();
         await search(wrapper, "a");
 
         const input = wrapper.get('[data-slot="global-search-input"]');
         await input.trigger("keydown", { key: "ArrowDown" });
 
-        const first = wrapper.findAll('[data-slot="global-search-result"]')[0];
-        expect(input.attributes("aria-activedescendant")).toBe(first?.attributes("id"));
-        expect(first?.attributes("aria-selected")).toBe("true");
+        // A cell rather than the row, which is the grid role's own guidance
+        // ("the element that receives focus SHOULD be a gridcell") and also the
+        // better announcement: a row's accessible name concatenates its action
+        // labels, so pointing at the row would read the buttons out too.
+        const cell = wrapper.findAll('[data-slot="global-search-result-title"]')[0];
+        expect(input.attributes("aria-activedescendant")).toBe(cell?.attributes("id"));
+
+        // Selection stays on the ROW, which is where aria-selected belongs.
+        expect(wrapper.findAll('[data-slot="global-search-result"]')[0]?.attributes("aria-selected")).toBe("true");
     });
 
     it("announces the result count in a live region", async () => {
@@ -269,7 +296,7 @@ describe("the keyboard model", () => {
         await search(wrapper, "a");
 
         const input = wrapper.get('[data-slot="global-search-input"]');
-        const ids = wrapper.findAll('[data-slot="global-search-result"]').map((node) => node.attributes("id"));
+        const ids = wrapper.findAll('[data-slot="global-search-result-title"]').map((node) => node.attributes("id"));
 
         await input.trigger("keydown", { key: "ArrowDown" });
         await input.trigger("keydown", { key: "ArrowDown" });
@@ -306,13 +333,19 @@ describe("the keyboard model", () => {
         expect(hoisted.visit).not.toHaveBeenCalled();
     });
 
-    it("navigates on click", async () => {
+    it("navigates when the result's own cell is clicked, not the whole row", async () => {
         const wrapper = mountSearch();
         await search(wrapper, "a");
 
-        await wrapper.findAll('[data-slot="global-search-result"]')[2]?.trigger("click");
+        await wrapper.findAll('[data-slot="global-search-result-title"]')[2]?.trigger("click");
 
         expect(hoisted.visit).toHaveBeenCalledWith("/projects/9");
+
+        // The handler moved off the row deliberately: a row-wide click would
+        // swallow a click meant for an action cell inside it.
+        hoisted.visit.mockClear();
+        await wrapper.findAll('[data-slot="global-search-result"]')[2]?.trigger("click");
+        expect(hoisted.visit).not.toHaveBeenCalled();
     });
 
     it("closes on the first Escape and clears the term on the second", async () => {
@@ -478,4 +511,359 @@ describe("the field suffix (ADR-0071)", () => {
         // rather than reserving space for something that is not drawn.
         expect(mountSearch().get('[data-slot="global-search-input"]').classes()).not.toContain("pe-16");
     });
+});
+
+// ---- ADR-0078: actions on a result -------------------------------------
+
+/** The same two groups, but the users each carry a navigating and a mutating action. */
+const actionPayload = {
+    groups: [
+        {
+            label: "users",
+            results: [
+                {
+                    title: "Nova Adams",
+                    url: "/users/1",
+                    actions: [
+                        { label: "Edit", url: "/users/1/edit", icon: "check" },
+                        { label: "Archive", action: "/users/1/archive", color: "danger" },
+                    ],
+                },
+                { title: "Priya Kapoor", url: "/users/2", actions: [{ label: "Edit", url: "/users/2/edit" }] },
+            ],
+        },
+        // A resource that declares NO actions, which is the common case and the
+        // reason the rows are ragged rather than padded.
+        { label: "projects", results: [{ title: "Apollo", url: "/projects/9" }] },
+    ],
+};
+
+/** Dispatches a real cancelable event so preventDefault can be observed. */
+function press(wrapper: ReturnType<typeof mountSearch>, key: string): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", { key, cancelable: true, bubbles: true });
+    wrapper.get('[data-slot="global-search-input"]').element.dispatchEvent(event);
+
+    return event;
+}
+
+describe("result actions (ADR-0078)", () => {
+    beforeEach(() => {
+        hoisted.httpGet.mockResolvedValue(actionPayload);
+    });
+
+    it("draws no action cells at all for a resource that declares none", async () => {
+        hoisted.httpGet.mockResolvedValue(payload);
+
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        expect(wrapper.findAll('[data-slot="global-search-result-action"]')).toHaveLength(0);
+
+        // Every row still has exactly its own title cell, so a popup with no
+        // actions anywhere is structurally what ADR-0052 shipped, just re-roled.
+        expect(wrapper.findAll('[data-slot="global-search-result-title"]')).toHaveLength(3);
+    });
+
+    it("puts each action in its own gridcell, which is the position an option could not offer", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const cells = wrapper.findAll('[data-slot="global-search-result-action"]');
+        expect(cells).toHaveLength(3);
+        expect(cells.every((cell) => cell.attributes("role") === "gridcell")).toBe(true);
+    });
+
+    it("derives the element from url XOR action rather than letting an author name it", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
+
+        // Navigating: a real anchor with a real href.
+        expect(controls[0]?.element.tagName).toBe("A");
+        expect(controls[0]?.attributes("href")).toBe("/users/1/edit");
+
+        // Mutating: a button, and no href to mislead a middle-click.
+        expect(controls[1]?.element.tagName).toBe("BUTTON");
+        expect(controls[1]?.attributes("href")).toBeUndefined();
+    });
+
+    it("keeps every control out of the tab order, because DOM focus never leaves the field", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
+        expect(controls.every((control) => control.attributes("tabindex") === "-1")).toBe(true);
+    });
+
+    it("walks the cells of the active row with left and right, wrapping inside that row", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const input = wrapper.get('[data-slot="global-search-input"]');
+        const title = wrapper.findAll('[data-slot="global-search-result-title"]')[0]?.attributes("id");
+        const actionCells = wrapper.findAll('[data-slot="global-search-result-action"]');
+
+        await input.trigger("keydown", { key: "ArrowDown" });
+        expect(input.attributes("aria-activedescendant")).toBe(title);
+
+        await input.trigger("keydown", { key: "ArrowRight" });
+        expect(input.attributes("aria-activedescendant")).toBe(actionCells[0]?.attributes("id"));
+
+        await input.trigger("keydown", { key: "ArrowRight" });
+        expect(input.attributes("aria-activedescendant")).toBe(actionCells[1]?.attributes("id"));
+
+        // Wraps back to the row's own cell rather than rolling into the NEXT
+        // record's actions, which would be a way to archive the wrong row.
+        await input.trigger("keydown", { key: "ArrowRight" });
+        expect(input.attributes("aria-activedescendant")).toBe(title);
+
+        await input.trigger("keydown", { key: "ArrowLeft" });
+        expect(input.attributes("aria-activedescendant")).toBe(actionCells[1]?.attributes("id"));
+    });
+
+    it("re-enters at the title cell after a row move, so a ragged neighbour cannot strand the cursor", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const input = wrapper.get('[data-slot="global-search-input"]');
+
+        // Row 0 has two actions; walk to its last cell, then move to row 1,
+        // which has one, and then to row 2, which has none at all.
+        await input.trigger("keydown", { key: "ArrowDown" });
+        await input.trigger("keydown", { key: "ArrowRight" });
+        await input.trigger("keydown", { key: "ArrowRight" });
+
+        await input.trigger("keydown", { key: "ArrowDown" });
+        const titles = wrapper.findAll('[data-slot="global-search-result-title"]');
+        expect(input.attributes("aria-activedescendant")).toBe(titles[1]?.attributes("id"));
+
+        // A row with no actions has nowhere to go sideways, and says so by
+        // staying put rather than pointing at a cell that does not exist.
+        await input.trigger("keydown", { key: "ArrowDown" });
+        await input.trigger("keydown", { key: "ArrowRight" });
+        expect(input.attributes("aria-activedescendant")).toBe(titles[2]?.attributes("id"));
+    });
+
+    it("leaves left and right ALONE when no row is active, so the caret still moves", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        // This is the parity row's inherited falsifier, pinned as a test: the
+        // second axis must be opt-in. With no cursor in the popup the keys are
+        // ordinary text editing and must not be swallowed.
+        expect(press(wrapper, "ArrowLeft").defaultPrevented).toBe(false);
+        expect(press(wrapper, "ArrowRight").defaultPrevented).toBe(false);
+
+        // Once a row IS active they belong to the grid, and are swallowed.
+        await wrapper.get('[data-slot="global-search-input"]').trigger("keydown", { key: "ArrowDown" });
+        expect(press(wrapper, "ArrowRight").defaultPrevented).toBe(true);
+        expect(press(wrapper, "ArrowLeft").defaultPrevented).toBe(true);
+    });
+
+    it("runs the active ACTION on Enter, and the result only when the result's own cell is active", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const input = wrapper.get('[data-slot="global-search-input"]');
+
+        await input.trigger("keydown", { key: "ArrowDown" });
+        await input.trigger("keydown", { key: "ArrowRight" });
+        await input.trigger("keydown", { key: "Enter" });
+
+        // The action's url, NOT the result's own /users/1.
+        expect(hoisted.visit).toHaveBeenCalledWith("/users/1/edit");
+    });
+
+    it("posts a mutating action through the one non-visit seam, with its own verb", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
+        await controls[1]?.trigger("click");
+        await vi.advanceTimersByTimeAsync(0);
+
+        // Rule 9: the request is asserted, not the DOM. Going through
+        // http.getClient() is what carries the XSRF header, which is the
+        // ADR-0033 amendment's lesson and does not stop applying out here.
+        const write = hoisted.request.mock.calls.map(([config]) => config).find((config) => config.method === "post");
+
+        expect(write).toMatchObject({ method: "post", url: "/users/1/archive" });
+
+        // A write is not a navigation.
+        expect(hoisted.visit).not.toHaveBeenCalled();
+    });
+
+    it("honours the verb an action declares instead of always posting", async () => {
+        hoisted.httpGet.mockResolvedValue({
+            groups: [
+                {
+                    label: "users",
+                    results: [{ title: "Nova", url: "/users/1", actions: [{ label: "Bin", action: "/users/1", method: "delete" }] }],
+                },
+            ],
+        });
+
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        await wrapper.get('[data-slot="global-search-result-action-control"]').trigger("click");
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(hoisted.request.mock.calls.map(([config]) => config)).toContainEqual(
+            expect.objectContaining({ method: "delete", url: "/users/1" }),
+        );
+    });
+
+    it("does nothing at all for a disabled action, by keyboard as well as by click", async () => {
+        hoisted.httpGet.mockResolvedValue({
+            groups: [
+                {
+                    label: "users",
+                    results: [{ title: "Nova", url: "/users/1", actions: [{ label: "Archive", action: "/users/1/archive", disabled: true }] }],
+                },
+            ],
+        });
+
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const control = wrapper.get('[data-slot="global-search-result-action-control"]');
+        expect(control.attributes("aria-disabled")).toBe("true");
+
+        await control.trigger("click");
+        await vi.advanceTimersByTimeAsync(0);
+
+        const input = wrapper.get('[data-slot="global-search-input"]');
+        await input.trigger("keydown", { key: "ArrowDown" });
+        await input.trigger("keydown", { key: "ArrowRight" });
+        await input.trigger("keydown", { key: "Enter" });
+        await vi.advanceTimersByTimeAsync(0);
+
+        // No write over either path.
+        expect(hoisted.request.mock.calls.map(([config]) => config).some((config) => config.method === "post")).toBe(false);
+    });
+
+    it("hides a label visually without dropping it, so an icon-only action still says what it does", async () => {
+        hoisted.httpGet.mockResolvedValue({
+            groups: [
+                {
+                    label: "users",
+                    results: [{ title: "Nova", url: "/users/1", actions: [{ label: "Edit", url: "/e", icon: "check", hiddenLabel: true }] }],
+                },
+            ],
+        });
+
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const control = wrapper.get('[data-slot="global-search-result-action-control"]');
+
+        // Present in the accessible name, and only visually hidden.
+        expect(control.text()).toContain("Edit");
+        expect(control.get("span").classes()).toContain("sr-only");
+    });
+
+    it("opens a new tab through window.open rather than a visit, and marks the anchor", async () => {
+        hoisted.httpGet.mockResolvedValue({
+            groups: [
+                {
+                    label: "users",
+                    results: [{ title: "Nova", url: "/users/1", actions: [{ label: "Docs", url: "/docs", urlInNewTab: true }] }],
+                },
+            ],
+        });
+
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const control = wrapper.get('[data-slot="global-search-result-action-control"]');
+        expect(control.attributes("target")).toBe("_blank");
+        expect(control.attributes("rel")).toBe("noopener noreferrer");
+
+        await control.trigger("click");
+
+        expect(hoisted.windowOpen).toHaveBeenCalledWith("/docs", "_blank", "noopener");
+        expect(hoisted.visit).not.toHaveBeenCalled();
+    });
+
+    it("draws the icon, the badge and the tooltip an action declares", async () => {
+        hoisted.httpGet.mockResolvedValue({
+            groups: [
+                {
+                    label: "users",
+                    results: [
+                        {
+                            title: "Nova",
+                            url: "/users/1",
+                            actions: [
+                                {
+                                    label: "Review",
+                                    url: "/r",
+                                    icon: "check",
+                                    badge: 3,
+                                    badgeColor: "warning",
+                                    tooltip: "Three items need review",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        });
+
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const control = wrapper.get('[data-slot="global-search-result-action-control"]');
+
+        expect(control.attributes("title")).toBe("Three items need review");
+        expect(control.find("svg").exists()).toBe(true);
+        expect(control.text()).toContain("3");
+    });
+});
+
+// A red-first assertion added after the visual pass caught the defect it
+// describes: the action declared `color: "danger"` and rendered the same
+// foreground as an uncoloured one. `surfaceColor()` returns a colour as a cva
+// VARIANT with an empty `.class`, so reading only `.class` discarded it
+// silently. A link is a text surface, so `textColor()` is the resolver. This is
+// the condition-true-consequence-false shape again: the colour was declared,
+// carried on the wire, read by the template, and applied to nothing.
+it("applies a declared colour to the control, not just to the wire", async () => {
+    hoisted.httpGet.mockResolvedValue({
+        groups: [
+            {
+                label: "users",
+                results: [
+                    {
+                        title: "Nova",
+                        url: "/users/1",
+                        actions: [
+                            { label: "Plain", url: "/p" },
+                            { label: "Risky", url: "/r", color: "danger" },
+                            { label: "Muted", url: "/m", color: "gray" },
+                        ],
+                    },
+                ],
+            },
+        ],
+    });
+
+    const wrapper = mountSearch();
+    await search(wrapper, "a");
+
+    const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
+
+    // An uncoloured control inherits, which is the documented default. The
+    // check is against the semantic TOKENS rather than any `text-` class,
+    // because the size tuner legitimately emits `text-xs` on every control.
+    const COLOUR_TOKENS = ["text-destructive", "text-muted-foreground", "text-success", "text-warning", "text-info"];
+    expect(controls[0]?.classes().filter((c) => COLOUR_TOKENS.includes(c))).toEqual([]);
+
+    // A coloured one carries the semantic token, and the two colours differ
+    // from each other as well as from the default: asserting only "has some
+    // text- class" would pass on a renderer that mapped every colour to one.
+    expect(controls[1]?.classes()).toContain("text-destructive");
+    expect(controls[2]?.classes()).toContain("text-muted-foreground");
 });
