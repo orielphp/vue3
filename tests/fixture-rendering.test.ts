@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { Check, CircleX } from "@lucide/vue";
-import { computed, nextTick } from "vue";
+import { computed, defineComponent, h, nextTick, type PropType } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 // The form fixtures mount OrielForm, which builds an Inertia form; stub it
@@ -32,11 +32,12 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
 import { orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
+import { createDefaultRegistry, registryKey } from "@/registry";
 import { activeOrielPolls } from "@/composables/orielPoll";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 
-installConsoleGuard();
+const consoleSpies = installConsoleGuard();
 
 /**
  * The tasks table a page would serve under `regions.tasks`. Hand-built rather
@@ -116,6 +117,58 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(next.attributes("disabled")).toBeUndefined();
 
         expect(wrapper.find('[data-record-nav="position"]').text()).toBe("1 of 3");
+    },
+
+    // ADR-0077: an application-owned type. Oriel owns the FIXTURE because the
+    // holder is Oriel's class, and no core registry can resolve the type,
+    // because applications own their types. Both halves are asserted: with the
+    // shipped registry the node lands on the tolerant fallback (which is the
+    // honest rendering of a type this package does not know, and pins the
+    // ADR-0077 D4 notice composition at the fixture layer), and with the
+    // application's own component registered the props arrive verbatim.
+    "nodes/custom.json": () => {
+        const node = loadFixture<OrielNode>("nodes/custom.json");
+
+        const unregistered = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(unregistered.find("[data-oriel-unknown-type]").attributes("data-oriel-unknown-type"))
+            .toBe("acme:stat-card");
+        expect(consoleSpies.warn).toHaveBeenCalledWith('[oriel] Unknown component type "acme:stat-card".');
+        consoleSpies.warn.mockClear();
+
+        const StatCard = defineComponent({
+            name: "StatCard",
+            props: {
+                label: { type: String, default: "" },
+                value: { type: String, default: "" },
+                trend: { type: Object as PropType<{ direction: string; percentage: number }>, default: undefined },
+            },
+            setup: (props, { slots }) => () =>
+                h("article", { "data-slot": "acme-stat-card", "data-trend": props.trend?.direction }, [
+                    h("p", props.label),
+                    h("strong", props.value),
+                    h("small", `${props.trend?.percentage ?? 0}%`),
+                    slots.default?.(),
+                ]),
+        });
+
+        const registered = mount(OrielNodeRenderer, {
+            props: { node },
+            global: {
+                provide: {
+                    [registryKey as symbol]: computed(() =>
+                        createDefaultRegistry({ "acme:stat-card": StatCard }),
+                    ),
+                },
+            },
+        });
+
+        const card = registered.get('[data-slot="acme-stat-card"]');
+        expect(card.find("p").text()).toBe("Revenue");
+        expect(card.find("strong").text()).toBe("$1,240");
+        expect(card.find("small").text()).toBe("12%");
+        expect(card.attributes("data-trend")).toBe("up");
+        expect(card.text()).toContain("Compared with last month");
     },
 
     "nodes/heading.json": () => {

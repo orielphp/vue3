@@ -2,6 +2,7 @@ import { Head } from "@inertiajs/vue3";
 import { computed, defineComponent, h, provide, type PropType } from "vue";
 import { orielEnvelopePropKey, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
+import type { OrielRegistry } from "@/registry";
 import OrielRenderer from "./OrielRenderer";
 
 /**
@@ -16,6 +17,16 @@ import OrielRenderer from "./OrielRenderer";
  * defaults to an empty map, which is what keeps every pre-existing page
  * unchanged: a page that declares no region sends no `regions` prop, nothing is
  * injected that matters, and every table keeps scoping to the envelope.
+ *
+ * And it forwards a `registry` (ADR-0077 D5), which is the second and last
+ * wiring step this component asks of a host. Until 2026-09-09 it did not, and
+ * the omission made the component hatch UNREACHABLE from the page path this
+ * component defines: OrielRenderer PROVIDES `registryKey` unconditionally, so a
+ * host could not even reach it by providing from an ancestor, because that
+ * provide is shadowed by the one inside the tree. An application declaring its
+ * own node type got the shared default registry and its type rendered as
+ * unregistered. Forwarding the prop is purely additive: a page that passes none
+ * lands on `defaultRegistry()` exactly as before.
  */
 export default defineComponent({
     name: "OrielPage",
@@ -24,6 +35,11 @@ export default defineComponent({
         title: { type: String, required: false, default: undefined },
         regions: {
             type: Object as PropType<Record<string, OrielNode[]>>,
+            required: false,
+            default: undefined,
+        },
+        registry: {
+            type: Object as PropType<OrielRegistry>,
             required: false,
             default: undefined,
         },
@@ -40,7 +56,7 @@ export default defineComponent({
 
         return () => [
             ...(props.title !== undefined ? [h(Head, { title: props.title })] : []),
-            h(OrielRenderer, { envelope: props.envelope }),
+            h(OrielRenderer, { envelope: props.envelope, registry: props.registry }),
         ];
     },
 });

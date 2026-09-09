@@ -21,12 +21,14 @@ vi.mock("@inertiajs/vue3", () => ({
     router: { get: hoisted.get },
 }));
 
+import { defineComponent, h, toRaw } from "vue";
 import type { OrielEnvelope } from "@/index";
 import OrielPage from "@/components/OrielPage";
 import OrielRenderer from "@/components/OrielRenderer";
+import { createDefaultRegistry } from "@/registry";
 import { installConsoleGuard } from "./console-guard";
 
-installConsoleGuard();
+const consoleSpies = installConsoleGuard();
 
 const TEXT_ENVELOPE: OrielEnvelope = {
     protocol: 1,
@@ -73,6 +75,122 @@ describe("OrielPage", () => {
         mount(OrielPage, { props: { envelope: TEXT_ENVELOPE } });
 
         expect(hoisted.headProps).toHaveLength(0);
+    });
+
+    // ADR-0077 D5. Until 2026-09-09 OrielPage took no registry and forwarded
+    // none, so the component hatch was unreachable from the page path this
+    // component defines: OrielRenderer provides registryKey unconditionally, so
+    // even providing from an ancestor was shadowed. These four assertions are
+    // the contract, and the third is the one that would have caught the gap.
+    describe("the application registry (ADR-0077 D5)", () => {
+        const HATCH_ENVELOPE: OrielEnvelope = {
+            protocol: 1,
+            schema: { type: "acme:stat-card", props: { label: "Revenue" } },
+        };
+
+        const StatCard = defineComponent({
+            name: "StatCard",
+            props: { label: { type: String, default: "" } },
+            setup: (props, { slots }) => () =>
+                h("div", { "data-slot": "acme-stat-card" }, [props.label, slots.default?.()]),
+        });
+
+        it("renders an application-owned type from a registry the page forwards", () => {
+            const wrapper = mount(OrielPage, {
+                props: {
+                    envelope: HATCH_ENVELOPE,
+                    registry: createDefaultRegistry({ "acme:stat-card": StatCard }),
+                },
+            });
+
+            expect(wrapper.get('[data-slot="acme-stat-card"]').text()).toBe("Revenue");
+        });
+
+        it("passes the registry straight through to OrielRenderer", () => {
+            const registry = createDefaultRegistry({ "acme:stat-card": StatCard });
+            const wrapper = mount(OrielPage, { props: { envelope: HATCH_ENVELOPE, registry } });
+
+            // toRaw, because Vue hands props back through a shallowReactive
+            // proxy and an identity assertion on the proxy compares the wrong
+            // object.
+            expect(toRaw(wrapper.findComponent(OrielRenderer).props("registry"))).toBe(registry);
+        });
+
+        // The positive control for the two above: without the forwarded
+        // registry the same envelope does NOT render the component, so those
+        // assertions are reading the registry rather than anything else.
+        it("falls back to the shared default when a page forwards none", () => {
+            const wrapper = mount(OrielPage, { props: { envelope: HATCH_ENVELOPE } });
+
+            expect(wrapper.find('[data-slot="acme-stat-card"]').exists()).toBe(false);
+            expect(wrapper.find("[data-oriel-unknown-type]").exists()).toBe(true);
+
+            expect(consoleSpies.warn).toHaveBeenCalledWith(
+                '[oriel] Unknown component type "acme:stat-card".',
+            );
+            consoleSpies.warn.mockClear();
+        });
+
+        // ADR-0077's probe 5, made permanent. Both properties are what make
+        // the hatch the SANCTIONED answer to "render my own thing" rather than
+        // a markup channel wearing a different name.
+        it("renders markup in an application prop as text, never as markup", () => {
+            const wrapper = mount(OrielPage, {
+                props: {
+                    envelope: {
+                        protocol: 1,
+                        schema: {
+                            type: "acme:stat-card",
+                            props: { label: '<img src=x onerror="alert(1)">' },
+                        },
+                    },
+                    registry: createDefaultRegistry({ "acme:stat-card": StatCard }),
+                },
+            });
+
+            expect(wrapper.get('[data-slot="acme-stat-card"]').text())
+                .toBe('<img src=x onerror="alert(1)">');
+            expect(wrapper.find("img").exists()).toBe(false);
+        });
+
+        it("drops a wire prop the application component does not declare", () => {
+            const wrapper = mount(OrielPage, {
+                props: {
+                    envelope: {
+                        protocol: 1,
+                        schema: {
+                            type: "acme:stat-card",
+                            props: { label: "Revenue", onclick: "alert(1)" },
+                        },
+                    },
+                    registry: createDefaultRegistry({ "acme:stat-card": StatCard }),
+                },
+            });
+
+            const card = wrapper.get('[data-slot="acme-stat-card"]');
+            // The positive control: a DECLARED prop did arrive, so the absence
+            // below is the filter working rather than the mount failing.
+            expect(card.text()).toBe("Revenue");
+            expect(card.attributes("onclick")).toBeUndefined();
+        });
+
+        it("keeps a core type resolving beside an application-owned one", () => {
+            const wrapper = mount(OrielPage, {
+                props: {
+                    envelope: {
+                        protocol: 1,
+                        schema: {
+                            type: "acme:stat-card",
+                            props: { label: "Revenue" },
+                            children: [{ type: "text", props: { content: "Compared with last month" } }],
+                        },
+                    },
+                    registry: createDefaultRegistry({ "acme:stat-card": StatCard }),
+                },
+            });
+
+            expect(wrapper.text()).toContain("Compared with last month");
+        });
     });
 
     it("provides the envelope prop name so a nested table scopes its partial reload to ['envelope'] (ADR-0021 D5)", async () => {
