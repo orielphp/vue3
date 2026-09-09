@@ -97,11 +97,20 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     </div>
   </DefineYearTemplate>
 
+  <!--
+    reka names the root ("Event Date, September 2026") but leaves it a roleless
+    div, and an accessible name on a generic element is ignored by assistive tech,
+    which axe reports as a serious `aria-prohibited-attr` needs-review. The name is
+    worth keeping — it is the only place the month and year context is announced as
+    a whole — so the element gets the role that makes the name legitimate rather
+    than losing the label.
+  -->
   <CalendarRoot
     v-slot="{ grid, weekDays, date }"
     v-bind="forwarded"
     v-model:placeholder="placeholder"
     data-slot="calendar"
+    role="group"
     :class="cn('p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)] group/calendar bg-background in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent', props.class)"
   >
     <CalendarHeader class="pt-0">
