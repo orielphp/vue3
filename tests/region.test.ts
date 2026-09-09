@@ -244,3 +244,40 @@ describe("a region provides its name to its subtree (ADR-0039 R2)", () => {
         expect(injected).toBeUndefined();
     });
 });
+
+/**
+ * ADR-0077 D3/D5. A region's nodes arrive by a different path from the
+ * envelope's own tree: they come off the page's `regions` prop, which is what
+ * an Inertia partial reload can address. This component's docblock claims
+ * "there is no second rendering path"; for a type only the APPLICATION knows,
+ * that claim is worth an assertion rather than a sentence, because a registry
+ * that failed to reach here would leave an application's own node drawing the
+ * unrenderable notice inside every deferred region while rendering fine inline.
+ */
+it("resolves an application-owned type inside a region", () => {
+    const StatCard = defineComponent({
+        name: "StatCard",
+        props: { label: { type: String, default: "" } },
+        setup: (props) => () => h("div", { "data-slot": "acme-stat-card" }, props.label),
+    });
+
+    const Host = defineComponent({
+        setup() {
+            provide(registryKey, computed(() => createDefaultRegistry({ "acme:stat-card": StatCard })));
+
+            return () => h(OrielRegion, { name: "tasks" });
+        },
+    });
+
+    const wrapper = mount(Host, {
+        global: {
+            provide: {
+                [orielRegionsKey as symbol]: computed(() => ({
+                    tasks: [{ type: "acme:stat-card", props: { label: "Revenue" } } as OrielNode],
+                })),
+            },
+        },
+    });
+
+    expect(wrapper.get('[data-slot="acme-stat-card"]').text()).toBe("Revenue");
+});
