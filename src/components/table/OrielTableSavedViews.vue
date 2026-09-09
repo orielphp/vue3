@@ -159,8 +159,16 @@ function remove(key: string): void {
             data-slot="table-saved-views"
             class="w-auto min-w-64 max-w-[calc(100vw-2rem)]"
         >
-            <DropdownMenuLabel>{{ props.tr('savedViews', 'Views') }}</DropdownMenuLabel>
+            <!-- The label sits INSIDE the radio group, and that placement is the
+            whole of a critical accessibility fix rather than a tidy-up. reka's
+            MenuGroup renders `aria-labelledby` unconditionally, pointing at an id
+            that only a MenuLabel inside the same group ever puts on an element;
+            with the label as a sibling the idref dangled, so the group had no
+            accessible name and axe raised a critical `aria-valid-attr-value`. It
+            went unseen for the life of ADR-0069 because a dangling idref is
+            reported as needs-review, which the gate could not read until now. -->
             <DropdownMenuRadioGroup :model-value="active">
+                <DropdownMenuLabel>{{ props.tr('savedViews', 'Views') }}</DropdownMenuLabel>
                 <div v-for="item in items" :key="item.key" class="flex items-center gap-1">
                     <DropdownMenuRadioItem
                         :value="item.key"
