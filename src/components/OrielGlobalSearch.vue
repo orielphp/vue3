@@ -11,7 +11,7 @@ import {
 } from "@/composables/orielGlobalSearch";
 import OrielBadge from "@/components/OrielBadge.vue";
 import { textColor } from "@/lib/colorVariant";
-import { sizeClass, weightClass } from "@/lib/displayTuners";
+import { actionSizeClass, weightClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { sendJson } from "@/lib/nonVisit";
@@ -684,7 +684,7 @@ onBeforeUnmount(() => {
                                         'flex items-center gap-1 rounded-sm px-2 py-0.5 underline-offset-4 hover:underline',
                                         action.iconPosition === 'after' && 'flex-row-reverse',
                                         action.disabled === true && 'pointer-events-none opacity-50',
-                                        sizeClass(action.size ?? 'xs'),
+                                        actionSizeClass(action.size ?? 'xs'),
                                         weightClass(action.weight),
                                         textColor(action.color, 'search result action'),
                                     )
@@ -694,7 +694,7 @@ onBeforeUnmount(() => {
                                 <component
                                     :is="resolveIcon(action.icon)"
                                     v-if="action.icon !== undefined && resolveIcon(action.icon) !== undefined"
-                                    :class="cn('shrink-0', sizeClass(action.iconSize ?? 'sm'))"
+                                    :class="cn('shrink-0', actionSizeClass(action.iconSize ?? 'sm'))"
                                     aria-hidden="true"
                                 />
 
@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
                                 <OrielBadge
                                     v-if="action.badge !== undefined"
                                     :color="action.badgeColor"
-                                    :class="sizeClass(action.badgeSize)"
+                                    :class="actionSizeClass(action.badgeSize)"
                                     >
 {{ action.badge }}
 </OrielBadge>

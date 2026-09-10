@@ -5,7 +5,7 @@ import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { limitWords, overlapClass, ringClass, sizeClass, weightClass } from "@/lib/displayTuners";
+import { actionSizeClass, limitWords, overlapClass, ringClass, sizeClass, weightClass } from "@/lib/displayTuners";
 import { installConsoleGuard } from "./console-guard";
 
 // ADR-0049: the display tuners. The class lookups are LITERAL tables (an
@@ -36,6 +36,43 @@ describe("the literal class tables", () => {
 
     it("maps md to text-base, since there is no text-md utility", () => {
         expect(["xs", "sm", "md", "lg"].map(sizeClass)).toEqual(["text-xs", "text-sm", "text-base", "text-lg"]);
+    });
+
+    // The tenth election's verdict 1: a SECOND size vocabulary for
+    // action-shaped surfaces, which is v5's own factoring (Size has five cases,
+    // TextSize four, verified at v5.8.1). The two tables agree on the four
+    // shared steps and only the action table has the fifth.
+    it("maps the five action sizes, agreeing with the display table on the four they share", () => {
+        expect(["xs", "sm", "md", "lg", "xl"].map(actionSizeClass)).toEqual([
+            "text-xs",
+            "text-sm",
+            "text-base",
+            "text-lg",
+            "text-xl",
+        ]);
+
+        expect(["xs", "sm", "md", "lg"].map(actionSizeClass)).toEqual(["xs", "sm", "md", "lg"].map(sizeClass));
+    });
+
+    // The half that keeps the vocabularies apart, and it is the divergence the
+    // verdict refused rather than a tidiness assertion: widening the DISPLAY
+    // table would let a display surface emit a size v5's own display
+    // vocabulary does not have. Tolerantly ignored with a dev warning, per
+    // ADR-0002, which is why the console guard sees one.
+    it("refuses the fifth step on the display vocabulary", () => {
+        expect(sizeClass("xl")).toBe("");
+        expect(spies.warn).toHaveBeenCalledWith("[oriel] Ignoring an out-of-vocabulary size value:", "xl");
+        spies.warn.mockClear();
+    });
+
+    // And the step BEYOND this vocabulary, which is real in v5 on a third enum
+    // (IconSize carries 2xl). It is filed rather than ported, so it must be
+    // ignored here rather than silently emitting a class the host cannot see.
+    it("ignores 2xl on both vocabularies, the step IconSize has and neither of these does", () => {
+        expect(actionSizeClass("2xl")).toBe("");
+        expect(sizeClass("2xl")).toBe("");
+        expect(spies.warn).toHaveBeenCalledTimes(2);
+        spies.warn.mockClear();
     });
 
     it("maps the overlap and ring tiers, pinning the ring to the app surface", () => {
