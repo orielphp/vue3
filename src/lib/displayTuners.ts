@@ -24,15 +24,40 @@ const WEIGHT_CLASS: Record<string, string> = {
 };
 
 /**
- * The four wire sizes. `md` is deliberately `text-base`, not `text-md`: there
- * is no `text-md` utility in Tailwind, so the obvious mechanical mapping would
- * emit a class that never resolves and silently render at the inherited size.
+ * The four DISPLAY sizes (`Schema\Enums\TextSize`). `md` is deliberately
+ * `text-base`, not `text-md`: there is no `text-md` utility in Tailwind, so the
+ * obvious mechanical mapping would emit a class that never resolves and
+ * silently render at the inherited size.
+ *
+ * Four, not five, and that is parity rather than a shortfall: v5's own
+ * `TextSize` carries four cases. The fifth step belongs to the ACTION
+ * vocabulary below, which is a different enum in v5 too.
  */
 const SIZE_CLASS: Record<string, string> = {
     xs: "text-xs",
     sm: "text-sm",
     md: "text-base",
     lg: "text-lg",
+};
+
+/**
+ * The five ACTION sizes (`Schema\Enums\Size`), the second size vocabulary,
+ * which is v5's own factoring: `Filament\Support\Enums\Size` carries five
+ * cases and types `size` and `badgeSize`, where `TextSize` carries four and
+ * drives the display surfaces (verified at v5.8.1, `2a8d99a`).
+ *
+ * It is a SEPARATE table rather than a fifth entry in the one above, and that
+ * is the whole point of the tenth election's verdict 1: widening the display
+ * table would let a display surface emit a size v5's display vocabulary does
+ * not have, which is the divergence the verdict refused. The four shared steps
+ * map identically, so the tables agree wherever both are defined.
+ */
+const ACTION_SIZE_CLASS: Record<string, string> = {
+    xs: "text-xs",
+    sm: "text-sm",
+    md: "text-base",
+    lg: "text-lg",
+    xl: "text-xl",
 };
 
 /** The stacked-image overlap tiers (wire 1-8), as negative horizontal space. */
@@ -90,9 +115,17 @@ export function weightClass(weight: unknown): string {
     return lookup(WEIGHT_CLASS, weight, "weight");
 }
 
-/** Maps a wire `size` to its font-size utility, or "" when unset. */
+/** Maps a wire display `size` to its font-size utility, or "" when unset. */
 export function sizeClass(size: unknown): string {
     return lookup(SIZE_CLASS, size, "size");
+}
+
+/**
+ * Maps a wire ACTION size to its font-size utility, or "" when unset. Used by
+ * action-shaped surfaces only; a display surface uses `sizeClass` above.
+ */
+export function actionSizeClass(size: unknown): string {
+    return lookup(ACTION_SIZE_CLASS, size, "size");
 }
 
 function numericLookup(table: Record<number, string>, value: unknown, prop: string): string {
