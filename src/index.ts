@@ -9,6 +9,19 @@
 // application mounts these in its own layout, so their props ARE a public
 // contract, documented as carefully as a node (ADR-0052 D2). Recorded here
 // after the set difference was filed three times as residue (2026-09-04).
+//
+// ONE ORIEL APP PER PAGE, and that is a scope decision rather than an
+// oversight. Vue's `useId()` is unique per APP INSTANCE, so two Oriel apps
+// mounted on one page mint the SAME ids, and a `<label for>` then resolves
+// document-wide to whichever rendered first. Mounting more than one Oriel app
+// on a single page is therefore out of scope: a host that needs it owns the
+// collision. The honest alternative was an Oriel-wide id minter plus an
+// `app.config.idPrefix` requirement, and it was refused because the vendored
+// reka tree calls `useId()` too and rule 2 keeps it byte-identical, so a fix
+// inside Oriel's own adapters would read as complete while reka's ids kept
+// colliding. Stated here once, in the shape ADR-0052 D2 is stated above,
+// rather than in each of the 26 components that would have to repeat it
+// (the ninth election's verdict 6, executed 2026-09-10 by the tenth's bundle 3).
 export type { OrielEnvelope, OrielNode } from "./protocol";
 export { REACTIVE_KEY, SUPPORTED_PROTOCOL } from "./protocol";
 export type { OrielRegistry } from "./registry";
