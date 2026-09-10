@@ -1642,6 +1642,34 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const bodyCells = wrapper.findAll("tbody tr")[0]!.findAll("td").length;
         expect(bodyCells).toBe(footerCells.length);
         expect(heads).toHaveLength(footerCells.length);
+
+        // THE SHRINK'S GATE, first half (the tenth election's bundle 3). This
+        // fixture declares NO alignment, so the cell is worth its content. The
+        // gate reads the alignment rather than the position, so this holds for
+        // a leading cell and a trailing one alike.
+        //
+        // A class assertion cannot see a broken layout, which is why the
+        // PAINTED geometry is asserted in the playground browser suite against
+        // two real tables. What this pins is the CONDITION, cheaply, and the
+        // alignment fixture below pins the other side of it.
+        for (const row of wrapper.findAll("tbody tr")) {
+            const cell = row.findAll("td")[0]!;
+
+            // `w-0` is the DISCRIMINATOR and `whitespace-nowrap` is not:
+            // the vendored TableCell already carries nowrap unconditionally
+            // (`ui/table/TableCell.vue:13`), so ADR-0071's second class has
+            // been redundant since it was written and is present on a cell
+            // that did not ask for it. It is kept rather than deleted, because
+            // redundancy that states the intent and survives a re-vendoring is
+            // cheap where an inert class is a lie, and it is asserted here so
+            // the property holds however it is supplied.
+            expect(cell.classes()).toContain("w-0");
+            expect(cell.classes()).toContain("whitespace-nowrap");
+            // The class ADR-0071 measured INERT against the flex row, deleted
+            // rather than moved. Asserting its absence is what stops it being
+            // reintroduced as a no-op.
+            expect(cell.classes()).not.toContain("text-right");
+        }
     },
 
     // ADR-0071 amendment 2's `recordActionsAlignment()`, v5's separate setter
@@ -1669,6 +1697,20 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             expect(row.classes()).not.toContain("justify-end");
             // And it stays off the cell, where it would be inert.
             expect(cell.classes()).not.toContain("justify-center");
+
+            // THE SHRINK'S GATE, second half, and it is the half that makes
+            // this alignment mean anything at all. A shrunk cell has no free
+            // track, so every justification inside it paints identically; a
+            // declared alignment is a claim ABOUT a track, so the cell keeps
+            // one. Measured rather than reasoned: the playground's already
+            // shrunk leading cell is 151px holding 135px of buttons, with
+            // nothing to justify within.
+            expect(cell.classes()).not.toContain("w-0");
+            // nowrap is NOT asserted absent here, and that is the finding
+            // above rather than a gap: the vendored cell supplies it to every
+            // actions cell regardless of the gate, so only `w-0` distinguishes
+            // a shrunk cell from a tracked one.
+            expect(cell.classes()).toContain("whitespace-nowrap");
         }
     },
 
