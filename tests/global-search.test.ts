@@ -866,13 +866,20 @@ it("defaults the action, icon and badge sizes the way v5 resolves them", async (
     // staying green when the default was removed. It is recorded on the type
     // instead of pinned here, because a test that cannot fail is not a pin.
     expect(controls[0]?.classes()).toContain("text-sm");
-    expect(controls[0]?.find("svg").classes()).toContain("text-sm");
+    // The icon is asserted as a WIDTH class, not a font size. `text-sm` on an
+    // <svg> was what shipped until 2026-09-13 and it sized nothing: a lucide
+    // icon carries width/height attributes, so the font size it was given was
+    // never consulted and the icon painted 24x24 beside 14px text. Found by the
+    // rule 3(b) visual pass, not by this suite, which is the second time that
+    // has happened on this component after ADR-0078's surfaceColor() gotcha.
+    expect(controls[0]?.find("svg").classes()).toContain("size-3.5");
+    expect(controls[0]?.find("svg").classes()).not.toContain("text-sm");
 
     // The other direction: a DECLARED value still wins, so the defaults are a
     // fallback rather than a hard-coded size. Without this half the assertions
     // above would pass just as happily on a renderer that ignored the wire.
     expect(controls[1]?.classes()).toContain("text-lg");
-    expect(controls[1]?.find("svg").classes()).toContain("text-xs");
+    expect(controls[1]?.find("svg").classes()).toContain("size-3");
     // `badgeSize` IS assertable in this direction, because a declared value has
     // to beat the vendored base class through the cn() merge to be visible at
     // all. So the wire key is proven live even though its default is not.
