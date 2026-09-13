@@ -60,6 +60,40 @@ const ACTION_SIZE_CLASS: Record<string, string> = {
     xl: "text-xl",
 };
 
+/**
+ * The icon sizes, and they are WIDTH utilities rather than font sizes because
+ * an icon is not text.
+ *
+ * Found inert by the rule 3(b) visual pass on 2026-09-13: a global search
+ * result action's icon was painting 24x24 beside 14px text, because
+ * `OrielGlobalSearch.vue` was the one place in this renderer applying
+ * `actionSizeClass()` to an `<svg>`. A lucide icon carries `width="24"
+ * height="24"` attributes, so a `text-*` class sets a font size the element
+ * never consults and the declared `iconSize` reached the class binding and
+ * changed no pixel. Every other icon in this package sizes with `size-*`
+ * (`OrielDatePicker.vue:151`, `OrielRecordNavigation.vue:115`,
+ * `OrielWizard.vue:275`, and more), which is the positive control that named
+ * the bug.
+ *
+ * This is the same shape ADR-0078 recorded for `surfaceColor()` on this very
+ * component — a prop declared, serialized, parsed, bound and applied to
+ * nothing — and it is the second time that shape has been found here by the
+ * visual pass rather than by an assertion.
+ *
+ * The steps mirror `ACTION_SIZE_CLASS`'s five keys deliberately, so one wire
+ * vocabulary maps to two class tables rather than the wire growing a second
+ * one. v5's `IconSize` carries a sixth case (`2xl`); adding it is filed rather
+ * than taken here, because it belongs with the four OTHER Oriel surfaces whose
+ * icon size is still typed on no vocabulary at all.
+ */
+const ICON_SIZE_CLASS: Record<string, string> = {
+    xs: "size-3",
+    sm: "size-3.5",
+    md: "size-4",
+    lg: "size-5",
+    xl: "size-6",
+};
+
 /** The stacked-image overlap tiers (wire 1-8), as negative horizontal space. */
 const OVERLAP_CLASS: Record<number, string> = {
     1: "-space-x-1",
@@ -126,6 +160,14 @@ export function sizeClass(size: unknown): string {
  */
 export function actionSizeClass(size: unknown): string {
     return lookup(ACTION_SIZE_CLASS, size, "size");
+}
+
+/**
+ * The wire `iconSize` as a painted box. See ICON_SIZE_CLASS for why this is not
+ * `actionSizeClass` and what it cost to find out.
+ */
+export function iconSizeClass(size: unknown): string {
+    return lookup(ICON_SIZE_CLASS, size, "iconSize");
 }
 
 function numericLookup(table: Record<number, string>, value: unknown, prop: string): string {

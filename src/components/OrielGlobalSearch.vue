@@ -11,7 +11,7 @@ import {
 } from "@/composables/orielGlobalSearch";
 import OrielBadge from "@/components/OrielBadge.vue";
 import { textColor } from "@/lib/colorVariant";
-import { actionSizeClass, weightClass } from "@/lib/displayTuners";
+import { actionSizeClass, iconSizeClass, weightClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { sendJson } from "@/lib/nonVisit";
@@ -694,7 +694,7 @@ onBeforeUnmount(() => {
                                 <component
                                     :is="resolveIcon(action.icon)"
                                     v-if="action.icon !== undefined && resolveIcon(action.icon) !== undefined"
-                                    :class="cn('shrink-0', actionSizeClass(action.iconSize ?? 'sm'))"
+                                    :class="cn('shrink-0', iconSizeClass(action.iconSize ?? 'sm'))"
                                     aria-hidden="true"
                                 />
 
