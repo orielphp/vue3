@@ -37,11 +37,58 @@ export interface GlobalSearchResultAction {
     method?: "post" | "put" | "patch" | "delete";
     icon?: string;
     iconPosition?: "before" | "after";
+    /**
+     * UNSET RESOLVES TO `sm`, and it is at parity rather than a choice of ours:
+     * v5 derives an icon size from the action size for a small button,
+     * `$iconSize ??= match ($size) { Size::ExtraSmall, Size::Small =>
+     * IconSize::Small, default => null }`
+     * (`support/src/View/Concerns/CanGenerateButtonHtml.php:74-77` at v5.8.1,
+     * `2a8d99a`). A result action is Small, so v5 lands on `sm` here too.
+     */
     iconSize?: string;
     color?: string;
     badge?: string | number;
     badgeColor?: string;
+    /**
+     * NO RESOLVED DEFAULT, and that is REDUNDANT rather than missing — measured
+     * 2026-09-13 by a mutation check that refused to fail.
+     *
+     * v5 resolves an unset badge size to `Size::ExtraSmall`
+     * (`support/src/View/Concerns/CanGenerateButtonHtml.php:68` at v5.8.1), and
+     * `lookup()` returns "" for `undefined` (`lib/displayTuners.ts:98-100`), so
+     * a `?? "xs"` here looks like the fix. It is not: the vendored badge's own
+     * cva base already carries `text-xs` (`ui/badge/index.ts:7`), so an unset
+     * badge size ALREADY paints extra-small and the two agree.
+     *
+     * A `?? "xs"` was written, and the mutation check that removed it again
+     * stayed GREEN, which is what exposed the assertion as vacuous rather than
+     * the code as correct. It was reverted rather than shipped: a redundant
+     * default is a second place for the same fact to drift from. This is the
+     * same distinction ADR-0071's amendment drew when it KEPT a redundant
+     * `whitespace-nowrap` and DELETED an inert `text-right`.
+     */
     badgeSize?: string;
+    /**
+     * UNSET RESOLVES TO `sm`, CHANGED FROM `xs` on 2026-09-13 (the eleventh
+     * election's in-election verdict 1), which REPAINTS every result action in
+     * every consumer.
+     *
+     * v5 forces `->defaultSize(Size::Small)` on every result action at
+     * construction (`panels/src/GlobalSearch/GlobalSearchResult.php:27-29`) and
+     * `getSize()` falls back to it (`actions/src/Concerns/HasSize.php:33-36`),
+     * so the `Size::Medium` branch at `CanGenerateButtonHtml.php:63-64` is
+     * UNREACHABLE for this surface — the pool entry cited it as though it were
+     * the comparison, making the gap look like two steps when it is one.
+     *
+     * The change was gated on a stated first move: read ADR-0078 for an
+     * explicit defence of `xs` before touching it, because a compact popup
+     * might have chosen it deliberately. There is none — searched across
+     * ADR-0078 and ADR-0052 for any reasoning about compactness, density or
+     * this value, with the only `xs` hit being an incidental note that the size
+     * tuner "legitimately emits `text-xs` on every control". So it was a
+     * narrowing nobody had defended rather than a divergence anybody had
+     * chosen.
+     */
     size?: string;
     weight?: string;
     tooltip?: string;
