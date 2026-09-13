@@ -823,6 +823,67 @@ describe("result actions (ADR-0078)", () => {
     });
 });
 
+// The three size defaults, asserted in BOTH directions, because none of them
+// was pinned before 2026-09-13 and the whole family changed under a green suite.
+// That is the gap this test closes as much as the values: a default nothing
+// asserts is a default nothing defends, and two of these three were wrong.
+//
+// v5 at v5.8.1 (`2a8d99a`) lands a result action on Small, because
+// `GlobalSearchResult` forces `->defaultSize(Size::Small)` at construction
+// (`panels/src/GlobalSearch/GlobalSearchResult.php:27-29`) and `getSize()`
+// falls back to it (`actions/src/Concerns/HasSize.php:33-36`). From there its
+// button generator derives `IconSize::Small` for the icon and `Size::ExtraSmall`
+// for the badge (`support/src/View/Concerns/CanGenerateButtonHtml.php:68,74-77`).
+it("defaults the action, icon and badge sizes the way v5 resolves them", async () => {
+    hoisted.httpGet.mockResolvedValue({
+        groups: [
+            {
+                label: "users",
+                results: [
+                    {
+                        title: "Nova",
+                        url: "/users/1",
+                        actions: [
+                            { label: "Bare", url: "/b", icon: "check", badge: "3" },
+                            { label: "Declared", url: "/d", icon: "check", badge: "3", size: "lg", iconSize: "xs", badgeSize: "md" },
+                        ],
+                    },
+                ],
+            },
+        ],
+    });
+
+    const wrapper = mountSearch();
+    await search(wrapper, "a");
+
+    const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
+
+    // UNSET takes v5's resolved value. Only `size` and `iconSize` are asserted
+    // here, and the omission of `badgeSize` is deliberate rather than an
+    // oversight: the vendored badge's cva base already carries `text-xs`
+    // (`ui/badge/index.ts:7`), so an unset badge size cannot be distinguished
+    // from a resolved `xs` by any assertion, which a mutation check proved by
+    // staying green when the default was removed. It is recorded on the type
+    // instead of pinned here, because a test that cannot fail is not a pin.
+    expect(controls[0]?.classes()).toContain("text-sm");
+    expect(controls[0]?.find("svg").classes()).toContain("text-sm");
+
+    // The other direction: a DECLARED value still wins, so the defaults are a
+    // fallback rather than a hard-coded size. Without this half the assertions
+    // above would pass just as happily on a renderer that ignored the wire.
+    expect(controls[1]?.classes()).toContain("text-lg");
+    expect(controls[1]?.find("svg").classes()).toContain("text-xs");
+    // `badgeSize` IS assertable in this direction, because a declared value has
+    // to beat the vendored base class through the cn() merge to be visible at
+    // all. So the wire key is proven live even though its default is not.
+    expect(wrapper.findAll('[data-slot="badge"]')[1]?.classes()).toContain("text-base");
+
+    // And the old default is GONE rather than merely joined, which is what
+    // makes this a repaint: `xs` was the size every result action carried
+    // until today and nothing asserted it.
+    expect(controls[0]?.classes()).not.toContain("text-xs");
+});
+
 // A red-first assertion added after the visual pass caught the defect it
 // describes: the action declared `color: "danger"` and rendered the same
 // foreground as an uncoloured one. `surfaceColor()` returns a colour as a cva
@@ -857,7 +918,9 @@ it("applies a declared colour to the control, not just to the wire", async () =>
 
     // An uncoloured control inherits, which is the documented default. The
     // check is against the semantic TOKENS rather than any `text-` class,
-    // because the size tuner legitimately emits `text-xs` on every control.
+    // because the size tuner emits one on every control (`text-sm` by default
+    // since 2026-09-13; this comment said `text-xs` and was corrected with the
+    // default rather than left to rot).
     const COLOUR_TOKENS = ["text-destructive", "text-muted-foreground", "text-success", "text-warning", "text-info"];
     expect(controls[0]?.classes().filter((c) => COLOUR_TOKENS.includes(c))).toEqual([]);
 

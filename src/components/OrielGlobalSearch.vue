@@ -684,7 +684,7 @@ onBeforeUnmount(() => {
                                         'flex items-center gap-1 rounded-sm px-2 py-0.5 underline-offset-4 hover:underline',
                                         action.iconPosition === 'after' && 'flex-row-reverse',
                                         action.disabled === true && 'pointer-events-none opacity-50',
-                                        actionSizeClass(action.size ?? 'xs'),
+                                        actionSizeClass(action.size ?? 'sm'),
                                         weightClass(action.weight),
                                         textColor(action.color, 'search result action'),
                                     )
