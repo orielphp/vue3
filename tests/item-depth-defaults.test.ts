@@ -18,7 +18,7 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer } from "@/index";
+import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer, useOrielField } from "@/index";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
 import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
@@ -169,5 +169,107 @@ describe("compound field empty values inside a server-expanded item (ADR-0063 V1
         const rows = currentForm().items as Array<Record<string, unknown>>;
 
         expect(rows[0]?.rating).toBe(3);
+    });
+
+    /**
+     * ADR-0079: the OTHER half of the same claim, and it was missing.
+     *
+     * The test above proves the registry's `fieldDefault` resolver is consulted
+     * at depth — real, and the thing ADR-0077's falsifier item named. It does
+     * NOT prove anything about `useOrielField()`, because the component it
+     * mounts is a stub that never calls it. The record that cited this file for
+     * "useOrielField is depth-tested" was reading one claim off the other.
+     *
+     * This is that test. A host-registered NAMESPACED field whose component
+     * actually calls the exported composable, resolved through the registry,
+     * mounted inside a real OrielForm, nested inside a repeater item. The
+     * assertions are the three the leaf contract owes at any depth: the value
+     * READS from the item's absolute path, a WRITE lands on that same path and
+     * nowhere else, and the ERROR the form holds for that path surfaces.
+     */
+    it("binds a host-registered field through useOrielField at depth, not only its default", async () => {
+        const NicknameField = defineComponent({
+            props: { name: { type: String, default: undefined } },
+            setup(props) {
+                const { model, error } = useOrielField<string>(() => props.name, "");
+
+                return () =>
+                    h("div", [
+                        h("input", {
+                            "data-slot": "acme-nickname",
+                            value: model.value,
+                            onInput: (event: Event) => {
+                                model.value = (event.target as HTMLInputElement).value;
+                            },
+                        }),
+                        h("p", { "data-slot": "acme-nickname-error" }, error.value ?? ""),
+                    ]);
+            },
+        });
+
+        const registry = createDefaultRegistry({
+            "acme:nickname": {
+                component: NicknameField,
+                fieldDefault: (node) => (node.props?.default as string | undefined) ?? "",
+            },
+        });
+
+        const node: OrielNode = {
+            type: "form",
+            props: { action: "/x", submitLabel: "Save" },
+            children: [
+                {
+                    type: "repeater",
+                    props: { name: "people", label: "People" },
+                    children: [
+                        {
+                            type: "repeater-item",
+                            children: [
+                                { type: "acme:nickname", props: { name: "people.0.nickname", default: "Ada", label: "Nickname" } },
+                            ],
+                        },
+                    ],
+                    slots: {
+                        template: [
+                            {
+                                type: "repeater-item",
+                                children: [
+                                    { type: "acme:nickname", props: { name: "people.*.nickname", label: "Nickname" } },
+                                ],
+                            },
+                        ],
+                    },
+                },
+            ],
+        };
+
+        const envelope: OrielEnvelope = { protocol: 1, schema: node };
+        const wrapper = mount(OrielRenderer, { props: { envelope, registry } });
+
+        // READ: the composable resolved the item's absolute path, not the
+        // template's wildcard and not a top-level `nickname`.
+        const input = wrapper.get('[data-slot="acme-nickname"]');
+        expect((input.element as HTMLInputElement).value).toBe("Ada");
+
+        // WRITE: it lands inside the repeater's own array, which is where a
+        // submit reads it from. A flat `people.0.nickname` key beside the array
+        // would be the ADR-0043 failure this asserts against.
+        await input.setValue("Grace");
+
+        const form = currentForm();
+        const rows = form.people as Array<Record<string, unknown>>;
+        expect(rows[0]?.nickname).toBe("Grace");
+        expect(Object.keys(form)).not.toContain("people.0.nickname");
+
+        // ERROR: an item-keyed message reaches the component that owns it —
+        // and the SUBMIT is what makes that possible, not ceremony. A repeater
+        // routes a child's error through the index snapshot a submit takes
+        // (ADR-0067 identity-beside-index), so before one has happened no key
+        // in the bag can belong to any row and `errorFor` correctly answers
+        // nothing. An app-authored field inherits that routing whole.
+        await wrapper.find("form").trigger("submit");
+        form.errors["people.0.nickname"] = "That nickname is taken.";
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[data-slot="acme-nickname-error"]').text()).toBe("That nickname is taken.");
     });
 });

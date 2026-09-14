@@ -30,11 +30,23 @@ const items = computed(() =>
     })),
 );
 
+// The root carries `data-slot="flex"`, this repo's stable hook for a node's own
+// root element, and Flex was the one layout node without it. A geometry test
+// therefore had to reach the row as `.flex`, which names a CLASS rather than a
+// node: it matches the first flex-classed element in the subtree, so any field
+// rendering `class="flex"` above the row silently becomes the thing under test.
+// Not hypothetical — an application-owned field placed ahead of a Flex row
+// (ADR-0079) turned a passing reflow assertion red while the row was correct.
+//
+// It lives here rather than above the element because a comment beside the root
+// in the template makes the component multi-root, which changes what
+// `wrapper.element.children` returns and breaks the Hidden-takes-no-flex-slot
+// assertion in `tests/datetime-color-hidden.test.ts`.
 const container = computed(() => flexClasses(props.from, props.align, props.verticalAlignment));
 </script>
 
 <template>
-    <div :class="container">
+    <div data-slot="flex" :class="container">
         <template v-for="item in items" :key="item.node.key">
             <div
                 v-if="item.wrapped"
