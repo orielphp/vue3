@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 
 // The form fixtures mount OrielForm, which builds an Inertia form; stub it
 // so fixture rendering stays hermetic (no Inertia app, no network).
+// ADR-0079's fixture assertion has to read the form the field wrote into, so
+// the stub is captured as it is made. Every other fixture ignores it.
+const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
+
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
     const { makeStubForm } = await import("./oriel-form-stub");
@@ -20,8 +24,12 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
         // exactly the "not arrived yet" state a first paint has.
         Deferred: actual.Deferred,
         WhenVisible: actual.WhenVisible,
-        useForm: (method: string, url: string, data: Record<string, unknown>) =>
-            makeStubForm(method, url, data),
+        useForm: (method: string, url: string, data: Record<string, unknown>) => {
+            const form = makeStubForm(method, url, data);
+            hoisted.forms.push(form);
+
+            return form;
+        },
         // A select fixture with an optionsUrl reaches the non-visit GET, and any
         // component reading the shared bag reaches usePage; both stay hermetic.
         http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
@@ -33,11 +41,17 @@ import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
 import { orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
 import { createDefaultRegistry, registryKey } from "@/registry";
+import { useOrielField } from "@/index";
+import type { StubForm } from "./oriel-form-stub";
 import { activeOrielPolls } from "@/composables/orielPoll";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 
 const consoleSpies = installConsoleGuard();
+
+function currentStubForm(): StubForm {
+    return hoisted.forms[hoisted.forms.length - 1] as StubForm;
+}
 
 /**
  * The tasks table a page would serve under `regions.tasks`. Hand-built rather
@@ -169,6 +183,104 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(card.find("small").text()).toBe("12%");
         expect(card.attributes("data-trend")).toBe("up");
         expect(card.text()).toContain("Compared with last month");
+    },
+
+    // ADR-0079: the FIELD half of the hatch, and this assertion is deliberately
+    // not the display one's shape. A display node only has to arrive; a field
+    // has to BIND, so mounting it bare would pin nothing that matters. It is
+    // mounted inside a real OrielForm, under an application component that
+    // calls the exported `useOrielField()`, and the assertions are the three
+    // halves of the leaf contract: the structured default seeds the form under
+    // the field's one name, a write reaches the same key, and the error the
+    // form holds for that key surfaces on the component.
+    "nodes/custom-field.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/custom-field.json");
+
+        const AddressField = defineComponent({
+            name: "AddressField",
+            props: {
+                name: { type: String, default: undefined },
+                label: { type: String, default: "" },
+                default: { type: Object as PropType<Record<string, string>>, default: () => ({}) },
+            },
+            setup(props) {
+                const { model, error } = useOrielField<Record<string, string>>(
+                    () => props.name,
+                    props.default,
+                );
+
+                return () =>
+                    h("div", { "data-slot": "acme-address" }, [
+                        h("label", props.label),
+                        h("input", {
+                            "data-slot": "acme-address-city",
+                            value: model.value.city ?? "",
+                            onInput: (event: Event) => {
+                                model.value = {
+                                    ...model.value,
+                                    city: (event.target as HTMLInputElement).value,
+                                };
+                            },
+                        }),
+                        h("p", { "data-slot": "acme-address-error" }, error.value ?? ""),
+                    ]);
+            },
+        });
+
+        const envelope: OrielEnvelope = {
+            protocol: 1,
+            schema: {
+                type: "form",
+                props: { action: "/save", submitLabel: "Save" },
+                children: [node],
+            },
+        };
+
+        const wrapper = mount(OrielRenderer, {
+            props: {
+                envelope,
+                registry: createDefaultRegistry({
+                    // The resolver reads the NODE, exactly as every core field's
+                    // does (`registry.ts:295` for key-value, the nearest shape).
+                    // A resolver that ignores its argument seeds the field's
+                    // empty value over the one the server sent, which is a
+                    // mistake an application can make and the docs now name.
+                    "acme:address": {
+                        component: AddressField,
+                        fieldDefault: (node) => (node.props?.default as Record<string, string> | undefined) ?? {},
+                    },
+                }),
+            },
+        });
+
+        // It rendered as the application's component, not as the tolerant
+        // fallback, which is the positive control for everything below.
+        expect(wrapper.find('[data-slot="acme-address"]').exists()).toBe(true);
+        expect(wrapper.find("label").text()).toBe("Postal address");
+
+        // The structured default reached the form under ONE name. This is the
+        // object-valued leaf: `address` holds the whole object, and no key
+        // named `address.city` exists anywhere in the form's state.
+        const form = currentStubForm();
+        expect(form.address).toEqual({
+            street: "1 Main Street",
+            city: "Colombo",
+            postcode: "00100",
+            country: "LK",
+        });
+        expect(Object.keys(form)).not.toContain("address.city");
+
+        const city = wrapper.get('[data-slot="acme-address-city"]');
+        expect((city.element as HTMLInputElement).value).toBe("Colombo");
+
+        // A write goes back to the same one key, the rest of the object intact.
+        await city.setValue("Kandy");
+        expect(currentStubForm().address).toEqual({
+            street: "1 Main Street",
+            city: "Kandy",
+            postcode: "00100",
+            country: "LK",
+        });
     },
 
     "nodes/heading.json": () => {
