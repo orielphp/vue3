@@ -1986,6 +1986,33 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(false);
     },
 
+    "nodes/table-soft-delete.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-soft-delete.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const rows = wrapper.findAll("tbody tr");
+        expect(rows).toHaveLength(2);
+
+        // ADR-0080 D1. The fixture's whole point is that the SAME three
+        // serialized row actions draw differently per row: the live row hides
+        // the two trash-only ones, the trashed row hides delete. Both
+        // directions, because "the button is gone" passes on a broken button.
+        const labels = (index: number): string[] =>
+            rows[index]!
+                .findAll("button")
+                .map((el) => el.text().trim())
+                .filter((text) => text !== "");
+
+        expect(labels(0)).toEqual(["Delete"]);
+        expect(labels(1)).toEqual(["Restore", "Force delete"]);
+
+        // The trashed filter rides as an ordinary ternary, so the toolbar draws
+        // its trigger; the filter's own v5 wording is pinned server-side in
+        // ../oriel/tests/SoftDeleteTest.php rather than re-asserted through a
+        // popover this test would have to open.
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
+    },
+
     "nodes/table-bulk-actions.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-bulk-actions.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

@@ -90,11 +90,13 @@ defineProps<{
      * width reads this prop and not `leading`.
      */
     align?: string;
+    /** The row's reserved `_hiddenActions` (ADR-0080 D1), passed straight through. */
+    hiddenActions?: string[];
 }>();
 </script>
 
 <template>
     <TableCell data-slot="table-row-actions" :class="align === undefined ? 'w-0 whitespace-nowrap' : undefined">
-        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" />
+        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" :hidden-actions="hiddenActions" />
     </TableCell>
 </template>

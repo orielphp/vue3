@@ -120,7 +120,12 @@ function columnOf(node: LayoutNode) {
                 data-slot="table-layout-actions"
                 @click.stop
             >
-                <OrielTableRowActions :actions="recordActions ?? []" :row-key="row._key" :align="recordActionsAlignment" />
+                <OrielTableRowActions
+                    :actions="recordActions ?? []"
+                    :row-key="row._key"
+                    :align="recordActionsAlignment"
+                    :hidden-actions="row._hiddenActions"
+                />
             </div>
 
             <div class="min-w-0 flex-1" data-slot="table-layout-content">
@@ -155,6 +160,7 @@ function columnOf(node: LayoutNode) {
                     :actions="recordActions ?? []"
                     :row-key="row._key"
                     :align="recordActionsAlignment"
+                    :hidden-actions="row._hiddenActions"
                 />
                 <!--
                   text-foreground, not text-muted-foreground: this is a control,
