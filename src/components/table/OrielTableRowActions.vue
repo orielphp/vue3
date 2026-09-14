@@ -42,7 +42,34 @@ const props = defineProps<{
      * prop only ever carries a deliberate choice.
      */
     align?: string;
+    /**
+     * The keys this row hides (ADR-0080 D1), straight off the row's reserved
+     * `_hiddenActions`. Absent means nothing is hidden.
+     */
+    hiddenActions?: string[];
 }>();
+
+/**
+ * The actions this row actually draws.
+ *
+ * Matching is by the node's own `key`, never by index or label: an index breaks
+ * the moment a group nests children, and a label is translatable and not
+ * unique. The server refuses to serialize a per-record action without a unique
+ * key, so a key here always names exactly one action.
+ *
+ * An action with NO key is never hidden, which is not a special case so much as
+ * the same rule read from the other side: an unkeyed action is one that asked
+ * no per-record question, so no row has anything to say about it.
+ */
+const visibleActions = computed<RowActionNode[]>(() => {
+    const hidden = props.hiddenActions;
+
+    if (hidden === undefined || hidden.length === 0) {
+        return props.actions;
+    }
+
+    return props.actions.filter((action) => action.key === undefined || !hidden.includes(action.key));
+});
 
 /**
  * v5's own arm set, from `index.blade.php:2263` at v5.8.0: `left` folds into
@@ -81,7 +108,7 @@ function rowActionClass(action: RowActionNode): string {
 
 <template>
     <div class="flex gap-2" :class="alignClass">
-        <template v-for="(action, index) in props.actions" :key="index">
+        <template v-for="(action, index) in visibleActions" :key="index">
             <OrielActionGroup
                 v-if="action.type === 'action-group'"
                 :node="substituteRowActionKey(action, props.rowKey)"

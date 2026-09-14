@@ -38,6 +38,13 @@ export interface WrappableColumn extends RecordLinkColumn {
 export interface WrappableRow {
     _key: string;
     _url?: string;
+    /**
+     * The keys of the row actions this row hides (ADR-0080 D1). Declared
+     * explicitly rather than left to the index signature below, because the
+     * columns-layout row reads it to decide what to draw and `unknown` would
+     * make that a cast at the call site.
+     */
+    _hiddenActions?: string[];
     [key: string]: unknown;
 }
 

@@ -132,6 +132,21 @@ type TableRowData = Record<string, unknown> & {
      * this is one class string or nothing.
      */
     _class?: string;
+    /**
+     * The keys of the row actions THIS row hides (ADR-0080 D1), the fifth and
+     * newest reserved key. Absent means nothing is hidden, which is the same
+     * minimisation `_selectable` uses.
+     *
+     * It exists because `recordActions` is serialized ONCE for the whole table
+     * while a soft-delete action's visibility varies per record: Restore only
+     * makes sense on a trashed row, Delete only on a live one. The server
+     * resolves that per row and names what it hid; matching is by the action
+     * node's own `key`, which the server has already proved present and unique
+     * for any action that varies. A group whose every child was hidden for a
+     * row is named here too, so this renderer never has to decide whether a
+     * dropdown would open onto nothing.
+     */
+    _hiddenActions?: string[];
 };
 
 // The wire props of the table node (ADR-0011, the ADR-0012 search prop, and the
@@ -1599,6 +1614,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             leading
                             :actions="recordActions"
                             :row-key="row._key"
+                            :hidden-actions="row._hiddenActions"
                         />
                         <TableCell v-if="hasReorderHandle" class="w-10" @click.stop>
                             <!-- ROW, NOT A STACK, and 24px targets, because WCAG
@@ -1662,6 +1678,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             leading
                             :actions="recordActions"
                             :row-key="row._key"
+                            :hidden-actions="row._hiddenActions"
                         />
                         <!--
                           One wrapper per cell, chosen by wrapperFor(), which is
@@ -1687,6 +1704,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :align="recordActionsAlignment"
                             :actions="recordActions"
                             :row-key="row._key"
+                            :hidden-actions="row._hiddenActions"
                         />
                     </TableRow>
                     </template>
