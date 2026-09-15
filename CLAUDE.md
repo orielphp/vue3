@@ -59,7 +59,7 @@ Network access in `src/**` lives only in the modules `tests/nonVisitSeam.test.ts
 
 A session's baseline is that HEAD equals origin/main and the latest CI run on origin is green, both confirmed read-only through gh. Local suites do not run at session start to prove a baseline. Two exceptions only: a repo with unpushed commits runs its local suite once at session start, and a session that will touch UI runs the playground browser suite lazily, immediately before the first UI-affecting change. Mid-session red attribution compares against the session-start commit on demand (stash the in-progress work), never via pre-runs. The end-of-session full green remains the completion bar.
 
-The Cowork in-app browser pane is approval-blocked on *.test, so the rule 3 visual self-review runs on agent-browser; the capability table is retired to a one-line sanity check when a genuinely new surface appears.
+The Cowork in-app browser pane is approval-blocked on *.test, so the rule 3 visual self-review runs on agent-browser; the capability table is retired to a one-line sanity check when a genuinely new surface appears. The playground is served over HTTPS on the fallback port, `https://oriel-playground.test:8443`, and `http://oriel-playground.test` fails to connect on port 80 in a way that reads exactly like a dead site.
 
 ## Continuous integration
 
