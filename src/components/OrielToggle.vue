@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { Switch } from "@/components/ui/switch";
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import { useOrielField } from "@/composables/orielForm";
 import { surfaceColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
+import type { OrielNode } from "@/protocol";
+
+defineOptions({ orielReceivesNode: true });
 
 const props = defineProps<OrielFieldProps & {
     default?: boolean;
     onIcon?: string;
     offIcon?: string;
     onColor?: string;
-    offColor?: string;}>();
+    offColor?: string;
+    node?: OrielNode;}>();
 
 const id = useId();
 const { model, error, errors, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
@@ -69,26 +73,37 @@ const trackStyle = computed(() => {
 </script>
 
 <template>
-    <Field orientation="horizontal" :data-invalid="error ? true : undefined">
-        <Switch
-            :id="id"
-            v-model="model"
-            :disabled="disabled"
-            :style="trackStyle"
-            :aria-required="required || undefined"
-            :aria-invalid="error ? true : undefined"
-            @update:model-value="live && validate()"
-        >
-            <template v-if="icon" #thumb>
-                <component :is="icon" aria-hidden="true" class="size-2.5 text-muted-foreground" />
-            </template>
-        </Switch>
-        <FieldContent>
-            <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-                {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-            </FieldLabel>
-            <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-            <FieldError :errors="errors" />
-        </FieldContent>
-    </Field>
+    <OrielFieldFrame
+        control-first
+        orientation="horizontal"
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <Switch
+                :id="id"
+                v-model="model"
+                :disabled="disabled"
+                :style="trackStyle"
+                :aria-required="required || undefined"
+                :aria-invalid="error ? true : undefined"
+                :aria-describedby="describedBy"
+                @update:model-value="live && validate()"
+            >
+                <template v-if="icon" #thumb>
+                    <component :is="icon" aria-hidden="true" class="size-2.5 text-muted-foreground" />
+                </template>
+            </Switch>
+        </template>
+    </OrielFieldFrame>
 </template>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, shallowRef, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import type { OrielNode } from "@/protocol";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 
@@ -35,6 +36,8 @@ import { useOrielField } from "@/composables/orielForm";
  * contract is identical on both paths, which is what makes the fallback a
  * degradation rather than a second behaviour.
  */
+defineOptions({ orielReceivesNode: true });
+
 const props = defineProps<OrielFieldProps & {
     default?: string;
     /** ISO 4217, absent at USD per the wire's canonical form. */
@@ -42,6 +45,7 @@ const props = defineProps<OrielFieldProps & {
     locale?: string;
     decimalPlaces?: number;
     allowNegative?: boolean;
+    node?: OrielNode;
 }>();
 
 const id = useId();
@@ -131,46 +135,56 @@ const CurrencyControl = defineAsyncComponent({
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-
-        <!-- The fallback path: no library, same value contract. -->
-        <Input
-            v-if="unavailable"
-            :id="id"
-            v-model="model"
-            data-slot="currency-fallback"
-            :disabled="disabled"
-            :aria-required="required || undefined"
-            :aria-invalid="error ? true : undefined"
-            inputmode="decimal"
-            @blur="onBlur"
-        />
-        <Suspense v-else>
-            <CurrencyControl
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <!-- The fallback path: no library, same value contract. -->
+            <Input
+                v-if="unavailable"
                 :id="id"
-                :model-value="numberValue"
-                :options="options"
+                v-model="model"
+                data-slot="currency-fallback"
                 :disabled="disabled"
-                :required="required"
-                :invalid="error ? true : false"
-                @update:model-value="onControlUpdate"
+                :aria-required="required || undefined"
+                :aria-invalid="error ? true : undefined"
+                :aria-describedby="describedBy"
+                inputmode="decimal"
                 @blur="onBlur"
             />
-            <template #fallback>
-                <Input
+            <Suspense v-else>
+                <CurrencyControl
                     :id="id"
-                    :model-value="model"
+                    :model-value="numberValue"
+                    :options="options"
                     :disabled="disabled"
-                    inputmode="decimal"
-                    readonly
+                    :required="required"
+                    :invalid="error ? true : false"
+                    :aria-describedby="describedBy"
+                    @update:model-value="onControlUpdate"
+                    @blur="onBlur"
                 />
-            </template>
-        </Suspense>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+                <template #fallback>
+                    <Input
+                        :id="id"
+                        :model-value="model"
+                        :disabled="disabled"
+                        inputmode="decimal"
+                        readonly
+                    />
+                </template>
+            </Suspense>
+        </template>
+    </OrielFieldFrame>
 </template>

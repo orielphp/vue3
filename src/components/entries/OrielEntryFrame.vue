@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import OrielAction from "@/components/OrielAction.vue";
+import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { alignWrapClasses } from "@/lib/entryDisplay";
 import type { OrielNode } from "@/protocol";
 
@@ -37,7 +38,28 @@ const props = defineProps<{
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
+    /**
+     * The wire node's named slots, carrying v5's EIGHT entry extra-content
+     * positions (ADR-0081). A Field has ten; an entry displays a resolved value
+     * and has no error message to sit around, so the two error-message
+     * positions are absent here exactly as they are absent from v5's own
+     * `Entry.php:40-54` against `Field.php:47-65`.
+     *
+     * The four label positions render INSIDE the `<dt>` and the four content
+     * positions INSIDE the `<dd>`, which is what keeps the definition list
+     * valid: HTML permits only `<dt>`, `<dd>` and grouping `<div>`s as children
+     * of a `<dl>`, so an arbitrary node placed between them would be invalid
+     * markup. Both are flow-content containers, so any node is at home in
+     * either, and an entry declaring no extra content emits byte-identical DOM
+     * to what it emitted before this existed.
+     */
+    slots?: Record<string, OrielNode[]>;
 }>();
+
+/** A position's nodes, or an empty list. Absent slots minimise away on the wire. */
+function at(position: string): OrielNode[] {
+    return props.slots?.[position] ?? [];
+}
 
 const valueClass = computed(() => alignWrapClasses(props.align, props.wrap));
 
@@ -55,8 +77,18 @@ const ACTION_TRIGGER_CLASS =
 
 <template>
     <dl data-slot="entry">
-        <dt data-slot="entry-label" :class="hiddenLabel ? 'sr-only' : undefined">{{ label }}</dt>
+        <dt data-slot="entry-label" :class="hiddenLabel ? 'sr-only' : undefined">
+            <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
+            <OrielNodeRenderer v-for="node in at('before-label')" :key="node.key" :node="node" />{{ label }}<OrielNodeRenderer
+                v-for="node in at('after-label')"
+                :key="node.key"
+                :node="node"
+            />
+            <OrielNodeRenderer v-for="node in at('below-label')" :key="node.key" :node="node" />
+        </dt>
         <dd data-slot="entry-value" :class="valueClass">
+            <OrielNodeRenderer v-for="node in at('above-content')" :key="node.key" :node="node" />
+            <OrielNodeRenderer v-for="node in at('before-content')" :key="node.key" :node="node" />
             <!--
                 Three mutually exclusive wrappers, chosen once, the same
                 one-decision shape OrielTableCellContent uses for a cell
@@ -93,6 +125,8 @@ const ACTION_TRIGGER_CLASS =
                 <span v-if="blank && placeholder !== undefined" data-slot="entry-placeholder">{{ placeholder }}</span>
                 <slot v-else-if="!blank" />
             </template>
+            <OrielNodeRenderer v-for="node in at('after-content')" :key="node.key" :node="node" />
+            <OrielNodeRenderer v-for="node in at('below-content')" :key="node.key" :node="node" />
         </dd>
     </dl>
 </template>

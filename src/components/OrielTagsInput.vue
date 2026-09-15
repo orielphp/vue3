@@ -13,7 +13,8 @@ import {
 import type { ComponentPublicInstance } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import type { OrielNode } from "@/protocol";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { TagsInputItem, TagsInputItemDelete, TagsInputItemText } from "@/components/ui/tags-input";
 import { useTagsCombobox } from "@/composables/orielTagsCombobox";
 import { useOrielField } from "@/composables/orielForm";
@@ -31,6 +32,8 @@ import { cn } from "@/lib/utils";
 // and only emits false on opt-out. Vue coerces an absent boolean prop to false,
 // so withDefaults restores the browse-all default when the flag is absent (the
 // same pattern the DatePicker uses for native).
+defineOptions({ orielReceivesNode: true });
+
 const props = withDefaults(
     defineProps<OrielFieldProps & {
         placeholder?: string;
@@ -38,6 +41,7 @@ const props = withDefaults(
         default?: string[];
         translations?: { remove?: string; suggestions?: string; no_suggestions?: string };
         showSuggestionsWhenEmpty?: boolean;
+        node?: OrielNode;
     }>(),
     { showSuggestionsWhenEmpty: true },
 );
@@ -137,79 +141,88 @@ function onKeydownCapture(event: KeyboardEvent): void {
 </script>
 
 <template>
-    <Field :data-invalid="hasError ? true : undefined">
-        <FieldLabel :for="inputId" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-
-        <ComboboxRoot
-            v-model="tags"
-            :open="isOpen"
-            :multiple="true"
-            :ignore-filter="true"
-            :disabled="disabled"
-            class="relative"
-            @update:open="(value: boolean) => (isOpen = value)"
-        >
-            <ComboboxAnchor
-                :class="
-                    cn(
-                        'flex flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',
-                        'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-                        hasError && 'border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
-                        disabled && 'cursor-not-allowed opacity-50',
-                    )
-                "
-                @keydown.capture="onKeydownCapture"
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="hasError ? errors[0] : undefined"
+        :errors="errors"
+        :control-id="inputId"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <ComboboxRoot
+                v-model="tags"
+                :open="isOpen"
+                :multiple="true"
+                :ignore-filter="true"
+                :disabled="disabled"
+                class="relative"
+                @update:open="(value: boolean) => (isOpen = value)"
             >
-                <TagsInputRoot v-model="tags" :delimiter="','" :add-on-paste="true" :disabled="disabled" class="flex flex-1 flex-wrap items-center gap-1.5">
-                    <TagsInputItem v-for="tag in tags" :key="tag" :value="tag" class="flex items-center rounded bg-secondary text-secondary-foreground">
-                        <TagsInputItemText class="px-2 py-0.5 text-sm" />
-                        <TagsInputItemDelete :aria-label="removeLabel(tag)" class="mr-1 flex" />
-                    </TagsInputItem>
-
-                    <ComboboxInput v-model="query" as-child>
-                        <TagsInputInput
-                            :id="inputId"
-                            ref="inputRef"
-                            :placeholder="placeholder"
-                            :aria-required="required || undefined"
-                            :aria-invalid="hasError ? true : undefined"
-                            class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-                        />
-                    </ComboboxInput>
-                </TagsInputRoot>
-            </ComboboxAnchor>
-
-            <ComboboxContent
-                v-if="combo.listVisible.value"
-                position="popper"
-                :side-offset="4"
-                :aria-label="suggestionsLabel"
-                tabindex="0"
-                data-oriel-tag-listbox
-                :class="
-                    cn(
-                        'z-50 mt-1 max-h-64 w-max min-w-48 max-w-(--reka-combobox-content-available-width) overflow-y-auto p-1',
-                        'rounded-md border bg-popover text-popover-foreground shadow-md',
-                    )
-                "
-            >
-                <ComboboxItem
-                    v-for="option in combo.filteredOptions.value"
-                    :key="option"
-                    :value="option"
-                    :data-oriel-tag-suggestion="option"
-                    class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                <ComboboxAnchor
+                    :class="
+                        cn(
+                            'flex flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',
+                            'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+                            hasError && 'border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
+                            disabled && 'cursor-not-allowed opacity-50',
+                        )
+                    "
+                    @keydown.capture="onKeydownCapture"
                 >
-                    {{ option }}
-                </ComboboxItem>
+                    <TagsInputRoot v-model="tags" :delimiter="','" :add-on-paste="true" :disabled="disabled" class="flex flex-1 flex-wrap items-center gap-1.5">
+                        <TagsInputItem v-for="tag in tags" :key="tag" :value="tag" class="flex items-center rounded bg-secondary text-secondary-foreground">
+                            <TagsInputItemText class="px-2 py-0.5 text-sm" />
+                            <TagsInputItemDelete :aria-label="removeLabel(tag)" class="mr-1 flex" />
+                        </TagsInputItem>
 
-                <ComboboxEmpty class="px-2 py-1.5 text-sm text-muted-foreground">{{ noSuggestionsLabel }}</ComboboxEmpty>
-            </ComboboxContent>
-        </ComboboxRoot>
+                        <ComboboxInput v-model="query" as-child>
+                            <TagsInputInput
+                                :id="inputId"
+                                ref="inputRef"
+                                :placeholder="placeholder"
+                                :aria-required="required || undefined"
+                                :aria-invalid="hasError ? true : undefined"
+                                :aria-describedby="describedBy"
+                                class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                            />
+                        </ComboboxInput>
+                    </TagsInputRoot>
+                </ComboboxAnchor>
 
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+                <ComboboxContent
+                    v-if="combo.listVisible.value"
+                    position="popper"
+                    :side-offset="4"
+                    :aria-label="suggestionsLabel"
+                    tabindex="0"
+                    data-oriel-tag-listbox
+                    :class="
+                        cn(
+                            'z-50 mt-1 max-h-64 w-max min-w-48 max-w-(--reka-combobox-content-available-width) overflow-y-auto p-1',
+                            'rounded-md border bg-popover text-popover-foreground shadow-md',
+                        )
+                    "
+                >
+                    <ComboboxItem
+                        v-for="option in combo.filteredOptions.value"
+                        :key="option"
+                        :value="option"
+                        :data-oriel-tag-suggestion="option"
+                        class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                    >
+                        {{ option }}
+                    </ComboboxItem>
+
+                    <ComboboxEmpty class="px-2 py-1.5 text-sm text-muted-foreground">{{ noSuggestionsLabel }}</ComboboxEmpty>
+                </ComboboxContent>
+            </ComboboxRoot>
+        </template>
+    </OrielFieldFrame>
 </template>

@@ -4,10 +4,11 @@ import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
 import { computed, ref, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
+import type { OrielNode } from "@/protocol";
 
 // An editable key-value field (ADR-0027 D8). The value is an object. Rows are
 // local state synced to the object, skipping empty and duplicate keys; a
@@ -33,6 +34,8 @@ interface Row {
 // pattern OrielDatePicker's native and OrielTagsInput's
 // showSuggestionsWhenEmpty use. Getting this wrong would lock every
 // existing key-value field in the codebase the moment these props landed.
+defineOptions({ orielReceivesNode: true });
+
 const props = withDefaults(
     defineProps<OrielFieldProps & {
         keyLabel?: string;
@@ -45,6 +48,7 @@ const props = withDefaults(
         editableValues?: boolean;
         addable?: boolean;
         deletable?: boolean;
+        node?: OrielNode;
     }>(),
     { editableKeys: true, editableValues: true, addable: true, deletable: true },
 );
@@ -226,111 +230,131 @@ useSortable(
 </script>
 
 <template>
-    <Field :data-invalid="invalid">
-        <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-
-        <div
-            role="group"
-            data-slot="key-value"
-            :aria-labelledby="labelId"
-            :aria-invalid="invalid"
-            class="flex flex-col gap-2"
-        >
+    <OrielFieldFrame
+        :label-for="false"
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="displayErrors?.[0]"
+        :errors="displayErrors"
+        :control-id="labelId"
+        :slots="node?.slots"
+    >
+        <!--
+            No single element is this field's control (it is a variable-length
+            list of key/value row pairs), so the group container carries both the
+            name and the description, per the frame's own carve-out for a
+            composite control. It is named by `aria-labelledby` against the
+            label the frame draws -- the frame hands that id out as `labelledBy`
+            for exactly this case, so a composite control keeps the programmatic
+            link to its visible label rather than carrying an `aria-label` copy
+            of the same string.
+        -->
+        <template #control="{ describedBy, labelledBy }">
             <div
-                v-if="rows.length"
-                class="flex items-center gap-2 text-xs font-medium text-muted-foreground"
-                :class="reorderable ? 'ps-8' : undefined"
+                role="group"
+                data-slot="key-value"
+                :aria-labelledby="labelledBy"
+                :aria-invalid="invalid"
+                :aria-describedby="describedBy"
+                class="flex flex-col gap-2"
             >
-                <span class="flex-1">{{ keyLabel ?? 'Key' }}</span>
-                <span class="flex-1">{{ valueLabel ?? 'Value' }}</span>
-                <span class="w-8" aria-hidden="true" />
-            </div>
-
-            <div ref="rowsContainer" data-slot="key-value-rows" class="flex flex-col gap-2">
-                <div v-for="(row, index) in rows" :key="row.id" class="flex flex-col gap-1">
-                    <div class="flex items-center gap-2">
-                        <button
-                            v-if="reorderable"
-                            type="button"
-                            data-oriel-kv-grip
-                            class="inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                            :aria-label="translations?.reorder ?? 'Reorder row'"
-                            :disabled="disabled"
-                            @keydown="onReorderKeydown($event, index)"
-                        >
-                            <GripVertical class="size-4" />
-                        </button>
-                        <!-- A locked field is readonly rather than disabled (ADR-0060), so
-                             it keeps its place in the tab order -- but readonly alone
-                             looks exactly like an editable input, leaving nothing to
-                             say the lock exists. The muted fill is that signal, and it
-                             is a fill rather than a text treatment so the value keeps
-                             its full contrast. -->
-                        <Input
-                            :model-value="row.key"
-                            class="flex-1 read-only:bg-muted/50"
-                            :placeholder="keyLabel ?? 'Key'"
-                            :disabled="disabled"
-                            :readonly="!editableKeys"
-                            :aria-label="keyLabel ?? 'Key'"
-                            :aria-invalid="duplicateIds.has(row.id) ? true : undefined"
-                            :aria-describedby="duplicateIds.has(row.id) ? duplicateMessageId(row.id) : undefined"
-                            @update:model-value="(value) => updateKey(row, value)"
-                        />
-                        <Input
-                            :model-value="row.value"
-                            class="flex-1 read-only:bg-muted/50"
-                            :placeholder="valueLabel ?? 'Value'"
-                            :disabled="disabled"
-                            :readonly="!editableValues"
-                            :aria-label="valueLabel ?? 'Value'"
-                            @update:model-value="(value) => updateValue(row, value)"
-                        />
-                        <Button
-                            v-if="deletable"
-                            type="button"
-                            data-slot="key-value-remove"
-                            variant="ghost"
-                            size="icon"
-                            :disabled="disabled"
-                            :aria-label="translations?.remove ?? 'Remove row'"
-                            @click="removeRow(row.id)"
-                        >
-                            <X class="size-4" />
-                        </Button>
-                    </div>
-                    <!-- The duplicate message is scoped to the offending row and links
-                         to its key input through aria-describedby, so the whole field
-                         is not flagged for a per-row, client-known condition. -->
-                    <p
-                        v-if="duplicateIds.has(row.id)"
-                        :id="duplicateMessageId(row.id)"
-                        class="text-sm text-destructive"
-                        :class="reorderable ? 'ps-8' : undefined"
-                    >
-                        {{ duplicateMessage }}
-                    </p>
+                <div
+                    v-if="rows.length"
+                    class="flex items-center gap-2 text-xs font-medium text-muted-foreground"
+                    :class="reorderable ? 'ps-8' : undefined"
+                >
+                    <span class="flex-1">{{ keyLabel ?? 'Key' }}</span>
+                    <span class="flex-1">{{ valueLabel ?? 'Value' }}</span>
+                    <span class="w-8" aria-hidden="true" />
                 </div>
+
+                <div ref="rowsContainer" data-slot="key-value-rows" class="flex flex-col gap-2">
+                    <div v-for="(row, index) in rows" :key="row.id" class="flex flex-col gap-1">
+                        <div class="flex items-center gap-2">
+                            <button
+                                v-if="reorderable"
+                                type="button"
+                                data-oriel-kv-grip
+                                class="inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                :aria-label="translations?.reorder ?? 'Reorder row'"
+                                :disabled="disabled"
+                                @keydown="onReorderKeydown($event, index)"
+                            >
+                                <GripVertical class="size-4" />
+                            </button>
+                            <!-- A locked field is readonly rather than disabled (ADR-0060), so
+                                 it keeps its place in the tab order -- but readonly alone
+                                 looks exactly like an editable input, leaving nothing to
+                                 say the lock exists. The muted fill is that signal, and it
+                                 is a fill rather than a text treatment so the value keeps
+                                 its full contrast. -->
+                            <Input
+                                :model-value="row.key"
+                                class="flex-1 read-only:bg-muted/50"
+                                :placeholder="keyLabel ?? 'Key'"
+                                :disabled="disabled"
+                                :readonly="!editableKeys"
+                                :aria-label="keyLabel ?? 'Key'"
+                                :aria-invalid="duplicateIds.has(row.id) ? true : undefined"
+                                :aria-describedby="duplicateIds.has(row.id) ? duplicateMessageId(row.id) : undefined"
+                                @update:model-value="(value) => updateKey(row, value)"
+                            />
+                            <Input
+                                :model-value="row.value"
+                                class="flex-1 read-only:bg-muted/50"
+                                :placeholder="valueLabel ?? 'Value'"
+                                :disabled="disabled"
+                                :readonly="!editableValues"
+                                :aria-label="valueLabel ?? 'Value'"
+                                @update:model-value="(value) => updateValue(row, value)"
+                            />
+                            <Button
+                                v-if="deletable"
+                                type="button"
+                                data-slot="key-value-remove"
+                                variant="ghost"
+                                size="icon"
+                                :disabled="disabled"
+                                :aria-label="translations?.remove ?? 'Remove row'"
+                                @click="removeRow(row.id)"
+                            >
+                                <X class="size-4" />
+                            </Button>
+                        </div>
+                        <!-- The duplicate message is scoped to the offending row and links
+                             to its key input through aria-describedby, so the whole field
+                             is not flagged for a per-row, client-known condition. -->
+                        <p
+                            v-if="duplicateIds.has(row.id)"
+                            :id="duplicateMessageId(row.id)"
+                            class="text-sm text-destructive"
+                            :class="reorderable ? 'ps-8' : undefined"
+                        >
+                            {{ duplicateMessage }}
+                        </p>
+                    </div>
+                </div>
+
+                <Button
+                    v-if="addable"
+                    type="button"
+                    data-slot="key-value-add"
+                    variant="outline"
+                    size="sm"
+                    class="w-fit"
+                    :disabled="disabled"
+                    @click="addRow"
+                >
+                    <Plus class="size-4" />
+                    {{ addActionLabel ?? 'Add row' }}
+                </Button>
             </div>
-
-            <Button
-                v-if="addable"
-                type="button"
-                data-slot="key-value-add"
-                variant="outline"
-                size="sm"
-                class="w-fit"
-                :disabled="disabled"
-                @click="addRow"
-            >
-                <Plus class="size-4" />
-                {{ addActionLabel ?? 'Add row' }}
-            </Button>
-        </div>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="displayErrors" />
-    </Field>
+        </template>
+    </OrielFieldFrame>
 </template>

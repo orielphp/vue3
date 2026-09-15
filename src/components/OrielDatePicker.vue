@@ -3,12 +3,13 @@ import { CalendarDate } from "@internationalized/date";
 import { CalendarIcon } from "@lucide/vue";
 import type { DateValue } from "reka-ui";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
+import type { OrielNode } from "@/protocol";
 import { toDateValue } from "@/lib/temporalFields";
 import { computed, useId } from "vue";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
 import { Calendar, type LayoutTypes } from "@/components/ui/calendar";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useOrielField } from "@/composables/orielForm";
@@ -26,6 +27,8 @@ import { displayLabel } from "@/lib/temporalDisplay";
 // native defaults to true: the wire omits it at its true default and emits
 // false only for the calendar. Vue coerces an absent boolean prop to false, so
 // withDefaults restores the native-input default when the flag is absent.
+defineOptions({ orielReceivesNode: true });
+
 const props = withDefaults(
     defineProps<OrielFieldProps & OrielAffixProps & {
         placeholder?: string;
@@ -38,6 +41,7 @@ const props = withDefaults(
         // the month and year into dropdowns. Absent renders the plain prev/next
         // heading. Inert on the native input.
         captionLayout?: LayoutTypes;
+        node?: OrielNode;
     }>(),
     { native: true },
 );
@@ -85,80 +89,91 @@ const triggerLabel = computed(() => {
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel :for="useCalendar ? undefined : id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :label-for="!useCalendar"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <OrielAffixes
+                :prefix="prefix"
+                :suffix="suffix"
+                :prefix-icon="prefixIcon"
+                :suffix-icon="suffixIcon"
+                :prefix-icon-color="prefixIconColor"
+                :suffix-icon-color="suffixIconColor"
+            >
+                <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
+                     picker chrome follows the app's light/dark theme with no host CSS,
+                     since color-scheme is scoped to the element it is set on.
+                     scheme-light/scheme-dark are static Tailwind v4 utilities, so the
+                     literal tokens survive the dist scan. -->
+                <!-- Bound ONE WAY, like both sibling pickers. A native date input
+                     sanitizes a value it cannot parse to the empty string (measured),
+                     so a two-way binding would let the act of DISPLAYING an
+                     unparseable stored value be what erases it. Writes travel back
+                     only through the explicit handler, on a real edit (ADR-0066 D3). -->
+                <Input
+                    v-if="!useCalendar"
+                    :id="id"
+                    :model-value="model ?? ''"
+                    type="date"
+                    class="scheme-light dark:scheme-dark"
+                    :min="minDate"
+                    :max="maxDate"
+                    :disabled="disabled"
+                    :aria-required="required || undefined"
+                    :aria-invalid="error ? true : undefined"
+                    :aria-describedby="describedBy"
+                    @update:model-value="onNative"
+                    @blur="blurred()"
+                />
 
-        <OrielAffixes
-            :prefix="prefix"
-            :suffix="suffix"
-            :prefix-icon="prefixIcon"
-            :suffix-icon="suffixIcon"
-            :prefix-icon-color="prefixIconColor"
-            :suffix-icon-color="suffixIconColor"
-        >
-            <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
-                 picker chrome follows the app's light/dark theme with no host CSS,
-                 since color-scheme is scoped to the element it is set on.
-                 scheme-light/scheme-dark are static Tailwind v4 utilities, so the
-                 literal tokens survive the dist scan. -->
-            <!-- Bound ONE WAY, like both sibling pickers. A native date input
-                 sanitizes a value it cannot parse to the empty string (measured),
-                 so a two-way binding would let the act of DISPLAYING an
-                 unparseable stored value be what erases it. Writes travel back
-                 only through the explicit handler, on a real edit (ADR-0066 D3). -->
-            <Input
-                v-if="!useCalendar"
-                :id="id"
-                :model-value="model ?? ''"
-                type="date"
-                class="scheme-light dark:scheme-dark"
-                :min="minDate"
-                :max="maxDate"
-                :disabled="disabled"
-                :aria-required="required || undefined"
-                :aria-invalid="error ? true : undefined"
-                @update:model-value="onNative"
-                @blur="blurred()"
-            />
-
-            <!-- The trigger's accessible name is the FIELD LABEL via a computed
-                 aria-label, never the placeholder (visual-only) or the value.
-                 aria-label rather than aria-labelledby: reka names the calendar
-                 dialog through aria-labelledby -> the trigger element, and accname
-                 computation of a referenced element reads its aria-label but does
-                 not recurse into its own aria-labelledby, so only this form names
-                 both the trigger and the dialog (the empty-trigger axe failure). -->
-            <Popover v-else>
-                <PopoverTrigger as-child>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        :disabled="disabled"
-                        class="w-full justify-start font-normal"
-                        :class="{ 'text-muted-foreground': !model }"
-                        :aria-label="label"
-                        :aria-required="required || undefined"
-                        :aria-invalid="error ? true : undefined"
-                    >
-                        <!-- Always-present decorative icon (D1, ADR-0027 date
-                             amendment): a placeholder-less empty trigger would
-                             otherwise render as a blank outline button. An Oriel
-                             extension: Filament v5 shows no default icon, but its
-                             JS trigger reads as an empty text input, a composition
-                             Oriel's outline button does not share. -->
-                        <CalendarIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
-                        {{ triggerLabel }}
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent class="w-auto p-0">
-                    <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" />
-                </PopoverContent>
-            </Popover>
-        </OrielAffixes>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+                <!-- The trigger's accessible name is the FIELD LABEL via a computed
+                     aria-label, never the placeholder (visual-only) or the value.
+                     aria-label rather than aria-labelledby: reka names the calendar
+                     dialog through aria-labelledby -> the trigger element, and accname
+                     computation of a referenced element reads its aria-label but does
+                     not recurse into its own aria-labelledby, so only this form names
+                     both the trigger and the dialog (the empty-trigger axe failure). -->
+                <Popover v-else>
+                    <PopoverTrigger as-child>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            :disabled="disabled"
+                            class="w-full justify-start font-normal"
+                            :class="{ 'text-muted-foreground': !model }"
+                            :aria-label="label"
+                            :aria-required="required || undefined"
+                            :aria-invalid="error ? true : undefined"
+                            :aria-describedby="describedBy"
+                        >
+                            <!-- Always-present decorative icon (D1, ADR-0027 date
+                                 amendment): a placeholder-less empty trigger would
+                                 otherwise render as a blank outline button. An Oriel
+                                 extension: Filament v5 shows no default icon, but its
+                                 JS trigger reads as an empty text input, a composition
+                                 Oriel's outline button does not share. -->
+                            <CalendarIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
+                            {{ triggerLabel }}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-auto p-0">
+                        <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" />
+                    </PopoverContent>
+                </Popover>
+            </OrielAffixes>
+        </template>
+    </OrielFieldFrame>
 </template>

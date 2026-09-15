@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
+import type { OrielNode } from "@/protocol";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielTimeFields from "@/components/fields/OrielTimeFields.vue";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
@@ -25,6 +26,8 @@ import { nativeTimeStep, storageShape, toStorage } from "@/lib/temporalFields";
 // an absent flag read TRUE. v5's own default for this field is the native
 // `<input type="time">`, so getting that wrong would replace the default
 // rendering rather than an edge case.
+defineOptions({ orielReceivesNode: true });
+
 const props = withDefaults(
     defineProps<OrielFieldProps & OrielAffixProps & {
         // Rendered by the native control only: the vendored unit inputs carry
@@ -40,6 +43,7 @@ const props = withDefaults(
         hoursStep?: number;
         minutesStep?: number;
         secondsStep?: number;
+        node?: OrielNode;
     }>(),
     { native: true, seconds: true },
 );
@@ -78,59 +82,73 @@ function onUnits(value: string): void {
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel :for="useUnitInputs ? undefined : id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :label-for="!useUnitInputs"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <OrielAffixes
+                :prefix="prefix"
+                :suffix="suffix"
+                :prefix-icon="prefixIcon"
+                :suffix-icon="suffixIcon"
+                :prefix-icon-color="prefixIconColor"
+                :suffix-icon-color="suffixIconColor"
+            >
+                <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
+                     time control's chrome follows the app's light/dark theme with no host
+                     CSS, since color-scheme is scoped to the element it is set on. -->
+                <Input
+                    v-if="!useUnitInputs"
+                    :id="id"
+                    :model-value="model"
+                    type="time"
+                    class="scheme-light dark:scheme-dark"
+                    :step="step"
+                    :placeholder="placeholder"
+                    :disabled="disabled"
+                    :aria-required="required || undefined"
+                    :aria-invalid="error ? true : undefined"
+                    :aria-describedby="describedBy"
+                    @update:model-value="onNative"
+                    @blur="blurred()"
+                />
 
-        <OrielAffixes
-            :prefix="prefix"
-            :suffix="suffix"
-            :prefix-icon="prefixIcon"
-            :suffix-icon="suffixIcon"
-            :prefix-icon-color="prefixIconColor"
-            :suffix-icon-color="suffixIconColor"
-        >
-            <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
-                 time control's chrome follows the app's light/dark theme with no host
-                 CSS, since color-scheme is scoped to the element it is set on. -->
-            <Input
-                v-if="!useUnitInputs"
-                :id="id"
-                :model-value="model"
-                type="time"
-                class="scheme-light dark:scheme-dark"
-                :step="step"
-                :placeholder="placeholder"
-                :disabled="disabled"
-                :aria-required="required || undefined"
-                :aria-invalid="error ? true : undefined"
-                @update:model-value="onNative"
-                @blur="blurred()"
-            />
-
-            <!-- No calendar and no popover: a time-only field has no second half to
-                 coordinate, so the unit inputs sit inline where the native control
-                 would be. Each carries its own accessible name composed from this
-                 field's label, which is why the label element addresses none of them
-                 (the ADR-0027 precedent: the name a screen reader reads is the
-                 composed one). -->
-            <OrielTimeFields
-                v-else
-                :model-value="model"
-                :seconds="seconds"
-                :store-seconds="shape.seconds"
-                :hours-step="hoursStep"
-                :minutes-step="minutesStep"
-                :seconds-step="secondsStep"
-                :disabled="disabled"
-                :field-label="label"
-                :invalid="error ? true : undefined"
-                @update:model-value="onUnits"
-            />
-        </OrielAffixes>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+                <!-- No calendar and no popover: a time-only field has no second half to
+                     coordinate, so the unit inputs sit inline where the native control
+                     would be. Each carries its own accessible name composed from this
+                     field's label, which is why the label element addresses none of them
+                     (the ADR-0027 precedent: the name a screen reader reads is the
+                     composed one). No aria-describedby here: OrielTimeFields renders
+                     three plain unit inputs behind a data-slot div with no role="group",
+                     so there is neither a single primary control nor an existing
+                     group-role container to carry the association, and OrielTimeFields.vue
+                     is outside this migration's scope to change. -->
+                <OrielTimeFields
+                    v-else
+                    :model-value="model"
+                    :seconds="seconds"
+                    :store-seconds="shape.seconds"
+                    :hours-step="hoursStep"
+                    :minutes-step="minutesStep"
+                    :seconds-step="secondsStep"
+                    :disabled="disabled"
+                    :field-label="label"
+                    :invalid="error ? true : undefined"
+                    @update:model-value="onUnits"
+                />
+            </OrielAffixes>
+        </template>
+    </OrielFieldFrame>
 </template>

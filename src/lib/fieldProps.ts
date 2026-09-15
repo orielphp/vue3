@@ -26,6 +26,16 @@ export interface OrielFieldProps {
     required?: boolean;
     live?: boolean;
     hiddenLabel?: boolean;
+    /**
+     * The hint family (ADR-0081). Drawn by `OrielFieldFrame` at the trailing
+     * edge of the label row, so no adapter reads these itself — they are here
+     * because Vue must DECLARE them for the node renderer to pass them through
+     * instead of dropping them as unknown wire props (ADR-0002).
+     */
+    hint?: string;
+    hintIcon?: string;
+    hintIconTooltip?: string;
+    hintColor?: string;
 }
 
 /**

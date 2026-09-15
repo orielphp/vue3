@@ -1,4 +1,4 @@
-import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleX, Hash, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
+import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleQuestionMark, CircleX, Hash, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -42,6 +42,12 @@ const registry: Record<string, Component> = {
     // documentation reaches for in the first stats-overview example it shows,
     // so leaving the pair unregistered would make the headline case warn and
     // render nothing.
+    // The hint family's headline glyph (ADR-0081). A help icon beside a label is
+    // the ONE extra-content position the live consumer actually uses, in all 21
+    // of its labelled field templates, so leaving it unregistered would make the
+    // headline case of a new feature warn and render nothing -- the same reason
+    // `mail` and the trend pair are here.
+    "circle-question-mark": CircleQuestionMark,
     "trending-up": TrendingUp,
     "trending-down": TrendingDown,
     // The query builder's constraint families (ADR-0054 D1, 2026-08-08). v5
