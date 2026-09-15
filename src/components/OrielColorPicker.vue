@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
+import type { OrielNode } from "@/protocol";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 import { formatColor, parseColor, toColorFormat, toSwatchHex } from "@/lib/colorFormat";
@@ -27,10 +28,14 @@ import { formatColor, parseColor, toColorFormat, toSwatchHex } from "@/lib/color
  * does not fix it. There is no translations bag on this node (core emits only
  * name, label, format, and default), so the name is composed from the label.
  */
+defineOptions({ orielReceivesNode: true });
+
 const props = defineProps<OrielFieldProps & OrielAffixProps & {
     default?: string;
     /** hex (the wire default, and absent then), hsl, rgb, or rgba. */
-    format?: string;}>();
+    format?: string;
+    node?: OrielNode;
+}>();
 
 const id = useId();
 const { model, error, errors, validate, blurred } = useOrielField<string>(() => props.name, props.default ?? "");
@@ -80,45 +85,56 @@ function onSwatch(event: Event): void {
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-        <OrielAffixes
-            :prefix="prefix"
-            :suffix="suffix"
-            :prefix-icon="prefixIcon"
-            :suffix-icon="suffixIcon"
-            :prefix-icon-color="prefixIconColor"
-            :suffix-icon-color="suffixIconColor"
-        >
-            <div class="flex items-center gap-2">
-                <!-- The vendored Input is a text control, so the swatch is a raw
-                     element rather than an Oriel-ised primitive: the shadcn-vue
-                     registry has no colour input to vendor. The pseudo-element
-                     utilities strip the UA's own swatch padding and border so the
-                     block reads as one colour in both themes; they are static class
-                     literals, so they survive the dist scan. -->
-                <input
-                    type="color"
-                    data-slot="color-swatch"
-                    :value="swatch"
-                    :disabled="disabled"
-                    :aria-label="swatchLabel"
-                    class="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-input bg-transparent p-1 disabled:pointer-events-none disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0"
-                    @input="onSwatch"
-                >
-                <Input
-                    :id="id"
-                    v-model="model"
-                    :disabled="disabled"
-                    :aria-required="required || undefined"
-                    :aria-invalid="error ? true : undefined"
-                    @blur="blurred()"
-                />
-            </div>
-        </OrielAffixes>
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <OrielAffixes
+                :prefix="prefix"
+                :suffix="suffix"
+                :prefix-icon="prefixIcon"
+                :suffix-icon="suffixIcon"
+                :prefix-icon-color="prefixIconColor"
+                :suffix-icon-color="suffixIconColor"
+            >
+                <div class="flex items-center gap-2">
+                    <!-- The vendored Input is a text control, so the swatch is a raw
+                         element rather than an Oriel-ised primitive: the shadcn-vue
+                         registry has no colour input to vendor. The pseudo-element
+                         utilities strip the UA's own swatch padding and border so the
+                         block reads as one colour in both themes; they are static class
+                         literals, so they survive the dist scan. -->
+                    <input
+                        type="color"
+                        data-slot="color-swatch"
+                        :value="swatch"
+                        :disabled="disabled"
+                        :aria-label="swatchLabel"
+                        class="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-input bg-transparent p-1 disabled:pointer-events-none disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0"
+                        @input="onSwatch"
+                    >
+                    <Input
+                        :id="id"
+                        v-model="model"
+                        :disabled="disabled"
+                        :aria-required="required || undefined"
+                        :aria-invalid="error ? true : undefined"
+                        :aria-describedby="describedBy"
+                        @blur="blurred()"
+                    />
+                </div>
+            </OrielAffixes>
+        </template>
+    </OrielFieldFrame>
 </template>

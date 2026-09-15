@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useOrielClipboard } from "@/composables/orielClipboard";
 import type { OrielNode } from "@/protocol";
 
-defineOptions({ inheritAttrs: false });
+defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 /**
  * Syntax-highlighted code (ADR-0053 D1). The one adapter in this renderer that
@@ -27,6 +27,8 @@ defineOptions({ inheritAttrs: false });
  * `styles/oriel.css`, so there is no client-side theme logic and no second render.
  */
 const props = defineProps<{
+    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
     /** `{ code, html }`, or null when the state is blank and the placeholder shows. */
@@ -60,6 +62,7 @@ const clipboard = useOrielClipboard({
 
 <template>
     <OrielEntryFrame
+        :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
         :blank="blank"

@@ -4,7 +4,7 @@ import OrielEntryFrame from "@/components/entries/OrielEntryFrame.vue";
 import { isBlank } from "@/lib/entryDisplay";
 import type { OrielNode } from "@/protocol";
 
-defineOptions({ inheritAttrs: false });
+defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 interface KeyValueRow {
     key: string;
@@ -12,6 +12,8 @@ interface KeyValueRow {
 }
 
 const props = defineProps<{
+    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
     // An ordered Array<{ key, value }>, already resolved server-side; distinct
@@ -35,6 +37,7 @@ const rows = computed<KeyValueRow[]>(() => (Array.isArray(props.value) ? (props.
 
 <template>
     <OrielEntryFrame
+        :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
         :blank="blank"

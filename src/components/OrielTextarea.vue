@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrielField } from "@/composables/orielForm";
+import type { OrielNode } from "@/protocol";
+
+defineOptions({ orielReceivesNode: true });
 
 const props = defineProps<OrielFieldProps & {
     placeholder?: string;
@@ -11,7 +14,8 @@ const props = defineProps<OrielFieldProps & {
     rows?: number;
     autosize?: boolean;
     maxLength?: number;
-    minLength?: number;}>();
+    minLength?: number;
+    node?: OrielNode;}>();
 
 const id = useId();
 const { model, error, errors, blurred } = useOrielField<string | number>(() => props.name, props.default ?? "");
@@ -32,24 +36,35 @@ const textareaClass = computed(() => (props.autosize ? "field-sizing-content res
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-        <Textarea
-            :id="id"
-            v-model="model"
-            :placeholder="placeholder"
-            :disabled="disabled"
-            :rows="rows"
-            :maxlength="maxLength"
-            :minlength="minLength"
-            :class="textareaClass"
-            :aria-required="required || undefined"
-            :aria-invalid="error ? true : undefined"
-            @blur="blurred()"
-        />
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <Textarea
+                :id="id"
+                v-model="model"
+                :placeholder="placeholder"
+                :disabled="disabled"
+                :rows="rows"
+                :maxlength="maxLength"
+                :minlength="minLength"
+                :class="textareaClass"
+                :aria-required="required || undefined"
+                :aria-invalid="error ? true : undefined"
+                :aria-describedby="describedBy"
+                @blur="blurred()"
+            />
+        </template>
+    </OrielFieldFrame>
 </template>

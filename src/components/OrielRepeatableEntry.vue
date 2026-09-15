@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { OrielNode } from "@/protocol";
 import { computed, useSlots } from "vue";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 
@@ -7,7 +8,7 @@ import { gridColumnsClasses } from "@/lib/gridClasses";
 // children through the ordinary OrielNodeRenderer recursion via the default
 // slot, exactly like OrielStack. The only thing it adds is the optional
 // group label, a visual divider between items, and the empty state below.
-defineOptions({ inheritAttrs: false });
+defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 /** One heading of the `table()` presentation (ADR-0036 amendment 2026-07-29). */
 interface RepeatableTableColumn {
@@ -26,6 +27,8 @@ interface RepeatableTableColumn {
 // the Tabs `contained` flag each hit; withDefaults is the standing answer.
 const props = withDefaults(
     defineProps<{
+    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    node?: OrielNode;
         label?: string;
         // Suppresses the group label visually, keeping it as an accessible name,
         // the same v5 semantics OrielEntryFrame carries for a leaf entry.

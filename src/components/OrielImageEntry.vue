@@ -5,9 +5,11 @@ import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import { isBlank } from "@/lib/entryDisplay";
 import type { OrielNode } from "@/protocol";
 
-defineOptions({ inheritAttrs: false });
+defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
+    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
     // { value, alt } per ADR-0024 D2/D5, the same shape a table's image
@@ -30,6 +32,7 @@ const blank = computed(() => isBlank(props.value));
 
 <template>
     <OrielEntryFrame
+        :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
         :blank="blank"

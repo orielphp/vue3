@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import type { OrielNode } from "@/protocol";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useOrielField } from "@/composables/orielForm";
@@ -44,10 +45,13 @@ interface PhoneCountry {
  * the picker shows and never what is submitted, and `defaultCountry` breaks the
  * tie for the country the application actually cares about.
  */
+defineOptions({ orielReceivesNode: true });
+
 const props = defineProps<OrielFieldProps & {
     default?: string;
     countries?: PhoneCountry[];
     defaultCountry?: string;
+    node?: OrielNode;
 }>();
 
 const id = useId();
@@ -153,54 +157,64 @@ function onBlur(): void {
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-        <div class="flex min-w-0 items-center gap-2" data-slot="phone-controls">
-            <!-- WIDTH IS CAPPED AND MEASURED, not left to the content. The
-                 vendored wrapper is `w-fit`, so an unconstrained select sizes to
-                 its widest option — and with the full 242-country list the
-                 widest is "South Georgia & South Sandwich Islands (+500)". At
-                 390px that measured 350px of select against 22px of number
-                 input, with the row overflowing (380 scroll against 326 client).
-                 An explicit width makes the row's geometry independent of which
-                 countries the author curated, and `truncate` ellipsizes the few
-                 names that do not fit rather than pushing the number out. -->
-            <NativeSelect
-                :id="countryId"
-                v-model="selectedCountry"
-                class="w-44 shrink-0 truncate"
-                :disabled="disabled"
-                :aria-label="countryLabel"
-                :aria-invalid="error ? true : undefined"
-            >
-                <NativeSelectOption
-                    v-for="country in countries"
-                    :key="country.value"
-                    :value="country.value"
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
+            <div class="flex min-w-0 items-center gap-2" data-slot="phone-controls">
+                <!-- WIDTH IS CAPPED AND MEASURED, not left to the content. The
+                     vendored wrapper is `w-fit`, so an unconstrained select sizes to
+                     its widest option — and with the full 242-country list the
+                     widest is "South Georgia & South Sandwich Islands (+500)". At
+                     390px that measured 350px of select against 22px of number
+                     input, with the row overflowing (380 scroll against 326 client).
+                     An explicit width makes the row's geometry independent of which
+                     countries the author curated, and `truncate` ellipsizes the few
+                     names that do not fit rather than pushing the number out. -->
+                <NativeSelect
+                    :id="countryId"
+                    v-model="selectedCountry"
+                    class="w-44 shrink-0 truncate"
+                    :disabled="disabled"
+                    :aria-label="countryLabel"
+                    :aria-invalid="error ? true : undefined"
                 >
-                    {{ country.label }} ({{ country.dial }})
-                </NativeSelectOption>
-            </NativeSelect>
-            <Input
-                :id="id"
-                v-model="national"
-                data-slot="phone-national"
-                type="tel"
-                inputmode="tel"
-                autocomplete="tel-national"
-                :disabled="disabled"
-                :aria-required="required || undefined"
-                :aria-invalid="error ? true : undefined"
-                :aria-describedby="`${countryId}-dial`"
-                @blur="onBlur"
-            />
-        </div>
-        <!-- The selected dial code, announced with the number input so a reader
-             who never opens the picker still knows what the value begins with. -->
-        <span :id="`${countryId}-dial`" class="sr-only">{{ selectedDial }}</span>
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+                    <NativeSelectOption
+                        v-for="country in countries"
+                        :key="country.value"
+                        :value="country.value"
+                    >
+                        {{ country.label }} ({{ country.dial }})
+                    </NativeSelectOption>
+                </NativeSelect>
+                <Input
+                    :id="id"
+                    v-model="national"
+                    data-slot="phone-national"
+                    type="tel"
+                    inputmode="tel"
+                    autocomplete="tel-national"
+                    :disabled="disabled"
+                    :aria-required="required || undefined"
+                    :aria-invalid="error ? true : undefined"
+                    :aria-describedby="[describedBy, `${countryId}-dial`].filter(Boolean).join(' ') || undefined"
+                    @blur="onBlur"
+                />
+            </div>
+            <!-- The selected dial code, announced with the number input so a reader
+                 who never opens the picker still knows what the value begins with. -->
+            <span :id="`${countryId}-dial`" class="sr-only">{{ selectedDial }}</span>
+        </template>
+    </OrielFieldFrame>
 </template>

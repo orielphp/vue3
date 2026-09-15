@@ -21,11 +21,12 @@ import type { Component } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
 import { sendForm, sendJson } from "@/lib/nonVisit";
+import type { OrielNode } from "@/protocol";
 
 /**
  * The markdown editor (ADR-0056).
@@ -49,6 +50,8 @@ import { sendForm, sendJson } from "@/lib/nonVisit";
  * explicitly below, the preview this component offers goes to the server instead,
  * and a browser test presses Cmd-P to prove nothing renders.
  */
+defineOptions({ orielReceivesNode: true });
+
 const props = defineProps<OrielFieldProps & {
     placeholder?: string;
     default?: string;
@@ -66,7 +69,8 @@ const props = defineProps<OrielFieldProps & {
      * chrome uses. The fallbacks below are English so a hand-built node (a test,
      * a fixture) still renders named controls rather than bare icons.
      */
-    translations?: Record<string, string>;}>();
+    translations?: Record<string, string>;
+    node?: OrielNode;}>();
 
 const id = useId();
 
@@ -432,105 +436,114 @@ async function onFileChosen(event: Event) {
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-
-        <!--
-            The field-level class distinguishes this editor's toolbar from the rich
-            editor's when both are on one page (ADR-0057): both are named
-            "Formatting", which is the right name for each.
-        -->
-        <div class="oriel-markdown-field flex flex-col">
-            <!-- The write/preview switch, present only when an endpoint is. -->
-            <div v-if="hasPreview" class="mb-2 flex items-center gap-1">
-                <Button
-                    type="button"
-                    :variant="mode === 'write' ? 'secondary' : 'ghost'"
-                    size="sm"
-                    :aria-pressed="mode === 'write'"
-                    @click="showWrite"
-                >
-                    <Pencil class="size-4" aria-hidden="true" />
-                    {{ t("write") }}
-                </Button>
-                <Button
-                    type="button"
-                    :variant="mode === 'preview' ? 'secondary' : 'ghost'"
-                    size="sm"
-                    :aria-pressed="mode === 'preview'"
-                    @click="showPreview"
-                >
-                    <Eye class="size-4" aria-hidden="true" />
-                    {{ t("preview") }}
-                </Button>
-            </div>
-
-            <OrielEditorToolbar
-                v-show="mode === 'write'"
-                :groups="groups"
-                :icons="ICONS"
-                :disabled="disabled"
-                :labels="buttonLabels"
-                :toolbar-label="t('toolbar')"
-                @action="onToolbarAction"
-            />
-
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
             <!--
-                v-show rather than v-if: EasyMDE has taken this textarea over, so
-                unmounting it in preview mode would destroy the editor and lose
-                the undo history on every toggle.
+                The field-level class distinguishes this editor's toolbar from the rich
+                editor's when both are on one page (ADR-0057): both are named
+                "Formatting", which is the right name for each.
             -->
-            <div v-show="mode === 'write'" class="oriel-markdown" :data-invalid="error ? true : undefined">
-                <textarea
-                    :id="id"
-                    ref="textarea"
+            <div class="oriel-markdown-field flex flex-col">
+                <!-- The write/preview switch, present only when an endpoint is. -->
+                <div v-if="hasPreview" class="mb-2 flex items-center gap-1">
+                    <Button
+                        type="button"
+                        :variant="mode === 'write' ? 'secondary' : 'ghost'"
+                        size="sm"
+                        :aria-pressed="mode === 'write'"
+                        @click="showWrite"
+                    >
+                        <Pencil class="size-4" aria-hidden="true" />
+                        {{ t("write") }}
+                    </Button>
+                    <Button
+                        type="button"
+                        :variant="mode === 'preview' ? 'secondary' : 'ghost'"
+                        size="sm"
+                        :aria-pressed="mode === 'preview'"
+                        @click="showPreview"
+                    >
+                        <Eye class="size-4" aria-hidden="true" />
+                        {{ t("preview") }}
+                    </Button>
+                </div>
+
+                <OrielEditorToolbar
+                    v-show="mode === 'write'"
+                    :groups="groups"
+                    :icons="ICONS"
                     :disabled="disabled"
-                    :aria-required="required || undefined"
-                    :aria-invalid="error ? true : undefined"
-                    :aria-label="label && hiddenLabel ? label : undefined"
+                    :labels="buttonLabels"
+                    :toolbar-label="t('toolbar')"
+                    @action="onToolbarAction"
                 />
+
+                <!--
+                    v-show rather than v-if: EasyMDE has taken this textarea over, so
+                    unmounting it in preview mode would destroy the editor and lose
+                    the undo history on every toggle.
+                -->
+                <div v-show="mode === 'write'" class="oriel-markdown" :data-invalid="error ? true : undefined">
+                    <textarea
+                        :id="id"
+                        ref="textarea"
+                        :disabled="disabled"
+                        :aria-required="required || undefined"
+                        :aria-invalid="error ? true : undefined"
+                        :aria-label="label && hiddenLabel ? label : undefined"
+                        :aria-describedby="describedBy"
+                    />
+                </div>
+
+                <div
+                    v-if="mode === 'preview'"
+                    class="oriel-markdown-preview min-h-(--oriel-markdown-min-height) rounded-md border border-input p-4"
+                    :style="{ '--oriel-markdown-min-height': minHeight ?? DEFAULT_MIN_HEIGHT }"
+                    aria-live="polite"
+                >
+                    <p v-if="previewing" class="flex items-center gap-2 text-sm text-muted-foreground">
+                        <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                        {{ t("preview") }}
+                    </p>
+                    <p v-else-if="previewFailed" class="text-sm text-destructive">
+                        {{ t("preview_failed") }}
+                    </p>
+                    <p v-else-if="previewHtml === ''" class="text-sm text-muted-foreground">
+                        {{ t("preview_empty") }}
+                    </p>
+                    <!-- eslint-disable-next-line vue/no-v-html -->
+                    <div v-else class="oriel-prose" v-html="previewHtml" />
+                </div>
+
+                <input
+                    v-if="hasAttachments"
+                    ref="fileInput"
+                    type="file"
+                    class="sr-only"
+                    :accept="acceptAttribute"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    @change="onFileChosen"
+                >
+
+                <p v-if="attaching" class="mt-2 text-sm text-muted-foreground">
+                    {{ t("attaching").replace(":name", "…") }}
+                </p>
+                <p v-if="attachmentError" class="mt-2 text-sm text-destructive">{{ attachmentError }}</p>
             </div>
-
-            <div
-                v-if="mode === 'preview'"
-                class="oriel-markdown-preview min-h-(--oriel-markdown-min-height) rounded-md border border-input p-4"
-                :style="{ '--oriel-markdown-min-height': minHeight ?? DEFAULT_MIN_HEIGHT }"
-                aria-live="polite"
-            >
-                <p v-if="previewing" class="flex items-center gap-2 text-sm text-muted-foreground">
-                    <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-                    {{ t("preview") }}
-                </p>
-                <p v-else-if="previewFailed" class="text-sm text-destructive">
-                    {{ t("preview_failed") }}
-                </p>
-                <p v-else-if="previewHtml === ''" class="text-sm text-muted-foreground">
-                    {{ t("preview_empty") }}
-                </p>
-                <!-- eslint-disable-next-line vue/no-v-html -->
-                <div v-else class="oriel-prose" v-html="previewHtml" />
-            </div>
-
-            <input
-                v-if="hasAttachments"
-                ref="fileInput"
-                type="file"
-                class="sr-only"
-                :accept="acceptAttribute"
-                tabindex="-1"
-                aria-hidden="true"
-                @change="onFileChosen"
-            >
-
-            <p v-if="attaching" class="mt-2 text-sm text-muted-foreground">
-                {{ t("attaching").replace(":name", "…") }}
-            </p>
-            <p v-if="attachmentError" class="mt-2 text-sm text-destructive">{{ attachmentError }}</p>
-        </div>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+        </template>
+    </OrielFieldFrame>
 </template>

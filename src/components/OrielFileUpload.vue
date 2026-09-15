@@ -2,11 +2,12 @@
 import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
 import type { OrielFieldProps } from "@/lib/fieldProps";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { useOrielField } from "@/composables/orielForm";
 import { sendForm, type UploadProgress } from "@/lib/nonVisit";
+import type { OrielNode } from "@/protocol";
 
 /**
  * A file upload field (ADR-0042).
@@ -44,6 +45,8 @@ interface Translations {
     too_many: string;
 }
 
+defineOptions({ orielReceivesNode: true });
+
 const props = defineProps<OrielFieldProps & {
     uploadUrl?: string;
     multiple?: boolean;
@@ -55,11 +58,11 @@ const props = defineProps<OrielFieldProps & {
     minSize?: number;
     default?: string | string[];
     files?: FileDescriptor[];
-    translations?: Partial<Translations>;}>();
+    translations?: Partial<Translations>;
+    node?: OrielNode;}>();
 
 type Value = string | string[];
 
-const labelId = useId();
 const inputId = useId();
 const emptyValue = (): Value => (props.multiple === true ? [] : "");
 
@@ -411,116 +414,133 @@ function onDrop(event: DragEvent): void {
 </script>
 
 <template>
-    <Field :data-invalid="displayErrors ? true : undefined">
-        <FieldLabel :id="labelId" :for="inputId" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="displayErrors?.[0]"
+        :errors="displayErrors"
+        :control-id="inputId"
+        :slots="node?.slots"
+    >
         <!--
-            The drop zone is a decorated LABEL around a real file input. The input
-            is never hidden from assistive technology or from the tab order: drag
-            and drop is the accelerator, and the keyboard path is the control.
+            The real input sits INSIDE the decorated drop-zone <label>, so its
+            implicit name would be that zone's own "Choose a file / or drop it
+            here" copy. `aria-labelledby` against the frame's label overrides
+            both that and the `for`-linked FieldLabel, which is exactly what this
+            adapter did before the frame existed; the frame hands the id out as
+            `labelledBy` so the override still has something to point at.
         -->
-        <!--
-            Hidden rather than dimmed once the field is full. A single-file field
-            at capacity was rendering a live-looking "Choose a file" panel that
-            did nothing, which is the inert control the project doctrine says to
-            omit rather than reproduce. Removing the file brings it back.
-        -->
-        <label
-            v-if="!atCapacity"
-            :for="inputId"
-            class="border-input hover:bg-accent/40 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed px-4 py-6 text-sm transition-colors"
-            :class="[
-                dragging ? 'border-primary bg-accent/60' : '',
-                disabled ? 'pointer-events-none opacity-60' : '',
-            ]"
-            data-slot="oriel-file-drop"
-            @dragover.prevent="dragging = true"
-            @dragleave.prevent="dragging = false"
-            @drop.prevent="onDrop"
-        >
-            <span class="font-medium">{{ tr("browse") }}</span>
-            <span class="text-muted-foreground">{{ tr("drop") }}</span>
-            <input
-                :id="inputId"
-                type="file"
-                class="sr-only"
-                :name="name"
-                :accept="accept"
-                :multiple="multiple === true"
-                :disabled="disabled === true"
-                :aria-labelledby="labelId"
-                :aria-invalid="displayErrors ? true : undefined"
-                @change="onPick"
+        <template #control="{ describedBy, labelledBy }">
+            <!--
+                The drop zone is a decorated LABEL around a real file input. The input
+                is never hidden from assistive technology or from the tab order: drag
+                and drop is the accelerator, and the keyboard path is the control.
+            -->
+            <!--
+                Hidden rather than dimmed once the field is full. A single-file field
+                at capacity was rendering a live-looking "Choose a file" panel that
+                did nothing, which is the inert control the project doctrine says to
+                omit rather than reproduce. Removing the file brings it back.
+            -->
+            <label
+                v-if="!atCapacity"
+                :for="inputId"
+                class="border-input hover:bg-accent/40 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed px-4 py-6 text-sm transition-colors"
+                :class="[
+                    dragging ? 'border-primary bg-accent/60' : '',
+                    disabled ? 'pointer-events-none opacity-60' : '',
+                ]"
+                data-slot="oriel-file-drop"
+                @dragover.prevent="dragging = true"
+                @dragleave.prevent="dragging = false"
+                @drop.prevent="onDrop"
             >
-        </label>
-
-        <ul v-if="rows.length > 0" class="flex flex-col gap-2" data-slot="oriel-file-list">
-            <li
-                v-for="row in rows"
-                :key="row.id"
-                class="border-input flex items-center gap-3 rounded-md border px-3 py-2 text-sm"
-                :data-state="row.state"
-            >
-                <!--
-                    Decorative by construction: the filename beside it is already
-                    the row's accessible name, so an alt repeating it would make a
-                    screen reader say the same file twice.
-                -->
-                <img
-                    v-if="thumbnailFor(row)"
-                    :src="thumbnailFor(row)"
-                    alt=""
-                    class="border-input size-9 shrink-0 rounded border object-cover"
-                    data-slot="oriel-file-thumbnail"
+                <span class="font-medium">{{ tr("browse") }}</span>
+                <span class="text-muted-foreground">{{ tr("drop") }}</span>
+                <input
+                    :id="inputId"
+                    type="file"
+                    class="sr-only"
+                    :name="name"
+                    :accept="accept"
+                    :multiple="multiple === true"
+                    :disabled="disabled === true"
+                    :aria-labelledby="labelledBy"
+                    :aria-invalid="displayErrors ? true : undefined"
+                    :aria-describedby="describedBy"
+                    @change="onPick"
                 >
+            </label>
 
-                <span class="min-w-0 flex-1 truncate">
-                    <a
-                        v-if="row.state === 'settled' && row.descriptor?.url"
-                        :href="row.descriptor.url"
-                        class="underline underline-offset-4"
-                        target="_blank"
-                        rel="noopener"
-                    >{{ row.name }}</a>
-                    <template v-else>{{ row.name }}</template>
-                    <span v-if="row.state === 'failed'" class="text-destructive block text-xs">{{ row.message }}</span>
-                </span>
+            <ul v-if="rows.length > 0" class="flex flex-col gap-2" data-slot="oriel-file-list">
+                <li
+                    v-for="row in rows"
+                    :key="row.id"
+                    class="border-input flex items-center gap-3 rounded-md border px-3 py-2 text-sm"
+                    :data-state="row.state"
+                >
+                    <!--
+                        Decorative by construction: the filename beside it is already
+                        the row's accessible name, so an alt repeating it would make a
+                        screen reader say the same file twice.
+                    -->
+                    <img
+                        v-if="thumbnailFor(row)"
+                        :src="thumbnailFor(row)"
+                        alt=""
+                        class="border-input size-9 shrink-0 rounded border object-cover"
+                        data-slot="oriel-file-thumbnail"
+                    >
 
-                <span v-if="row.state === 'uploading'" class="flex items-center gap-2">
-                    <progress
-                        class="h-1 w-24"
-                        :value="row.percentage ?? 0"
-                        max="100"
-                        :aria-label="tr('uploading', { name: row.name })"
-                    />
+                    <span class="min-w-0 flex-1 truncate">
+                        <a
+                            v-if="row.state === 'settled' && row.descriptor?.url"
+                            :href="row.descriptor.url"
+                            class="underline underline-offset-4"
+                            target="_blank"
+                            rel="noopener"
+                        >{{ row.name }}</a>
+                        <template v-else>{{ row.name }}</template>
+                        <span v-if="row.state === 'failed'" class="text-destructive block text-xs">{{ row.message }}</span>
+                    </span>
+
+                    <span v-if="row.state === 'uploading'" class="flex items-center gap-2">
+                        <progress
+                            class="h-1 w-24"
+                            :value="row.percentage ?? 0"
+                            max="100"
+                            :aria-label="tr('uploading', { name: row.name })"
+                        />
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            :aria-label="tr('cancel', { name: row.name })"
+                            @click="remove(row)"
+                        >
+                            ×
+                        </Button>
+                    </span>
+
                     <Button
+                        v-else
                         type="button"
                         variant="ghost"
                         size="sm"
-                        :aria-label="tr('cancel', { name: row.name })"
+                        :disabled="disabled === true"
+                        :aria-label="tr('remove', { name: row.name })"
                         @click="remove(row)"
                     >
                         ×
                     </Button>
-                </span>
-
-                <Button
-                    v-else
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    :disabled="disabled === true"
-                    :aria-label="tr('remove', { name: row.name })"
-                    @click="remove(row)"
-                >
-                    ×
-                </Button>
-            </li>
-        </ul>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="displayErrors" />
-    </Field>
+                </li>
+            </ul>
+        </template>
+    </OrielFieldFrame>
 </template>

@@ -51,8 +51,8 @@ import type { ComponentPublicInstance } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
@@ -550,11 +550,21 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
 </script>
 
 <template>
-    <Field :data-invalid="hasError ? true : undefined">
-        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :error="hasError ? (error ?? 'true') : undefined"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control="{ describedBy }">
         <!-- One flex row holds the control and, when the field declares a
         create form, the affordance beside it (ADR-0046). The row is always
         present so the two cases share one structure; the control is the only
@@ -625,6 +635,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     :disabled="disabled"
                     :aria-required="required || undefined"
                     :aria-invalid="hasError ? true : undefined"
+                    :aria-describedby="describedBy"
                     class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
                 />
 
@@ -719,6 +730,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 :data-oriel-select="name"
                 class="w-full min-w-0 flex-1"
                 :aria-invalid="error ? true : undefined"
+                :aria-describedby="describedBy"
             >
                 <SelectValue :placeholder="placeholder" />
             </SelectTrigger>
@@ -780,8 +792,6 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             </Button>
         </div>
         </OrielAffixes>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+        </template>
+    </OrielFieldFrame>
 </template>

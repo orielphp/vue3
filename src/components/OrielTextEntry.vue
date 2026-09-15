@@ -9,9 +9,11 @@ import type { OrielNode } from "@/protocol";
 
 // inheritAttrs off so any undeclared wire prop never leaks onto the DOM; the
 // value renders entirely through OrielEntryFrame and OrielTableCell.
-defineOptions({ inheritAttrs: false });
+defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<OrielAffixProps & {
+    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
     value: unknown;
@@ -75,6 +77,7 @@ function toggle(): void {
 
 <template>
     <OrielEntryFrame
+        :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
         :blank="blank"

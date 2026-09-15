@@ -646,6 +646,41 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="affixes"]').exists()).toBe(false);
     },
 
+    // ADR-0081: the hint family and the extra-content positions on one field.
+    // Both channels are asserted here because the point of the fixture is that
+    // they are DIFFERENT: the hint travels as props (Oriel has no Icon node for
+    // v5's preset to compose) while the positions are named slots carrying whole
+    // nodes, and a rendering test naming only one would let the other drift.
+    "nodes/field-extra-content.json": () => {
+        const node = loadFixture<OrielNode>("nodes/field-extra-content.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The hint row, at the trailing edge of the label row.
+        const hint = wrapper.find('[data-slot="field-hint"]');
+        expect(hint.exists()).toBe(true);
+        expect(hint.text()).toContain("Optional");
+
+        // The icon's accessible name is the tooltip, carried by a visually
+        // hidden span rather than left on the aria-hidden glyph (ADR-0081 D2,
+        // which is v5's own reasoning ported rather than invented).
+        const hintIcon = wrapper.find('[data-slot="field-hint-icon"]');
+        expect(hintIcon.exists()).toBe(true);
+        expect(hintIcon.find("svg").attributes("aria-hidden")).toBe("true");
+        expect(hintIcon.find(".sr-only").text()).toBe("We use this on invoices only.");
+
+        // Three of the ten positions, each carrying a whole node.
+        expect(wrapper.text()).toContain("Billing");
+        expect(wrapper.text()).toContain("EU only");
+        expect(wrapper.text()).toContain("Format: two letters followed by up to twelve digits.");
+
+        // The accessibility fix the frame exists to make: the control is
+        // associated with its helper text, which no field adapter did before.
+        const input = wrapper.find('[data-slot="input"]');
+        const describedBy = input.attributes("aria-describedby");
+        expect(describedBy).toBeTruthy();
+        expect(wrapper.find(`#${describedBy}`).text()).toBe("Leave blank if you are not VAT registered.");
+    },
+
     // ADR-0060: the six shared affix props (prefix/suffix text and icon, plus
     // icon color), wired through the one OrielAffixes child every affixable
     // surface shares rather than reimplemented per adapter.
