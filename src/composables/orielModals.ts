@@ -1,5 +1,6 @@
 import type { InjectionKey, Ref } from "vue";
 import { ref } from "vue";
+import { withPageQuery } from "@/lib/bulkActions";
 import type { OrielNode } from "@/protocol";
 import type { SelectionPayload } from "./orielSelection";
 
@@ -139,10 +140,15 @@ function modalPrefill(node: OrielNode): boolean | string | Record<string, unknow
  * this feature possible at all, since it is a fixed handful of parameters no
  * matter how many rows are selected.
  *
- * The table's own query string rides along too, exactly as the bulk POST's does
- * (`fireOrielBulkAction`), so the server resolves the selection against the
- * search and filters the reader is actually looking at. Existing parameters win
- * over inherited ones, so a prefill url that names something itself keeps it.
+ * The table's own query string rides along too, through the same
+ * `withPageQuery()` merge the bulk POST uses (`fireOrielBulkAction`), so the
+ * server resolves the selection against the search and filters the reader is
+ * actually looking at. Existing parameters win over inherited ones, so a prefill
+ * url that names something itself keeps it. The merge moved into the shared
+ * helper on 2026-09-16: the loop that used to live here asked `has()` INSIDE
+ * itself, which turns true after the first append, so a `multiple()` filter's
+ * repeated parameters lost every value but the first and the modal prefilled
+ * from a narrower set than the reader had chosen.
  *
  * Nothing here trusts the client. The list is a CLAIM: the server re-resolves it
  * through `Table::selectedKeys()`, which holds it to existence, the search, the
@@ -161,13 +167,7 @@ export function resolveBulkPrefillUrl(node: OrielNode, selection: SelectionPaylo
         return base;
     }
 
-    const url = new URL(base, window.location.origin);
-
-    for (const [key, value] of new URLSearchParams(window.location.search)) {
-        if (!url.searchParams.has(key)) {
-            url.searchParams.append(key, value);
-        }
-    }
+    const url = new URL(withPageQuery(base), window.location.origin);
 
     url.searchParams.set("mode", selection.mode);
 

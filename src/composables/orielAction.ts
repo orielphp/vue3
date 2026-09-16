@@ -1,6 +1,8 @@
 import type { Ref } from "vue";
 import { ref } from "vue";
 import { router } from "@inertiajs/vue3";
+
+import { withPageQuery } from "@/lib/bulkActions";
 import type { SelectionPayload } from "./orielSelection";
 
 export type OrielActionMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -105,9 +107,10 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
  * carrying the mode-discriminated selection body, either `{ records, mode:
  * 'explicit' }` with the literal keys or `{ mode: 'all', deselected }` with the
  * exclude list. The table page's current query string rides along on the URL so
- * the server can re-resolve the matching set for all mode through the same
- * whitelisted concerns (D1); explicit mode ignores it and acts on the literal
- * records. The visit preserves state so the selection survives the redirect back
+ * the server can re-resolve the matching set, in BOTH modes: `selectedKeys()`
+ * holds an explicit list to the same search, filters and selectability gate the
+ * all-mode branch uses (ADR-0050 D1), so a bulk POST that loses the state
+ * resolves an explicit selection against the wrong set just as surely. The visit preserves state so the selection survives the redirect back
  * (ADR-0019 D2 persist). Only keys travel, never row data (ADR-0019 D7).
  *
  * onSuccess is how deselectRecordsAfterCompletion() reaches the selection
@@ -125,7 +128,7 @@ export function fireOrielBulkAction(
         return;
     }
 
-    const url = props.action + window.location.search;
+    const url = withPageQuery(props.action);
 
     router.visit(url, {
         method: props.method ?? "post",

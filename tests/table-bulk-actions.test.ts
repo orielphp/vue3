@@ -321,6 +321,73 @@ describe("fireOrielBulkAction", () => {
 
         expect(hoisted.visit).not.toHaveBeenCalled();
     });
+
+    // THE TRUTH ASSERTION for the toolbar-state repair. An endpoint that already
+    // carries the table's state is the shape ADR-0080 shipped as a workaround
+    // (oriel-playground ProjectResource::bulkUrl()), and concatenating the page's
+    // own query string onto it wrote a SECOND "?" into the middle of a value.
+    // With one state parameter there is no later pair to overwrite the damage,
+    // so `filter[trashed][value]` arrived as the string
+    // "only?filter[trashed][value]=only", failed every whitelist in the filter
+    // dialect, fell back to the default reading, and the action reported success
+    // on nought of nought. Asserting the REQUEST rather than the DOM, per rule 9.
+    it("leaves the state intact when the endpoint already carries it (the ADR-0080 workaround shape)", () => {
+        window.history.replaceState({}, "", "/projects?filter%5Btrashed%5D%5Bvalue%5D=only");
+        const processing = ref(false);
+
+        fireOrielBulkAction(
+            { action: "/projects/bulk-restore?filter%5Btrashed%5D%5Bvalue%5D=only" },
+            { mode: "explicit", records: ["1"] },
+            processing,
+        );
+
+        const posted = new URL(hoisted.visit.mock.calls[0]![0] as string, "http://localhost");
+
+        expect(posted.searchParams.get("filter[trashed][value]")).toBe("only");
+        expect(posted.searchParams.getAll("filter[trashed][value]")).toEqual(["only"]);
+    });
+
+    // The positive control the assertion above needs: with the endpoint bare, the
+    // same single parameter still has to REACH the server, so the test cannot
+    // pass by dropping state rather than by merging it.
+    it("still carries a single state parameter onto a bare endpoint", () => {
+        window.history.replaceState({}, "", "/projects?filter%5Btrashed%5D%5Bvalue%5D=only");
+        const processing = ref(false);
+
+        fireOrielBulkAction({ action: "/projects/bulk-restore" }, { mode: "explicit", records: ["1"] }, processing);
+
+        const posted = new URL(hoisted.visit.mock.calls[0]![0] as string, "http://localhost");
+
+        expect(posted.searchParams.get("filter[trashed][value]")).toBe("only");
+    });
+
+    // A multiple() filter writes REPEATED bracketed parameters
+    // (orielTableState.ts:527), so a merge that asks "does the url have this key
+    // already" inside the loop keeps the first value and silently drops the rest,
+    // which is a narrower selection reported as the reader's own.
+    it("carries every value of a repeated multi-value filter parameter", () => {
+        window.history.replaceState({}, "", "/projects?filter%5Bstatus%5D%5Bvalue%5D%5B%5D=a&filter%5Bstatus%5D%5Bvalue%5D%5B%5D=b");
+        const processing = ref(false);
+
+        fireOrielBulkAction({ action: "/projects/bulk-archive" }, { mode: "explicit", records: ["1"] }, processing);
+
+        const posted = new URL(hoisted.visit.mock.calls[0]![0] as string, "http://localhost");
+
+        expect(posted.searchParams.getAll("filter[status][value][]")).toEqual(["a", "b"]);
+    });
+
+    // The endpoint's own parameter is the author's and wins over an inherited one
+    // of the same name, which is the rule resolveBulkPrefillUrl already states.
+    it("lets the endpoint's own parameter win over the page's", () => {
+        window.history.replaceState({}, "", "/projects?sort=-created_at");
+        const processing = ref(false);
+
+        fireOrielBulkAction({ action: "/projects/bulk-archive?sort=name" }, { mode: "explicit", records: ["1"] }, processing);
+
+        const posted = new URL(hoisted.visit.mock.calls[0]![0] as string, "http://localhost");
+
+        expect(posted.searchParams.getAll("sort")).toEqual(["name"]);
+    });
 });
 
 describe("OrielTable select all matching", () => {

@@ -80,11 +80,13 @@ const ACTION_SIZE_CLASS: Record<string, string> = {
  * nothing — and it is the second time that shape has been found here by the
  * visual pass rather than by an assertion.
  *
- * The steps mirror `ACTION_SIZE_CLASS`'s five keys deliberately, so one wire
- * vocabulary maps to two class tables rather than the wire growing a second
- * one. v5's `IconSize` carries a sixth case (`2xl`); adding it is filed rather
- * than taken here, because it belongs with the four OTHER Oriel surfaces whose
- * icon size is still typed on no vocabulary at all.
+ * SIX KEYS SINCE 2026-09-16, and this table is now the whole of v5's `IconSize`
+ * (`xs` through `2xl`) rather than a five-key mirror of the action vocabulary.
+ * The note that used to stand here was right about where the sixth case
+ * belonged — "with the four OTHER Oriel surfaces whose icon size is still typed
+ * on no vocabulary at all" — and those four are exactly what arrived with it:
+ * `IconColumn` and `IconEntry` now type on `Schema\Enums\IconSize`, and both
+ * were drawing a hard-coded `size-4` while their declared size reached nothing.
  */
 const ICON_SIZE_CLASS: Record<string, string> = {
     xs: "size-3",
@@ -92,6 +94,7 @@ const ICON_SIZE_CLASS: Record<string, string> = {
     md: "size-4",
     lg: "size-5",
     xl: "size-6",
+    "2xl": "size-7",
 };
 
 /** The stacked-image overlap tiers (wire 1-8), as negative horizontal space. */
@@ -214,4 +217,40 @@ export function limitWords(value: string, words: unknown): string {
     }
 
     return `${parts.slice(0, words).join(" ")}…`;
+}
+
+/**
+ * The v5 defaults for an image whose author set no size
+ * (`tables/src/Columns/ImageColumn.php:498`): `2rem` stacked, `2.5rem`
+ * otherwise. They are LENGTHS rather than classes because the wire now carries a
+ * CSS length, which is v5's own shape and which no class table could express.
+ */
+const IMAGE_LENGTH_DEFAULT = "2.5rem";
+
+const IMAGE_LENGTH_DEFAULT_STACKED = "2rem";
+
+/**
+ * An image cell's width and height as an inline style.
+ *
+ * A STYLE rather than a class, and that is the point of the port rather than a
+ * shortcut. Tailwind does not run at build time here, so every class this
+ * package can emit is an authoring-time literal (see the note at the top of this
+ * file); an author-supplied length has no literal, so it can only travel as a
+ * style. That is also why the three tokens this replaced were the shape they
+ * were: `sm` drew `size-6`, `lg` drew `size-12`, and every other value silently
+ * drew `size-9` with no warning at either end.
+ *
+ * The server now refuses anything that is not a CSS length, so an unusable value
+ * never reaches here; this still falls back rather than emitting a broken style,
+ * because a renderer reads a wire it does not control.
+ */
+export function imageLengthStyle(size: unknown, stacked = false): Record<string, string> {
+    const fallback = stacked ? IMAGE_LENGTH_DEFAULT_STACKED : IMAGE_LENGTH_DEFAULT;
+    const length = typeof size === "string" && /^\d+(\.\d+)?(px|rem|em|%|vh|vw|ch)$/.test(size) ? size : fallback;
+
+    if (typeof size === "string" && length === fallback && size !== fallback) {
+        warnIgnored("image size", size);
+    }
+
+    return { width: length, height: length };
 }
