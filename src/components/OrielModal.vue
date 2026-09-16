@@ -16,6 +16,7 @@ import type { OrielActionModal } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey, resolvePrefillData } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
+import { withPageQuery } from "@/lib/bulkActions";
 import { getJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
@@ -72,12 +73,15 @@ const submitUrl = computed(() => {
     const action = props.node.props?.action as string | undefined;
 
     // A bulk form (ADR-0026) rides the current query string so the server can
-    // re-resolve the matching set for mode=all, mirroring fireOrielBulkAction.
+    // re-resolve the selection against the state the reader is looking at, in
+    // BOTH modes, mirroring fireOrielBulkAction. MERGED, never spliced: an
+    // endpoint that already carries a parameter used to gain a second "?" in the
+    // middle of a value here too. See withPageQuery for what that cost.
     if (action === undefined || props.selection === undefined || typeof window === "undefined") {
         return action;
     }
 
-    return action + window.location.search;
+    return withPageQuery(action);
 });
 const method = computed(() => (props.node.props?.method as string | undefined) ?? "post");
 const submitLabel = computed(() => modal.value.submitLabel);

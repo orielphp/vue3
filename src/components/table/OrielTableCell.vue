@@ -6,7 +6,7 @@ import OrielTableTextBody from "@/components/table/OrielTableTextBody.vue";
 import { useOrielClipboard } from "@/composables/orielClipboard";
 import { useOrielRelativeTime } from "@/composables/orielRelativeTime";
 import { textColor } from "@/lib/colorVariant";
-import { limitWords, overlapClass, ringClass } from "@/lib/displayTuners";
+import { iconSizeClass, imageLengthStyle, limitWords, overlapClass, ringClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { isDev } from "@/protocol";
 
@@ -213,12 +213,17 @@ const iconLabel = computed<string>(() => (structured.value ? String(structured.v
 
 const imageSrc = computed<string | undefined>(() => asString(structured.value?.value));
 const imageAlt = computed<string>(() => (structured.value ? String(structured.value.alt ?? "") : ""));
-const imageClass = computed<string[]>(() => {
-    const size = props.column.size;
-    const sizeClass = size === "sm" ? "size-6" : size === "lg" ? "size-12" : "size-9";
+// The size is a CSS LENGTH on a STYLE rather than one of three class tokens.
+// The ternary this replaces honoured `sm` and `lg` and drew `size-9` for every
+// other value, including v5's own `xs` and `2xl`, with no warning at either end
+// — the image half of the five-surface size repair (2026-09-16). The class list
+// keeps only the shape concerns.
+const imageClass = computed<string[]>(() => [
+    "object-cover",
+    props.column.circular ? "rounded-full" : "rounded-md",
+]);
 
-    return [sizeClass, "object-cover", props.column.circular ? "rounded-full" : "rounded-md"];
-});
+const imageStyle = computed(() => imageLengthStyle(props.column.size, props.column.stacked === true));
 
 /** One stacked image (ADR-0049): its own src and its own, always-present, alt. */
 interface StackedImage {
@@ -261,6 +266,10 @@ const overflowClass = computed<string[]>(() => [
     ringClass(props.column.ring),
     "inline-flex items-center justify-center bg-muted text-xs font-medium text-muted-foreground",
 ]);
+
+// The icon's own size, which until 2026-09-16 was the literal `size-4` below and
+// read the declared prop nowhere at all.
+const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"));
 </script>
 
 <template>
@@ -268,7 +277,7 @@ const overflowClass = computed<string[]>(() => [
          sr-only span, so a screen reader hears the state and the axe gate stays
          green regardless of the icon library's own aria defaults (ADR-0024 D5). -->
     <template v-if="kind === 'icon'">
-        <component :is="iconComponent" v-if="iconComponent" :class="['inline-block size-4 align-middle', iconColorClass]" aria-hidden="true" />
+        <component :is="iconComponent" v-if="iconComponent" :class="['inline-block align-middle', iconSizeClasses, iconColorClass]" aria-hidden="true" />
         <span class="sr-only">{{ iconLabel }}</span>
     </template>
 
@@ -293,12 +302,13 @@ const overflowClass = computed<string[]>(() => [
             :src="image.src"
             :alt="image.alt"
             :class="stackImageClass"
+            :style="imageStyle"
         >
-        <span v-if="overflow > 0" :class="overflowClass" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
+        <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
     </div>
 
     <!-- Image cell: a plain img with a required, always-present alt (ADR-0024 D5). -->
-    <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass">
+    <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle">
 
     <!--
       Rich content (ADR-0057 D5). Sanitised on the SERVER; see richHtml above for

@@ -281,7 +281,7 @@ describe("OrielTableCell stacked images", () => {
         key: "avatars",
         type: "image",
         circular: true,
-        size: "sm",
+        size: "24px",
         stacked: true,
         overlap: 2,
         ring: 2,
@@ -313,7 +313,10 @@ describe("OrielTableCell stacked images", () => {
         expect(images[1]!.attributes("alt")).toBe("Member ben");
         expect(images[0]!.classes()).toContain("ring-2");
         expect(images[0]!.classes()).toContain("ring-background");
-        expect(images[0]!.classes()).toContain("size-6");
+        // The size is a LENGTH on a style since 2026-09-16, not one of three
+        // class tokens. 24px is what the retired `sm` drew (size-6).
+        expect(images[0]!.attributes("style")).toContain("width: 24px");
+        expect(images[0]!.attributes("style")).toContain("height: 24px");
         expect(images[0]!.classes()).toContain("rounded-full");
     });
 
@@ -342,7 +345,7 @@ describe("OrielTableCell stacked images", () => {
 
     it("still renders a single-image cell as a plain img", () => {
         const wrapper = mount(OrielTableCell, {
-            props: { column: { key: "logo", type: "image", size: "sm" }, value: { value: "/l.png", alt: "Logo" } },
+            props: { column: { key: "logo", type: "image", size: "24px" }, value: { value: "/l.png", alt: "Logo" } },
         });
 
         expect(wrapper.find('[data-slot="table-image-stack"]').exists()).toBe(false);
@@ -454,5 +457,73 @@ describe("OrielRepeatableEntry grid and containment", () => {
 
         expect(wrapper.find('[data-slot="repeatable-entry-table"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="repeatable-entry-items"]').classes()).not.toContain("[&>*]:rounded-xl");
+    });
+});
+
+/**
+ * THE RENDERER TRUTH ASSERTIONS for the five-surface size typing (2026-09-16).
+ *
+ * The core half refuses a size it cannot draw; this half is the other side of
+ * the same claim, and it is the side that was actually lying. An icon cell drew
+ * a hard-coded `size-4` and read the declared prop NOWHERE, so every one of the
+ * six sizes painted identically and the prop was inert on both icon surfaces at
+ * once. An image cell honoured three tokens and drew medium for everything else.
+ *
+ * So each assertion below compares TWO sizes against each other rather than
+ * checking one against an expected class. A test that asserted `md` draws
+ * `size-4` would have passed on the defect, because the defect drew `size-4` for
+ * everything.
+ */
+describe("display size typing", () => {
+    installConsoleGuard();
+
+    function iconCell(size?: string) {
+        return mount(OrielTableCell, {
+            props: {
+                column: { key: "ok", type: "icon", ...(size === undefined ? {} : { size }) } as never,
+                value: { icon: "circle-check", label: "Yes" },
+            },
+        });
+    }
+
+    it("paints a different class for every one of the six icon sizes", () => {
+        const painted = ["xs", "sm", "md", "lg", "xl", "2xl"].map((size) => {
+            const svg = iconCell(size).find("svg");
+
+            return svg.classes().find((entry) => entry.startsWith("size-")) ?? "(none)";
+        });
+
+        // Six declared sizes, six distinct painted sizes. Before the repair this
+        // was ["size-4", "size-4", "size-4", "size-4", "size-4", "size-4"].
+        expect(painted).toEqual(["size-3", "size-3.5", "size-4", "size-5", "size-6", "size-7"]);
+        expect(new Set(painted).size).toBe(6);
+    });
+
+    it("keeps the icon cell's previous default when no size is declared", () => {
+        // The one thing that must NOT move: an icon nobody sized still draws
+        // exactly what it drew before, so the repair repaints only what an
+        // author asked to change.
+        expect(iconCell().find("svg").classes()).toContain("size-4");
+    });
+
+    it("paints an image at the length it was given rather than one of three steps", () => {
+        const at = (size?: string) =>
+            mount(OrielTableCell, {
+                props: {
+                    column: { key: "logo", type: "image", ...(size === undefined ? {} : { size }) } as never,
+                    value: { value: "/l.png", alt: "Logo" },
+                },
+            })
+                .find("img")
+                .attributes("style") ?? "";
+
+        // Three lengths the old three-token ternary could not tell apart: it
+        // drew size-9 for all three.
+        expect(at("18px")).toContain("width: 18px");
+        expect(at("2.5rem")).toContain("width: 2.5rem");
+        expect(at("60%")).toContain("width: 60%");
+
+        // And v5's own default when the author declared none.
+        expect(at()).toContain("width: 2.5rem");
     });
 });
