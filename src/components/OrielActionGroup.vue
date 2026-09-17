@@ -270,6 +270,7 @@ onMounted(() => {
             :description="activeConfirmText.description"
             :submit-label="activeConfirmText.submitLabel"
             :cancel-label="activeConfirmText.cancelLabel"
+            :hide-cancel-action="activeConfirmText.cancelAction === false"
             :surface="activeConfirmSurface"
             @confirm="confirmActive"
         />

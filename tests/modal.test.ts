@@ -285,6 +285,48 @@ describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
         expect(vm.hasForm).toBe(true);
     });
 
+    // ADR-0082's chrome tail. Asserted through the component's own resolved
+    // state rather than through DOM, for the reason this file already records:
+    // reka teleports the dialog out of happy-dom. The painted result is the
+    // playground browser suite's job (rule 3).
+    it("resolves every chrome-tail member from its wire flag, and its default from the absence of one", () => {
+        const on = mount(OrielModal, {
+            props: {
+                node: modalNode({
+                    stickyHeader: true,
+                    stickyFooter: true,
+                    closeButton: false,
+                    autofocus: false,
+                    submitAction: false,
+                    cancelParentActionsOnClose: true,
+                }),
+                chrome,
+            },
+        });
+
+        const set = on.vm as unknown as Record<string, boolean>;
+
+        expect(set.stickyHeader).toBe(true);
+        expect(set.stickyFooter).toBe(true);
+        expect(set.hasCloseButton).toBe(false);
+        expect(set.autofocus).toBe(false);
+        expect(set.hasSubmitAction).toBe(false);
+        expect(set.cancelParentActionsOnClose).toBe(true);
+
+        // POSITIVE CONTROL: with no flags at all, every one resolves to the
+        // behaviour every modal had before this record, which is the half that
+        // would break silently if a key were read with the wrong polarity.
+        const off = mount(OrielModal, { props: { node: modalNode({}), chrome } });
+        const unset = off.vm as unknown as Record<string, boolean>;
+
+        expect(unset.stickyHeader).toBe(false);
+        expect(unset.stickyFooter).toBe(false);
+        expect(unset.hasCloseButton).toBe(true);
+        expect(unset.autofocus).toBe(true);
+        expect(unset.hasSubmitAction).toBe(true);
+        expect(unset.cancelParentActionsOnClose).toBe(false);
+    });
+
     it("draws no form for a content-only modal", () => {
         const wrapper = mount(OrielModal, {
             props: {

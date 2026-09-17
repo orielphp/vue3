@@ -1655,6 +1655,30 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="pagination-last"]').exists()).toBe(false);
     },
 
+    // ADR-0082's modal chrome tail. What a fixture can pin here is the TRIGGER
+    // and the chrome block it carries: reka teleports the dialog out of
+    // happy-dom entirely, which is why no test in this repo asserts modal DOM
+    // in a unit. The behaviour of each member is asserted in modal.test.ts,
+    // where OrielModal is mounted directly, and painted in the browser suite.
+    "nodes/action-modal-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.get("button").text()).toContain("Edit project");
+
+        const modal = (node.props as { modal: Record<string, unknown> }).modal;
+
+        expect(modal).toMatchObject({
+            stickyHeader: true,
+            stickyFooter: true,
+            closeButton: false,
+            autofocus: false,
+            submitAction: false,
+            cancelAction: false,
+            cancelParentActionsOnClose: true,
+        });
+    },
+
     // ADR-0082, the action chrome. The dropdown geometry is asserted on the
     // OPEN panel rather than on the trigger, because every one of those levers
     // only exists once the panel is mounted, and a closed group would pass a

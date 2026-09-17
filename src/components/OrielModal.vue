@@ -97,6 +97,16 @@ const closeByClickingAway = computed(() => modal.value.closeByClickingAway !== f
 const closeByEscaping = computed(() => modal.value.closeByEscaping !== false);
 const cancelParentActions = computed(() => modal.value.cancelParentActions === true);
 
+// ADR-0082's chrome tail. Each reads its non-default explicitly, so a modal
+// that declared nothing keeps the behaviour it had before this record.
+const stickyHeader = computed(() => modal.value.stickyHeader === true);
+const stickyFooter = computed(() => modal.value.stickyFooter === true);
+const hasCloseButton = computed(() => modal.value.closeButton !== false);
+const autofocus = computed(() => modal.value.autofocus !== false);
+const hasSubmitAction = computed(() => modal.value.submitAction !== false);
+const cancelParentActionsOnClose = computed(() => modal.value.cancelParentActionsOnClose === true);
+
+
 // ADR-0040 M2: arbitrary schema above and below the form, in v5's own order,
 // and the extra footer actions beside the form's submit (M3).
 const modalContent = computed<OrielNode[]>(() => props.node.slots?.["modal-content"] ?? []);
@@ -217,7 +227,10 @@ function focusFirstField(): void {
 watch(
     status,
     (next) => {
-        if (next === "ready") {
+        // ADR-0082: modalAutofocus(false) leaves focus where the reader put it.
+        // The dialog still TRAPS focus, so a tab reaches the modal; what is
+        // given up is being moved there, which is the author's call to make.
+        if (next === "ready" && autofocus.value) {
             focusFirstField();
         }
     },
@@ -252,6 +265,17 @@ function requestClose(): void {
 
     closeScheduled = true;
     open.value = false;
+
+    // ADR-0082: cancelParentActionsOnClose() closes the ancestors on a DISMISSAL,
+    // where the shipped cancelParentActions() closes them on a success. The two
+    // are a real pair rather than synonyms: a reader who escapes out of a nested
+    // confirmation usually wants the chain that produced it gone as well.
+    if (cancelParentActionsOnClose.value) {
+        emit("closeAll");
+
+        return;
+    }
+
     closeTimer = setTimeout(() => emit("close"), CLOSE_TRANSITION_MS);
 }
 
@@ -326,7 +350,11 @@ onMounted(load);
             @escape-key-down="guardEscape"
             @interact-outside="guardClickAway"
         >
-            <component :is="slideOver ? SheetHeader : DialogHeader" :class="slideOver ? 'p-0' : ''">
+            <component
+                :is="slideOver ? SheetHeader : DialogHeader"
+                :class="[slideOver ? 'p-0' : '', stickyHeader ? 'bg-background sticky top-0 z-10' : '']"
+                :data-oriel-sticky-header="stickyHeader ? '' : undefined"
+            >
                 <component :is="slideOver ? SheetTitle : DialogTitle">{{ heading }}</component>
                 <component :is="slideOver ? SheetDescription : DialogDescription" v-if="description">{{ description }}</component>
                 <component :is="slideOver ? SheetDescription : DialogDescription" v-else class="sr-only">{{ heading }}</component>
@@ -354,7 +382,18 @@ onMounted(load);
                 </div>
 
                 <div v-if="hasForm" ref="formArea">
-                    <OrielForm :node="formNode" :action="submitUrl" :method="method" :prefill="prefill" :selection="selection" :submit-extras="submitExtras" :submit-label="submitLabel" :reset-on-success="keepOpen">
+                    <OrielForm
+                        :node="formNode"
+                        :action="submitUrl"
+                        :method="method"
+                        :prefill="prefill"
+                        :selection="selection"
+                        :submit-extras="submitExtras"
+                        :submit-label="submitLabel"
+                        :reset-on-success="keepOpen"
+                        :hide-submit-action="!hasSubmitAction"
+                        :sticky-footer="stickyFooter"
+                    >
                         <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
 
                         <!--
@@ -377,7 +416,7 @@ onMounted(load);
                 </div>
             </template>
 
-            <component :is="slideOver ? SheetClose : DialogClose" as-child>
+            <component :is="slideOver ? SheetClose : DialogClose" v-if="hasCloseButton" as-child>
                 <Button variant="ghost" size="icon-sm" class="absolute top-2 right-2" :aria-label="chrome.close">
                     <X class="size-4" />
                 </Button>
