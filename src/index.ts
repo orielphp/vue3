@@ -32,6 +32,12 @@ export { createDefaultRegistry, createRegistry } from "./registry";
 // icon(), which is the first author-supplied icon name a host has had to supply
 // itself. Exporting it is what makes the documented contract true.
 export { registerIcons, resolveIcon } from "@/lib/iconRegistry";
+// ADR-0082: the Chart.js plugin seam, exported for the same reason
+// registerIcons() is. A plugin is a JavaScript object with hook functions on
+// it, so there is no wire shape for one and v5's own answer is a JavaScript
+// registration too. This is a HOST-facing contract rather than a node, which
+// is the rule for what belongs in this file.
+export { registerChartPlugins } from "@/lib/chart";
 export { default as OrielRenderer } from "@/components/OrielRenderer";
 export { default as OrielNodeRenderer } from "@/components/OrielNodeRenderer";
 export { default as OrielPage } from "@/components/OrielPage";

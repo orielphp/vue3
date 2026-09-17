@@ -41,6 +41,34 @@ let loading: Promise<ChartConstructor> | undefined;
  * and plugins v5's eight types need. Subsequent callers share the same promise,
  * so a dashboard of six widgets performs one import and one registration.
  */
+/**
+ * Chart.js plugins an application registered (ADR-0082), applied the first time
+ * the library loads and to every chart after it.
+ *
+ * WHY THIS IS A CLIENT SEAM RATHER THAN A PROP. v5's own answer is the same
+ * one: its documentation registers a plugin in JavaScript, because a plugin IS
+ * a JavaScript object with hook functions on it and there is no wire shape for
+ * that. Nothing crosses the protocol here, which is why the member is a
+ * registration point rather than a node change.
+ *
+ * NOT THE ADR-0077 COMPONENT HATCH, which was checked because it is exactly the
+ * kind of general escape hatch that could subsume a narrower need. It answers a
+ * different question: how an application registers a new WIRE NODE TYPE. This
+ * extends an existing node's internal third-party instantiation, which the
+ * hatch says nothing about.
+ */
+const plugins: unknown[] = [];
+
+/**
+ * Registers Chart.js plugins for every chart this renderer draws. Call it once,
+ * before the first chart mounts; a plugin registered after a chart has drawn
+ * reaches the next one rather than redrawing that one, which is Chart.js's own
+ * behaviour rather than a limitation added here.
+ */
+export function registerChartPlugins(...additions: unknown[]): void {
+    plugins.push(...additions);
+}
+
 export function loadChart(): Promise<ChartConstructor> {
     loading ??= import("chart.js").then((module) => {
         const {
@@ -87,6 +115,12 @@ export function loadChart(): Promise<ChartConstructor> {
             Tooltip,
             Title,
         );
+
+        // ADR-0082: whatever the application registered, after the built-ins so
+        // a plugin can override one rather than being overridden by it.
+        if (plugins.length > 0) {
+            Chart.register(...(plugins as Parameters<typeof Chart.register>));
+        }
 
         return Chart as unknown as ChartConstructor;
     });

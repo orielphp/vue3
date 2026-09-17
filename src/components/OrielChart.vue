@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, inject, onMounted, onUnmounted, ref, shallowRef, useId, useTemplateRef, watch } from "vue";
+import { ChevronDown } from "@lucide/vue";
 import OrielChartTable from "@/components/chart/OrielChartTable.vue";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { orielRegionNameKey } from "@/composables/orielPage";
 import { CHART_SERIES_COLORS, chartChromeColors, chartColorValue, loadChart, onOrielThemeChange, type ChartLike } from "@/lib/chart";
+import { resolveIcon } from "@/lib/iconRegistry";
 
 /**
  * ADR-0059: a chart.
@@ -47,6 +49,14 @@ import { CHART_SERIES_COLORS, chartChromeColors, chartColorValue, loadChart, onO
  */
 const props = defineProps<{
     heading?: string;
+    // ADR-0082: the empty state's own words and glyph, and the collapse pair.
+    // Each absent unless the author asked; the heading falls back to the
+    // localized string the translations bag already carries.
+    emptyStateHeading?: string;
+    emptyStateDescription?: string;
+    emptyStateIcon?: string;
+    collapsible?: boolean;
+    collapsed?: boolean;
     description?: string;
     type?: string;
     labels?: string[];
@@ -88,6 +98,29 @@ const chart = shallowRef<ChartLike | undefined>();
 const unavailable = ref(false);
 
 const series = computed(() => props.datasets ?? []);
+
+/**
+ * A chart with nothing to plot (ADR-0082), which is v5's own `isEmpty()`:
+ * `empty($this->getCachedData())`. The server refuses a chart with NO dataset
+ * at all, so the empty case here is every declared series holding no points,
+ * which is what a query that returned nothing produces.
+ */
+const isEmpty = computed(() => series.value.every((dataset) => (dataset.data?.length ?? 0) === 0));
+
+// The empty state's own words. The heading falls back to the localized
+// `no_data` string the translations bag has carried since ADR-0061, so the
+// author's override is an override rather than the only source.
+const emptyHeading = computed(() => props.emptyStateHeading ?? tableChrome.value.no_data);
+const emptyIcon = computed(() => (props.emptyStateIcon === undefined ? null : resolveIcon(props.emptyStateIcon)));
+
+// ADR-0082: the collapse pair, over the shared CanBeCollapsed vocabulary the
+// server already carries for Section, Repeater and Builder. A chart MANDATES a
+// heading (the canvas has no other accessible name), so the ADR-0028 L5
+// constraint that the trigger is named by the heading is satisfied by
+// construction here rather than guarded as it is on a section.
+const isCollapsible = computed(() => props.collapsible === true || props.collapsed === true);
+const open = ref(props.collapsed !== true);
+const bodyId = useId();
 
 /** The canvas's accessible name, built the way v5.7.6 builds its own. */
 const accessibleLabel = computed(() =>
@@ -210,12 +243,41 @@ onUnmounted(() => {
 <template>
     <Card data-slot="chart" class="gap-0">
         <CardHeader>
-            <CardTitle data-slot="chart-heading">{{ heading }}</CardTitle>
+            <CardTitle data-slot="chart-heading">
+                <span v-if="!isCollapsible">{{ heading }}</span>
+                <button
+                    v-else
+                    type="button"
+                    class="flex w-full items-center justify-between gap-2 text-left"
+                    data-slot="chart-collapse-trigger"
+                    :aria-expanded="open"
+                    :aria-controls="bodyId"
+                    @click="open = !open"
+                >
+                    {{ heading }}
+                    <ChevronDown class="size-4 shrink-0 transition-transform" :class="open ? '' : '-rotate-90'" aria-hidden="true" />
+                </button>
+            </CardTitle>
             <CardDescription v-if="description !== undefined" data-slot="chart-description">{{ description }}</CardDescription>
         </CardHeader>
 
-        <CardContent>
-            <div ref="container" data-slot="chart-canvas" class="relative w-full" :style="{ height: maxHeight ?? '16rem' }">
+        <CardContent v-show="open" :id="bodyId">
+            <!-- ADR-0082: nothing to plot draws the empty state instead of an
+            empty canvas. The canvas is skipped entirely rather than drawn
+            blank, because a blank canvas with an accessible name announces a
+            chart that is not there. -->
+            <div
+                v-if="isEmpty"
+                data-slot="chart-empty-state"
+                class="text-muted-foreground flex flex-col items-center justify-center gap-1 text-center"
+                :style="{ minHeight: maxHeight ?? '16rem' }"
+            >
+                <component :is="emptyIcon" v-if="emptyIcon" class="mb-1 size-8" aria-hidden="true" data-slot="chart-empty-icon" />
+                <p class="text-foreground font-medium">{{ emptyHeading }}</p>
+                <p v-if="emptyStateDescription" class="text-sm">{{ emptyStateDescription }}</p>
+            </div>
+
+            <div v-else ref="container" data-slot="chart-canvas" class="relative w-full" :style="{ height: maxHeight ?? '16rem' }">
                 <canvas v-if="!unavailable" ref="canvas" role="img" :aria-label="accessibleLabel" />
             </div>
 
