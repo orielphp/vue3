@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recordLinkColumnKey } from "@/lib/recordLink";
+import { wrapperFor } from "@/lib/cellWrapper";
 
 // ADR-0017 D5 amendment (2026-07-19): the row's real <a> link rides the first
 // visible TEXT column, not positional index 0, which became the pinned avatar
@@ -100,5 +101,44 @@ describe("recordLinkColumnKey under ADR-0033 anchor precedence", () => {
             expect(recordLinkColumnKey([column])).toBeUndefined();
             expect(recordLinkColumnKey([column, { key: "plain" }])).toBe("plain");
         }
+    });
+});
+
+// ADR-0082: disabledClick() is the fifth exclusion, and it is the only one that
+// does not mean "something interactive already sits here". v5 folds the record
+// url into the same guard (index.blade.php:2334-2340 at v5.8.2), so a column
+// that refuses clicks refuses the row's anchor too.
+describe("recordLinkColumnKey with disabledClick", () => {
+    it("never anchors the row on a column whose click is disabled", () => {
+        expect(recordLinkColumnKey([{ key: "name", disabledClick: true }])).toBeUndefined();
+    });
+
+    it("moves the anchor to the next eligible column", () => {
+        expect(
+            recordLinkColumnKey([{ key: "name", disabledClick: true }, { key: "email" }]),
+        ).toBe("email");
+    });
+
+    it("POSITIVE CONTROL: the same column anchors the row without the flag", () => {
+        expect(recordLinkColumnKey([{ key: "name" }])).toBe("name");
+    });
+});
+
+describe("wrapperFor with disabledClick", () => {
+    const row = { _key: "1", _url: "/records/1" };
+
+    it("renders plain content even when the column carries its own url", () => {
+        expect(wrapperFor({ key: "name", url: "/x/{key}", disabledClick: true }, row, "name")).toBe("none");
+    });
+
+    it("renders plain content even when the column carries its own action", () => {
+        expect(
+            wrapperFor({ key: "name", action: { type: "action" } as never, disabledClick: true }, row, "name"),
+        ).toBe("none");
+    });
+
+    it("POSITIVE CONTROL: the same columns wrap without the flag", () => {
+        expect(wrapperFor({ key: "name", url: "/x/{key}" }, row, "name")).toBe("cell-link");
+        expect(wrapperFor({ key: "name", action: { type: "action" } as never }, row, "name")).toBe("cell-action");
     });
 });

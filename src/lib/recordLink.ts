@@ -14,6 +14,14 @@ export interface RecordLinkColumn {
      * flag is what makes the cell interactive, whatever it renders.
      */
     copyable?: boolean;
+    /**
+     * The author took the cell's click away (ADR-0082). It disqualifies the
+     * column from the row anchor for the opposite reason the others do: not
+     * because something interactive already sits there, but because the author
+     * said this cell is not to be clicked, and v5 folds the record url into the
+     * same guard (index.blade.php:2334-2340 at v5.8.2).
+     */
+    disabledClick?: boolean;
 }
 
 /** The column types that render a form control (ADR-0033 C1/C2). */
@@ -28,6 +36,11 @@ const EDITABLE_TYPES = new Set(["toggle", "select", "text-input"]);
  *  - its own action() would put a <button> inside an <a>
  *  - an editable type renders a switch, a select, or an input
  *  - a copyable() cell renders a copy button (ADR-0034 C1b, ADR-0049)
+ *
+ * A fifth exclusion joins them for a different reason (ADR-0082): a column with
+ * disabledClick() is not interactive at all, it is a column whose author said
+ * the cell is not to be clicked, and v5 applies the same flag to the record url
+ * as to the column's own.
  *
  * The other half of that last one lives on the server, which REFUSES a column
  * that is copyable and also sets url() or action(), so a copy button can never
@@ -53,6 +66,7 @@ const EDITABLE_TYPES = new Set(["toggle", "select", "text-input"]);
  */
 export function isRecordLinkEligible(column: RecordLinkColumn): boolean {
     return (
+        column.disabledClick !== true &&
         column.url === undefined &&
         column.urlPerRecord !== true &&
         column.action === undefined &&

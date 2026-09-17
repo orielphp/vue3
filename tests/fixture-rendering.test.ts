@@ -1655,6 +1655,46 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="pagination-last"]').exists()).toBe(false);
     },
 
+    // ADR-0082, the per-column chrome. Every assertion here is GEOMETRY or a
+    // resolved attribute rather than a prop's presence, per rule 3(c): a width
+    // that reaches no style attribute and a wrapHeader that reaches no class
+    // both pass a presence check while the header is unchanged.
+    "nodes/table-column-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-column-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const headers = wrapper.findAll("thead th[data-oriel-col]");
+        expect(headers).toHaveLength(3);
+
+        // width() reaches the header cell's inline style verbatim, which is
+        // where v5 puts it too (index.blade.php:1797-1799 at v5.8.2).
+        expect(headers[0]!.attributes("style")).toContain("width: 12rem");
+        expect(headers[1]!.attributes("style")).toBeUndefined();
+
+        // headerTooltip() is the heading's own explanation, distinct from the
+        // cell tooltip() the value carries.
+        expect(headers[0]!.attributes("title")).toBe("The member's display name");
+        expect(headers[1]!.attributes("title")).toBeUndefined();
+
+        // wrapHeader() is the HEADING's opt-out and nothing else's: the wrapping
+        // classes land on the <th> that asked for them and on no other.
+        expect(headers[1]!.classes()).toContain("whitespace-normal");
+        expect(headers[0]!.classes()).not.toContain("whitespace-normal");
+
+        // verticalAlignment() is a CELL property in v5 and stays one here, so
+        // the heading never takes the class even on the column that set it.
+        const roleCells = wrapper.findAll("tbody tr[data-oriel-row-key] td");
+        expect(roleCells[1]!.classes()).toContain("align-top");
+        expect(headers[1]!.classes()).not.toContain("align-top");
+        expect(roleCells[0]!.classes()).not.toContain("align-top");
+
+        // disabledClick() on a column that DECLARES a url renders no anchor at
+        // all, which is the pairing worth pinning: v5 keeps the url and makes it
+        // unclickable rather than refusing the combination.
+        expect(wrapper.findAll("tbody a").length).toBe(0);
+        expect(roleCells[2]!.text()).toContain("ada");
+    },
+
     // ADR-0055 D4/D5/D6. The fixture declares the endpoint but NOT the active
     // mode, which is the resting state of a reorderable table: the toggle is
     // offered, and nothing else about the table has changed yet.
