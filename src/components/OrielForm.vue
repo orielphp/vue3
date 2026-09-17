@@ -35,6 +35,19 @@ const props = withDefaults(
         action?: string;
         method?: string;
         submitLabel?: string;
+        /**
+         * ADR-0082: modalSubmitAction(false) removes the submit control, for a
+         * modal whose body is a report rather than a form.
+         *
+         * SPELLED AS THE SUPPRESSION rather than as the presence, and that is
+         * the Vue trap this project has already paid for once: a declared
+         * boolean prop that is not passed arrives as `false`, never
+         * `undefined`, so a `submitAction` prop would read as "removed" on
+         * every form that never mentioned it.
+         */
+        hideSubmitAction?: boolean;
+        /** ADR-0082: pin the footer row while the body scrolls. */
+        stickyFooter?: boolean;
         id?: string;
         resetOnSuccess?: boolean;
         // The form's own chrome (ADR-0074). Always present on the wire, because
@@ -1026,8 +1039,13 @@ function onSubmit(): void {
             <p class="font-medium">{{ orphanNotice }}</p>
             <p v-for="(message, index) in orphanErrors" :key="index">{{ message }}</p>
         </div>
-        <div v-if="!wizardOwnsSubmit" class="flex flex-wrap items-center gap-2">
-            <Button type="submit" class="w-fit" :disabled="form.processing">
+        <div
+            v-if="!wizardOwnsSubmit"
+            class="flex flex-wrap items-center gap-2"
+            :class="stickyFooter ? 'bg-background sticky bottom-0 z-10 py-2' : ''"
+            :data-oriel-sticky-footer="stickyFooter ? '' : undefined"
+        >
+            <Button v-if="!props.hideSubmitAction" type="submit" class="w-fit" :disabled="form.processing">
                 {{ submitLabel }}
             </Button>
             <slot name="footer" />

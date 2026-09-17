@@ -32,6 +32,17 @@ export interface OrielActionModal {
     closeByEscaping?: boolean;
     // ADR-0040 M1: a successful submit closes this modal AND its ancestors.
     cancelParentActions?: boolean;
+    // ADR-0082's chrome tail. Every one is absent at its default, so the
+    // omitted state is the behaviour every modal had before that record.
+    stickyHeader?: boolean;
+    stickyFooter?: boolean;
+    closeButton?: boolean;
+    autofocus?: boolean;
+    hidden?: boolean;
+    submitAction?: boolean;
+    cancelAction?: boolean;
+    /** Dismissal closes the ancestors too, where cancelParentActions is success-only. */
+    cancelParentActionsOnClose?: boolean;
 }
 
 /**

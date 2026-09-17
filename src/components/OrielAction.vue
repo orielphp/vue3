@@ -168,6 +168,7 @@ function onClick(): void {
             :description="modal?.description"
             :submit-label="modal?.submitLabel"
             :cancel-label="modal?.cancelLabel"
+            :hide-cancel-action="modal?.cancelAction === false"
             :surface="surface"
             @confirm="dispatch"
         />

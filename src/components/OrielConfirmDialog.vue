@@ -20,6 +20,17 @@ const props = defineProps<{
     description?: string;
     submitLabel?: string;
     cancelLabel?: string;
+    /**
+     * ADR-0082: modalCancelAction(false) removes the decline control. Escape
+     * and the backdrop still dismiss the dialog, so what is given up is the
+     * visible way to say no rather than every way; an author who wants a
+     * forced decision opts out of those too, which is their call to make.
+     *
+     * Spelled as the SUPPRESSION for the reason the form's twin is: Vue gives a
+     * declared boolean prop that was never passed the value `false`, so the
+     * presence spelling would remove the control from every confirmation.
+     */
+    hideCancelAction?: boolean;
     surface: SurfaceColor;
 }>();
 
@@ -34,7 +45,7 @@ const emit = defineEmits<{ confirm: [] }>();
             <AlertDialogDescription v-else class="sr-only">Please confirm this action.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-            <AlertDialogCancel>{{ props.cancelLabel ?? "Cancel" }}</AlertDialogCancel>
+            <AlertDialogCancel v-if="!props.hideCancelAction">{{ props.cancelLabel ?? "Cancel" }}</AlertDialogCancel>
             <AlertDialogAction :variant="props.surface.variant" :class="props.surface.class" @click="emit('confirm')">
                 {{ props.submitLabel ?? "Confirm" }}
             </AlertDialogAction>
