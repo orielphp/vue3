@@ -6,7 +6,7 @@ import { isDev } from "@/protocol";
  * (ADR-0035 N3c), and it rides the same field because it is what the vendored
  * cva calls its variant.
  */
-type SurfaceVariant = "default" | "destructive" | "secondary" | "link";
+type SurfaceVariant = "default" | "destructive" | "secondary" | "link" | "outline";
 
 /**
  * The ADR-0008 rendered subset of the shared Filament vocabulary, mapped onto
@@ -44,6 +44,11 @@ const TEXT_CLASS: Record<string, string> = {
     info: "text-info",
 };
 
+/** A colour's foreground utility, or none where the context's own is right. */
+export function textColorClass(color: string | undefined): string {
+    return color === undefined ? "" : (TEXT_CLASS[color] ?? "");
+}
+
 export interface SurfaceColor {
     variant: SurfaceVariant;
     class: string;
@@ -78,6 +83,27 @@ export function surfaceColor(color: string | undefined, context: string): Surfac
     }
 
     return { variant: "default", class: "" };
+}
+
+/**
+ * The outlined treatment (ADR-0082), applied over a resolved surface.
+ *
+ * v5's outlined button keeps its COLOUR: the ring and the text stay the
+ * action's colour and only the fill goes. This design system's `outline`
+ * variant is colour neutral, so a straight swap would silently turn a danger
+ * action grey, which is the opposite of what an author asking for an outline
+ * wants. The colour is therefore reapplied as a foreground class on top, using
+ * the same text mapping a badge label already uses, and `primary` inherits
+ * because the outline variant's own foreground already is it.
+ */
+export function outlinedSurface(color: string | undefined, resolved: SurfaceColor): SurfaceColor {
+    // A link is not a surface to outline, and v5 tolerates the pairing rather
+    // than refusing it, so the treatment is simply ignored there.
+    if (resolved.variant === "link") {
+        return resolved;
+    }
+
+    return { variant: "outline", class: textColorClass(color) };
 }
 
 /**

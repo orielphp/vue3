@@ -12,14 +12,16 @@ export default {
 import type { HTMLAttributes } from "vue";
 import { computed, inject } from "vue";
 import { LoaderCircle } from "@lucide/vue";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { type OrielActionProps, useOrielAction } from "@/composables/orielAction";
 import { orielFormSaveKey } from "@/composables/orielForm";
+import { useOrielHotkeys } from "@/composables/orielHotkeys";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { OrielNode } from "@/protocol";
-import { surfaceColor } from "@/lib/colorVariant";
+import { outlinedSurface, surfaceColor } from "@/lib/colorVariant";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` is an optional override on the trigger button so a host context can
@@ -87,9 +89,34 @@ const busy = computed(() => (savesForm.value ? (formSave?.saving.value ?? false)
 // colour's own class still applies on top, so a danger link is a danger link.
 const surface = computed(() => {
     const resolved = surfaceColor(actionProps.value.color, "action");
+    const withVariant = actionProps.value.variant === "link" ? { ...resolved, variant: "link" as const } : resolved;
 
-    return actionProps.value.variant === "link" ? { ...resolved, variant: "link" as const } : resolved;
+    // ADR-0082: outlined() is a TREATMENT over the resolved surface rather than
+    // a variant of its own, so a danger outlined action keeps its red.
+    return actionProps.value.outlined === true
+        ? outlinedSurface(actionProps.value.color, withVariant)
+        : withVariant;
 });
+
+// ADR-0082: a count or short word inside the trigger, reusing the same badge
+// vocabulary the global-search result action already carries (ADR-0078). A
+// badge with no value is nothing rather than an empty pill.
+const badge = computed(() => {
+    const value = actionProps.value.badge;
+
+    return value === undefined || value === null || value === "" ? null : String(value);
+});
+
+const badgeSurface = computed(() => surfaceColor(actionProps.value.badgeColor, "action badge"));
+
+// ADR-0082: keyBindings(). The shortcut fires the SAME onClick the button does,
+// so a confirming action opens its dialog and a form modal opens its modal
+// rather than the shortcut growing a second dispatch path that could drift.
+useOrielHotkeys(
+    () => actionProps.value.keyBindings,
+    () => onClick(),
+    () => disabled.value === true || busy.value,
+);
 
 // One dispatch path for both the plain and the confirmed button, so the
 // dispatched signal cannot be raised on one and missed on the other.
@@ -133,6 +160,7 @@ function onClick(): void {
             >
                 <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 <slot name="content">{{ label }}</slot>
+                <Badge v-if="badge" :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge>
             </Button>
         </AlertDialogTrigger>
         <OrielConfirmDialog
@@ -161,5 +189,6 @@ function onClick(): void {
              happens to confirm, so the defect never surfaced there; an infolist
              entry action, which has no reason to confirm, hit it at once. -->
         <slot name="content">{{ label }}</slot>
+        <Badge v-if="badge" :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge>
     </Button>
 </template>

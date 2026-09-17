@@ -1655,6 +1655,42 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="pagination-last"]').exists()).toBe(false);
     },
 
+    // ADR-0082, the action chrome. The dropdown geometry is asserted on the
+    // OPEN panel rather than on the trigger, because every one of those levers
+    // only exists once the panel is mounted, and a closed group would pass a
+    // presence check having drawn nothing.
+    "nodes/action-chrome.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/action-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        const trigger = wrapper.get('[data-slot="dropdown-menu-trigger"]');
+        // tooltip() on the trigger, which is the control that has no label of
+        // its own to say what the menu holds.
+        expect(trigger.attributes("title")).toBe("More actions");
+        // buttonGroup() joins the trigger to its neighbour: the shared edge
+        // loses its rounding rather than the button gaining a border.
+        expect(trigger.classes()).toContain("rounded-s-none");
+
+        await trigger.trigger("click");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const panel = document.querySelector('[data-slot="dropdown-menu-content"]');
+        expect(panel).not.toBeNull();
+        expect(panel!.getAttribute("data-side")).toBe("top");
+        expect(panel!.getAttribute("data-align")).toBe("start");
+        // dropdownWidth rides a BOUNDED literal class rather than an inline
+        // width, which is the ADR-0063 device: the vendored panel pins its
+        // width to a CSS custom property a plain class cannot beat.
+        expect(panel!.className).toContain("max-w-sm");
+        expect((panel as HTMLElement).style.maxHeight).toBe("20rem");
+
+        // The trigger chrome on the items themselves.
+        expect(document.body.textContent).toContain("Save");
+        expect(document.body.textContent).toContain("Replicate");
+
+        wrapper.unmount();
+    },
+
     // ADR-0082, the table-level chrome. The fixture has ZERO rows, which is what
     // lets the empty state be the thing under test rather than an unreachable
     // branch, and the search box is asserted through its resolved placeholder

@@ -56,6 +56,16 @@ export interface OrielActionProps {
      */
     variant?: "button" | "link";
     /**
+     * ADR-0082's trigger chrome. `outlined` is a TREATMENT over the resolved
+     * colour rather than a third variant, so it composes with `variant` instead
+     * of replacing it; the badge pair is the ADR-0078 vocabulary, reused.
+     */
+    outlined?: boolean;
+    badge?: string | number;
+    badgeColor?: string;
+    /** Mousetrap-spelled shortcuts that fire this action (ADR-0082). */
+    keyBindings?: string[];
+    /**
      * The action commits its enclosing form's non-navigating save (ADR-0068 D4).
      * It carries no url of its own, so it never reaches fireOrielAction: the
      * endpoint belongs to the form, and OrielAction routes the click there.
