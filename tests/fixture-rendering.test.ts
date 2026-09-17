@@ -1655,6 +1655,41 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="pagination-last"]').exists()).toBe(false);
     },
 
+    // ADR-0082, the table-level chrome. The fixture has ZERO rows, which is what
+    // lets the empty state be the thing under test rather than an unreachable
+    // branch, and the search box is asserted through its resolved placeholder
+    // rather than a prop, because the member carries no prop of its own.
+    "nodes/table-search-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-search-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const search = wrapper.get('[data-slot="table-search"] input');
+        expect(search.attributes("placeholder")).toBe("Find a member");
+        // The placeholder and the accessible name are ONE string, so an author
+        // cannot set them apart.
+        expect(search.attributes("aria-label")).toBe("Find a member");
+
+        // The empty state: the author's heading, a decorative icon above it, and
+        // a real Action node beneath.
+        const empty = wrapper.get('[data-slot="table-empty-state"]');
+        expect(empty.text()).toContain("No members yet");
+
+        const icon = wrapper.get('[data-slot="table-empty-icon"]');
+        expect(icon.attributes("aria-hidden")).toBe("true");
+
+        const actions = wrapper.get('[data-slot="table-empty-actions"]');
+        expect(actions.text()).toContain("Invite a member");
+        // It is a real Action node rather than a lookalike: the whole action
+        // vocabulary reaches it, so what renders is the same control the
+        // toolbar draws for the same node.
+        expect(actions.html()).toContain("Invite a member");
+        expect(actions.findAll("button, a").length).toBe(1);
+
+        // The FILTERED branch is a different empty state with its own words, and
+        // an unfiltered table never reaches it.
+        expect(wrapper.find('[data-slot="table-empty-filtered"]').exists()).toBe(false);
+    },
+
     // ADR-0082, the per-column chrome. Every assertion here is GEOMETRY or a
     // resolved attribute rather than a prop's presence, per rule 3(c): a width
     // that reaches no style attribute and a wrapHeader that reaches no class

@@ -95,6 +95,15 @@ export interface TableSavedViews {
 export interface TableSearchState {
     enabled: boolean;
     value?: string;
+    /**
+     * The author's own wait in milliseconds before a keystroke navigates
+     * (ADR-0082). Absent means the shipped default below. v5 spells this as a
+     * Livewire debounce string; the wire carries a number because the timer
+     * lives here rather than in a directive.
+     */
+    debounce?: number;
+    /** Commit the term on blur rather than as it is typed (ADR-0082). */
+    onBlur?: boolean;
 }
 
 export interface TableFilterOption {
@@ -223,7 +232,10 @@ interface TableStateProps {
 }
 
 // Typing debounce before the search navigates, so a keystroke does not fire a
-// request each time (ADR-0012 D2).
+// request each time (ADR-0012 D2). The author may override it per table with
+// searchDebounce() (ADR-0082); this is the value a table that sets none keeps,
+// and it stays 400 rather than moving to v5's 500 so no shipped table changes
+// its timing under a record that only adds a lever.
 const SEARCH_DEBOUNCE_MS = 400;
 
 /**
@@ -482,9 +494,41 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ per_page: String(value), page: "1" });
     }
 
-    const setSearch = useDebounceFn((term: string): void => {
+    // The author's wait, or the shipped default. Read once as a getter rather
+    // than captured, so a partial reload that changes the prop changes the timer
+    // instead of leaving the first render's value behind.
+    const searchDebounceMs = (): number => {
+        const declared = props.search?.debounce;
+
+        return typeof declared === "number" && declared >= 0 ? declared : SEARCH_DEBOUNCE_MS;
+    };
+
+    // searchOnBlur() (ADR-0082) commits the term when the input loses focus, so
+    // the debounce is irrelevant and skipped entirely rather than set to zero:
+    // a zero-wait debounce still navigates on every keystroke, which is the
+    // opposite of what the flag asks for.
+    const searchesOnBlur = (): boolean => props.search?.onBlur === true;
+
+    const debouncedSearch = useDebounceFn((term: string): void => {
         navigate({ search: term === "" ? null : term, page: "1" });
-    }, SEARCH_DEBOUNCE_MS);
+    }, searchDebounceMs);
+
+    function setSearch(term: string): void {
+        if (searchesOnBlur()) {
+            return;
+        }
+
+        void debouncedSearch(term);
+    }
+
+    /** The blur commit: immediate, and a no-op unless the table asked for it. */
+    function commitSearch(term: string): void {
+        if (!searchesOnBlur()) {
+            return;
+        }
+
+        navigate({ search: term === "" ? null : term, page: "1" });
+    }
 
     // The URL form that clears a filter: a defaulted filter must write the
     // explicit-clear form (filter[name]=, present but empty) so the server can
@@ -596,7 +640,7 @@ export function useOrielTableState(props: TableStateProps) {
         if (writer === undefined) {
             writer = useDebounceFn((value: string): void => {
                 navigate({ [`column_search[${key}]`]: value === "" ? null : value, page: "1" });
-            }, SEARCH_DEBOUNCE_MS);
+            }, searchDebounceMs);
 
             columnSearchWriters.set(key, writer);
         }
@@ -606,6 +650,8 @@ export function useOrielTableState(props: TableStateProps) {
 
     return {
         loading,
+        commitSearch,
+        searchesOnBlur,
         isSorted,
         toggleSort,
         setSort,

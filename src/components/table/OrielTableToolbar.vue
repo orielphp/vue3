@@ -72,6 +72,7 @@ const props = defineProps<{
     filtersFormColumns: number | Record<string, number>;
     filtersFormWidth?: string;
     setSearch: (term: string) => void;
+    commitSearch: (term: string) => void;
     tr: TableTr;
     toolbarActions: OrielNode[];
     selectionCount: number;
@@ -203,6 +204,15 @@ function onSearchInput(value: string | number): void {
     props.setSearch(String(value));
 }
 
+// searchOnBlur() (ADR-0082): the term commits when the input loses focus. The
+// keystroke path above is already a no-op under that flag, so this is the only
+// writer, and it navigates immediately rather than after a wait nobody is
+// typing through. Enter commits too, because a reader who types a term and
+// presses Enter has finished with the box whether or not focus moved.
+function onSearchCommit(): void {
+    props.commitSearch(searchTerm.value);
+}
+
 // The plain trigger button (before-content*/after-content* families): a
 // toggle for the two collapsible variants, and a named, otherwise-inert
 // affordance for the two non-collapsible ones, matching v5's own
@@ -262,6 +272,8 @@ function onTriggerClick(): void {
                     :aria-label="props.tr('search', 'Search')"
                     class="w-full"
                     @update:model-value="onSearchInput"
+                    @blur="onSearchCommit"
+                    @keydown.enter.prevent="onSearchCommit"
                 />
             </div>
 
