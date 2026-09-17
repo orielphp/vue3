@@ -14,7 +14,7 @@ import type { RowActionNode } from "@/lib/rowActions";
  *   "cell-link"   the column's own url()      -> <a>
  *   "cell-action" the column's own action()   -> <button>
  *   "row-link"    the table's recordUrl()     -> <a>, on the eligible column
- *   "none"        plain content
+ *   "none"        plain content, and also what disabledClick() forces
  *
  * A column can never reach row-link while carrying a url or an action, because
  * isRecordLinkEligible already excluded it from being the recordLinkKey. There
@@ -75,6 +75,16 @@ export function wrapperFor(
     row: WrappableRow,
     recordLinkKey: string | undefined,
 ): CellWrapper {
+    // disabledClick() takes the cell's click away whatever earned it (ADR-0082).
+    // It is checked FIRST rather than folded into eligibility alone, because a
+    // column may carry its own url() and still refuse to be clicked: eligibility
+    // only decides who may hold the ROW anchor, and this decides whether this
+    // cell wraps in anything at all. v5 reads it in exactly this position, as
+    // the guard on its own wrapper-tag match (index.blade.php:2334-2340).
+    if (column.disabledClick === true) {
+        return "none";
+    }
+
     if (column.action !== undefined) {
         return "cell-action";
     }

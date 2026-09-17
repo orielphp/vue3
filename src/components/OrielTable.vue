@@ -110,6 +110,17 @@ interface TableColumn {
     overlap?: number;
     ring?: number;
     limitedRemainingText?: boolean;
+    // The per-column header and cell chrome (ADR-0082). `width` is a verbatim
+    // CSS length on the header cell, `wrapHeader` is the heading's own opt-out
+    // of nowrap (distinct from `wrap`, which is the cell's), `headerTooltip`
+    // explains the column rather than the value, `disabledClick` takes the
+    // cell's own link and the row anchor away, and `verticalAlignment` is the
+    // cross-axis placement, absent at its `center` default.
+    width?: string;
+    wrapHeader?: boolean;
+    headerTooltip?: string;
+    disabledClick?: boolean;
+    verticalAlignment?: string;
 }
 
 interface TablePagination {
@@ -1074,17 +1085,38 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
 // Column-wide presentation (ADR-0024 D4): alignment and wrap ride the column
 // definition and apply to every cell in the column, so they live on the cell
 // element rather than the cell content (which OrielTableCell owns).
-function cellClass(column: TableColumn): string[] {
-    const classes: string[] = [];
-
+// The horizontal alignment both a body cell and its heading take, so the two
+// cannot drift apart.
+function alignClass(column: TableColumn): string[] {
     if (column.align === "center") {
-        classes.push("text-center");
-    } else if (column.align === "end") {
-        classes.push("text-right");
+        return ["text-center"];
     }
+
+    if (column.align === "end") {
+        return ["text-right"];
+    }
+
+    return [];
+}
+
+// The cross-axis placement of a cell's content (ADR-0082). `center` is the
+// vendored <td>'s own `align-middle`, so it carries no class and no wire key.
+const VERTICAL_ALIGN: Record<string, string> = {
+    start: "align-top",
+    end: "align-bottom",
+};
+
+function cellClass(column: TableColumn): string[] {
+    const classes = alignClass(column);
 
     if (column.wrap) {
         classes.push("whitespace-normal", "break-words");
+    }
+
+    const vertical = column.verticalAlignment === undefined ? undefined : VERTICAL_ALIGN[column.verticalAlignment];
+
+    if (vertical !== undefined) {
+        classes.push(vertical);
     }
 
     return classes;
@@ -1099,8 +1131,19 @@ function cellClass(column: TableColumn): string[] {
 // inline-flex box, which text-align does position; it is switched to a
 // full-width flex row for a non-start alignment so the sort button's justify
 // decides where the label sits, exactly as v5 does.
+// A HEADING wraps on its own flag, never on the cell's (ADR-0082). This used to
+// return cellClass() whole, which made wrap() wrap the heading too; v5 keeps the
+// two apart (`fi-wrapped` on the header cell comes from canHeaderWrap() alone,
+// index.blade.php:1791 at v5.8.2) and so does this now. Vertical alignment is
+// likewise a CELL property in v5 and never reaches the heading.
 function headerClass(column: TableColumn): string[] {
-    return cellClass(column);
+    const classes = alignClass(column);
+
+    if (column.wrapHeader) {
+        classes.push("whitespace-normal", "break-words");
+    }
+
+    return classes;
 }
 
 // The sort button's -mx-2 (in the template) cancels its own px-2 on both sides,
@@ -1446,6 +1489,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :key="column.key"
                         :aria-sort="ariaSort(column.key)"
                         :class="headerClass(column)"
+                        :style="column.width ? { width: column.width } : undefined"
+                        :title="column.headerTooltip"
                         data-oriel-col
                         :data-oriel-col-key="column.key"
                         :data-oriel-reorderable="isReorderableColumn(column.key) ? '' : undefined"
