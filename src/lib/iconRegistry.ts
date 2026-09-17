@@ -1,4 +1,4 @@
-import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleQuestionMark, CircleX, Hash, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
+import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleQuestionMark, CircleX, Hash, Inbox, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -89,6 +89,16 @@ const registry: Record<string, Component> = {
     // nothing. Its active-state partner, `check`, is already registered above
     // for the wizard and is reused rather than duplicated.
     "arrow-up-down": ArrowUpDown,
+    // The empty state's glyph (ADR-0082), and it is here on the same criterion
+    // as `mail` and the trend pair rather than as a convenience. Oriel gives
+    // emptyStateIcon() no server default at all, deliberately: v5 falls back to
+    // an outlined X that nobody chose, which says nothing about the table it
+    // sits over. So the FIRST thing an author who wants one reaches for is a
+    // glyph name, and every obvious candidate was unregistered, which means the
+    // headline case of the member would have warned and drawn nothing. `inbox`
+    // is the one an empty list reads as; anything else an app wants still goes
+    // through registerIcons(), which is what the curation is for.
+    inbox: Inbox,
 };
 
 /**

@@ -6,7 +6,6 @@ import { unrefElement } from "@vueuse/core";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,6 +42,7 @@ import type { TableTranslations } from "@/lib/tableTranslations";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
 import OrielTableColumnSearch from "@/components/table/OrielTableColumnSearch.vue";
+import OrielTableEmptyState from "@/components/table/OrielTableEmptyState.vue";
 import OrielTableFilters from "@/components/table/OrielTableFilters.vue";
 import OrielTablePagination from "@/components/table/OrielTablePagination.vue";
 import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue";
@@ -191,6 +191,10 @@ const props = defineProps<{
     pagination?: TablePagination;
     emptyStateHeading?: string;
     emptyStateDescription?: string;
+    // ADR-0082: a curated-registry icon name above the heading, and ordinary
+    // Action nodes beneath the description. Both absent unless the author asked.
+    emptyStateIcon?: string;
+    emptyStateActions?: OrielNode[];
     translations?: TableTranslations;
     recordUrlOpensInNewTab?: boolean;
     // ADR-0040 S1: the table asked for a checkbox column of its own. Absent
@@ -277,6 +281,7 @@ const {
     onPerPage,
     setReordering,
     setSearch,
+    commitSearch,
     setFilter,
     applyFilters,
     resetFilters,
@@ -1289,6 +1294,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :filters-form-columns="resolvedFiltersFormColumns"
             :filters-form-width="filtersFormWidth"
             :set-search="setSearch"
+            :commit-search="commitSearch"
             :tr="tr"
             :toolbar-actions="toolbarActions"
             :selection-count="selection.count.value"
@@ -1411,21 +1417,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 </div>
             </div>
             <div v-else-if="displayRows.length === 0" class="py-10" data-slot="table-layout-empty">
-                <div v-if="isFiltered" class="flex flex-col items-center gap-2 text-center">
-                    <p class="font-medium">{{ tr('filteredEmptyHeading', 'No records match') }}</p>
-                    <p class="text-sm text-muted-foreground">
-                        {{ tr('filteredEmptyDescription', 'No records match your search or filters. Reset them to see every record.') }}
-                    </p>
-                    <Button data-slot="table-reset-filters" variant="outline" size="sm" @click="resetFilters">
-                        {{ tr('filteredEmptyReset', 'Reset') }}
-                    </Button>
-                </div>
-                <div v-else class="flex flex-col items-center gap-1 text-center">
-                    <p class="font-medium">{{ emptyStateHeading ?? "No records" }}</p>
-                    <p v-if="emptyStateDescription" class="text-sm text-muted-foreground">
-                        {{ emptyStateDescription }}
-                    </p>
-                </div>
+                <OrielTableEmptyState
+                    :is-filtered="isFiltered"
+                    :heading="emptyStateHeading"
+                    :description="emptyStateDescription"
+                    :icon="emptyStateIcon"
+                    :actions="emptyStateActions"
+                    :tr="tr"
+                    :on-reset="resetFilters"
+                />
             </div>
             <div v-else role="list" data-slot="table-layout-list">
                 <OrielTableLayoutRow
@@ -1598,21 +1598,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     </TableRow>
                 </template>
                 <TableEmpty v-else-if="displayRows.length === 0" :colspan="columnSpan">
-                    <div v-if="isFiltered" class="flex flex-col items-center gap-2 text-center">
-                        <p class="font-medium">{{ tr('filteredEmptyHeading', 'No records match') }}</p>
-                        <p class="text-sm text-muted-foreground">
-                            {{ tr('filteredEmptyDescription', 'No records match your search or filters. Reset them to see every record.') }}
-                        </p>
-                        <Button data-slot="table-reset-filters" variant="outline" size="sm" @click="resetFilters">
-                            {{ tr('filteredEmptyReset', 'Reset') }}
-                        </Button>
-                    </div>
-                    <div v-else class="flex flex-col items-center gap-1 text-center">
-                        <p class="font-medium">{{ emptyStateHeading ?? "No records" }}</p>
-                        <p v-if="emptyStateDescription" class="text-sm text-muted-foreground">
-                            {{ emptyStateDescription }}
-                        </p>
-                    </div>
+                    <OrielTableEmptyState
+                        :is-filtered="isFiltered"
+                        :heading="emptyStateHeading"
+                        :description="emptyStateDescription"
+                        :icon="emptyStateIcon"
+                        :actions="emptyStateActions"
+                        :tr="tr"
+                        :on-reset="resetFilters"
+                    />
                 </TableEmpty>
                 <template v-else>
                     <template v-for="(row, rowIndex) in orderedRows" :key="row._key">
