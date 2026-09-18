@@ -160,7 +160,13 @@ function onClick(): void {
             >
                 <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 <slot name="content">{{ label }}</slot>
-                <Badge v-if="badge" :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge>
+                <!-- The explicit space is not decoration. Vue's compiler strips
+                whitespace that contains a newline BETWEEN elements, so the
+                label and the badge ran together into one accessible name
+                ("Send info notificationnew"), which a screen reader announces
+                as one word and which no visual check can see. Found by the
+                browser suite, whose name-based click stopped resolving. -->
+                <template v-if="badge">{{ ' ' }}<Badge :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge></template>
             </Button>
         </AlertDialogTrigger>
         <OrielConfirmDialog
@@ -190,6 +196,6 @@ function onClick(): void {
              happens to confirm, so the defect never surfaced there; an infolist
              entry action, which has no reason to confirm, hit it at once. -->
         <slot name="content">{{ label }}</slot>
-        <Badge v-if="badge" :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge>
+        <template v-if="badge">{{ ' ' }}<Badge :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge></template>
     </Button>
 </template>
