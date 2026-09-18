@@ -327,6 +327,38 @@ describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
         expect(unset.cancelParentActionsOnClose).toBe(false);
     });
 
+    // The 2026-09-18 decision sitting. `clickThrough` is the one chrome-tail
+    // member that CHANGES ANOTHER MEMBER'S resolved value, which is v5's own
+    // behaviour and is exactly the thing a per-flag assertion would miss.
+    it("takes dismiss-on-backdrop away with click-through, and leaves Escape alone", () => {
+        const through = mount(OrielModal, {
+            props: { node: modalNode({ clickThrough: true }), chrome },
+        });
+        const set = through.vm as unknown as Record<string, boolean>;
+
+        expect(set.clickThrough).toBe(true);
+        expect(set.closeByClickingAway).toBe(false);
+        // The OTHER dismissal is untouched: a click-through modal still has a
+        // keyboard exit, and losing that silently would be the defect.
+        expect(set.closeByEscaping).toBe(true);
+
+        // The author's own opt-out still reads as itself rather than being
+        // swallowed by the derived one.
+        const both = mount(OrielModal, {
+            props: { node: modalNode({ clickThrough: true, closeByEscaping: false }), chrome },
+        });
+
+        expect((both.vm as unknown as Record<string, boolean>).closeByEscaping).toBe(false);
+
+        // POSITIVE CONTROL: without the flag the backdrop dismisses, so the
+        // assertion above is about click-through rather than about the default.
+        const plain = mount(OrielModal, { props: { node: modalNode({}), chrome } });
+        const unset = plain.vm as unknown as Record<string, boolean>;
+
+        expect(unset.clickThrough).toBe(false);
+        expect(unset.closeByClickingAway).toBe(true);
+    });
+
     it("draws no form for a content-only modal", () => {
         const wrapper = mount(OrielModal, {
             props: {

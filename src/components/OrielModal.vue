@@ -93,7 +93,30 @@ const keepOpen = computed(() => modal.value.keepOpen === true);
 // are absent unless the author opted out, so `!== false` is the dismissable
 // default rather than a truthiness accident.
 const slideOver = computed(() => modal.value.slideOver === true);
-const closeByClickingAway = computed(() => modal.value.closeByClickingAway !== false);
+
+/*
+ * v5's `modalClickThrough()`. Every behaviour it turns off is reached by ONE
+ * prop here, because reka gates all five on the root's own `modal` flag: the
+ * overlay element is `v-if="rootContext?.modal.value"` (DialogOverlay.vue:27),
+ * the body scroll lock lives inside that overlay (DialogOverlayImpl.vue:19-20),
+ * and DialogContent branches to DialogContentNonModal, which sets
+ * `:trap-focus="false"` (:40) and drops the `useHideOthers()` its modal sibling
+ * calls (DialogContentModal.vue:20). So no vendored file is touched.
+ *
+ * Two departures from v5, both deliberate. reka never writes `aria-modal` at
+ * all, where v5 writes `aria-modal="false"`; an absent attribute and an
+ * explicit false say the same thing to assistive tech, and adding one would
+ * mean editing a vendored file to contradict nothing. And focus restore on
+ * close is suppressed here rather than by a root flag, because reka restores it
+ * from FocusScope regardless of trapping and only a prevented
+ * `closeAutoFocus` stops it (FocusScope.vue:226-227).
+ */
+const clickThrough = computed(() => modal.value.clickThrough === true);
+
+// Click-through and dismiss-on-backdrop are incompatible: the backdrop is the
+// page the reader is being handed. v5 disables the second silently when the
+// first is on (index.blade.php:87-92) and so does this.
+const closeByClickingAway = computed(() => modal.value.closeByClickingAway !== false && !clickThrough.value);
 const closeByEscaping = computed(() => modal.value.closeByEscaping !== false);
 const cancelParentActions = computed(() => modal.value.cancelParentActions === true);
 
@@ -318,6 +341,15 @@ function guardClickAway(event: Event): void {
     }
 }
 
+// v5's `shouldRestoreFocus: false` under click-through (index.blade.php:137).
+// A reader who has been working on the page behind the modal should not have
+// focus yanked back to the trigger when it closes.
+function guardCloseAutoFocus(event: Event): void {
+    if (clickThrough.value) {
+        event.preventDefault();
+    }
+}
+
 provide(orielModalKey, { keepOpen: keepOpen.value, processing, close: requestClose, succeeded: onSucceeded });
 
 // A server close effect marks this stack entry closing; run the same animated
@@ -342,13 +374,15 @@ onMounted(load);
       and the close timing below are shared rather than forked. Swapping the
       components rather than duplicating the body is what keeps them shared.
     -->
-    <component :is="slideOver ? Sheet : Dialog" :open="open" @update:open="onOpenChange">
+    <component :is="slideOver ? Sheet : Dialog" :open="open" :modal="!clickThrough" @update:open="onOpenChange">
         <component
             :is="slideOver ? SheetContent : DialogContent"
             :show-close-button="false"
             :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
+            :data-oriel-click-through="clickThrough ? '' : undefined"
             @escape-key-down="guardEscape"
             @interact-outside="guardClickAway"
+            @close-auto-focus="guardCloseAutoFocus"
         >
             <component
                 :is="slideOver ? SheetHeader : DialogHeader"

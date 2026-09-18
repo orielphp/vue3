@@ -39,6 +39,11 @@ export interface OrielActionModal {
     closeButton?: boolean;
     autofocus?: boolean;
     hidden?: boolean;
+    /**
+     * Leave the page behind the modal usable (v5's `modalClickThrough()`).
+     * Closing by clicking away goes with it, which is v5's own behaviour.
+     */
+    clickThrough?: boolean;
     submitAction?: boolean;
     cancelAction?: boolean;
     /** Dismissal closes the ancestors too, where cancelParentActions is success-only. */
