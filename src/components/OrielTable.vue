@@ -194,6 +194,14 @@ const props = defineProps<{
     // ADR-0082: a curated-registry icon name above the heading, and ordinary
     // Action nodes beneath the description. Both absent unless the author asked.
     emptyStateIcon?: string;
+    /** ADR-0082's column-manager chrome, absent on a table that set none. */
+    columnManager?: {
+        deferred?: boolean;
+        layout?: string;
+        resetPosition?: string;
+        columns?: number | Record<string, number>;
+        triggerIcon?: string;
+    };
     emptyStateActions?: OrielNode[];
     translations?: TableTranslations;
     recordUrlOpensInNewTab?: boolean;
@@ -1307,6 +1315,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :reorder-active-icon="reorder?.activeIcon"
             :column-manager-active="isManageable"
             :column-manager-columns="toggleableColumns"
+            :column-manager-chrome="columnManager"
             :is-column-hidden="isHidden"
             :toggle-column="toggle"
             :reset-columns="reset"

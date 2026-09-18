@@ -264,7 +264,13 @@ const stackImageClass = computed<string[]>(() => [...imageClass.value, ringClass
 const overflowClass = computed<string[]>(() => [
     ...imageClass.value.filter((entry) => entry !== "object-cover"),
     ringClass(props.column.ring),
-    "inline-flex items-center justify-center bg-muted text-xs font-medium text-muted-foreground",
+    // `text-foreground` rather than `text-muted-foreground`, and it is a FIX
+    // rather than a preference (ADR-0082's rule-3 pass). The muted pair is
+    // #737373 on #f5f5f5, which is 4.34:1 and fails the 4.5 threshold the axe
+    // gate enforces. Nothing caught it because the pill only appears once a
+    // stack OVERFLOWS, and no seed in the browser suite had more collaborators
+    // than the column's own limit until this record's manager test.
+    "inline-flex items-center justify-center bg-muted text-xs font-medium text-foreground",
 ]);
 
 // The icon's own size, which until 2026-09-16 was the literal `size-4` below and

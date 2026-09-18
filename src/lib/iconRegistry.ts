@@ -1,4 +1,4 @@
-import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleQuestionMark, CircleX, Hash, Inbox, Info, Mail, OctagonX, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
+import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleQuestionMark, CircleX, Columns3, Hash, Inbox, Info, Mail, OctagonX, SlidersHorizontal, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -99,6 +99,15 @@ const registry: Record<string, Component> = {
     // is the one an empty list reads as; anything else an app wants still goes
     // through registerIcons(), which is what the curation is for.
     inbox: Inbox,
+    // The column manager trigger's own default and the one glyph an author
+    // swapping it reaches for first (ADR-0082), registered on the criterion the
+    // entries above use rather than as a convenience: the trigger resolves
+    // `sliders-horizontal` itself, so leaving the name out would make the
+    // DEFAULT unnameable, and `columns-3` is what the documented swap uses, so
+    // leaving it out would make the headline case of a new member warn and draw
+    // nothing.
+    "sliders-horizontal": SlidersHorizontal,
+    "columns-3": Columns3,
 };
 
 /**

@@ -72,6 +72,8 @@ const props = defineProps<{
     filtersFormColumns: number | Record<string, number>;
     filtersFormWidth?: string;
     setSearch: (term: string) => void;
+    /** ADR-0082's column manager chrome, absent on a table that set none. */
+    columnManagerChrome?: Record<string, unknown>;
     commitSearch: (term: string) => void;
     tr: TableTr;
     toolbarActions: OrielNode[];
@@ -429,6 +431,7 @@ function onTriggerClick(): void {
                 :is-hidden="props.isColumnHidden"
                 :toggle="props.toggleColumn"
                 :reset="props.resetColumns"
+                :chrome="props.columnManagerChrome"
                 :tr="props.tr"
             />
         </div>
