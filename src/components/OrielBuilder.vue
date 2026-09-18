@@ -19,6 +19,7 @@ import { type CollectionItem, useItemCollection } from "@/composables/orielItemC
 import { gridColumnsClasses } from "@/lib/gridClasses";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { precognitionPatterns, rowFromNodes, templateFor, templateItems, withIndex } from "@/lib/itemFields";
+import { pickerWidthClass as pickerWidth } from "@/lib/pickerWidth";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -86,49 +87,7 @@ const props = withDefaults(
     { itemHeaders: true, truncateLabel: true },
 );
 
-/*
- * The picker width tokens (ADR-0063 V2), v5's own mechanism: `w-screen` puts a
- * REAL width under the `max-w-*` bound, so the bound is what decides. Without
- * it the vendored menu content is sized to its trigger
- * (`w-(--reka-dropdown-menu-trigger-width)`), which is how the first build of
- * these levers painted a multi-column grid into a ~128px menu: a max-width
- * over that is a bound over nothing. tailwind-merge collapses the two `w-*`
- * classes to this one (verified against the vendored cn()). Literal strings,
- * never concatenated: the host's Tailwind scan reads the built dist verbatim
- * (the gridClasses rule), and check:classes pins each token's survival.
- */
-const PICKER_WIDTHS: Record<string, string> = {
-    "xs": "w-screen max-w-xs",
-    "sm": "w-screen max-w-sm",
-    "md": "w-screen max-w-md",
-    "lg": "w-screen max-w-lg",
-    "xl": "w-screen max-w-xl",
-    "2xl": "w-screen max-w-2xl",
-    "3xl": "w-screen max-w-3xl",
-    "4xl": "w-screen max-w-4xl",
-    "5xl": "w-screen max-w-5xl",
-    "6xl": "w-screen max-w-6xl",
-    "7xl": "w-screen max-w-7xl",
-    "screen": "w-screen max-w-[calc(100vw-2rem)]",
-};
-
-const pickerWidthClass = computed(() => {
-    if (props.blockPickerWidth === undefined) {
-        return undefined;
-    }
-
-    const mapped = PICKER_WIDTHS[props.blockPickerWidth];
-
-    if (mapped === undefined) {
-        // ADR-0002 tolerant runtime, the gridClasses posture: warn and ignore;
-        // the core Width enum makes this unreachable for PHP-built schemas.
-        console.warn("[oriel] Ignoring an out-of-vocabulary blockPickerWidth value:", props.blockPickerWidth);
-
-        return undefined;
-    }
-
-    return mapped;
-});
+const pickerWidthClass = computed(() => pickerWidth(props.blockPickerWidth, "blockPickerWidth"));
 
 /*
  * The entry grid rides a wrapper INSIDE the menu so the picker label never

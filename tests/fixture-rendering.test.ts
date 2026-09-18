@@ -2514,6 +2514,13 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // Nothing incomplete yet, which is the positive control's other half:
         // the marker below only means something because it is absent here.
         expect(wrapper.find('[data-slot="oriel-rule-builder-incomplete"]').exists()).toBe(false);
+
+        // The constraint picker's layout levers reach the menu. The fixture
+        // declares columns only; the width on the wire is the SERVER's
+        // derivation from that count, which is the half a client-side default
+        // would hide (tests/ruleBuilderPicker.test.ts owns the rest).
+        expect(node.props?.constraintPickerColumns).toBe(2);
+        expect(node.props?.constraintPickerWidth).toBe("md");
     },
 
     "nodes/builder.json": () => {

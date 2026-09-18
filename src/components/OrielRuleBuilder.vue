@@ -63,6 +63,8 @@ const props = defineProps<{
     constraints?: WireConstraint[];
     maxRules?: number;
     maxNestingDepth?: number;
+    constraintPickerColumns?: number | Record<string, number>;
+    constraintPickerWidth?: string;
     translations?: Partial<Translations>;
 }>();
 
@@ -184,6 +186,8 @@ const incompleteCount = computed(() => incompleteRules(draft.value, constraints.
             :depth="1"
             :max-nesting-depth="maxNestingDepth"
             :at-max-rules="atMaxRules"
+            :constraint-picker-columns="constraintPickerColumns"
+            :constraint-picker-width="constraintPickerWidth"
             :disabled="disabled"
             :tr="tr"
             :max-rules-notice="maxRulesNotice"

@@ -10,7 +10,9 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { gridColumnsClasses } from "@/lib/gridClasses";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { pickerWidthClass } from "@/lib/pickerWidth";
 import {
     type DraftNode,
     type DraftRule,
@@ -45,6 +47,14 @@ const props = defineProps<{
     maxNestingDepth: number;
     /** True once the tree holds `maxRules` leaves; every add-rule affordance closes. */
     atMaxRules: boolean;
+    /**
+     * The constraint menu's layout, v5's `constraintPickerColumns()` and
+     * `constraintPickerWidth()`. Passed down the recursion rather than injected,
+     * for the reason `depth` is: a nested list draws the same menu, so it has to
+     * draw it the same way or the tree would change shape with its depth.
+     */
+    constraintPickerColumns?: number | Record<string, number>;
+    constraintPickerWidth?: string;
     disabled?: boolean;
     tr: (key: string, replacements?: Record<string, string>) => string;
     /** Rendered under the add controls when the tree is at its rule bound. */
@@ -72,6 +82,20 @@ const props = defineProps<{
 const canNest = computed(() => props.depth < props.maxNestingDepth);
 
 const addDisabled = computed(() => props.disabled === true || props.atMaxRules);
+
+const pickerWidth = computed(() => pickerWidthClass(props.constraintPickerWidth, "constraintPickerWidth"));
+
+/*
+ * The tracks ride a wrapper INSIDE the menu so the picker's own label never
+ * becomes a grid cell, which is the Builder's lesson carried across rather than
+ * relearned. gridColumnsClasses returns the track classes only, so `grid` is
+ * supplied here (ADR-0063: every consumer owns its own display).
+ */
+const pickerGridClasses = computed(() =>
+    props.constraintPickerColumns === undefined
+        ? undefined
+        : ["grid", "gap-1", ...gridColumnsClasses(props.constraintPickerColumns, 1)],
+);
 
 /**
  * A nested list's own applier, derived from this one's.
@@ -229,6 +253,8 @@ function incomplete(node: DraftNode): boolean {
                             :depth="depth + 1"
                             :max-nesting-depth="maxNestingDepth"
                             :at-max-rules="atMaxRules"
+                            :constraint-picker-columns="constraintPickerColumns"
+                            :constraint-picker-width="constraintPickerWidth"
                             :disabled="disabled"
                             :tr="tr"
                             :path="`${positionOf(index)}.${groupIndex + 1}`"
@@ -329,27 +355,29 @@ function incomplete(node: DraftNode): boolean {
                     </Button>
                 </DropdownMenuTrigger>
 
-                <DropdownMenuContent align="start" data-slot="oriel-rule-picker">
+                <DropdownMenuContent align="start" data-slot="oriel-rule-picker" :class="pickerWidth">
                     <DropdownMenuLabel>{{ tr("constraintPicker") }}</DropdownMenuLabel>
 
-                    <!-- The icon is the author's, resolved through the ADR-0024
-                    D3 curated registry. There is no server default (ADR-0054
-                    D3), so a constraint with no icon() renders its label alone
-                    and the menu stays aligned either way. -->
-                    <DropdownMenuItem
-                        v-for="constraint in constraints"
-                        :key="constraint.name"
-                        :data-constraint="constraint.name"
-                        @select="addRule(constraint)"
-                    >
-                        <component
-                            :is="resolveIcon(constraint.icon)"
-                            v-if="constraint.icon && resolveIcon(constraint.icon)"
-                            class="size-4"
-                            aria-hidden="true"
-                        />
-                        {{ constraint.label }}
-                    </DropdownMenuItem>
+                    <div :class="pickerGridClasses" data-slot="oriel-rule-picker-items">
+                        <!-- The icon is the author's, resolved through the ADR-0024
+                        D3 curated registry. There is no server default (ADR-0054
+                        D3), so a constraint with no icon() renders its label alone
+                        and the menu stays aligned either way. -->
+                        <DropdownMenuItem
+                            v-for="constraint in constraints"
+                            :key="constraint.name"
+                            :data-constraint="constraint.name"
+                            @select="addRule(constraint)"
+                        >
+                            <component
+                                :is="resolveIcon(constraint.icon)"
+                                v-if="constraint.icon && resolveIcon(constraint.icon)"
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                            {{ constraint.label }}
+                        </DropdownMenuItem>
+                    </div>
                 </DropdownMenuContent>
             </DropdownMenu>
 
