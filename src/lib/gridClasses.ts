@@ -814,7 +814,26 @@ function signedClasses(value: unknown, prop: string, table: Record<Breakpoint, R
  * vocabularies. Vertical alignment defaults to start, the useful default for
  * panels of unequal height.
  */
-export function flexClasses(from: unknown, align: unknown, verticalAlignment: unknown): string[] {
+/**
+ * The PINNED treatment (ADR-0082), applied while a sticky row is out of its own
+ * place and held at the bottom of the viewport.
+ *
+ * `position: fixed` rather than `position: sticky`, and the choice is a
+ * MEASUREMENT rather than a preference. `sticky` was tried first, on the
+ * reasoning that the browser already does what v5's two observers are written
+ * to reproduce; measured in the playground, the row scrolled clean out of view
+ * (painted top -671 after an 800px scroll). A sticky element sticks within its
+ * PARENT's box, and a row inside a flex-column page whose children each size to
+ * their own content has no range to stick through, so the property engages
+ * never. v5 uses fixed for exactly this reason, and so does this.
+ *
+ * The background and the padding are not decoration: a pinned row with a
+ * transparent background lets the content it is holding still read through it,
+ * which is worse than not pinning it at all.
+ */
+const FLEX_PINNED = ["fixed", "bottom-0", "z-10", "bg-background", "py-2", "shadow-lg"];
+
+export function flexClasses(from: unknown, align: unknown, verticalAlignment: unknown, sticky?: unknown): string[] {
     const classes = ["flex", "gap-4"];
 
     if (from === undefined || from === null) {
@@ -828,6 +847,10 @@ export function flexClasses(from: unknown, align: unknown, verticalAlignment: un
 
     classes.push(pickAlignment(align, "align", FLEX_ALIGN));
     classes.push(pickAlignment(verticalAlignment, "verticalAlignment", FLEX_VERTICAL_ALIGN));
+
+    if (sticky === true) {
+        classes.push(...FLEX_PINNED);
+    }
 
     return classes;
 }
