@@ -665,6 +665,25 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("[data-oriel-wizard-step]").exists()).toBe(false);
     },
 
+    "nodes/wizard-labels.json": () => {
+        const node = loadFixture<OrielNode>("nodes/wizard-labels.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The trigger only, as with action-steps: the wizard lives in the modal,
+        // and the two words this fixture exists for are only reachable there.
+        // What it pins HERE is that the node validates and the props survive the
+        // wire, which is what a fixture is for.
+        expect(wrapper.text()).toContain("Set up a project");
+
+        const wizard = node.children?.[0];
+        expect(wizard?.props?.submitLabel).toBe("Create it");
+        expect(wizard?.props?.cancelLabel).toBe("Not now");
+        // The modal's own word is still on the wire beside the wizard's, which
+        // is what makes the precedence in wizard.test.ts a real contest rather
+        // than a fallback that never fires.
+        expect((node.props?.modal as { submitLabel?: string } | undefined)?.submitLabel).toBe("Finish setup");
+    },
+
     "nodes/tabs.json": () => {
         const node = loadFixture<OrielNode>("nodes/tabs.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

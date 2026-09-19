@@ -50,6 +50,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import OrielModal from "@/components/OrielModal.vue";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -360,5 +361,116 @@ describe("the footer's submit ownership (S1)", () => {
         });
 
         expect(wrapper.get('[data-slot="wizard-next"]').text()).toBe("Continue");
+    });
+});
+
+/*
+ * The other half of the same ownership rule, which no test held until now.
+ * `Wizard.php:194-197` says the last step's primary control is "the enclosing
+ * Form's submit label, OR THE MODAL'S", and only the Form half above was
+ * pinned. The modal half is the live case that makes a `Wizard::submitLabel()`
+ * a third spelling of a button that already has two, so the refusal rests on
+ * it and it is asserted rather than asserted-about.
+ */
+describe("the wizard's own label setters (ADR-0087)", () => {
+    it("shadows the enclosing FORM's submit label", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: formWithWizard({ submitLabel: "Finish" }) },
+        });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        // The form still says "Create project"; the wizard's word is the one on
+        // the button, which is the whole precedence claim.
+        expect(wrapper.get('[data-slot="wizard-submit"]').text()).toBe("Finish");
+    });
+
+    it("shadows the MODAL's submit label too, which is the other enclosure", async () => {
+        const wrapper = mount(OrielModal, {
+            props: {
+                node: {
+                    type: "action",
+                    props: { label: "Set up", action: "/projects", modal: { submitLabel: "Finish setup" } },
+                    children: [wizardNode({ submitLabel: "Create it" })],
+                },
+                chrome: { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" },
+            },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+        (document.body.querySelector('[data-slot="wizard-next"]') as HTMLElement | null)?.click();
+        await nextTick();
+
+        expect(document.body.querySelector('[data-slot="wizard-submit"]')?.textContent?.trim()).toBe("Create it");
+        wrapper.unmount();
+    });
+
+    it("draws a first-step cancel in a modal, and dismisses rather than submitting", async () => {
+        const wrapper = mount(OrielModal, {
+            props: {
+                node: {
+                    type: "action",
+                    props: { label: "Set up", action: "/projects", modal: {} },
+                    children: [wizardNode({ cancelLabel: "Not now" })],
+                },
+                chrome: { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" },
+            },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+
+        const cancel = document.body.querySelector('[data-slot="wizard-cancel"]') as HTMLButtonElement | null;
+        expect(cancel?.textContent?.trim()).toBe("Not now");
+        // type="button", or a click would post the half-filled wizard.
+        expect(cancel?.getAttribute("type")).toBe("button");
+
+        // Past the first step it is gone, because Back is the way out by then.
+        (document.body.querySelector('[data-slot="wizard-next"]') as HTMLElement | null)?.click();
+        await nextTick();
+        expect(document.body.querySelector('[data-slot="wizard-cancel"]')).toBeNull();
+
+        expect(formStub.post).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it("draws no cancel outside a modal, because a page form has nothing to dismiss", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: formWithWizard({ cancelLabel: "Not now" }) },
+        });
+
+        expect(wrapper.find('[data-slot="wizard-cancel"]').exists()).toBe(false);
+    });
+});
+
+describe("the footer's submit ownership, in modal context", () => {
+    it("draws the MODAL's submit label on the last step", async () => {
+        const wrapper = mount(OrielModal, {
+            props: {
+                node: {
+                    type: "action",
+                    props: { label: "Set up", action: "/projects", modal: { submitLabel: "Finish setup" } },
+                    children: [wizardNode()],
+                },
+                chrome: { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" },
+            },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+
+        // The dialog teleports, so the wizard lives in document.body rather
+        // than under the wrapper. Querying the wrapper finds the teleport
+        // anchor and nothing else, which fails on the selector rather than on
+        // the claim.
+        const next = document.body.querySelector('[data-slot="wizard-next"]') as HTMLElement | null;
+        expect(next).not.toBeNull();
+        next?.click();
+        await nextTick();
+
+        expect(document.body.querySelector('[data-slot="wizard-submit"]')?.textContent?.trim()).toBe("Finish setup");
+        wrapper.unmount();
     });
 });

@@ -6,6 +6,7 @@ import OrielGridContext from "@/components/layout/OrielGridContext";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { collectFieldNames, useConcealedErrors } from "@/composables/orielConcealedErrors";
 import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
+import { orielModalKey } from "@/composables/orielModals";
 import { surfaceColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
@@ -28,6 +29,11 @@ const props = defineProps<{
     stepQueryStringKey?: string;
     nextAction?: FooterControl;
     previousAction?: FooterControl;
+    // The wizard's own word for the last step's submit, which SHADOWS the
+    // enclosing form's or modal's when set (ADR-0087), and its own word for a
+    // first-step cancel, which only a modal has anywhere to draw.
+    submitLabel?: string;
+    cancelLabel?: string;
     translations?: Record<string, string>;
     node: OrielNode;
 }>();
@@ -39,6 +45,9 @@ const registry = () => injectedRegistry?.value ?? defaultRegistry();
 // (ADR-0041 W3): nothing to validate, so every step advances freely.
 const form = inject(orielFormKey, undefined);
 const host = inject(orielWizardHostKey, undefined);
+// Present only inside an action modal, which is the one context with a dismiss
+// for a cancel control to mean. A page form injects nothing here.
+const modal = inject(orielModalKey, null);
 
 const instance = useId();
 
@@ -210,6 +219,13 @@ const errorText = computed(() => props.translations?.hasErrors ?? "Contains erro
 const nextLabel = computed(() => props.nextAction?.label ?? props.translations?.next ?? "Next");
 const previousLabel = computed(() => props.previousAction?.label ?? props.translations?.previous ?? "Back");
 const nextSurface = computed(() => surfaceColor(props.nextAction?.color, "wizard control"));
+// The wizard's word wins over the enclosure's. Falling back rather than
+// replacing is what keeps every wizard that never set one drawing the form's
+// or the modal's word exactly as before.
+const submitLabel = computed(() => props.submitLabel ?? host?.submitLabel.value);
+// Opt in, and only where there is something to dismiss: no word, or no modal,
+// draws no control rather than an inert one.
+const showCancel = computed(() => props.cancelLabel !== undefined && modal !== null);
 const previousSurface = computed(() =>
     props.previousAction?.color === undefined ? { variant: "outline" as const, class: "" } : surfaceColor(props.previousAction.color, "wizard control"),
 );
@@ -341,7 +357,18 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                 own submit where it was.
             -->
             <Button v-if="isLast && ownsSubmit" type="submit" :disabled="host?.processing.value" data-slot="wizard-submit" @click="host?.submit">
-                {{ host?.submitLabel.value }}
+                {{ submitLabel }}
+            </Button>
+            <!--
+                v5 puts the cancel on the first step and nowhere else
+                (Wizard.php:523-526, x-show="isFirstStep()"), because past the
+                first step Back is the way out. It dismisses the modal rather
+                than submitting, so it is type="button": a bare <button> inside
+                a form defaults to type="submit" and would post the half-filled
+                wizard on click.
+            -->
+            <Button v-if="isFirst && showCancel" type="button" variant="outline" data-slot="wizard-cancel" @click="modal?.close()">
+                {{ cancelLabel }}
             </Button>
             <!--
                 The third outcome, said out loud. A 419, a 429, or a dropped
