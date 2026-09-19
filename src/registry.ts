@@ -30,6 +30,10 @@ import OrielPhone from "@/components/OrielPhone.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielCallout from "@/components/OrielCallout.vue";
+import OrielEmptyState from "@/components/OrielEmptyState.vue";
+import OrielIcon from "@/components/OrielIcon.vue";
+import OrielImage from "@/components/OrielImage.vue";
+import OrielUnorderedList from "@/components/OrielUnorderedList.vue";
 import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
@@ -220,6 +224,16 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // ships. Its status is free-form on the wire; the server resolves
         // the colour, the default icon and the announcement.
         callout: OrielCallout,
+        // ADR-0086: the chrome's second consumer. Not the TABLE's empty
+        // state, which is chrome on the table and knows whether it is
+        // filtered; this one is a node an author places.
+        "empty-state": OrielEmptyState,
+        // ADR-0086: the three stateless primes. None of them is its entry-side
+        // namesake: an IconEntry and an ImageEntry serialize a RECORD cell,
+        // while these are chrome an author places and carry no state path.
+        icon: OrielIcon,
+        image: OrielImage,
+        "unordered-list": OrielUnorderedList,
         fieldset: OrielFieldset,
         tabs: OrielTabs,
         wizard: OrielWizard,

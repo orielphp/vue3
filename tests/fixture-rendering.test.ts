@@ -418,6 +418,101 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((content.element as HTMLElement).style.display).toBe("none");
     },
 
+    "nodes/icon-prime.json": () => {
+        const node = loadFixture<OrielNode>("nodes/icon-prime.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A bare icon is the only content there is, so it is NAMED rather than
+        // hidden — the opposite of every icon that sits beside words.
+        const icon = wrapper.find("svg");
+        expect(icon.attributes("role")).toBe("img");
+        expect(icon.attributes("aria-label")).toBe("Information");
+        expect(icon.attributes("aria-hidden")).toBeUndefined();
+        expect(icon.classes()).toContain("size-5");
+        expect(icon.classes()).toContain("text-info");
+    },
+
+    "nodes/image-prime.json": () => {
+        const node = loadFixture<OrielNode>("nodes/image-prime.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const image = wrapper.find("img");
+        expect(image.attributes("alt")).toBe("A scanned receipt");
+        expect(image.attributes("src")).toBe("/img/receipt.png");
+        // A CSS length on a style, not one of three size tokens.
+        expect(image.attributes("style")).toContain("width: 64px");
+        expect(image.attributes("style")).toContain("height: 64px");
+        expect(wrapper.find("[data-oriel-image]").classes()).toContain("justify-center");
+    },
+
+    "nodes/unordered-list.json": () => {
+        const node = loadFixture<OrielNode>("nodes/unordered-list.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The list semantics are the point: real <ul> and <li>, so a reader is
+        // told how many items there are.
+        const list = wrapper.find("ul");
+        expect(list.exists()).toBe(true);
+        expect(list.findAll("li")).toHaveLength(2);
+        expect(list.classes()).toContain("list-disc");
+        expect(list.classes()).toContain("text-sm");
+        // v5's own default, and its own mechanism: CSS multi-column from the
+        // sm breakpoint up, which flows column-major without a row count.
+        expect(list.classes()).toContain("sm:columns-2");
+    },
+
+    "nodes/text-tuners.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-tuners.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Copyable makes it a real button rather than a span with a handler.
+        const trigger = wrapper.find("button");
+        expect(trigger.exists()).toBe(true);
+        expect(trigger.classes()).toEqual(
+            expect.arrayContaining(["text-destructive", "font-bold", "text-lg", "font-mono"]),
+        );
+
+        // The icon is decorative and sits after the words, per iconPosition.
+        const icon = trigger.find("svg");
+        expect(icon.attributes("aria-hidden")).toBe("true");
+        expect(icon.classes()).toContain("size-3.5");
+        expect(trigger.element.lastElementChild).toBe(icon.element);
+    },
+
+    "nodes/empty-state.json": () => {
+        const node = loadFixture<OrielNode>("nodes/empty-state.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find("h2").text()).toBe("No invoices yet");
+        expect(wrapper.find("[data-oriel-empty-state-footer]").text()).toContain("Create an invoice");
+
+        // The icon rides the shared container chrome, in v5's tinted disc.
+        const disc = wrapper.find("[data-oriel-empty-state-icon]");
+        expect(disc.classes()).toContain("rounded-full");
+        expect(disc.find("svg").attributes("aria-hidden")).toBe("true");
+        expect(disc.find("svg").classes()).toContain("text-info");
+
+        // Not compact: the block is centred and the icon sits above the text.
+        const content = wrapper.find("[data-oriel-empty-state] > div");
+        expect(content.classes()).toContain("text-center");
+        expect(content.classes()).not.toContain("text-start");
+    },
+
+    "nodes/empty-state-compact.json": () => {
+        const node = loadFixture<OrielNode>("nodes/empty-state-compact.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // compact turns the block on its side rather than tightening it.
+        const content = wrapper.find("[data-oriel-empty-state] > div");
+        expect(content.classes()).toContain("text-start");
+        expect(content.classes()).not.toContain("text-center");
+
+        // contained(false) drops the surface, as it does on a section.
+        const card = wrapper.find('[data-slot="card"]');
+        expect(card.classes()).toContain("bg-transparent");
+        expect(card.classes()).not.toContain("bg-card");
+    },
+
     "nodes/callout.json": () => {
         const node = loadFixture<OrielNode>("nodes/callout.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
