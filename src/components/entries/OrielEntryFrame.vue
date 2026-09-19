@@ -39,6 +39,23 @@ const props = defineProps<{
     urlInNewTab?: boolean;
     action?: OrielNode;
     /**
+     * `extraEntryWrapperAttributes()` (ADR-0085), RAW like every other attribute
+     * bag in the family (ADR-0083 D1): no filtering, escaping or allow-listing,
+     * an `onclick` key is the channel working as designed. Placed on THIS `<dl>`
+     * only, never on the value markup the default slot fills.
+     *
+     * Bound AFTER `data-slot="entry"`, which is the family's one collision rule:
+     * the author's key wins, and `class` concatenates because Vue merges class
+     * bindings rather than picking a winner. This element could have had the
+     * other rule for free, being a plain `<dl>` — it takes this one so that all
+     * five landing points answer the same way, since `fields/OrielFieldFrame.vue`
+     * wraps in a shadcn COMPONENT whose internal `role` and `data-slot` a
+     * parent-supplied attribute outranks whatever the template order, making
+     * "the frame wins" reachable there only by stripping names. The rule and its
+     * cost are on `fields/OrielFieldFrame.vue` and in ADR-0085.
+     */
+    extraEntryWrapperAttributes?: Record<string, unknown>;
+    /**
      * The wire node's named slots, carrying v5's EIGHT entry extra-content
      * positions (ADR-0081). A Field has ten; an entry displays a resolved value
      * and has no error message to sit around, so the two error-message
@@ -76,7 +93,7 @@ const ACTION_TRIGGER_CLASS =
 </script>
 
 <template>
-    <dl data-slot="entry">
+    <dl data-slot="entry" v-bind="extraEntryWrapperAttributes">
         <dt data-slot="entry-label" :class="hiddenLabel ? 'sr-only' : undefined">
             <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
             <OrielNodeRenderer v-for="node in at('before-label')" :key="node.key" :node="node" />{{ label }}<OrielNodeRenderer

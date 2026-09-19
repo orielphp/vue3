@@ -240,6 +240,7 @@ useSortable(
         :hint-icon="hintIcon"
         :hint-icon-tooltip="hintIconTooltip"
         :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
         :error="displayErrors?.[0]"
         :errors="displayErrors"
         :control-id="labelId"

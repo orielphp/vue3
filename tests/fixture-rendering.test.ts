@@ -1082,6 +1082,43 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(button.attributes("aria-haspopup")).toBe("dialog");
     },
 
+    // ADR-0085. Three fixtures, five landing points, and the action fixture
+    // carries three of them at once so the assertion can show that the trigger,
+    // the modal window and the modal overlay do NOT share one bag.
+    "nodes/extra-attributes-action.json": () => {
+        const node = loadFixture<OrielNode>("nodes/extra-attributes-action.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const trigger = wrapper.get("button");
+        expect(trigger.attributes("data-testid")).toBe("archive-trigger");
+        expect(trigger.attributes("data-analytics-id")).toBe("project.archive");
+        // The window and overlay bags travel inside the modal chrome and only
+        // reach the DOM once the dialog opens, which is asserted where the modal
+        // is driven; here the point is that neither leaked onto the trigger.
+        expect(trigger.attributes("data-demo-bag")).toBeUndefined();
+    },
+
+    "nodes/extra-attributes-field.json": () => {
+        const node = loadFixture<OrielNode>("nodes/extra-attributes-field.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const wrapperEl = wrapper.get('[data-slot="field"]');
+        expect(wrapperEl.attributes("data-testid")).toBe("reference-wrapper");
+        expect(wrapperEl.attributes("data-column")).toBe("reference");
+        // The wrapper, never the control: extraInputAttributes() is a separate
+        // v5 setter and ADR-0085 files it rather than building it.
+        expect(wrapper.get('[data-slot="input"]').attributes("data-testid")).toBeUndefined();
+    },
+
+    "nodes/extra-attributes-entry.json": () => {
+        const node = loadFixture<OrielNode>("nodes/extra-attributes-entry.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const entry = wrapper.get('[data-slot="entry"]');
+        expect(entry.attributes("data-testid")).toBe("reference-entry");
+        expect(wrapper.get('[data-slot="entry-value"]').attributes("data-testid")).toBeUndefined();
+    },
+
     "nodes/action-link.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-link.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

@@ -129,6 +129,19 @@ const autofocus = computed(() => modal.value.autofocus !== false);
 const hasSubmitAction = computed(() => modal.value.submitAction !== false);
 const cancelParentActionsOnClose = computed(() => modal.value.cancelParentActionsOnClose === true);
 
+// ADR-0085. RAW per ADR-0083 D1, v-bound LAST below so the author's key wins
+// a name collision against this component's own bindings (showCloseButton,
+// class, the click-through marker); see fields/OrielFieldFrame.vue for the
+// full reasoning behind that rule. Two separate bags, kept apart on purpose:
+// windowAttributes lands on the card via the vendored DialogContent/
+// SheetContent's own `$attrs` forwarding, and overlayAttributes is a
+// dedicated prop those same wrappers forward onto their `DialogOverlay`/
+// `SheetOverlay` (the "oriel edit (ADR-0085)" marks in those two files).
+// clickThrough removes the overlay element entirely (reka gates it on the
+// dialog root's `modal` flag), so overlayAttributes lands on nothing there,
+// which is deliberate parity with v5 rather than a gap.
+const windowAttributes = computed(() => modal.value.windowAttributes);
+const overlayAttributes = computed(() => modal.value.overlayAttributes);
 
 // ADR-0040 M2: arbitrary schema above and below the form, in v5's own order,
 // and the extra footer actions beside the form's submit (M3).
@@ -380,6 +393,8 @@ onMounted(load);
             :show-close-button="false"
             :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
             :data-oriel-click-through="clickThrough ? '' : undefined"
+            :overlay-attributes="overlayAttributes"
+            v-bind="windowAttributes"
             @escape-key-down="guardEscape"
             @interact-outside="guardClickAway"
             @close-auto-focus="guardCloseAutoFocus"

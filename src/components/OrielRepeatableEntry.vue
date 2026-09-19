@@ -48,6 +48,14 @@ const props = withDefaults(
         // taken to match Filament v5, whose repeatable entries are contained
         // unless the author opts out.
         contained?: boolean;
+        /**
+         * ADR-0085. `extraEntryWrapperAttributes()` targets the entry's wrapper,
+         * and this adapter draws its own (`data-slot="repeatable-entry"` below)
+         * rather than mounting `OrielEntryFrame` — "a repeatable has no frame"
+         * per the ADR-0036 note above — so the bag binds here directly instead
+         * of forwarding through a frame that does not exist for this type.
+         */
+        extraEntryWrapperAttributes?: Record<string, unknown>;
     }>(),
     { contained: true },
 );
@@ -135,7 +143,9 @@ function headingClass(column: RepeatableTableColumn): string[] {
 </script>
 
 <template>
-    <div data-slot="repeatable-entry">
+    <!-- v-bind after data-slot, the family's one collision rule: the author's
+         key wins. See fields/OrielFieldFrame.vue for why it is that way round. -->
+    <div data-slot="repeatable-entry" v-bind="extraEntryWrapperAttributes">
         <div
             v-if="label"
             data-slot="repeatable-entry-label"

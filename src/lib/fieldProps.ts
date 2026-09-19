@@ -36,6 +36,14 @@ export interface OrielFieldProps {
     hintIcon?: string;
     hintIconTooltip?: string;
     hintColor?: string;
+    /**
+     * Author-supplied attributes on the field's WRAPPER element (ADR-0085),
+     * v5's `extraFieldWrapperAttributes()`. RAW per ADR-0083 D1: no filtering,
+     * escaping or allow-listing — an `onclick` here reaches the DOM exactly as
+     * the author wrote it. Drawn by `OrielFieldFrame`, same reason as `hint`:
+     * declared here so the node renderer stops dropping it as unknown.
+     */
+    extraFieldWrapperAttributes?: Record<string, unknown>;
 }
 
 /**

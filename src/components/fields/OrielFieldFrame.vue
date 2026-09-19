@@ -80,6 +80,32 @@ const props = withDefaults(defineProps<{
     orientation?: "horizontal" | "vertical";
     /** The wire node's named slots, carrying the ten extra-content positions. */
     slots?: Record<string, OrielNode[]>;
+    /**
+     * ADR-0085. RAW per ADR-0083 D1, bound onto the wrapper below.
+     *
+     * THE COLLISION RULE, one for all five landing points: on a name collision
+     * THE AUTHOR'S KEY WINS, and `class` is the exception that concatenates
+     * (Vue merges class bindings rather than picking a winner, so an author's
+     * class adds to this component's own).
+     *
+     * It is not faithfulness — v5 has no single rule to be faithful to.
+     * `Toggle.php:55-63` builds the framework's attributes first and merges the
+     * bag in as defaults, so the framework wins there; `Textarea.php:87` starts
+     * FROM the bag and merges the framework's in, so the author wins on `id`
+     * and `disabled`. Oriel picks one rule and picks this one because it is the
+     * only one reachable everywhere. Measured on this file: the wrapper is
+     * shadcn's `<Field>` COMPONENT, and Vue gives a parent-supplied attribute
+     * precedence over that component's own internal `role` and `data-slot`
+     * whatever the template order is, so "the frame wins" could only be had by
+     * stripping those names out of the bag — a name filter, which is the one
+     * thing the RAW verdict forbids.
+     *
+     * The cost is real and is recorded rather than hidden: an author's bag can
+     * replace a `role` or a `data-slot`, and the axe gate is the only thing
+     * that would notice the first. That is the same trust the channel already
+     * asks for, and `docs/22-extra-attributes.md` says so.
+     */
+    extraFieldWrapperAttributes?: Record<string, unknown>;
 }>(), { labelFor: true });
 
 /**
@@ -151,7 +177,7 @@ const hasLabelRow = computed(
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined" :orientation="orientation">
+    <Field :data-invalid="error ? true : undefined" :orientation="orientation" v-bind="extraFieldWrapperAttributes">
         <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
 
         <slot v-if="controlFirst" name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />

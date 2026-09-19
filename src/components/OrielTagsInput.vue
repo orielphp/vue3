@@ -150,6 +150,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
         :hint-icon="hintIcon"
         :hint-icon-tooltip="hintIconTooltip"
         :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
         :error="hasError ? errors[0] : undefined"
         :errors="errors"
         :control-id="inputId"
