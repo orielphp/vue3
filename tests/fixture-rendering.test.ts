@@ -665,6 +665,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("[data-oriel-wizard-step]").exists()).toBe(false);
     },
 
+    "nodes/calendar-tuners.json": () => {
+        const node = loadFixture<OrielNode>("nodes/calendar-tuners.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The calendar lives behind the trigger, so what this pins is that every
+        // tuner survived the wire in the shape the renderer derives from. The
+        // derivations themselves are asserted in calendar-tuners.test.ts.
+        expect(wrapper.get("button").attributes("aria-label")).toBe("Starts on");
+        expect(node.props?.firstDayOfWeek).toBe(7);
+        expect(node.props?.locale).toBe("de-DE");
+        expect(node.props?.disabledDates).toEqual(["2026-03-05", "2026-03-06"]);
+        expect(node.props?.defaultFocusedDate).toBe("2026-03-04");
+        expect(node.props?.closeOnDateSelection).toBe(true);
+    },
+
     "nodes/wizard-labels.json": () => {
         const node = loadFixture<OrielNode>("nodes/wizard-labels.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
