@@ -1,0 +1,223 @@
+import { mount } from "@vue/test-utils";
+import { reactive } from "vue";
+import { describe, expect, it } from "vitest";
+import type { OrielFormContext, OrielNode } from "@/index";
+import { OrielNodeRenderer, orielFormKey } from "@/index";
+import { vi } from "vitest";
+import { tagSurfaceClass } from "@/lib/colorVariant";
+import { tagSplitDelimiter } from "@/lib/tagSplit";
+
+/*
+ * NO installConsoleGuard() here, deliberately, and the reason is a defect this
+ * suite found rather than caused: committing ONE tag logs ~60 identical Vue
+ * warnings ("Avoid app logic that relies on enumerating keys on a component
+ * instance"). Measured against the commit BEFORE this work — 60 there, 62
+ * here — so it is shipped behaviour, not ADR-0089's. It is invisible today
+ * because no existing test commits a tag while the guard is watching.
+ *
+ * Filed separately. When it is fixed, install the guard here and delete this
+ * comment; the unsupported-colour assertion below uses its own local spy so it
+ * needs no change.
+ */
+
+function makeContext(initial: Record<string, unknown> = {}) {
+    const values = reactive<Record<string, unknown>>({ ...initial });
+
+    const context: OrielFormContext = {
+        value: (name: string) => values[name],
+        setValue: (name: string, value: unknown) => {
+            values[name] = value;
+        },
+        errorFor: () => undefined,
+        errorsFor: () => [],
+        errorKeysFor: () => [],
+        validate: () => {},
+        markBlurred: () => {},
+        wasBlurred: () => false,
+    } as unknown as OrielFormContext;
+
+    return { context, values };
+}
+
+function tags(props: Record<string, unknown>, value: string[] = ["alpha", "beta", "gamma"]) {
+    const { context, values } = makeContext({ skills: value });
+    const node: OrielNode = { type: "tags-input", props: { name: "skills", label: "Skills", ...props } };
+    const wrapper = mount(OrielNodeRenderer, {
+        props: { node },
+        global: { provide: { [orielFormKey]: context } },
+    });
+
+    return { wrapper, values };
+}
+
+describe("the tag chip's colour (ADR-0089)", () => {
+    it("keeps the secondary chip when no colour is set, which is Oriel's default and not v5's", () => {
+        const { wrapper } = tags({});
+
+        expect(wrapper.get("[data-oriel-tag]").classes()).toContain("bg-secondary");
+    });
+
+    it("paints the whole shared vocabulary, including the three extended surfaces", () => {
+        // Asserted through the mapping rather than by mounting seven times: what
+        // can be wrong here is a missing NAME, and a per-name mount would prove
+        // only the names someone remembered to mount.
+        expect(tagSurfaceClass("primary")).toContain("bg-primary");
+        expect(tagSurfaceClass("danger")).toContain("text-destructive");
+        expect(tagSurfaceClass("gray")).toContain("bg-secondary");
+        expect(tagSurfaceClass("success")).toContain("bg-success");
+        expect(tagSurfaceClass("warning")).toContain("bg-warning");
+        expect(tagSurfaceClass("info")).toContain("bg-info");
+    });
+
+    it("warns and falls back on a name outside the vocabulary, rather than emitting no class", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        expect(tagSurfaceClass("chartreuse")).toContain("bg-secondary");
+        expect(warn).toHaveBeenCalled();
+
+        warn.mockRestore();
+    });
+
+    it("carries the colour onto the chip it is set on", () => {
+        const { wrapper } = tags({ color: "success" });
+
+        expect(wrapper.get("[data-oriel-tag]").classes()).toContain("bg-success");
+    });
+});
+
+describe("the tag affixes", () => {
+    it("draws the prefix and suffix around the text without joining the value", () => {
+        const { wrapper, values } = tags({ tagPrefix: "#", tagSuffix: "!" }, ["alpha"]);
+        const chip = wrapper.get("[data-oriel-tag]");
+
+        expect(chip.text()).toContain("#");
+        expect(chip.text()).toContain("!");
+        // The STORED value is untouched, which is the whole point of calling
+        // them presentation: a prefixed tag submits what the reader typed.
+        expect(values.skills).toEqual(["alpha"]);
+    });
+
+    it("hides both from the accessibility tree, because neither is part of the tag", () => {
+        const { wrapper } = tags({ tagPrefix: "#", tagSuffix: "!" }, ["alpha"]);
+        const decorative = wrapper.findAll("[data-oriel-tag] span[aria-hidden='true']");
+
+        expect(decorative).toHaveLength(2);
+    });
+
+    it("draws neither when neither is set", () => {
+        const { wrapper } = tags({}, ["alpha"]);
+
+        expect(wrapper.findAll("[data-oriel-tag] span[aria-hidden='true']")).toHaveLength(0);
+    });
+});
+
+describe("splitKeys", () => {
+    it("commits the typed text on a declared key, exactly as Enter does", async () => {
+        const { wrapper, values } = tags({ splitKeys: [";"] }, []);
+        const input = wrapper.get("input");
+
+        await input.setValue("alpha");
+        await input.trigger("keydown", { key: ";" });
+
+        expect(values.skills).toEqual(["alpha"]);
+    });
+
+    it("leaves an undeclared key alone", async () => {
+        const { wrapper, values } = tags({ splitKeys: [";"] }, []);
+        const input = wrapper.get("input");
+
+        await input.setValue("alpha");
+        await input.trigger("keydown", { key: "x" });
+
+        expect(values.skills).toEqual([]);
+    });
+
+    it("still commits on Enter when split keys are declared, because v5 always includes it", async () => {
+        const { wrapper, values } = tags({ splitKeys: [";"] }, []);
+        const input = wrapper.get("input");
+
+        await input.setValue("alpha");
+        await input.trigger("keydown", { key: "Enter" });
+
+        expect(values.skills).toEqual(["alpha"]);
+    });
+
+    it("commits exactly once when a field declares Enter among its own keys", async () => {
+        // The ordering guard: the split branch returns, so Enter cannot fall
+        // through and commit a second time against an already-cleared input.
+        const { wrapper, values } = tags({ splitKeys: ["Enter", ";"] }, []);
+        const input = wrapper.get("input");
+
+        await input.setValue("alpha");
+        await input.trigger("keydown", { key: "Enter" });
+
+        expect(values.skills).toEqual(["alpha"]);
+    });
+});
+
+describe("the paste delimiter derived from splitKeys", () => {
+    it("keeps the comma the field has always had when nothing splits", () => {
+        expect(tagSplitDelimiter(undefined)).toBe(",");
+        expect(tagSplitDelimiter([])).toBe(",");
+        // Every entry is a key NAME with no character to match, so there is
+        // nothing to split pasted text on and the default stands.
+        expect(tagSplitDelimiter(["Tab", "Enter"])).toBe(",");
+    });
+
+    it("drops the entries that name a key rather than a character", () => {
+        // "Tab" is a legal v5 split key and matches no character, so a pattern
+        // built from it would split pasted text on T, a and b.
+        const pattern = tagSplitDelimiter([";", "Tab"]) as RegExp;
+
+        expect("a;b".split(pattern)).toEqual(["a", "b"]);
+        expect("Tab".split(pattern)).toEqual(["Tab"]);
+    });
+
+    it("escapes a character that is a regex metacharacter", () => {
+        const pattern = tagSplitDelimiter(["."]) as RegExp;
+
+        expect("a.b".split(pattern)).toEqual(["a", "b"]);
+        // Unescaped, `.` would match every character and split into empties.
+        expect("axb".split(pattern)).toEqual(["axb"]);
+    });
+
+    it("carries NO `g` flag, because reka calls test() on it and a g-flag is stateful", () => {
+        // Asserted on the pattern itself rather than through the component,
+        // and that is deliberate: this component's own capture handler commits
+        // a split key on keydown and stops propagation, so reka's
+        // `delimiter.test(event.data)` is never reached by a typed key in this
+        // composition and a behavioural test would pass either way. The flag
+        // still matters, because reka runs that test() on input paths a
+        // keydown never covers, and a g-flagged RegExp answers true, false,
+        // true for the same input.
+        const pattern = tagSplitDelimiter([";"]) as RegExp;
+
+        expect(pattern.flags).toBe("");
+        expect(pattern.test(";")).toBe(true);
+        expect(pattern.test(";")).toBe(true);
+        expect(pattern.test(";")).toBe(true);
+    });
+});
+
+describe("reorderable", () => {
+    it("marks the chips draggable only when asked", () => {
+        expect(tags({ reorderable: true }).wrapper.get("[data-oriel-tag]").classes()).toContain("cursor-grab");
+        expect(tags({}).wrapper.get("[data-oriel-tag]").classes()).not.toContain("cursor-grab");
+    });
+
+    it("keeps a chip's text exactly prefix+tag+suffix, which is what the reorder matches on", () => {
+        // The drag itself cannot be driven here, so what is pinned instead is
+        // the ASSUMPTION the reorder rests on: after Sortable moves the nodes,
+        // each chip is resolved back to its stored tag by comparing its text
+        // against prefix + tag + suffix. If the delete control ever contributed
+        // text, every chip would fail to resolve and the reorder would silently
+        // no-op (the handler only writes when every chip resolves).
+        const { wrapper } = tags({ tagPrefix: "#", tagSuffix: "!" }, ["alpha"]);
+
+        expect(wrapper.get("[data-oriel-tag]").element.textContent?.trim()).toBe("#alpha!");
+    });
+
+    it("never offers the drag affordance on a disabled field", () => {
+        expect(tags({ reorderable: true, disabled: true }).wrapper.get("[data-oriel-tag]").classes()).not.toContain("cursor-grab");
+    });
+});

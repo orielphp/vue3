@@ -183,3 +183,46 @@ export function calloutSurface(color: string | undefined): string {
 
     return "";
 }
+
+/**
+ * A tag chip's surface (ADR-0089). A chip is not a Badge and cannot take the
+ * vendored cva variant `surfaceColor()` returns, so the same vocabulary is
+ * spelled here as flat classes — including the three ADR-0010 extended
+ * surfaces, so one colour name means one thing across both surfaces.
+ *
+ * The literals are written out in full for the same reason SURFACE_CLASS's
+ * are: the host's Tailwind scanner reads the built `dist`, and a computed
+ * class name is not there to be found.
+ *
+ * An unset colour keeps `secondary`, which is what Oriel's chips have always
+ * drawn. v5 defaults tags to `primary` instead; matching it would repaint
+ * every tags input already shipped, so the DEFAULT diverges and the SETTER
+ * does not — `color('primary')` gets v5's look.
+ */
+const TAG_SURFACE_CLASS: Record<string, string> = {
+    primary: "bg-primary text-primary-foreground",
+    secondary: "bg-secondary text-secondary-foreground",
+    gray: "bg-secondary text-secondary-foreground",
+    danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
+    success: "bg-success text-success-foreground",
+    warning: "bg-warning text-warning-foreground",
+    info: "bg-info text-info-foreground",
+};
+
+export function tagSurfaceClass(color: string | undefined): string {
+    if (color === undefined) {
+        return TAG_SURFACE_CLASS.secondary as string;
+    }
+
+    const surface = TAG_SURFACE_CLASS[color];
+
+    if (surface !== undefined) {
+        return surface;
+    }
+
+    if (isDev()) {
+        console.warn(`[oriel] Unsupported tag color "${color}"; using the default chip surface.`);
+    }
+
+    return TAG_SURFACE_CLASS.secondary as string;
+}

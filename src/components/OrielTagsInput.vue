@@ -19,6 +19,9 @@ import { TagsInputItem, TagsInputItemDelete, TagsInputItemText } from "@/compone
 import { useTagsCombobox } from "@/composables/orielTagsCombobox";
 import { useOrielField } from "@/composables/orielForm";
 import { cn } from "@/lib/utils";
+import { tagSurfaceClass } from "@/lib/colorVariant";
+import { tagSplitDelimiter } from "@/lib/tagSplit";
+import { useSortable } from "@vueuse/integrations/useSortable";
 
 // Free-text tags with autocomplete (ADR-0027 D7, listbox amendment 2026-07-19).
 // The value is always an array of strings. suggestions() are surfaced as a
@@ -41,6 +44,14 @@ const props = withDefaults(
         default?: string[];
         translations?: { remove?: string; suggestions?: string; no_suggestions?: string };
         showSuggestionsWhenEmpty?: boolean;
+        // ADR-0089. splitKeys are KEY NAMES as event.key reports them, which
+        // is v5's vocabulary; the paste split derives its pattern from the
+        // same list, exactly as v5 does.
+        splitKeys?: string[];
+        tagPrefix?: string;
+        tagSuffix?: string;
+        color?: string;
+        reorderable?: boolean;
         node?: OrielNode;
     }>(),
     { showSuggestionsWhenEmpty: true },
@@ -126,7 +137,81 @@ function removeLabel(tag: string): string {
 // taking the auto-highlighted suggestion; a roved Enter is left to propagate so
 // reka commits the highlighted suggestion. Arrow keys only mark roving, then
 // propagate so reka moves the highlight.
+const chipClass = computed(() => tagSurfaceClass(props.color));
+
+/*
+ * v5 uses ONE list for two jobs (tags-input.js:76,91-99): the keys that commit
+ * on keydown, and — escaped and joined into one alternation — the pattern that
+ * splits pasted text. reka's TagsInputRoot takes a single `delimiter`, string
+ * or RegExp, so the list becomes a RegExp for the paste half while the keydown
+ * half stays in this component's own capture handler beside Enter.
+ *
+ * Absent, the delimiter stays the comma the field has always had, so a field
+ * that never calls splitKeys() behaves exactly as before.
+ */
+const splitPattern = computed(() => tagSplitDelimiter(props.splitKeys));
+
+const tagList = ref<HTMLElement | null>(null);
+
+/*
+ * The stored array IS the order, so a drag writes the field's own value and
+ * nothing is arbitrated server-side.
+ *
+ * Bound exactly the way the Repeater binds its own (ADR-0043): a GETTER that
+ * returns null when reordering is off, plus watchElement, because useSortable
+ * otherwise only calls tryOnMounted(start) — bound once at mount or never,
+ * which is the lifecycle that shipped broken there. Sortable then moves the
+ * DOM node itself, so the node is put back before the order is applied through
+ * state, leaving Vue's keyed render the single source of truth.
+ */
+let tagDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
+
+useSortable(
+    () => (props.reorderable === true && props.disabled !== true ? tagList.value : null),
+    [],
+    {
+        watchElement: true,
+        draggable: "[data-oriel-tag]",
+        animation: 150,
+        onStart: (event: { item: HTMLElement }) => {
+            tagDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
+        },
+        onUpdate: (event: { from: HTMLElement }) => {
+            const parentElement = event.from;
+            const order = Array.from(parentElement.querySelectorAll<HTMLElement>("[data-oriel-tag]"))
+                .map((element) => element.textContent?.trim())
+                .filter((text): text is string => text !== undefined && text !== "");
+
+            if (tagDragOrigin !== null) {
+                parentElement.insertBefore(tagDragOrigin.item, tagDragOrigin.nextSibling);
+                tagDragOrigin = null;
+            }
+
+            // Reordered by identity against the model rather than by taking the
+            // DOM's text: a chip's text node carries the prefix and suffix too,
+            // and those are presentation that never belonged to the value.
+            const reordered = order
+                .map((text) => tags.value.find((tag) => text === `${props.tagPrefix ?? ""}${tag}${props.tagSuffix ?? ""}`))
+                .filter((tag): tag is string => tag !== undefined);
+
+            if (reordered.length === tags.value.length) {
+                tags.value = reordered;
+            }
+        },
+    },
+);
+
 function onKeydownCapture(event: KeyboardEvent): void {
+    // A split key commits the typed text exactly as Enter does. Checked before
+    // the Enter branch so a field declaring Enter among its keys cannot commit
+    // twice.
+    if (props.splitKeys?.includes(event.key) === true && !combo.roved.value) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        combo.commitFreeText();
+        return;
+    }
+
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         combo.markRoved();
         return;
@@ -177,9 +262,28 @@ function onKeydownCapture(event: KeyboardEvent): void {
                     "
                     @keydown.capture="onKeydownCapture"
                 >
-                    <TagsInputRoot v-model="tags" :delimiter="','" :add-on-paste="true" :disabled="disabled" class="flex flex-1 flex-wrap items-center gap-1.5">
-                        <TagsInputItem v-for="tag in tags" :key="tag" :value="tag" class="flex items-center rounded bg-secondary text-secondary-foreground">
-                            <TagsInputItemText class="px-2 py-0.5 text-sm" />
+                    <!-- as-child so the sortable container is a plain element
+                         rather than a component instance: reading $el off one
+                         inside a reactive getter makes Vue warn about
+                         enumerating an instance's keys, and the DOM is
+                         identical either way because reka merges onto the
+                         child it is given. -->
+                    <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :add-on-paste="true" :disabled="disabled">
+                    <div ref="tagList" class="flex flex-1 flex-wrap items-center gap-1.5">
+                        <TagsInputItem
+                            v-for="tag in tags"
+                            :key="tag"
+                            :value="tag"
+                            data-oriel-tag
+                            :class="cn('flex items-center rounded', chipClass, reorderable && !disabled && 'cursor-grab')"
+                        >
+                            <!-- The affixes are presentation and never reach the
+                                 stored value, so they sit beside the text rather
+                                 than inside it: TagsInputItemText renders the tag
+                                 itself and nothing else. -->
+                            <span v-if="tagPrefix" class="ps-2 text-sm" aria-hidden="true">{{ tagPrefix }}</span>
+                            <TagsInputItemText :class="cn('py-0.5 text-sm', tagPrefix ? 'ps-0.5' : 'ps-2', tagSuffix ? 'pe-0.5' : 'pe-2')" />
+                            <span v-if="tagSuffix" class="pe-2 text-sm" aria-hidden="true">{{ tagSuffix }}</span>
                             <TagsInputItemDelete :aria-label="removeLabel(tag)" class="mr-1 flex" />
                         </TagsInputItem>
 
@@ -194,6 +298,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
                                 class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
                             />
                         </ComboboxInput>
+                    </div>
                     </TagsInputRoot>
                 </ComboboxAnchor>
 

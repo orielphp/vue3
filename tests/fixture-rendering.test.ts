@@ -665,6 +665,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("[data-oriel-wizard-step]").exists()).toBe(false);
     },
 
+    "nodes/tags-breadth.json": () => {
+        const node = loadFixture<OrielNode>("nodes/tags-breadth.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // No tags in the value, so what renders is the empty field. What this
+        // pins is that all five props survived the wire; the behaviour they
+        // drive is asserted in tags-breadth.test.ts.
+        expect(wrapper.find('[data-slot="field"]').exists()).toBe(true);
+        expect(node.props?.splitKeys).toEqual([",", " "]);
+        expect(node.props?.tagPrefix).toBe("#");
+        expect(node.props?.tagSuffix).toBe("!");
+        expect(node.props?.color).toBe("success");
+        expect(node.props?.reorderable).toBe(true);
+    },
+
     "nodes/calendar-tuners.json": () => {
         const node = loadFixture<OrielNode>("nodes/calendar-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
