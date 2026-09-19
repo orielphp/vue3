@@ -5,7 +5,7 @@ import type { DateValue } from "reka-ui";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 import { toDateValue } from "@/lib/temporalFields";
-import { computed, useId } from "vue";
+import { computed, ref, useId } from "vue";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Calendar, type LayoutTypes } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useOrielField } from "@/composables/orielForm";
+import { useOrielCalendarTuners } from "@/composables/orielCalendarTuners";
 import { displayLabel } from "@/lib/temporalDisplay";
 
 // The stored value is always an ISO Y-m-d string (ADR-0027 D4). A date-only field
@@ -41,6 +42,13 @@ const props = withDefaults(
         // the month and year into dropdowns. Absent renders the plain prev/next
         // heading. Inert on the native input.
         captionLayout?: LayoutTypes;
+        // ADR-0088's calendar tuners, all five inert on the native input for the
+        // reason v5's own are: the browser owns that picker's panel.
+        closeOnDateSelection?: boolean;
+        defaultFocusedDate?: string;
+        disabledDates?: string[];
+        firstDayOfWeek?: number | null;
+        locale?: string;
         node?: OrielNode;
     }>(),
     { native: true },
@@ -64,6 +72,24 @@ const calendarValue = computed<DateValue | undefined>({
 
 const minValue = computed(() => toDateValue(props.minDate));
 const maxValue = computed(() => toDateValue(props.maxDate));
+
+// ADR-0088. The wire carries scalars and a list of ISO strings; the vendored
+// calendar wants a placeholder DateValue, a predicate and a Sunday-based index,
+// so the derivation lives in one composable rather than twice in two pickers.
+const tuners = useOrielCalendarTuners(props);
+// Controlled only so closeOnDateSelection() has somewhere to act. A picker that
+// never sets the flag still opens and closes exactly as the vendored popover
+// decides, because nothing but the flag ever writes this.
+const calendarOpen = ref(false);
+
+// closeOnDateSelection(). Bound beside v-model rather than instead of it, so
+// the value still writes through the existing setter and this only decides
+// whether the panel stays up afterwards.
+function onCalendarPicked(): void {
+    if (tuners.closeOnSelect.value) {
+        calendarOpen.value = false;
+    }
+}
 
 function onNative(value: string | number): void {
     model.value = String(value);
@@ -147,7 +173,7 @@ const triggerLabel = computed(() => {
                      computation of a referenced element reads its aria-label but does
                      not recurse into its own aria-labelledby, so only this form names
                      both the trigger and the dialog (the empty-trigger axe failure). -->
-                <Popover v-else>
+                <Popover v-else v-model:open="calendarOpen">
                     <PopoverTrigger as-child>
                         <Button
                             type="button"
@@ -171,7 +197,7 @@ const triggerLabel = computed(() => {
                         </Button>
                     </PopoverTrigger>
                     <PopoverContent class="w-auto p-0">
-                        <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" />
+                        <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" :default-placeholder="tuners.defaultPlaceholder.value" :is-date-disabled="tuners.isDateDisabled.value" :week-starts-on="tuners.weekStartsOn.value as never" :locale="tuners.locale.value" @update:model-value="onCalendarPicked" />
                     </PopoverContent>
                 </Popover>
             </OrielAffixes>

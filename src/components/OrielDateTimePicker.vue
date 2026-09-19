@@ -12,6 +12,7 @@ import OrielTimeFields from "@/components/fields/OrielTimeFields.vue";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useOrielField } from "@/composables/orielForm";
+import { useOrielCalendarTuners } from "@/composables/orielCalendarTuners";
 import { displayLabel } from "@/lib/temporalDisplay";
 import { composeStorage, datePartOf, nativeTimeStep, storageShape, timePartOf, toDateValue, toNativeDateTime, toStorage } from "@/lib/temporalFields";
 
@@ -47,6 +48,13 @@ const props = withDefaults(
         // this component performs off `seconds` (ADR-0002 canonical form).
         format?: string;
         captionLayout?: LayoutTypes;
+        // ADR-0088's calendar tuners, all five inert on the native input for the
+        // reason v5's own are: the browser owns that picker's panel.
+        closeOnDateSelection?: boolean;
+        defaultFocusedDate?: string;
+        disabledDates?: string[];
+        firstDayOfWeek?: number | null;
+        locale?: string;
         // Whether the seconds unit renders at all, mapped from v5's seconds().
         seconds?: boolean;
         hoursStep?: number;
@@ -93,6 +101,24 @@ const nativeMax = computed(() => (props.maxDate === undefined ? undefined : `${p
 
 const minValue = computed(() => toDateValue(props.minDate));
 const maxValue = computed(() => toDateValue(props.maxDate));
+
+// ADR-0088. The wire carries scalars and a list of ISO strings; the vendored
+// calendar wants a placeholder DateValue, a predicate and a Sunday-based index,
+// so the derivation lives in one composable rather than twice in two pickers.
+const tuners = useOrielCalendarTuners(props);
+// Controlled only so closeOnDateSelection() has somewhere to act. A picker that
+// never sets the flag still opens and closes exactly as the vendored popover
+// decides, because nothing but the flag ever writes this.
+const calendarOpen = ref(false);
+
+// closeOnDateSelection(). Bound beside v-model rather than instead of it, so
+// the value still writes through the existing setter and this only decides
+// whether the panel stays up afterwards.
+function onCalendarPicked(): void {
+    if (tuners.closeOnSelect.value) {
+        calendarOpen.value = false;
+    }
+}
 
 // A time entered before a date has nowhere to go: the wire value carries both
 // halves or neither, exactly as a native datetime-local input produces no value
@@ -228,7 +254,7 @@ const triggerLabel = computed(() => {
                      than aria-labelledby because reka names the popover through
                      aria-labelledby -> this element (see OrielDatePicker for the full
                      account of why only this form names both). -->
-                <Popover v-else>
+                <Popover v-else v-model:open="calendarOpen">
                     <PopoverTrigger as-child>
                         <Button
                             type="button"
@@ -246,7 +272,7 @@ const triggerLabel = computed(() => {
                         </Button>
                     </PopoverTrigger>
                     <PopoverContent class="w-auto p-0">
-                        <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" />
+                        <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" :default-placeholder="tuners.defaultPlaceholder.value" :is-date-disabled="tuners.isDateDisabled.value" :week-starts-on="tuners.weekStartsOn.value as never" :locale="tuners.locale.value" @update:model-value="onCalendarPicked" />
                         <!-- The time half sits under the calendar inside the same panel,
                              so one popover holds the whole value. -->
                         <div class="border-t p-3">
