@@ -17,12 +17,23 @@ export default defineComponent({
         nodes: { type: Array as PropType<OrielNode[]>, required: true },
         columns: { type: [Number, Object] as PropType<number | Record<string, unknown>>, default: undefined },
         defaultColumns: { type: Number, required: true },
+        /**
+         * Rules between the items instead of gaps (ADR-0086). The gap goes to
+         * zero and each item takes the padding, which is what makes a divider
+         * run the container's full width rather than stopping at a gap.
+         */
+        divided: { type: Boolean, default: false },
     },
     setup(props) {
         return (): VNodeChild =>
             h(
                 "div",
-                { class: ["grid gap-4", ...gridColumnsClasses(props.columns, props.defaultColumns)] },
+                {
+                    class: [
+                        props.divided ? "grid gap-0 divide-y divide-border" : "grid gap-4",
+                        ...gridColumnsClasses(props.columns, props.defaultColumns),
+                    ],
+                },
                 props.nodes.map((child) => {
                     // A child that renders no box (a hidden field, ADR-0049) is
                     // rendered without an item wrapper: the wrapper WOULD be a
@@ -37,6 +48,7 @@ export default defineComponent({
                     // than to the child's own root, which is why the wrapper
                     // exists at all (ADR-0028 L2, extended by ADR-0032 F2).
                     const item = [
+                        ...(props.divided ? ["py-4 first:pt-0 last:pb-0"] : []),
                         ...columnSpanClasses(child.props?.columnSpan),
                         ...columnStartClasses(child.props?.columnStart),
                         ...columnOrderClasses(child.props?.columnOrder),

@@ -29,6 +29,7 @@ import OrielKeyValueEntry from "@/components/OrielKeyValueEntry.vue";
 import OrielPhone from "@/components/OrielPhone.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
+import OrielCallout from "@/components/OrielCallout.vue";
 import OrielSection from "@/components/OrielSection.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
@@ -215,6 +216,10 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         "record-navigation": OrielRecordNavigation,
         grid: OrielGrid,
         section: OrielSection,
+        // ADR-0086: the first consumer of the container chrome Section
+        // ships. Its status is free-form on the wire; the server resolves
+        // the colour, the default icon and the announcement.
+        callout: OrielCallout,
         fieldset: OrielFieldset,
         tabs: OrielTabs,
         wizard: OrielWizard,

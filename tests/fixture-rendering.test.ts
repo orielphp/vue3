@@ -418,6 +418,111 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((content.element as HTMLElement).style.display).toBe("none");
     },
 
+    "nodes/callout.json": () => {
+        const node = loadFixture<OrielNode>("nodes/callout.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A callout is static page content, so it is a note rather than the
+        // vendored alert's live region.
+        const alert = wrapper.find('[data-slot="alert"]');
+        expect(alert.attributes("role")).toBe("note");
+        expect(alert.classes()).toContain("bg-warning/10");
+
+        // The colour and the icon carry the status for a sighted reader; the
+        // visually hidden prefix is the whole of what anyone else gets.
+        const title = wrapper.find('[data-slot="alert-title"]');
+        expect(title.find(".sr-only").text()).toBe("Warning");
+        expect(title.text()).toContain("Check the delivery window");
+
+        expect(wrapper.find('[data-slot="alert-description"]').text()).toContain(
+            "This order ships outside the usual window.",
+        );
+
+        const icon = wrapper.find('[data-slot="alert"] svg');
+        expect(icon.attributes("aria-hidden")).toBe("true");
+        expect(icon.classes()).toContain("text-warning");
+    },
+
+    "nodes/callout-regions.json": () => {
+        const node = loadFixture<OrielNode>("nodes/callout-regions.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find("[data-oriel-callout-footer]").text()).toContain("Reschedule");
+
+        // controls ride the vendored alert's own corner slot.
+        const controls = wrapper.find("[data-oriel-callout-controls]");
+        expect(controls.attributes("data-slot")).toBe("alert-action");
+        expect(controls.text()).toContain("Dismiss");
+    },
+
+    "nodes/callout-custom-status.json": () => {
+        const node = loadFixture<OrielNode>("nodes/callout-custom-status.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A status outside v5's four still renders. It resolves no default
+        // icon and no announcement, and its colour is unknown to the surface
+        // map, so the untinted alert is what is left.
+        const alert = wrapper.find('[data-slot="alert"]');
+        expect(alert.exists()).toBe(true);
+        expect(alert.find("svg").exists()).toBe(false);
+        expect(alert.find(".sr-only").exists()).toBe(false);
+        expect(alert.text()).toContain("Check the delivery window");
+
+        // The tolerant runtime says so out loud in development rather than
+        // failing, which is the same contract an unknown badge colour has.
+        expect(consoleSpies.warn).toHaveBeenCalledWith(
+            '[oriel] Unsupported callout color "error"; using the default surface.',
+        );
+        consoleSpies.warn.mockClear();
+    },
+
+    "nodes/section-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/section-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // compact is the vendored card's own size, not a second padding scale.
+        const card = wrapper.find('[data-slot="card"]');
+        expect(card.attributes("data-size")).toBe("sm");
+        expect(card.classes()).toContain("bg-muted/40");
+        expect(card.classes()).toContain("rounded-lg");
+        // secondary REPLACES the card's own fill rather than layering over it:
+        // the class merge resolves the background conflict in the override's
+        // favour, which is what makes the muted surface actually show.
+        expect(card.classes()).not.toContain("bg-card");
+
+        // The header icon is decorative and sized from the wire.
+        const icon = wrapper.find('[data-slot="card-header"] svg[aria-hidden="true"]');
+        expect(icon.exists()).toBe(true);
+        expect(icon.classes()).toContain("text-info");
+        expect(icon.classes()).toContain("size-5");
+
+        // after-header carries the action beside the heading, not below it.
+        const afterHeader = wrapper.find("[data-oriel-section-after-header]");
+        expect(afterHeader.exists()).toBe(true);
+        expect(afterHeader.text()).toContain("Edit");
+
+        // divided drops the gap and rules between the items instead.
+        const grid = wrapper.find('[data-slot="card-content"] > div');
+        expect(grid.classes()).toContain("divide-y");
+        expect(grid.classes()).toContain("gap-0");
+        expect(grid.classes()).not.toContain("gap-4");
+    },
+
+    "nodes/section-uncontained.json": () => {
+        const node = loadFixture<OrielNode>("nodes/section-uncontained.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const card = wrapper.find('[data-slot="card"]');
+        expect(card.classes()).toContain("bg-transparent");
+        expect(card.classes()).not.toContain("bg-card");
+        expect(card.classes()).toContain("ring-0");
+
+        // The inline padding goes with the surface, so the heading lines up with
+        // whatever sits above the section on the page.
+        expect(wrapper.find('[data-slot="card-header"]').classes()).toContain("px-0");
+        expect(wrapper.find('[data-slot="card-content"]').classes()).toContain("px-0");
+    },
+
     "nodes/wizard.json": () => {
         const node = loadFixture<OrielNode>("nodes/wizard.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

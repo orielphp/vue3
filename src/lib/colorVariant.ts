@@ -128,3 +128,58 @@ export function textColor(color: string | undefined, context: string): string {
 
     return "";
 }
+
+/**
+ * The ADR-0086 CALLOUT surfaces: a tinted fill and a matching ring, rather
+ * than the solid fill a badge or an action takes. They are spelled out in full
+ * for the same reason SURFACE_CLASS is — the host's Tailwind scan reads the
+ * built `dist`, so a composed class name would never be generated.
+ *
+ * THE TEXT IS NOT TINTED, AND THAT IS A MEASURED DIVERGENCE FROM v5 RATHER
+ * THAN AN OVERSIGHT. v5 colours a callout's heading with a numeric ramp
+ * (`text-{color}-600 dark:text-{color}-400`), which clears contrast because
+ * the ramp has a step chosen for text on a pale fill. Oriel's palette is
+ * semantic rather than numeric (ADR-0010): there is one `--warning`, tuned for
+ * white text ON a solid warning fill at oklch lightness 0.80, and putting it
+ * on a 10% tint over the page background fails WCAG AA outright — axe's
+ * colour-contrast rule raised it as `serious` the first time this page ran.
+ * So the surface and the icon carry the status, the words take the ordinary
+ * foreground, and a contrast-safe text ramp is a palette question rather than
+ * a callout one.
+ *
+ * `gray` is the DEFAULT here, not `primary`, because v5's callout defaults to
+ * it (`Callout::toEmbeddedHtml()` reads `getColor() ?? 'gray'`), and it maps
+ * onto the vendored alert's own untinted variant.
+ */
+const CALLOUT_CLASS: Record<string, string> = {
+    primary: "bg-primary/10 ring-primary/20",
+    danger: "bg-destructive/10 ring-destructive/20",
+    success: "bg-success/10 ring-success/20",
+    warning: "bg-warning/10 ring-warning/20",
+    info: "bg-info/10 ring-info/20",
+};
+
+/**
+ * Resolves a wire colour for a callout's surface. `gray` and an unset colour
+ * take the vendored alert's own card surface; a known name takes its tint. An
+ * unknown name — which `status()` can produce, since it accepts any string —
+ * falls back to the untinted surface with a dev-mode warning, the ADR-0002
+ * tolerant runtime rather than a refusal.
+ */
+export function calloutSurface(color: string | undefined): string {
+    if (color === undefined || color === "gray") {
+        return "";
+    }
+
+    const tint = CALLOUT_CLASS[color];
+
+    if (tint !== undefined) {
+        return tint;
+    }
+
+    if (isDev()) {
+        console.warn(`[oriel] Unsupported callout color "${color}"; using the default surface.`);
+    }
+
+    return "";
+}
