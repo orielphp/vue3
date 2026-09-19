@@ -204,7 +204,16 @@ useConcealedErrors(
                     <h2 v-else>
                         <button
                             type="button"
-                            class="flex w-full items-center justify-between gap-2 text-left"
+                            :class="[
+                                'flex w-full items-center gap-2 text-left',
+                                // With an after-header region beside it, a
+                                // chevron pushed to the trigger's far edge
+                                // lands in the middle of the header, orphaned
+                                // between the heading and the actions. It
+                                // hugs the heading instead, and the trigger
+                                // stays full width so the click target does.
+                                afterHeader.length > 0 ? 'justify-start' : 'justify-between',
+                            ]"
                             :aria-expanded="open"
                             :aria-controls="contentId"
                             @click="open = !open"
@@ -256,9 +265,14 @@ useConcealedErrors(
             ADR-0032 T2 reveal; a footer holds supplementary chrome, so
             remounting it costs nothing.
         -->
+        <!--
+            `block` overrides the vendored footer's own `flex items-center`,
+            for the reason the callout's footer is a grid: a lone aligned
+            `Flex` has to span the region or its alignment has no room.
+        -->
         <CardFooter
             v-if="footer.length > 0 && open"
-            :class="cn(isContained ? '' : 'rounded-none bg-transparent px-0')"
+            :class="cn('block', isContained ? '' : 'rounded-none bg-transparent px-0')"
             data-oriel-section-footer
         >
             <OrielNodeRenderer v-for="child in footer" :key="child.key" :node="child" />

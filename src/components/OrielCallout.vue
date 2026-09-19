@@ -79,7 +79,13 @@ const resolvedIconColor = computed(() => props.iconColor ?? props.color);
             -->
             <span v-if="statusLabel && !heading" class="sr-only">{{ `${statusLabel} ` }}</span>{{ description }}
         </AlertDescription>
-        <div v-if="footer.length > 0" class="col-start-2 mt-2 flex flex-wrap items-center gap-2" data-oriel-callout-footer>
+        <!--
+            A grid rather than a flex row, so a single child spans the region.
+            The footer's documented use is an aligned `Flex` around the
+            actions, and `align('end')` has nothing to push against if the
+            region shrink-wraps its child.
+        -->
+        <div v-if="footer.length > 0" class="col-start-2 mt-2 grid gap-2" data-oriel-callout-footer>
             <OrielNodeRenderer v-for="child in footer" :key="child.key" :node="child" />
         </div>
         <AlertAction v-if="controls.length > 0" data-oriel-callout-controls>
