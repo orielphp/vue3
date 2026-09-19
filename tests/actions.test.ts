@@ -171,3 +171,77 @@ describe("OrielAction confirmation", () => {
         wrapper.unmount();
     });
 });
+
+// ADR-0085: the author's raw, unescaped attribute bag on the trigger
+// (ADR-0083 D1's RAW election). No filtering, escaping, or allow-listing:
+// passing an arbitrary key through untouched is the channel working as
+// designed.
+describe("OrielAction extraAttributes (ADR-0085)", () => {
+    it("reaches the plain trigger", () => {
+        const wrapper = mount(OrielAction, {
+            props: { node: actionNode({ label: "Go", action: "/do", extraAttributes: { "data-testid": "archive-trigger", onclick: "track()" } }) },
+        });
+
+        const button = wrapper.get("button");
+        expect(button.attributes("data-testid")).toBe("archive-trigger");
+        expect(button.attributes("onclick")).toBe("track()");
+    });
+
+    it("reaches the confirming trigger the same way", async () => {
+        const wrapper = mount(OrielAction, {
+            props: {
+                node: actionNode({
+                    label: "Reset",
+                    action: "/reset",
+                    modal: { heading: "Reset demo data?" },
+                    confirm: true,
+                    extraAttributes: { "data-testid": "archive-trigger" },
+                }),
+            },
+            attachTo: document.body,
+        });
+
+        expect(wrapper.get("button").attributes("data-testid")).toBe("archive-trigger");
+
+        wrapper.unmount();
+    });
+
+    it("merges an author class with the button's own surface classes rather than replacing them", () => {
+        const wrapper = mount(OrielAction, {
+            props: { node: actionNode({ label: "Go", action: "/do", extraAttributes: { class: "author-flag" } }) },
+        });
+
+        const classes = wrapper.get("button").classes();
+        expect(classes).toContain("author-flag");
+        expect(classes).toContain("bg-primary");
+    });
+
+    // The collision rule (ADR-0085, decided once for all five landing points,
+    // see fields/OrielFieldFrame.vue): the author's key wins a name collision,
+    // because extraAttributes is v-bound LAST (mergeProps keeps the later
+    // argument for a plain key). The cost is real: an author can turn off the
+    // component's own `disabled`.
+    it("wins a collision against the component's own disabled and aria-label bindings", () => {
+        const wrapper = mount(OrielAction, {
+            props: {
+                node: actionNode({
+                    label: "Go",
+                    action: "/do",
+                    disabled: true,
+                    extraAttributes: { disabled: false, "aria-label": "hijacked" },
+                }),
+            },
+        });
+
+        const button = wrapper.get("button");
+        expect(button.attributes("disabled")).toBeUndefined();
+        expect(button.attributes("aria-label")).toBe("hijacked");
+    });
+
+    it("changes nothing when the node carries no extraAttributes bag", () => {
+        const withoutBag = mount(OrielAction, { props: { node: actionNode({ label: "Go", action: "/do" }) } });
+        const explicitEmpty = mount(OrielAction, { props: { node: actionNode({ label: "Go", action: "/do", extraAttributes: {} }) } });
+
+        expect(withoutBag.get("button").html()).toBe(explicitEmpty.get("button").html());
+    });
+});

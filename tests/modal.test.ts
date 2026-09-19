@@ -379,3 +379,112 @@ describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
         expect(vm.modalContent).toHaveLength(1);
     });
 });
+
+// ADR-0085: the author's raw, unescaped attribute bags for the modal's own
+// card and its backdrop (ADR-0083 D1's RAW election). The dialog is
+// portalled to document.body once a tick after mount (confirmed empirically
+// here and already relied on by the prefill-failure block above), so its DOM
+// is read off the document rather than the wrapper.
+describe("OrielModal author attribute bag (ADR-0085)", () => {
+    afterEach(() => {
+        document.body
+            .querySelectorAll('[data-slot="dialog-content"], [data-slot="sheet-content"], [data-slot="dialog-overlay"], [data-slot="sheet-overlay"]')
+            .forEach((node) => node.remove());
+    });
+
+    it("reaches the dialog's own window element", async () => {
+        mount(OrielModal, { props: { node: modalNode({ windowAttributes: { "data-testid": "w1", "data-analytics-id": "modal.open" } }), chrome } });
+        await nextTick();
+
+        const el = document.body.querySelector('[data-testid="w1"]');
+        expect(el?.getAttribute("data-slot")).toBe("dialog-content");
+        expect(el?.getAttribute("data-analytics-id")).toBe("modal.open");
+    });
+
+    it("reaches the sheet's own window element for a slide-over", async () => {
+        mount(OrielModal, { props: { node: modalNode({ slideOver: true, windowAttributes: { "data-testid": "w2" } }), chrome } });
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="w2"]')?.getAttribute("data-slot")).toBe("sheet-content");
+    });
+
+    it("merges an author class with the window's own width and shadow classes", async () => {
+        mount(OrielModal, { props: { node: modalNode({ windowAttributes: { class: "author-flag-w3" } }), chrome } });
+        await nextTick();
+
+        const el = document.body.querySelector(".author-flag-w3");
+        expect(el).not.toBeNull();
+        expect(el?.className).toContain("shadow-lg");
+    });
+
+    // The collision rule decided once for all five ADR-0085 landing points
+    // (fields/OrielFieldFrame.vue): the author's key wins, because
+    // windowAttributes is v-bound LAST. Here that means an author can turn
+    // OFF the click-through marker OrielModal itself just set.
+    it("wins a collision against the component's own click-through marker", async () => {
+        mount(OrielModal, {
+            props: { node: modalNode({ clickThrough: true, windowAttributes: { "data-testid": "w4", "data-oriel-click-through": "author-value" } }), chrome },
+        });
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="w4"]')?.getAttribute("data-oriel-click-through")).toBe("author-value");
+    });
+
+    // windowAttributes and overlayAttributes are two separate bags that must
+    // never land on one element (ADR-0085): each reaches only its own, in
+    // both presentations. overlayAttributes is forwarded by the vendored
+    // DialogContent/SheetContent's own "oriel edit (ADR-0085)" prop bridge
+    // onto their DialogOverlay/SheetOverlay.
+    it("reaches the overlay in the dialog, and keeps the two bags apart", async () => {
+        mount(OrielModal, {
+            props: { node: modalNode({ windowAttributes: { "data-testid": "w5" }, overlayAttributes: { "data-testid": "o5" } }), chrome },
+        });
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="w5"]')?.getAttribute("data-slot")).toBe("dialog-content");
+        expect(document.body.querySelector('[data-testid="o5"]')?.getAttribute("data-slot")).toBe("dialog-overlay");
+        // Neither key crossed to the other element.
+        expect(document.body.querySelector('[data-testid="w5"]')?.getAttribute("data-slot")).not.toBe("dialog-overlay");
+        expect(document.body.querySelector('[data-testid="o5"]')?.getAttribute("data-slot")).not.toBe("dialog-content");
+    });
+
+    it("reaches the overlay in the slide-over too, and keeps the two bags apart", async () => {
+        mount(OrielModal, {
+            props: { node: modalNode({ slideOver: true, windowAttributes: { "data-testid": "w6" }, overlayAttributes: { "data-testid": "o6" } }), chrome },
+        });
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="w6"]')?.getAttribute("data-slot")).toBe("sheet-content");
+        expect(document.body.querySelector('[data-testid="o6"]')?.getAttribute("data-slot")).toBe("sheet-overlay");
+    });
+
+    // v5 parity, not a bug (ADR-0085, per modalClickThrough()): reka gates the
+    // overlay element itself on the dialog root's `modal` flag, so
+    // click-through removes it entirely and overlayAttributes has nothing to
+    // land on. Recorded deliberately rather than left to be found by
+    // experiment.
+    it("applies overlayAttributes to nothing under click-through, deliberately", async () => {
+        mount(OrielModal, {
+            props: { node: modalNode({ clickThrough: true, windowAttributes: { "data-testid": "w7" }, overlayAttributes: { "data-testid": "o7" } }), chrome },
+        });
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="w7"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="o7"]')).toBeNull();
+        expect(document.body.querySelector('[data-slot="dialog-overlay"]')).toBeNull();
+    });
+
+    it("changes nothing when the node carries no windowAttributes bag", async () => {
+        mount(OrielModal, { props: { node: modalNode({}), chrome } });
+        await nextTick();
+        const without = document.body.querySelector('[data-slot="dialog-content"]')?.outerHTML;
+        document.body.querySelector('[data-slot="dialog-content"]')?.remove();
+
+        mount(OrielModal, { props: { node: modalNode({ windowAttributes: {} }), chrome } });
+        await nextTick();
+        const withEmptyBag = document.body.querySelector('[data-slot="dialog-content"]')?.outerHTML;
+
+        expect(without).toBeDefined();
+        expect(without).toBe(withEmptyBag);
+    });
+});

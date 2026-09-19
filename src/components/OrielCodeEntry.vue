@@ -39,6 +39,12 @@ const props = defineProps<{
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
+    /**
+     * ADR-0085, forwarded to `OrielEntryFrame`'s own `<dl>` only. Never read here:
+     * this adapter's one `v-html` sink is `value.html`, a server-generated and
+     * phiki-escaped string, entirely unrelated to this author-supplied bag.
+     */
+    extraEntryWrapperAttributes?: Record<string, unknown>;
     copyable?: boolean;
     copyMessage?: string;
     copyLabel?: string;
@@ -71,6 +77,7 @@ const clipboard = useOrielClipboard({
         :url="url"
         :url-in-new-tab="urlInNewTab"
         :action="action"
+        :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
         <div class="relative" data-slot="code-entry">
             <!-- ADR-0053 D1: server-GENERATED highlighter markup over the record's

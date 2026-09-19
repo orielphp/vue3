@@ -559,6 +559,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         :hint-icon="hintIcon"
         :hint-icon-tooltip="hintIconTooltip"
         :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
         :error="hasError ? (error ?? 'true') : undefined"
         :errors="errors"
         :control-id="id"

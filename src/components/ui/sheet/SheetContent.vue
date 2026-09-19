@@ -18,6 +18,8 @@ interface SheetContentProps extends DialogContentProps {
   class?: HTMLAttributes['class']
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
+  // oriel edit (ADR-0085): see the v-bind on SheetOverlay below.
+  overlayAttributes?: Record<string, unknown>
 }
 
 defineOptions({
@@ -30,14 +32,22 @@ const props = withDefaults(defineProps<SheetContentProps>(), {
 })
 const emits = defineEmits<DialogContentEmits>()
 
-const delegatedProps = reactiveOmit(props, 'class', 'side', 'showCloseButton')
+const delegatedProps = reactiveOmit(props, 'class', 'side', 'showCloseButton', 'overlayAttributes')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
 </script>
 
 <template>
   <DialogPortal>
-    <SheetOverlay />
+      <!-- oriel edit (ADR-0085): forward an author attribute bag to the
+           overlay. v5 has `extraModalOverlayAttributes()` and the backdrop is
+           the element it names, but this wrapper renders its overlay with no
+           props at all, so nothing outside this file can reach it. The only
+           route that avoids editing here is re-implementing this wrapper in an
+           adapter, which is the lookalike the same rule (CLAUDE.md 12) forbids
+           outright — which is what makes this edit the unavoidable one. It is
+           two lines: a prop, and this v-bind. -->
+    <SheetOverlay v-bind="overlayAttributes" />
     <DialogContent
       data-slot="sheet-content"
       :data-side="side"

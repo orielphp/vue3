@@ -18,19 +18,29 @@ defineOptions({
   inheritAttrs: false,
 })
 
-const props = withDefaults(defineProps<DialogContentProps & { class?: HTMLAttributes['class'], showCloseButton?: boolean }>(), {
+// oriel edit (ADR-0085): `overlayAttributes` added to the prop type, and omitted
+// from the forward below so it never reaches reka's DialogContent.
+const props = withDefaults(defineProps<DialogContentProps & { class?: HTMLAttributes['class'], showCloseButton?: boolean, overlayAttributes?: Record<string, unknown> }>(), {
   showCloseButton: true,
 })
 const emits = defineEmits<DialogContentEmits>()
 
-const delegatedProps = reactiveOmit(props, 'class')
+const delegatedProps = reactiveOmit(props, 'class', 'overlayAttributes')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
 </script>
 
 <template>
   <DialogPortal>
-    <DialogOverlay />
+      <!-- oriel edit (ADR-0085): forward an author attribute bag to the
+           overlay. v5 has `extraModalOverlayAttributes()` and the backdrop is
+           the element it names, but this wrapper renders its overlay with no
+           props at all, so nothing outside this file can reach it. The only
+           route that avoids editing here is re-implementing this wrapper in an
+           adapter, which is the lookalike the same rule (CLAUDE.md 12) forbids
+           outright — which is what makes this edit the unavoidable one. It is
+           two lines: a prop, and this v-bind. -->
+    <DialogOverlay v-bind="overlayAttributes" />
     <DialogContent
       data-slot="dialog-content"
       v-bind="{ ...$attrs, ...forwarded }"

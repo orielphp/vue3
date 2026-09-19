@@ -94,6 +94,7 @@ function onSwatch(event: Event): void {
         :hint-icon="hintIcon"
         :hint-icon-tooltip="hintIconTooltip"
         :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
         :error="error"
         :errors="errors"
         :control-id="id"

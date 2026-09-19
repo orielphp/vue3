@@ -23,6 +23,8 @@ const props = defineProps<{
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
+    /** ADR-0085, forwarded to `OrielEntryFrame`'s own `<dl>`; see its doc comment. */
+    extraEntryWrapperAttributes?: Record<string, unknown>;
     copyable?: boolean;
     copyMessage?: string;
 }>();
@@ -42,6 +44,7 @@ const blank = computed(() => isBlank(props.value));
         :url="url"
         :url-in-new-tab="urlInNewTab"
         :action="action"
+        :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
         <OrielTableCell :column="{ key: label, type: 'color', copyable, copyMessage }" :value="value" />
     </OrielEntryFrame>

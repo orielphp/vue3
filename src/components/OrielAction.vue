@@ -109,6 +109,12 @@ const badge = computed(() => {
 
 const badgeSurface = computed(() => surfaceColor(actionProps.value.badgeColor, "action badge"));
 
+// ADR-0085. RAW per ADR-0083 D1, v-bound LAST on both Buttons below so the
+// author's key wins a name collision (`class` is the one exception Vue always
+// concatenates rather than lets either side win outright); see
+// fields/OrielFieldFrame.vue for the full reasoning behind that rule.
+const extraAttributes = computed(() => actionProps.value.extraAttributes);
+
 // ADR-0082: keyBindings(). The shortcut fires the SAME onClick the button does,
 // so a confirming action opens its dialog and a form modal opens its modal
 // rather than the shortcut growing a second dispatch path that could drift.
@@ -157,6 +163,7 @@ function onClick(): void {
                 :class="cn(surface.class, props.class)"
                 :disabled="disabled || busy"
                 :aria-label="hasCustomContent ? label : undefined"
+                v-bind="extraAttributes"
             >
                 <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 <slot name="content">{{ label }}</slot>
@@ -186,6 +193,7 @@ function onClick(): void {
         :class="cn(surface.class, props.class)"
         :disabled="disabled || busy"
         :aria-label="hasCustomContent ? label : undefined"
+        v-bind="extraAttributes"
         @click="onClick"
     >
         <LoaderCircle v-if="busy" class="size-4 animate-spin" />

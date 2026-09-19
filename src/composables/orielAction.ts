@@ -48,6 +48,20 @@ export interface OrielActionModal {
     cancelAction?: boolean;
     /** Dismissal closes the ancestors too, where cancelParentActions is success-only. */
     cancelParentActionsOnClose?: boolean;
+    /**
+     * ADR-0085. RAW per ADR-0083 D1, two separate bags because they land on
+     * two separate elements and must never merge onto one: windowAttributes on
+     * the modal's own card, overlayAttributes on the backdrop (the vendored
+     * `ui/dialog/DialogContent.vue` and `ui/sheet/SheetContent.vue` carry the
+     * "oriel edit (ADR-0085)" prop bridge that forwards the latter onto their
+     * `DialogOverlay`/`SheetOverlay`). The collision rule (author's key wins,
+     * `class` concatenates) is documented once, on
+     * `fields/OrielFieldFrame.vue`'s `extraFieldWrapperAttributes`.
+     * `overlayAttributes` lands on nothing when `clickThrough` is set, because
+     * that flag removes the overlay element entirely (v5 parity, not a gap).
+     */
+    windowAttributes?: Record<string, unknown>;
+    overlayAttributes?: Record<string, unknown>;
 }
 
 /**
@@ -87,6 +101,13 @@ export interface OrielActionProps {
      * endpoint belongs to the form, and OrielAction routes the click there.
      */
     savesForm?: boolean;
+    /**
+     * ADR-0085. RAW per ADR-0083 D1: passing e.g. `onclick` through unfiltered
+     * is the channel working as designed. The collision rule (author's key
+     * wins, `class` concatenates) is documented once, on
+     * `fields/OrielFieldFrame.vue`'s `extraFieldWrapperAttributes`.
+     */
+    extraAttributes?: Record<string, unknown>;
 }
 
 /**

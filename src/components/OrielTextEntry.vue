@@ -25,6 +25,8 @@ const props = defineProps<OrielAffixProps & {
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
+    /** ADR-0085, forwarded to `OrielEntryFrame`'s own `<dl>`; see its doc comment. */
+    extraEntryWrapperAttributes?: Record<string, unknown>;
     badge?: boolean;
     color?: string;
     limit?: number;
@@ -87,6 +89,7 @@ function toggle(): void {
         :url="url"
         :url-in-new-tab="urlInNewTab"
         :action="action"
+        :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
         <OrielAffixes
             :prefix="prefix"
