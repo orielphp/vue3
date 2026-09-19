@@ -2,8 +2,10 @@
 import { ChevronDown } from "@lucide/vue";
 import { computed, inject, ref, useId, watch } from "vue";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import OrielContainerIcon from "@/components/layout/OrielContainerIcon.vue";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
+import { cn } from "@/lib/utils";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { useConcealedErrors } from "@/composables/orielConcealedErrors";
 import { hashString } from "@/lib/hashString";
@@ -14,19 +16,55 @@ import { defaultRegistry, registryKey } from "@/registry";
 // content is a grid context), so it renders its own subtree.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
-const props = defineProps<{
+// `contained` defaults to true: the wire omits it at that default and emits
+// false when an author turns the surface off, the same shape `native` and
+// `inline` already use. Vue casts an ABSENT boolean prop to false, so the
+// default has to be restored here or every section renders uncontained.
+const props = withDefaults(defineProps<{
     heading?: string;
     description?: string;
     collapsible?: boolean;
     collapsed?: boolean;
     persistCollapsed?: boolean;
     columns?: number | Record<string, unknown>;
+    /** The container chrome (ADR-0086). */
+    icon?: string;
+    iconColor?: string;
+    iconSize?: string;
+    compact?: boolean;
+    secondary?: boolean;
+    divided?: boolean;
+    /** Only ever false on the wire: `contained` is v5's default. */
+    contained?: boolean;
     node: OrielNode;
-}>();
+}>(), { contained: true });
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 const aside = computed<OrielNode[]>(() => props.node.slots?.aside ?? []);
 const footer = computed<OrielNode[]>(() => props.node.slots?.footer ?? []);
+const afterHeader = computed<OrielNode[]>(() => props.node.slots?.["after-header"] ?? []);
+
+const isContained = computed(() => props.contained);
+
+/**
+ * A section with no surface of its own (ADR-0086, v5's `contained(false)`):
+ * the card's fill, ring, rounding and inline padding all go, and what is left
+ * is the heading and content stacked on the page. The vendored card keeps its
+ * vertical rhythm, which is what stops an uncontained section from collapsing
+ * onto the block above it.
+ */
+const cardClass = computed(() =>
+    cn(
+        isContained.value
+            ? [props.compact ? "rounded-lg" : "", props.secondary ? "bg-muted/40" : ""]
+            : "overflow-visible rounded-none bg-transparent ring-0",
+    ),
+);
+
+/** Compact is the vendored card's own `sm` size, not a second padding scale. */
+const cardSize = computed(() => (props.compact === true ? "sm" : undefined));
+
+const edgeClass = computed(() => (isContained.value ? "" : "px-0"));
 
 // The collapse trigger's accessible name is the heading itself (ADR-0028 L5),
 // so a heading-less section cannot offer a nameable trigger and ignores the
@@ -141,30 +179,56 @@ useConcealedErrors(
 </script>
 
 <template>
-    <Card>
-        <CardHeader v-if="heading || description">
-            <CardTitle v-if="heading">
-                <h2 v-if="!isCollapsible">{{ heading }}</h2>
-                <h2 v-else>
-                    <button
-                        type="button"
-                        class="flex w-full items-center justify-between gap-2 text-left"
-                        :aria-expanded="open"
-                        :aria-controls="contentId"
-                        @click="open = !open"
-                    >
-                        {{ heading }}
-                        <ChevronDown
-                            class="size-4 shrink-0 transition-transform"
-                            :class="open ? '' : '-rotate-90'"
-                            aria-hidden="true"
-                        />
-                    </button>
-                </h2>
-            </CardTitle>
-            <CardDescription v-if="description">{{ description }}</CardDescription>
+    <Card :data-size="cardSize" :class="cardClass">
+        <!--
+            The header is a flex ROW rather than the vendored card's own grid
+            (ADR-0086). v5 lays a section header out the same way — icon, then a
+            text container, then the after-header region — and the card's grid
+            has two columns, which cannot seat an icon beside a title-plus-
+            description block without a third.
+
+            The icon sits OUTSIDE the collapse trigger, which is the structural
+            half of ADR-0028 L5: the trigger's accessible name is computed from
+            its own text content, so an icon that is never inside it cannot
+            change that name whatever its aria state. It carries aria-hidden as
+            well, because it is decorative in its own right.
+        -->
+        <CardHeader
+            v-if="heading || description || icon || afterHeader.length > 0"
+            :class="cn('flex flex-row items-start gap-3', edgeClass)"
+        >
+            <OrielContainerIcon :icon="icon" :color="iconColor" :size="iconSize" class="mt-0.5" />
+            <div v-if="heading || description" class="grid min-w-0 flex-1 gap-1">
+                <CardTitle v-if="heading">
+                    <h2 v-if="!isCollapsible">{{ heading }}</h2>
+                    <h2 v-else>
+                        <button
+                            type="button"
+                            class="flex w-full items-center justify-between gap-2 text-left"
+                            :aria-expanded="open"
+                            :aria-controls="contentId"
+                            @click="open = !open"
+                        >
+                            {{ heading }}
+                            <ChevronDown
+                                class="size-4 shrink-0 transition-transform"
+                                :class="open ? '' : '-rotate-90'"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </h2>
+                </CardTitle>
+                <CardDescription v-if="description">{{ description }}</CardDescription>
+            </div>
+            <div
+                v-if="afterHeader.length > 0"
+                class="flex shrink-0 items-center gap-2 self-center"
+                data-oriel-section-after-header
+            >
+                <OrielNodeRenderer v-for="child in afterHeader" :key="child.key" :node="child" />
+            </div>
         </CardHeader>
-        <CardContent v-if="children.length > 0" v-show="open" :id="contentId">
+        <CardContent v-if="children.length > 0" v-show="open" :id="contentId" :class="edgeClass">
             <!--
                 The aside sits beside the content from md up and stacks below it
                 (ADR-0032 P3). The section's own columns() grid governs the
@@ -172,13 +236,13 @@ useConcealedErrors(
             -->
             <div v-if="aside.length > 0" class="flex flex-col gap-4 md:flex-row md:items-start">
                 <div class="w-full flex-1">
-                    <OrielGridContext :nodes="children" :columns="props.columns" :default-columns="1" />
+                    <OrielGridContext :nodes="children" :columns="props.columns" :default-columns="1" :divided="divided" />
                 </div>
                 <div class="w-full md:max-w-xs" data-oriel-section-aside>
                     <OrielNodeRenderer v-for="child in aside" :key="child.key" :node="child" />
                 </div>
             </div>
-            <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="1" />
+            <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="1" :divided="divided" />
         </CardContent>
         <!--
             v-if, not the content region's v-show. The vendored card reads
@@ -192,7 +256,11 @@ useConcealedErrors(
             ADR-0032 T2 reveal; a footer holds supplementary chrome, so
             remounting it costs nothing.
         -->
-        <CardFooter v-if="footer.length > 0 && open" data-oriel-section-footer>
+        <CardFooter
+            v-if="footer.length > 0 && open"
+            :class="cn(isContained ? '' : 'rounded-none bg-transparent px-0')"
+            data-oriel-section-footer
+        >
             <OrielNodeRenderer v-for="child in footer" :key="child.key" :node="child" />
         </CardFooter>
     </Card>
