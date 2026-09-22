@@ -1,13 +1,21 @@
-const INTERACTIVE_SELECTOR = 'a, button, input, select, label, [role="menuitem"]';
+const INTERACTIVE_SELECTOR = 'a, button, input, select, label, [role="menuitem"], [role="option"], [role="listbox"]';
 
 /**
  * Whether a row click originated from an interactive descendant (a link, a
- * button such as the row-actions kebab trigger, a form control, or a menu
- * item) that should handle its own click rather than trigger row navigation
- * (ADR-0017 D5). The dropdown menu's own content is portalled outside the
- * row's DOM entirely (OrielActionGroup's DropdownMenuPortal), so only its
- * trigger button needs this guard in practice; the check stays generic
- * rather than assuming that structure.
+ * button such as the row-actions kebab trigger, a form control, a menu item, or
+ * an option inside a listbox) that should handle its own click rather than
+ * trigger row navigation (ADR-0017 D5).
+ *
+ * THE LISTBOX ROLES ARE NOT DEFENSIVE, and the reason they were missing is worth
+ * keeping. This guard was written when every overlay in a row portalled its
+ * content out of the row's DOM: the dropdown menu does (OrielActionGroup's
+ * DropdownMenuPortal) and so does reka's Select, so only their triggers, which
+ * are buttons, ever reached this check. The searchable editable cell is the first
+ * overlay that renders its list INSIDE the row, and a reka ComboboxItem is a
+ * `<div role="option">` rather than any of the elements named above, so choosing
+ * an option committed the edit and then navigated away from the table. Relying on
+ * every future overlay to remember to portal is the fragile half of that
+ * arrangement; naming the roles here is the half that holds.
  */
 export function isInteractiveDescendant(target: EventTarget | null): boolean {
     if (!(target instanceof Element)) {

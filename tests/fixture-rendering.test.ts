@@ -2448,6 +2448,39 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.html()).not.toContain("Grace Hopper");
     },
 
+    "nodes/table-editable-searchable.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/table-editable-searchable.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The cell seeds its input on MOUNT, because reka re-runs displayValue
+        // only from resetSearchTerm and so paints nothing at first render.
+        await nextTick();
+
+        // Two searchable select columns, two rows: every cell is a combobox and
+        // none is a listbox. The absence below is the assertion the flag is doing
+        // something, and the presence beside it is its positive control.
+        expect(wrapper.findAll('[data-slot="table-edit-select-search"]')).toHaveLength(4);
+        expect(wrapper.findAll('[data-slot="table-edit-select"]')).toHaveLength(0);
+
+        const inputs = wrapper.findAll('[data-slot="table-edit-select-search"]');
+        const named = (label: string) => inputs.find((i) => i.attributes("aria-label") === label)!;
+
+        // The composed ADR-0033 C1 name moved onto the input, which is the control
+        // a reader focuses in this mode.
+        expect(named("Status for Ship the wire")).toBeDefined();
+
+        // A table-wide list still names the value it holds, and the LAZY column
+        // still does so from the cell's own pair with nothing fetched. Row 2 holds
+        // nothing, so its input is empty and the placeholder speaks.
+        expect((named("Status for Ship the wire").element as HTMLInputElement).value).toBe("To do");
+        expect((named("Owner for Ship the wire").element as HTMLInputElement).value).toBe("Ada Lovelace");
+        expect((named("Owner for Write the guide").element as HTMLInputElement).value).toBe("");
+        expect(named("Owner for Write the guide").attributes("placeholder")).toBe("Unassigned");
+
+        // Nothing was fetched to render any of it: the lazy request happens on
+        // open, and this is the mounted state.
+        expect(wrapper.html()).not.toContain("Grace Hopper");
+    },
     "nodes/table-cell-links.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-cell-links.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

@@ -24,6 +24,7 @@ function mountCell(column: Record<string, unknown>, cell: unknown) {
             expiredLabel: "Your session has expired. Reload the page and try again.",
             optionsLoadingLabel: "Loading…",
             optionsEmptyLabel: "No options",
+            optionsNoResultsLabel: "No results found",
         },
     });
 }
@@ -40,6 +41,14 @@ beforeEach(() => {
 
 function lastBody(): Record<string, unknown> {
     return bodyOf(requests);
+}
+
+// The options debounce is a real setTimeout, which settle() does not reach: it
+// flushes microtasks only. One macrotask turn past it, then the usual settle for
+// the response the timer fires.
+async function debounced(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    await settle();
 }
 
 describe("toggle cell", () => {
@@ -503,4 +512,234 @@ describe("checkbox cell", () => {
 
         await settle();
     });
+});
+
+describe("searchable select cell (v5's searchableOptions)", () => {
+    // The flag swaps the presentation and nothing else: the same option pairs,
+    // the same commit path, the same per-row whitelist. What it adds is a filter
+    // input, and the three states a filtered list can be in.
+
+    it("swaps the listbox for a combobox, and only when the column asks", () => {
+        const searchable = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                searchableOptions: true,
+                options: [
+                    { value: "a", label: "Ada Lovelace" },
+                    { value: "g", label: "Grace Hopper" },
+                ],
+            },
+            { value: "a" },
+        );
+
+        expect(searchable.find('[data-slot="table-edit-select-search"]').exists()).toBe(true);
+        expect(searchable.find('[data-slot="table-edit-select"]').exists()).toBe(false);
+
+        // The positive control the suppression above needs: without the flag the
+        // listbox is still what renders, so the assertion is reading the flag
+        // rather than a combobox that merely failed to mount.
+        const plain = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                options: [{ value: "a", label: "Ada Lovelace" }],
+            },
+            { value: "a" },
+        );
+
+        expect(plain.find('[data-slot="table-edit-select"]').exists()).toBe(true);
+        expect(plain.find('[data-slot="table-edit-select-search"]').exists()).toBe(false);
+    });
+
+    it("carries the composed accessible name on the input the reader focuses", () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                searchableOptions: true,
+                options: [{ value: "a", label: "Ada Lovelace" }],
+            },
+            { value: "a" },
+        );
+
+        // The name moves with the control: a combobox's input is what takes
+        // focus, where the listbox mode named its trigger.
+        expect(wrapper.get('[data-slot="table-edit-select-search"]').attributes("aria-label")).toBe(
+            "Field for Apollo",
+        );
+    });
+
+    it("sends the typed term to the row's own options url", async () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                optionsPerRecord: true,
+                optionsUrl: "/tasks/{key}/owner-options",
+                searchableOptions: true,
+                optionsSearchDebounce: 0,
+            },
+            { value: 3, selectedOptions: [{ value: 3, label: "Ada Lovelace" }] },
+        );
+
+        await wrapper.findComponent({ name: "ComboboxRoot" }).vm.$emit("update:open", true);
+        await settle();
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0]!.url).toBe("/tasks/7/owner-options?search=");
+        requests[0]!.respond(200, [{ value: 3, label: "Ada Lovelace" }]);
+        await settle();
+
+        // Rule 9: the term is something the CLIENT does, so the REQUEST is the
+        // assertion. A DOM-only check would pass on a combobox that filtered
+        // locally and never asked the server at all, which is the whole
+        // difference between this member and a cosmetic input.
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("grace");
+        await debounced();
+
+        expect(requests).toHaveLength(2);
+        expect(requests[1]!.url).toBe("/tasks/7/owner-options?search=grace");
+    });
+
+    it("tells a reader which empty list they are looking at", async () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                searchableOptions: true,
+                options: [{ value: "a", label: "Ada Lovelace" }],
+            },
+            { value: "a" },
+        );
+
+        await wrapper.findComponent({ name: "ComboboxRoot" }).vm.$emit("update:open", true);
+        await settle();
+
+        // A term nothing matches is NOT the same fact as a row with nothing to
+        // offer, and the two strings are separate so a reader can tell them
+        // apart. Asserted through the component's own state because reka renders
+        // the list into a portal outside this wrapper.
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("zzz");
+        await settle();
+
+        expect(wrapper.get('[data-slot="table-edit-select-no-results"]').text()).toBe("No results found");
+        expect(wrapper.find('[data-slot="table-edit-select-empty"]').exists()).toBe(false);
+
+        // The positive control the suppression above needs: with the term
+        // cleared, the same open list shows its options and no status line at
+        // all, so the assertion is reading the TERM rather than a list that
+        // simply never rendered.
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("");
+        await settle();
+
+        expect(wrapper.find('[data-slot="table-edit-select-no-results"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-slot="table-edit-select-option"]').length).toBeGreaterThan(0);
+    });
+
+    it("commits a chosen option through the same endpoint the listbox uses", async () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                searchableOptions: true,
+                options: [
+                    { value: "a", label: "Ada Lovelace" },
+                    { value: "g", label: "Grace Hopper" },
+                ],
+            },
+            { value: "a" },
+        );
+
+        await wrapper.findComponent({ name: "ComboboxRoot" }).vm.$emit("update:modelValue", "g");
+        await settle();
+
+        expect(requests).toHaveLength(1);
+        expect(lastBody()).toEqual({ key: "7", column: "field", value: "g" });
+    });
+});
+
+it("lets a row with nothing to offer still be cleared", async () => {
+    // The clear affordance is not a search result. A row that offers no
+    // candidate can still be emptied, which is what the listbox mode beside this
+    // one has always done, and gating the placeholder on the list state would
+    // have made "no candidates" quietly mean "cannot be cleared".
+    const wrapper = mountCell(
+        {
+            type: "select",
+            editable: { url: "/c" },
+            searchableOptions: true,
+            optionsPerRecord: true,
+            placeholder: "Unassigned",
+        },
+        { value: null, options: [] },
+    );
+
+    await wrapper.findComponent({ name: "ComboboxRoot" }).vm.$emit("update:open", true);
+    await settle();
+
+    // Both are present: the word for a row that offers nothing, AND the choice
+    // that empties it.
+    expect(wrapper.get('[data-slot="table-edit-select-empty"]').text()).toBe("No options");
+    expect(wrapper.get('[data-slot="table-edit-select-option"]').text()).toBe("Unassigned");
+
+    // The positive control: a column that refuses clearing offers neither the
+    // placeholder nor anything else, so the presence above is the FLAG rather
+    // than an item that renders unconditionally.
+    const unclearable = mountCell(
+        {
+            type: "select",
+            editable: { url: "/c" },
+            searchableOptions: true,
+            optionsPerRecord: true,
+            selectablePlaceholder: false,
+        },
+        { value: null, options: [] },
+    );
+
+    await unclearable.findComponent({ name: "ComboboxRoot" }).vm.$emit("update:open", true);
+    await settle();
+
+    expect(unclearable.get('[data-slot="table-edit-select-empty"]').text()).toBe("No options");
+    expect(unclearable.find('[data-slot="table-edit-select-option"]').exists()).toBe(false);
+});
+
+it("keeps naming the value after a pick, not the id behind it", async () => {
+    // The defect this pins was found in the browser and is invisible to a DOM
+    // snapshot taken before a selection: reka rewrites the input from its own
+    // resetSearchTerm on every pick and close, and with no displayValue it writes
+    // the stringified MODEL, so the cell showed a raw id the moment a reader
+    // chose something. v-model alone cannot cover that, and displayValue alone
+    // cannot cover the mount.
+    const wrapper = mountCell(
+        {
+            type: "select",
+            editable: { url: "/c" },
+            searchableOptions: true,
+            options: [
+                { value: 1, label: "Ada Lovelace" },
+                { value: 2, label: "Grace Hopper" },
+            ],
+        },
+        { value: 1 },
+    );
+
+    await settle();
+
+    const input = () => wrapper.get('[data-slot="table-edit-select-search"]').element as HTMLInputElement;
+
+    // At rest, before anything is touched.
+    expect(input().value).toBe("Ada Lovelace");
+
+    // reka calls displayValue with the newly picked value on reset; this is that
+    // call, and it must answer with a label rather than "2".
+    expect(
+        (wrapper.vm as unknown as { labelForComboValue: (v: unknown) => string }).labelForComboValue(2),
+    ).toBe("Grace Hopper");
+
+    // The positive control for the fallback: a value no list explains still
+    // reads as itself rather than as an empty cell.
+    expect(
+        (wrapper.vm as unknown as { labelForComboValue: (v: unknown) => string }).labelForComboValue(99),
+    ).toBe("99");
 });

@@ -102,6 +102,11 @@ export interface TableTranslations {
     // neighbour has choices. A table-wide list reaches neither state.
     editOptionsLoading?: string;
     editOptionsEmpty?: string;
+    // The searchable cell's own state (v5's `searchableOptions()`): a term that
+    // matched nothing. Separate from editOptionsEmpty because "this row offers
+    // nothing" and "nothing here matches what you typed" are different facts,
+    // and a reader who has just typed needs to be told which they are seeing.
+    editOptionsNoResults?: string;
     // ADR-0034: the footer summary region's accessible name. The two row
     // headings ("This page", "Total") are NOT here: which rows exist is a
     // server decision, so they ride the rows themselves.
