@@ -27,6 +27,14 @@ export interface CellEditEndpoint {
     url: string;
     method?: string;
     disabled?: boolean;
+    /**
+     * The `name` the drawn control carries, for native form participation
+     * (ADR-0094). Both boolean primitives are ARIA-emulating buttons that emit
+     * their hidden native input only when this is supplied, so an absent name is
+     * a control that posts nothing — which is what every editable cell was
+     * before this key existed.
+     */
+    name?: string;
 }
 
 export interface UseCellEdit<T> {

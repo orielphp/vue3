@@ -669,6 +669,74 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Choose the file to read.");
     },
 
+    "nodes/table-editable-boolean-pair.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-editable-boolean-pair.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0094: the two boolean cells side by side, announcing DIFFERENT
+        // roles off the same cell shape, and each posting a native input
+        // because a name reached it.
+        const checkbox = wrapper.get('[data-slot="table-edit-checkbox"]');
+        const toggle = wrapper.get('[data-slot="table-edit-toggle"]');
+
+        expect(checkbox.attributes("role")).toBe("checkbox");
+        expect(toggle.attributes("role")).toBe("switch");
+        expect(wrapper.findAll('input[type="checkbox"][name="done"]')).toHaveLength(1);
+        expect(wrapper.findAll('input[type="checkbox"][name="archived"]')).toHaveLength(1);
+    },
+
+    "nodes/table-filters-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-filters-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0094: the two replaced words arrive through translations rather
+        // than through keys of their own, the icon rides its own key because it
+        // has no string home, and the chip row is gone.
+        expect(wrapper.get('[data-slot="table-filters-trigger"]').attributes("aria-label")).toBe("Narrow this down");
+        expect(node.props?.filtersTriggerIcon).toBe("funnel");
+        expect(wrapper.findAll('[data-slot="table-filter-chip"]')).toHaveLength(0);
+    },
+
+    "nodes/builder-block-headings.json": () => {
+        const node = loadFixture<OrielNode>("nodes/builder-block-headings.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0094: the header row survives with both flags off; only the words
+        // leave. The picker and the add control are the control that the field
+        // is otherwise intact.
+        expect(node.props?.blockLabels).toBe(false);
+        expect(node.props?.blockNumbers).toBe(false);
+        expect(wrapper.find('[data-slot="oriel-builder-item-label"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain("Add block");
+    },
+
+    "nodes/wizard-hidden-label.json": () => {
+        const node = loadFixture<OrielNode>("nodes/wizard-hidden-label.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0094: the strip is still there and so is the word — as the
+        // button's accessible name rather than as a visible label. The
+        // unflagged sibling is the control.
+        const hidden = wrapper.get('[data-oriel-wizard-step="upload"]');
+        expect(hidden.get("span.sr-only").text()).toBe("Upload");
+        expect(wrapper.get('[data-oriel-wizard-panel="upload"]').attributes("aria-labelledby")).toBe(hidden.attributes("id"));
+        expect(wrapper.get('[data-oriel-wizard-step="map-the-columns"]').find("span.sr-only").text()).not.toBe("Map the columns");
+    },
+
+    "nodes/morph-to-select-toggle-buttons.json": () => {
+        const node = loadFixture<OrielNode>("nodes/morph-to-select-toggle-buttons.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0094: only the TYPE half changes drawing. The fieldset and the
+        // key select are the same two nodes the plain morph fixture pins.
+        const fieldset = node.children?.[0];
+        expect(fieldset?.type).toBe("fieldset");
+        expect(fieldset?.children?.[0]?.type).toBe("toggle-buttons");
+        expect(fieldset?.children?.[0]?.props?.inline).toBe(true);
+        expect(fieldset?.children?.[1]?.type).toBe("select");
+        expect(wrapper.findAll('[role="radiogroup"]')).toHaveLength(1);
+    },
+
     "nodes/action-steps.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-steps.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
