@@ -59,6 +59,7 @@ function cellAriaLabel(): string {
         :expired-label="tr('editExpired', 'Your session has expired. Reload the page and try again.')"
         :options-loading-label="tr('editOptionsLoading', 'Loading…')"
         :options-empty-label="tr('editOptionsEmpty', 'No options')"
+        :options-no-results-label="tr('editOptionsNoResults', 'No results found')"
     />
     <a
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'cell-link'"
