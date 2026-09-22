@@ -329,6 +329,41 @@ describe("the stepper's markup and ARIA", () => {
         expect(wrapper.find('[data-slot="wizard-next"]').exists()).toBe(true);
     });
 
+    // ADR-0094. The flag hides the WORD and not the NAME, which is the whole of
+    // why the refusal it replaces was wrong, so the assertion that matters is
+    // that the button still reads its label after the pixels go. The unflagged
+    // sibling step is the positive control.
+    it("takes a step's label out of the picture without taking its name", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: formWithWizard({}, [
+                    {
+                        type: "step",
+                        key: "details",
+                        props: { label: "Details", hiddenLabel: true, icon: "circle-check" },
+                        children: [{ type: "text-input", props: { name: "name", label: "Name" } }],
+                    },
+                    {
+                        type: "step",
+                        key: "plan",
+                        props: { label: "Plan" },
+                        children: [{ type: "text-input", props: { name: "seats", label: "Seats" } }],
+                    },
+                ]),
+            },
+        });
+
+        const hidden = wrapper.get('[data-oriel-wizard-step="details"]');
+        const shown = wrapper.get('[data-oriel-wizard-step="plan"]');
+
+        // The word is still in the accessible name of the button, which is what
+        // the panel's aria-labelledby resolves to.
+        expect(hidden.text()).toContain("Details");
+        expect(hidden.get("span.sr-only").text()).toBe("Details");
+        expect(shown.find("span.sr-only").text()).not.toBe("Plan");
+        expect(wrapper.get('[data-oriel-wizard-panel="details"]').attributes("aria-labelledby")).toBe(hidden.attributes("id"));
+    });
+
     it("announces each step's position, since the visual ordinal is hidden", () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
 

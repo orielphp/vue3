@@ -658,6 +658,35 @@ describe("the block chrome (ADR-0063)", () => {
             .find('[data-slot="oriel-builder-item-label"]').classes()).not.toContain("truncate");
     });
 
+    // ADR-0094. The two flags are a pair with a nesting between them, so the
+    // assertion that matters is the INTERACTION, not two independent booleans.
+    it("keeps the header row while dropping the words under blockLabels(false)", () => {
+        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }], { blockLabels: false }));
+
+        expect(wrapper.find('[data-slot="oriel-builder-item-header"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="oriel-builder-item-label"]').exists()).toBe(false);
+    });
+
+    it("numbers a block heading by default and stops when told to", () => {
+        const headingOf = (props: Record<string, unknown>) =>
+            mountBuilder(builderNode([{ type: "heading", text: "A" }], props)).wrapper
+                .get('[data-slot="oriel-builder-item-label"]').text();
+
+        expect(headingOf({})).toBe("Heading 1");
+        expect(headingOf({ blockNumbers: false })).toBe("Heading");
+    });
+
+    // The position survives the number leaving, which is the whole ground the
+    // refusal this replaces rested on.
+    it("still names each block by position in its controls without the number", () => {
+        const { wrapper } = mountBuilder(
+            builderNode([{ type: "heading", text: "A" }], { blockNumbers: false, collapsible: true }),
+        );
+
+        expect(wrapper.get('[data-slot="oriel-builder-item-label"]').text()).toBe("Heading");
+        expect(wrapper.html()).toContain("Collapse block 1");
+    });
+
     it("aligns the picker trigger where the wire says", () => {
         // reka's DropdownMenu root renders no element and the trigger is as-child,
         // so the button's own parent is already the alignment wrapper.

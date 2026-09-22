@@ -59,6 +59,7 @@ const steps = computed(() =>
     (props.node.children ?? []).map((child, index) => ({
         id: child.key ?? `step-${index + 1}`,
         label: typeof child.props?.label === "string" ? child.props.label : "",
+        hiddenLabel: child.props?.hiddenLabel === true,
         description: typeof child.props?.description === "string" ? child.props.description : undefined,
         icon: typeof child.props?.icon === "string" ? resolveIcon(child.props.icon) : null,
         completedIcon: typeof child.props?.completedIcon === "string" ? resolveIcon(child.props.completedIcon) : null,
@@ -304,7 +305,14 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                             <component :is="step.icon" v-else-if="step.icon" class="size-3.5" />
                             <template v-else>{{ index + 1 }}</template>
                         </span>
-                        <span class="min-w-0 truncate text-sm font-medium">{{ step.label }}</span>
+                        <!--
+                            hiddenLabel hides the WORD, never the name (ADR-0094).
+                            v5 does the same at `Wizard.php:484`: the text stays in
+                            the button and only its span goes sr-only, so the button
+                            keeps its accessible name and the panel's
+                            aria-labelledby still resolves to something readable.
+                        -->
+                        <span :class="step.hiddenLabel ? 'sr-only' : 'min-w-0 truncate text-sm font-medium'">{{ step.label }}</span>
                         <TriangleAlert v-if="hasErrors(step.id)" class="size-4 shrink-0 text-destructive" aria-hidden="true" data-oriel-wizard-step-error />
                     </span>
                     <span v-if="step.description" class="text-xs text-muted-foreground">{{ step.description }}</span>
