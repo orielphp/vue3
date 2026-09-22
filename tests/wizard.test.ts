@@ -61,6 +61,7 @@ const TRANSLATIONS = {
     hasErrors: "Contains errors",
     stepProgress: "Step :current of :total",
     unavailable: "That step could not be checked just now. Try again.",
+    cancel: "Cancel",
 };
 
 function wizardNode(props: Record<string, unknown> = {}, steps?: OrielNode[]): OrielNode {
@@ -292,12 +293,40 @@ describe("the stepper's markup and ARIA", () => {
         expect(wrapper.find('[role="tablist"]').exists()).toBe(false);
         expect(wrapper.find('[role="tab"]').exists()).toBe(false);
 
-        // The recorded divergence from v5, which puts role="tabpanel" on a panel
-        // that has no tab and no tablist. A panel here is a named group.
+        // A panel is a named group. This was recorded as a divergence from v5 for
+        // two years and is NOT one: measured at v5.8.4 and at v5.8.2 alike, v5's
+        // own step panel is role="group" named by aria-labelledby
+        // (Wizard/Step.php:177,180), with a source comment making the same
+        // argument. Corrected at ADR-0090. tabpanel DOES exist in v5, at
+        // Tabs/Tab.php:165, where there is a real tablist to own it.
         const panel = wrapper.get('[data-oriel-wizard-panel="details"]');
         expect(panel.attributes("role")).toBe("group");
         expect(panel.attributes("aria-labelledby")).toBe(wrapper.get('[data-oriel-wizard-step="details"]').attributes("id"));
         expect(wrapper.find('[role="tabpanel"]').exists()).toBe(false);
+    });
+
+    // ADR-0090. The member is one flag, and its whole cost is the panel's NAME:
+    // the button that names it lives inside the strip, so a bare removal would
+    // leave a dangling idref that axe reads as needs-review rather than as a
+    // violation. Asserted as a trio, with the shown case above as the positive
+    // control that the strip is normally there at all.
+    it("removes the strip under hiddenHeader and moves the panel's name onto itself", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: formWithWizard({ label: "Create a project", hiddenHeader: true }) },
+        });
+
+        expect(wrapper.find('[data-slot="wizard-steps"]').exists()).toBe(false);
+        expect(wrapper.findAll("[data-oriel-wizard-step]")).toHaveLength(0);
+
+        const panel = wrapper.get('[data-oriel-wizard-panel="details"]');
+        expect(panel.attributes("aria-labelledby")).toBeUndefined();
+        expect(panel.attributes("aria-label")).toBe("Details");
+        expect(panel.attributes("role")).toBe("group");
+
+        // The panels themselves survive: this hides the progress affordance, not
+        // the wizard.
+        expect(wrapper.findAll("[data-oriel-wizard-panel]")).toHaveLength(2);
+        expect(wrapper.find('[data-slot="wizard-next"]').exists()).toBe(true);
     });
 
     it("announces each step's position, since the visual ordinal is hidden", () => {
@@ -442,6 +471,33 @@ describe("the wizard's own label setters (ADR-0087)", () => {
         });
 
         expect(wrapper.find('[data-slot="wizard-cancel"]').exists()).toBe(false);
+    });
+
+    // ADR-0090, BREAKING. The control used to require the word; it now requires
+    // only the modal, and the word is the node's own chrome when nobody named
+    // one. This is the assertion that was missing entirely under the opt-in
+    // default: nothing anywhere pinned which way it went.
+    it("draws the cancel in a modal even when no author named the word", async () => {
+        const wrapper = mount(OrielModal, {
+            props: {
+                node: {
+                    type: "action",
+                    props: { label: "Set up", action: "/projects", modal: {} },
+                    children: [wizardNode()],
+                },
+                chrome: { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" },
+            },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+
+        const cancel = document.body.querySelector('[data-slot="wizard-cancel"]') as HTMLButtonElement | null;
+        expect(cancel).not.toBeNull();
+        expect(cancel?.textContent?.trim()).toBe("Cancel");
+        expect(cancel?.getAttribute("type")).toBe("button");
+
+        wrapper.unmount();
     });
 });
 
