@@ -649,6 +649,12 @@ export function useOrielTableState(props: TableStateProps) {
     }
 
     return {
+        // Exported rather than injected a second time by the poll (ADR-0094):
+        // the poll and the state visit must address the SAME region, and two
+        // independent injections of the same key can disagree the moment an
+        // envelopePropName override is present, which this resolution already
+        // accounts for above.
+        regionName,
         loading,
         commitSearch,
         searchesOnBlur,

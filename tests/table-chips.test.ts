@@ -196,3 +196,22 @@ describe("OrielTable filter chips breadth (ADR-0030)", () => {
         expect(wrapper.find('[data-slot="table-filter-chip"]').text()).toBe("Recent signups");
     });
 });
+
+/**
+ * ADR-0094. The suppression is one v-if, so the assertion that earns its place
+ * is the PAIR: the row is there without the flag and gone with it, and the
+ * trigger's own count is untouched either way — which is where Oriel's flag is
+ * narrower than v5's and where a careless port would have zeroed the badge too.
+ */
+describe("hiddenFilterIndicators (ADR-0094)", () => {
+    it("removes the chip row and leaves the trigger's count alone", () => {
+        const shown = renderTable(ACTIVE_TABLE);
+        const hidden = renderTable({ ...ACTIVE_TABLE, hiddenFilterIndicators: true });
+
+        expect(shown.findAll('[data-slot="table-filter-chip"]')).toHaveLength(1);
+        expect(hidden.findAll('[data-slot="table-filter-chip"]')).toHaveLength(0);
+
+        expect(shown.get('[data-slot="table-filters-count"]').text()).toBe("1");
+        expect(hidden.get('[data-slot="table-filters-count"]').text()).toBe("1");
+    });
+});

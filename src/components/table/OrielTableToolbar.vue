@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ListFilter } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -94,6 +93,7 @@ const props = defineProps<{
     // The toggle's icon per state (ADR-0071 D2's amendment). Absent unless an
     // author replaced one, so the defaults below are the renderer's own.
     reorderIcon?: string;
+    filtersTriggerIcon?: string;
     reorderActiveIcon?: string;
     columnManagerActive: boolean;
     columnManagerColumns: { key: string; label?: string }[];
@@ -121,6 +121,12 @@ const props = defineProps<{
 // `Table/Concerns/CanReorderRecords.php:76`, v5.7.6). The wire overrides either
 // state independently, so a table that renamed only the idle icon keeps the
 // default for the other.
+// The filters trigger's default glyph, minimized against server-side so the
+// wire carries the name only when the author moved it (ADR-0094).
+const FILTERS_TRIGGER_ICON = "list-filter";
+
+const filtersIconComponent = computed(() => resolveIcon(props.filtersTriggerIcon ?? FILTERS_TRIGGER_ICON));
+
 const REORDER_ICON = "arrow-up-down";
 const REORDER_DONE_ICON = "check";
 
@@ -297,7 +303,7 @@ function onTriggerClick(): void {
                             :aria-label="filtersLabel"
                             :title="filtersLabel"
                         >
-                            <ListFilter class="size-4" />
+                            <component :is="filtersIconComponent" class="size-4" />
                             <span
                                 v-if="props.activeFilterCount > 0"
                                 data-slot="table-filters-count"
@@ -333,7 +339,7 @@ function onTriggerClick(): void {
                             :aria-label="filtersLabel"
                             :title="filtersLabel"
                         >
-                            <ListFilter class="size-4" />
+                            <component :is="filtersIconComponent" class="size-4" />
                             <span
                                 v-if="props.activeFilterCount > 0"
                                 data-slot="table-filters-count"
@@ -364,7 +370,7 @@ function onTriggerClick(): void {
                     :aria-expanded="triggerTogglesBlock ? props.filtersOpen : undefined"
                     @click="onTriggerClick"
                 >
-                    <ListFilter class="size-4" />
+                    <component :is="filtersIconComponent" class="size-4" />
                     <span
                         v-if="props.activeFilterCount > 0"
                         data-slot="table-filters-count"
