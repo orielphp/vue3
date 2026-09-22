@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import { toast } from "vue-sonner";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, ListFilter, Minus } from "@lucide/vue";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, Minus } from "@lucide/vue";
 import { unrefElement } from "@vueuse/core";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
@@ -26,6 +26,8 @@ import {
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
+import { useOrielPoll } from "@/composables/orielPoll";
+import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import {
     filtersBlockWidthClass,
@@ -84,7 +86,7 @@ interface TableColumn {
     individuallySearchable?: boolean;
     // ADR-0033: the editable block (present only when the author declared an
     // endpoint), the select/text-input config, and the per-cell link or action.
-    editable?: { url: string; method?: string; disabled?: boolean };
+    editable?: { url: string; method?: string; disabled?: boolean; name?: string };
     options?: { value: unknown; label: unknown }[];
     placeholder?: string;
     selectablePlaceholder?: boolean;
@@ -272,6 +274,14 @@ const props = defineProps<{
     reconciledSelection?: SelectionPayload;
     // Saved views (ADR-0069). Absent on every table that declared none.
     savedViews?: TableSavedViews;
+    // Live loading (ADR-0094), in milliseconds. Absent unless the table asked,
+    // and suppressed server-side while the reorder mode is on.
+    pollingInterval?: number;
+    // Filters chrome (ADR-0094). The trigger glyph rides only when it moved off
+    // the renderer's own default; the label replaces its translation key in
+    // place, so it needs no prop.
+    filtersTriggerIcon?: string;
+    hiddenFilterIndicators?: boolean;
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -280,6 +290,7 @@ const props = defineProps<{
 // filtered empty state. A single instance owns the state; its handlers are
 // threaded into the toolbar, chip row, and pagination child regions.
 const {
+    regionName,
     loading,
     isSorted,
     toggleSort,
@@ -298,6 +309,18 @@ const {
     applyView,
     clearView,
 } = useOrielTableState(props);
+
+// Live loading (ADR-0094). The same composable Stat and Chart mount, over the
+// region the state visit already resolved, so a poll and a sort can never
+// address different props.
+useOrielPoll(
+    regionName,
+    computed(() => props.pollingInterval),
+);
+
+// The collapsible toggle draws the same glyph the toolbar trigger does, so it
+// reads the same wire key (ADR-0094).
+const filtersTriggerIconComponent = computed(() => resolveIcon(props.filtersTriggerIcon ?? "list-filter"));
 
 // A node owned string with its English tolerance fallback (ADR-0014).
 function tr(key: keyof TableTranslations, fallback: string): string {
@@ -1271,7 +1294,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 :aria-expanded="filtersOpen"
                 @click="setFiltersOpen(!filtersOpen)"
             >
-                <ListFilter class="size-4" />
+                <component :is="filtersTriggerIconComponent" class="size-4" />
                 {{ tr('filters', 'Filters') }}
                 <ChevronDown v-if="!filtersOpen" class="size-3.5" />
                 <ChevronUp v-else class="size-3.5" />
@@ -1312,6 +1335,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :reorder-active="isReordering"
             :on-toggle-reorder="toggleReordering"
             :reorder-icon="reorder?.icon"
+            :filters-trigger-icon="props.filtersTriggerIcon"
             :reorder-active-icon="reorder?.activeIcon"
             :column-manager-active="isManageable"
             :column-manager-columns="toggleableColumns"
@@ -1330,7 +1354,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :clear-view="clearView"
         />
 
+        <!--
+            ADR-0094. hiddenFilterIndicators() suppresses the chip row and
+            nothing else: the trigger's active count is client-derived and stays,
+            which is NARROWER than v5's flag, and deliberately so — v5's hides
+            three indicator sources and Oriel has only this one, the search term
+            never having been a chip here (ADR-0012 A2).
+        -->
         <OrielTableFilterChips
+            v-if="!props.hiddenFilterIndicators"
             :filters="filters"
             :set-filter="setFilter"
             :clear-filters="clearFilters"

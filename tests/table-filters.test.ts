@@ -506,3 +506,39 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
         expect(document.body.querySelector("[data-oriel-filter-loading]")).toBeNull();
     });
 });
+
+/**
+ * ADR-0094, family (a) at the renderer. The label needs no assertion of its own
+ * here — it replaces its translation key in place, so the shipped
+ * `translations` path already carries it — and what is new is the icon, which
+ * has FOUR draw sites and would otherwise be half-ported.
+ */
+describe("the filters trigger chrome (ADR-0094)", () => {
+    it("draws the wire's glyph on the trigger, and its own default without one", () => {
+        const base = {
+            id: "members",
+            columns: [{ key: "name", label: "Name" }],
+            rows: [{ _key: "1", name: "Ada" }],
+            filters: [{ name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }] }],
+            pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] },
+            translations: { filters: "Narrow this down" },
+        };
+
+        const custom = mount(OrielNodeRenderer, {
+            props: { node: { type: "table", props: { ...base, filtersTriggerIcon: "funnel" } } as OrielNode },
+        });
+        const fallback = mount(OrielNodeRenderer, {
+            props: { node: { type: "table", props: base } as OrielNode },
+        });
+
+        // The two draw DIFFERENT glyphs, which is the whole claim; comparing the
+        // rendered markup is what makes this independent of lucide's internals.
+        const customSvg = custom.get('[data-slot="table-filters-trigger"]').find("svg").html();
+        const fallbackSvg = fallback.get('[data-slot="table-filters-trigger"]').find("svg").html();
+
+        expect(customSvg).not.toBe(fallbackSvg);
+
+        // And the replaced label rides the translations block, not a new key.
+        expect(custom.get('[data-slot="table-filters-trigger"]').attributes("aria-label")).toBe("Narrow this down");
+    });
+});

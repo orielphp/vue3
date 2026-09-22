@@ -1,4 +1,27 @@
-import { ArrowUpDown, Calendar, Check, ChevronsUpDown, CircleAlert, CircleCheck, CircleQuestionMark, CircleX, Columns3, Hash, Inbox, Info, Mail, OctagonX, SlidersHorizontal, TrendingDown, TrendingUp, TriangleAlert, Type, Waypoints } from "@lucide/vue";
+import {
+    ArrowUpDown,
+    Calendar,
+    Check,
+    ChevronsUpDown,
+    CircleAlert,
+    CircleCheck,
+    CircleQuestionMark,
+    CircleX,
+    Columns3,
+    Funnel,
+    Hash,
+    Inbox,
+    Info,
+    ListFilter,
+    Mail,
+    OctagonX,
+    SlidersHorizontal,
+    TrendingDown,
+    TrendingUp,
+    TriangleAlert,
+    Type,
+    Waypoints,
+} from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
 
@@ -108,6 +131,13 @@ const registry: Record<string, Component> = {
     // nothing.
     "sliders-horizontal": SlidersHorizontal,
     "columns-3": Columns3,
+    // The filters trigger's own default and v5's own glyph for it
+    // (`Heroicon::Funnel`), registered on the same criterion as the pair above
+    // (ADR-0094): the trigger resolves `list-filter` itself, so leaving it out
+    // would make the DEFAULT unnameable, and `funnel` is what an author porting
+    // a v5 table reaches for first.
+    "list-filter": ListFilter,
+    funnel: Funnel,
 };
 
 /**
