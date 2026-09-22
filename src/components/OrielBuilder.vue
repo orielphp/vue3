@@ -80,11 +80,13 @@ const props = withDefaults(
     addActionAlignment?: string;
     itemHeaders?: boolean;
     truncateLabel?: boolean;
+    blockLabels?: boolean;
+    blockNumbers?: boolean;
     blockPickerColumns?: number | Record<string, number>;
     blockPickerWidth?: string;
     translations?: Partial<Translations>;
     }>(),
-    { itemHeaders: true, truncateLabel: true },
+    { itemHeaders: true, truncateLabel: true, blockLabels: true, blockNumbers: true },
 );
 
 const pickerWidthClass = computed(() => pickerWidth(props.blockPickerWidth, "blockPickerWidth"));
@@ -291,11 +293,13 @@ provide(orielFormKey, collection.nestedContext);
  * the column layout its own type asked for.
  *
  * The heading is the block's label followed by its position, which is v5's shape
- * (its blockNumbers() appends the number to the label). Numbering is
- * unconditional here rather than opt-in, the same divergence the repeater took:
- * several blocks of one type with identical headings and no way to refer to one
- * of them is not a state worth offering. An unknown block has no label, so it
- * falls back to its position alone.
+ * (its blockNumbers() appends the number to the label). ADR-0094 made the number
+ * optional, replacing the divergence that numbered unconditionally: the position
+ * is in the accessible name of every per-block control anyway, so dropping it
+ * from the heading still leaves a reader a way to name a block. An unknown block
+ * has no label at all, so it falls back to its position whatever the flag says —
+ * a flag that removes the number FROM a label has nothing to remove when there
+ * is no label, which is v5's own nesting one level up.
  */
 const renderedItems = computed(() =>
     items.value.map((item: CollectionItem, position: number) => ({
@@ -305,7 +309,9 @@ const renderedItems = computed(() =>
         heading:
             item.label === undefined
                 ? tr("item_position", { position: String(position + 1) })
-                : `${item.label} ${position + 1}`,
+                : props.blockNumbers
+                  ? `${item.label} ${position + 1}`
+                  : item.label,
         columns: columnsFor(item),
         nodes: withIndex(item.nodes, field.value, position),
     })),
@@ -416,13 +422,24 @@ async function focusGrip(id: number): Promise<void> {
                         <GripVertical class="size-4" aria-hidden="true" />
                     </button>
 
+                    <!--
+                        ADR-0094. blockLabels(false) removes the words and keeps
+                        the row, which is v5's own split against blockHeaders():
+                        v5 gates the whole heading element on $hasBlockLabels
+                        (`Builder.php:1598`) with the number nested inside it, so
+                        turning labels off takes the number with it whatever
+                        blockNumbers() says. The spacer keeps the controls at the
+                        end of the row where they sit with a heading present.
+                    -->
                     <p
+                        v-if="blockLabels"
                         class="min-w-0 flex-1 text-sm font-medium"
                         :class="truncateLabel ? 'truncate' : undefined"
                         data-slot="oriel-builder-item-label"
                     >
                         {{ entry.heading }}
                     </p>
+                    <span v-else class="min-w-0 flex-1" aria-hidden="true" />
 
                     <div class="flex shrink-0 items-center gap-1">
                         <Button
