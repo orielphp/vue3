@@ -28,6 +28,7 @@ import OrielRepeaterItem from "@/components/OrielRepeaterItem.vue";
 import OrielKeyValueEntry from "@/components/OrielKeyValueEntry.vue";
 import OrielPhone from "@/components/OrielPhone.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
+import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielCallout from "@/components/OrielCallout.vue";
 import OrielEmptyState from "@/components/OrielEmptyState.vue";
@@ -300,6 +301,13 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // included) like every other field's.
         "hidden": { component: OrielHidden, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
         "radio": { component: OrielRadio, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
+        // ADR-0091. Which default is right depends on multiple(), the same
+        // scalar-or-list split Select has.
+        "toggle-buttons": {
+            component: OrielToggleButtons,
+            fieldDefault: (node) =>
+                (node.props?.default as string | number | boolean | Array<string | number | boolean> | undefined) ?? (node.props?.multiple === true ? [] : ""),
+        },
         "checkbox-list": { component: OrielCheckboxList, fieldDefault: (node) => (node.props?.default as Array<string | number | boolean> | undefined) ?? [] },
         // ADR-0042: the value is a token string, or an array of them under
         // multiple(). The empty shape follows the flag, which is the ADR-0027 D1

@@ -2663,6 +2663,31 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("For power users");
     },
 
+    "nodes/toggle-buttons.json": () => {
+        const node = loadFixture<OrielNode>("nodes/toggle-buttons.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Single-select, so the container is a radiogroup and the controls are
+        // real radios, which is what separates this from a row of toggles.
+        const group = wrapper.get('[data-slot="toggle-buttons"]');
+        expect(group.attributes("role")).toBe("radiogroup");
+        expect(wrapper.findAll('input[type="radio"]')).toHaveLength(3);
+        expect((wrapper.get('[data-oriel-toggle-button="draft"]').element as HTMLElement).dataset.state).toBe("on");
+        expect((wrapper.get('[data-oriel-toggle-button="published"]').element as HTMLElement).dataset.state).toBe("off");
+        expect(wrapper.text()).toContain("In review");
+    },
+
+    "nodes/toggle-buttons-multiple.json": () => {
+        const node = loadFixture<OrielNode>("nodes/toggle-buttons-multiple.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // multiple() moves the container off radiogroup, because a group of
+        // independent choices is not a radio group.
+        expect(wrapper.get('[data-slot="toggle-buttons"]').attributes("role")).toBe("group");
+        expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(3);
+        expect((wrapper.get('[data-oriel-toggle-button="email"]').element as HTMLElement).dataset.state).toBe("on");
+    },
+
     "nodes/checkbox-list.json": () => {
         const node = loadFixture<OrielNode>("nodes/checkbox-list.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
