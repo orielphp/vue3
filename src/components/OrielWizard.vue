@@ -34,6 +34,10 @@ const props = defineProps<{
     // first-step cancel, which only a modal has anywhere to draw.
     submitLabel?: string;
     cancelLabel?: string;
+    // Suppresses the step strip entirely (ADR-0090). The panel's accessible
+    // name moves to its own label when it does, because the button that
+    // otherwise names it leaves with the strip.
+    hiddenHeader?: boolean;
     translations?: Record<string, string>;
     node: OrielNode;
 }>();
@@ -223,9 +227,16 @@ const nextSurface = computed(() => surfaceColor(props.nextAction?.color, "wizard
 // replacing is what keeps every wizard that never set one drawing the form's
 // or the modal's word exactly as before.
 const submitLabel = computed(() => props.submitLabel ?? host?.submitLabel.value);
-// Opt in, and only where there is something to dismiss: no word, or no modal,
-// draws no control rather than an inert one.
-const showCancel = computed(() => props.cancelLabel !== undefined && modal !== null);
+// Drawn wherever there is something to dismiss, which is a modal and nowhere
+// else. ADR-0090 flipped this from opt in: v5's modal wizard always carries a
+// cancel, and requiring an Oriel author to name the word to get the control was
+// a divergence with nothing behind it but the order the two shipped in. Outside
+// a modal there is no control to draw, so the word stays inert there.
+const showCancel = computed(() => modal !== null);
+// The wizard's own word shadows the default, the same fallback shape the submit
+// uses one line up. The default rides `translations` because the control is now
+// drawn whether or not anyone named it.
+const cancelLabel = computed(() => props.cancelLabel ?? props.translations?.cancel ?? "Cancel");
 const previousSurface = computed(() =>
     props.previousAction?.color === undefined ? { variant: "outline" as const, class: "" } : surfaceColor(props.previousAction.color, "wizard control"),
 );
@@ -265,6 +276,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             partial row at all, because there is only ever one row.
         -->
         <ol
+            v-if="!hiddenHeader"
             :aria-label="label"
             role="list"
             class="grid grid-cols-1 items-stretch gap-x-2 gap-y-3 sm:auto-cols-fr sm:grid-flow-col"
@@ -315,6 +327,15 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             and would leave a revealed erroring step with no rendered error at
             all. display:none also takes a concealed step's fields out of the tab
             order, so the reader cannot land inside a step they cannot see.
+
+            THE NAME SOURCE SWAPS WITH THE STRIP (ADR-0090). The panel is named
+            by its own step button, which lives inside the <ol> above, so under
+            hiddenHeader the idref would point at nothing and the panel would
+            lose its name — the aria-valid-attr-value/noId class the axe gate
+            catches. v5 answers it the same way, at Wizard/Step.php:166,177-178:
+            gate the reference, fall back to the step's own label. One fewer
+            branch here than upstream, because Step::make() already refuses an
+            empty label so there is always a word.
         -->
         <div
             v-for="step in steps"
@@ -322,7 +343,8 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             :id="panelId(step.id)"
             :key="step.id"
             role="group"
-            :aria-labelledby="buttonId(step.id)"
+            :aria-labelledby="hiddenHeader ? undefined : buttonId(step.id)"
+            :aria-label="hiddenHeader ? step.label : undefined"
             :data-oriel-wizard-panel="step.id"
         >
             <OrielGridContext :nodes="step.nodes" :columns="step.columns" :default-columns="2" />
@@ -366,6 +388,10 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                 than submitting, so it is type="button": a bare <button> inside
                 a form defaults to type="submit" and would post the half-filled
                 wizard on click.
+
+                Drawn in every modal now, not only where an author named the
+                word (ADR-0090, BREAKING). The word is the wizard's own when it
+                set one and the node's own chrome otherwise.
             -->
             <Button v-if="isFirst && showCancel" type="button" variant="outline" data-slot="wizard-cancel" @click="modal?.close()">
                 {{ cancelLabel }}

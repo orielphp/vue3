@@ -656,6 +656,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Send an invitation from the members page.");
     },
 
+    "nodes/wizard-hidden-header.json": () => {
+        const node = loadFixture<OrielNode>("nodes/wizard-hidden-header.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0090: the strip is gone and every panel names itself instead, which
+        // is the half a presence check would miss.
+        expect(wrapper.find('[data-slot="wizard-steps"]').exists()).toBe(false);
+        const panel = wrapper.get('[data-oriel-wizard-panel="upload"]');
+        expect(panel.attributes("aria-labelledby")).toBeUndefined();
+        expect(panel.attributes("aria-label")).toBe("Upload");
+        expect(wrapper.text()).toContain("Choose the file to read.");
+    },
+
     "nodes/action-steps.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-steps.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
