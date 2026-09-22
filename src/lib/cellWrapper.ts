@@ -101,7 +101,7 @@ export function wrapperFor(
 }
 
 /** The column types that render a form control (ADR-0033 C1/C2). */
-const EDITABLE_CELL_TYPES = new Set(["toggle", "select", "text-input"]);
+const EDITABLE_CELL_TYPES = new Set(["toggle", "checkbox", "select", "text-input"]);
 
 /**
  * Whether this column renders through the editable cell.

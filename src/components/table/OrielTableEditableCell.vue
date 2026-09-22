@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
@@ -396,7 +397,7 @@ function onEscape(event: KeyboardEvent): void {
 const known = computed<boolean>(() => {
     const type = props.column.type;
 
-    if (type === "toggle" || type === "select" || type === "text-input") {
+    if (type === "toggle" || type === "checkbox" || type === "select" || type === "text-input") {
         return true;
     }
 
@@ -418,12 +419,34 @@ const known = computed<boolean>(() => {
     <template v-if="known && column.type === 'toggle'">
         <Switch
             :model-value="switchValue"
+            :name="column.editable?.name"
             :disabled="disabled || pending"
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
             :data-oriel-pending="pending || undefined"
             data-slot="table-edit-toggle"
             @update:model-value="commit($event)"
+        />
+        <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
+    </template>
+
+    <!--
+      ADR-0094. The SAME cell shape and the same commit as the toggle above;
+      what differs is the drawn control, which is the whole reason the row was
+      held open rather than refused on the capability. reka's CheckboxRoot
+      announces `role="checkbox"` and leaves Enter a documented no-op, where the
+      switch announces `role="switch"` and toggles on Enter.
+    -->
+    <template v-else-if="known && column.type === 'checkbox'">
+        <Checkbox
+            :model-value="switchValue"
+            :name="column.editable?.name"
+            :disabled="disabled || pending"
+            :aria-label="controlLabel"
+            :aria-busy="pending || undefined"
+            :data-oriel-pending="pending || undefined"
+            data-slot="table-edit-checkbox"
+            @update:model-value="commit($event === true)"
         />
         <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
     </template>

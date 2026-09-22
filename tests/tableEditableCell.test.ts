@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent } from "vue";
 import { toast } from "vue-sonner";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 import { Select } from "@/components/ui/select";
@@ -427,5 +428,79 @@ describe("tolerance", () => {
         expect(wrapper.find('[data-slot="table-edit-input"]').exists()).toBe(false);
         expect(wrapper.text()).toBe("red");
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('Unknown editable column type "colour-picker"'));
+    });
+});
+
+/**
+ * ADR-0094, executing ADR-0083 D3. What distinguishes this from the toggle is
+ * ONLY the drawn control, so the assertions are the two things the refusal
+ * argument turned on: the announced role, and the native input a `name` brings
+ * with it — which neither primitive emits without one.
+ */
+describe("checkbox cell", () => {
+    it("commits the same payload the toggle does", async () => {
+        const wrapper = mountCell(
+            { type: "checkbox", editable: { url: "/tasks/cell" } },
+            { value: false },
+        );
+
+        await wrapper.get('[data-slot="table-edit-checkbox"]').trigger("click");
+        await settle();
+
+        expect(requests).toHaveLength(1);
+        expect(lastBody()).toEqual({ key: "7", column: "field", value: true });
+    });
+
+    it("announces checkbox rather than switch, which is the whole of why it exists", () => {
+        const checkbox = mountCell({ type: "checkbox", editable: { url: "/c" } }, { value: true });
+        const toggle = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: true });
+
+        expect(checkbox.get('[data-slot="table-edit-checkbox"]').attributes("role")).toBe("checkbox");
+        expect(toggle.get('[data-slot="table-edit-toggle"]').attributes("role")).toBe("switch");
+        expect(checkbox.get('[data-slot="table-edit-checkbox"]').attributes("aria-label")).toBe("Field for Apollo");
+    });
+
+    // THE GATE IS reka's AND IT IS NOT THE NAME ALONE, which a live check found
+    // and this test would otherwise have got right for the wrong reason.
+    // `useFormControl` resolves to `Boolean(el.closest("form"))`, so a named
+    // control still emits nothing outside a form — which is correct, a control
+    // with nowhere to post has nothing to contribute. Both halves are asserted
+    // with the element really attached, because an unattached ref makes reka's
+    // own computed default to true and the assertion pass on nothing.
+    it("emits a native input on BOTH boolean controls inside a form, once a name is given", () => {
+        const inForm = (type: string, editable: Record<string, unknown>) =>
+            mount(
+                defineComponent({
+                    components: { OrielTableEditableCell },
+                    setup: () => ({ column: { key: "field", label: "Field", type, editable } }),
+                    template: `<form><OrielTableEditableCell :column="column" :cell="{ value: true }" row-key="7"
+                        control-label="Field for Apollo" saving-label="Saving" failed-label="x" expired-label="y"
+                        options-loading-label="…" options-empty-label="none" /></form>`,
+                }),
+                { attachTo: document.body },
+            );
+
+        for (const type of ["checkbox", "toggle"]) {
+            const named = inForm(type, { url: "/c", name: "done" });
+            expect(named.find('input[type="checkbox"]').exists()).toBe(true);
+            expect(named.find('input[type="checkbox"]').attributes("name")).toBe("done");
+            named.unmount();
+
+            // The control before this change, and still the default: an
+            // ARIA-emulating button with nothing to post.
+            const unnamed = inForm(type, { url: "/c" });
+            expect(unnamed.find('input[type="checkbox"]').exists()).toBe(false);
+            unnamed.unmount();
+        }
+    });
+
+    it("stops accepting input while a commit is in flight", async () => {
+        const wrapper = mountCell({ type: "checkbox", editable: { url: "/c" } }, { value: false });
+
+        await wrapper.get('[data-slot="table-edit-checkbox"]').trigger("click");
+
+        expect(wrapper.get('[data-slot="table-edit-checkbox"]').attributes("data-oriel-pending")).toBe("true");
+
+        await settle();
     });
 });
