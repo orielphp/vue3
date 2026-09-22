@@ -50,6 +50,10 @@ const props = withDefaults(
         stickyFooter?: boolean;
         id?: string;
         resetOnSuccess?: boolean;
+        // ADR-0093. The word for a SECOND submit that keeps an enclosing modal
+        // open for the next entry. Absent means no such button, which is every
+        // form but a multiple() select's create-option modal.
+        createAnotherLabel?: string;
         // The form's own chrome (ADR-0074). Always present on the wire, because
         // the server cannot know at serialization time whether the response it
         // is about to send will carry an error key no field answers for; the
@@ -979,6 +983,15 @@ if (modal) {
     });
 }
 
+// ADR-0093. Which button was pressed, read by onSuccess below. It is a plain
+// ref rather than anything on the modal context because BOTH ends live here:
+// the click handler sets it before the native submit event fires, and the
+// success handler forty lines down is the only reader. `keepOpen` on the modal
+// stays what it is — a property of the MODAL, snapshotted at provide time and
+// therefore all-or-nothing — and this is the per-SUBMIT sibling it could never
+// be.
+const keepOpenThisSubmit = ref(false);
+
 function onSubmit(): void {
     runBeforeSubmit();
 
@@ -991,22 +1004,30 @@ function onSubmit(): void {
         preserveScroll: true,
         onError: () => {
             answeredOwnSubmit.value = true;
+            keepOpenThisSubmit.value = false;
         },
         onSuccess: () => {
             answeredOwnSubmit.value = false;
+
+            const another = keepOpenThisSubmit.value;
+            keepOpenThisSubmit.value = false;
 
             // Reported before the close decision so it runs under keepOpen too
             // (ADR-0040 T2): a create-another loop that also deselects still
             // deselects, and the modal stays open.
             modal?.succeeded?.();
 
-            if (modal && !modal.keepOpen) {
+            if (modal && !modal.keepOpen && !another) {
                 modal.close();
 
                 return;
             }
 
-            if (props.resetOnSuccess) {
+            // A create-another submit resets whether or not the modal was
+            // configured to, because the whole point of the button is the next
+            // entry: leaving the previous one in the boxes would make the loop
+            // read as a failed submit.
+            if (props.resetOnSuccess || another) {
                 form.reset();
             }
         },
@@ -1047,6 +1068,27 @@ function onSubmit(): void {
         >
             <Button v-if="!props.hideSubmitAction" type="submit" class="w-fit" :disabled="form.processing">
                 {{ submitLabel }}
+            </Button>
+            <!--
+              A SECOND SUBMIT on this same form, not an action (ADR-0093). v5
+              builds it as `makeModalSubmitAction('createAnother')`, which
+              re-enters the same mounted action with one extra argument, so it
+              shares the schema, the validation and the handler and differs only
+              in what happens after success. Here it differs only in a local ref
+              this component's own onSuccess reads, which is why nothing about
+              it crosses the modal: the button at this line and the decision
+              that reads it are forty lines apart in one file.
+            -->
+            <Button
+                v-if="createAnotherLabel !== undefined"
+                type="submit"
+                variant="secondary"
+                class="w-fit"
+                :disabled="form.processing"
+                data-slot="create-another"
+                @click="keepOpenThisSubmit = true"
+            >
+                {{ createAnotherLabel }}
             </Button>
             <slot name="footer" />
         </div>

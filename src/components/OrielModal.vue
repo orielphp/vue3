@@ -88,6 +88,12 @@ const submitLabel = computed(() => modal.value.submitLabel);
 // A form modal closes on a successful submit by default; keepOpen holds it open
 // for a create-another flow (ADR-0018 amendment A1/A3).
 const keepOpen = computed(() => modal.value.keepOpen === true);
+// ADR-0093. The word for a SECOND submit that keeps this modal open for the
+// next entry. Only the create-option modal of a multiple() select carries it,
+// and this is the whole of what crosses the modal boundary for that feature:
+// the decision itself is local to OrielForm, because the button and the success
+// handler that reads it are in the same component.
+const createAnotherLabel = computed(() => (typeof modal.value.createAnotherLabel === "string" ? modal.value.createAnotherLabel : undefined));
 
 // ADR-0040 M1. The three presentation and lifecycle flags. Both dismissal keys
 // are absent unless the author opted out, so `!== false` is the dismissable
@@ -440,6 +446,7 @@ onMounted(load);
                         :submit-extras="submitExtras"
                         :submit-label="submitLabel"
                         :reset-on-success="keepOpen"
+                        :create-another-label="createAnotherLabel"
                         :hide-submit-action="!hasSubmitAction"
                         :sticky-footer="stickyFooter"
                     >

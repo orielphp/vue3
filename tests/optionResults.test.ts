@@ -162,6 +162,39 @@ describe("the created-option channel", () => {
         expect(wrapper.find('[data-oriel-select-chip="7"]').text()).toContain("Reliability");
     });
 
+    // ADR-0093, and this is the assertion a green DOM could not fake. One token
+    // per OPEN was correct until a modal could submit twice: a token is consumed
+    // on arrival (added to the module-level seen set, deleted from the handler
+    // map), so a second create re-sending the first one short-circuits BEFORE
+    // the dev warning about an unclaimed token, and is dropped in silence.
+    it("mints a fresh token after each arrival, so a second create in one open is not dropped", async () => {
+        const wrapper = mountSelect({ multiple: true, default: [] });
+
+        await wrapper.find("[data-oriel-select-create]").trigger("click");
+
+        const first = tokenOnTopModal();
+
+        shared.oriel.createdOptions = [{ token: first, value: 7, label: "Reliability" }];
+        await nextTick();
+        await nextTick();
+
+        // THE TOKEN ON THE STILL-OPEN MODAL HAS CHANGED. Without this the second
+        // submit would carry a token the registry has already consumed.
+        const second = tokenOnTopModal();
+
+        expect(second).toBeDefined();
+        expect(second).not.toBe(first);
+
+        shared.oriel.createdOptions = [{ token: second, value: 9, label: "Platform two" }];
+        await nextTick();
+        await nextTick();
+
+        // Both created options landed, which is what the first one arriving and
+        // the second being dropped would look like exactly one of.
+        expect(wrapper.find('[data-oriel-select-chip="7"]').text()).toContain("Reliability");
+        expect(wrapper.find('[data-oriel-select-chip="9"]').text()).toContain("Platform two");
+    });
+
     it("routes to the select that asked, leaving a second select on the page untouched", async () => {
         const first = mountSelect();
         const second = mountSelect({ name: "other_team_id" });

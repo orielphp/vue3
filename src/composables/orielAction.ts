@@ -24,6 +24,10 @@ export interface OrielActionModal {
     // modal open after a successful submit. Both are absent by default.
     prefill?: boolean | string;
     keepOpen?: boolean;
+    // ADR-0093: the word for a SECOND submit that keeps this modal open for the
+    // next entry, a per-SUBMIT sibling of the all-or-nothing keepOpen above.
+    // Only a multiple() select's create-option modal carries it.
+    createAnotherLabel?: string;
     // ADR-0040 M1: an edge-anchored panel rather than a centred dialog, and the
     // two dismissal opt-outs. Both dismissal keys are absent unless the author
     // turned one off, so the omitted state reads as dismissable.
