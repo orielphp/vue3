@@ -121,6 +121,32 @@ const containerClass = computed(() => {
     return "grid gap-3";
 });
 
+/**
+ * TRUNCATION BELONGS TO THE GRID AND NOWHERE ELSE, and the reason is that only
+ * the grid has a width the button did not choose. `columns(n)` gives every
+ * button a fixed track, so a long word has to be cut rather than allowed to
+ * overflow its neighbour. An inline row wraps instead, and a joined bar is
+ * `w-fit` and sized BY its content, so `truncate` there cuts a label to fit a
+ * width that was derived from the label — which painted "Team only" as
+ * "Team on..." with empty space beside it.
+ *
+ * Found by the visual pass, and the FIRST measurement of it was wrong in the
+ * way this project has already recorded once: an assertion on the BUTTON's
+ * scroll extent saw nothing, because the button is not the element that
+ * overflows, and a `+ 1` tolerance meant to absorb sub-pixel noise then
+ * swallowed the one pixel the SPAN was over by. The browser assertion measures
+ * the span, with no tolerance.
+ */
+const truncates = computed(() => props.grouped !== true && props.inline !== true);
+const optionWrapperClass = computed(() => (truncates.value ? "relative min-w-0" : "relative shrink-0"));
+const wordClass = computed(() => (truncates.value ? "truncate" : ""));
+const labelClass = computed(() =>
+    cn(
+        "cursor-pointer peer-focus-visible:ring-ring/50 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-disabled:pointer-events-none peer-disabled:opacity-50",
+        truncates.value ? "w-full" : "",
+    ),
+);
+
 const gridStyle = computed(() =>
     props.grouped !== true && props.inline !== true && props.columns !== undefined
         ? { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` }
@@ -160,7 +186,7 @@ const gridStyle = computed(() =>
                 :style="gridStyle"
                 data-slot="toggle-buttons"
             >
-                <div v-for="option in options" :key="keyOf(option.value)" class="relative min-w-0">
+                <div v-for="option in options" :key="keyOf(option.value)" :class="optionWrapperClass">
                     <input
                         :id="optionId(option.value)"
                         class="peer sr-only"
@@ -185,7 +211,7 @@ const gridStyle = computed(() =>
                                     :class="
                                         cn(
                                             surfaceFor(option.value),
-                                            'w-full cursor-pointer peer-focus-visible:ring-ring/50 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-disabled:pointer-events-none peer-disabled:opacity-50',
+                                            labelClass,
                                             disabled ? 'opacity-50' : '',
                                         )
                                     "
@@ -193,7 +219,7 @@ const gridStyle = computed(() =>
                                     :data-state="isSelected(option.value) ? 'on' : 'off'"
                                 >
                                     <component :is="resolveIcon(icons[keyOf(option.value)]!)" v-if="icons?.[keyOf(option.value)]" class="size-4 shrink-0" aria-hidden="true" />
-                                    <span v-if="!hiddenButtonLabels" class="truncate">{{ option.label }}</span>
+                                    <span v-if="!hiddenButtonLabels" :class="wordClass">{{ option.label }}</span>
                                 </label>
                             </TooltipTrigger>
                             <TooltipContent>{{ tooltips[keyOf(option.value)] }}</TooltipContent>
@@ -206,14 +232,14 @@ const gridStyle = computed(() =>
                         :class="
                             cn(
                                 surfaceFor(option.value),
-                                'w-full cursor-pointer peer-focus-visible:ring-ring/50 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-disabled:pointer-events-none peer-disabled:opacity-50',
+                                labelClass,
                             )
                         "
                         :data-oriel-toggle-button="keyOf(option.value)"
                         :data-state="isSelected(option.value) ? 'on' : 'off'"
                     >
                         <component :is="resolveIcon(icons[keyOf(option.value)]!)" v-if="icons?.[keyOf(option.value)]" class="size-4 shrink-0" aria-hidden="true" />
-                        <span v-if="!hiddenButtonLabels" class="truncate">{{ option.label }}</span>
+                        <span v-if="!hiddenButtonLabels" :class="wordClass">{{ option.label }}</span>
                     </label>
                 </div>
             </div>
