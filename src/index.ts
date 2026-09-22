@@ -72,6 +72,7 @@ export { default as OrielHidden } from "@/components/OrielHidden.vue";
 export { default as OrielPhone } from "@/components/OrielPhone.vue";
 export { default as OrielRadio } from "@/components/OrielRadio.vue";
 export { default as OrielCheckboxList } from "@/components/OrielCheckboxList.vue";
+export { default as OrielToggleButtons } from "@/components/OrielToggleButtons.vue";
 export { default as OrielFileUpload } from "@/components/OrielFileUpload.vue";
 export { default as OrielTagsInput } from "@/components/OrielTagsInput.vue";
 export { default as OrielKeyValue } from "@/components/OrielKeyValue.vue";
