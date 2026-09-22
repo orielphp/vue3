@@ -251,6 +251,59 @@ describe("OrielForm inside a modal", () => {
         expect(form.name).toBe("Ada");
     });
 
+    // ADR-0093. "Create & create another" is a SECOND SUBMIT on this form, not
+    // an action, which is v5's own shape (makeModalSubmitAction re-enters the
+    // same mounted action with one extra argument). The decision it carries is
+    // PER SUBMIT, where the modal's keepOpen is per MODAL, and that is the
+    // distinction these three cases pin.
+    describe("the create-another submit", () => {
+        const withAnother: OrielNode = {
+            type: "form",
+            props: { action: "/x", createAnotherLabel: "Create & create another" },
+            children: [{ type: "text-input", props: { name: "name", default: "Ada" } }],
+        };
+
+        it("draws a second submit only when the word is there", () => {
+            const context = makeContext();
+
+            expect(renderModalForm(context, withAnother).find('[data-slot="create-another"]').text()).toBe("Create & create another");
+            // The positive control: an ordinary modal form draws no second
+            // submit, so the button is the word doing it.
+            expect(renderModalForm(makeContext()).find('[data-slot="create-another"]').exists()).toBe(false);
+        });
+
+        it("keeps the modal open and resets, where the ordinary submit closes it", async () => {
+            const context = makeContext();
+            const wrapper = renderModalForm(context, withAnother);
+            const form = currentForm();
+            form.name = "Grace";
+
+            await wrapper.find('[data-slot="create-another"]').trigger("click");
+            await wrapper.find("form").trigger("submit");
+
+            expect(context.close).not.toHaveBeenCalled();
+            // It resets whether or not resetOnSuccess was set: the point of the
+            // button is the NEXT entry, and leaving the last one in the boxes
+            // would read as a failed submit.
+            expect(form.name).toBe("Ada");
+        });
+
+        // The flag is PER SUBMIT. Pressing create-another once and then the
+        // ordinary submit must close, or one create-another would turn the modal
+        // into a keepOpen modal for the rest of its life.
+        it("does not leak its decision into the next submit", async () => {
+            const context = makeContext();
+            const wrapper = renderModalForm(context, withAnother);
+
+            await wrapper.find('[data-slot="create-another"]').trigger("click");
+            await wrapper.find("form").trigger("submit");
+            expect(context.close).not.toHaveBeenCalled();
+
+            await wrapper.find("form").trigger("submit");
+            expect(context.close).toHaveBeenCalledOnce();
+        });
+    });
+
     it("mirrors the form's in-flight state up to the modal context", async () => {
         const context = makeContext();
         renderModalForm(context);

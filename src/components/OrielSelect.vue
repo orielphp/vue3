@@ -33,6 +33,10 @@ export interface OptionModalChrome {
     heading: string;
     submitLabel?: string;
     width?: string;
+    // ADR-0093. Present only on a multiple() select's CREATE modal, which is
+    // v5's own gate: a single select replaces rather than appends, so a second
+    // create there would silently discard the first.
+    createAnotherLabel?: string;
 }
 </script>
 
@@ -264,15 +268,45 @@ const page = usePage() as { props?: { oriel?: { createdOptions?: unknown; update
 // pair can never be written into a field that has gone.
 let pendingToken: string | undefined;
 
+// The SAME OBJECT the open() call handed to the modal, kept so a second submit
+// inside one open can be given a fresh token (ADR-0093).
+//
+// ONE TOKEN PER OPEN WAS A DEFECT THE MOMENT A MODAL COULD SUBMIT TWICE, and it
+// failed silently. A token is consumed on arrival — added to a module-level
+// `seen` set and deleted from the handler map — so a second create re-sending
+// the first one short-circuits BEFORE the dev warning about an unclaimed token
+// and is dropped with nothing logged. `bodyFrom()` reads `props.submitExtras`
+// at submit time, so writing the new token into this object in place is
+// observed with no new reactive plumbing.
+let submitExtras: Record<string, string> | undefined;
+
+function mintToken(): string {
+    const token = mintCreatedOptionToken();
+
+    pendingToken = token;
+    registerOptionResult(token, { created: applyCreated, updated: applyUpdated });
+
+    return token;
+}
+
 function releaseToken(): void {
     if (pendingToken !== undefined) {
         unregisterOptionResult(pendingToken);
         pendingToken = undefined;
     }
+
+    submitExtras = undefined;
 }
 
 function applyCreated(pair: CreatedOptionPair): void {
     pendingToken = undefined;
+
+    // Re-arm for a "create & create another" loop. The registry consumed the
+    // token that just arrived, so without this the NEXT create inside the same
+    // open would be dropped in silence.
+    if (submitExtras !== undefined) {
+        submitExtras[CREATED_OPTION_TOKEN_KEY] = mintToken();
+    }
 
     // The pair IS the display contract (ADR-0031 D5), so no fetch and no
     // options reload. It joins the OPTION LIST as well as the label map,
@@ -347,6 +381,7 @@ function optionModalNode(
                 heading: chrome.heading,
                 submitLabel: chrome.submitLabel ?? chrome.label,
                 ...(chrome.width !== undefined ? { width: chrome.width } : {}),
+                ...(chrome.createAnotherLabel !== undefined ? { createAnotherLabel: chrome.createAnotherLabel } : {}),
                 ...(prefill ? { prefill: true } : {}),
             },
         },
@@ -385,13 +420,10 @@ const canEditOption = computed(() => props.editOption !== undefined && values.va
 function openOptionModal(node: OrielNode): void {
     releaseToken();
 
-    const token = mintCreatedOptionToken();
-
-    pendingToken = token;
     // BOTH handlers, for one token. Which one runs is decided by the key the pair
     // arrives on rather than by the modal that was opened, so a route that creates
     // where an edit was expected appends the record it really created.
-    registerOptionResult(token, { created: applyCreated, updated: applyUpdated });
+    const token = mintToken();
 
     // The prefill url is RESOLVED from the node rather than left to the marker
     // alone: `modal.prefill` is what the node declares, and the host fetches the
@@ -401,7 +433,9 @@ function openOptionModal(node: OrielNode): void {
     //
     // A fresh token per open is what makes idempotence structural: the token is
     // consumed on arrival, so a repeated flash of the same one routes nowhere.
-    modals.open(node, resolvePrefillUrl(node), undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
+    submitExtras = { [CREATED_OPTION_TOKEN_KEY]: token };
+
+    modals.open(node, resolvePrefillUrl(node), undefined, submitExtras);
 }
 
 function openCreateModal(): void {

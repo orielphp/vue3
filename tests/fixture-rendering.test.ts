@@ -2663,6 +2663,30 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("For power users");
     },
 
+    "nodes/select-create-another.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-create-another.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0093. The affordance the reader sees first is unchanged; the
+        // second submit lives inside the modal, which opens from this trigger.
+        expect(wrapper.find("[data-oriel-select-create]").exists()).toBe(true);
+        expect((node.props?.createOption as { createAnotherLabel?: string }).createAnotherLabel).toBe("Create & create another");
+    },
+
+    "nodes/morph-to-select.json": () => {
+        const node = loadFixture<OrielNode>("nodes/morph-to-select.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0092: the builder adds no node type, so what this asserts is that
+        // two SHIPPED types draw it — a fieldset with two selects inside.
+        const fieldset = wrapper.get("fieldset");
+        expect(fieldset.text()).toContain("Assigned to");
+        expect(wrapper.findAll('[data-oriel-select]')).toHaveLength(2);
+        // The empty state: no type chosen, so the record selector is disabled.
+        expect(wrapper.get('[data-oriel-select="assignable_id"]').attributes("disabled")).toBeDefined();
+        expect(wrapper.get('[data-oriel-select="assignable_type"]').attributes("disabled")).toBeUndefined();
+    },
+
     "nodes/toggle-buttons.json": () => {
         const node = loadFixture<OrielNode>("nodes/toggle-buttons.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
