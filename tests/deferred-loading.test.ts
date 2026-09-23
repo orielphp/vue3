@@ -296,6 +296,23 @@ describe("a withheld table", () => {
     });
 });
 
+describe("the forward-compatibility price (ADR-0099 member 7)", () => {
+    it("draws a withheld table's EMPTY STATE on a renderer that ignores the marker", () => {
+        // The contract records this rather than hiding it: the rows are simply
+        // absent, so a renderer that does not read `withheld` paints the one
+        // thing that is false. Stripping the marker is that renderer.
+        const node = withheldTable();
+        const { withheld: _ignored, ...ignoring } = node.props as Record<string, unknown>;
+
+        const wrapper = mountInPage({ ...node, props: ignoring }, createOrielDeferredRegistry());
+
+        expect(_ignored).toBe("load");
+        expect(wrapper.text()).toContain("No records");
+        // The positive control: the marker is what keeps it off.
+        expect(mountInPage(withheldTable(), createOrielDeferredRegistry()).text()).not.toContain("No records");
+    });
+});
+
 describe("a table state visit on a page with deferred nodes", () => {
     it("names the loaded set and supersedes the follow-up in flight", async () => {
         const registry = createOrielDeferredRegistry();
