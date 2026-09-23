@@ -59,6 +59,13 @@ export interface TableGroupDescriptor {
     continued?: true;
     /** The group's summary row, present only where the group ends (ADR-0097 D3). */
     summary?: TableSummaryRow;
+    /**
+     * Every selectable key the group holds across every page (ADR-0098), so its
+     * checkbox selects the whole group. Absent where the checkbox stays on the
+     * page: `selectCurrentPageOnly()`, or a records() table, whose single page
+     * already holds each group whole.
+     */
+    keys?: string[];
 }
 
 export interface TableGroupOption {

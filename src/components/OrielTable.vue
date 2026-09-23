@@ -215,6 +215,8 @@ const props = defineProps<{
     selectable?: boolean;
     // ADR-0040 T2: suppress the cross-page "Select all :total" offer.
     selectCurrentPageOnly?: boolean;
+    // ADR-0098: the group checkbox is the only selection control.
+    selectGroupsOnly?: boolean;
     // ADR-0071's cap. DECLARED HERE and not only on the composable's own prop
     // interface: `useOrielSelection(props, ...)` reads this component's resolved
     // props, and Vue exposes only what defineProps names, so an undeclared key
@@ -266,6 +268,9 @@ const props = defineProps<{
     groupDirectionHidden?: boolean;
     group?: TableGroupState;
     groups?: TableGroupDescriptor[];
+    // ADR-0098: while a group is active, each group is one summary row and no
+    // record renders, so there is no header per run, no sort and no selection.
+    groupsOnly?: boolean;
     // ADR-0034 L1: columns-layout mode. Set when any declared column is a
     // layout container, in which case `columns` carries a tree rather than a
     // flat list and the whole body renders as a record list instead of a table.
@@ -546,7 +551,16 @@ const hasBulkActions = computed(() => toolbarActions.value.some(nodeHasBulkActio
 // bulk-action inference is unchanged, so every table shipped before this renders
 // identically; selectable() is the second reason, for a table whose dispatch
 // path is a plain toolbar action carrying the selection.
-const hasSelection = computed(() => props.selectable === true || hasBulkActions.value);
+//
+// A groupsOnly() report (ADR-0098) renders no record, so it has nothing to select
+// and draws no checkbox column, as v5's does (`index.blade.php:115`).
+const isGroupsOnly = computed(() => props.groupsOnly === true);
+const hasSelection = computed(() => !isGroupsOnly.value && (props.selectable === true || hasBulkActions.value));
+
+// selectGroupsOnly() (ADR-0098) keeps the selection column, so the group
+// checkbox still has a cell to sit in, and empties it everywhere else: no row
+// checkbox, no page checkbox, no "Select all" offer. Those are v5's seven sites.
+const hasRowCheckboxes = computed(() => hasSelection.value && props.selectGroupsOnly !== true);
 
 // ADR-0040 S2: the reserved row key, read back as a predicate. Only a row the
 // server refused carries it, so the absent case is the selectable one.
@@ -923,12 +937,19 @@ function isRowCollapsed(rowIndex: number): boolean {
     return key !== undefined && isGroupCollapsed(key);
 }
 
-// The group checkbox is PAGE SCOPED (D6): it ticks the run rendered here, which
-// the client already holds, and composes with the existing per-page select-all
-// without touching ADR-0022's mode envelope. v5 resolves the whole group across
-// every page instead, which needs a server surface this slice files rather than
-// half-builds.
-function groupPageKeys(groupKey: string): string[] {
+// The group checkbox selects the WHOLE group across every page (ADR-0098), v5's
+// default: the server sends the group's keys, and they join the selection the
+// table already holds through togglePage(), into the explicit list or out of the
+// except-list, so the ADR-0022 envelope needs no third mode. Without them
+// (selectCurrentPageOnly(), or a records() table) it covers the rows rendered
+// here, which is every row of the group on a single-page source.
+function groupSelectionKeys(groupKey: string): string[] {
+    const whole = props.groups?.find((descriptor) => descriptor.key === groupKey)?.keys;
+
+    if (whole !== undefined) {
+        return whole;
+    }
+
     const keys: string[] = [];
 
     orderedRows.value.forEach((row, index) => {
@@ -945,20 +966,26 @@ function groupSelectState(groupKey: string): boolean | "indeterminate" | null {
         return null;
     }
 
-    const keys = groupPageKeys(groupKey);
+    const keys = groupSelectionKeys(groupKey);
 
     return keys.length === 0 ? null : selection.pageState(keys);
 }
 
 function toggleGroupSelection(groupKey: string): void {
-    selection.togglePage(groupPageKeys(groupKey));
+    selection.togglePage(groupSelectionKeys(groupKey));
 }
+
+// A groupsOnly() report's rows: every group the server summarized.
+const groupsOnlyRows = computed(() =>
+    isGroupsOnly.value ? (props.groups ?? []).filter((descriptor) => descriptor.summary !== undefined) : [],
+);
+const hasNoRows = computed(() => (isGroupsOnly.value ? groupsOnlyRows.value.length === 0 : displayRows.value.length === 0));
 
 // The footer summary rows (ADR-0034). Suppressed while loading, because a
 // skeleton table has no settled values to total, and suppressed on an empty
 // result, where a footer under nothing reads as a stray row.
 const summaryRows = computed<TableSummaryRow[]>(() =>
-    loading.value || displayRows.value.length === 0 ? [] : (props.summaries ?? []),
+    loading.value || hasNoRows.value ? [] : (props.summaries ?? []),
 );
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
@@ -1392,7 +1419,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :total="selection.total.value"
             :mode="selection.mode.value"
             :all-selected="selection.allSelected.value"
-            :can-select-all="selection.canSelectAll.value"
+            :can-select-all="selection.canSelectAll.value && props.selectGroupsOnly !== true"
             :select-all-matching="selection.selectAllMatching"
             :clear-selection="selection.clear"
             :tr="tr"
@@ -1446,7 +1473,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3"
                 data-slot="table-layout-header"
             >
-                <label v-if="hasSelection" class="flex items-center gap-2 text-sm text-muted-foreground">
+                <label v-if="hasRowCheckboxes" class="flex items-center gap-2 text-sm text-muted-foreground">
                     <Checkbox
                         :model-value="headerState"
                         :aria-label="tr('selectPage', 'Select all on this page')"
@@ -1528,6 +1555,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <TableHead v-if="hasReorderHandle" class="w-10" data-slot="table-reorder-header" />
                     <TableHead v-else-if="hasSelection" class="w-10">
                         <Checkbox
+                            v-if="hasRowCheckboxes"
                             :model-value="headerState"
                             :aria-label="pageSelectLabel"
                             :title="selection.canToggle(pageKeys) ? undefined : capReachedLabel"
@@ -1574,8 +1602,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             gating isColumnSortable on the mode
                             (index.blade.php:1749, v5.7.6). The heading itself
                             stays, as plain text, so the column is still named. -->
+                            <!-- Suppressed in a groupsOnly() report too (ADR-0098):
+                            there is no record for a sort to order, and v5
+                            ignores the sort in that mode while still drawing
+                            the control (`Concerns/CanSortRecords.php:80`). -->
                             <button
-                                v-if="column.sortable && !isReordering"
+                                v-if="column.sortable && !isReordering && !isGroupsOnly"
                                 type="button"
                                 data-slot="table-sort-column"
                                 class="-mx-2 inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-muted"
@@ -1655,7 +1687,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         </TableCell>
                     </TableRow>
                 </template>
-                <TableEmpty v-else-if="displayRows.length === 0" :colspan="columnSpan">
+                <TableEmpty v-else-if="hasNoRows" :colspan="columnSpan">
                     <OrielTableEmptyState
                         :is-filtered="isFiltered"
                         :heading="emptyStateHeading"
@@ -1666,6 +1698,24 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :on-reset="resetFilters"
                     />
                 </TableEmpty>
+                <!-- A groupsOnly() report (ADR-0098): one summary row per group,
+                headed by the group's title as the row's own header, and nothing
+                else in the body. -->
+                <template v-else-if="isGroupsOnly">
+                    <OrielTableSummaryRow
+                        v-for="descriptor in groupsOnlyRows"
+                        :key="descriptor.key"
+                        :row="descriptor.summary!"
+                        :columns="visibleColumns"
+                        :has-selection="hasLeadingCell"
+                        :has-record-actions="hasRecordActions"
+                        :actions-before-cells="actionsBeforeCells"
+                        :actions-before-columns="actionsBeforeColumns"
+                        heading-is-row-header
+                        data-slot="table-group-summary"
+                        :data-oriel-group-summary="descriptor.key"
+                    />
+                </template>
                 <template v-else>
                     <template v-for="(row, rowIndex) in orderedRows" :key="row._key">
                     <!-- The group header is a real row BETWEEN the runs it
@@ -1760,7 +1810,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         </TableCell>
                         <TableCell v-else-if="hasSelection" class="w-10" @click.stop>
                             <Checkbox
-                                v-if="row._selectable !== false"
+                                v-if="hasRowCheckboxes && row._selectable !== false"
                                 :model-value="selection.isSelected(row._key)"
                                 :aria-label="selection.canToggle([row._key]) ? tr('selectRow', 'Select row') : capReachedLabel"
                                 :title="selection.canToggle([row._key]) ? undefined : capReachedLabel"
