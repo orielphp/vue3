@@ -2448,6 +2448,25 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.html()).not.toContain("Grace Hopper");
     },
 
+    "nodes/builder-add-between.json": () => {
+        const node = loadFixture<OrielNode>("nodes/builder-add-between.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // TWO blocks and ONE gap, which is the whole geometry of the member: the
+        // slot after the LAST block is the bottom add control, and drawing both
+        // would offer one position twice.
+        expect(wrapper.findAll('[data-slot="oriel-builder-item"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-slot="oriel-builder-add-between"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-slot="oriel-builder-add"]')).toHaveLength(1);
+
+        // The trigger NAMES the block it sits under, where v5 gives every slot
+        // one shared word. N identical accessible names is a list a screen reader
+        // cannot navigate, and this is the same vocabulary the controls on the
+        // row above already use.
+        expect(wrapper.get('[data-slot="oriel-builder-add-between"]').attributes("aria-label")).toBe(
+            "Add a block after block 1",
+        );
+    },
     "nodes/table-editable-searchable.json": async () => {
         const node = loadFixture<OrielNode>("nodes/table-editable-searchable.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

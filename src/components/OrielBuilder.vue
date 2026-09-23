@@ -1,23 +1,16 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, X } from "@lucide/vue";
+import { ChevronDown, ChevronUp, Copy, GripVertical, X } from "@lucide/vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
 import { computed, inject, nextTick, provide, ref, useId, watchEffect } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import { Button } from "@/components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import OrielBuilderPicker from "@/components/builder/OrielBuilderPicker.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
 import { gridColumnsClasses } from "@/lib/gridClasses";
-import { resolveIcon } from "@/lib/iconRegistry";
 import { precognitionPatterns, rowFromNodes, templateFor, templateItems, withIndex } from "@/lib/itemFields";
 import { pickerWidthClass as pickerWidth } from "@/lib/pickerWidth";
 import type { OrielNode } from "@/protocol";
@@ -60,6 +53,7 @@ interface Translations {
     clone?: string;
     collapse?: string;
     expand?: string;
+    add_between?: string;
 }
 
 // ADR-0063. `itemHeaders` and `truncateLabel` are TRUE by default and reach the
@@ -78,6 +72,11 @@ const props = withDefaults(
     cloneable?: boolean;
     addActionLabel?: string;
     addActionAlignment?: string;
+    /**
+     * v5's `addBetweenAction()`: a picker between each pair of blocks. Positive
+     * only, so a builder that never asked for one stays byte identical.
+     */
+    addBetween?: boolean;
     itemHeaders?: boolean;
     truncateLabel?: boolean;
     blockLabels?: boolean;
@@ -131,6 +130,10 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
         clone: "Duplicate block :position",
         collapse: "Collapse block :position",
         expand: "Expand block :position",
+        // Past v5 deliberately. v5 gives every between-slot ONE shared label and
+        // leaves DOM order to disambiguate, so a screen reader hears the same
+        // words N times with nothing to tell them apart.
+        add_between: "Add a block after block :position",
     };
 
     const template = props.translations?.[key] ?? fallback[key];
@@ -215,7 +218,11 @@ const blockTypes = computed(() =>
         template,
         blockType: blockTypeOf(template),
         label: labelOf(template) ?? blockTypeOf(template),
-        icon: typeof template.props?.icon === "string" ? resolveIcon(template.props.icon) : null,
+        // The NAME, not the resolved component. Resolving here would run on every
+        // builder render, because the picker takes this list as a prop; the menu
+        // only paints when it opens, so an unregistered icon would warn on a
+        // surface nobody had opened yet. The picker resolves it where it draws it.
+        icon: typeof template.props?.icon === "string" ? template.props.icon : null,
         maxItems: typeof template.props?.maxItems === "number" ? template.props.maxItems : undefined,
     })),
 );
@@ -235,6 +242,11 @@ function pickerEntryDisabled(entry: { blockType: string; maxItems?: number }): b
 
 function addBlock(template: OrielNode): void {
     collection.addItem(template);
+}
+
+/** v5's addBetweenAction(): the same add, landing after the block it sits under. */
+function addBlockAfter(position: number, template: OrielNode): void {
+    collection.addItemAt(position, template);
 }
 
 /** A type the stored value carries that this schema no longer declares. */
@@ -503,6 +515,37 @@ async function focusGrip(id: number): Promise<void> {
 
                     <OrielGridContext v-else :nodes="entry.nodes" :columns="entry.columns" :default-columns="1" />
                 </div>
+
+                <!--
+                    ADR-0096: v5's addBetweenAction(). It renders after every item
+                    but the LAST, because the slot after the last item is the
+                    bottom add control, and drawing both would offer one position
+                    twice.
+
+                    It stays visible while the block above it is COLLAPSED, unlike
+                    the block's own body: where a block goes is a decision about
+                    the list rather than about that block's contents, and a reader
+                    who has collapsed everything to see the shape of the list is
+                    exactly the reader who wants to insert into it.
+                -->
+                <div
+                    v-if="addBetween && entry.position < renderedItems.length - 1"
+                    class="-mb-1 flex justify-center pt-3"
+                    data-slot="oriel-builder-add-between-row"
+                >
+                    <OrielBuilderPicker
+                        :entries="blockTypes"
+                        :entry-disabled="pickerEntryDisabled"
+                        :trigger-disabled="disabled === true || atMax"
+                        :menu-label="tr('picker_label')"
+                        :trigger-aria-label="tr('add_between', { position: String(entry.position + 1) })"
+                        :width-class="pickerWidthClass"
+                        :grid-class="pickerGridClasses"
+                        compact
+                        trigger-slot="oriel-builder-add-between"
+                        @choose="(template: OrielNode) => addBlockAfter(entry.position, template)"
+                    />
+                </div>
             </li>
         </ul>
 
@@ -517,51 +560,17 @@ async function focusGrip(id: number): Promise<void> {
             this reason; see that fix.
         -->
         <div class="flex" :class="addAlignmentClass">
-            <!-- Non-modal, the ADR-0015 finding: reka's modal path calls
-            useHideOthers, which aria-hides the focusable page behind the menu and
-            fails axe's aria-hidden-focus. On a form page that means the whole
-            form. DismissableLayer still handles Escape and outside click, so
-            dismissal is unchanged. -->
-            <DropdownMenu :modal="false">
-                <DropdownMenuTrigger as-child>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        class="w-fit"
-                        :disabled="disabled === true || atMax"
-                        data-slot="oriel-builder-add"
-                    >
-                        <Plus class="size-4" aria-hidden="true" />
-                        {{ addActionLabel ?? "Add block" }}
-                    </Button>
-                </DropdownMenuTrigger>
-
-                <!--
-                    The width classes ride the CONTENT (the panel that paints),
-                    and the entry grid rides a wrapper that holds only the
-                    entries, so the label above it spans the menu whatever the
-                    track count. Both are inert until the wire declares them:
-                    an undeclared picker keeps the vendored trigger-width menu
-                    it has always had.
-                -->
-                <DropdownMenuContent align="start" data-slot="oriel-builder-picker" :class="pickerWidthClass">
-                    <DropdownMenuLabel>{{ tr("picker_label") }}</DropdownMenuLabel>
-
-                    <div :class="pickerGridClasses" data-slot="oriel-builder-picker-entries">
-                        <DropdownMenuItem
-                            v-for="entry in blockTypes"
-                            :key="entry.blockType"
-                            :disabled="pickerEntryDisabled(entry)"
-                            :data-block-type="entry.blockType"
-                            @select="addBlock(entry.template)"
-                        >
-                            <component :is="entry.icon" v-if="entry.icon" class="size-4" aria-hidden="true" />
-                            {{ entry.label }}
-                        </DropdownMenuItem>
-                    </div>
-                </DropdownMenuContent>
-            </DropdownMenu>
+            <OrielBuilderPicker
+                :entries="blockTypes"
+                :entry-disabled="pickerEntryDisabled"
+                :trigger-disabled="disabled === true || atMax"
+                :menu-label="tr('picker_label')"
+                :trigger-label="addActionLabel ?? 'Add block'"
+                :width-class="pickerWidthClass"
+                :grid-class="pickerGridClasses"
+                trigger-slot="oriel-builder-add"
+                @choose="addBlock"
+            />
         </div>
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>

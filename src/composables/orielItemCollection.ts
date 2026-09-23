@@ -106,6 +106,7 @@ export interface ItemCollection<TRow = Record<string, unknown>> {
     displayErrors: Ref<string[] | undefined>;
     nestedContext: OrielFormContext;
     addItem: (template: OrielNode | undefined, row?: TRow) => void;
+    addItemAt: (position: number, template: OrielNode | undefined, row?: TRow) => void;
     duplicateItem: (position: number) => void;
     removeItem: (position: number) => void;
     move: (from: number, to: number) => void;
@@ -355,6 +356,37 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
         items.value = [...items.value, itemFrom(template, false)];
         rows.value = [...rows.value, row ?? options.newRow(template)];
+        commit();
+    }
+
+    /**
+     * The same add, landing AFTER `position` rather than at the end (v5's
+     * `addBetweenAction()`). It is `addItem`'s body over `duplicateItem`'s splice:
+     * both already existed, and the only thing missing was the pair of them.
+     *
+     * A position outside the list is a no-op rather than an append, because a
+     * caller that has lost track of where it is asking to insert has a bug, and
+     * silently putting the block somewhere else hides it.
+     */
+    function addItemAt(position: number, template: OrielNode | undefined, row?: TRow): void {
+        if (atMax.value || options.disabled() || template === undefined) {
+            return;
+        }
+
+        if (position < 0 || position >= items.value.length) {
+            return;
+        }
+
+        items.value = [
+            ...items.value.slice(0, position + 1),
+            itemFrom(template, false),
+            ...items.value.slice(position + 1),
+        ];
+        rows.value = [
+            ...rows.value.slice(0, position + 1),
+            row ?? options.newRow(template),
+            ...rows.value.slice(position + 1),
+        ];
         commit();
     }
 
@@ -635,6 +667,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         displayErrors,
         nestedContext,
         addItem,
+        addItemAt,
         duplicateItem,
         removeItem,
         move,

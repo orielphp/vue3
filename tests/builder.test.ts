@@ -818,3 +818,93 @@ describe("the picker levers (ADR-0063 V2)", () => {
         wrapper.unmount();
     });
 });
+
+/**
+ * ADR-0096: v5's addBetweenAction(). The insert primitive was already here as
+ * duplicateItem()'s splice; what this adds is a picker per gap, and the thing
+ * worth pinning is WHERE a chosen block lands.
+ */
+describe("the between-item pickers", () => {
+    async function openBetween(wrapper: ReturnType<typeof mountBuilder>["wrapper"], index = 0): Promise<void> {
+        await wrapper.findAll('[data-slot="oriel-builder-add-between"]')[index]!.trigger("click");
+        await flushPromises();
+    }
+
+    it("draws one picker per GAP, never after the last block", async () => {
+        const { wrapper } = mountBuilder(builderNode(
+            [{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }, { type: "heading", text: "C" }],
+            { addBetween: true },
+        ));
+
+        // Three blocks, two gaps. The slot after the last one is the bottom add
+        // control, and drawing both would offer a single position twice.
+        expect(wrapper.findAll('[data-slot="oriel-builder-item"]')).toHaveLength(3);
+        expect(wrapper.findAll('[data-slot="oriel-builder-add-between"]')).toHaveLength(2);
+
+        // The positive control: without the flag the same builder draws none,
+        // so the count above is the FLAG rather than a control that renders
+        // unconditionally.
+        const plain = mountBuilder(builderNode(
+            [{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }],
+        ));
+
+        expect(plain.wrapper.findAll('[data-slot="oriel-builder-add-between"]')).toHaveLength(0);
+        expect(plain.wrapper.findAll('[data-slot="oriel-builder-add"]')).toHaveLength(1);
+
+        wrapper.unmount();
+        plain.wrapper.unmount();
+    });
+
+    it("lands the chosen block in the gap it was chosen from, not at the end", async () => {
+        const { form, wrapper } = mountBuilder(builderNode(
+            [{ type: "heading", text: "A" }, { type: "heading", text: "C" }],
+            { addBetween: true },
+        ));
+
+        await openBetween(wrapper, 0);
+        pickerItem("Paragraph").click();
+        await flushPromises();
+
+        // ORDER is the assertion, not the count. A splice that appended would
+        // also give three entries, and that is exactly the bug this member can
+        // have; only the position tells the two apart.
+        expect(form.state.content).toEqual([
+            { type: "heading", data: { text: "A" } },
+            { type: "paragraph", data: { body: "" } },
+            { type: "heading", data: { text: "C" } },
+        ]);
+
+        wrapper.unmount();
+    });
+
+    it("names every trigger for the block it sits under", async () => {
+        const { wrapper } = mountBuilder(builderNode(
+            [{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }, { type: "heading", text: "C" }],
+            { addBetween: true },
+        ));
+
+        // Where Oriel goes past v5, which gives every between-slot one shared
+        // word and leaves DOM order to disambiguate. Two triggers reading the
+        // same thing is a list a screen reader cannot navigate.
+        const names = wrapper
+            .findAll('[data-slot="oriel-builder-add-between"]')
+            .map((trigger) => trigger.attributes("aria-label"));
+
+        expect(names).toEqual(["Add a block after block 1", "Add a block after block 2"]);
+        expect(new Set(names).size).toBe(names.length);
+
+        wrapper.unmount();
+    });
+
+    it("goes inert at the field's cap, like the add control it shares a menu with", async () => {
+        const { wrapper } = mountBuilder(builderNode(
+            [{ type: "heading", text: "A" }, { type: "paragraph", body: "B" }],
+            { addBetween: true, maxItems: 2 },
+        ));
+
+        expect(wrapper.find('[data-slot="oriel-builder-add-between"]').attributes("disabled")).toBeDefined();
+        expect(wrapper.find('[data-slot="oriel-builder-add"]').attributes("disabled")).toBeDefined();
+
+        wrapper.unmount();
+    });
+});
