@@ -194,15 +194,16 @@ export interface TableFilterIndicator {
 
 /**
  * The filter's contribution to the trigger's badge, v5's `getActiveCount()`
- * (ADR-0097 D2): a select counts once, a query builder once per rule, and any
- * other filter once per chip, so a schema filter with no chip counts nothing.
+ * (ADR-0097 D2): a select or a ternary counts once (v5's TernaryFilter extends
+ * its SelectFilter), a query builder once per rule, and any other filter once
+ * per chip, so a schema filter with no chip counts nothing.
  */
 export function filterActiveCount(filter: TableFilterState): number {
     if (filter.type === "query-builder") {
         return countWireRules(filter.value?.rules);
     }
 
-    if (filter.type === undefined) {
+    if (filter.type === undefined || filter.type === "ternary") {
         return isFilterActive(filter) ? 1 : 0;
     }
 

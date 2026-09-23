@@ -261,6 +261,12 @@ describe("the trigger's badge (ADR-0097)", () => {
         expect(badge([{ ...ROLE_FILTER, value: { value: "unlisted" } }])).toBe("1");
     });
 
+    // v5's TernaryFilter extends SelectFilter, so it counts once when filled
+    // however many chips an author's indicateUsing() wrote (review, 2026-09-23).
+    it("counts a ternary once, even with two chips", () => {
+        expect(badge([{ name: "verified", label: "Verified", type: "ternary", value: { value: "1" }, indicators: [{ label: "Verified" }, { label: "Recently" }] }])).toBe("1");
+    });
+
     it("counts a query builder once per leaf rule", () => {
         expect(badge([{
             name: "queryBuilder",
