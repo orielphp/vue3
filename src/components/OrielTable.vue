@@ -366,6 +366,21 @@ watch(
     { immediate: true },
 );
 
+// A follow-up that Inertia cancelled (a visit leaving the path cancels every
+// async request) is asked for again at the next response. Its node may see no
+// change of its own, because Inertia keeps a deep-equal envelope's old object.
+watch(
+    () => deferredRegistry?.responses.value,
+    () => {
+        const key = props.id;
+        const only = scopedProps();
+
+        if (props.withheld !== undefined && key !== undefined && only !== undefined && deferredRegistry?.isOwed(key) === true) {
+            deferredRegistry.request(key, only);
+        }
+    },
+);
+
 // Live loading (ADR-0094). The same composable Stat and Chart mount, over the
 // region the state visit already resolved, so a poll and a sort can never
 // address different props.

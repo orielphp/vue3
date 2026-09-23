@@ -81,6 +81,19 @@ watch(
     },
 );
 
+// A follow-up Inertia cancelled while this was on screen is asked for again at
+// the next response; off screen, the observer asks when it comes back.
+watch(
+    () => registry?.responses.value,
+    () => {
+        const key = props.node.key;
+
+        if (onScreen && key !== undefined && registry?.isOwed(key) === true) {
+            ask(false);
+        }
+    },
+);
+
 onBeforeUnmount(() => {
     observer?.disconnect();
 

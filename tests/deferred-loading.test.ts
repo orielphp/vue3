@@ -37,6 +37,7 @@ type ReloadOptions = {
     headers?: Record<string, string>;
     onCancelToken?: (token: { cancel: () => void }) => void;
     onBeforeUpdate?: () => void;
+    onCancel?: () => void;
     onFinish?: () => void;
 };
 
@@ -313,6 +314,37 @@ describe("the forward-compatibility price (ADR-0099 member 7)", () => {
     });
 });
 
+describe("a follow-up that never landed (ADR-0099 review, findings 1 to 3)", () => {
+    it("is asked for again at the next response when Inertia cancelled it", async () => {
+        const registry = createOrielDeferredRegistry();
+
+        mountInPage(withheldTable(), registry);
+        await Promise.resolve();
+
+        reloadCall(0).onCancel?.();
+        registry.responded();
+        await nextTick();
+        await Promise.resolve();
+
+        expect(hoisted.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits for the next visit instead when it failed, which is D4's rule", async () => {
+        const registry = createOrielDeferredRegistry();
+
+        mountInPage(withheldTable(), registry);
+        await Promise.resolve();
+
+        // A failure finishes with no cancel and no landing.
+        reloadCall(0).onFinish?.();
+        registry.responded();
+        await nextTick();
+        await Promise.resolve();
+
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe("a table state visit on a page with deferred nodes", () => {
     it("names the loaded set and supersedes the follow-up in flight", async () => {
         const registry = createOrielDeferredRegistry();
@@ -467,6 +499,21 @@ describe("a withheld container", () => {
         await Promise.resolve();
 
         expect(cancel).toHaveBeenCalledTimes(1);
+        expect(hoisted.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks again at the next response, while on screen, when Inertia cancelled its follow-up", async () => {
+        const registry = createOrielDeferredRegistry();
+
+        mountInPage(withheldSection(), registry);
+        intersect(true);
+        await Promise.resolve();
+
+        reloadCall(0).onCancel?.();
+        registry.responded();
+        await nextTick();
+        await Promise.resolve();
+
         expect(hoisted.reload).toHaveBeenCalledTimes(2);
     });
 

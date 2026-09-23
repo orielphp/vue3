@@ -1,5 +1,5 @@
-import { Head } from "@inertiajs/vue3";
-import { computed, defineComponent, h, onUnmounted, provide, type PropType } from "vue";
+import { Head, usePage } from "@inertiajs/vue3";
+import { computed, defineComponent, h, onUnmounted, provide, watch, type PropType } from "vue";
 import { activateOrielDeferredRegistry, createOrielDeferredRegistry, orielDeferredKey } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
@@ -62,6 +62,14 @@ export default defineComponent({
 
         provide(orielDeferredKey, deferred);
         onUnmounted(activateOrielDeferredRegistry(deferred));
+
+        // Every page response, told to the registry. Watched on the page's props
+        // OBJECT, which Inertia replaces on every response even when it keeps a
+        // deep-equal prop's old value, so a withheld node whose follow-up was
+        // cancelled learns that it is time to ask again.
+        const page = usePage();
+
+        watch(() => page.props, () => deferred.responded());
 
         return () => [
             ...(props.title !== undefined ? [h(Head, { title: props.title })] : []),
