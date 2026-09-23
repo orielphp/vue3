@@ -53,6 +53,9 @@ const props = defineProps<{
     search?: TableSearchState;
     filters: TableFilterState[];
     activeFilterCount: number;
+    // Applied filters, which gate the form's reset; the badge above counts
+    // chips the v5 way (ADR-0097 D2), and the two differ on a chipless filter.
+    appliedFilterCount: number;
     // Filters buffer in the popover/modal/block and apply on the Apply button
     // by default (ADR-0030 D5); liveFilters (deferFilters(false)) restores
     // per-change navigation and drops the Apply button.
@@ -187,7 +190,7 @@ const filtersFormProps = computed(() => ({
     pending: props.pendingFilters,
     setPending: props.setPendingFilter,
     liveFilters: props.liveFilters,
-    activeFilterCount: props.activeFilterCount,
+    appliedFilterCount: props.appliedFilterCount,
     onApply: props.onApplyFilters,
     onReset: props.onResetFilters,
     tr: props.tr,

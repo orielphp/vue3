@@ -2,7 +2,7 @@ import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
 import { getCurrentInstance, inject, ref } from "vue";
 import { type FilterParamValue, flattenParams } from "@/lib/filterParams";
-import type { WireNode } from "@/lib/ruleTree";
+import { countWireRules, type WireNode } from "@/lib/ruleTree";
 import type { OrielNode } from "@/protocol";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "./orielPage";
 
@@ -165,6 +165,34 @@ export interface TableFilterState {
     // A filter carrying its own schema (ADR-0051 D4a), one node per field.
     schema?: OrielNode[];
     value?: FilterFields;
+    // The applied filter's chips, written by the server (ADR-0097 D2).
+    indicators?: TableFilterIndicator[];
+}
+
+/** One chip, v5's Indicator: a string key absent means its default. */
+export interface TableFilterIndicator {
+    label: string;
+    color?: string;
+    removable?: false;
+    // The one field removing the chip clears; a query builder's rule index.
+    removeField?: string;
+}
+
+/**
+ * The filter's contribution to the trigger's badge, v5's `getActiveCount()`
+ * (ADR-0097 D2): a select counts once, a query builder once per rule, and any
+ * other filter once per chip, so a schema filter with no chip counts nothing.
+ */
+export function filterActiveCount(filter: TableFilterState): number {
+    if (filter.type === "query-builder") {
+        return countWireRules(filter.value?.rules);
+    }
+
+    if (filter.type === undefined) {
+        return isFilterActive(filter) ? 1 : 0;
+    }
+
+    return filter.indicators?.length ?? 0;
 }
 
 // Whether a field map has at least one field actually holding something: a
@@ -175,9 +203,9 @@ function fieldsAreActive(fields: FilterFields): boolean {
     return Object.values(fields).some((value) => (Array.isArray(value) ? value.length > 0 : typeof value === "string" && value !== ""));
 }
 
-// Whether a filter's wire value reads as active (drives the trigger badge, the
-// chips row, and the filtered empty state). The badge counts active filters,
-// not active values (ADR-0030 D6).
+// Whether a filter's wire value reads as applied (drives the filtered empty
+// state and the filter form's reset). The badge counts filterActiveCount()
+// instead since ADR-0097, and the chips are the server's.
 export function isFilterActive(filter: TableFilterState): boolean {
     return fieldsAreActive(filter.value ?? {});
 }
@@ -619,7 +647,11 @@ export function useOrielTableState(props: TableStateProps) {
     // keeps its own input (ADR-0012 amendment A2), and column search is a
     // distinct affordance clearFilters was never scoped to touch (ADR-0051).
     function clearFilters(): void {
-        const staged = (props.filters ?? []).map((filter) => stageFilter(filter.name, {}));
+        // v5's remove-all skips a filter holding a chip the reader may not
+        // remove (`Concerns/HasFilters.php:124-147`, ADR-0097 D2).
+        const staged = (props.filters ?? [])
+            .filter((filter) => (filter.indicators ?? []).every((indicator) => indicator.removable !== false))
+            .map((filter) => stageFilter(filter.name, {}));
         const filterParams = staged.reduce<Record<string, string | string[] | null>>((merged, entry) => ({ ...merged, ...entry.params }), {});
 
         navigate({ page: "1", ...filterParams }, staged.map((entry) => entry.dropPrefix));

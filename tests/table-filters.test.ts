@@ -413,46 +413,9 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
         expect(document.body.querySelector('[data-oriel-filter-option="1"]')).not.toBeNull();
     });
 
-    // Rule 11: the property a reader actually described. The chip's TEXT is what
-    // broke — it read the raw key — so the chip's text is what this asserts.
-    it("labels a lazy filter's chip from selectedOptions, where its own options cannot", async () => {
-        const wrapper = mountTable({
-            ...FILTERED_TABLE,
-            filters: [{
-                name: "team",
-                label: "Team",
-                searchable: true,
-                optionsUrl: "/teams/options",
-                options: [],
-                lazyOptions: true,
-                selectedOptions: [{ value: "4", label: "Platform" }],
-                value: { value: "4" },
-            }],
-        });
-
-        expect(wrapper.find('[data-slot="table-active-filters"]').text()).toContain("Team: Platform");
-        // The defect: without the server-resolved pair the chip names the key.
-        expect(wrapper.find('[data-slot="table-active-filters"]').text()).not.toContain("Team: 4");
-    });
-
-    it("falls back to the raw value when neither source holds the applied pair", async () => {
-        // The negative control: the fallback still exists, so the assertion above
-        // is reading the new source rather than a coincidence.
-        const wrapper = mountTable({
-            ...FILTERED_TABLE,
-            filters: [{
-                name: "team",
-                label: "Team",
-                searchable: true,
-                optionsUrl: "/teams/options",
-                options: [],
-                lazyOptions: true,
-                value: { value: "4" },
-            }],
-        });
-
-        expect(wrapper.find('[data-slot="table-active-filters"]').text()).toContain("Team: 4");
-    });
+    // The lazy chip's label (ADR-0061 V5) is the SERVER's since ADR-0097 D2: the
+    // core suite asserts "Team: Design" from the related title, and the chip row
+    // renders what arrives (table-chips.test.ts).
 
     it("keeps the applied option in a lazy list whose fetched page omits it", async () => {
         hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "1", label: "Design" }]));

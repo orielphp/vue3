@@ -32,7 +32,7 @@ const props = defineProps<{
     pending: Record<string, FilterFields>;
     setPending: (name: string, fields: FilterFields) => void;
     liveFilters: boolean;
-    activeFilterCount: number;
+    appliedFilterCount: number;
     onApply: () => void;
     onReset: () => void;
     tr: TableTr;
@@ -59,7 +59,7 @@ const props = defineProps<{
 }>();
 
 const resetInFooter = computed(() => props.resetPosition === "footer");
-const showsReset = computed(() => props.activeFilterCount > 0);
+const showsReset = computed(() => props.appliedFilterCount > 0);
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids
 // an empty item value, so this stands in for "no selection" and maps back to

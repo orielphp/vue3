@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableR
 import {
     filterFields,
     isFilterActive,
+    filterActiveCount,
     type FilterFields,
     type TableFilterState,
     type TableGroupDescriptor,
@@ -955,12 +956,15 @@ const summaryRows = computed<TableSummaryRow[]>(() =>
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
 // The badge counts active filters, not active values (ADR-0030 D6): a
 // multiple() filter with three values contributes one.
-const activeFilterCount = computed(() => filters.value.filter(isFilterActive).length);
+const appliedFilterCount = computed(() => filters.value.filter(isFilterActive).length);
+// The trigger's badge follows v5 since ADR-0097 D2: each filter's own count,
+// so it agrees with the chips the server wrote rather than with applied state.
+const activeFilterCount = computed(() => filters.value.reduce((total, filter) => total + filterActiveCount(filter), 0));
 
 // A no-results state is distinct from the true empty state (ADR-0012 D6): it
 // appears when a search or a filter is active but matched nothing, and it offers
 // a reset.
-const isFiltered = computed(() => (props.search?.value ?? "") !== "" || activeFilterCount.value > 0);
+const isFiltered = computed(() => (props.search?.value ?? "") !== "" || appliedFilterCount.value > 0);
 
 // The filter type vocabulary every mounter of the shared filter-form body
 // tolerates (ADR-0030 D6, re-affirmed as a per-mounter decision by ADR-0051):
@@ -1092,7 +1096,7 @@ const filtersFormProps = computed(() => ({
     pending: pendingFilters.value,
     setPending: setPendingFilter,
     liveFilters: props.liveFilters === true,
-    activeFilterCount: activeFilterCount.value,
+    appliedFilterCount: appliedFilterCount.value,
     onApply: onApplyFilters,
     onReset: onResetFiltersBuffer,
     tr,
@@ -1317,6 +1321,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :search="search"
             :filters="supportedFilters"
             :active-filter-count="activeFilterCount"
+            :applied-filter-count="appliedFilterCount"
             :live-filters="liveFilters === true"
             :filters-layout="filtersLayout"
             :filters-open="filtersOpen"
