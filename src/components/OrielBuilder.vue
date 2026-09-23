@@ -404,7 +404,7 @@ async function focusGrip(id: number): Promise<void> {
             <li
                 v-for="entry in renderedItems"
                 :key="entry.item.id"
-                class="border-input rounded-lg border p-4"
+                class="border-input relative rounded-lg border p-4"
                 data-slot="oriel-builder-item"
                 :data-item-id="entry.item.id"
                 :data-block-type="entry.item.blockType"
@@ -528,9 +528,22 @@ async function focusGrip(id: number): Promise<void> {
                     who has collapsed everything to see the shape of the list is
                     exactly the reader who wants to insert into it.
                 -->
+                <!--
+                    IT STRADDLES THE BOUNDARY rather than sitting inside the card,
+                    and rule 3(b) is what caught the difference: the first build
+                    rendered it as the last thing inside the block above, where
+                    every automated assertion still passed (one per gap, named for
+                    its position, inserting where it should) while the control
+                    read as "add something to THIS block". Absolutely positioned
+                    over the card's own bottom edge, it reads as what it is.
+
+                    The offset is the button's half-height plus half the list's
+                    `gap-3`, so its centre lands in the middle of the gap rather
+                    than on either card.
+                -->
                 <div
                     v-if="addBetween && entry.position < renderedItems.length - 1"
-                    class="-mb-1 flex justify-center pt-3"
+                    class="absolute inset-x-0 -bottom-5 z-10 flex justify-center"
                     data-slot="oriel-builder-add-between-row"
                 >
                     <OrielBuilderPicker
