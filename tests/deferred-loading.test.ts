@@ -101,6 +101,9 @@ describe("the loaded-set registry", () => {
         expect(reloadCall(0).only).toEqual(["envelope"]);
         expect(reloadCall(1).only).toEqual(["regions.live"]);
         expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders,activity,live-feed" });
+        // Found by the browser suite: a follow-up landing after another scope's
+        // sort must not take the sort off the address bar.
+        expect(reloadCall(0)).toHaveProperty("preserveUrl", true);
     });
 
     it("URI-encodes each key, so a comma in a key cannot split it", () => {
