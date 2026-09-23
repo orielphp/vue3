@@ -195,7 +195,7 @@ describe("groupsOnly() (ADR-0098)", () => {
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-group-select"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-sort-column"]').exists()).toBe(false);
-        expect(wrapper.find('[data-slot="table-pagination"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
         // One cell per column and nothing leading it: no selection column.
         expect(wrapper.findAll("thead th")).toHaveLength(2);
     });
@@ -205,6 +205,7 @@ describe("groupsOnly() (ADR-0098)", () => {
 
         expect(wrapper.find('[data-slot="table-sort-column"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(true);
         expect(wrapper.find('th[scope="row"]').exists()).toBe(false);
     });
 

@@ -2715,7 +2715,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // sort control, group header or pager draws.
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-group-header"]').exists()).toBe(false);
-        expect(wrapper.find('[data-slot="table-pagination"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
         expect(wrapper.get('[data-slot="table-summary"]').text()).toContain("28");
     },
     "nodes/table-select-groups-only.json": () => {
