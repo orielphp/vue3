@@ -25,6 +25,7 @@ import { postFormSave } from "@/lib/formSave";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { bareTemplateNameFor, deepCloneRow, templateNameFor } from "@/lib/itemFields";
 import { precognitionGuard } from "@/lib/precognition";
+import { orielLoadedHeaders, useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import type { OrielNode } from "@/protocol";
 import { REACTIVE_KEY } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -119,6 +120,7 @@ const injectedRegistry = inject(registryKey, undefined);
  * `OrielRegion` provides, and address that instead of the envelope.
  */
 const enclosingRegion = inject(orielRegionNameKey, undefined);
+const deferred = useOrielDeferredRegistry();
 const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
 
 function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): void {
@@ -408,11 +410,19 @@ function reevaluate(name: string): void {
         },
     } as unknown as Parameters<typeof router.post>[1];
 
+    const only = [enclosingRegion === undefined ? "envelope" : orielRegionPropPath(enclosingRegion)];
+
+    // The re-evaluation rebuilds the whole scope, so it names what is loaded
+    // there, and it supersedes a follow-up in flight whose older response would
+    // otherwise land after it (ADR-0099).
+    deferred?.supersede(only);
+
     router.post(
         url,
         body,
         {
-            only: [enclosingRegion === undefined ? "envelope" : orielRegionPropPath(enclosingRegion)],
+            only,
+            ...orielLoadedHeaders(deferred),
             preserveState: true,
             preserveScroll: true,
             preserveErrors: true,

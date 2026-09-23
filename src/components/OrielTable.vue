@@ -28,6 +28,7 @@ import {
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
+import { useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
@@ -291,6 +292,10 @@ const props = defineProps<{
     hiddenFilterIndicators?: boolean;
     // ADR-0097: only "footer" rides; absent means v5's header.
     filtersResetPosition?: string;
+    // ADR-0099: the records are withheld on this response and follow on load.
+    // A string rather than a boolean, the trigger vocabulary a container's
+    // marker and a region's `deferred` share.
+    withheld?: "load";
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -300,6 +305,7 @@ const props = defineProps<{
 // threaded into the toolbar, chip row, and pagination child regions.
 const {
     regionName,
+    scopedProps,
     loading,
     isSorted,
     toggleSort,
@@ -318,6 +324,47 @@ const {
     applyView,
     clearView,
 } = useOrielTableState(props);
+
+// ADR-0099. A withheld table draws its chrome and the loading body it already
+// has for a sort, so the reader sees exactly what a slow sort shows.
+const isWithheld = computed(() => props.withheld !== undefined);
+const bodyLoading = computed(() => loading.value || isWithheld.value);
+
+// The trigger is a WATCH, never onMounted: a same-page action patches this
+// table in place with preserveState, so a table withheld again by that
+// response is never remounted (ADR-0099 member 11). `columns` is in the source
+// because every response that changed the envelope brings a new array, which
+// is how a table that is still withheld learns that a NEWER response re-drew
+// it while its follow-up was in flight, and renews that follow-up.
+const deferredRegistry = useOrielDeferredRegistry();
+
+watch(
+    () => [props.withheld, props.columns] as const,
+    ([withheld], previous) => {
+        const key = props.id;
+
+        if (withheld === undefined || key === undefined) {
+            if (key !== undefined) {
+                deferredRegistry?.arrived(key);
+            }
+
+            return;
+        }
+
+        const only = scopedProps();
+
+        if (deferredRegistry === undefined || only === undefined) {
+            if (isDev()) {
+                console.warn(`[oriel] The table "${key}" defers its loading outside an OrielPage, so nothing can fetch its records.`);
+            }
+
+            return;
+        }
+
+        deferredRegistry.request(key, only, previous !== undefined);
+    },
+    { immediate: true },
+);
 
 // Live loading (ADR-0094). The same composable Stat and Chart mount, over the
 // region the state visit already resolved, so a poll and a sort can never
@@ -562,7 +609,9 @@ const hasSelection = computed(() => !isGroupsOnly.value && (props.selectable ===
 // the row and group checkboxes. Those are v5's seven sites, every one of them a
 // page checkbox or the select-all link (`index.blade.php:819-1902`); v5's row
 // checkbox does not read the flag (`:2351`).
-const hasPageCheckbox = computed(() => hasSelection.value && props.selectGroupsOnly !== true);
+// Withheld: v5 withholds select-all with the records, and a page of no rows has
+// nothing for it to select (ADR-0099).
+const hasPageCheckbox = computed(() => hasSelection.value && props.selectGroupsOnly !== true && !isWithheld.value);
 
 // ADR-0040 S2: the reserved row key, read back as a predicate. Only a row the
 // server refused carries it, so the absent case is the selectable one.
@@ -999,7 +1048,7 @@ const hasNoRows = computed(() => (isGroupsOnly.value ? groupsOnlyRows.value.leng
 // skeleton table has no settled values to total, and suppressed on an empty
 // result, where a footer under nothing reads as a stray row.
 const summaryRows = computed<TableSummaryRow[]>(() =>
-    loading.value || hasNoRows.value ? [] : (props.summaries ?? []),
+    bodyLoading.value || hasNoRows.value ? [] : (props.summaries ?? []),
 );
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
@@ -1304,8 +1353,13 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 </script>
 
 <template>
-    <div :aria-busy="loading || undefined">
+    <div :aria-busy="bodyLoading || undefined">
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
+
+        <!-- ADR-0099: v5's loading announcement, which the table's own loading
+        body never had. Present from first paint and only written into, the
+        condition for a live region to be observed at all. -->
+        <div class="sr-only" role="status" aria-live="polite" data-slot="table-loading-live">{{ isWithheld ? tr('loading', 'Loading...') : '' }}</div>
 
         <!-- The RECORD reorder's own live region (ADR-0055 D6), separate from the
         ADR-0025 column one above. Two regions rather than one shared string,
@@ -1428,7 +1482,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         />
 
         <OrielTableSelectionBanner
-            v-if="hasSelection && selection.count.value > 0"
+            v-if="hasSelection && !isWithheld && selection.count.value > 0"
             :count="selection.count.value"
             :total="selection.total.value"
             :mode="selection.mode.value"
@@ -1509,7 +1563,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 />
             </div>
 
-            <div v-if="loading" class="flex flex-col gap-4 py-4" data-slot="table-layout-list">
+            <div v-if="bodyLoading" class="flex flex-col gap-4 py-4" data-slot="table-layout-list">
                 <div v-for="n in skeletonRowCount" :key="`skeleton-${n}`" class="flex flex-col gap-2">
                     <Skeleton class="h-4 w-1/3" />
                     <Skeleton class="h-4 w-2/3" />
@@ -1682,7 +1736,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 </TableRow>
             </TableHeader>
             <TableBody ref="bodyRef">
-                <template v-if="loading">
+                <template v-if="bodyLoading">
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
                         <TableCell v-if="actionsBeforeCells" class="w-0">
                             <Skeleton class="h-4 w-10" />
@@ -1879,7 +1933,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     shows its total, as v5's does. Suppressed while loading, as
                     the footer is. -->
                     <OrielTableSummaryRow
-                        v-if="isGrouped && !loading && groupedRows.summaryAfter.get(rowIndex)?.summary !== undefined"
+                        v-if="isGrouped && !bodyLoading && groupedRows.summaryAfter.get(rowIndex)?.summary !== undefined"
                         :row="groupedRows.summaryAfter.get(rowIndex)!.summary!"
                         :columns="visibleColumns"
                         :has-selection="hasLeadingCell"

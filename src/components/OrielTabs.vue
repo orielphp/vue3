@@ -2,6 +2,7 @@
 import { TriangleAlert } from "@lucide/vue";
 import { computed, inject, nextTick, ref, useId, watch } from "vue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
@@ -59,6 +60,10 @@ const tabs = computed(() =>
             badge: (typeof badge === "object" && badge !== null ? badge : undefined) as TabBadge | undefined,
             columns: child.props?.columns as number | Record<string, unknown> | undefined,
             nodes: child.children ?? [],
+            // ADR-0099: the panel's content follows on view. A hidden panel
+            // never intersects, so it loads when its tab is chosen.
+            node: child,
+            withheld: child.props?.withheld !== undefined,
         };
     }),
 );
@@ -223,7 +228,8 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             :data-oriel-tab-panel="tab.id"
             class="pt-4"
         >
-            <OrielGridContext :nodes="tab.nodes" :columns="tab.columns" :default-columns="2" />
+            <OrielWithheldContent v-if="tab.withheld" :node="tab.node" />
+            <OrielGridContext v-else :nodes="tab.nodes" :columns="tab.columns" :default-columns="2" />
         </TabsContent>
     </Tabs>
 </template>
