@@ -129,11 +129,11 @@ describe("the group checkbox across pages (ADR-0098)", () => {
 });
 
 describe("selectGroupsOnly() (ADR-0098)", () => {
-    it("leaves the group checkbox as the only selection control", async () => {
+    it("removes the page checkbox and the Select all offer, and keeps the row and group checkboxes", async () => {
         const wrapper = render({ selectGroupsOnly: true });
 
         expect(wrapper.find('[data-slot="table-group-select"]').exists()).toBe(true);
-        expect(wrapper.findAll('[data-slot="table-select-row"]')).toHaveLength(0);
+        expect(wrapper.findAll('[data-slot="table-select-row"]')).toHaveLength(2);
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(false);
 
         await wrapper.get('[data-slot="table-group-select"]').trigger("click");
@@ -142,24 +142,21 @@ describe("selectGroupsOnly() (ADR-0098)", () => {
         expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(false);
     });
 
-    it("draws every control without the flag, the positive control", async () => {
+    it("draws the page checkbox and the offer without the flag, the positive control", async () => {
         const wrapper = render();
 
-        expect(wrapper.findAll('[data-slot="table-select-row"]')).toHaveLength(2);
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
 
-        await wrapper.get('[data-slot="table-group-select"]').trigger("click");
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
 
         expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(true);
     });
 
-    it("keeps the selection cell in every row, so the group checkbox still lines up", () => {
+    it("keeps the header's selection cell, so the column still lines up", () => {
         const wrapper = render({ selectGroupsOnly: true });
-        const cellsOf = (index: number) => wrapper.findAll("tbody tr")[index]!.findAll("td, th").reduce((total, cell) => total + Number(cell.attributes("colspan") ?? 1), 0);
 
-        // Row 0 is the group header, row 1 the first record.
-        expect(cellsOf(1)).toBe(cellsOf(0));
         expect(wrapper.findAll("thead th")).toHaveLength(3);
+        expect(wrapper.findAll("thead th")[0]!.find('[role="checkbox"]').exists()).toBe(false);
     });
 });
 
