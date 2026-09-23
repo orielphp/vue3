@@ -95,6 +95,11 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
                 headers: headers(),
                 // The errors bag rides every partial; see orielTableState.
                 preserveErrors: true,
+                // A follow-up reloads the URL it was sent from, and Inertia
+                // writes a response's URL on arrival. One landing after a newer
+                // visit (another scope's sort) would take that visit's query
+                // off the address bar, so a follow-up never moves the URL.
+                preserveUrl: true,
                 onCancelToken: (token) => {
                     entry.cancel = token.cancel;
                 },
