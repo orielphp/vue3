@@ -19,6 +19,7 @@ vi.mock("@inertiajs/vue3", () => ({
         },
     },
     router: { get: hoisted.get },
+    usePage: () => ({ props: {} }),
 }));
 
 import { defineComponent, h, toRaw } from "vue";

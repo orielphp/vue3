@@ -88,3 +88,32 @@ it("still scopes to the envelope for a form that is in no region", async () => {
     // a 405 where the messages belonged (ADR-0048 amendment 2026-09-03).
     expect(hoisted.post.mock.calls[0]![2]).toMatchObject({ only: ["envelope"], preserveUrl: true });
 });
+
+// ADR-0099's adversarial review, finding 6, PRE-EXISTING since ADR-0048: the
+// re-evaluation rebuilds the whole scope, so every table in it re-renders from
+// this request, and the endpoint carried none of the page's query. A sorted table
+// beside a reactive form came back at its default order while the address bar
+// still said otherwise.
+it("carries the page's query string onto the re-evaluation, so a table beside the form keeps its state", async () => {
+    window.history.replaceState({}, "", "/checkout?sort=-budget&page=2");
+
+    reevaluate(undefined);
+
+    await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
+
+    expect(hoisted.post.mock.calls[0]![0]).toBe("/checkout/_oriel/reactive?sort=-budget&page=2");
+
+    window.history.replaceState({}, "", "/");
+});
+
+it("posts to the bare endpoint when the page has no query", async () => {
+    window.history.replaceState({}, "", "/checkout");
+
+    reevaluate(undefined);
+
+    await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
+
+    expect(hoisted.post.mock.calls[0]![0]).toBe("/checkout/_oriel/reactive");
+
+    window.history.replaceState({}, "", "/");
+});

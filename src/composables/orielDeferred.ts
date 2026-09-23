@@ -1,5 +1,5 @@
 import { router } from "@inertiajs/vue3";
-import { getCurrentInstance, inject, type InjectionKey } from "vue";
+import { getCurrentInstance, inject, ref, type InjectionKey, type Ref } from "vue";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import { isDev } from "@/protocol";
 
@@ -47,6 +47,21 @@ export interface OrielDeferredRegistry {
      * old state back (Inertia applies an async response on any same-path page).
      */
     supersede(only: string[] | undefined): void;
+    /**
+     * Whether a follow-up naming this key was CANCELLED before it landed, by
+     * Inertia (a visit leaving the path cancels every async request) or by a
+     * supersede whose visit then never answered. A node that is still withheld
+     * asks again at the next response while its key is owed. A follow-up that
+     * FAILED leaves nothing owed: that node waits for the next visit (D4).
+     */
+    isOwed(key: string): boolean;
+    /**
+     * Bumped on every page response, by `OrielPage`. Inertia keeps a prop's old
+     * object when the new one is deep-equal (`preserveEqualProps`), so a node's
+     * own props cannot tell it that a response arrived; this can.
+     */
+    readonly responses: Ref<number>;
+    responded(): void;
 }
 
 export const orielDeferredKey: InjectionKey<OrielDeferredRegistry> = Symbol("orielDeferredKey");
@@ -54,8 +69,10 @@ export const orielDeferredKey: InjectionKey<OrielDeferredRegistry> = Symbol("ori
 export function createOrielDeferredRegistry(): OrielDeferredRegistry {
     const loaded = new Set<string>();
     const attempts = new Map<string, number>();
+    const owed = new Set<string>();
+    const responses = ref(0);
     const queued = new Map<string, { only: string[]; keys: Set<string> }>();
-    const inFlight = new Map<string, { keys: Set<string>; cancel?: () => void }>();
+    const inFlight = new Map<string, { keys: Set<string>; cancel?: () => void; renewed?: boolean }>();
     let scheduled = false;
 
     const scopeId = (only: string[]): string => only.join(",");
@@ -66,8 +83,10 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
             : { [ORIEL_LOADED_HEADER]: [...loaded].map(encodeURIComponent).join(",") };
     }
 
-    function isWaiting(key: string): boolean {
-        return [...queued.values(), ...inFlight.values()].some((entry) => entry.keys.has(key));
+    // Per scope: one key may be deferred in the envelope and in a region at once,
+    // and each scope's node has to be asked for on its own reload.
+    function isWaiting(key: string, id: string): boolean {
+        return queued.get(id)?.keys.has(key) === true || inFlight.get(id)?.keys.has(key) === true;
     }
 
     function cancel(id: string): Set<string> {
@@ -83,7 +102,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
         scheduled = false;
 
         for (const [id, { only, keys }] of queued) {
-            const entry: { keys: Set<string>; cancel?: () => void } = { keys };
+            const entry: { keys: Set<string>; cancel?: () => void; renewed?: boolean } = { keys };
 
             inFlight.set(id, entry);
 
@@ -102,6 +121,19 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
                 preserveUrl: true,
                 onCancelToken: (token) => {
                     entry.cancel = token.cancel;
+                },
+                // A renew re-sends its keys at once; any other cancel leaves them
+                // owed, so the next response asks again.
+                onCancel: () => {
+                    if (inFlight.get(id) === entry) {
+                        inFlight.delete(id);
+                    }
+
+                    if (entry.renewed !== true) {
+                        for (const key of keys) {
+                            owed.add(key);
+                        }
+                    }
                 },
                 // Before the page updates, so a node reading its own arrival
                 // never mistakes this response for a newer visit's and renews.
@@ -131,6 +163,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
 
         entry.keys.add(key);
         queued.set(id, entry);
+        owed.delete(key);
 
         if (!scheduled) {
             scheduled = true;
@@ -140,13 +173,21 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
 
     return {
         request(key, only, renew = false) {
-            if (isWaiting(key)) {
+            const id = scopeId(only);
+
+            if (isWaiting(key, id)) {
                 if (!renew) {
                     return;
                 }
 
-                for (const stale of cancel(scopeId(only))) {
-                    schedule(only, stale);
+                const stale = inFlight.get(id);
+
+                if (stale !== undefined) {
+                    stale.renewed = true;
+                }
+
+                for (const key of cancel(id)) {
+                    schedule(only, key);
                 }
 
                 return;
@@ -165,6 +206,12 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
         },
         arrived(key) {
             attempts.delete(key);
+            owed.delete(key);
+        },
+        isOwed: (key) => owed.has(key),
+        responses,
+        responded() {
+            responses.value += 1;
         },
         headers,
         supersede(only) {

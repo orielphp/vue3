@@ -41,6 +41,7 @@ import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
 import { orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
+import { ref as vueRef } from "vue";
 import { createDefaultRegistry, registryKey } from "@/registry";
 import { useOrielField } from "@/index";
 import type { StubForm } from "./oriel-form-stub";
@@ -65,6 +66,9 @@ function recordingDeferredRegistry(): OrielDeferredRegistry & { asked: [string, 
         arrived: () => {},
         headers: () => ({}),
         supersede: () => {},
+        isOwed: () => false,
+        responses: vueRef(0),
+        responded: () => {},
     };
 }
 

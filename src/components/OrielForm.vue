@@ -417,8 +417,11 @@ function reevaluate(name: string): void {
     // otherwise land after it (ADR-0099).
     deferred?.supersede(only);
 
+    // The re-evaluation rebuilds its whole scope, so every table in it renders
+    // from THIS request: it carries the page's query, or a sorted table beside
+    // the form comes back at its default order (ADR-0099 review, finding 6).
     router.post(
-        url,
+        url + window.location.search,
         body,
         {
             only,
