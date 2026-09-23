@@ -51,6 +51,8 @@ interface MountOptions {
     pending?: Record<string, FilterFields>;
     liveFilters?: boolean;
     activeFilterCount?: number;
+    heading?: string;
+    resetPosition?: string;
 }
 
 function mountFilters(options: MountOptions = {}) {
@@ -68,6 +70,8 @@ function mountFilters(options: MountOptions = {}) {
             onApply,
             onReset,
             tr,
+            heading: options.heading,
+            resetPosition: options.resetPosition,
         },
     });
 
@@ -151,6 +155,41 @@ describe("OrielTableFilters mounted bare (ADR-0051)", () => {
     it("shows Reset only when a filter is active", () => {
         expect(mountFilters({ activeFilterCount: 0 }).wrapper.find('[data-slot="table-filters-reset"]').exists()).toBe(false);
         expect(mountFilters({ activeFilterCount: 1 }).wrapper.find('[data-slot="table-filters-reset"]').exists()).toBe(true);
+    });
+
+    // ADR-0097: v5's header by default, beside the heading, and beside Apply
+    // only when the table asked for the footer.
+    it("puts Reset in the header row by default, above the controls", () => {
+        const { wrapper } = mountFilters({ activeFilterCount: 1, heading: "Filters" });
+        const html = wrapper.html();
+
+        expect(wrapper.find('[data-slot="table-filters-header"] [data-slot="table-filters-reset"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-filters-footer"] [data-slot="table-filters-reset"]').exists()).toBe(false);
+        expect(html.indexOf('data-slot="table-filters-reset"')).toBeLessThan(html.indexOf("data-oriel-table-filters-grid"));
+    });
+
+    it("puts Reset beside Apply, below the controls, under resetPosition footer", () => {
+        const { wrapper } = mountFilters({ activeFilterCount: 1, heading: "Filters", resetPosition: "footer" });
+        const html = wrapper.html();
+
+        expect(wrapper.find('[data-slot="table-filters-footer"] [data-slot="table-filters-reset"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-filters-header"] [data-slot="table-filters-reset"]').exists()).toBe(false);
+        expect(html.indexOf('data-slot="table-filters-reset"')).toBeGreaterThan(html.indexOf("data-oriel-table-filters-grid"));
+        // The heading keeps its row without the reset.
+        expect(wrapper.find('[data-slot="table-filters-header"]').text()).toBe("Filters");
+    });
+
+    it("draws the header row with no heading once a reset needs it, and not before", () => {
+        expect(mountFilters({ activeFilterCount: 0 }).wrapper.find('[data-slot="table-filters-header"]').exists()).toBe(false);
+        // POSITIVE CONTROL: the same bare mount with a filter active has one.
+        expect(mountFilters({ activeFilterCount: 1 }).wrapper.find('[data-slot="table-filters-header"]').exists()).toBe(true);
+    });
+
+    it("draws no empty footer row when live filters leave it nothing to hold", () => {
+        expect(mountFilters({ liveFilters: true, activeFilterCount: 1 }).wrapper.find('[data-slot="table-filters-footer"]').exists()).toBe(false);
+        // POSITIVE CONTROLS: Apply fills it when deferred, the footer reset when live.
+        expect(mountFilters({ liveFilters: false }).wrapper.find('[data-slot="table-filters-footer"]').exists()).toBe(true);
+        expect(mountFilters({ liveFilters: true, activeFilterCount: 1, resetPosition: "footer" }).wrapper.find('[data-slot="table-filters-footer"]').exists()).toBe(true);
     });
 });
 

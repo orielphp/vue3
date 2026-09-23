@@ -94,6 +94,7 @@ const props = defineProps<{
     // author replaced one, so the defaults below are the renderer's own.
     reorderIcon?: string;
     filtersTriggerIcon?: string;
+    filtersResetPosition?: string;
     reorderActiveIcon?: string;
     columnManagerActive: boolean;
     columnManagerColumns: { key: string; label?: string }[];
@@ -191,6 +192,7 @@ const filtersFormProps = computed(() => ({
     onReset: props.onResetFilters,
     tr: props.tr,
     columns: props.filtersFormColumns,
+    resetPosition: props.filtersResetPosition,
 }));
 
 onMounted(() => {
@@ -354,7 +356,11 @@ function onTriggerClick(): void {
                             <DialogTitle>{{ filtersLabel }}</DialogTitle>
                             <DialogDescription class="sr-only">{{ filtersLabel }}</DialogDescription>
                         </DialogHeader>
-                        <OrielTableFilters v-bind="filtersFormProps" />
+                        <!-- v5's modal draws the form bare with Reset after
+                        Apply in its footer, whatever the position says
+                        (HasFilters.php:263-270); the server refuses a
+                        position on this layout (ADR-0097). -->
+                        <OrielTableFilters v-bind="filtersFormProps" reset-position="footer" />
                     </DialogContent>
                 </Dialog>
 

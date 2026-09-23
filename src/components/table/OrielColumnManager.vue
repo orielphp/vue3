@@ -59,10 +59,9 @@ const chrome = computed(() => props.chrome ?? {});
 // rather than a convenience: `deferred: false` is the departure.
 const deferred = computed(() => chrome.value.deferred !== false);
 const asModal = computed(() => chrome.value.layout === "modal");
-// Footer is Oriel's default (a recorded divergence from v5's header: the reset
-// has sat beneath the toggles since ADR-0025), so the wire carries only the
-// header opt-in and an absent key means footer.
-const resetInFooter = computed(() => chrome.value.resetPosition !== "header");
+// Header is the default, v5's, since the ADR-0082 amendment of 2026-09-23, so
+// the wire carries only the footer opt-in and an absent key means header.
+const resetInFooter = computed(() => chrome.value.resetPosition === "footer");
 const triggerIcon = computed(() => (chrome.value.triggerIcon === undefined ? null : resolveIcon(chrome.value.triggerIcon)));
 
 // The manager's own list grid, meaningful in the modal layout alone (the server
@@ -151,20 +150,6 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
                 <DialogDescription class="sr-only">{{ managerLabel }}</DialogDescription>
             </DialogHeader>
 
-            <!-- The header position for the reset. Both layouts honour it, and
-            the modal branch carried only the footer one until the rule-3 pass
-            found a table asking for the header and getting no reset at all. -->
-            <Button
-                v-if="!resetInFooter"
-                variant="ghost"
-                size="sm"
-                class="w-fit"
-                data-slot="table-column-manager-reset"
-                @click="onReset"
-            >
-                {{ resetLabel }}
-            </Button>
-
             <div class="grid gap-2" :class="listClasses">
                 <label
                     v-for="column in props.columns"
@@ -182,18 +167,22 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
                 </label>
             </div>
 
+            <!-- Apply, then Reset: v5's footer order on both controls
+            (column-manager/index.blade.php:59-75), and the filter form's. The
+            MODAL always puts its reset here, whatever the position says, which
+            is v5's own modal (HasColumnManager.php:257-264); the server refuses
+            a position on this layout (ADR-0097). -->
             <DialogFooter>
+                <Button v-if="deferred" size="sm" data-slot="table-column-manager-apply" @click="apply">
+                    {{ applyLabel }}
+                </Button>
                 <Button
-                    v-if="resetInFooter"
                     variant="ghost"
                     size="sm"
                     data-slot="table-column-manager-reset"
                     @click="onReset"
                 >
                     {{ resetLabel }}
-                </Button>
-                <Button v-if="deferred" size="sm" data-slot="table-column-manager-apply" @click="apply">
-                    {{ applyLabel }}
                 </Button>
             </DialogFooter>
         </DialogContent>
@@ -229,15 +218,15 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
             </DropdownMenuCheckboxItem>
             <template v-if="resetInFooter || deferred">
                 <DropdownMenuSeparator />
+                <DropdownMenuItem v-if="deferred" data-slot="table-column-manager-apply" @select="apply()">
+                    {{ applyLabel }}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                     v-if="resetInFooter"
                     data-slot="table-column-manager-reset"
                     @select="onReset()"
                 >
                     {{ resetLabel }}
-                </DropdownMenuItem>
-                <DropdownMenuItem v-if="deferred" data-slot="table-column-manager-apply" @select="apply()">
-                    {{ applyLabel }}
                 </DropdownMenuItem>
             </template>
         </DropdownMenuContent>

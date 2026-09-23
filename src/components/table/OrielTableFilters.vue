@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -52,7 +53,13 @@ const props = defineProps<{
     // (gridColumnsClasses(undefined, 1)), which is the popover's own layout
     // today and stays visually a plain vertical stack.
     columns?: number | Record<string, number>;
+    // Where the reset sits (ADR-0097, v5's filtersResetActionPosition). Header
+    // is the default on both sides, so the wire carries only "footer".
+    resetPosition?: string;
 }>();
+
+const resetInFooter = computed(() => props.resetPosition === "footer");
+const showsReset = computed(() => props.activeFilterCount > 0);
 
 // The sentinel value for a filter's "Any" option: the vendored select forbids
 // an empty item value, so this stands in for "no selection" and maps back to
@@ -133,7 +140,26 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
 
 <template>
     <div class="flex flex-col gap-3" data-oriel-table-filters>
-        <span v-if="props.heading" class="text-sm font-semibold">{{ props.heading }}</span>
+        <!-- v5's header row (filters.blade.php:16-40): the heading, and the
+        reset beside it unless the table moved it to the footer. The row exists
+        without a heading too, because six of the nine placements pass none. -->
+        <div
+            v-if="props.heading || (!resetInFooter && showsReset)"
+            class="flex items-center justify-between gap-2"
+            data-slot="table-filters-header"
+        >
+            <span v-if="props.heading" class="text-sm font-semibold">{{ props.heading }}</span>
+            <Button
+                v-if="!resetInFooter && showsReset"
+                variant="ghost"
+                size="sm"
+                class="ms-auto"
+                data-slot="table-filters-reset"
+                @click="props.onReset"
+            >
+                {{ props.tr('filtersReset', 'Reset filters') }}
+            </Button>
+        </div>
 
         <!-- The controls' own grid (ADR-0051 filtersFormColumns): only THIS
         wrapper's direct children are the per-filter divs, so gridColumnsClasses
@@ -277,7 +303,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
         </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div v-if="!props.liveFilters || (resetInFooter && showsReset)" class="flex items-center gap-2" data-slot="table-filters-footer">
             <Button
                 v-if="!props.liveFilters"
                 size="sm"
@@ -287,7 +313,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                 {{ props.tr('filtersApply', 'Apply') }}
             </Button>
             <Button
-                v-if="props.activeFilterCount > 0"
+                v-if="resetInFooter && showsReset"
                 variant="ghost"
                 size="sm"
                 data-slot="table-filters-reset"
