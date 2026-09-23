@@ -2672,6 +2672,34 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(rows[1]!.text()).toContain("Unassigned");
     },
 
+    "nodes/table-group-summaries.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-group-summaries.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const bodyRows = wrapper.findAll("tbody tr");
+
+        // ADR-0097 D3: each run's summary row sits INSIDE the body, directly
+        // after the run's last record, rather than in the footer.
+        expect(bodyRows.map((row) => row.attributes("data-slot"))).toEqual([
+            "table-group-header", "table-row", "table-row", "table-group-summary",
+            "table-group-header", "table-row", "table-group-summary",
+            "table-group-header", "table-row", "table-group-summary",
+        ]);
+
+        const summaries = wrapper.findAll('[data-slot="table-group-summary"]');
+
+        expect(summaries.map((row) => row.attributes("data-oriel-group-summary"))).toEqual(["owner", "member", ""]);
+        expect(summaries[0]!.get("[data-oriel-summary-heading]").text()).toBe("Role: owner summary");
+        expect(summaries[0]!.get('[data-oriel-summary-key="hours"]').text()).toBe("20Range8 - 12");
+
+        // The same cell count as a record row, so the values line up under
+        // their columns: the heading spans the two unsummarized columns.
+        const cellsOf = (row: (typeof bodyRows)[number]) => row.findAll("td").reduce((total, cell) => total + Number(cell.attributes("colspan") ?? 1), 0);
+
+        expect(cellsOf(summaries[0]!)).toBe(cellsOf(bodyRows[1]!));
+
+        // The footer keeps the table's own total beside them.
+        expect(wrapper.get('[data-slot="table-summary"]').text()).toContain("28");
+    },
     "nodes/table-record-groups.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-record-groups.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
