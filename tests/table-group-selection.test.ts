@@ -23,7 +23,6 @@ const TRANSLATIONS = {
     selectPage: "Select all on this page",
     selectAllMatching: "Select all :total",
     allSelected: "All :total selected",
-    selectGroup: "Select :title",
 };
 
 function groupedNode(overrides: Record<string, unknown> = {}): OrielNode {
@@ -211,5 +210,54 @@ describe("groupsOnly() (ADR-0098)", () => {
 
         expect(wrapper.find('[data-slot="table-group-summary"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-empty-state"]').exists()).toBe(true);
+    });
+});
+
+// ADR-0098 review findings 3, 4 and 5, each written before its fix.
+describe("the group checkbox against the selection cap (ADR-0098 review)", () => {
+    it("draws no group checkbox at a cap of one, which is v5's radio mode", () => {
+        expect(render({ maxSelectableRecords: 1 }).find('[data-slot="table-group-select"]').exists()).toBe(false);
+        // The control: a cap of two keeps it.
+        expect(render({ maxSelectableRecords: 3 }).find('[data-slot="table-group-select"]').exists()).toBe(true);
+    });
+
+    it("disables a group larger than the cap allows, and says why", async () => {
+        const wrapper = render({ maxSelectableRecords: 2, translations: { ...TRANSLATIONS, selectionCapReached: "Selection limit reached, :max maximum" } });
+        const box = wrapper.get('[data-slot="table-group-select"]');
+
+        expect(box.attributes("disabled")).toBeDefined();
+        expect(box.attributes("aria-label")).toBe("Selection limit reached, 2 maximum");
+        expect(box.attributes("title")).toBe("Selection limit reached, 2 maximum");
+
+        await box.trigger("click");
+
+        expect(wrapper.find('[data-slot="table-selection-count"]').exists()).toBe(false);
+
+        // The control: a cap the group fits under leaves it enabled and named.
+        const fits = render({ maxSelectableRecords: 3 }).get('[data-slot="table-group-select"]');
+
+        expect(fits.attributes("disabled")).toBeUndefined();
+        expect(fits.attributes("aria-label")).toBe("Select all in Status: active");
+    });
+});
+
+// The server's side of finding 5 is the red test (TableGroupsOnlyTest); this
+// pins how the renderer draws the shape the server now sends.
+describe("groupsOnly() groups whose summaries came out empty (ADR-0098 review)", () => {
+    it("draws the group headed by its title, its empty column still a cell of its own", () => {
+        const wrapper = render({
+            rows: undefined,
+            pagination: undefined,
+            groupsOnly: true,
+            groups: [
+                { key: "", title: "Kind: None", count: 1, summary: { heading: "Kind: None", values: { budget: [] } } },
+                { key: "alpha", title: "Kind: alpha", count: 2, summary: { heading: "Kind: alpha", values: { budget: "7" } } },
+            ],
+        });
+        const rows = wrapper.findAll("tbody tr");
+
+        expect(rows.map((row) => row.get('th[scope="row"]').text())).toEqual(["Kind: None", "Kind: alpha"]);
+        expect(rows[0]!.get('[data-oriel-summary-key="budget"]').text()).toBe("");
+        expect(wrapper.find('[data-slot="table-empty-state"]').exists()).toBe(false);
     });
 });

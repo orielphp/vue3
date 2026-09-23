@@ -964,7 +964,11 @@ function groupSelectionKeys(groupKey: string): string[] {
 }
 
 function groupSelectState(groupKey: string): boolean | "indeterminate" | null {
-    if (!hasSelection.value) {
+    // No group checkbox at a cap of one, which is v5's radio mode: every group
+    // checkbox there sits inside `@if ($maxSelectableRecords !== 1)`
+    // (`index.blade.php:2159`), and one click would otherwise select a whole
+    // group the server then refuses (found by the ADR-0098 review).
+    if (!hasSelection.value || selection.cap.value === 1) {
         return null;
     }
 
@@ -977,7 +981,15 @@ function toggleGroupSelection(groupKey: string): void {
     selection.togglePage(groupSelectionKeys(groupKey));
 }
 
-// A groupsOnly() report's rows: every group the server summarized.
+// The cap message when this group's click is the one the cap refuses, v5's
+// `x-bind:disabled` on the group checkbox (`index.blade.php:2170-2175`).
+function groupSelectRefusedLabel(groupKey: string): string | undefined {
+    return selection.canToggle(groupSelectionKeys(groupKey)) ? undefined : capReachedLabel.value;
+}
+
+// A groupsOnly() report's rows: every group the server summarized, which in this
+// mode is every group, because the server names each summarized column on every
+// row, empty where nothing came out (ADR-0098 review).
 const groupsOnlyRows = computed(() =>
     isGroupsOnly.value ? (props.groups ?? []).filter((descriptor) => descriptor.summary !== undefined) : [],
 );
@@ -1734,6 +1746,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :collapsible="group?.collapsible === true"
                         :collapsed="isGroupCollapsed(groupedRows.headerAt.get(rowIndex)!.key)"
                         :select-state="groupSelectState(groupedRows.headerAt.get(rowIndex)!.key)"
+                        :select-refused-label="groupSelectRefusedLabel(groupedRows.headerAt.get(rowIndex)!.key)"
                         :tr="tr"
                         :on-toggle="toggleGroup"
                         :on-select="toggleGroupSelection"

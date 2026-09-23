@@ -42,6 +42,12 @@ const props = defineProps<{
     collapsible: boolean;
     collapsed: boolean;
     selectState: boolean | "indeterminate" | null;
+    /**
+     * ADR-0071's cap, reached by this group's click (ADR-0098): the checkbox is
+     * disabled and says why, as the page and row checkboxes do, where v5 only
+     * disables it.
+     */
+    selectRefusedLabel?: string;
     tr: TableTr;
     onToggle: (key: string) => void;
     onSelect: (key: string) => void;
@@ -80,7 +86,9 @@ const selectLabel = computed(() =>
             <Checkbox
                 v-if="selectState !== null"
                 :model-value="selectState"
-                :aria-label="selectLabel"
+                :aria-label="selectRefusedLabel ?? selectLabel"
+                :title="selectRefusedLabel"
+                :disabled="selectRefusedLabel !== undefined"
                 data-slot="table-group-select"
                 @update:model-value="onSelect(descriptor.key)"
             />
