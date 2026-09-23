@@ -39,7 +39,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
-import { orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
+import { orielEnvelopePropKey, orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
+import { orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { createDefaultRegistry, registryKey } from "@/registry";
 import { useOrielField } from "@/index";
 import type { StubForm } from "./oriel-form-stub";
@@ -48,6 +49,24 @@ import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 
 const consoleSpies = installConsoleGuard();
+
+/**
+ * A recording stand-in for the page's deferred-loading registry (ADR-0099), so a
+ * withheld fixture mounts as it would inside OrielPage and its ask is visible.
+ */
+function recordingDeferredRegistry(): OrielDeferredRegistry & { asked: [string, string[], boolean][] } {
+    const asked: [string, string[], boolean][] = [];
+
+    return {
+        asked,
+        request: (key, only, renew = false) => {
+            asked.push([key, only, renew]);
+        },
+        arrived: () => {},
+        headers: () => ({}),
+        supersede: () => {},
+    };
+}
 
 function currentStubForm(): StubForm {
     return hoisted.forms[hoisted.forms.length - 1] as StubForm;
@@ -399,6 +418,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(activeOrielPolls()).toEqual({ live: 30000 });
         wrapper.unmount();
         expect(activeOrielPolls()).toEqual({});
+    },
+
+    // ADR-0099: a withheld section keeps its header and slots and draws the
+    // region skeleton, announced, where its content will land.
+    "nodes/section-withheld.json": () => {
+        const node = loadFixture<OrielNode>("nodes/section-withheld.json");
+        const registry = recordingDeferredRegistry();
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node },
+            global: { provide: { [orielDeferredKey as symbol]: registry, [orielEnvelopePropKey as symbol]: "envelope" } },
+        });
+
+        expect(wrapper.find('[data-slot="card-title"]').text()).toContain("Activity");
+        expect(wrapper.find('[data-slot="card-description"]').text()).toBe("The last thirty days");
+        expect(wrapper.text()).toContain("Export");
+
+        const placeholder = wrapper.find("[data-oriel-withheld]");
+        expect(placeholder.attributes("role")).toBe("status");
+        expect(placeholder.attributes("aria-busy")).toBe("true");
+        expect(placeholder.find(".sr-only").text()).toBe("Loading…");
+        expect(wrapper.text()).not.toContain("Arrives with the follow-up");
     },
 
     "nodes/section.json": () => {
@@ -1506,6 +1546,33 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const labels = wrapper.findAll("button").map((button) => button.text());
         expect(labels.some((text) => text.includes("Send test notification"))).toBe(true);
         expect(labels.some((text) => text.includes("Reset demo data"))).toBe(true);
+    },
+
+    // ADR-0099: a withheld table paints its chrome and its own loading body,
+    // announces v5's loading string, never shows its empty state, and asks for
+    // its records on mount.
+    "nodes/table-withheld.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-withheld.json");
+        const registry = recordingDeferredRegistry();
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node },
+            global: { provide: { [orielDeferredKey as symbol]: registry, [orielEnvelopePropKey as symbol]: "envelope" } },
+        });
+
+        const headers = wrapper.findAll('[data-slot="table-head"]');
+        expect(headers.map((head) => head.text())).toEqual(["Reference", "Status"]);
+        expect(headers[0]!.attributes("aria-sort")).toBe("ascending");
+
+        expect(wrapper.find("[aria-busy]").attributes("aria-busy")).toBe("true");
+        expect(wrapper.findAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+        expect(wrapper.text()).not.toContain("No records");
+
+        const live = wrapper.find('[data-slot="table-loading-live"]');
+        expect(live.attributes("role")).toBe("status");
+        expect(live.attributes("aria-live")).toBe("polite");
+        expect(live.text()).toBe("Loading...");
+
+        expect(registry.asked).toEqual([["orders", ["envelope"], false]]);
     },
 
     "nodes/table.json": () => {

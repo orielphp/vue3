@@ -1,5 +1,6 @@
 import { onScopeDispose, watch, type Ref } from "vue";
 import { router } from "@inertiajs/vue3";
+import { activeOrielDeferredRegistry, orielLoadedHeaders } from "@/composables/orielDeferred";
 import { orielRegionPropPath } from "@/composables/orielPage";
 import { isDev } from "@/protocol";
 
@@ -172,6 +173,9 @@ function fire(name: string, poll: RegionPoll): void {
 
     router.reload({
         only: [orielRegionPropPath(name)],
+        // A tick re-renders the region, so it names what is loaded there or a
+        // loaded deferred node would fall back to its loader (ADR-0099).
+        ...orielLoadedHeaders(activeOrielDeferredRegistry()),
         onSuccess: () => {
             poll.backoff = 1;
             // Ramps on EVERY success with no change check. That is not a

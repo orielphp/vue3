@@ -4,6 +4,7 @@ import { computed, onMounted, watch } from "vue";
 import { isDev } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { activeOrielDeferredRegistry, orielLoadedHeaders } from "@/composables/orielDeferred";
 import { orielRegionPropPath } from "@/composables/orielPage";
 import { shouldConsumeEffect } from "@/lib/effects";
 import { inlineEffects } from "@/lib/inlineBag";
@@ -106,7 +107,10 @@ function refreshRegion(region: string | undefined): void {
         return;
     }
 
-    router.reload({ only: [orielRegionPropPath(region)] });
+    router.reload({
+        only: [orielRegionPropPath(region)],
+        ...orielLoadedHeaders(activeOrielDeferredRegistry()),
+    });
 }
 
 /**

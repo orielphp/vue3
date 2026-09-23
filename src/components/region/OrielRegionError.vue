@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import { ref } from "vue";
+import { orielLoadedHeaders, useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -34,6 +35,7 @@ const props = defineProps<{
 }>();
 
 const retrying = ref(false);
+const deferred = useOrielDeferredRegistry();
 
 function retry(): void {
     if (retrying.value) {
@@ -44,6 +46,7 @@ function retry(): void {
 
     router.reload({
         only: [props.path],
+        ...orielLoadedHeaders(deferred),
         onFinish: () => {
             retrying.value = false;
         },

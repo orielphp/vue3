@@ -73,6 +73,8 @@ export interface TableTranslations {
     reorderDropped?: string;
     reorderCancelled?: string;
     filteredEmptyHeading?: string;
+    // ADR-0099: announced while the records are withheld.
+    loading?: string;
     filteredEmptyDescription?: string;
     filteredEmptyReset?: string;
     selectedCount?: string;

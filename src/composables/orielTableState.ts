@@ -4,6 +4,7 @@ import { getCurrentInstance, inject, ref } from "vue";
 import { type FilterParamValue, flattenParams } from "@/lib/filterParams";
 import { countWireRules, type WireNode } from "@/lib/ruleTree";
 import type { OrielNode } from "@/protocol";
+import { orielLoadedHeaders, useOrielDeferredRegistry } from "./orielDeferred";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "./orielPage";
 
 /**
@@ -329,6 +330,9 @@ export function useOrielTableState(props: TableStateProps) {
      *    ADR-0021 D5;
      *  - neither: an unscoped full reload, unchanged since before that.
      */
+    // The page's deferred-loading memory (ADR-0099), absent outside OrielPage.
+    const deferred = useOrielDeferredRegistry();
+
     function scopedProps(): string[] | undefined {
         if (regionName !== undefined) {
             return [orielRegionPropPath(regionName)];
@@ -407,8 +411,15 @@ export function useOrielTableState(props: TableStateProps) {
 
         const only = scopedProps();
 
+        // A state visit names what is loaded in its scope, so nothing already
+        // loaded is withheld again, and a sort pressed before a deferred table
+        // arrives fills it. It also supersedes that table's follow-up, whose
+        // older response would otherwise land after this one (ADR-0099).
+        deferred?.supersede(only);
+
         router.get(url.pathname + url.search, {}, {
             ...(only !== undefined ? { only } : {}),
+            ...orielLoadedHeaders(deferred),
             preserveState: true,
             preserveScroll: true,
             // Laravel's `errors` bag is shared through Inertia::always(), so it
@@ -709,6 +720,7 @@ export function useOrielTableState(props: TableStateProps) {
         // envelopePropName override is present, which this resolution already
         // accounts for above.
         regionName,
+        scopedProps,
         loading,
         commitSearch,
         searchesOnBlur,

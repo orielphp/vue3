@@ -1,5 +1,6 @@
 import { Head } from "@inertiajs/vue3";
-import { computed, defineComponent, h, provide, type PropType } from "vue";
+import { computed, defineComponent, h, onUnmounted, provide, type PropType } from "vue";
+import { activateOrielDeferredRegistry, createOrielDeferredRegistry, orielDeferredKey } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
@@ -53,6 +54,14 @@ export default defineComponent({
         // is untouched by such a response, so the rest of the tree is not even
         // re-created, let alone remounted.
         provide(orielRegionsKey, computed(() => props.regions ?? {}));
+
+        // The loaded set's memory (ADR-0099 member 13), one per page mount: an
+        // Inertia visit to another page re-keys this component, so no key
+        // outlives the page it named.
+        const deferred = createOrielDeferredRegistry();
+
+        provide(orielDeferredKey, deferred);
+        onUnmounted(activateOrielDeferredRegistry(deferred));
 
         return () => [
             ...(props.title !== undefined ? [h(Head, { title: props.title })] : []),

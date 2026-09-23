@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { flexClasses, flexItemClasses, rendersNoBox } from "@/lib/gridClasses";
 import type { OrielNode } from "@/protocol";
@@ -150,24 +151,30 @@ const pinnedStyle = computed(() =>
         :style="pinned && pinnedHeight !== null ? { minHeight: `${pinnedHeight}px` } : undefined"
     >
         <div data-slot="flex" :class="container" :style="pinnedStyle">
-            <template v-for="item in items" :key="item.node.key">
-                <div v-if="item.wrapped" :class="item.classes.length > 0 ? item.classes : undefined">
-                    <OrielNodeRenderer :node="item.node" />
-                </div>
-                <OrielNodeRenderer v-else :node="item.node" />
+            <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
+            <template v-else>
+                <template v-for="item in items" :key="item.node.key">
+                    <div v-if="item.wrapped" :class="item.classes.length > 0 ? item.classes : undefined">
+                        <OrielNodeRenderer :node="item.node" />
+                    </div>
+                    <OrielNodeRenderer v-else :node="item.node" />
+                </template>
             </template>
         </div>
     </div>
 
     <div v-else data-slot="flex" :class="container">
-        <template v-for="item in items" :key="item.node.key">
-            <div
-                v-if="item.wrapped"
-                :class="item.classes.length > 0 ? item.classes : undefined"
-            >
-                <OrielNodeRenderer :node="item.node" />
-            </div>
-            <OrielNodeRenderer v-else :node="item.node" />
+        <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
+        <template v-else>
+            <template v-for="item in items" :key="item.node.key">
+                <div
+                    v-if="item.wrapped"
+                    :class="item.classes.length > 0 ? item.classes : undefined"
+                >
+                    <OrielNodeRenderer :node="item.node" />
+                </div>
+                <OrielNodeRenderer v-else :node="item.node" />
+            </template>
         </template>
     </div>
 </template>

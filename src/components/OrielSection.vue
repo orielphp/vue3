@@ -4,6 +4,7 @@ import { computed, inject, ref, useId, watch } from "vue";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import OrielContainerIcon from "@/components/layout/OrielContainerIcon.vue";
 import OrielGridContext from "@/components/layout/OrielGridContext";
+import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { cn } from "@/lib/utils";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
@@ -40,6 +41,8 @@ const props = withDefaults(defineProps<{
 }>(), { contained: true });
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
+// ADR-0099: the content is withheld on this response and follows on view.
+const withheld = computed(() => props.node.props?.withheld !== undefined);
 const aside = computed<OrielNode[]>(() => props.node.slots?.aside ?? []);
 const footer = computed<OrielNode[]>(() => props.node.slots?.footer ?? []);
 const afterHeader = computed<OrielNode[]>(() => props.node.slots?.["after-header"] ?? []);
@@ -237,7 +240,7 @@ useConcealedErrors(
                 <OrielNodeRenderer v-for="child in afterHeader" :key="child.key" :node="child" />
             </div>
         </CardHeader>
-        <CardContent v-if="children.length > 0" v-show="open" :id="contentId" :class="edgeClass">
+        <CardContent v-if="children.length > 0 || withheld" v-show="open" :id="contentId" :class="edgeClass">
             <!--
                 The aside sits beside the content from md up and stacks below it
                 (ADR-0032 P3). The section's own columns() grid governs the
@@ -245,12 +248,14 @@ useConcealedErrors(
             -->
             <div v-if="aside.length > 0" class="flex flex-col gap-4 md:flex-row md:items-start">
                 <div class="w-full flex-1">
-                    <OrielGridContext :nodes="children" :columns="props.columns" :default-columns="1" :divided="divided" />
+                    <OrielWithheldContent v-if="withheld" :node="props.node" />
+                    <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="1" :divided="divided" />
                 </div>
                 <div class="w-full md:max-w-xs" data-oriel-section-aside>
                     <OrielNodeRenderer v-for="child in aside" :key="child.key" :node="child" />
                 </div>
             </div>
+            <OrielWithheldContent v-else-if="withheld" :node="props.node" />
             <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="1" :divided="divided" />
         </CardContent>
         <!--
