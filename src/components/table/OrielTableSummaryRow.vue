@@ -20,6 +20,12 @@ const props = defineProps<{
     hasRecordActions: boolean;
     actionsBeforeCells: boolean;
     actionsBeforeColumns: boolean;
+    /**
+     * A groupsOnly() report's row (ADR-0098), where the heading IS the row's
+     * identity: it becomes the row's own header, as v5's `<th scope="row">`
+     * is, and reads as content rather than as a muted label.
+     */
+    headingIsRowHeader?: boolean;
 }>();
 
 /**
@@ -101,7 +107,21 @@ function alignClass(column: SummaryColumn): string[] {
         <TableCell v-if="actionsBeforeCells" class="w-0" />
         <TableCell v-if="hasSelection" class="w-10" />
         <TableCell v-if="actionsBeforeColumns" class="w-0" />
+        <th
+            v-if="headingIsRowHeader"
+            scope="row"
+            :colspan="headingSpan()"
+            class="p-2 text-left align-middle font-medium whitespace-nowrap"
+            data-slot="table-cell"
+            data-oriel-summary-heading
+        >
+            {{ row.heading }}
+            <div v-for="entry in sharedEntries()" :key="entry.label ?? entry.value">
+                <span v-if="entry.label" class="text-muted-foreground mr-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
+            </div>
+        </th>
         <TableCell
+            v-else
             :colspan="headingSpan()"
             class="text-muted-foreground font-normal"
             data-oriel-summary-heading

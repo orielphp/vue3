@@ -2700,6 +2700,33 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // The footer keeps the table's own total beside them.
         expect(wrapper.get('[data-slot="table-summary"]').text()).toContain("28");
     },
+    "nodes/table-groups-only.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-groups-only.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const bodyRows = wrapper.findAll("tbody tr");
+
+        // ADR-0098: a groupsOnly() report is one summary row per group and
+        // nothing else, each headed by the group as the row's own header.
+        expect(bodyRows.map((row) => row.attributes("data-slot"))).toEqual(["table-group-summary", "table-group-summary", "table-group-summary"]);
+        expect(bodyRows.map((row) => row.get('th[scope="row"]').text())).toEqual(["Role: owner", "Role: member", "Role: None"]);
+        expect(bodyRows[0]!.get('[data-oriel-summary-key="hours"]').text()).toBe("20Range8 - 12");
+
+        // The fixture declares a bulk action, and still no checkbox column,
+        // sort control, group header or pager draws.
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-group-header"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-pagination"]').exists()).toBe(false);
+        expect(wrapper.get('[data-slot="table-summary"]').text()).toContain("28");
+    },
+    "nodes/table-select-groups-only.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-select-groups-only.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0098: the group checkbox is the only selection control.
+        expect(wrapper.findAll('[data-slot="table-group-select"]')).toHaveLength(3);
+        expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-select-row"]').exists()).toBe(false);
+    },
     "nodes/table-record-groups.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-record-groups.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
