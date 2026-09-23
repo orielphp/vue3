@@ -16,6 +16,7 @@ import {
     type FilterFields,
     type TableFilterState,
     type TableGroupDescriptor,
+    type TableSummaryRow,
     type TableGroupOption,
     type TableGroupState,
     type TableSavedViews,
@@ -55,8 +56,8 @@ import OrielTableSortControl from "@/components/table/OrielTableSortControl.vue"
 import OrielTableHeader from "@/components/table/OrielTableHeader.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
 import OrielTableGroupHeader from "@/components/table/OrielTableGroupHeader.vue";
+import OrielTableSummaryRow from "@/components/table/OrielTableSummaryRow.vue";
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
-import type { TableSummaryRow } from "@/components/table/OrielTableSummary.vue";
 import OrielTableToolbar from "@/components/table/OrielTableToolbar.vue";
 import OrielTableViewNotice from "@/components/table/OrielTableViewNotice.vue";
 
@@ -808,6 +809,9 @@ const columnSpan = computed(
 const groupedRows = computed(() => {
     const headerAt = new Map<number, TableGroupDescriptor>();
     const keyAt = new Map<number, string>();
+    // ADR-0097 D3: the row index a group's summary follows, for the runs the
+    // server gave one (a group continuing onto the next page has none yet).
+    const summaryAfter = new Map<number, TableGroupDescriptor>();
 
     let index = 0;
 
@@ -818,10 +822,14 @@ const groupedRows = computed(() => {
             keyAt.set(index + offset, descriptor.key);
         }
 
+        if (descriptor.summary !== undefined && descriptor.count > 0) {
+            summaryAfter.set(index + descriptor.count - 1, descriptor);
+        }
+
         index += descriptor.count;
     }
 
-    return { headerAt, keyAt };
+    return { headerAt, keyAt, summaryAfter };
 });
 
 const isGrouped = computed(() => (props.groups?.length ?? 0) > 0 && !isReordering.value);
@@ -1796,6 +1804,22 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :hidden-actions="row._hiddenActions"
                         />
                     </TableRow>
+                    <!-- A group's summary row (ADR-0097 D3), after its last row
+                    and OUTSIDE the collapse gate above, so a folded group still
+                    shows its total, as v5's does. Suppressed while loading, as
+                    the footer is. -->
+                    <OrielTableSummaryRow
+                        v-if="isGrouped && !loading && groupedRows.summaryAfter.get(rowIndex)?.summary !== undefined"
+                        :row="groupedRows.summaryAfter.get(rowIndex)!.summary!"
+                        :columns="visibleColumns"
+                        :has-selection="hasLeadingCell"
+                        :has-record-actions="hasRecordActions"
+                        :actions-before-cells="actionsBeforeCells"
+                        :actions-before-columns="actionsBeforeColumns"
+                        class="bg-muted/50 hover:bg-muted/50 font-medium"
+                        data-slot="table-group-summary"
+                        :data-oriel-group-summary="groupedRows.summaryAfter.get(rowIndex)!.key"
+                    />
                     </template>
                 </template>
             </TableBody>

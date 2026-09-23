@@ -196,3 +196,47 @@ describe("OrielTable summary region", () => {
         expect(wrapper.find("[data-slot='table-summary']").exists()).toBe(false);
     });
 });
+
+// ADR-0097 D3: a group's summary row rides its descriptor and is drawn in the
+// body after the group's last row, kept while the group is folded, and absent
+// for a run the server gave none (a group continuing onto the next page).
+describe("per-group summary rows (ADR-0097)", () => {
+    installConsoleGuard();
+
+    function grouped(overrides: Record<string, unknown> = {}) {
+        return mount(OrielTable, {
+            props: {
+                id: "projects",
+                columns: [{ key: "name" }, { key: "budget", align: "end" }],
+                rows: [
+                    { _key: "1", name: "Apollo", budget: "10" },
+                    { _key: "2", name: "Borealis", budget: "20" },
+                    { _key: "3", name: "Cygnus", budget: "5" },
+                ],
+                group: { key: "status", collapsible: true },
+                groups: [
+                    { key: "active", title: "Status: active", count: 2, summary: { heading: "Status: active summary", values: { budget: "30" } } },
+                    { key: "planned", title: "Status: planned", count: 1 },
+                ],
+                ...overrides,
+            },
+        });
+    }
+
+    it("draws a group's row after its last record, and none for a run without one", () => {
+        const slots = grouped().findAll("tbody tr").map((row) => row.attributes("data-slot"));
+
+        expect(slots).toEqual(["table-group-header", "table-row", "table-row", "table-group-summary", "table-group-header", "table-row"]);
+    });
+
+    it("keeps the summary row while its group is folded", async () => {
+        const wrapper = grouped();
+
+        await wrapper.findAll('[data-slot="table-group-toggle"]')[0]!.trigger("click");
+
+        const slots = wrapper.findAll("tbody tr").map((row) => row.attributes("data-slot"));
+
+        expect(slots).toEqual(["table-group-header", "table-group-summary", "table-group-header", "table-row"]);
+        expect(wrapper.get('[data-slot="table-group-summary"]').text()).toContain("30");
+    });
+});

@@ -38,6 +38,18 @@ export interface TableGroupState {
 }
 
 /** One CONTIGUOUS run of records on this page, sharing a group key. */
+/** One summarizer's rendered output inside a summary cell (ADR-0034 S4a). */
+export interface TableSummaryEntry {
+    label?: string;
+    value: string;
+}
+
+/** One summary row: its heading and the values keyed by column (ADR-0034 S4a). */
+export interface TableSummaryRow {
+    heading: string;
+    values: Record<string, string | TableSummaryEntry[]>;
+}
+
 export interface TableGroupDescriptor {
     key: string;
     title: string;
@@ -45,6 +57,8 @@ export interface TableGroupDescriptor {
     description?: string;
     /** The run carried over from the previous page (ADR-0058 D2). */
     continued?: true;
+    /** The group's summary row, present only where the group ends (ADR-0097 D3). */
+    summary?: TableSummaryRow;
 }
 
 export interface TableGroupOption {
