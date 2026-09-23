@@ -105,6 +105,35 @@ describe("selection without a bulk action (ADR-0040 S1)", () => {
     });
 });
 
+describe("the selected row's fill (v5's fi-selected)", () => {
+    it("marks a ticked row selected, and only that row", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode() } });
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+
+        const rows = wrapper.findAll("tbody tr");
+        expect(rows[0]!.attributes("data-state")).toBe("selected");
+        expect(rows[2]!.attributes("data-state")).toBeUndefined();
+        // The vendored row's own `bg-muted` fill is merged away: it fails the
+        // muted-foreground pair in light mode.
+        expect(rows[0]!.classes()).toContain("data-[state=selected]:bg-muted/40");
+        expect(rows[0]!.classes()).not.toContain("data-[state=selected]:bg-muted");
+    });
+
+    it("never marks a refused row, even when select-all-matching selects everything else", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: selectionTableNode({ pagination: { page: 1, perPage: 2, total: 3, lastPage: 2, pageOptions: [2] } }) },
+        });
+
+        await wrapper.find('[data-slot="table-select-page"]').trigger("click");
+        await wrapper.find('[data-slot="table-select-all-matching"]').trigger("click");
+
+        const rows = wrapper.findAll("tbody tr");
+        expect(rows[0]!.attributes("data-state")).toBe("selected");
+        expect(rows[1]!.attributes("data-state")).toBeUndefined();
+    });
+});
+
 describe("per-row selectability (ADR-0040 S2)", () => {
     it("renders no checkbox on the refused row and one on each of the others", () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode() } });

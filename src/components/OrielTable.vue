@@ -1751,11 +1751,16 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :on-toggle="toggleGroup"
                         :on-select="toggleGroupSelection"
                     />
+                    <!-- v5's fi-selected: a fill plus a start edge. The fill is
+                    the stripe's weight, not the vendored bg-muted, which takes
+                    muted-foreground text to 4.31:1 in light mode (measured). -->
                     <TableRow
                         v-if="!isRowCollapsed(rowIndex)"
                         :data-oriel-row-key="row._key"
                         :data-oriel-reorderable-row="hasReorderHandle ? '' : undefined"
                         :data-oriel-row-grabbed="recordReorder.grabbedKey.value === row._key ? '' : undefined"
+                        :data-state="hasSelection && selection.isSelected(row._key) ? 'selected' : undefined"
+                        class="data-[state=selected]:bg-muted/40 data-[state=selected]:[&>td:first-child]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:[&>td:first-child]:inset-shadow-[-2px_0_0_0_var(--primary)]"
                         :class="rowClass(row, rowIndex)"
                         @click="onRowClick($event, row)"
                     >
