@@ -29,7 +29,7 @@ const ACTIVE_TABLE = {
     ],
     rows: [{ _key: "1", name: "Ada", role: "admin" }],
     search: { enabled: true },
-    filters: [{ ...ROLE_FILTER, value: { value: "admin" } }],
+    filters: [{ ...ROLE_FILTER, value: { value: "admin" }, indicators: [{ label: "Role: Admin" }] }],
     pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10, 25, 50] },
 };
 
@@ -49,18 +49,19 @@ beforeEach(() => {
 });
 
 describe("OrielTable active-filter chips", () => {
-    it("renders one chip per active filter with the filter and option labels", () => {
+    it("renders the server's chip label as it arrives", () => {
         const wrapper = renderTable(ACTIVE_TABLE);
         const chips = wrapper.findAll('[data-slot="table-filter-chip"]');
 
         expect(chips).toHaveLength(1);
-        expect(chips[0]!.text()).toContain("Role: Admin");
+        expect(chips[0]!.text()).toBe("Role: Admin");
     });
 
-    it("hides the chip row when no filter is active", () => {
-        const wrapper = renderTable({ ...ACTIVE_TABLE, filters: [ROLE_FILTER] });
-
-        expect(wrapper.find('[data-slot="table-active-filters"]').exists()).toBe(false);
+    it("hides the chip row when no filter carries a chip, even an applied one", () => {
+        expect(renderTable({ ...ACTIVE_TABLE, filters: [ROLE_FILTER] }).find('[data-slot="table-active-filters"]').exists()).toBe(false);
+        // ADR-0097 D2: the row derives nothing, so an applied filter the server
+        // gave no chip draws none.
+        expect(renderTable({ ...ACTIVE_TABLE, filters: [{ ...ROLE_FILTER, value: { value: "admin" } }] }).find('[data-slot="table-active-filters"]').exists()).toBe(false);
     });
 
     it("does not render the search term as a chip", () => {
@@ -105,8 +106,8 @@ describe("OrielTable active-filter chips", () => {
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
             filters: [
-                { name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: { value: "admin" } },
-                { name: "status", label: "Status", options: [{ value: "active", label: "Active" }], value: { value: "active" } },
+                { name: "role", label: "Role", options: [{ value: "admin", label: "Admin" }], value: { value: "admin" }, indicators: [{ label: "Role: Admin" }] },
+                { name: "status", label: "Status", options: [{ value: "active", label: "Active" }], value: { value: "active" }, indicators: [{ label: "Status: Active" }] },
             ],
         });
         const removes = wrapper.findAll('[data-slot="table-filter-chip-remove"]');
@@ -147,53 +148,130 @@ describe("OrielTable toolbar layout", () => {
     });
 });
 
-// ADR-0030 D4: per-value chips for multiple(), per-type chip labels.
-describe("OrielTable filter chips breadth (ADR-0030)", () => {
-    it("renders one chip per selected value of a multiple filter", () => {
-        const wrapper = renderTable({
-            ...ACTIVE_TABLE,
-            filters: [{ ...ROLE_FILTER, multiple: true, value: { values: ["admin", "member"] } }],
-        });
-        const chips = wrapper.findAll('[data-slot="table-filter-chip"]');
+// ADR-0097 D2: the server writes every chip, and the row acts on what the
+// chip says: which field its removal clears, whether it can be removed at all,
+// and its colour. Each removal is asserted as the URL the client writes.
+describe("server-authored chips (ADR-0097)", () => {
+    const SCHEMA_FILTER = {
+        name: "registered",
+        label: "Registered",
+        type: "base",
+        schema: [{ type: "date-picker", props: { name: "from" } }, { type: "date-picker", props: { name: "until" } }],
+        value: { from: "2026-01-01", until: "2026-02-01" },
+        indicators: [
+            { label: "From 2026-01-01", removeField: "from" },
+            { label: "Until 2026-02-01", removeField: "until" },
+        ],
+    };
 
-        expect(chips.map((chip) => chip.text())).toEqual(["Role: Admin", "Role: Member"]);
-    });
+    it("drops only the field a chip names, and keeps its sibling applied", async () => {
+        const wrapper = renderTable({ ...ACTIVE_TABLE, filters: [SCHEMA_FILTER] });
 
-    it("narrows a multiple filter to the remaining values on chip removal", async () => {
-        const wrapper = renderTable({
-            ...ACTIVE_TABLE,
-            filters: [{ ...ROLE_FILTER, multiple: true, value: { values: ["admin", "member"] } }],
-        });
+        expect(wrapper.findAll('[data-slot="table-filter-chip"]').map((chip) => chip.text())).toEqual(["From 2026-01-01", "Until 2026-02-01"]);
 
         await wrapper.findAll('[data-slot="table-filter-chip-remove"]')[0]!.trigger("click");
 
-        expect(hoisted.get).toHaveBeenCalledTimes(1);
-        // The narrowed values array keeps the untouched member (ADR-0051
-        // D1/D4a): a real repeated-bracket entry, not the retired comma join,
-        // and the removed member must not linger in the written array.
-        expect(lastVisitUrl()).toContain("filter[role][values][]=member");
-        expect(lastVisitUrl()).not.toContain("filter[role][values][]=admin");
+        expect(lastVisitUrl()).toContain("filter[registered][until]=2026-02-01");
+        expect(lastVisitUrl()).not.toContain("filter[registered][from]");
         expect(lastVisitUrl()).toContain("page=1");
     });
 
-    it("labels a ternary chip through its own verdict labels", () => {
+    it("splices the one top-level rule a query builder's chip names", async () => {
+        const wrapper = renderTable({
+            ...ACTIVE_TABLE,
+            filters: [{
+                name: "queryBuilder",
+                label: "Query builder",
+                type: "query-builder",
+                schema: [{ type: "rule-builder", props: { name: "rules", constraints: [] } }],
+                value: { rules: [
+                    { type: "name", operator: "contains", settings: { text: "api" } },
+                    { type: "status", operator: "is", settings: { value: "planned" } },
+                ] },
+                indicators: [{ label: "Name contains api", removeField: "0" }, { label: "Status is Planned", removeField: "1" }],
+            }],
+        });
+
+        expect(wrapper.findAll('[data-slot="table-filter-chip"]').map((chip) => chip.attributes("data-filter-chip"))).toEqual(["queryBuilder:0", "queryBuilder:1"]);
+
+        await wrapper.findAll('[data-slot="table-filter-chip-remove"]')[0]!.trigger("click");
+
+        // The remaining rule moves up to index 0; the removed one is gone.
+        expect(lastVisitUrl()).toContain("filter[queryBuilder][rules][0][type]=status");
+        expect(lastVisitUrl()).not.toContain("=name");
+    });
+
+    it("draws no remove control on a chip that cannot be removed, and clear-all leaves its filter", async () => {
+        window.history.replaceState({}, "", "/members?filter%5Brole%5D%5Bvalue%5D=admin&filter%5Bstatus%5D%5Bvalue%5D=active");
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
             filters: [
-                { name: "verified", label: "Verified", type: "ternary", trueLabel: "Verified users", falseLabel: "Unverified", value: { value: "0" } },
+                { ...ROLE_FILTER, value: { value: "admin" }, indicators: [{ label: "Role: Admin", removable: false }] },
+                { name: "status", label: "Status", options: [{ value: "active", label: "Active" }], value: { value: "active" }, indicators: [{ label: "Status: Active" }] },
             ],
         });
 
-        expect(wrapper.find('[data-slot="table-filter-chip"]').text()).toBe("Verified: Unverified");
+        // One remove control, on the removable chip only.
+        expect(wrapper.findAll('[data-slot="table-filter-chip-remove"]')).toHaveLength(1);
+
+        await wrapper.find('[data-slot="table-clear-filters"]').trigger("click");
+
+        expect(lastVisitUrl()).toContain("filter[role][value]=admin");
+        expect(lastVisitUrl()).not.toContain("filter[status]");
     });
 
-    it("labels a base filter chip with the label alone", () => {
+    it("hides clear-all when no chip can be removed", () => {
+        const locked = renderTable({ ...ACTIVE_TABLE, filters: [{ ...ROLE_FILTER, value: { value: "admin" }, indicators: [{ label: "Role: Admin", removable: false }] }] });
+
+        expect(locked.find('[data-slot="table-clear-filters"]').exists()).toBe(false);
+        // POSITIVE CONTROL: a removable chip brings it back.
+        expect(renderTable(ACTIVE_TABLE).find('[data-slot="table-clear-filters"]').exists()).toBe(true);
+    });
+
+    it("paints a chip in the colour the server named, and neutral otherwise", () => {
         const wrapper = renderTable({
             ...ACTIVE_TABLE,
-            filters: [{ name: "recent", label: "Recent signups", type: "base", value: { isActive: "1" } }],
+            filters: [
+                { ...ROLE_FILTER, value: { value: "admin" }, indicators: [{ label: "Role: Admin", color: "success" }] },
+                { name: "status", label: "Status", options: [], value: { value: "active" }, indicators: [{ label: "Status: Active" }] },
+            ],
         });
+        const [coloured, neutral] = wrapper.findAll('[data-slot="table-filter-chip"]');
 
-        expect(wrapper.find('[data-slot="table-filter-chip"]').text()).toBe("Recent signups");
+        expect(coloured!.classes()).toContain("bg-success");
+        expect(neutral!.classes()).not.toContain("bg-success");
+        expect(neutral!.attributes("data-variant")).toBe("secondary");
+    });
+});
+
+// ADR-0097 D2 round 2: the badge counts the v5 way, each filter's own count.
+describe("the trigger's badge (ADR-0097)", () => {
+    function badge(filters: unknown[]): string | null {
+        const count = renderTable({ ...ACTIVE_TABLE, filters }).find('[data-slot="table-filters-count"]');
+
+        return count.exists() ? count.text() : null;
+    }
+
+    it("counts a chipless schema filter as nothing, and one per chip otherwise", () => {
+        expect(badge([{ name: "registered", label: "Registered", type: "base", schema: [], value: { from: "2026-01-01" } }])).toBeNull();
+        expect(badge([{ name: "registered", label: "Registered", type: "base", schema: [], value: { from: "2026-01-01", until: "2026-02-01" }, indicators: [{ label: "From" }, { label: "Until" }] }])).toBe("2");
+    });
+
+    it("counts a select once whether or not the server could name it", () => {
+        expect(badge([{ ...ROLE_FILTER, value: { value: "unlisted" } }])).toBe("1");
+    });
+
+    it("counts a query builder once per leaf rule", () => {
+        expect(badge([{
+            name: "queryBuilder",
+            label: "Query builder",
+            type: "query-builder",
+            value: { rules: [
+                { type: "name", operator: "contains", settings: { text: "api" } },
+                { type: "or", groups: [{ rules: [{ type: "a", operator: "x" }] }, { rules: [{ type: "b", operator: "y" }, { type: "c", operator: "z" }] }] },
+            ] },
+            indicators: [{ label: "one", removeField: "0" }, { label: "two", removeField: "1" }],
+        }])).toBe("4");
     });
 });
 

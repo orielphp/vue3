@@ -7,7 +7,7 @@ import {
     newOrGroup,
     newRule,
     serializeTree,
-    summariseNode,
+    countWireRules,
     type WireConstraint,
     type WireNode,
 } from "@/lib/ruleTree";
@@ -159,36 +159,21 @@ describe("the selection signature (the ADR-0050 interpolation lesson)", () => {
     });
 });
 
-describe("the chip summary (D3)", () => {
-    it("reads a leaf as a sentence", () => {
-        expect(summariseNode(serverTree[0] as WireNode, constraints, "And", "Or")).toBe("Name contains api");
-    });
+describe("the badge's rule count (ADR-0097 D2)", () => {
+    it("counts the leaf rules of an applied tree, through every OR group, as v5's countRules() does", () => {
+        const tree = [
+            { type: "name", operator: "contains", settings: { text: "api" } },
+            {
+                type: "or",
+                groups: [
+                    { rules: [{ type: "status", operator: "is", settings: { value: "active" } }, { type: "budget", operator: "isMin", settings: { number: "5" } }] },
+                    { rules: [{ type: "is_featured", operator: "isTrue" }] },
+                ],
+            },
+        ];
 
-    it("reads the inverse direction through the operator's inverse label", () => {
-        expect(summariseNode(serverTree[2] as WireNode, constraints, "And", "Or")).toBe("Is featured is false");
-    });
-
-    it("resolves a select value through its own options rather than printing the raw value", () => {
-        const rule: WireNode = { type: "status", operator: "is", settings: { value: "planned" } };
-
-        expect(summariseNode(rule, constraints, "And", "Or")).toBe("Status is Planned");
-    });
-
-    it("joins an or node's groups, parenthesising a group that holds more than one rule", () => {
-        const nested: WireNode = {
-            type: "or",
-            groups: [
-                {
-                    rules: [
-                        { type: "name", operator: "contains", settings: { text: "api" } },
-                        { type: "status", operator: "is", settings: { value: "active" } },
-                    ],
-                },
-                { rules: [{ type: "budget", operator: "isMin", settings: { number: "5000" } }] },
-            ],
-        };
-
-        expect(summariseNode(nested, constraints, "And", "Or"))
-            .toBe("(Name contains api And Status is Active) Or Budget is minimum 5000");
+        expect(countWireRules(tree)).toBe(4);
+        expect(countWireRules(undefined)).toBe(0);
+        expect(countWireRules("not a tree")).toBe(0);
     });
 });

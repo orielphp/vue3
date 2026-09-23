@@ -218,6 +218,27 @@ export function incompleteRules(nodes: DraftNode[], constraints: WireConstraint[
 }
 
 /** Leaf rules at any depth, complete or not. Bounded by `maxRules`. */
+/**
+ * The leaf rules in an APPLIED tree, v5's `countRules()`, for the trigger's
+ * badge (ADR-0097 D2). Narrowed rather than asserted, because it reads a
+ * filter's wire value, which only a query builder's holds a tree in.
+ */
+export function countWireRules(nodes: unknown): number {
+    if (!Array.isArray(nodes)) {
+        return 0;
+    }
+
+    return nodes.reduce<number>((total, node) => {
+        if (typeof node !== "object" || node === null) {
+            return total;
+        }
+
+        const groups = (node as { type?: unknown; groups?: unknown }).type === OR_TYPE ? (node as { groups?: unknown }).groups : undefined;
+
+        return total + (Array.isArray(groups) ? groups.reduce<number>((sum, group) => sum + countWireRules((group as { rules?: unknown })?.rules), 0) : 1);
+    }, 0);
+}
+
 export function countRules(nodes: DraftNode[]): number {
     return nodes.reduce(
         (total, node) =>
@@ -285,67 +306,7 @@ function serializeRule(rule: DraftRule, constraints: WireConstraint[]): WireRule
     return { type: rule.type, operator: rule.operator, settings };
 }
 
-/**
- * One applied node as chip text (ADR-0054 D3, 2026-08-08).
- *
- * "Name contains api", "Budget is minimum 5000", and an `or` node as
- * "(A and B) or C" — v5's own composition, with the operator label lowercased
- * so it reads as a sentence rather than as three headings.
- *
- * A setting value is resolved through its control's OWN options where it has
- * them, so a select rule reads "Status is Planned" rather than "Status is
- * planned". The server's deleted summary could not do that: it held the coerced
- * value and the option LABELS never left the wire node the client is holding
- * here, which is one more reason the chip belongs on this side.
- */
-export function summariseNode(
-    node: WireNode,
-    constraints: WireConstraint[],
-    andWord: string,
-    orWord: string,
-): string {
-    if (isWireOrGroup(node)) {
-        return node.groups
-            .map((group) => {
-                const summary = group.rules
-                    .map((rule) => summariseNode(rule, constraints, andWord, orWord))
-                    .filter((part) => part !== "")
-                    .join(` ${andWord} `);
 
-                return group.rules.length > 1 ? `(${summary})` : summary;
-            })
-            .filter((part) => part !== "")
-            .join(` ${orWord} `);
-    }
-
-    const constraint = findConstraint(constraints, node.type);
-    const operator = findOperator(constraint, node.operator);
-
-    if (constraint === undefined || operator === undefined) {
-        return "";
-    }
-
-    const inverse = node.operator.endsWith(INVERSE_SUFFIX);
-    const label = (inverse ? (operator.inverseLabel ?? operator.label) : operator.label).toLocaleLowerCase();
-    const values = settingNodes(operator)
-        .map((setting) => settingSummary(setting, node.settings?.[settingName(setting)]))
-        .filter((part) => part !== "");
-
-    return [constraint.label, label, ...values].join(" ");
-}
-
-function settingSummary(setting: WireSetting, value: string | string[] | undefined): string {
-    const members = Array.isArray(value) ? value : value === undefined ? [] : [value];
-    const options = Array.isArray(setting.props?.options) ? (setting.props.options as { value?: unknown; label?: unknown }[]) : [];
-
-    return members
-        .map((member) => {
-            const option = options.find((candidate) => String(candidate.value) === member);
-
-            return typeof option?.label === "string" ? option.label : member;
-        })
-        .join(", ");
-}
 
 /**
  * The applied wire tree as a draft the reader can edit. The inverse of
