@@ -95,7 +95,8 @@ function columnOf(node: LayoutNode) {
     <div
         role="listitem"
         data-slot="table-layout-row"
-        class="flex flex-col gap-3 border-b border-border px-2 py-4 last:border-b-0"
+        :data-state="hasSelection && isSelected ? 'selected' : undefined"
+        class="flex flex-col gap-3 border-b border-border px-2 py-4 last:border-b-0 data-[state=selected]:bg-muted/40 data-[state=selected]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:inset-shadow-[-2px_0_0_0_var(--primary)]"
         :class="row._url !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined"
         @click="onRowClick($event, row)"
     >
