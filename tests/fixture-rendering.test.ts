@@ -2722,10 +2722,10 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/table-select-groups-only.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // ADR-0098: the group checkbox is the only selection control.
+        // ADR-0098: no page checkbox, and a group checkbox on every heading. The
+        // fixture folds its groups by default, so no row renders to carry one.
         expect(wrapper.findAll('[data-slot="table-group-select"]')).toHaveLength(3);
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(false);
-        expect(wrapper.find('[data-slot="table-select-row"]').exists()).toBe(false);
     },
     "nodes/table-record-groups.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-record-groups.json");

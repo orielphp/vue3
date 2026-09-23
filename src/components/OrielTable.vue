@@ -557,10 +557,12 @@ const hasBulkActions = computed(() => toolbarActions.value.some(nodeHasBulkActio
 const isGroupsOnly = computed(() => props.groupsOnly === true);
 const hasSelection = computed(() => !isGroupsOnly.value && (props.selectable === true || hasBulkActions.value));
 
-// selectGroupsOnly() (ADR-0098) keeps the selection column, so the group
-// checkbox still has a cell to sit in, and empties it everywhere else: no row
-// checkbox, no page checkbox, no "Select all" offer. Those are v5's seven sites.
-const hasRowCheckboxes = computed(() => hasSelection.value && props.selectGroupsOnly !== true);
+// selectGroupsOnly() (ADR-0098) removes the two controls that select across
+// groups in one click, the page checkbox and the "Select all" offer, and keeps
+// the row and group checkboxes. Those are v5's seven sites, every one of them a
+// page checkbox or the select-all link (`index.blade.php:819-1902`); v5's row
+// checkbox does not read the flag (`:2351`).
+const hasPageCheckbox = computed(() => hasSelection.value && props.selectGroupsOnly !== true);
 
 // ADR-0040 S2: the reserved row key, read back as a predicate. Only a row the
 // server refused carries it, so the absent case is the selectable one.
@@ -1473,7 +1475,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3"
                 data-slot="table-layout-header"
             >
-                <label v-if="hasRowCheckboxes" class="flex items-center gap-2 text-sm text-muted-foreground">
+                <label v-if="hasPageCheckbox" class="flex items-center gap-2 text-sm text-muted-foreground">
                     <Checkbox
                         :model-value="headerState"
                         :aria-label="tr('selectPage', 'Select all on this page')"
@@ -1555,7 +1557,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <TableHead v-if="hasReorderHandle" class="w-10" data-slot="table-reorder-header" />
                     <TableHead v-else-if="hasSelection" class="w-10">
                         <Checkbox
-                            v-if="hasRowCheckboxes"
+                            v-if="hasPageCheckbox"
                             :model-value="headerState"
                             :aria-label="pageSelectLabel"
                             :title="selection.canToggle(pageKeys) ? undefined : capReachedLabel"
@@ -1810,7 +1812,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         </TableCell>
                         <TableCell v-else-if="hasSelection" class="w-10" @click.stop>
                             <Checkbox
-                                v-if="hasRowCheckboxes && row._selectable !== false"
+                                v-if="row._selectable !== false"
                                 :model-value="selection.isSelected(row._key)"
                                 :aria-label="selection.canToggle([row._key]) ? tr('selectRow', 'Select row') : capReachedLabel"
                                 :title="selection.canToggle([row._key]) ? undefined : capReachedLabel"
