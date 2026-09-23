@@ -282,6 +282,8 @@ const props = defineProps<{
     // place, so it needs no prop.
     filtersTriggerIcon?: string;
     hiddenFilterIndicators?: boolean;
+    // ADR-0097: only "footer" rides; absent means v5's header.
+    filtersResetPosition?: string;
 }>();
 
 // All URL query state (sort, page, per page, search, filters) and the universal
@@ -1095,6 +1097,7 @@ const filtersFormProps = computed(() => ({
     onReset: onResetFiltersBuffer,
     tr,
     columns: resolvedFiltersFormColumns.value,
+    resetPosition: props.filtersResetPosition,
 }));
 
 // before-content/after-content's own width bound (ADR-0051 D2); unbounded
@@ -1336,6 +1339,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :on-toggle-reorder="toggleReordering"
             :reorder-icon="reorder?.icon"
             :filters-trigger-icon="props.filtersTriggerIcon"
+            :filters-reset-position="props.filtersResetPosition"
             :reorder-active-icon="reorder?.activeIcon"
             :column-manager-active="isManageable"
             :column-manager-columns="toggleableColumns"
