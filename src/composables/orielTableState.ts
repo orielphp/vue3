@@ -6,6 +6,7 @@ import { countWireRules, type WireNode } from "@/lib/ruleTree";
 import type { OrielNode } from "@/protocol";
 import { orielLoadedHeaders, useOrielDeferredRegistry } from "./orielDeferred";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "./orielPage";
+import { supersedeOrielPolls } from "./orielPoll";
 
 /**
  * Where a row's actions sit relative to its cells (ADR-0071's
@@ -417,6 +418,10 @@ export function useOrielTableState(props: TableStateProps) {
         // older response would otherwise land after this one (ADR-0099).
         deferred?.supersede(only);
 
+        // A poll ticking in this table's region is superseded the same way, so
+        // its older response cannot land after this one either (ADR-0100).
+        const releasePolls = supersedeOrielPolls(only);
+
         router.get(url.pathname + url.search, {}, {
             ...(only !== undefined ? { only } : {}),
             ...orielLoadedHeaders(deferred),
@@ -438,6 +443,7 @@ export function useOrielTableState(props: TableStateProps) {
             },
             onFinish: () => {
                 loading.value = false;
+                releasePolls();
             },
         });
     }

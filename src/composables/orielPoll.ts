@@ -126,6 +126,10 @@ interface RegionPoll {
     settled: number;
     /** Ticks skipped so far under the current stride. */
     skipped: number;
+    /** Cancels the tick in flight, once Inertia hands over its token. */
+    cancel: (() => void) | undefined;
+    /** State visits in this region still in flight; no tick fires while any is. */
+    held: number;
 }
 
 /**
@@ -151,6 +155,12 @@ function visible(): boolean {
 
 function fire(name: string, poll: RegionPoll): void {
     if (!visible()) {
+        return;
+    }
+
+    // A tick fired during a state visit in this region reads the older URL, so
+    // it would land the older rows after the visit's own (see supersedeOrielPolls).
+    if (poll.held > 0) {
         return;
     }
 
@@ -180,6 +190,9 @@ function fire(name: string, poll: RegionPoll): void {
         // can land after it; Inertia would then write the tick's older URL.
         // The same rule as a deferred follow-up (ADR-0099 delta 5).
         preserveUrl: true,
+        onCancelToken: (token) => {
+            poll.cancel = token.cancel;
+        },
         onSuccess: () => {
             poll.backoff = 1;
             // Ramps on EVERY success with no change check. That is not a
@@ -203,6 +216,7 @@ function fire(name: string, poll: RegionPoll): void {
         },
         onFinish: () => {
             poll.inFlight = false;
+            poll.cancel = undefined;
         },
     });
 }
@@ -289,6 +303,8 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
             ramp: 1,
             settled: 0,
             skipped: 0,
+            cancel: undefined,
+            held: 0,
         };
 
         poll.subscribers.set(id, ms);
@@ -343,6 +359,41 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
             return name !== undefined ? (polls.get(name)?.ramp ?? 1) : 1;
         },
         stop: detach,
+    };
+}
+
+/**
+ * A state visit in a polled region supersedes that region's poll: the tick in
+ * flight is cancelled and no new tick fires until the visit finishes. Returns
+ * the release, which the visit calls when it does.
+ *
+ * `preserveUrl` alone kept the address bar and not the rows. A tick is async,
+ * so a sort or a page change in the same region never cancelled it, and its
+ * response, built from the older URL, landed after the visit's and put the
+ * older rows back (confirmed by execution, ADR-0100's filed sibling). This is
+ * the rule a deferred follow-up already follows, `supersede(only)` (ADR-0099
+ * delta 5), and a tick is the same kind of request.
+ *
+ * @param only The visit's partial scope; a visit with none supersedes no poll.
+ */
+export function supersedeOrielPolls(only: string[] | undefined): () => void {
+    if (only === undefined) {
+        return () => {};
+    }
+
+    const superseded = [...polls.entries()]
+        .filter(([name]) => only.includes(orielRegionPropPath(name)))
+        .map(([, poll]) => poll);
+
+    for (const poll of superseded) {
+        poll.cancel?.();
+        poll.held += 1;
+    }
+
+    return () => {
+        for (const poll of superseded) {
+            poll.held = Math.max(0, poll.held - 1);
+        }
     };
 }
 
