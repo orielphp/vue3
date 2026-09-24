@@ -353,84 +353,44 @@ const shouldFilterToRenderedFields = props.reactive !== undefined;
  * be exactly the second state model D1 refused.
  */
 /**
- * The state paths of the containers bound to a relation (ADR-0104), read off
- * the node each time a body is built, so one that arrives late (a withheld
- * section) is posted like the rest.
+ * The part of the form's data a field this form draws holds. Inertia's form data
+ * NESTS a dotted field name (`set(carry, key, ...)` in its useForm), so `team.name`
+ * and `meta.code` arrive as objects, and a filter comparing top-level keys with
+ * field names dropped every one of them: a reactive form never posted a dotted
+ * field, and a relation container's fields not at all (ADR-0104). The filter
+ * looks into an object that holds a drawn field and keeps only what is drawn.
  */
-function collectStatePaths(node: OrielNode, into: Set<string>): void {
-    const path = (node.props as Record<string, unknown> | undefined)?.statePath;
+function pickRendered(data: Record<string, unknown>, rendered: Set<string>, prefix = ""): Record<string, unknown> {
+    const picked: Record<string, unknown> = {};
 
-    if (typeof path === "string" && path !== "") {
-        into.add(path);
-    }
+    for (const [key, value] of Object.entries(data)) {
+        const path = prefix === "" ? key : `${prefix}.${key}`;
 
-    for (const child of node.children ?? []) {
-        collectStatePaths(child, into);
-    }
-
-    for (const children of Object.values(node.slots ?? {})) {
-        for (const child of children) {
-            collectStatePaths(child, into);
-        }
-    }
-}
-
-/**
- * A relation container's fields are named `team.name`, and the form holds that
- * as one flat key, but Laravel's validator escapes a dot in a body key, so the
- * `team.name` rule would never reach it: posted flat, a required field inside
- * the container would pass empty. They are posted as one nested object instead,
- * which is also the shape the server saves from (ADR-0104).
- */
-function nestStatePaths(body: Record<string, unknown>, paths: Set<string>): Record<string, unknown> {
-    if (paths.size === 0) {
-        return body;
-    }
-
-    const nested: Record<string, unknown> = {};
-
-    for (const [key, value] of Object.entries(body)) {
-        const path = [...paths].find((candidate) => key.startsWith(`${candidate}.`));
-
-        if (path === undefined) {
-            nested[key] = value;
+        if (rendered.has(path)) {
+            picked[key] = value;
 
             continue;
         }
 
-        const group = (nested[path] ??= {}) as Record<string, unknown>;
-
-        group[key.slice(path.length + 1)] = value;
+        if (typeof value === "object" && value !== null && !Array.isArray(value) && [...rendered].some((name) => name.startsWith(`${path}.`))) {
+            picked[key] = pickRendered(value as Record<string, unknown>, rendered, path);
+        }
     }
 
-    return nested;
+    return picked;
 }
 
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
     let body = data;
 
     if (shouldFilterToRenderedFields) {
-        const rendered = collectFieldNames(props.node);
-
-        body = Object.fromEntries(Object.entries(body).filter(([key]) => rendered.has(key)));
+        body = pickRendered(body, collectFieldNames(props.node));
     }
 
-    const paths = new Set<string>();
-
-    collectStatePaths(props.node, paths);
-
-    return { ...nestStatePaths(body, paths), ...(props.selection?.() ?? {}), ...(props.submitExtras ?? {}) };
+    return { ...body, ...(props.selection?.() ?? {}), ...(props.submitExtras ?? {}) };
 }
 
-const holdsRelationContainers = (() => {
-    const paths = new Set<string>();
-
-    collectStatePaths(props.node, paths);
-
-    return paths.size > 0;
-})();
-
-if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields || holdsRelationContainers) {
+if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields) {
     form.transform((data) => bodyFrom(data as Record<string, unknown>));
 }
 
@@ -1504,17 +1464,17 @@ function divergesFrom(next: OrielNode): boolean {
 
     collectFieldData(next, seeds);
 
-    const data = form.data() as Record<string, unknown>;
     const parkedNow = parkedNames.value;
 
     // Only a field the reader sees now: a parked one arriving keeps the reader's
-    // value over its seed by design (ADR-0103 D4).
+    // value over its seed by design (ADR-0103 D4). Read off the form by the
+    // field's own name, since the form's data nests a dotted one.
     return [...renderedFields].some(
         (name) =>
             !parkedNow.has(name) &&
             Object.prototype.hasOwnProperty.call(seeds, name) &&
-            Object.prototype.hasOwnProperty.call(data, name) &&
-            JSON.stringify(data[name]) !== JSON.stringify(seeds[name]),
+            Object.prototype.hasOwnProperty.call(fields, name) &&
+            JSON.stringify(fields[name]) !== JSON.stringify(seeds[name]),
     );
 }
 
