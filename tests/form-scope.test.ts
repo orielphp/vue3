@@ -293,7 +293,7 @@ describe("a re-evaluation someone else cancelled", () => {
 });
 
 describe("a rebuild the form did not send", () => {
-    it("keeps drawing the field the reader revealed, never for a frame without it, when the rebuild left the form as it was", async () => {
+    it("keeps drawing the field the reader revealed, never for a frame without it, and asks for itself once", async () => {
         const wrapper = mountTree(page([planForm("monthly"), { type: "text", props: { content: "Sorted by name" } }]));
 
         await type(wrapper, "Plan", "annual");
@@ -302,8 +302,7 @@ describe("a rebuild the form did not send", () => {
         await type(wrapper, "Purchase order", "PO-7");
 
         // The page is rebuilt around the form, a table sort for instance, and
-        // the rebuild serializes the form from its defaults, exactly as the
-        // first paint did.
+        // the rebuild serializes the form from its defaults.
         await wrapper.setProps({ node: page([planForm("monthly"), { type: "text", props: { content: "Sorted by budget" } }]) });
 
         // Read in the same tick the new tree drew: the field never left.
@@ -312,11 +311,15 @@ describe("a rebuild the form did not send", () => {
 
         await flushPromises();
 
-        // Nothing the server built for the form changed, so what the form
-        // drew from its own last answer is still the truth: it asks nothing.
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(postBody(1)).toMatchObject({ [REACTIVE_FORM]: "/billing", updated: null, state: { plan: "annual", purchase_order: "PO-7" } });
+        expect(postOptions(1)).toMatchObject({ only: [FORM_SCOPE_PROP] });
+
+        await answer(1, planForm("annual"));
+
         const po = wrapper.findAll("label").find((label) => label.text().trim() === "Purchase order")!.attributes("for");
 
-        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(labels(wrapper)).toEqual(["Plan", "Purchase order"]);
         expect((wrapper.find(`[id="${po}"]`).element as HTMLInputElement).value).toBe("PO-7");
     });
 

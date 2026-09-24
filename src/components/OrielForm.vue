@@ -1376,13 +1376,13 @@ function divergesFrom(next: OrielNode): boolean {
 
 // A rebuild this form did not send: kept off the page while the form asks for
 // itself again, so a field the reader revealed never leaves, not even for the
-// length of the round trip; adopted at once when nothing the reader holds
-// disagrees with it. A tree that moved without changing keeps what is drawn.
-hold?.keep((next, previous) => {
-    if (JSON.stringify(next) === JSON.stringify(previous)) {
-        return true;
-    }
-
+// length of the round trip, and what the server now draws for the reader's
+// entries arrives in the answer; adopted at once when nothing the reader holds
+// disagrees with it. One round trip per rebuild, and none for a form still at
+// its seed. It cannot feed itself: the answer is drawn here and never touches
+// the tree, and Inertia keeps a deep-equal prop's old object, so a rebuild that
+// changed nothing hands this position no new node.
+hold?.keep((next) => {
     if (!divergesFrom(next)) {
         return false;
     }
