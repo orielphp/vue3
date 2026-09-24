@@ -428,6 +428,28 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(activeOrielPolls()).toEqual({});
     },
 
+    // ADR-0103: the same withheld section inside a page form. The form holds
+    // its submit and asks for the section, rather than posting without it.
+    "nodes/form-withheld-section.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/form-withheld-section.json");
+        const registry = recordingDeferredRegistry();
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node },
+            attachTo: document.body,
+            global: { provide: { [orielDeferredKey as symbol]: registry, [orielEnvelopePropKey as symbol]: "envelope" } },
+        });
+
+        expect(wrapper.find('form [data-slot="card-title"]').text()).toContain("Budget");
+        expect(wrapper.find("form [data-oriel-withheld]").attributes("role")).toBe("status");
+        expect(currentStubForm().data()).toEqual({ name: "" });
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(currentStubForm().submitted).toHaveLength(0);
+        expect(registry.asked).toContainEqual(["budget", ["envelope"], false]);
+        wrapper.unmount();
+    },
+
     // ADR-0099: a withheld section keeps its header and slots and draws the
     // region skeleton, announced, where its content will land.
     "nodes/section-withheld.json": () => {
