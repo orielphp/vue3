@@ -11,7 +11,7 @@ export default {
 
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch, watchEffect } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, provide, reactive, ref, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -826,9 +826,11 @@ function liveTriggerFor(name: string): LiveModifiers | undefined {
  * this situation guarantees is not on screen; the server's message is the only
  * honest description of the failure available here.
  */
-const placeableNames = computed<readonly string[]>(() =>
-    collectPlaceableNames(props.node.children ?? [], activeRegistry),
-);
+const placeableNames = computed<readonly string[]>(() => [
+    ...collectPlaceableNames(props.node.children ?? [], activeRegistry),
+    // A withheld section's fields will be drawn when it returns (ADR-0103).
+    ...parkedNames.value,
+]);
 
 /**
  * WHY THIS IS SCOPED TO THIS FORM'S OWN SUBMIT, and it is not a refinement.
@@ -1049,18 +1051,77 @@ const saveTriggers = computed(() => {
     return triggers;
 });
 
+/**
+ * The keys of every withheld container inside this form (ADR-0103), read off
+ * the node, which names each one whether or not its placeholder has entered
+ * the viewport. An option modal is a form of its own and keeps its own.
+ */
+function collectWithheldKeys(node: OrielNode, into: Set<string>): void {
+    if (node.props?.withheld !== undefined && node.key !== undefined) {
+        into.add(node.key);
+    }
+
+    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
+        return;
+    }
+
+    for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
+        collectWithheldKeys(child, into);
+    }
+}
+
+const withheldKeys = computed(() => {
+    const keys = new Set<string>();
+    collectWithheldKeys(props.node, keys);
+
+    return keys;
+});
+
+/**
+ * ADR-0103: the field names each deferred container held when it last arrived.
+ * Every full response withholds a container again (ADR-0099 D3), the redirect
+ * after a failed submit among them, and its fields are then PARKED rather than
+ * gone: the form keeps their values and their verdicts, counts them as
+ * placeable, and does not re-seed them when the container returns, so a 422 on
+ * a field inside it is still drawn beside that field once it is back.
+ */
+const namesInside = reactive(new Map<string, readonly string[]>());
+
+// Every keyed node that arrives is recorded, because a loaded deferred
+// container carries no marker saying it defers.
+function recordContainers(node: OrielNode): void {
+    if (node.key !== undefined && node.props?.withheld === undefined) {
+        namesInside.set(node.key, [...collectFieldNames(node)]);
+    }
+
+    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
+        return;
+    }
+
+    for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
+        recordContainers(child);
+    }
+}
+
+recordContainers(props.node);
+
+const parkedNames = computed(() => new Set([...withheldKeys.value].flatMap((key) => namesInside.get(key) ?? [])));
+
 let renderedFields = collectFieldNames(props.node);
 
 watch(
     () => props.node,
     (node) => {
+        recordContainers(node);
+
         const next = collectFieldNames(node);
+        const parked = parkedNames.value;
 
         const revealed: Record<string, FieldValue> = {};
         collectFieldData(node, revealed);
 
         const appeared = [...next].filter((name) => !renderedFields.has(name));
-        const vanished = [...renderedFields].filter((name) => !next.has(name));
+        const vanished = [...renderedFields].filter((name) => !next.has(name) && !parked.has(name));
 
         // A $set's writes are the one case where an incoming default WINS over
         // what the form currently holds, because the server was asked to decide
@@ -1086,7 +1147,7 @@ watch(
             context.clearErrors(context.errorKeysFor(name));
         }
 
-        renderedFields = next;
+        renderedFields = new Set([...next, ...parked]);
     },
     { deep: true },
 );
@@ -1120,32 +1181,6 @@ if (modal) {
         modal.processing.value = form.processing;
     });
 }
-
-/**
- * The keys of every withheld container inside this form (ADR-0103), read off
- * the node, which names each one whether or not its placeholder has entered
- * the viewport. An option modal is a form of its own and keeps its own.
- */
-function collectWithheldKeys(node: OrielNode, into: Set<string>): void {
-    if (node.props?.withheld !== undefined && node.key !== undefined) {
-        into.add(node.key);
-    }
-
-    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
-        return;
-    }
-
-    for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
-        collectWithheldKeys(child, into);
-    }
-}
-
-const withheldKeys = computed(() => {
-    const keys = new Set<string>();
-    collectWithheldKeys(props.node, keys);
-
-    return keys;
-});
 
 const reloadScope = useOrielReloadScope();
 
