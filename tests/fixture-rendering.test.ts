@@ -452,6 +452,18 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
+    // ADR-0104: a section bound to a relation draws as any section; its field
+    // is named under the relation, which is the form's key for it.
+    "nodes/section-relationship.json": () => {
+        const node = loadFixture<OrielNode>("nodes/section-relationship.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        expect(wrapper.find('form [data-slot="card-title"]').text()).toContain("Team");
+        expect(wrapper.findAll("label").map((label) => label.text().trim())).toEqual(["Name", "Team name"]);
+        expect(currentStubForm().data()).toEqual({ name: "", "team.name": "" });
+        wrapper.unmount();
+    },
+
     // ADR-0099: a withheld section keeps its header and slots and draws the
     // region skeleton, announced, where its content will land.
     "nodes/section-withheld.json": () => {
