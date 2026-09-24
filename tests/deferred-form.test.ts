@@ -85,7 +85,7 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { createOrielDeferredRegistry, orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey } from "@/composables/orielPage";
-import { REACTIVE_KEY } from "@/protocol";
+import { FORM_SCOPE_PROP, REACTIVE_FORM, REACTIVE_KEY } from "@/protocol";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -100,9 +100,10 @@ type VisitOptions = {
     only?: string[];
     headers?: Record<string, string>;
     onCancelToken?: (token: { cancel: () => void }) => void;
-    onBeforeUpdate?: () => void;
+    onBeforeUpdate?: (page?: { props: Record<string, unknown> }) => void;
     onCancel?: () => void;
     onFinish?: () => void;
+    onSuccess?: (page: { props: Record<string, unknown> }) => void;
 };
 
 const REACTIVE_URL = "/projects/1/_oriel/reactive";
@@ -142,6 +143,18 @@ function postOptions(index: number): VisitOptions {
     return hoisted.post.mock.calls[index]![2] as VisitOptions;
 }
 
+/**
+ * Answers the form's scoped round trip at `index` the way Inertia does: the
+ * page updates, the answer is read off the form scope prop, then it finishes.
+ */
+async function answer(index: number, node: OrielNode): Promise<void> {
+    postOptions(index).onBeforeUpdate?.({ props: { [FORM_SCOPE_PROP]: node } });
+    postOptions(index).onSuccess?.({ props: { [FORM_SCOPE_PROP]: node } });
+    await flushPromises();
+    postOptions(index).onFinish?.();
+    await flushPromises();
+}
+
 function submitted(): unknown[] {
     return hoisted.forms[hoisted.forms.length - 1]!.submitted;
 }
@@ -177,24 +190,24 @@ describe("a submit pressed before a withheld section arrives", () => {
         await flushPromises();
 
         // The follow-up IS the re-evaluation, naming no field, carrying the
-        // loaded set, so the section is built against the reader's entries.
+        // loaded set, so the section is built against the reader's entries. It
+        // names this form and asks for this form alone (the ADR-0048 amendment
+        // of 2026-09-24), so no other form on the page is rebuilt by it.
         expect(hoisted.reload).not.toHaveBeenCalled();
         expect(hoisted.post).toHaveBeenCalledTimes(1);
         expect(hoisted.post.mock.calls[0]![0]).toBe(REACTIVE_URL);
-        expect(hoisted.post.mock.calls[0]![1]).toEqual({ [REACTIVE_KEY]: { state: { name: "Atlas" }, updated: null } });
+        expect(hoisted.post.mock.calls[0]![1]).toEqual({ [REACTIVE_KEY]: { state: { name: "Atlas" }, updated: null, [REACTIVE_FORM]: "/projects/1" } });
         expect(postOptions(0)).toMatchObject({
-            only: ["envelope"],
+            only: [FORM_SCOPE_PROP],
             headers: { "X-Oriel-Loaded": "budget" },
+            async: true,
             preserveState: true,
             preserveUrl: true,
             preserveErrors: true,
         });
         expect(submitted()).toHaveLength(0);
 
-        postOptions(0).onBeforeUpdate?.();
-        await wrapper.setProps({ node: formNode(true) });
-        postOptions(0).onFinish?.();
-        await flushPromises();
+        await answer(0, formNode(true));
 
         // Sent exactly once, and carrying the field that arrived.
         expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
@@ -420,6 +433,15 @@ describe("a section withheld again by the response to a failed submit", () => {
         const gone = formNode(true);
         gone.children = gone.children!.slice(0, 1);
         await wrapper.setProps({ node: gone });
+        await flushPromises();
+
+        // A rebuild the form did not send drops a field the reader sees, so the
+        // form keeps drawing it and asks for itself; its answer is what drops
+        // the field, and with it the verdict.
+        expect(form.errors).toEqual({ budget: "The budget field is required." });
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+
+        await answer(0, gone);
 
         expect(form.errors).toEqual({});
     });
@@ -490,10 +512,7 @@ describe("the ADR-0068 save that sends the same body", () => {
         expect(hoisted.sent).toHaveLength(0);
         expect(hoisted.post).toHaveBeenCalledTimes(1);
 
-        postOptions(0).onBeforeUpdate?.();
-        await wrapper.setProps({ node: saving(true) });
-        postOptions(0).onFinish?.();
-        await flushPromises();
+        await answer(0, saving(true));
 
         expect(hoisted.sent).toHaveLength(1);
         expect(hoisted.sent[0]!.data).toMatchObject({ budget: "1200", featured: true });

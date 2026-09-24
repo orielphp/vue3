@@ -1,0 +1,421 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, reactive, type PropType } from "vue";
+
+const hoisted = vi.hoisted(() => ({
+    post: vi.fn(),
+    reload: vi.fn(),
+    forms: [] as Array<{ submitted: unknown[] } & Record<string, unknown>>,
+}));
+
+// The deferred-form stub: defaults() widens the posted key set the way
+// Inertia's does, so a field that arrives late is part of what would be sent.
+vi.mock("@inertiajs/vue3", () => ({
+    router: { post: hoisted.post, reload: hoisted.reload, visit: vi.fn(), get: vi.fn() },
+    usePage: () => ({ props: {} }),
+    useForm: (_method: string, _url: string, data: Record<string, unknown>) => {
+        const keys = Object.keys(data);
+        const form = reactive({
+            ...data,
+            errors: {} as Record<string, string>,
+            processing: false,
+            submitted: [] as unknown[],
+            transform: () => {},
+            defaults: (fields: Record<string, unknown>) => {
+                for (const [key, value] of Object.entries(fields)) {
+                    if (!keys.includes(key)) {
+                        keys.push(key);
+                    }
+
+                    (form as Record<string, unknown>)[key] = value;
+                }
+            },
+            data: () => Object.fromEntries(keys.map((key) => [key, (form as Record<string, unknown>)[key]])),
+            setError: () => {},
+            clearErrors: (...fields: string[]) => {
+                for (const key of fields) {
+                    delete form.errors[key];
+                }
+            },
+            validate: () => {},
+            submit(options?: { onSuccess?: () => void }) {
+                form.submitted.push(form.data());
+                options?.onSuccess?.();
+            },
+            reset: () => {},
+            setValidationTimeout: () => {},
+        });
+
+        hoisted.forms.push(form as unknown as (typeof hoisted.forms)[number]);
+
+        return form;
+    },
+    http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
+}));
+
+import type { OrielNode } from "@/index";
+import { OrielForm, OrielNodeRenderer } from "@/index";
+import { createOrielDeferredRegistry, orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
+import { orielEnvelopePropKey } from "@/composables/orielPage";
+import { FORM_SCOPE_PROP, REACTIVE_FORM, REACTIVE_KEY } from "@/protocol";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+/**
+ * The ADR-0048 amendment of 2026-09-24, the renderer half: a page form asks for
+ * itself alone and draws the answer at its own position, and a rebuild it did
+ * not send never takes away a field the reader's own state revealed.
+ */
+
+type VisitOptions = {
+    only?: string[];
+    async?: boolean;
+    headers?: Record<string, string>;
+    onCancelToken?: (token: { cancel: () => void }) => void;
+    onCancel?: () => void;
+    onBeforeUpdate?: (page?: { props: Record<string, unknown> }) => void;
+    onFinish?: () => void;
+    onSuccess?: (page: { props: Record<string, unknown> }) => void;
+};
+
+const PLAN_URL = "/billing/_oriel/reactive";
+
+/** The plan select reveals a purchase order field, the way the server would draw it. */
+function planForm(plan: string, extra: OrielNode[] = []): OrielNode {
+    return {
+        type: "form",
+        props: { action: "/billing", reactive: PLAN_URL, submitLabel: "Save" },
+        children: [
+            { type: "text-input", props: { name: "plan", label: "Plan", default: "monthly", live: true } },
+            ...(plan === "annual" ? [{ type: "text-input", props: { name: "purchase_order", label: "Purchase order" } } as OrielNode] : []),
+            ...extra,
+        ],
+    };
+}
+
+function contactForm(revealed: boolean): OrielNode {
+    return {
+        type: "form",
+        props: { action: "/contact", reactive: "/billing/_oriel/reactive", submitLabel: "Send" },
+        children: [
+            { type: "text-input", props: { name: "notify", label: "Notify", default: "yes", live: true } },
+            ...(revealed ? [{ type: "text-input", props: { name: "email", label: "Email" } } as OrielNode] : []),
+        ],
+    };
+}
+
+function page(children: OrielNode[]): OrielNode {
+    return { type: "stack", children };
+}
+
+/** What the tree hands the page, a stand-in for OrielPage over a changing envelope. */
+const Tree = defineComponent({
+    props: { node: { type: Object as PropType<OrielNode>, required: true } },
+    setup(props) {
+        return () => h(OrielNodeRenderer, { node: props.node });
+    },
+});
+
+function mountTree(node: OrielNode, registry: OrielDeferredRegistry = createOrielDeferredRegistry()) {
+    return mount(Tree, {
+        props: { node },
+        attachTo: document.body,
+        global: { provide: { [orielDeferredKey as symbol]: registry, [orielEnvelopePropKey as symbol]: "envelope" } },
+    });
+}
+
+function postOptions(index: number): VisitOptions {
+    return hoisted.post.mock.calls[index]![2] as VisitOptions;
+}
+
+function postBody(index: number): Record<string, unknown> {
+    return (hoisted.post.mock.calls[index]![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]!;
+}
+
+async function answer(index: number, node: OrielNode | null): Promise<void> {
+    postOptions(index).onBeforeUpdate?.({ props: { [FORM_SCOPE_PROP]: node } });
+    postOptions(index).onSuccess?.({ props: { [FORM_SCOPE_PROP]: node } });
+    await flushPromises();
+    postOptions(index).onFinish?.();
+    await flushPromises();
+}
+
+function labels(wrapper: ReturnType<typeof mountTree>): string[] {
+    return wrapper.findAll("label").map((label) => label.text().replace("*", "").trim());
+}
+
+async function type(wrapper: ReturnType<typeof mountTree>, label: string, value: string): Promise<void> {
+    const id = wrapper.findAll("label").find((candidate) => candidate.text().trim() === label)!.attributes("for");
+    const input = wrapper.find(`[id="${id}"]`);
+
+    await input.setValue(value);
+    await input.trigger("input");
+}
+
+beforeEach(() => {
+    hoisted.post.mockReset();
+    hoisted.reload.mockReset();
+    hoisted.forms = [];
+    window.history.replaceState({}, "", "/billing");
+    vi.stubGlobal("IntersectionObserver", class {
+        observe(): void {}
+        disconnect(): void {}
+    });
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+});
+
+describe("a page form's own re-evaluation", () => {
+    it("names its form, asks for that form alone, and draws the answer there without touching a sibling form", async () => {
+        const wrapper = mountTree(page([planForm("monthly"), contactForm(true)]));
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+        // Rule 9: the request names the form and asks for the form scope alone.
+        expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "/billing", updated: "plan", state: { plan: "annual" } });
+        expect(postOptions(0)).toMatchObject({ only: [FORM_SCOPE_PROP], async: true, preserveUrl: true, preserveState: true });
+
+        await answer(0, planForm("annual"));
+
+        // The answer is drawn where the form is, and the other form keeps the
+        // field its own default revealed.
+        expect(labels(wrapper)).toEqual(["Plan", "Purchase order", "Notify", "Email"]);
+    });
+
+    it("names a keyed form by its key", async () => {
+        const keyed = { ...planForm("monthly"), key: "billing-form" };
+        const wrapper = mountTree(page([keyed]));
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+        expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "billing-form" });
+    });
+
+    it("never draws an older answer over a newer one", async () => {
+        const wrapper = mountTree(page([planForm("monthly")]));
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await type(wrapper, "Plan", "monthly");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(2));
+
+        await answer(1, planForm("monthly"));
+        await answer(0, planForm("annual"));
+
+        expect(labels(wrapper)).toEqual(["Plan"]);
+    });
+
+    it("is cancelled by the form's own submit, the way the sync visit it replaced was", async () => {
+        const wrapper = mountTree(page([planForm("monthly")]));
+        const cancel = vi.fn();
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        postOptions(0).onCancelToken?.({ cancel });
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("a re-evaluation someone else cancelled", () => {
+    // Inertia cancels every async request in flight when a visit targets
+    // another path, and the reactive endpoint is one, so another form's round
+    // trip, or a modal's, cancels this form's.
+    it("is sent again at the next response, for the same field, so its hook still runs", async () => {
+        const registry = createOrielDeferredRegistry();
+        const wrapper = mountTree(page([planForm("monthly"), contactForm(true)]), registry);
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await type(wrapper, "Notify", "no");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(2));
+
+        // The contact form's post cancelled the plan form's.
+        postOptions(0).onCancel?.();
+        await flushPromises();
+
+        // Not at once: sent now, it would cancel the contact form's in turn.
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+
+        registry.responded();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(3);
+        expect(postBody(2)).toMatchObject({ [REACTIVE_FORM]: "/billing", updated: "plan", state: { plan: "annual" } });
+    });
+
+    it("is not owed when the form itself has asked again since", async () => {
+        const registry = createOrielDeferredRegistry();
+        const wrapper = mountTree(page([planForm("monthly")]), registry);
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await type(wrapper, "Plan", "monthly");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(2));
+
+        postOptions(0).onCancel?.();
+        registry.responded();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+    });
+
+    it("is not owed, nor drawn, when the form's own submit cancelled it", async () => {
+        const registry = createOrielDeferredRegistry();
+        const wrapper = mountTree(page([planForm("monthly")]), registry);
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        postOptions(0).onCancelToken?.({ cancel: vi.fn() });
+
+        await wrapper.find("form").trigger("submit");
+
+        // Inertia reports the cancel after the submit began.
+        postOptions(0).onCancel?.();
+        registry.responded();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+
+        // An answer that landed anyway is older than the submit, so not drawn.
+        await answer(0, planForm("annual"));
+
+        expect(labels(wrapper)).toEqual(["Plan"]);
+    });
+});
+
+describe("a rebuild the form did not send", () => {
+    it("keeps drawing the field the reader revealed, never for a frame without it, when the rebuild left the form as it was", async () => {
+        const wrapper = mountTree(page([planForm("monthly"), { type: "text", props: { content: "Sorted by name" } }]));
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await answer(0, planForm("annual"));
+        await type(wrapper, "Purchase order", "PO-7");
+
+        // The page is rebuilt around the form, a table sort for instance, and
+        // the rebuild serializes the form from its defaults, exactly as the
+        // first paint did.
+        await wrapper.setProps({ node: page([planForm("monthly"), { type: "text", props: { content: "Sorted by budget" } }]) });
+
+        // Read in the same tick the new tree drew: the field never left.
+        expect(labels(wrapper)).toEqual(["Plan", "Purchase order"]);
+        expect(wrapper.text()).toContain("Sorted by budget");
+
+        await flushPromises();
+
+        // Nothing the server built for the form changed, so what the form
+        // drew from its own last answer is still the truth: it asks nothing.
+        const po = wrapper.findAll("label").find((label) => label.text().trim() === "Purchase order")!.attributes("for");
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect((wrapper.find(`[id="${po}"]`).element as HTMLInputElement).value).toBe("PO-7");
+    });
+
+    it("asks for itself once, keeping what it draws meanwhile, when the rebuild changed the form", async () => {
+        const wrapper = mountTree(page([planForm("monthly")]));
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await answer(0, planForm("annual"));
+        await type(wrapper, "Purchase order", "PO-7");
+
+        // The server now draws something new in the form (a note it did not
+        // draw before), built from the defaults it holds, not the reader's.
+        const note: OrielNode = { type: "text", props: { content: "Prices change on 1 October" } };
+
+        await wrapper.setProps({ node: page([planForm("monthly", [note])]) });
+
+        expect(labels(wrapper)).toEqual(["Plan", "Purchase order"]);
+
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(postBody(1)).toMatchObject({ [REACTIVE_FORM]: "/billing", updated: null, state: { plan: "annual", purchase_order: "PO-7" } });
+        expect(postOptions(1)).toMatchObject({ only: [FORM_SCOPE_PROP] });
+
+        await answer(1, planForm("annual", [note]));
+
+        const po = wrapper.findAll("label").find((label) => label.text().trim() === "Purchase order")!.attributes("for");
+
+        expect(labels(wrapper)).toEqual(["Plan", "Purchase order"]);
+        expect(wrapper.text()).toContain("Prices change on 1 October");
+        expect((wrapper.find(`[id="${po}"]`).element as HTMLInputElement).value).toBe("PO-7");
+    });
+
+    it("is adopted at once, asking nothing, when the reader holds what it draws", async () => {
+        // The positive control: without it, "asks for itself" passes just as
+        // happily on a form that asks on every rebuild.
+        const wrapper = mountTree(page([planForm("monthly"), { type: "text", props: { content: "Sorted by name" } }]));
+
+        await wrapper.setProps({ node: page([planForm("monthly", [{ type: "text-input", props: { name: "note", label: "Note" } }]), { type: "text", props: { content: "Sorted by budget" } }]) });
+        await flushPromises();
+
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(labels(wrapper)).toEqual(["Plan", "Note"]);
+    });
+
+    it("leaves a held submit holding, and sends it whole once the section arrives", async () => {
+        const withheld: OrielNode = { type: "section", key: "budget", props: { heading: "Budget", withheld: "visible" } };
+        const arrived: OrielNode = {
+            type: "section",
+            key: "budget",
+            props: { heading: "Budget" },
+            children: [{ type: "text-input", props: { name: "budget", label: "Budget", default: "1200" } }],
+        };
+        const wrapper = mountTree(page([planForm("monthly", [withheld])]));
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await answer(0, planForm("annual", [withheld]));
+
+        // Pressed before the section arrived: held, and its follow-up asked for.
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        const followUp = hoisted.post.mock.calls.length - 1;
+
+        expect(hoisted.forms[0]!.submitted).toHaveLength(0);
+        expect(postOptions(followUp)).toMatchObject({ only: [FORM_SCOPE_PROP], headers: { "X-Oriel-Loaded": "budget" } });
+
+        // A rebuild the form did not send lands mid-hold, built from defaults.
+        await wrapper.setProps({ node: page([planForm("monthly", [withheld])]) });
+        await flushPromises();
+
+        expect(labels(wrapper)).toContain("Purchase order");
+        expect(hoisted.forms[0]!.submitted).toHaveLength(0);
+
+        // The section arrives in the form's own answer; the hold sends once.
+        await answer(followUp, planForm("annual", [arrived]));
+
+        expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual", purchase_order: "", budget: "1200" }]);
+    });
+});
+
+describe("a form a host mounted by hand", () => {
+    it("keeps the envelope transport, since no position of its own draws its answer", async () => {
+        const node = planForm("monthly");
+        const wrapper = mount(OrielForm, {
+            props: { node, action: "/billing", reactive: PLAN_URL, submitLabel: "Save" },
+            attachTo: document.body,
+            slots: { default: () => h(OrielNodeRenderer, { node: node.children![0]! }) },
+        });
+
+        const input = wrapper.find('[data-slot="input"]');
+
+        await input.setValue("annual");
+        await input.trigger("input");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+        expect(postOptions(0)).toMatchObject({ only: ["envelope"] });
+        expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "/billing" });
+    });
+});

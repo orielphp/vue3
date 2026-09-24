@@ -23,6 +23,7 @@ vi.mock("@inertiajs/vue3", async () => {
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { orielRegionNameKey } from "@/composables/orielPage";
+import { FORM_SCOPE_PROP, REACTIVE_FORM as FORM_MEMBER, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -65,15 +66,22 @@ function reevaluate(region: string | undefined) {
     return wrapper;
 }
 
-it("scopes a reactive re-evaluation to the region the form sits in", async () => {
+// Since the ADR-0048 amendment of 2026-09-24 a page form asks for itself alone,
+// under the form scope prop, so the region no longer rides the partial: it rides
+// the payload, which is how the server knows to build that region's form.
+it("names the region the form sits in on its re-evaluation", async () => {
     reevaluate("billing");
 
     await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
 
-    expect(hoisted.post.mock.calls[0]![2]).toMatchObject({ only: ["regions.billing"] });
+    expect(hoisted.post.mock.calls[0]![2]).toMatchObject({ only: [FORM_SCOPE_PROP] });
+    expect((hoisted.post.mock.calls[0]![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).toMatchObject({
+        [FORM_MEMBER]: "/checkout",
+        [REACTIVE_REGION]: "billing",
+    });
 });
 
-it("still scopes to the envelope for a form that is in no region", async () => {
+it("names no region for a form that is in none", async () => {
     // The positive control the assertion above needs. Without it, "the scope is
     // the region" passes just as happily on a form that scopes to whatever it
     // was last handed, and the ADR-0021 D5 behaviour every shipped page relies
@@ -86,7 +94,8 @@ it("still scopes to the envelope for a form that is in no region", async () => {
     // visit that made it the browser's location left every later request carrying
     // it as Referer, so a FAILED submit GET-followed a POST-only route and rendered
     // a 405 where the messages belonged (ADR-0048 amendment 2026-09-03).
-    expect(hoisted.post.mock.calls[0]![2]).toMatchObject({ only: ["envelope"], preserveUrl: true });
+    expect(hoisted.post.mock.calls[0]![2]).toMatchObject({ only: [FORM_SCOPE_PROP], preserveUrl: true });
+    expect((hoisted.post.mock.calls[0]![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).not.toHaveProperty(REACTIVE_REGION);
 });
 
 // ADR-0099's adversarial review, finding 6, PRE-EXISTING since ADR-0048: the

@@ -31,7 +31,7 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielForm from "@/components/OrielForm.vue";
 import OrielModal from "@/components/OrielModal.vue";
-import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
 import { defineComponent, h } from "vue";
 import { orielRegionNameKey } from "@/composables/orielPage";
 import { useOrielModals } from "@/composables/orielModals";
@@ -194,9 +194,10 @@ it("leaves an unwired modal's form without an endpoint", async () => {
     expect(wrapper.findComponent(OrielForm).props("reactiveAction")).toBeUndefined();
 });
 
-it("keeps a page form's re-evaluation on the envelope, naming no action", async () => {
+it("keeps a page form's re-evaluation on its own form scope, naming its form and no action", async () => {
     // The positive control for the scope assertions above: the page form's own
-    // round trip is ADR-0048's, unchanged.
+    // round trip names the form rather than an action, and since the ADR-0048
+    // amendment of 2026-09-24 it asks for that form alone.
     const wrapper = mount(OrielNodeRenderer, {
         props: {
             node: {
@@ -214,8 +215,9 @@ it("keeps a page form's re-evaluation on the envelope, naming no action", async 
 
     const [, body, options] = hoisted.post.mock.calls[0]!;
 
-    expect(options).toMatchObject({ only: ["envelope"] });
+    expect(options).toMatchObject({ only: [FORM_SCOPE_PROP] });
     expect((body as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).not.toHaveProperty(REACTIVE_ACTION);
+    expect((body as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).toMatchObject({ [REACTIVE_FORM]: "/accounts" });
 });
 
 // ---- The refuter's renderer findings, each confirmed by execution first ----
