@@ -247,3 +247,66 @@ describe("extremePaginationLinks (ADR-0071)", () => {
         expect(wrapper.find('[data-slot="table-per-page"]').exists()).toBe(true);
     });
 });
+
+// ADR-0100 D4. v5 draws Simple and Cursor identically: Previous and Next, each
+// only where there is a page that way, and no summary or numbered items. Rule 9:
+// the property is the request each control makes, since the server answers a
+// page the same whichever control asked for it.
+describe("OrielTable simple and cursor pagination", () => {
+    it("draws a simple table's Previous and Next only, with no summary and no numbered items", () => {
+        const wrapper = renderTable({ pagination: { page: 2, perPage: 10, pageOptions: [10, 25], hasMorePages: true } });
+
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="pagination-item"]').exists()).toBe(false);
+        expect(wrapper.get('[data-slot="table-pagination-previous"]').text()).toBe("Previous page");
+        expect(wrapper.get('[data-slot="table-pagination-next"]').text()).toBe("Next page");
+        expect(wrapper.find('[data-slot="table-per-page"]').exists()).toBe(true);
+    });
+
+    it("removes the control there is no page for, at each end", () => {
+        const first = renderTable({ pagination: { page: 1, perPage: 10, pageOptions: [10], hasMorePages: true } });
+        const last = renderTable({ pagination: { page: 4, perPage: 10, pageOptions: [10] } });
+
+        expect(first.find('[data-slot="table-pagination-previous"]').exists()).toBe(false);
+        expect(first.find('[data-slot="table-pagination-next"]').exists()).toBe(true);
+        expect(last.find('[data-slot="table-pagination-previous"]').exists()).toBe(true);
+        expect(last.find('[data-slot="table-pagination-next"]').exists()).toBe(false);
+    });
+
+    it("asks a simple table for the page either side of the one it is on", async () => {
+        hoisted.get.mockClear();
+        const wrapper = renderTable({ pagination: { page: 3, perPage: 10, pageOptions: [10], hasMorePages: true } });
+
+        await wrapper.get('[data-slot="table-pagination-next"]').trigger("click");
+        expect(String(hoisted.get.mock.calls.at(-1)?.[0])).toContain("page=4");
+
+        await wrapper.get('[data-slot="table-pagination-previous"]').trigger("click");
+        expect(String(hoisted.get.mock.calls.at(-1)?.[0])).toContain("page=2");
+    });
+
+    it("asks a cursor table for the token itself, on the same page key", async () => {
+        hoisted.get.mockClear();
+        const wrapper = renderTable({
+            pagination: { perPage: 10, pageOptions: [10], previousCursor: "eyJwcmV2Ijox", nextCursor: "eyJuZXh0Ijox" },
+        });
+
+        await wrapper.get('[data-slot="table-pagination-next"]').trigger("click");
+        expect(String(hoisted.get.mock.calls.at(-1)?.[0])).toContain("page=eyJuZXh0Ijox");
+
+        await wrapper.get('[data-slot="table-pagination-previous"]').trigger("click");
+        expect(String(hoisted.get.mock.calls.at(-1)?.[0])).toContain("page=eyJwcmV2Ijox");
+    });
+
+    it("keeps a selectable table's matching total off the pager, which still draws Previous and Next", () => {
+        const wrapper = renderTable({ pagination: { page: 1, perPage: 10, total: 57, pageOptions: [10], hasMorePages: true } });
+
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-pagination-next"]').exists()).toBe(true);
+    });
+
+    it("draws no bar on an empty page, as v5 draws none on an empty set", () => {
+        const wrapper = renderTable({ rows: [], pagination: { page: 1, perPage: 10, pageOptions: [10] } });
+
+        expect(wrapper.find('[data-slot="table-per-page"]').exists()).toBe(false);
+    });
+});

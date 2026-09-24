@@ -11,17 +11,25 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from "@/components/ui/pagination";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { TableTr } from "@/lib/tableTranslations";
 
 type PageOption = number | "all";
 
 interface TablePagination {
-    page: number;
+    /** Absent on a cursor table, which pages by token (ADR-0100 D4). */
+    page?: number;
     perPage: PageOption;
-    total: number;
-    lastPage: number;
+    /** Absent on a simple or cursor table, which skips the count, unless it is selectable. */
+    total?: number;
+    lastPage?: number;
     pageOptions: PageOption[];
+    /** A simple table's "there is a next page", `Paginator::hasMorePages()`. */
+    hasMorePages?: boolean;
+    /** A cursor table's two tokens, each absent where there is no page that way. */
+    previousCursor?: string;
+    nextCursor?: string;
     /**
      * `extremePaginationLinks()` on the wire (ADR-0071): jump-to-first and
      * jump-to-last controls beside the numbered pager. Absent means off, which
@@ -35,7 +43,7 @@ interface TablePagination {
 // are rows to page, so total is always at least one here.
 const props = defineProps<{
     pagination: TablePagination;
-    onPage: (page: number) => void;
+    onPage: (page: number | string) => void;
     onPerPage: (value: unknown) => void;
     tr: TableTr;
 }>();
@@ -64,8 +72,28 @@ const hasExtremeLinks = computed(() => props.pagination.extremeLinks === true);
 // row count is what lets the wire carry the reader's chosen OPTION, so the
 // control below still shows "All" after the round trip.
 const rowsPerPage = computed(() =>
-    props.pagination.perPage === "all" ? Math.max(1, props.pagination.total) : props.pagination.perPage,
+    props.pagination.perPage === "all" ? Math.max(1, props.pagination.total ?? 0) : props.pagination.perPage,
 );
+
+// ADR-0100 D4. v5 draws Simple and Cursor identically: Previous and Next, each
+// only where there is a page that way, no summary and no numbered items
+// (`support/resources/views/components/pagination/index.blade.php:16,28-62,
+// 102-122`, v5.8.4). A table with no last page is one of the two (a
+// selectable one still carries the matching total, which only selection reads),
+// and a cursor table is the one with no page number: its targets are the tokens.
+const counted = computed(() => props.pagination.lastPage !== undefined);
+
+const previousTarget = computed(() => {
+    const { page, previousCursor } = props.pagination;
+
+    return page === undefined ? previousCursor : page > 1 ? page - 1 : undefined;
+});
+
+const nextTarget = computed(() => {
+    const { page, hasMorePages, nextCursor } = props.pagination;
+
+    return page === undefined ? nextCursor : hasMorePages === true ? page + 1 : undefined;
+});
 
 // v5's gate, ported (ADR-0055 D2, executed in the V3 session). The numbered
 // pager and the previous/next controls are drawn only when there is a second
@@ -78,10 +106,11 @@ const rowsPerPage = computed(() =>
 //
 // Read off lastPage rather than off total/perPage: the server already resolved
 // it, including the 'all' case where perPage is the literal string.
-const hasPages = computed(() => props.pagination.lastPage > 1);
+const hasPages = computed(() => (props.pagination.lastPage ?? 1) > 1);
 
 const summaryLabel = computed(() => {
-    const { page, total } = props.pagination;
+    const page = props.pagination.page ?? 1;
+    const total = props.pagination.total ?? 0;
     const perPage = rowsPerPage.value;
     const first = total === 0 ? 0 : (page - 1) * perPage + 1;
     const last = Math.min(page * perPage, total);
@@ -96,7 +125,7 @@ const summaryLabel = computed(() => {
 
 <template>
     <div class="flex flex-wrap items-center justify-between gap-4 py-4">
-        <p data-slot="table-pagination-summary" class="text-sm text-muted-foreground">
+        <p v-if="counted" data-slot="table-pagination-summary" class="text-sm text-muted-foreground">
             {{ summaryLabel }}
         </p>
 
@@ -114,10 +143,31 @@ const summaryLabel = computed(() => {
             </Select>
         </div>
 
+        <div v-if="!counted" class="flex items-center gap-2" data-slot="table-pagination-simple">
+            <Button
+                v-if="previousTarget !== undefined"
+                variant="ghost"
+                data-slot="table-pagination-previous"
+                @click="props.onPage(previousTarget)"
+            >
+                <ChevronLeftIcon class="size-4" aria-hidden="true" />
+                {{ previousLabel }}
+            </Button>
+            <Button
+                v-if="nextTarget !== undefined"
+                variant="ghost"
+                data-slot="table-pagination-next"
+                @click="props.onPage(nextTarget)"
+            >
+                {{ nextLabel }}
+                <ChevronRightIcon class="size-4" aria-hidden="true" />
+            </Button>
+        </div>
+
         <Pagination
-            v-if="hasPages"
-            :page="props.pagination.page"
-            :total="props.pagination.total"
+            v-else-if="hasPages"
+            :page="props.pagination.page ?? 1"
+            :total="props.pagination.total ?? 0"
             :items-per-page="rowsPerPage"
             @update:page="props.onPage"
         >
