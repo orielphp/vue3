@@ -49,6 +49,9 @@ const props = defineProps<{
     // Set on the stack entry by a server close effect (ADR-0018 unified close amendment); when it
     // flips true this modal runs the same animated close as a user dismissal.
     closing?: boolean;
+    // The region the action was opened from (ADR-0102), named on this modal's
+    // re-evaluation so the server builds that scope alone.
+    region?: string;
 }>();
 
 const emit = defineEmits<{ close: []; closeAll: [] }>();
@@ -87,6 +90,15 @@ function onReevaluated(answer: OrielNode | null): void {
 
     answeredFields.value = answer.children ?? [];
     answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;
+}
+
+// A reset for the next entry returns the form to the values it opened with, so
+// the schema returns to the one it opened with too; the form re-evaluates after
+// the reset where those values need it (found by the refuter, which saw the
+// previous entry's revealed field survive a "create another").
+function onReset(): void {
+    answeredFields.value = undefined;
+    answeredWrites.value = undefined;
 }
 
 const fields = computed<OrielNode[]>(() => answeredFields.value ?? props.node.children ?? []);
@@ -473,7 +485,9 @@ onMounted(load);
                         :reactive="reactive"
                         :reactive-writes="answeredWrites"
                         :reactive-action="reactiveAction"
+                        :reactive-region="region"
                         @reevaluated="onReevaluated"
+                        @reset="onReset"
                     >
                         <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
 

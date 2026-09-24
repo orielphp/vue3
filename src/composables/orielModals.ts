@@ -1,7 +1,8 @@
 import type { InjectionKey, Ref } from "vue";
-import { ref } from "vue";
+import { getCurrentInstance, inject, ref } from "vue";
 import { withPageQuery } from "@/lib/bulkActions";
 import type { OrielNode } from "@/protocol";
+import { orielRegionNameKey } from "./orielPage";
 import type { SelectionPayload } from "./orielSelection";
 
 /**
@@ -32,6 +33,9 @@ export interface OrielModalInstance {
     // its OrielModal's exit transition and close() removes it once the
     // transition completes, so every close animates identically (ADR-0018 unified close amendment).
     closing?: boolean;
+    // The ADR-0039 region the opener sits in, if any, so a reactive modal's
+    // re-evaluation can name the scope its action lives in (ADR-0102).
+    region?: string;
 }
 
 // A single client-side stack, shared by every OrielModalHost and by the actions
@@ -187,6 +191,10 @@ export function resolveBulkPrefillUrl(node: OrielNode, selection: SelectionPaylo
 }
 
 export function useOrielModals(): OrielModals {
+    // Read once, in the opener's own setup, because that is where its region is
+    // provided: the host that draws the modal sits outside every region.
+    const region = getCurrentInstance() ? inject(orielRegionNameKey, undefined) : undefined;
+
     function open(
         node: OrielNode,
         prefillUrl?: string,
@@ -205,6 +213,7 @@ export function useOrielModals(): OrielModals {
                 count: bulk?.count,
                 completed: bulk?.completed,
                 submitExtras,
+                region,
             },
         ];
 
