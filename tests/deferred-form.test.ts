@@ -5,7 +5,7 @@ import { reactive } from "vue";
 const hoisted = vi.hoisted(() => ({
     post: vi.fn(),
     reload: vi.fn(),
-    forms: [] as Array<{ submitted: unknown[]; keys: string[] }>,
+    forms: [] as Array<{ submitted: unknown[]; keys: string[]; errors: Record<string, string>; failNext: Record<string, string> | null }>,
     sent: [] as Array<{ method: string; url: string; data: unknown }>,
 }));
 
@@ -21,6 +21,7 @@ vi.mock("@inertiajs/vue3", () => ({
             errors: {} as Record<string, string>,
             processing: false,
             submitted: [] as unknown[],
+            failNext: null as Record<string, string> | null,
             keys,
             transform: () => {},
             defaults: (fields: Record<string, unknown>) => {
@@ -33,18 +34,34 @@ vi.mock("@inertiajs/vue3", () => ({
                 }
             },
             data: () => Object.fromEntries(keys.map((key) => [key, (form as Record<string, unknown>)[key]])),
-            setError: () => {},
-            clearErrors: () => {},
+            setError: (errors: Record<string, string>) => {
+                Object.assign(form.errors, errors);
+            },
+            clearErrors: (...fields: string[]) => {
+                for (const key of fields) {
+                    delete form.errors[key];
+                }
+            },
             validate: () => {},
             submit(options?: unknown) {
                 form.submitted.push(form.data());
-                (options as { onSuccess?: () => void } | undefined)?.onSuccess?.();
+                const callbacks = options as { onSuccess?: () => void; onError?: () => void } | undefined;
+
+                if (form.failNext !== null) {
+                    Object.assign(form.errors, form.failNext);
+                    form.failNext = null;
+                    callbacks?.onError?.();
+
+                    return;
+                }
+
+                callbacks?.onSuccess?.();
             },
             reset: () => {},
             setValidationTimeout: () => {},
         });
 
-        hoisted.forms.push(form as unknown as { submitted: unknown[]; keys: string[] });
+        hoisted.forms.push(form as unknown as (typeof hoisted.forms)[number]);
 
         return form;
     },
@@ -287,6 +304,49 @@ describe("a submit pressed before a withheld section arrives", () => {
 
         expect(submitted()).toHaveLength(0);
         expect(postOptions(0).headers).toEqual({ "X-Oriel-Loaded": "notes" });
+    });
+});
+
+describe("a section withheld again by the response to a failed submit", () => {
+    it("keeps its field's value and error, draws no orphan notice meanwhile, and does not re-seed it on return", async () => {
+        const wrapper = mountForm(formNode(true));
+        const form = hoisted.forms[hoisted.forms.length - 1]!;
+        const budget = () => wrapper.findAll('input[data-slot="input"]')[1]!;
+
+        await budget().setValue("");
+        form.failNext = { budget: "The budget field is required." };
+        await wrapper.find("form").trigger("submit");
+
+        expect(wrapper.text()).toContain("The budget field is required.");
+
+        // The redirect after the 422 is a full response, so the section is
+        // withheld again (ADR-0099 D3) and its field is not on the page.
+        await wrapper.setProps({ node: formNode(false) });
+
+        expect(form.errors).toEqual({ budget: "The budget field is required." });
+        expect(wrapper.find('[data-slot="oriel-form-orphan-errors"]').exists()).toBe(false);
+
+        // It returns with the server's default; the reader's entry stands, and
+        // the refusal is drawn beside the field again.
+        await wrapper.setProps({ node: formNode(true) });
+
+        expect((budget().element as HTMLInputElement).value).toBe("");
+        expect(wrapper.text()).toContain("The budget field is required.");
+    });
+
+    it("still clears the verdict of a field whose container is gone rather than withheld", async () => {
+        // The control: a field that truly vanishes keeps ADR-0048's rule.
+        const wrapper = mountForm(formNode(true));
+        const form = hoisted.forms[hoisted.forms.length - 1]!;
+
+        form.failNext = { budget: "The budget field is required." };
+        await wrapper.find("form").trigger("submit");
+
+        const gone = formNode(true);
+        gone.children = gone.children!.slice(0, 1);
+        await wrapper.setProps({ node: gone });
+
+        expect(form.errors).toEqual({});
     });
 });
 
