@@ -144,11 +144,14 @@ function postOptions(index: number): VisitOptions {
 }
 
 /**
- * Answers the form's scoped round trip at `index` the way Inertia does: the
- * page updates, the answer is read off the form scope prop, then it finishes.
+ * Answers the form's scoped round trip at `index` in Inertia's order: before the
+ * update, then the page update itself, which every reader of the response sees
+ * (the registry's response count, and a hold watching it) before success.
  */
-async function answer(index: number, node: OrielNode): Promise<void> {
+async function answer(index: number, node: OrielNode, registry?: OrielDeferredRegistry): Promise<void> {
     postOptions(index).onBeforeUpdate?.({ props: { [FORM_SCOPE_PROP]: node } });
+    registry?.responded();
+    await flushPromises();
     postOptions(index).onSuccess?.({ props: { [FORM_SCOPE_PROP]: node } });
     await flushPromises();
     postOptions(index).onFinish?.();
@@ -180,7 +183,8 @@ afterEach(() => {
 
 describe("a submit pressed before a withheld section arrives", () => {
     it("is held, asks for the section at once through the form's own re-evaluation, and is sent once it arrives", async () => {
-        const wrapper = mountForm(formNode(false));
+        const registry = createOrielDeferredRegistry();
+        const wrapper = mountForm(formNode(false), registry);
 
         await wrapper.find("form").trigger("submit");
 
@@ -207,7 +211,7 @@ describe("a submit pressed before a withheld section arrives", () => {
         });
         expect(submitted()).toHaveLength(0);
 
-        await answer(0, formNode(true));
+        await answer(0, formNode(true), registry);
 
         // Sent exactly once, and carrying the field that arrived.
         expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
