@@ -11,7 +11,7 @@ export default {
 
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { computed, inject, onBeforeUnmount, onMounted, provide, reactive, ref, watch, watchEffect } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -1247,7 +1247,7 @@ const withheldKeys = computed(() => {
  * placeable, and does not re-seed them when the container returns, so a 422 on
  * a field inside it is still drawn beside that field once it is back.
  */
-const namesInside = reactive(new Map<string, readonly string[]>());
+const namesInside = shallowReactive(new Map<string, readonly string[]>());
 
 // Every keyed node that arrives is recorded, because a loaded deferred
 // container carries no marker saying it defers. Nodes sharing a key are
