@@ -231,7 +231,12 @@ describe("a page form's own re-evaluation", () => {
         expect(labels(wrapper)).toEqual(["Plan"]);
     });
 
-    it("is cancelled by the form's own submit, the way the sync visit it replaced was", async () => {
+    // Laravel saves the whole session at the end of every request, so one the
+    // submit abandoned on the client still ran on the server and, finishing
+    // after the submit, overwrote the errors or the notice the submit had
+    // flashed for its redirect (ADR-0104 rule 6, measured live: 2 of 5 refusals
+    // lost). So the submit waits for it instead of cancelling it.
+    it("is waited for by the form's own submit, never cancelled, so it finishes on the server first", async () => {
         const wrapper = mountTree(page([planForm("monthly")]));
         const cancel = vi.fn();
 
@@ -240,8 +245,16 @@ describe("a page form's own re-evaluation", () => {
         postOptions(0).onCancelToken?.({ cancel });
 
         await wrapper.find("form").trigger("submit");
+        await settle();
 
-        expect(cancel).toHaveBeenCalledTimes(1);
+        // Rule 9: the submit has not left while the round trip is in flight.
+        expect(cancel).not.toHaveBeenCalled();
+        expect(hoisted.forms[0]!.submitted).toEqual([]);
+
+        postOptions(0).onFinish?.();
+        await settle();
+
+        expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual" }]);
     });
 });
 
@@ -288,27 +301,52 @@ describe("a re-evaluation someone else cancelled", () => {
         expect(hoisted.post).toHaveBeenCalledTimes(2);
     });
 
-    it("is not owed, nor drawn, when the form's own submit cancelled it", async () => {
+    it("is superseded by the form's own submit: its answer is not drawn, and it is not owed", async () => {
         const registry = createOrielDeferredRegistry();
         const wrapper = mountTree(page([planForm("monthly")]), registry);
 
         await type(wrapper, "Plan", "annual");
         await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
-        postOptions(0).onCancelToken?.({ cancel: vi.fn() });
 
         await wrapper.find("form").trigger("submit");
 
-        // Inertia reports the cancel after the submit began.
-        postOptions(0).onCancel?.();
-        registry.responded();
-        await flushPromises();
-
-        expect(hoisted.post).toHaveBeenCalledTimes(1);
-
-        // An answer that landed anyway is older than the submit, so not drawn.
+        // Its answer lands after the submit asked to leave, so it is older than
+        // the submit and not drawn; then the submit leaves, and nothing is re-sent.
         await answer(0, planForm("annual"));
+        registry.responded();
+        await settle();
 
         expect(labels(wrapper)).toEqual(["Plan"]);
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual" }]);
+    });
+
+    it("holds another form's round trip while the submit is in flight, and sends it after", async () => {
+        const registry = createOrielDeferredRegistry();
+        const wrapper = mountTree(page([planForm("monthly"), contactForm(true)]), registry);
+        let finishSubmit: (() => void) | undefined;
+
+        hoisted.forms[0]!.submit = (options?: { onStart?: () => void; onFinish?: () => void }) => {
+            hoisted.forms[0]!.submitted.push("sent");
+            options?.onStart?.();
+            finishSubmit = () => options?.onFinish?.();
+        };
+
+        await wrapper.findAll("form")[0]!.trigger("submit");
+        await settle();
+        expect(hoisted.forms[0]!.submitted).toEqual(["sent"]);
+
+        await type(wrapper, "Notify", "no");
+        await settle();
+
+        // Rule 9: no round trip leaves beside the submit.
+        expect(hoisted.post).not.toHaveBeenCalled();
+
+        finishSubmit?.();
+        await settle();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "/contact", updated: "notify" });
     });
 });
 

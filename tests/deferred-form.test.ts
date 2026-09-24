@@ -131,12 +131,18 @@ function formNode(arrived: boolean, props: Record<string, unknown> = { reactive:
     };
 }
 
+const mounted: Array<{ unmount: () => void }> = [];
+
 function mountForm(node: OrielNode, registry: OrielDeferredRegistry = createOrielDeferredRegistry()) {
-    return mount(OrielNodeRenderer, {
+    const wrapper = mount(OrielNodeRenderer, {
         props: { node },
         attachTo: document.body,
         global: { provide: { [orielDeferredKey as symbol]: registry, [orielEnvelopePropKey as symbol]: "envelope" } },
     });
+
+    mounted.push(wrapper);
+
+    return wrapper;
 }
 
 /** Flushes promises and one macrotask: the page's lane sends its next round trip after one. */
@@ -186,6 +192,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    // A form left mounted keeps its lane: a round trip it queued would leave in
+    // the next test and be counted there.
+    for (const wrapper of mounted.splice(0)) {
+        wrapper.unmount();
+    }
+
     vi.unstubAllGlobals();
     document.body.innerHTML = "";
 });
@@ -297,7 +309,7 @@ describe("a submit pressed before a withheld section arrives", () => {
         postOptions(1).onBeforeUpdate?.();
         await wrapper.setProps({ node: formNode(true) });
         postOptions(1).onFinish?.();
-        await flushPromises();
+        await settle();
 
         expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
     });
@@ -345,7 +357,7 @@ describe("a submit pressed before a withheld section arrives", () => {
         postOptions(1).onBeforeUpdate?.();
         await wrapper.setProps({ node: outer(true, true) });
         postOptions(1).onFinish?.();
-        await flushPromises();
+        await settle();
 
         expect(submitted()).toEqual([{ name: "Atlas", code: "C" }]);
     });
@@ -380,7 +392,7 @@ describe("a submit pressed before a withheld section arrives", () => {
         postOptions(0).onBeforeUpdate?.();
         await wrapper.setProps({ node: formNode(true) });
         postOptions(0).onFinish?.();
-        await flushPromises();
+        await settle();
 
         expect(submitted()).toHaveLength(1);
     });

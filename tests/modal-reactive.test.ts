@@ -171,6 +171,28 @@ it("submits the modal's fields and nothing its re-evaluation carried", async () 
     expect(sent).toMatchObject({ reason: "other" });
 });
 
+// A round trip the submit abandoned on the client still ran on the server, and
+// Laravel's session, saved whole at the end of that request, then overwrote what
+// the submit had flashed for its redirect (ADR-0104 rule 6).
+it("waits for its own round trip in flight before it submits, rather than abandoning it", async () => {
+    hoisted.post.mockImplementation((_url: string, _body: unknown, options: { onStart?: () => void }) => options.onStart?.());
+
+    await open(refundNode());
+    await typeReason("other");
+
+    document.body.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+
+    const form = hoisted.forms[0] as StubForm;
+
+    expect(form.submitted).toHaveLength(0);
+
+    (hoisted.post.mock.calls[0]![2] as { onFinish: () => void }).onFinish();
+    await flushPromises();
+
+    expect(form.submitted).toHaveLength(1);
+});
+
 it("re-evaluates once as it opens holding prefilled values, and not otherwise", async () => {
     await open(refundNode({ modal: { prefill: { reason: "other" } } }));
 
