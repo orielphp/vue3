@@ -41,14 +41,14 @@ export const ACTION_SCOPE_PROP = "actionScope";
 
 /**
  * The payload member naming the action a re-evaluation answers (ADR-0102),
- * matching `Oriel\Oriel\Page::REACTIVE_ACTION`. A page form's own
+ * matching `Oriel\Oriel\Page::REACTIVE_ACTION_KEY`. A page form's own
  * re-evaluation never carries it, which is how the server tells the two apart.
  */
 export const REACTIVE_ACTION = "action";
 
 /**
  * The payload member naming the region the modal's action was opened from
- * (ADR-0102), matching `Oriel\Oriel\Page::REACTIVE_REGION`, and absent for an
+ * (ADR-0102), matching `Oriel\Oriel\Page::REACTIVE_REGION_KEY`, and absent for an
  * action in the page's own content. With it the server builds only that scope.
  */
 export const REACTIVE_REGION = "region";
