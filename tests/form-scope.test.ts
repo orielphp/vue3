@@ -126,6 +126,13 @@ function mountTree(node: OrielNode, registry: OrielDeferredRegistry = createOrie
     });
 }
 
+/** Flushes promises and one macrotask: the page's lane sends its next round trip after one. */
+async function settle(): Promise<void> {
+    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushPromises();
+}
+
 function postOptions(index: number): VisitOptions {
     return hoisted.post.mock.calls[index]![2] as VisitOptions;
 }
@@ -139,7 +146,7 @@ async function answer(index: number, node: OrielNode | null): Promise<void> {
     postOptions(index).onSuccess?.({ props: { [FORM_SCOPE_PROP]: node } });
     await flushPromises();
     postOptions(index).onFinish?.();
-    await flushPromises();
+    await settle();
 }
 
 function labels(wrapper: ReturnType<typeof mountTree>): string[] {
@@ -198,16 +205,24 @@ describe("a page form's own re-evaluation", () => {
         expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "billing-form" });
     });
 
-    it("never draws an older answer over a newer one", async () => {
+    it("waits its turn behind its own round trip in flight, and sends the latest state then", async () => {
         const wrapper = mountTree(page([planForm("monthly")]));
 
         await type(wrapper, "Plan", "annual");
         await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await type(wrapper, "Plan", "semester");
         await type(wrapper, "Plan", "monthly");
-        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(2));
+        await settle();
+
+        // One in flight, one waiting: the two keystrokes behind it coalesced.
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+
+        await answer(0, planForm("annual"));
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(postBody(1)).toMatchObject({ state: { plan: "monthly" } });
 
         await answer(1, planForm("monthly"));
-        await answer(0, planForm("annual"));
 
         expect(labels(wrapper)).toEqual(["Plan"]);
     });
@@ -236,35 +251,35 @@ describe("a re-evaluation someone else cancelled", () => {
 
         await type(wrapper, "Plan", "annual");
         await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
-        await type(wrapper, "Notify", "no");
-        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(2));
 
-        // The contact form's post cancelled the plan form's.
+        // A visit to another path the lane does not carry (a modal's round
+        // trip, another form's submit) cancels it in flight.
         postOptions(0).onCancel?.();
-        await flushPromises();
+        postOptions(0).onFinish?.();
+        await settle();
 
-        // Not at once: sent now, it would cancel the contact form's in turn.
-        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        // Not at once: the visit that cancelled it has not answered yet.
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
 
         registry.responded();
-        await flushPromises();
+        await settle();
 
-        expect(hoisted.post).toHaveBeenCalledTimes(3);
-        expect(postBody(2)).toMatchObject({ [REACTIVE_FORM]: "/billing", updated: "plan", state: { plan: "annual" } });
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(postBody(1)).toMatchObject({ [REACTIVE_FORM]: "/billing", updated: "plan", state: { plan: "annual" } });
     });
 
-    it("is not owed when the form itself has asked again since", async () => {
+    it("is sent once however many responses arrive", async () => {
         const registry = createOrielDeferredRegistry();
         const wrapper = mountTree(page([planForm("monthly")]), registry);
 
         await type(wrapper, "Plan", "annual");
         await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
-        await type(wrapper, "Plan", "monthly");
-        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(2));
 
         postOptions(0).onCancel?.();
+        postOptions(0).onFinish?.();
         registry.responded();
-        await flushPromises();
+        registry.responded();
+        await settle();
 
         expect(hoisted.post).toHaveBeenCalledTimes(2);
     });
@@ -401,6 +416,146 @@ describe("a rebuild the form did not send", () => {
         await answer(followUp, planForm("annual", [arrived]));
 
         expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual", purchase_order: "", budget: "1200" }]);
+    });
+});
+
+/**
+ * Inertia's rule, reproduced: a visit to another path cancels every async
+ * request in flight (`@inertiajs/core`, the `isSamePage` check in visit()), and
+ * a cancel after a request finished does nothing. `respond(i)` answers post `i`
+ * in Inertia's order: before the update, the page update every reader of the
+ * response sees, success, then the finish.
+ */
+const cancelledPosts = new Set<number>();
+
+function inertiaLikeRouter(registry: OrielDeferredRegistry) {
+    const inflight: Array<{ options: VisitOptions; done: boolean }> = [];
+
+    cancelledPosts.clear();
+
+    hoisted.post.mockImplementation((_url: string, _body: unknown, options: VisitOptions) => {
+        for (const [index, request] of inflight.entries()) {
+            if (!request.done) {
+                request.done = true;
+                cancelledPosts.add(index);
+                request.options.onCancel?.();
+                request.options.onFinish?.();
+            }
+        }
+
+        inflight.push({ options, done: false });
+        options.onCancelToken?.({ cancel: () => {} });
+    });
+
+    return async (index: number, node: OrielNode): Promise<void> => {
+        const request = inflight[index]!;
+
+        if (request.done) {
+            return;
+        }
+
+        request.options.onBeforeUpdate?.({ props: { [FORM_SCOPE_PROP]: node } });
+        registry.responded();
+        await flushPromises();
+        request.options.onSuccess?.({ props: { [FORM_SCOPE_PROP]: node } });
+        request.done = true;
+        request.options.onFinish?.();
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flushPromises();
+    };
+}
+
+/** Answers every post in order until none is left unanswered, up to a bound. */
+async function drain(respond: (index: number, node: OrielNode) => Promise<void>, answerFor: (index: number) => OrielNode, bound = 20): Promise<number> {
+    let index = 0;
+
+    while (index < hoisted.post.mock.calls.length && index < bound) {
+        await respond(index, answerFor(index));
+        index += 1;
+    }
+
+    return hoisted.post.mock.calls.length;
+}
+
+describe("two forms round-tripping at once (review finding 1)", () => {
+    it("never has two of their round trips in flight, so neither cancels the other and nothing loops", async () => {
+        const registry = createOrielDeferredRegistry();
+        const respond = inertiaLikeRouter(registry);
+        const wrapper = mountTree(page([planForm("monthly"), contactForm(true)]), registry);
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await type(wrapper, "Notify", "no");
+        await flushPromises();
+
+        // The second form waits its turn rather than cancelling the first.
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+
+        const total = await drain(respond, (index) => (postBody(index)[REACTIVE_FORM] === "/billing" ? planForm("annual") : contactForm(false)));
+
+        expect(total).toBe(2);
+        expect(labels(wrapper)).toEqual(["Plan", "Purchase order", "Notify"]);
+    });
+
+    it("settles after a rebuild both have diverged from, one round trip each", async () => {
+        const registry = createOrielDeferredRegistry();
+        const respond = inertiaLikeRouter(registry);
+        const wrapper = mountTree(page([planForm("monthly"), contactForm(true)]), registry);
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await respond(0, planForm("annual"));
+        await type(wrapper, "Purchase order", "PO-7");
+        await type(wrapper, "Email", "ada@example.com");
+
+        await wrapper.setProps({ node: page([planForm("monthly"), contactForm(true), { type: "text", props: { content: "Sorted" } }]) });
+        await flushPromises();
+
+        const total = await drain(respond, (index) => (postBody(index)[REACTIVE_FORM] === "/billing" ? planForm("annual") : contactForm(true)));
+
+        expect(total).toBe(3);
+        expect(labels(wrapper)).toEqual(["Plan", "Purchase order", "Notify", "Email"]);
+    });
+
+    it("keeps a hook's round trip when a rebuild lands while it is in flight (review finding 3)", async () => {
+        const registry = createOrielDeferredRegistry();
+        const respond = inertiaLikeRouter(registry);
+        const wrapper = mountTree(page([planForm("monthly")]), registry);
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+        // Rebuilt before post 0 answered, from defaults the reader has left.
+        await wrapper.setProps({ node: page([planForm("monthly"), { type: "text", props: { content: "Sorted" } }]) });
+        await flushPromises();
+
+        await drain(respond, () => planForm("annual"));
+
+        const answeredHooks = hoisted.post.mock.calls
+            .map((_, index) => index)
+            .filter((index) => postBody(index).updated === "plan" && !cancelledPosts.has(index));
+
+        // The hook's round trip was answered, not cancelled by the re-ask.
+        expect(answeredHooks.length).toBeGreaterThanOrEqual(1);
+        expect(hoisted.post.mock.calls.length).toBeLessThanOrEqual(3);
+    });
+});
+
+describe("a keyless form whose position the tree hands to another node (review finding 2)", () => {
+    it("lets the other node draw there rather than holding it, and draws no second form", async () => {
+        const wrapper = mountTree(page([planForm("monthly"), contactForm(true)]));
+
+        // An unkeyed node above both, a flash notice after a save for instance:
+        // the tree patches by index, so each form's position is handed the node
+        // that was above it.
+        await wrapper.setProps({ node: page([{ type: "text", props: { content: "Saved" } }, planForm("monthly"), contactForm(true)]) });
+        await flushPromises();
+
+        expect(wrapper.findAll("form")).toHaveLength(2);
+        expect(labels(wrapper)).toEqual(["Plan", "Notify", "Email"]);
+        expect(wrapper.text()).toContain("Saved");
+        expect(hoisted.post).not.toHaveBeenCalled();
     });
 });
 
