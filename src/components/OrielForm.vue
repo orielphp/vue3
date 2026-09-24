@@ -540,6 +540,12 @@ function reevaluate(name: string | null): void {
             // where the reader expected the messages (ADR-0048 amendment, 2026-09-03,
             // found by ADR-0073's demo, the first to exercise that failure path).
             preserveUrl: true,
+            onStart: () => {
+                roundTripsInFlight.value++;
+            },
+            onFinish: () => {
+                roundTripsInFlight.value--;
+            },
         },
     );
 }
@@ -556,8 +562,8 @@ function reevaluate(name: string | null): void {
  * Answers are drawn in the order they were asked, never older over newer; a
  * follow-up's answer is ordered with the rest, and the newer answer that
  * supersedes it carried the same loaded set, so the section it asked for still
- * arrives. The submit cancels a re-evaluation still in flight, as the sync visit
- * it replaced was cancelled by the submit's own.
+ * arrives. The submit supersedes a re-evaluation still in flight and waits for
+ * it to finish rather than cancelling it (submitAfterRoundTrips()).
  */
 let scopedSent = 0;
 let scopedDrawn = 0;
@@ -710,6 +716,9 @@ function postScoped(
 
 /** This form's identity in the page's lane. */
 const laneOwner = {};
+
+/** This form's round trips outside the page's lane (a modal's, the envelope's) still on the server. */
+const roundTripsInFlight = ref(0);
 let unmounted = false;
 
 onBeforeUnmount(() => {
@@ -756,6 +765,13 @@ function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
 
     router.post((props.reactive ?? "") + window.location.search, reactiveBody(null), {
         ...options,
+        onStart: () => {
+            roundTripsInFlight.value++;
+        },
+        onFinish: () => {
+            roundTripsInFlight.value--;
+            options.onFinish();
+        },
         // A follow-up never interrupts a visit the reader started (ADR-0099),
         // and a sync visit interrupts every sync visit in flight (review F2).
         async: true,
@@ -797,6 +813,12 @@ function reevaluateModal(url: string, name: string | null, action: string): void
         preserveScroll: true,
         preserveErrors: true,
         preserveUrl: true,
+        onStart: () => {
+            roundTripsInFlight.value++;
+        },
+        onFinish: () => {
+            roundTripsInFlight.value--;
+        },
         onSuccess: (page) => {
             const scope = (page.props as Record<string, unknown>)[ACTION_SCOPE_PROP];
 
@@ -824,7 +846,7 @@ onMounted(reevaluateHeldValues);
 // server could commit while the client dropped the answer (found by the ADR-0102
 // refuter; page forms shared the missing clear). The submit carries the latest
 // values anyway.
-function cancelPendingReevaluations(): void {
+function supersedeReevaluations(): void {
     for (const timer of debounceTimers.values()) {
         clearTimeout(timer);
     }
@@ -834,6 +856,10 @@ function cancelPendingReevaluations(): void {
     submittedThrough = scopedSent;
     owedReevaluations.clear();
     deferred?.forget(laneOwner, (slot) => slot !== null);
+}
+
+function cancelPendingReevaluations(): void {
+    supersedeReevaluations();
 
     for (const cancel of scopedReevaluations) {
         cancel();
@@ -1716,11 +1742,46 @@ watch(
 const keepOpenThisSubmit = ref(false);
 
 function onSubmit(): void {
-    cancelPendingReevaluations();
-    sendWhenArrived(submitNow);
+    supersedeReevaluations();
+    sendWhenArrived(submitAfterRoundTrips);
 }
 
-function submitNow(): void {
+/**
+ * Laravel saves the whole session at the end of every request, so a round trip
+ * the submit abandoned on the client still ran on the server and, finishing
+ * after the submit, overwrote the errors or the notice the submit had flashed
+ * for its redirect: measured live, a refusal vanished on 2 of 5 clicks that
+ * left a live(onBlur) field (ADR-0104 rule 6). So the submit waits for this
+ * form's round trip in flight, whose answer it has already superseded, and a
+ * page form's submit takes the page's lane, so no form's round trip runs
+ * beside it either.
+ */
+function submitAfterRoundTrips(): void {
+    // Again as it leaves: a held submit may have waited out re-evaluations asked
+    // meanwhile, and it carries the latest values anyway.
+    supersedeReevaluations();
+
+    if (hold !== undefined && deferred !== undefined) {
+        deferred.roundTrip(laneOwner, "submit", submitNow);
+
+        return;
+    }
+
+    if (roundTripsInFlight.value === 0) {
+        submitNow();
+
+        return;
+    }
+
+    const stop = watch(roundTripsInFlight, (count) => {
+        if (count === 0) {
+            stop();
+            submitNow();
+        }
+    });
+}
+
+function submitNow(done: () => void = () => {}): void {
     runBeforeSubmit();
 
     // A fresh submit retires the previous one's verdict (ADR-0074). Left set, a
@@ -1728,8 +1789,16 @@ function submitNow(): void {
     // answered differently.
     answeredOwnSubmit.value = false;
 
+    let started = false;
+
     form.submit({
         preserveScroll: true,
+        onStart: () => {
+            started = true;
+        },
+        onFinish: () => {
+            done();
+        },
         onError: () => {
             answeredOwnSubmit.value = true;
             keepOpenThisSubmit.value = false;
@@ -1766,6 +1835,11 @@ function submitNow(): void {
             keepDefaultsFlat();
         },
     });
+
+    // A visit an onBefore prevented fires nothing, not even onFinish.
+    if (!started) {
+        done();
+    }
 }
 </script>
 
