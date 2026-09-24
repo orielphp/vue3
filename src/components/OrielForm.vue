@@ -316,6 +316,29 @@ Object.assign(initialData, (props.prefill ?? {}) as Record<string, FieldValue>);
 const method = (props.method ?? "post") as "post" | "put" | "patch" | "delete";
 const form = useForm(method, props.action ?? "", initialData);
 
+// The flat field names Inertia's defaults are keyed by, widened with every field
+// registered later. After a successful submit Inertia rebuilds its defaults from
+// `data()` unless onSuccess sets them, and `data()` NESTS a dotted name, so the
+// key set lost `team.name` for a `team` the form holds nothing under and the next
+// submit posted nothing for it (ADR-0104, found live).
+const formKeys = new Set(Object.keys(initialData));
+
+/** What a body carried, per flat field name: the body nests a dotted one. */
+function fieldsIn(body: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries([...formKeys].flatMap((key) => {
+        const value = key.split(".").reduce<unknown>(
+            (node, segment) => (typeof node === "object" && node !== null ? (node as Record<string, unknown>)[segment] : undefined),
+            body,
+        );
+
+        return value === undefined ? [] : [[key, value]];
+    }));
+}
+
+function keepDefaultsFlat(): void {
+    form.defaults(Object.fromEntries([...formKeys].map((key) => [key, fields[key]])) as Parameters<typeof form.defaults>[0]);
+}
+
 // A bulk form merges the selection envelope (records, mode, deselected) into the
 // outgoing body (ADR-0026 D2), co-located here where the form already owns what
 // the POST carries. transform only reshapes the request body, never the response
@@ -930,6 +953,7 @@ async function sendSave(target: { url: string; method?: string }): Promise<void>
     runBeforeSubmit();
 
     const body = bodyFrom(form.data() as Record<string, unknown>);
+    const sent = fieldsIn(body);
 
     try {
         const response = await postFormSave(target.url, target.method ?? "post", body);
@@ -939,14 +963,14 @@ async function sendSave(target: { url: string; method?: string }): Promise<void>
         pushInlineBag(response.oriel);
 
         if (response.ok) {
-            committed = { ...committed, ...body };
+            committed = { ...committed, ...sent };
 
             // An accepted save is a fresh verdict on everything it carried, so the
             // errors those keys were a verdict ABOUT are retired, exactly as
             // retireVerdict does on an edit. Scoped to what was sent rather than
             // clearing the bag, because clearErrors() with no arguments clears all
             // of it and another field's failure is still true.
-            const answered = Object.keys(body).filter((key) => key in form.errors);
+            const answered = Object.keys(sent).filter((key) => key in form.errors);
 
             if (answered.length > 0) {
                 (form.clearErrors as (...fields: string[]) => void)(...answered);
@@ -974,7 +998,7 @@ async function sendSave(target: { url: string; method?: string }): Promise<void>
             return;
         }
 
-        rollBack(body);
+        rollBack(sent);
 
         // Everything else speaks the shared ADR-0035 Part B vocabulary, which now
         // has a word for a refusal. `fatal` stays silent by design.
@@ -1013,14 +1037,12 @@ async function sendSave(target: { url: string; method?: string }): Promise<void>
  * untouched ones go back.
  */
 function rollBack(sent: Record<string, unknown>): void {
-    const current = form.data() as Record<string, unknown>;
-
     for (const [name, value] of Object.entries(sent)) {
         if (! (name in committed)) {
             continue;
         }
 
-        if (JSON.stringify(current[name]) === JSON.stringify(value)) {
+        if (JSON.stringify(fields[name]) === JSON.stringify(value)) {
             fields[name] = committed[name];
         }
     }
@@ -1426,6 +1448,7 @@ watch(
 
             for (const [name, value] of Object.entries(seeds)) {
                 fields[name] = value;
+                formKeys.add(name);
             }
         }
 
@@ -1723,6 +1746,7 @@ function submitNow(): void {
             modal?.succeeded?.();
 
             if (modal && !modal.keepOpen && !another) {
+                keepDefaultsFlat();
                 modal.close();
 
                 return;
@@ -1737,6 +1761,10 @@ function submitNow(): void {
                 emit("reset");
                 reevaluateHeldValues();
             }
+
+            // After the reset, so a reset still returns to the seeds, as it did
+            // when Inertia set the defaults after this callback.
+            keepDefaultsFlat();
         },
     });
 }
