@@ -115,11 +115,26 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
     const owed = new Set<string>();
     const responses = ref(0);
     const settled = ref(0);
-    const queued = new Map<string, { only: string[]; keys: Set<string>; visit?: OrielFollowUpVisit }>();
-    const inFlight = new Map<string, { keys: Set<string>; cancel?: () => void; renewed?: boolean }>();
+    // One follow-up per scope AND transport: a form's re-evaluation carries that
+    // form's state alone, so two forms' sections never share one (review F8).
+    const queued = new Map<string, { only: string[]; scope: string; keys: Set<string>; visit?: OrielFollowUpVisit }>();
+    const inFlight = new Map<string, { scope: string; keys: Set<string>; visit?: OrielFollowUpVisit; cancel?: () => void; renewed?: boolean }>();
+    const transports = new Map<OrielFollowUpVisit, number>();
     let scheduled = false;
 
     const scopeId = (only: string[]): string => only.join(",");
+
+    function entryId(scope: string, visit: OrielFollowUpVisit | undefined): string {
+        if (visit === undefined) {
+            return scope;
+        }
+
+        if (!transports.has(visit)) {
+            transports.set(visit, transports.size + 1);
+        }
+
+        return `${scope}#${transports.get(visit)}`;
+    }
 
     function headers(): Record<string, string> {
         return loaded.size === 0
@@ -129,24 +144,22 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
 
     // Per scope: one key may be deferred in the envelope and in a region at once,
     // and each scope's node has to be asked for on its own reload.
-    function isWaiting(key: string, id: string): boolean {
-        return queued.get(id)?.keys.has(key) === true || inFlight.get(id)?.keys.has(key) === true;
+    function isWaiting(key: string, scope: string): boolean {
+        return [...queued.values(), ...inFlight.values()].some((entry) => entry.scope === scope && entry.keys.has(key));
     }
 
-    function cancel(id: string): Set<string> {
+    function cancel(id: string): void {
         const entry = inFlight.get(id);
 
         inFlight.delete(id);
         entry?.cancel?.();
-
-        return entry?.keys ?? new Set();
     }
 
     function flush(): void {
         scheduled = false;
 
-        for (const [id, { only, keys, visit }] of queued) {
-            const entry: { keys: Set<string>; cancel?: () => void; renewed?: boolean } = { keys };
+        for (const [id, { only, scope, keys, visit }] of queued) {
+            const entry: { scope: string; keys: Set<string>; visit?: OrielFollowUpVisit; cancel?: () => void; renewed?: boolean } = { scope, keys, visit };
 
             inFlight.set(id, entry);
 
@@ -194,11 +207,11 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
     }
 
     function schedule(only: string[], key: string, visit?: OrielFollowUpVisit): void {
-        const id = scopeId(only);
-        const entry = queued.get(id) ?? { only, keys: new Set<string>() };
+        const scope = scopeId(only);
+        const id = entryId(scope, visit);
+        const entry = queued.get(id) ?? { only, scope, keys: new Set<string>(), visit };
 
         entry.keys.add(key);
-        entry.visit ??= visit;
         queued.set(id, entry);
         owed.delete(key);
 
@@ -210,21 +223,24 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
 
     return {
         request(key, only, renew = false, visit) {
-            const id = scopeId(only);
+            const scope = scopeId(only);
 
-            if (isWaiting(key, id)) {
+            if (isWaiting(key, scope)) {
                 if (!renew) {
                     return true;
                 }
 
-                const stale = inFlight.get(id);
+                // The follow-up holding this key is re-sent through its own
+                // transport, and no other one is touched.
+                for (const [id, stale] of [...inFlight]) {
+                    if (stale.scope === scope && stale.keys.has(key)) {
+                        stale.renewed = true;
+                        cancel(id);
 
-                if (stale !== undefined) {
-                    stale.renewed = true;
-                }
-
-                for (const key of cancel(id)) {
-                    schedule(only, key, visit);
+                        for (const renewed of stale.keys) {
+                            schedule(only, renewed, stale.visit);
+                        }
+                    }
                 }
 
                 return true;
@@ -244,17 +260,14 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
             return true;
         },
         isWaiting(key) {
-            for (const id of new Set([...queued.keys(), ...inFlight.keys()])) {
-                if (isWaiting(key, id)) {
-                    return true;
-                }
-            }
-
-            return false;
+            return [...queued.values(), ...inFlight.values()].some((entry) => entry.keys.has(key));
         },
+        // Named from then on, however it arrived: a section a hook wrote into is
+        // sent unasked (review F4), and the next partial must not withhold it.
         arrived(key) {
             attempts.delete(key);
             owed.delete(key);
+            loaded.add(key);
         },
         isOwed: (key) => owed.has(key),
         responses,
@@ -268,10 +281,19 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
                 return;
             }
 
-            const id = scopeId(only);
+            const scope = scopeId(only);
 
-            cancel(id);
-            queued.delete(id);
+            for (const [id, entry] of [...inFlight]) {
+                if (entry.scope === scope) {
+                    cancel(id);
+                }
+            }
+
+            for (const [id, entry] of [...queued]) {
+                if (entry.scope === scope) {
+                    queued.delete(id);
+                }
+            }
         },
     };
 }
