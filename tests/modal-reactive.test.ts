@@ -31,7 +31,10 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielForm from "@/components/OrielForm.vue";
 import OrielModal from "@/components/OrielModal.vue";
-import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY } from "@/protocol";
+import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
+import { defineComponent, h } from "vue";
+import { orielRegionNameKey } from "@/composables/orielPage";
+import { useOrielModals } from "@/composables/orielModals";
 import type { StubForm } from "./oriel-form-stub";
 import { installConsoleGuard } from "./console-guard";
 
@@ -83,8 +86,8 @@ afterEach(() => {
 
 // The dialog teleports, so its fields live in document.body rather than under
 // the wrapper; the component tree is still reachable through findComponent.
-async function open(node: OrielNode): Promise<ReturnType<typeof mount>> {
-    const wrapper = mount(OrielModal, { props: { node, chrome }, attachTo: document.body });
+async function open(node: OrielNode, extra: Record<string, unknown> = {}): Promise<ReturnType<typeof mount>> {
+    const wrapper = mount(OrielModal, { props: { node, chrome, ...extra }, attachTo: document.body });
     mounted.push(wrapper);
     await flushPromises();
 
@@ -213,4 +216,114 @@ it("keeps a page form's re-evaluation on the envelope, naming no action", async 
 
     expect(options).toMatchObject({ only: ["envelope"] });
     expect((body as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).not.toHaveProperty(REACTIVE_ACTION);
+});
+
+// ---- The refuter's renderer findings, each confirmed by execution first ----
+
+it("names the region its action was opened from", async () => {
+    await open(refundNode(), { region: "orders" });
+    await typeReason("other");
+
+    expect((hoisted.post.mock.calls[0]![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).toMatchObject({ [REACTIVE_REGION]: "orders", [REACTIVE_ACTION]: "refund" });
+});
+
+it("names no region for an action in the page's own content", async () => {
+    await open(refundNode());
+    await typeReason("other");
+
+    expect((hoisted.post.mock.calls[0]![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).not.toHaveProperty(REACTIVE_REGION);
+});
+
+it("stamps a modal with the region of the component that opened it", () => {
+    const opener = defineComponent({
+        setup() {
+            const { open: openModal, stack } = useOrielModals();
+            openModal(refundNode());
+
+            return () => h("span", String(stack.value.at(-1)?.region));
+        },
+    });
+
+    const inRegion = mount(opener, { global: { provide: { [orielRegionNameKey as symbol]: "orders" } } });
+    const inContent = mount(opener);
+
+    expect(inRegion.text()).toBe("orders");
+    expect(inContent.text()).toBe("undefined");
+
+    useOrielModals().closeAll();
+});
+
+it("drops the fields a previous entry revealed when the form resets for the next one", async () => {
+    await open(refundNode({ modal: { keepOpen: true } }));
+
+    await typeReason("other");
+    respond(answer());
+    await nextTick();
+    await flushPromises();
+
+    expect(inputs()).toHaveLength(2);
+
+    document.body.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await nextTick();
+    await flushPromises();
+
+    expect(inputs()).toHaveLength(1);
+});
+
+it("overwrites a field it already draws with a value the hook wrote", async () => {
+    await open(refundNode());
+
+    await typeReason("other");
+
+    const written = answer();
+    written.children![0]!.props!.default = "server";
+    written.props!.reactiveWrites = ["reason"];
+    respond(written);
+    await nextTick();
+    await flushPromises();
+
+    expect((hoisted.forms[0] as StubForm).reason).toBe("server");
+});
+
+it("sends no debounced re-evaluation once the modal has closed, or once its submit has started", async () => {
+    vi.useFakeTimers();
+
+    try {
+        const debounced = refundNode({ modal: { keepOpen: true } });
+        debounced.children = [{ type: "text-input", props: { name: "reason", label: "Reason", live: true, liveDebounce: 500 } }];
+
+        const closed = mount(OrielModal, { props: { node: debounced, chrome }, attachTo: document.body });
+        await vi.runOnlyPendingTimersAsync();
+        const first = inputs()[0]!;
+        first.value = "other";
+        first.dispatchEvent(new Event("input"));
+        await nextTick();
+        closed.unmount();
+        vi.advanceTimersByTime(600);
+
+        expect(hoisted.post).not.toHaveBeenCalled();
+
+        document.body.innerHTML = "";
+        hoisted.forms.length = 0;
+        const submitting = mount(OrielModal, { props: { node: debounced, chrome }, attachTo: document.body });
+        mounted.push(submitting);
+        await vi.runOnlyPendingTimersAsync();
+        const second = inputs()[0]!;
+        second.value = "other";
+        second.dispatchEvent(new Event("input"));
+        await nextTick();
+
+        const form = hoisted.forms[0] as StubForm;
+        form.submit = (options?: unknown) => {
+            form.submitted.push(options ?? null);
+        };
+        document.body.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+        await nextTick();
+        vi.advanceTimersByTime(600);
+
+        expect(form.submitted).toHaveLength(1);
+        expect(hoisted.post).not.toHaveBeenCalled();
+    } finally {
+        vi.useRealTimers();
+    }
 });

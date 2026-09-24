@@ -47,6 +47,13 @@ export const ACTION_SCOPE_PROP = "actionScope";
 export const REACTIVE_ACTION = "action";
 
 /**
+ * The payload member naming the region the modal's action was opened from
+ * (ADR-0102), matching `Oriel\Oriel\Page::REACTIVE_REGION`, and absent for an
+ * action in the page's own content. With it the server builds only that scope.
+ */
+export const REACTIVE_REGION = "region";
+
+/**
  * Dev/prod switch per ADR-0002 tolerance rules. Kept as a call-time check
  * so the consumer bundler's static NODE_ENV replacement decides, and tests
  * can stub the environment.

@@ -218,6 +218,7 @@ watch(effects, consume);
         :count="modal.count"
         :completed="modal.completed"
         :submit-extras="modal.submitExtras"
+        :region="modal.region"
         :chrome="chrome"
         :closing="modal.closing"
         @close="close(modal.id)"

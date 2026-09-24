@@ -11,7 +11,7 @@ export default {
 
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { computed, inject, onMounted, provide, ref, watch, watchEffect } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -27,7 +27,7 @@ import { bareTemplateNameFor, deepCloneRow, templateNameFor } from "@/lib/itemFi
 import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY } from "@/protocol";
+import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -91,6 +91,9 @@ const props = withDefaults(
         // the action scope prop rather than the envelope, handed to the modal
         // through `reevaluated` because the modal, not this form, owns the node.
         reactiveAction?: string;
+        // The region that action was opened from, named on the round trip so
+        // the server builds that scope alone (ADR-0102).
+        reactiveRegion?: string;
         // Where this form COMMITS without navigating (ADR-0068 D1). A url and a
         // verb, the same pair `editable` carries on a column, and absent on every
         // form that has no non-navigating save, which is all of them by default.
@@ -103,6 +106,9 @@ const emit = defineEmits<{
     // The re-evaluated action node of a modal's round trip (ADR-0102), or null
     // when the page answered that no visible action carries the key.
     reevaluated: [node: OrielNode | null];
+    // The form reset its values for the next entry (ADR-0102): a modal drops
+    // the fields its previous answers revealed.
+    reset: [];
 }>();
 
 // The whole subtree is walked because fields may sit inside layout containers
@@ -481,6 +487,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
             state: form.data() as Record<string, unknown>,
             updated: name,
             [REACTIVE_ACTION]: action,
+            ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
         },
     } as unknown as Parameters<typeof router.post>[1];
 
@@ -503,11 +510,29 @@ function reevaluateModal(url: string, name: string | null, action: string): void
 // values rather than the literal defaults its first paint was built from. A
 // page form never needs this: an edit screen's values are filled server side
 // before it serializes.
-onMounted(() => {
+function reevaluateHeldValues(): void {
     if (props.reactiveAction !== undefined && Object.keys(props.prefill ?? {}).length > 0) {
         reevaluate(null);
     }
-});
+}
+
+onMounted(reevaluateHeldValues);
+
+// A debounced re-evaluation still waiting when the form goes away, or when its
+// own submit starts, is dropped: after a close it would rebuild a scope nothing
+// reads, and during a submit its visit would interrupt the submit's own, so the
+// server could commit while the client dropped the answer (found by the ADR-0102
+// refuter; page forms shared the missing clear). The submit carries the latest
+// values anyway.
+function cancelPendingReevaluations(): void {
+    for (const timer of debounceTimers.values()) {
+        clearTimeout(timer);
+    }
+
+    debounceTimers.clear();
+}
+
+onBeforeUnmount(cancelPendingReevaluations);
 
 /**
  * What a live field's change means, per ADR-0048 D3 and v5's three modifiers.
@@ -1073,6 +1098,7 @@ if (modal) {
 const keepOpenThisSubmit = ref(false);
 
 function onSubmit(): void {
+    cancelPendingReevaluations();
     runBeforeSubmit();
 
     // A fresh submit retires the previous one's verdict (ADR-0074). Left set, a
@@ -1109,6 +1135,8 @@ function onSubmit(): void {
             // read as a failed submit.
             if (props.resetOnSuccess || another) {
                 form.reset();
+                emit("reset");
+                reevaluateHeldValues();
             }
         },
     });
