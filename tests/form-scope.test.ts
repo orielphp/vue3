@@ -75,6 +75,7 @@ type VisitOptions = {
     headers?: Record<string, string>;
     onCancelToken?: (token: { cancel: () => void }) => void;
     onCancel?: () => void;
+    onStart?: () => void;
     onBeforeUpdate?: (page?: { props: Record<string, unknown> }) => void;
     onFinish?: () => void;
     onSuccess?: (page: { props: Record<string, unknown> }) => void;
@@ -163,6 +164,9 @@ async function type(wrapper: ReturnType<typeof mountTree>, label: string, value:
 
 beforeEach(() => {
     hoisted.post.mockReset();
+    // A visit Inertia starts calls onStart synchronously inside router.post
+    // (`@inertiajs/core`, Request.send before its first await).
+    hoisted.post.mockImplementation((_url: string, _body: unknown, options: VisitOptions) => options.onStart?.());
     hoisted.reload.mockReset();
     hoisted.forms = [];
     window.history.replaceState({}, "", "/billing");
@@ -445,6 +449,7 @@ function inertiaLikeRouter(registry: OrielDeferredRegistry) {
 
         inflight.push({ options, done: false });
         options.onCancelToken?.({ cancel: () => {} });
+        options.onStart?.();
     });
 
     return async (index: number, node: OrielNode): Promise<void> => {
@@ -539,6 +544,62 @@ describe("two forms round-tripping at once (review finding 1)", () => {
         // The hook's round trip was answered, not cancelled by the re-ask.
         expect(answeredHooks.length).toBeGreaterThanOrEqual(1);
         expect(hoisted.post.mock.calls.length).toBeLessThanOrEqual(3);
+    });
+});
+
+describe("the lane under a round trip that never starts or outlives its form (the review's second pass)", () => {
+    it("moves on when a visit is prevented before it starts, so the next round trip still leaves", async () => {
+        const registry = createOrielDeferredRegistry();
+        const wrapper = mountTree(page([planForm("monthly")]), registry);
+
+        // An inertia:before listener prevents the first visit: router.post
+        // returns having fired nothing, not even onFinish.
+        hoisted.post.mockImplementationOnce(() => {});
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        await settle();
+        await type(wrapper, "Plan", "monthly");
+        await settle();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+    });
+
+    it("draws nothing for a form that has left its position when its answer lands", async () => {
+        const withheld: OrielNode = { type: "section", key: "budget", props: { heading: "Budget", withheld: "visible" } };
+        const arrived: OrielNode = { type: "section", key: "budget", props: { heading: "Budget" }, children: [{ type: "text-input", props: { name: "budget", label: "Budget" } }] };
+        const wrapper = mountTree(page([planForm("monthly", [withheld])]));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        const followUp = hoisted.post.mock.calls.length - 1;
+
+        // An unkeyed notice lands above the form: the form's position is handed
+        // the notice and the form is unmounted.
+        await wrapper.setProps({ node: page([{ type: "text", props: { content: "Saved" } }, planForm("monthly", [withheld])]) });
+        await flushPromises();
+
+        await answer(followUp, planForm("monthly", [arrived]));
+
+        expect(wrapper.text()).toContain("Saved");
+        expect(wrapper.findAll("form")).toHaveLength(1);
+    });
+});
+
+describe("a save-only form", () => {
+    it("names itself by its save url, which is what the server names it by", async () => {
+        const node: OrielNode = {
+            type: "form",
+            props: { submitLabel: "Save", reactive: PLAN_URL, save: { url: "/items/ada" } },
+            children: [{ type: "text-input", props: { name: "plan", label: "Plan", default: "monthly", live: true } }],
+        };
+        const wrapper = mountTree(page([node]));
+
+        await type(wrapper, "Plan", "annual");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+        expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "/items/ada" });
     });
 });
 

@@ -150,6 +150,25 @@ const deferred = useOrielDeferredRegistry();
  */
 const injectedHold = props.reactive !== undefined && props.reactiveAction === undefined ? inject(orielNodeHoldKey, undefined) : undefined;
 const hold = injectedHold !== undefined && injectedHold.drawn() === props.node ? injectedHold : undefined;
+
+/**
+ * What a re-evaluation names a form by, the server's rule read off the node
+ * (`Form::reactiveScopeKey()`): its key, else a non-empty action, else the url
+ * of its save that does not navigate (ADR-0068). Never a position.
+ */
+function reactiveNameOf(node: OrielNode): string | undefined {
+    const wire = (node.props ?? {}) as { action?: unknown; save?: { url?: unknown } };
+
+    if (node.key !== undefined) {
+        return node.key;
+    }
+
+    if (typeof wire.action === "string" && wire.action !== "") {
+        return wire.action;
+    }
+
+    return typeof wire.save?.url === "string" ? wire.save.url : undefined;
+}
 const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
 
 function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): void {
@@ -547,10 +566,14 @@ function postScoped(
     const send = (done: () => void): void => {
         const sequence = ++scopedSent;
         let cancel: (() => void) | undefined;
+        let started = false;
 
         router.post((props.reactive ?? "") + window.location.search, body(), {
             ...options,
             ...headers(),
+            onStart: () => {
+                started = true;
+            },
             only: [FORM_SCOPE_PROP],
             async: true,
             preserveState: true,
@@ -582,7 +605,9 @@ function postScoped(
             onBeforeUpdate: (page) => {
                 const answer = (page?.props as Record<string, unknown> | undefined)?.[FORM_SCOPE_PROP];
 
-                if (sequence > scopedDrawn && (!isReevaluation || sequence > submittedThrough) && typeof answer === "object" && answer !== null) {
+                // A form that has left its position draws nothing there: the
+                // position now draws some other node (the review's second pass).
+                if (!unmounted && sequence > scopedDrawn && (!isReevaluation || sequence > submittedThrough) && typeof answer === "object" && answer !== null) {
                     scopedDrawn = sequence;
                     hold?.show(answer as OrielNode);
                 }
@@ -598,6 +623,20 @@ function postScoped(
                 done();
             },
         });
+
+        // A visit Inertia starts calls onStart before router.post returns. One
+        // that did not start (an onBefore or an inertia:before listener prevented
+        // it) fires nothing at all, not even onFinish, so the lane moves on here
+        // or it would wait for the rest of the page's life (the review's second
+        // pass). A follow-up that never left is not coming, so it says so.
+        if (!started) {
+            if (!isReevaluation) {
+                options.onCancel?.();
+                options.onFinish?.();
+            }
+
+            done();
+        }
     };
 
     if (deferred === undefined) {
@@ -622,8 +661,10 @@ function postScoped(
 
 /** This form's identity in the page's lane. */
 const laneOwner = {};
+let unmounted = false;
 
 onBeforeUnmount(() => {
+    unmounted = true;
     deferred?.forget(laneOwner);
     hold?.keep(null);
 });
@@ -639,7 +680,7 @@ function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
             updated: name,
             // The state is this form's alone: the server hands it to the form
             // this names and to no other (the ADR-0048 amendment of 2026-09-24).
-            [REACTIVE_FORM]: props.node.key ?? props.action,
+            [REACTIVE_FORM]: reactiveNameOf(props.node),
             ...(enclosingRegion === undefined ? {} : { [REACTIVE_REGION]: enclosingRegion }),
         },
     } as unknown as Parameters<typeof router.post>[1];
@@ -657,7 +698,9 @@ function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
  */
 function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
     if (hold !== undefined) {
-        postScoped(() => reactiveBody(null), () => ({ headers: options.headers }), undefined, options);
+        // The loaded set is read when it leaves: it may wait behind another round
+        // trip, and a key loaded meanwhile must ride along.
+        postScoped(() => reactiveBody(null), () => orielLoadedHeaders(deferred), undefined, options);
 
         return;
     }
@@ -1422,7 +1465,7 @@ hold?.keep((next) => {
     // form's position gets its neighbour's node when an unkeyed node is added
     // above it (the tree patches by index). That node is drawn there, and this
     // form is unmounted (review finding 2).
-    if (next.type !== "form" || (next.key ?? (next.props as Record<string, unknown> | undefined)?.action) !== (props.node.key ?? props.action)) {
+    if (next.type !== "form" || reactiveNameOf(next) !== reactiveNameOf(props.node)) {
         return false;
     }
 
