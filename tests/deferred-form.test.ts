@@ -139,6 +139,13 @@ function mountForm(node: OrielNode, registry: OrielDeferredRegistry = createOrie
     });
 }
 
+/** Flushes promises and one macrotask: the page's lane sends its next round trip after one. */
+async function settle(): Promise<void> {
+    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushPromises();
+}
+
 function postOptions(index: number): VisitOptions {
     return hoisted.post.mock.calls[index]![2] as VisitOptions;
 }
@@ -155,7 +162,7 @@ async function answer(index: number, node: OrielNode, registry?: OrielDeferredRe
     postOptions(index).onSuccess?.({ props: { [FORM_SCOPE_PROP]: node } });
     await flushPromises();
     postOptions(index).onFinish?.();
-    await flushPromises();
+    await settle();
 }
 
 function submitted(): unknown[] {
@@ -274,14 +281,14 @@ describe("a submit pressed before a withheld section arrives", () => {
 
         postOptions(0).onCancel?.();
         postOptions(0).onFinish?.();
-        await flushPromises();
+        await settle();
 
         expect(hoisted.post).toHaveBeenCalledTimes(1);
         expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeDefined();
 
         // A response that still withholds the section: now it is asked again.
         registry.responded();
-        await flushPromises();
+        await settle();
 
         expect(hoisted.post).toHaveBeenCalledTimes(2);
 
@@ -327,7 +334,7 @@ describe("a submit pressed before a withheld section arrives", () => {
         postOptions(0).onBeforeUpdate?.();
         await wrapper.setProps({ node: outer(true, false) });
         postOptions(0).onFinish?.();
-        await flushPromises();
+        await settle();
 
         expect(submitted()).toHaveLength(0);
         expect(hoisted.post).toHaveBeenCalledTimes(2);

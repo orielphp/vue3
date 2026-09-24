@@ -73,6 +73,8 @@ function recordingDeferredRegistry(): OrielDeferredRegistry & { asked: [string, 
         responses: vueRef(0),
         responded: () => {},
         settled: vueRef(0),
+        roundTrip: (_owner, _slot, send) => send(() => {}),
+        forget: () => {},
     };
 }
 

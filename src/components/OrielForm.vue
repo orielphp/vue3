@@ -434,15 +434,17 @@ function reevaluate(name: string | null): void {
         return;
     }
 
-    const body = reactiveBody(name);
-
-    // The loaded set rides along, so a section this form already holds comes
-    // back filled rather than withheld again (ADR-0099 D6).
+    // The body and the loaded set are read when the round trip leaves, not
+    // when it is asked for: it may wait its turn behind another form's. The
+    // loaded set rides along, so a section this form already holds comes back
+    // filled rather than withheld again (ADR-0099 D6).
     if (hold !== undefined) {
-        postScoped(body, orielLoadedHeaders(deferred), name);
+        postScoped(() => reactiveBody(name), () => orielLoadedHeaders(deferred), name);
 
         return;
     }
+
+    const body = reactiveBody(name);
 
     const only = [enclosingRegion === undefined ? "envelope" : orielRegionPropPath(enclosingRegion)];
 
@@ -491,108 +493,140 @@ function reevaluate(name: string | null): void {
  */
 let scopedSent = 0;
 let scopedDrawn = 0;
-let latestReevaluation = 0;
 const scopedReevaluations = new Set<() => void>();
 
 /**
- * A re-evaluation someone else cancelled, owed until the next response. Inertia
- * cancels every async request in flight when a visit targets another path, and
- * the reactive endpoint IS another path, so any form's round trip, or a modal's,
- * cancels this one's. Left cancelled, this form's conditions would answer for an
- * older state until the reader touched it again. Sent again at once, two forms
- * would cancel each other for ever; sent at the next response, the round trip
- * that cancelled it has landed, which is the registry's own rule for a cancelled
- * follow-up. `undefined` when nothing is owed; the field name it was sent for
- * otherwise, so that field's hook still runs.
+ * The fields whose re-evaluation someone ELSE cancelled, owed until the next
+ * response. The lane keeps page forms from cancelling each other, but any other
+ * visit to another path still cancels what is in flight (a modal's round trip,
+ * another form's submit), and left alone this form's conditions would answer for
+ * an older state until the reader touched it again. Owed by field, so a hook's
+ * round trip is sent again for its own field even when a later round trip naming
+ * none was sent after it (review finding 3). Sent through the lane, so a round
+ * trip sent again can never cancel another.
  */
-let owedReevaluation: string | null | undefined;
+const owedReevaluations = new Set<string | null>();
+
+watch(
+    () => deferred?.responses.value,
+    () => {
+        if (owedReevaluations.size === 0) {
+            return;
+        }
+
+        const names = [...owedReevaluations];
+
+        owedReevaluations.clear();
+
+        for (const name of names) {
+            reevaluate(name);
+        }
+    },
+);
 
 // Every re-evaluation sent up to here is the submit's to cancel: none is owed
 // and none is drawn, since the submit carries the latest values and its response
 // redraws the form. A follow-up is never superseded, because a hold waits on one.
 let submittedThrough = 0;
 
-watch(
-    () => deferred?.responses.value,
-    () => {
-        if (owedReevaluation === undefined) {
-            return;
-        }
-
-        const name = owedReevaluation;
-
-        owedReevaluation = undefined;
-        reevaluate(name);
-    },
-);
-
 /**
  * `reevaluating` is the field a re-evaluation was sent for (null for one naming
- * none); undefined marks a follow-up, whose bookkeeping is the registry's.
+ * none); undefined marks a follow-up, whose bookkeeping is the registry's. The
+ * round trip goes through the page's lane (the registry's `roundTrip`), one at a
+ * time across every page form, and a re-evaluation waiting its turn is replaced
+ * by a newer one for the same field.
  */
 function postScoped(
-    body: Parameters<typeof router.post>[1],
-    options: Partial<Parameters<OrielFollowUpVisit>[0]>,
+    body: () => Parameters<typeof router.post>[1],
+    headers: () => Partial<Parameters<OrielFollowUpVisit>[0]>,
     reevaluating?: string | null,
+    options: Partial<Parameters<OrielFollowUpVisit>[0]> = {},
 ): void {
-    const sequence = ++scopedSent;
     const isReevaluation = reevaluating !== undefined;
-    let cancel: (() => void) | undefined;
 
-    if (isReevaluation) {
-        latestReevaluation = sequence;
-        owedReevaluation = undefined;
+    const send = (done: () => void): void => {
+        const sequence = ++scopedSent;
+        let cancel: (() => void) | undefined;
+
+        router.post((props.reactive ?? "") + window.location.search, body(), {
+            ...options,
+            ...headers(),
+            only: [FORM_SCOPE_PROP],
+            async: true,
+            preserveState: true,
+            preserveScroll: true,
+            preserveErrors: true,
+            preserveUrl: true,
+            onCancelToken: (token) => {
+                cancel = token.cancel;
+
+                if (isReevaluation) {
+                    scopedReevaluations.add(cancel);
+                }
+
+                options.onCancelToken?.(token);
+            },
+            onCancel: () => {
+                if (isReevaluation && sequence > submittedThrough) {
+                    owedReevaluations.add(reevaluating);
+                }
+
+                options.onCancel?.();
+            },
+            // Drawn as the page updates rather than on success, because the page
+            // update is what every other reader of the response watches: a hold
+            // counting its section's arrival reads the response in the same flush,
+            // and on success it would read the section as still withheld and drop
+            // the submit. Inertia skips this for an answer that lands after the
+            // reader has left the page, which is exactly when it must not draw.
+            onBeforeUpdate: (page) => {
+                const answer = (page?.props as Record<string, unknown> | undefined)?.[FORM_SCOPE_PROP];
+
+                if (sequence > scopedDrawn && (!isReevaluation || sequence > submittedThrough) && typeof answer === "object" && answer !== null) {
+                    scopedDrawn = sequence;
+                    hold?.show(answer as OrielNode);
+                }
+
+                options.onBeforeUpdate?.();
+            },
+            onFinish: () => {
+                if (cancel !== undefined) {
+                    scopedReevaluations.delete(cancel);
+                }
+
+                options.onFinish?.();
+                done();
+            },
+        });
+    };
+
+    if (deferred === undefined) {
+        send(() => {});
+
+        return;
     }
 
-    router.post((props.reactive ?? "") + window.location.search, body, {
-        ...options,
-        only: [FORM_SCOPE_PROP],
-        async: true,
-        preserveState: true,
-        preserveScroll: true,
-        preserveErrors: true,
-        preserveUrl: true,
-        onCancelToken: (token) => {
-            cancel = token.cancel;
-
-            if (isReevaluation) {
-                scopedReevaluations.add(cancel);
-            }
-
-            options.onCancelToken?.(token);
-        },
-        onCancel: () => {
-            if (isReevaluation && sequence > submittedThrough && sequence === latestReevaluation) {
-                owedReevaluation = reevaluating;
-            }
-
-            options.onCancel?.();
-        },
-        // Drawn as the page updates rather than on success, because the page
-        // update is what every other reader of the response watches: a hold
-        // counting its section's arrival reads the response in the same flush,
-        // and on success it would read the section as still withheld and drop
-        // the submit. Inertia skips this for an answer that lands after the
-        // reader has left the page, which is exactly when it must not draw.
-        onBeforeUpdate: (page) => {
-            const answer = (page?.props as Record<string, unknown> | undefined)?.[FORM_SCOPE_PROP];
-
-            if (sequence > scopedDrawn && (!isReevaluation || sequence > submittedThrough) && typeof answer === "object" && answer !== null) {
-                scopedDrawn = sequence;
-                hold?.show(answer as OrielNode);
-            }
-
-            options.onBeforeUpdate?.();
-        },
-        onFinish: () => {
-            if (cancel !== undefined) {
-                scopedReevaluations.delete(cancel);
-            }
-
-            options.onFinish?.();
-        },
-    });
+    deferred.roundTrip(
+        laneOwner,
+        isReevaluation ? `field:${reevaluating ?? ""}` : null,
+        send,
+        // A follow-up dropped before it left tells the registry it will not land.
+        isReevaluation
+            ? undefined
+            : () => {
+                options.onCancel?.();
+                options.onFinish?.();
+            },
+    );
 }
+
+/** This form's identity in the page's lane. */
+const laneOwner = {};
+
+onBeforeUnmount(() => {
+    deferred?.forget(laneOwner);
+    hold?.keep(null);
+});
 
 // Cast because Inertia's FormDataConvertible does not describe a nested plain
 // object, and the form's own state is exactly that: a map of field names to
@@ -623,7 +657,7 @@ function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
  */
 function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
     if (hold !== undefined) {
-        postScoped(reactiveBody(null), options);
+        postScoped(() => reactiveBody(null), () => ({ headers: options.headers }), undefined, options);
 
         return;
     }
@@ -706,7 +740,8 @@ function cancelPendingReevaluations(): void {
     debounceTimers.clear();
 
     submittedThrough = scopedSent;
-    owedReevaluation = undefined;
+    owedReevaluations.clear();
+    deferred?.forget(laneOwner, (slot) => slot !== null);
 
     for (const cancel of scopedReevaluations) {
         cancel();
@@ -1383,6 +1418,14 @@ function divergesFrom(next: OrielNode): boolean {
 // the tree, and Inertia keeps a deep-equal prop's old object, so a rebuild that
 // changed nothing hands this position no new node.
 hold?.keep((next) => {
+    // The position is handed another node, not this form rebuilt: a keyless
+    // form's position gets its neighbour's node when an unkeyed node is added
+    // above it (the tree patches by index). That node is drawn there, and this
+    // form is unmounted (review finding 2).
+    if (next.type !== "form" || (next.key ?? (next.props as Record<string, unknown> | undefined)?.action) !== (props.node.key ?? props.action)) {
+        return false;
+    }
+
     if (!divergesFrom(next)) {
         return false;
     }

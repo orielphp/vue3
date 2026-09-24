@@ -105,6 +105,21 @@ export interface OrielDeferredRegistry {
      * holding its submit that nothing more is coming (ADR-0103).
      */
     readonly settled: Ref<number>;
+    /**
+     * The page's one lane for page forms' round trips to the reactive endpoint
+     * (the ADR-0048 amendment of 2026-09-24). That endpoint is another path, and
+     * Inertia cancels every async request in flight on a visit to another path,
+     * so two forms' round trips in flight at once cancel each other: re-asking on
+     * each other's responses, two forms did so hundreds of times a second (review
+     * finding 1). One leaves at a time, the next only once the last has finished,
+     * when a cancel can no longer reach it. `slot` coalesces: a queued round trip
+     * for the same owner and slot is replaced by the newer one, which reads its
+     * state when it is sent. A null slot never coalesces (a follow-up, whose
+     * bookkeeping is its own). `abandon` runs for a queued job that is dropped.
+     */
+    roundTrip(owner: object, slot: string | null, send: (done: () => void) => void, abandon?: () => void): void;
+    /** Drops the owner's queued round trips, all of them or those a filter keeps. */
+    forget(owner: object, which?: (slot: string | null) => boolean): void;
 }
 
 export const orielDeferredKey: InjectionKey<OrielDeferredRegistry> = Symbol("orielDeferredKey");
@@ -221,7 +236,62 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
         }
     }
 
+    const lane: Array<{ owner: object; slot: string | null; send: (done: () => void) => void; abandon?: () => void }> = [];
+    let laneBusy = false;
+
+    function pump(): void {
+        if (laneBusy) {
+            return;
+        }
+
+        const job = lane.shift();
+
+        if (job === undefined) {
+            return;
+        }
+
+        laneBusy = true;
+
+        let finished = false;
+
+        job.send(() => {
+            if (finished) {
+                return;
+            }
+
+            finished = true;
+
+            // A macrotask, so Inertia has taken the finished request out of its
+            // stream: a visit started in the same tick would still find it there
+            // and cancel it.
+            setTimeout(() => {
+                laneBusy = false;
+                pump();
+            }, 0);
+        });
+    }
+
     return {
+        roundTrip(owner, slot, send, abandon) {
+            const queued = slot === null ? -1 : lane.findIndex((job) => job.owner === owner && job.slot === slot);
+
+            if (queued !== -1) {
+                lane[queued] = { owner, slot, send, abandon };
+
+                return;
+            }
+
+            lane.push({ owner, slot, send, abandon });
+            pump();
+        },
+        forget(owner, which) {
+            for (const job of [...lane]) {
+                if (job.owner === owner && (which === undefined || which(job.slot))) {
+                    lane.splice(lane.indexOf(job), 1);
+                    job.abandon?.();
+                }
+            }
+        },
         request(key, only, renew = false, visit) {
             const scope = scopeId(only);
 
