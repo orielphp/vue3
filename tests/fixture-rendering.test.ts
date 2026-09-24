@@ -2665,6 +2665,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-modal-reactive.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-reactive.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // ADR-0102: the page's endpoint rides the action node and is consumed by
+        // the modal it opens, never drawn: the trigger is an ordinary button, the
+        // fields stay in the children until the host opens the modal, and the
+        // endpoint does not leak onto the DOM.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Estimate delivery");
+        expect(button.attributes("reactive")).toBeUndefined();
+        expect(wrapper.find("form").exists()).toBe(false);
+    },
+
     "nodes/attach-action.json": () => {
         const node = loadFixture<OrielNode>("nodes/attach-action.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

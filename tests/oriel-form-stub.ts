@@ -49,7 +49,13 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         // Inertia's own signature: field names as varargs, and NO arguments means
         // clear the whole bag. Both halves are modelled, because the form context
         // guards on that second half.
-        transform: () => {},
+        // The last callback handed to transform(), kept so a test can read the
+        // body a submit would send (ADR-0102's no-double-carry check). Calling
+        // it is the test's choice; the stub still applies nothing on its own.
+        transformer: undefined as ((data: Record<string, unknown>) => Record<string, unknown>) | undefined,
+        transform: (callback: (data: Record<string, unknown>) => Record<string, unknown>) => {
+            form.transformer = callback;
+        },
         defaults: () => {},
         // CURRENT state, not the creation-time snapshot. Inertia's own data() reads
         // live values, and this returned `{...data}` (the object captured at
