@@ -483,6 +483,9 @@ function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
 function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
     router.post((props.reactive ?? "") + window.location.search, reactiveBody(null), {
         ...options,
+        // A follow-up never interrupts a visit the reader started (ADR-0099),
+        // and a sync visit interrupts every sync visit in flight (review F2).
+        async: true,
         preserveState: true,
         preserveScroll: true,
         preserveErrors: true,
@@ -1057,8 +1060,11 @@ const saveTriggers = computed(() => {
  * the viewport. An option modal is a form of its own and keeps its own.
  */
 function collectWithheldKeys(node: OrielNode, into: Set<string>): void {
-    if (node.props?.withheld !== undefined && node.key !== undefined) {
-        into.add(node.key);
+    // A table is asked for by its id, the key its own follow-up names (review F11).
+    const key = node.type === "table" && typeof node.props?.id === "string" ? node.props.id : node.key;
+
+    if (node.props?.withheld !== undefined && key !== undefined) {
+        into.add(key);
     }
 
     if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
@@ -1088,18 +1094,38 @@ const withheldKeys = computed(() => {
 const namesInside = reactive(new Map<string, readonly string[]>());
 
 // Every keyed node that arrives is recorded, because a loaded deferred
-// container carries no marker saying it defers.
-function recordContainers(node: OrielNode): void {
-    if (node.key !== undefined && node.props?.withheld === undefined) {
-        namesInside.set(node.key, [...collectFieldNames(node)]);
-    }
+// container carries no marker saying it defers. Nodes sharing a key are
+// recorded together, and a key withheld on this response keeps what it last
+// held: another node that happens to share it must not replace those names
+// (review F7).
+function recordContainers(root: OrielNode): void {
+    const withheld = new Set<string>();
+    const found = new Map<string, Set<string>>();
 
-    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
-        return;
-    }
+    const walk = (node: OrielNode): void => {
+        if (node.key !== undefined) {
+            if (node.props?.withheld !== undefined) {
+                withheld.add(node.key);
+            } else {
+                found.set(node.key, new Set([...(found.get(node.key) ?? []), ...collectFieldNames(node)]));
+            }
+        }
 
-    for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
-        recordContainers(child);
+        if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
+            return;
+        }
+
+        for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
+            walk(child);
+        }
+    };
+
+    walk(root);
+
+    for (const [key, names] of found) {
+        if (!withheld.has(key)) {
+            namesInside.set(key, [...names]);
+        }
     }
 }
 
@@ -1203,13 +1229,20 @@ const reloadScope = useOrielReloadScope();
  */
 const holding = ref(false);
 const heldSends = new Set<() => void>();
+const askedInHold = new Set<string>();
+const unaskable = new Set<string>();
 
 function askWithheld(keys: Iterable<string>): boolean {
     let pending = false;
 
     for (const key of keys) {
+        askedInHold.add(key);
+
         if (deferred !== undefined && reloadScope !== undefined && deferred.request(key, reloadScope, false, context.followUp)) {
             pending = true;
+            unaskable.delete(key);
+        } else {
+            unaskable.add(key);
         }
     }
 
@@ -1220,6 +1253,8 @@ function release(send: boolean): void {
     const sends = [...heldSends];
 
     heldSends.clear();
+    askedInHold.clear();
+    unaskable.clear();
     holding.value = false;
 
     if (send) {
@@ -1249,29 +1284,74 @@ function sendWhenArrived(send: () => void): void {
     }
 }
 
-// After the render, so an arrival has already replaced its placeholder.
+// Nothing more is coming for what is still withheld: a failure drops the hold
+// (the reader saw Inertia's error), and a key that could not be asked at all
+// sends, so the server answers. A cancelled key is still coming: the visit
+// that cancelled it fills it, or the next response asks again.
+function settleHold(): void {
+    const now = [...withheldKeys.value];
+
+    if (now.some((key) => deferred?.isWaiting(key) === true || deferred?.isOwed(key) === true)) {
+        return;
+    }
+
+    release(now.every((key) => unaskable.has(key)));
+}
+
+// A response, after the render, so an arrival has already replaced its
+// placeholder. A section still withheld and owed is asked again, and so is one
+// this response revealed for the first time, a nested one among them (review
+// F6). Asking again on the cancel itself raced the visit that cancelled it
+// (review F2).
 watch(
-    [withheldKeys, () => deferred?.responses.value, () => deferred?.settled.value],
+    [withheldKeys, () => deferred?.responses.value],
     () => {
         if (!holding.value) {
             return;
         }
 
-        const now = withheldKeys.value;
+        const now = [...withheldKeys.value];
 
-        if (now.size === 0) {
+        if (now.length === 0) {
             release(true);
 
             return;
         }
 
-        // Cancelled rather than failed, usually by a same-scope visit that will
-        // fill them anyway; asked again so the hold does not read the gap as
-        // nothing coming.
-        askWithheld([...now].filter((key) => deferred?.isOwed(key) === true));
+        askWithheld(now.filter((key) => deferred?.isOwed(key) === true || !askedInHold.has(key)));
+        settleHold();
+    },
+    { flush: "post" },
+);
 
-        if (![...now].some((key) => deferred?.isWaiting(key) === true)) {
-            release(false);
+// A follow-up that finished with no response: failed, or cancelled.
+watch(
+    () => deferred?.settled.value,
+    () => {
+        if (holding.value && withheldKeys.value.size > 0) {
+            settleHold();
+        }
+    },
+    { flush: "post" },
+);
+
+// A refusal naming a parked field asks for its container at once, so the
+// message is drawn beside the field or its closed tab is marked, rather than
+// shown nowhere while a hidden panel waits for a viewport it never enters
+// (review F3).
+watch(
+    () => [withheldKeys.value, Object.keys(form.errors as Record<string, unknown>)] as const,
+    ([keys, errorKeys]) => {
+        const wanted = [...keys].filter(
+            (key) =>
+                deferred?.isWaiting(key) !== true &&
+                (namesInside.get(key) ?? []).some((name) => errorKeys.some((errorKey) => answersFor(name, errorKey))),
+        );
+
+        for (const key of wanted) {
+            if (deferred !== undefined && reloadScope !== undefined) {
+                deferred.request(key, reloadScope, false, context.followUp);
+            }
         }
     },
     { flush: "post" },

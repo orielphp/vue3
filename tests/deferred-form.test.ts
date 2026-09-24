@@ -246,8 +246,11 @@ describe("a submit pressed before a withheld section arrives", () => {
         expect(submitted()).toHaveLength(0);
     });
 
-    it("asks again when the follow-up is cancelled, rather than reading the gap as nothing coming", async () => {
-        const wrapper = mountForm(formNode(false));
+    it("keeps holding through a cancelled follow-up, and asks again only at the next response", async () => {
+        // Review F2: asking again on the cancel itself raced the same-scope visit
+        // that cancelled it, which will fill the section anyway.
+        const registry = createOrielDeferredRegistry();
+        const wrapper = mountForm(formNode(false), registry);
 
         await wrapper.find("form").trigger("submit");
         await flushPromises();
@@ -256,8 +259,14 @@ describe("a submit pressed before a withheld section arrives", () => {
         postOptions(0).onFinish?.();
         await flushPromises();
 
-        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
         expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeDefined();
+
+        // A response that still withholds the section: now it is asked again.
+        registry.responded();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
 
         postOptions(1).onBeforeUpdate?.();
         await wrapper.setProps({ node: formNode(true) });
@@ -265,6 +274,72 @@ describe("a submit pressed before a withheld section arrives", () => {
         await flushPromises();
 
         expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
+    });
+
+    it("sends its follow-up async, so it never interrupts a visit the reader started", async () => {
+        // Review F2: a sync visit interrupts every sync visit in flight.
+        const wrapper = mountForm(formNode(false));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(postOptions(0)).toMatchObject({ async: true });
+    });
+
+    it("asks for a section that only appears once another has arrived", async () => {
+        // Review F6: a nested deferred section is named by no key until the outer
+        // one arrives, and the hold dropped the submit instead of asking for it.
+        const inner = (arrived: boolean): OrielNode => arrived
+            ? { type: "section", key: "inner", props: { heading: "Inner" }, children: [{ type: "text-input", props: { name: "code", label: "Code", default: "C" } }] }
+            : { type: "section", key: "inner", props: { heading: "Inner", withheld: "visible" } };
+        const outer = (arrived: boolean, innerArrived: boolean): OrielNode => ({
+            type: "form",
+            props: { action: "/x", submitLabel: "Save", reactive: REACTIVE_URL },
+            children: [
+                { type: "text-input", props: { name: "name", label: "Name", default: "Atlas" } },
+                arrived
+                    ? { type: "section", key: "outer", props: { heading: "Outer" }, children: [inner(innerArrived)] }
+                    : { type: "section", key: "outer", props: { heading: "Outer", withheld: "visible" } },
+            ],
+        });
+        const wrapper = mountForm(outer(false, false));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        postOptions(0).onBeforeUpdate?.();
+        await wrapper.setProps({ node: outer(true, false) });
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        expect(submitted()).toHaveLength(0);
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(postOptions(1).headers).toEqual({ "X-Oriel-Loaded": "outer,inner" });
+
+        postOptions(1).onBeforeUpdate?.();
+        await wrapper.setProps({ node: outer(true, true) });
+        postOptions(1).onFinish?.();
+        await flushPromises();
+
+        expect(submitted()).toEqual([{ name: "Atlas", code: "C" }]);
+    });
+
+    it("asks for a withheld table by its id, the key its own follow-up names", async () => {
+        // Review F11.
+        const table: OrielNode = { type: "table", key: "orders-table", props: { id: "orders", columns: [{ key: "ref", label: "Ref" }], emptyStateHeading: "None", translations: { loading: "Loading..." }, withheld: "load" } };
+        const wrapper = mountForm(formNode(true, { reactive: REACTIVE_URL }, [table]));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        // The table asks for itself through the scope reload, and the hold rides
+        // that request rather than naming a key nothing answers.
+        const named = [...hoisted.reload.mock.calls, ...hoisted.post.mock.calls.map((call) => [call[2]])]
+            .map((call) => String((call[0] as VisitOptions).headers?.["X-Oriel-Loaded"]));
+
+        expect(named.some((loaded) => loaded.split(",").includes("orders"))).toBe(true);
+        expect(named.some((loaded) => loaded.includes("orders-table"))).toBe(false);
+        expect(submitted()).toHaveLength(0);
     });
 
     it("is sent once however many times it is pressed while held", async () => {
@@ -347,6 +422,58 @@ describe("a section withheld again by the response to a failed submit", () => {
         await wrapper.setProps({ node: gone });
 
         expect(form.errors).toEqual({});
+    });
+});
+
+describe("a closed deferred tab whose field the server refused", () => {
+    it("is asked for as soon as the refusal lands, so its tab can say it holds the error", async () => {
+        // Review F3: the redirect after the 422 withheld the tab again, its field
+        // was parked (so no orphan notice), the strip had no fields to mark and a
+        // hidden panel never intersects, so the message was drawn nowhere.
+        const tabs = (arrived: boolean): OrielNode => ({
+            type: "tabs",
+            props: { label: "Detail", translations: { hasErrors: "Contains errors" } },
+            children: [
+                { type: "tab", key: "overview", props: { label: "Overview" }, children: [{ type: "text-input", props: { name: "name", label: "Name", default: "Atlas" } }] },
+                arrived
+                    ? { type: "tab", key: "notes", props: { label: "Notes" }, children: [{ type: "text-input", props: { name: "notes_text", label: "Notes", default: "" } }] }
+                    : { type: "tab", key: "notes", props: { label: "Notes", withheld: "visible" } },
+            ],
+        });
+        const node = (arrived: boolean): OrielNode => ({ type: "form", props: { action: "/x", submitLabel: "Save", reactive: REACTIVE_URL }, children: [tabs(arrived)] });
+        const wrapper = mountForm(node(true));
+        const form = hoisted.forms[hoisted.forms.length - 1]!;
+
+        form.failNext = { notes_text: "The notes field is required." };
+        await wrapper.find("form").trigger("submit");
+        await wrapper.setProps({ node: node(false) });
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(postOptions(0).headers).toEqual({ "X-Oriel-Loaded": "notes" });
+
+        postOptions(0).onBeforeUpdate?.();
+        await wrapper.setProps({ node: node(true) });
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        expect(wrapper.find("[data-oriel-tab-error]").exists()).toBe(true);
+    });
+});
+
+describe("a keyed node sharing a withheld section's key", () => {
+    it("does not cancel the section's parked fields", async () => {
+        // Review F7: the last keyed node walked won, so a tab keyed "budget"
+        // replaced the section's field names and the refusal was cleared again.
+        const tab: OrielNode = { type: "tabs", props: { label: "More", translations: { hasErrors: "Contains errors" } }, children: [{ type: "tab", key: "budget", props: { label: "Budget" }, children: [{ type: "text", props: { content: "About budgets" } }] }] };
+        const wrapper = mountForm(formNode(true, { reactive: REACTIVE_URL }, [tab]));
+        const form = hoisted.forms[hoisted.forms.length - 1]!;
+
+        form.failNext = { budget: "The budget field is required." };
+        await wrapper.find("form").trigger("submit");
+        await wrapper.setProps({ node: formNode(false, { reactive: REACTIVE_URL }, [tab]) });
+
+        expect(form.errors).toEqual({ budget: "The budget field is required." });
     });
 });
 

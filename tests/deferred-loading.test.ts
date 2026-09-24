@@ -184,7 +184,7 @@ describe("the loaded-set registry", () => {
         consoleSpies.warn.mockClear();
     });
 
-    it("hands the whole coalesced follow-up to the visit an asking form supplies (ADR-0103)", async () => {
+    it("hands a follow-up to the visit an asking form supplies, with the loaded set and its bookkeeping (ADR-0103)", async () => {
         const registry = createOrielDeferredRegistry();
         const visit = vi.fn();
 
@@ -192,10 +192,10 @@ describe("the loaded-set registry", () => {
         registry.request("activity", ["envelope"]);
         await Promise.resolve();
 
-        // One request for the scope, through the form's transport, carrying
-        // both keys and the registry's own bookkeeping.
-        expect(hoisted.reload).not.toHaveBeenCalled();
+        // The form's transport carries its own key; a node outside any form keeps
+        // the scope reload. Both name the whole loaded set.
         expect(visit).toHaveBeenCalledTimes(1);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
         expect(visit.mock.calls[0]![0]).toMatchObject({ only: ["envelope"], headers: { "X-Oriel-Loaded": "budget,activity" } });
 
         const options = visit.mock.calls[0]![0] as ReloadOptions;
@@ -204,6 +204,36 @@ describe("the loaded-set registry", () => {
         options.onBeforeUpdate?.();
         options.onFinish?.();
         expect(registry.isWaiting("budget")).toBe(false);
+        expect(registry.isWaiting("activity")).toBe(true);
+    });
+
+    it("sends one follow-up per transport, so each form's section is built from its own state (review F8)", async () => {
+        const registry = createOrielDeferredRegistry();
+        const formA = vi.fn();
+        const formB = vi.fn();
+
+        registry.request("a-section", ["envelope"], false, formA);
+        registry.request("b-section", ["envelope"], false, formB);
+        await Promise.resolve();
+
+        expect(formA).toHaveBeenCalledTimes(1);
+        expect(formB).toHaveBeenCalledTimes(1);
+
+        const a = formA.mock.calls[0]![0] as ReloadOptions;
+
+        // A same-scope visit supersedes both.
+        registry.supersede(["envelope"]);
+        expect(registry.isWaiting("a-section")).toBe(false);
+        expect(registry.isWaiting("b-section")).toBe(false);
+        expect(a.headers).toEqual({ "X-Oriel-Loaded": "a-section,b-section" });
+    });
+
+    it("names a node that arrived without being asked for, from then on (review F4)", async () => {
+        const registry = createOrielDeferredRegistry();
+
+        registry.arrived("budget");
+
+        expect(registry.headers()).toEqual({ "X-Oriel-Loaded": "budget" });
     });
 
     it("still reloads the scope when no asking node supplies a visit", async () => {
