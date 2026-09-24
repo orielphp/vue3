@@ -26,8 +26,9 @@ import { pushInlineBag } from "@/lib/inlineBag";
 import { bareTemplateNameFor, deepCloneRow, templateNameFor } from "@/lib/itemFields";
 import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
+import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -139,6 +140,16 @@ const injectedRegistry = inject(registryKey, undefined);
  */
 const enclosingRegion = inject(orielRegionNameKey, undefined);
 const deferred = useOrielDeferredRegistry();
+
+/**
+ * The position this page form is drawn at (the ADR-0048 amendment of
+ * 2026-09-24), where it draws the answers to its own re-evaluations and keeps
+ * what the reader sees when the page is rebuilt around it. A modal's form never
+ * takes one, and neither does a form a host mounted by hand, whose nearest
+ * position draws some other node: that one keeps the envelope transport.
+ */
+const injectedHold = props.reactive !== undefined && props.reactiveAction === undefined ? inject(orielNodeHoldKey, undefined) : undefined;
+const hold = injectedHold !== undefined && injectedHold.drawn() === props.node ? injectedHold : undefined;
 const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
 
 function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): void {
@@ -425,16 +436,22 @@ function reevaluate(name: string | null): void {
 
     const body = reactiveBody(name);
 
+    // The loaded set rides along, so a section this form already holds comes
+    // back filled rather than withheld again (ADR-0099 D6).
+    if (hold !== undefined) {
+        postScoped(body, orielLoadedHeaders(deferred), name);
+
+        return;
+    }
+
     const only = [enclosingRegion === undefined ? "envelope" : orielRegionPropPath(enclosingRegion)];
 
-    // The re-evaluation rebuilds the whole scope, so it names what is loaded
-    // there, and it supersedes a follow-up in flight whose older response would
-    // otherwise land after it (ADR-0099).
+    // With no position to draw an answer at, the re-evaluation rebuilds the
+    // whole scope, so it supersedes a follow-up in flight whose older response
+    // would otherwise land after it (ADR-0099), and carries the page's query so
+    // a sorted table in that scope keeps its order (ADR-0099 review, finding 6).
     deferred?.supersede(only);
 
-    // The re-evaluation rebuilds its whole scope, so every table in it renders
-    // from THIS request: it carries the page's query, or a sorted table beside
-    // the form comes back at its default order (ADR-0099 review, finding 6).
     router.post(
         url + window.location.search,
         body,
@@ -457,6 +474,126 @@ function reevaluate(name: string | null): void {
     );
 }
 
+/**
+ * A page form's round trip for ITSELF (the ADR-0048 amendment of 2026-09-24):
+ * the payload names this form, the server hands the state to it alone and
+ * answers under the form scope prop, and the answer is drawn at this form's own
+ * position. The envelope is left exactly as it was, so no other form on the page
+ * is rebuilt from its defaults and no table beside it queries again.
+ *
+ * Async, so neither side interrupts the other: a keystroke here never cancels a
+ * sort the reader started beside the form, and that sort never cancels this.
+ * Answers are drawn in the order they were asked, never older over newer; a
+ * follow-up's answer is ordered with the rest, and the newer answer that
+ * supersedes it carried the same loaded set, so the section it asked for still
+ * arrives. The submit cancels a re-evaluation still in flight, as the sync visit
+ * it replaced was cancelled by the submit's own.
+ */
+let scopedSent = 0;
+let scopedDrawn = 0;
+let latestReevaluation = 0;
+const scopedReevaluations = new Set<() => void>();
+
+/**
+ * A re-evaluation someone else cancelled, owed until the next response. Inertia
+ * cancels every async request in flight when a visit targets another path, and
+ * the reactive endpoint IS another path, so any form's round trip, or a modal's,
+ * cancels this one's. Left cancelled, this form's conditions would answer for an
+ * older state until the reader touched it again. Sent again at once, two forms
+ * would cancel each other for ever; sent at the next response, the round trip
+ * that cancelled it has landed, which is the registry's own rule for a cancelled
+ * follow-up. `undefined` when nothing is owed; the field name it was sent for
+ * otherwise, so that field's hook still runs.
+ */
+let owedReevaluation: string | null | undefined;
+
+// Every re-evaluation sent up to here is the submit's to cancel: none is owed
+// and none is drawn, since the submit carries the latest values and its response
+// redraws the form. A follow-up is never superseded, because a hold waits on one.
+let submittedThrough = 0;
+
+watch(
+    () => deferred?.responses.value,
+    () => {
+        if (owedReevaluation === undefined) {
+            return;
+        }
+
+        const name = owedReevaluation;
+
+        owedReevaluation = undefined;
+        reevaluate(name);
+    },
+);
+
+/**
+ * `reevaluating` is the field a re-evaluation was sent for (null for one naming
+ * none); undefined marks a follow-up, whose bookkeeping is the registry's.
+ */
+function postScoped(
+    body: Parameters<typeof router.post>[1],
+    options: Partial<Parameters<OrielFollowUpVisit>[0]>,
+    reevaluating?: string | null,
+): void {
+    const sequence = ++scopedSent;
+    const isReevaluation = reevaluating !== undefined;
+    let cancel: (() => void) | undefined;
+
+    if (isReevaluation) {
+        latestReevaluation = sequence;
+        owedReevaluation = undefined;
+    }
+
+    router.post((props.reactive ?? "") + window.location.search, body, {
+        ...options,
+        only: [FORM_SCOPE_PROP],
+        async: true,
+        preserveState: true,
+        preserveScroll: true,
+        preserveErrors: true,
+        preserveUrl: true,
+        onCancelToken: (token) => {
+            cancel = token.cancel;
+
+            if (isReevaluation) {
+                scopedReevaluations.add(cancel);
+            }
+
+            options.onCancelToken?.(token);
+        },
+        onCancel: () => {
+            if (isReevaluation && sequence > submittedThrough && sequence === latestReevaluation) {
+                owedReevaluation = reevaluating;
+            }
+
+            options.onCancel?.();
+        },
+        // Drawn as the page updates rather than on success, because the page
+        // update is what every other reader of the response watches: a hold
+        // counting its section's arrival reads the response in the same flush,
+        // and on success it would read the section as still withheld and drop
+        // the submit. Inertia skips this for an answer that lands after the
+        // reader has left the page, which is exactly when it must not draw.
+        onBeforeUpdate: (page) => {
+            const answer = (page?.props as Record<string, unknown> | undefined)?.[FORM_SCOPE_PROP];
+
+            if (sequence > scopedDrawn && (!isReevaluation || sequence > submittedThrough) && typeof answer === "object" && answer !== null) {
+                scopedDrawn = sequence;
+                hold?.show(answer as OrielNode);
+            }
+
+            options.onBeforeUpdate?.();
+        },
+        onFinish: () => {
+            if (cancel !== undefined) {
+                scopedReevaluations.delete(cancel);
+            }
+
+            options.onFinish?.();
+        },
+    });
+}
+
 // Cast because Inertia's FormDataConvertible does not describe a nested plain
 // object, and the form's own state is exactly that: a map of field names to
 // whatever each field holds. Inertia serializes it correctly (it is the same
@@ -466,6 +603,10 @@ function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,
             updated: name,
+            // The state is this form's alone: the server hands it to the form
+            // this names and to no other (the ADR-0048 amendment of 2026-09-24).
+            [REACTIVE_FORM]: props.node.key ?? props.action,
+            ...(enclosingRegion === undefined ? {} : { [REACTIVE_REGION]: enclosingRegion }),
         },
     } as unknown as Parameters<typeof router.post>[1];
 }
@@ -481,6 +622,12 @@ function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
  * because it IS the follow-up.
  */
 function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
+    if (hold !== undefined) {
+        postScoped(reactiveBody(null), options);
+
+        return;
+    }
+
     router.post((props.reactive ?? "") + window.location.search, reactiveBody(null), {
         ...options,
         // A follow-up never interrupts a visit the reader started (ADR-0099),
@@ -557,6 +704,15 @@ function cancelPendingReevaluations(): void {
     }
 
     debounceTimers.clear();
+
+    submittedThrough = scopedSent;
+    owedReevaluation = undefined;
+
+    for (const cancel of scopedReevaluations) {
+        cancel();
+    }
+
+    scopedReevaluations.clear();
 }
 
 onBeforeUnmount(cancelPendingReevaluations);
@@ -1177,6 +1333,64 @@ watch(
     },
     { deep: true },
 );
+
+/**
+ * Whether a node the page built for this position disagrees with what the reader
+ * holds (the ADR-0048 amendment of 2026-09-24): a field the reader sees that it
+ * would not draw, or a field both draw whose seed is not the reader's value. A
+ * rebuild this form did not ask for is serialized from the form's seed, so this
+ * is exactly "the reader has moved the form away from what the page would draw".
+ * A field inside a container either node withholds is parked, not missing or
+ * changed (ADR-0103 D4), and a field that appears is an arrival, not a
+ * disagreement.
+ */
+function divergesFrom(next: OrielNode): boolean {
+    const names = collectFieldNames(next);
+    const withheld = new Set<string>();
+
+    collectWithheldKeys(next, withheld);
+
+    const parked = new Set([...withheld].flatMap((key) => namesInside.get(key) ?? []));
+
+    if ([...renderedFields].some((name) => !names.has(name) && !parked.has(name))) {
+        return true;
+    }
+
+    const seeds: Record<string, FieldValue> = {};
+
+    collectFieldData(next, seeds);
+
+    const data = form.data() as Record<string, unknown>;
+    const parkedNow = parkedNames.value;
+
+    // Only a field the reader sees now: a parked one arriving keeps the reader's
+    // value over its seed by design (ADR-0103 D4).
+    return [...renderedFields].some(
+        (name) =>
+            !parkedNow.has(name) &&
+            Object.prototype.hasOwnProperty.call(seeds, name) &&
+            Object.prototype.hasOwnProperty.call(data, name) &&
+            JSON.stringify(data[name]) !== JSON.stringify(seeds[name]),
+    );
+}
+
+// A rebuild this form did not send: kept off the page while the form asks for
+// itself again, so a field the reader revealed never leaves, not even for the
+// length of the round trip; adopted at once when nothing the reader holds
+// disagrees with it. A tree that moved without changing keeps what is drawn.
+hold?.keep((next, previous) => {
+    if (JSON.stringify(next) === JSON.stringify(previous)) {
+        return true;
+    }
+
+    if (!divergesFrom(next)) {
+        return false;
+    }
+
+    queueMicrotask(() => reevaluate(null));
+
+    return true;
+});
 
 // ADR-0041 S1: a lone wizard child owns the submit. The core refuses steps()
 // beside schema(), so for an action modal this is a guarantee rather than a

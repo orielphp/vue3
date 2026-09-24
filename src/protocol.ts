@@ -54,6 +54,21 @@ export const REACTIVE_ACTION = "action";
 export const REACTIVE_REGION = "region";
 
 /**
+ * The payload member naming the page form a re-evaluation answers (the ADR-0048
+ * amendment of 2026-09-24), matching `Oriel\Oriel\Page::REACTIVE_FORM_KEY`: the
+ * form's key, or its action when it has none. The server hands the posted state
+ * to that form alone.
+ */
+export const REACTIVE_FORM = "form";
+
+/**
+ * The page prop a page form's re-evaluation is answered under, matching
+ * `Oriel\Oriel\Page::FORM_SCOPE_PROP`: the one form the request named, built
+ * against its posted state, beside an envelope the server leaves unbuilt.
+ */
+export const FORM_SCOPE_PROP = "formScope";
+
+/**
  * Dev/prod switch per ADR-0002 tolerance rules. Kept as a call-time check
  * so the consumer bundler's static NODE_ENV replacement decides, and tests
  * can stub the environment.

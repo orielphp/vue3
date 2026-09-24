@@ -1,5 +1,6 @@
 import type { Component, PropType, VNodeChild } from "vue";
-import { defineComponent, h, inject } from "vue";
+import { defineComponent, h, inject, provide, shallowRef, watch } from "vue";
+import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
@@ -58,6 +59,7 @@ function isRenderableNode(value: unknown): value is OrielNode {
     );
 }
 
+
 const OrielNodeRenderer = defineComponent({
     name: "OrielNodeRenderer",
     props: {
@@ -66,9 +68,38 @@ const OrielNodeRenderer = defineComponent({
     setup(props) {
         const injected = inject(registryKey, undefined);
 
+        const shown = shallowRef<OrielNode | null>(null);
+        let decide: ((next: OrielNode, previous: OrielNode) => boolean) | null = null;
+
+        // Sync, so the choice is made before the new node draws: a later flush
+        // would paint the rebuilt node for a frame, which is the flash the hold
+        // exists to prevent.
+        watch(
+            () => props.node,
+            (next, previous) => {
+                const current = shown.value ?? previous;
+
+                shown.value = decide !== null && decide(next, previous) ? current : null;
+            },
+            { flush: "sync" },
+        );
+
+        // Provided by every position; only the component drawn directly here
+        // reads it, because the nearest provider of each component is its own
+        // position's renderer.
+        provide(orielNodeHoldKey, {
+            drawn: () => shown.value ?? props.node,
+            show: (node) => {
+                shown.value = node;
+            },
+            keep: (next) => {
+                decide = next;
+            },
+        });
+
         // .value is read inside the render function so a swapped registry
         // re-renders the tree.
-        return () => renderNode(props.node, injected?.value ?? defaultRegistry());
+        return () => renderNode(shown.value ?? props.node, injected?.value ?? defaultRegistry());
     },
 });
 
