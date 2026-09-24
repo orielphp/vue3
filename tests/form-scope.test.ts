@@ -255,6 +255,12 @@ describe("a page form's own re-evaluation", () => {
         await settle();
 
         expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual" }]);
+
+        // A submit that never started a visit still frees the lane.
+        await type(wrapper, "Plan", "monthly");
+        await settle();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -689,5 +695,16 @@ describe("a form a host mounted by hand", () => {
         expect(postOptions(0)).toMatchObject({ only: ["envelope"] });
         expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "/billing" });
         expect(wrapper.find("[data-host-card]").exists()).toBe(true);
+
+        // Off the lane too, the submit waits for the round trip in flight.
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(hoisted.forms[0]!.submitted).toEqual([]);
+
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual" }]);
     });
 });
