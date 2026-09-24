@@ -538,7 +538,9 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({}, OWNED_PARAMETERS.map(paramName));
     }
 
-    function onPage(page: number): void {
+    // A number on the numbered and simple pagers, and on a cursor table the
+    // opaque token itself, which rides the same page key (ADR-0100 D4).
+    function onPage(page: number | string): void {
         navigate({ page: String(page) });
     }
 

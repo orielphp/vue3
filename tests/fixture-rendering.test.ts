@@ -902,6 +902,17 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         expect(wrapper.find("h1").text()).toBe("View project");
         expect(wrapper.find("[data-slot='infolist']").exists()).toBe(true);
+
+        // ADR-0100 D1: the Edit action sits in the header row beside the
+        // heading, a flex that stacks below sm, inside its own grow(false) item.
+        const header = wrapper.get("h1").element.closest("[data-slot='flex']")!;
+        const edit = [...header.querySelectorAll("a, button")].find((control) => control.textContent?.trim() === "Edit");
+        const actionsItem = edit?.closest("[data-slot='flex']")?.parentElement;
+
+        expect(header.className).toContain("flex-col sm:flex-row");
+        expect(edit).toBeDefined();
+        expect(actionsItem?.parentElement).toBe(header);
+        expect(actionsItem?.className).not.toContain("flex-1");
         expect(wrapper.text()).toContain("Wire protocol v2");
 
         const spanned = wrapper
@@ -1577,6 +1588,29 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(live.text()).toBe("Loading...");
 
         expect(registry.asked).toEqual([["orders", ["envelope"], false]]);
+    },
+
+    // ADR-0100 D4: the two modes that skip the count, from the server's own
+    // output. The simple fixture is page one with more to come; the cursor one
+    // is mid-set, so both of its controls ask for a token.
+    "nodes/table-pagination-simple.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-pagination-simple.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-pagination-previous"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-pagination-next"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("Ada Lovelace");
+    },
+
+    "nodes/table-pagination-cursor.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-pagination-cursor.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-pagination-previous"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-pagination-next"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("Hedy Lamarr");
     },
 
     "nodes/table.json": () => {

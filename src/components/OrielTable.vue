@@ -128,12 +128,17 @@ interface TableColumn {
     verticalAlignment?: string;
 }
 
+// ADR-0100 D4: a simple table carries no total or last page, and a cursor one
+// no page number either; the pagination bar reads which it has.
 interface TablePagination {
-    page: number;
+    page?: number;
     perPage: number | "all";
-    total: number;
-    lastPage: number;
+    total?: number;
+    lastPage?: number;
     pageOptions: (number | "all")[];
+    hasMorePages?: boolean;
+    previousCursor?: string;
+    nextCursor?: string;
 }
 
 // _url is the reserved ADR-0017 D5 sibling of _key: present only when the
@@ -1974,7 +1979,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         </Table>
 
         <OrielTablePagination
-            v-if="pagination && pagination.total > 0"
+            v-if="pagination && (pagination.total ?? props.rows?.length ?? 0) > 0"
             :pagination="pagination"
             :on-page="onPage"
             :on-per-page="onPerPage"

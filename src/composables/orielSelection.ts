@@ -14,7 +14,7 @@ interface SelectionProps {
     // v5.7.5, where updatedTableColumnSearches deselects and resets the page for
     // the same reasons updatedTableSearch does).
     columnSearches?: Record<string, string>;
-    pagination?: { total: number };
+    pagination?: { total?: number };
     // The rendered rows, read ONLY to answer "how many records match" on a
     // table that carries no pagination block (ADR-0071 amendment). See the
     // `total` computed below for why that is the correct answer rather than a
