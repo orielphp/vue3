@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, reactive, type PropType } from "vue";
+import { computed, defineComponent, h, reactive, type PropType } from "vue";
 
 const hoisted = vi.hoisted(() => ({
     post: vi.fn(),
@@ -58,6 +58,7 @@ import { OrielForm, OrielNodeRenderer } from "@/index";
 import { createOrielDeferredRegistry, orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey } from "@/composables/orielPage";
 import { FORM_SCOPE_PROP, REACTIVE_FORM, REACTIVE_KEY } from "@/protocol";
+import { createDefaultRegistry, registryKey } from "@/registry";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -404,12 +405,25 @@ describe("a rebuild the form did not send", () => {
 });
 
 describe("a form a host mounted by hand", () => {
-    it("keeps the envelope transport, since no position of its own draws its answer", async () => {
+    // The position a host component is drawn at belongs to that component, so a
+    // form it mounts inside itself must not take it: drawn there, the form's
+    // answer would replace the host's own node.
+    it("keeps the envelope transport inside another node's position", async () => {
         const node = planForm("monthly");
-        const wrapper = mount(OrielForm, {
-            props: { node, action: "/billing", reactive: PLAN_URL, submitLabel: "Save" },
+        const HostCard = defineComponent({
+            setup() {
+                return () => h("section", { "data-host-card": "" }, [
+                    h(OrielForm, { node, action: "/billing", reactive: PLAN_URL, submitLabel: "Save" }, {
+                        default: () => h(OrielNodeRenderer, { node: node.children![0]! }),
+                    }),
+                ]);
+            },
+        });
+        const registry = createDefaultRegistry({ "host-card": HostCard });
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "host-card" } },
             attachTo: document.body,
-            slots: { default: () => h(OrielNodeRenderer, { node: node.children![0]! }) },
+            global: { provide: { [registryKey as symbol]: computed(() => registry) } },
         });
 
         const input = wrapper.find('[data-slot="input"]');
@@ -420,5 +434,6 @@ describe("a form a host mounted by hand", () => {
 
         expect(postOptions(0)).toMatchObject({ only: ["envelope"] });
         expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "/billing" });
+        expect(wrapper.find("[data-host-card]").exists()).toBe(true);
     });
 });
