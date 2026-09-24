@@ -85,6 +85,16 @@ describe("useOrielPoll", () => {
         wrapper.unmount();
     });
 
+    it("never moves the address bar, since a tick can land after a newer visit", () => {
+        const { wrapper } = mountPoller("live", 5000);
+
+        vi.advanceTimersByTime(5000);
+
+        expect((hoisted.reload.mock.calls[0]![0] as { preserveUrl?: boolean }).preserveUrl).toBe(true);
+
+        wrapper.unmount();
+    });
+
     it("reloads only its own region's prop, on the declared cadence", () => {
         const { wrapper } = mountPoller("live", 5000);
 
