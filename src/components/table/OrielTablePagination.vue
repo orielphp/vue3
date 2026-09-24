@@ -113,7 +113,10 @@ const summaryLabel = computed(() => {
     const total = props.pagination.total ?? 0;
     const perPage = rowsPerPage.value;
     const first = total === 0 ? 0 : (page - 1) * perPage + 1;
-    const last = Math.min(page * perPage, total);
+    // One page holds every row. A records() array sends its default page size
+    // beside all the rows it has, so a range read off perPage would claim fewer
+    // than the page draws (the 2026-09-24 verdict on ADR-0103's member 3).
+    const last = hasPages.value ? Math.min(page * perPage, total) : total;
 
     return props
         .tr("paginationSummary", "Showing :first to :last of :total results")

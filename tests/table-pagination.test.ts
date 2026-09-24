@@ -56,6 +56,18 @@ describe("OrielTable pagination bar", () => {
         expect(wrapper.find('[data-slot="table-pagination-summary"]').text()).toBe("Showing 51 to 57 of 57 results");
     });
 
+    // The maintainer's 2026-09-24 verdict on ADR-0103's member 3: a records()
+    // array keeps its pager, and its summary counts the one page it draws. The
+    // static source sends the default page size with every row it holds, so a
+    // range read off perPage alone claimed "1 to 10" above twelve rows.
+    it("counts every row of a single page, even past the page size", () => {
+        const wrapper = renderTable({
+            pagination: { page: 1, perPage: 10, total: 12, lastPage: 1, pageOptions: [5, 10, 25, 50] },
+        });
+
+        expect(wrapper.find('[data-slot="table-pagination-summary"]').text()).toBe("Showing 1 to 12 of 12 results");
+    });
+
     it("localizes the summary template supplied on the wire", () => {
         const wrapper = renderTable(
             paginated(1, { translations: { ...DEFAULT_TRANSLATIONS, paginationSummary: "Zeige :first bis :last von :total" } }),
