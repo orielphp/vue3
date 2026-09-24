@@ -68,7 +68,28 @@ const description = computed(() => {
 
     return text.replaceAll(":count", String(props.count));
 });
-const fields = computed<OrielNode[]>(() => props.node.children ?? []);
+// ADR-0102. The page's re-evaluation endpoint, on an action whose modal schema
+// reads state, and the latest answer to this modal's own round trip. The answer
+// replaces the FIELDS only: the node's props stay the ones this modal opened
+// with, because a row action's url was filled with its row's key on the way in
+// and the page answers with the table's template, `{key}` and all.
+const reactive = computed(() => (typeof props.node.props?.reactive === "string" ? props.node.props.reactive : undefined));
+const reactiveAction = computed(() => (reactive.value !== undefined ? props.node.key : undefined));
+const answeredFields = ref<OrielNode[] | undefined>(undefined);
+const answeredWrites = ref<string[] | undefined>(undefined);
+
+function onReevaluated(answer: OrielNode | null): void {
+    // An answer for another action, or none at all (the page found no visible
+    // action carrying this key), leaves the modal as it was.
+    if (answer === null || answer.key !== props.node.key) {
+        return;
+    }
+
+    answeredFields.value = answer.children ?? [];
+    answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;
+}
+
+const fields = computed<OrielNode[]>(() => answeredFields.value ?? props.node.children ?? []);
 const submitUrl = computed(() => {
     const action = props.node.props?.action as string | undefined;
 
@@ -449,6 +470,10 @@ onMounted(load);
                         :create-another-label="createAnotherLabel"
                         :hide-submit-action="!hasSubmitAction"
                         :sticky-footer="stickyFooter"
+                        :reactive="reactive"
+                        :reactive-writes="answeredWrites"
+                        :reactive-action="reactiveAction"
+                        @reevaluated="onReevaluated"
                     >
                         <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />
 
