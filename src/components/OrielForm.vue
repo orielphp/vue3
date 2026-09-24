@@ -352,6 +352,60 @@ const shouldFilterToRenderedFields = props.reactive !== undefined;
  * FormRequest validates both and the two cannot drift. Two copies of this would
  * be exactly the second state model D1 refused.
  */
+/**
+ * The state paths of the containers bound to a relation (ADR-0104), read off
+ * the node each time a body is built, so one that arrives late (a withheld
+ * section) is posted like the rest.
+ */
+function collectStatePaths(node: OrielNode, into: Set<string>): void {
+    const path = (node.props as Record<string, unknown> | undefined)?.statePath;
+
+    if (typeof path === "string" && path !== "") {
+        into.add(path);
+    }
+
+    for (const child of node.children ?? []) {
+        collectStatePaths(child, into);
+    }
+
+    for (const children of Object.values(node.slots ?? {})) {
+        for (const child of children) {
+            collectStatePaths(child, into);
+        }
+    }
+}
+
+/**
+ * A relation container's fields are named `team.name`, and the form holds that
+ * as one flat key, but Laravel's validator escapes a dot in a body key, so the
+ * `team.name` rule would never reach it: posted flat, a required field inside
+ * the container would pass empty. They are posted as one nested object instead,
+ * which is also the shape the server saves from (ADR-0104).
+ */
+function nestStatePaths(body: Record<string, unknown>, paths: Set<string>): Record<string, unknown> {
+    if (paths.size === 0) {
+        return body;
+    }
+
+    const nested: Record<string, unknown> = {};
+
+    for (const [key, value] of Object.entries(body)) {
+        const path = [...paths].find((candidate) => key.startsWith(`${candidate}.`));
+
+        if (path === undefined) {
+            nested[key] = value;
+
+            continue;
+        }
+
+        const group = (nested[path] ??= {}) as Record<string, unknown>;
+
+        group[key.slice(path.length + 1)] = value;
+    }
+
+    return nested;
+}
+
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
     let body = data;
 
@@ -361,10 +415,22 @@ function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
         body = Object.fromEntries(Object.entries(body).filter(([key]) => rendered.has(key)));
     }
 
-    return { ...body, ...(props.selection?.() ?? {}), ...(props.submitExtras ?? {}) };
+    const paths = new Set<string>();
+
+    collectStatePaths(props.node, paths);
+
+    return { ...nestStatePaths(body, paths), ...(props.selection?.() ?? {}), ...(props.submitExtras ?? {}) };
 }
 
-if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields) {
+const holdsRelationContainers = (() => {
+    const paths = new Set<string>();
+
+    collectStatePaths(props.node, paths);
+
+    return paths.size > 0;
+})();
+
+if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields || holdsRelationContainers) {
     form.transform((data) => bodyFrom(data as Record<string, unknown>));
 }
 
