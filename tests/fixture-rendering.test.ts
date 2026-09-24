@@ -62,13 +62,17 @@ function recordingDeferredRegistry(): OrielDeferredRegistry & { asked: [string, 
         asked,
         request: (key, only, renew = false) => {
             asked.push([key, only, renew]);
+
+            return true;
         },
+        isWaiting: () => false,
         arrived: () => {},
         headers: () => ({}),
         supersede: () => {},
         isOwed: () => false,
         responses: vueRef(0),
         responded: () => {},
+        settled: vueRef(0),
     };
 }
 

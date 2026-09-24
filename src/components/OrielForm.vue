@@ -25,7 +25,7 @@ import { postFormSave } from "@/lib/formSave";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { bareTemplateNameFor, deepCloneRow, templateNameFor } from "@/lib/itemFields";
 import { precognitionGuard } from "@/lib/precognition";
-import { orielLoadedHeaders, useOrielDeferredRegistry } from "@/composables/orielDeferred";
+import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import type { OrielNode } from "@/protocol";
 import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -423,16 +423,7 @@ function reevaluate(name: string | null): void {
         return;
     }
 
-    // Cast because Inertia's FormDataConvertible does not describe a nested plain
-    // object, and the form's own state is exactly that: a map of field names to
-    // whatever each field holds. Inertia serializes it correctly (it is the same
-    // shape a submit sends); only the type is narrower than the runtime.
-    const body = {
-        [REACTIVE_KEY]: {
-            state: form.data() as Record<string, unknown>,
-            updated: name,
-        },
-    } as unknown as Parameters<typeof router.post>[1];
+    const body = reactiveBody(name);
 
     const only = [enclosingRegion === undefined ? "envelope" : orielRegionPropPath(enclosingRegion)];
 
@@ -464,6 +455,39 @@ function reevaluate(name: string | null): void {
             preserveUrl: true,
         },
     );
+}
+
+// Cast because Inertia's FormDataConvertible does not describe a nested plain
+// object, and the form's own state is exactly that: a map of field names to
+// whatever each field holds. Inertia serializes it correctly (it is the same
+// shape a submit sends); only the type is narrower than the runtime.
+function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
+    return {
+        [REACTIVE_KEY]: {
+            state: form.data() as Record<string, unknown>,
+            updated: name,
+        },
+    } as unknown as Parameters<typeof router.post>[1];
+}
+
+/**
+ * How a withheld container inside this page form fetches its content
+ * (ADR-0103): the same re-evaluation a live field sends, naming no field, so
+ * the page builds that content against what the reader has entered. A plain
+ * reload would rebuild this form from its defaults, so a condition inside the
+ * arriving content would read the defaults and the fields the reader's own
+ * state had revealed would vanish. The registry owns the scope, the loaded set
+ * and the bookkeeping; this owns only the transport, and it supersedes nothing,
+ * because it IS the follow-up.
+ */
+function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
+    router.post((props.reactive ?? "") + window.location.search, reactiveBody(null), {
+        ...options,
+        preserveState: true,
+        preserveScroll: true,
+        preserveErrors: true,
+        preserveUrl: true,
+    });
 }
 
 /**
@@ -611,6 +635,14 @@ let savePending = false;
 let committed: Record<string, unknown> = { ...initialData };
 
 function saveForm(): void {
+    if (props.save === undefined) {
+        return;
+    }
+
+    sendWhenArrived(saveNow);
+}
+
+function saveNow(): void {
     const target = props.save;
 
     if (target === undefined) {
@@ -704,7 +736,7 @@ async function sendSave(target: { url: string; method?: string }): Promise<void>
 
         if (savePending) {
             savePending = false;
-            saveForm();
+            saveNow();
         }
     }
 }
@@ -837,6 +869,7 @@ const orphanNotice = computed(
 provide(orielFormSaveKey, { save: saveForm, saving: computed(() => saving.value) });
 
 const context: OrielFormContext = {
+    followUp: props.reactive !== undefined && props.reactiveAction === undefined ? followUpVisit : undefined,
     value: (name) => fields[name],
     setValue: (name, value) => {
         fields[name] = value;
@@ -1088,6 +1121,127 @@ if (modal) {
     });
 }
 
+/**
+ * The keys of every withheld container inside this form (ADR-0103), read off
+ * the node, which names each one whether or not its placeholder has entered
+ * the viewport. An option modal is a form of its own and keeps its own.
+ */
+function collectWithheldKeys(node: OrielNode, into: Set<string>): void {
+    if (node.props?.withheld !== undefined && node.key !== undefined) {
+        into.add(node.key);
+    }
+
+    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
+        return;
+    }
+
+    for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
+        collectWithheldKeys(child, into);
+    }
+}
+
+const withheldKeys = computed(() => {
+    const keys = new Set<string>();
+    collectWithheldKeys(props.node, keys);
+
+    return keys;
+});
+
+const reloadScope = useOrielReloadScope();
+
+/**
+ * THE PRE-ARRIVAL SEND (ADR-0103), decided as a HOLD. A request carrying this
+ * form's body, the submit or the ADR-0068 save that sends the same body, waits
+ * until every withheld container inside the form has arrived, and asks for any
+ * that has not been asked for yet, since one below the fold or in a closed tab
+ * would otherwise never be. Sent early it would post none of those fields, so
+ * the server's rules would fail a required one the reader never saw, and on an
+ * edit screen they hold the record's values. Carrying the loaded set so the
+ * server skipped those rules was refused: a client could then name any section
+ * to skip its validation. The server stays strict either way; this only stops
+ * the client sending what it knows is incomplete.
+ *
+ * A follow-up that fails leaves the hold dropped with nothing sent, the reader
+ * having seen Inertia's own error, and the next press asks again. One that
+ * cannot be asked at all (the attempt cap, or no page) sends at once and lets
+ * the server answer.
+ */
+const holding = ref(false);
+const heldSends = new Set<() => void>();
+
+function askWithheld(keys: Iterable<string>): boolean {
+    let pending = false;
+
+    for (const key of keys) {
+        if (deferred !== undefined && reloadScope !== undefined && deferred.request(key, reloadScope, false, context.followUp)) {
+            pending = true;
+        }
+    }
+
+    return pending;
+}
+
+function release(send: boolean): void {
+    const sends = [...heldSends];
+
+    heldSends.clear();
+    holding.value = false;
+
+    if (send) {
+        for (const run of sends) {
+            run();
+        }
+    }
+}
+
+function sendWhenArrived(send: () => void): void {
+    if (withheldKeys.value.size === 0) {
+        send();
+
+        return;
+    }
+
+    heldSends.add(send);
+
+    if (holding.value) {
+        return;
+    }
+
+    holding.value = true;
+
+    if (!askWithheld(withheldKeys.value)) {
+        release(true);
+    }
+}
+
+// After the render, so an arrival has already replaced its placeholder.
+watch(
+    [withheldKeys, () => deferred?.responses.value, () => deferred?.settled.value],
+    () => {
+        if (!holding.value) {
+            return;
+        }
+
+        const now = withheldKeys.value;
+
+        if (now.size === 0) {
+            release(true);
+
+            return;
+        }
+
+        // Cancelled rather than failed, usually by a same-scope visit that will
+        // fill them anyway; asked again so the hold does not read the gap as
+        // nothing coming.
+        askWithheld([...now].filter((key) => deferred?.isOwed(key) === true));
+
+        if (![...now].some((key) => deferred?.isWaiting(key) === true)) {
+            release(false);
+        }
+    },
+    { flush: "post" },
+);
+
 // ADR-0093. Which button was pressed, read by onSuccess below. It is a plain
 // ref rather than anything on the modal context because BOTH ends live here:
 // the click handler sets it before the native submit event fires, and the
@@ -1099,6 +1253,10 @@ const keepOpenThisSubmit = ref(false);
 
 function onSubmit(): void {
     cancelPendingReevaluations();
+    sendWhenArrived(submitNow);
+}
+
+function submitNow(): void {
     runBeforeSubmit();
 
     // A fresh submit retires the previous one's verdict (ADR-0074). Left set, a
@@ -1174,7 +1332,7 @@ function onSubmit(): void {
             :class="stickyFooter ? 'bg-background sticky bottom-0 z-10 py-2' : ''"
             :data-oriel-sticky-footer="stickyFooter ? '' : undefined"
         >
-            <Button v-if="!props.hideSubmitAction" type="submit" class="w-fit" :disabled="form.processing">
+            <Button v-if="!props.hideSubmitAction" type="submit" class="w-fit" :disabled="form.processing || holding">
                 {{ submitLabel }}
             </Button>
             <!--
@@ -1192,7 +1350,7 @@ function onSubmit(): void {
                 type="submit"
                 variant="secondary"
                 class="w-fit"
-                :disabled="form.processing"
+                :disabled="form.processing || holding"
                 data-slot="create-another"
                 @click="keepOpenThisSubmit = true"
             >

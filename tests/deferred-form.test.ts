@@ -1,0 +1,351 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reactive } from "vue";
+
+const hoisted = vi.hoisted(() => ({
+    post: vi.fn(),
+    reload: vi.fn(),
+    forms: [] as Array<{ submitted: unknown[]; keys: string[] }>,
+    sent: [] as Array<{ method: string; url: string; data: unknown }>,
+}));
+
+// A stub form whose defaults() widens the posted key set the way Inertia's does,
+// so a field that arrives late is visible in what the form would send.
+vi.mock("@inertiajs/vue3", () => ({
+    router: { post: hoisted.post, reload: hoisted.reload, visit: vi.fn(), get: vi.fn() },
+    usePage: () => ({ props: {} }),
+    useForm: (_method: string, _url: string, data: Record<string, unknown>) => {
+        const keys = Object.keys(data);
+        const form = reactive({
+            ...data,
+            errors: {} as Record<string, string>,
+            processing: false,
+            submitted: [] as unknown[],
+            keys,
+            transform: () => {},
+            defaults: (fields: Record<string, unknown>) => {
+                for (const [key, value] of Object.entries(fields)) {
+                    if (!keys.includes(key)) {
+                        keys.push(key);
+                    }
+
+                    (form as Record<string, unknown>)[key] = value;
+                }
+            },
+            data: () => Object.fromEntries(keys.map((key) => [key, (form as Record<string, unknown>)[key]])),
+            setError: () => {},
+            clearErrors: () => {},
+            validate: () => {},
+            submit(options?: unknown) {
+                form.submitted.push(form.data());
+                (options as { onSuccess?: () => void } | undefined)?.onSuccess?.();
+            },
+            reset: () => {},
+            setValidationTimeout: () => {},
+        });
+
+        hoisted.forms.push(form as unknown as { submitted: unknown[]; keys: string[] });
+
+        return form;
+    },
+    http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
+}));
+
+vi.mock("@/lib/nonVisit", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/lib/nonVisit")>();
+
+    return {
+        ...actual,
+        sendJson: (method: string, url: string, data: unknown) => {
+            hoisted.sent.push({ method, url, data });
+
+            return Promise.resolve({ ok: true, data: {} });
+        },
+    };
+});
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { createOrielDeferredRegistry, orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
+import { orielEnvelopePropKey } from "@/composables/orielPage";
+import { REACTIVE_KEY } from "@/protocol";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+/**
+ * ADR-0103, the renderer half: a layout container deferred inside a page form.
+ * Rule 9 governs: the property under test is the REQUEST the form makes, and
+ * above all the submit it does NOT send while a section is still withheld.
+ */
+
+type VisitOptions = {
+    only?: string[];
+    headers?: Record<string, string>;
+    onCancelToken?: (token: { cancel: () => void }) => void;
+    onBeforeUpdate?: () => void;
+    onCancel?: () => void;
+    onFinish?: () => void;
+};
+
+const REACTIVE_URL = "/projects/1/_oriel/reactive";
+
+function budgetSection(arrived: boolean): OrielNode {
+    return arrived
+        ? {
+            type: "section",
+            key: "budget",
+            props: { heading: "Budget" },
+            children: [{ type: "text-input", props: { name: "budget", label: "Budget", default: "1200" } }],
+        }
+        : { type: "section", key: "budget", props: { heading: "Budget", withheld: "visible" } };
+}
+
+function formNode(arrived: boolean, props: Record<string, unknown> = { reactive: REACTIVE_URL }, extra: OrielNode[] = []): OrielNode {
+    return {
+        type: "form",
+        props: { action: "/projects/1", submitLabel: "Save", ...props },
+        children: [
+            { type: "text-input", props: { name: "name", label: "Name", default: "Atlas" } },
+            budgetSection(arrived),
+            ...extra,
+        ],
+    };
+}
+
+function mountForm(node: OrielNode, registry: OrielDeferredRegistry = createOrielDeferredRegistry()) {
+    return mount(OrielNodeRenderer, {
+        props: { node },
+        attachTo: document.body,
+        global: { provide: { [orielDeferredKey as symbol]: registry, [orielEnvelopePropKey as symbol]: "envelope" } },
+    });
+}
+
+function postOptions(index: number): VisitOptions {
+    return hoisted.post.mock.calls[index]![2] as VisitOptions;
+}
+
+function submitted(): unknown[] {
+    return hoisted.forms[hoisted.forms.length - 1]!.submitted;
+}
+
+beforeEach(() => {
+    hoisted.post.mockReset();
+    hoisted.reload.mockReset();
+    hoisted.forms = [];
+    hoisted.sent = [];
+    window.history.replaceState({}, "", "/projects/1/edit");
+    // The placeholder's own observer never fires in these tests, so every ask
+    // below is the HOLD's, not the viewport's.
+    vi.stubGlobal("IntersectionObserver", class {
+        observe(): void {}
+        disconnect(): void {}
+    });
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+});
+
+describe("a submit pressed before a withheld section arrives", () => {
+    it("is held, asks for the section at once through the form's own re-evaluation, and is sent once it arrives", async () => {
+        const wrapper = mountForm(formNode(false));
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(submitted()).toHaveLength(0);
+        expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeDefined();
+
+        await flushPromises();
+
+        // The follow-up IS the re-evaluation, naming no field, carrying the
+        // loaded set, so the section is built against the reader's entries.
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(hoisted.post.mock.calls[0]![0]).toBe(REACTIVE_URL);
+        expect(hoisted.post.mock.calls[0]![1]).toEqual({ [REACTIVE_KEY]: { state: { name: "Atlas" }, updated: null } });
+        expect(postOptions(0)).toMatchObject({
+            only: ["envelope"],
+            headers: { "X-Oriel-Loaded": "budget" },
+            preserveState: true,
+            preserveUrl: true,
+            preserveErrors: true,
+        });
+        expect(submitted()).toHaveLength(0);
+
+        postOptions(0).onBeforeUpdate?.();
+        await wrapper.setProps({ node: formNode(true) });
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        // Sent exactly once, and carrying the field that arrived.
+        expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
+        expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeUndefined();
+    });
+
+    it("is sent at once when nothing inside the form is withheld", async () => {
+        // The positive control: without it, "held" passes just as happily on a
+        // form that never sends anything.
+        const wrapper = mountForm(formNode(true));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(hoisted.reload).not.toHaveBeenCalled();
+    });
+
+    it("asks through the plain scope reload when the form has nothing reactive", async () => {
+        const wrapper = mountForm(formNode(false, {}));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        expect(hoisted.reload.mock.calls[0]![0]).toMatchObject({ only: ["envelope"], headers: { "X-Oriel-Loaded": "budget" } });
+        expect(submitted()).toHaveLength(0);
+    });
+
+    it("is dropped with nothing sent when the follow-up fails, and the next press asks again", async () => {
+        const wrapper = mountForm(formNode(false));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        // A failure: Inertia finishes the request with no update and no cancel.
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        expect(submitted()).toHaveLength(0);
+        expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeUndefined();
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(submitted()).toHaveLength(0);
+    });
+
+    it("asks again when the follow-up is cancelled, rather than reading the gap as nothing coming", async () => {
+        const wrapper = mountForm(formNode(false));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        postOptions(0).onCancel?.();
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeDefined();
+
+        postOptions(1).onBeforeUpdate?.();
+        await wrapper.setProps({ node: formNode(true) });
+        postOptions(1).onFinish?.();
+        await flushPromises();
+
+        expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
+    });
+
+    it("is sent once however many times it is pressed while held", async () => {
+        const wrapper = mountForm(formNode(false));
+
+        await wrapper.find("form").trigger("submit");
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+
+        postOptions(0).onBeforeUpdate?.();
+        await wrapper.setProps({ node: formNode(true) });
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        expect(submitted()).toHaveLength(1);
+    });
+
+    it("asks for a withheld tab the reader never opened", async () => {
+        const tabs: OrielNode = {
+            type: "tabs",
+            props: { label: "Detail", translations: { hasErrors: "Contains errors" } },
+            children: [
+                { type: "tab", key: "overview", props: { label: "Overview" }, children: [{ type: "text", props: { content: "Overview" } }] },
+                { type: "tab", key: "notes", props: { label: "Notes", withheld: "visible" } },
+            ],
+        };
+        const wrapper = mountForm({
+            type: "form",
+            props: { action: "/projects/1", submitLabel: "Save", reactive: REACTIVE_URL },
+            children: [{ type: "text-input", props: { name: "name", label: "Name", default: "Atlas" } }, tabs],
+        });
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(submitted()).toHaveLength(0);
+        expect(postOptions(0).headers).toEqual({ "X-Oriel-Loaded": "notes" });
+    });
+});
+
+describe("the ADR-0068 save that sends the same body", () => {
+    it("is held the same way, and sent once the section arrives", async () => {
+        const saving = (arrived: boolean) => formNode(arrived, { reactive: REACTIVE_URL, save: { url: "/projects/1/save" } }, [
+            { type: "toggle", props: { name: "featured", label: "Featured", savesOnChange: true } },
+        ]);
+        const wrapper = mountForm(saving(false));
+
+        await wrapper.find('[role="switch"]').trigger("click");
+        await flushPromises();
+
+        expect(hoisted.sent).toHaveLength(0);
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+
+        postOptions(0).onBeforeUpdate?.();
+        await wrapper.setProps({ node: saving(true) });
+        postOptions(0).onFinish?.();
+        await flushPromises();
+
+        expect(hoisted.sent).toHaveLength(1);
+        expect(hoisted.sent[0]!.data).toMatchObject({ budget: "1200", featured: true });
+    });
+});
+
+describe("the placeholder of a section inside a form", () => {
+    let observers: IntersectionObserverCallback[] = [];
+
+    beforeEach(() => {
+        observers = [];
+        vi.stubGlobal("IntersectionObserver", class {
+            constructor(callback: IntersectionObserverCallback) {
+                observers.push(callback);
+            }
+
+            observe(): void {}
+            disconnect(): void {}
+        });
+    });
+
+    it("asks through the form's re-evaluation when the form is reactive", async () => {
+        mountForm(formNode(false));
+
+        observers[0]!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+        await flushPromises();
+
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        expect(hoisted.post.mock.calls[0]![0]).toBe(REACTIVE_URL);
+        expect(postOptions(0).headers).toEqual({ "X-Oriel-Loaded": "budget" });
+    });
+
+    it("asks through the plain reload when it is not", async () => {
+        mountForm(formNode(false, {}));
+
+        observers[0]!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+        await flushPromises();
+
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+    });
+});

@@ -1,5 +1,6 @@
 import type { ComputedRef, InjectionKey, Ref, WritableComputedRef } from "vue";
 import { computed, inject, ref } from "vue";
+import type { OrielFollowUpVisit } from "@/composables/orielDeferred";
 
 /**
  * The narrow contract a field adapter needs from its enclosing OrielForm:
@@ -96,6 +97,14 @@ export interface OrielFormContext {
      * everything else does not have to invent one.
      */
     onBeforeSubmit?(callback: () => void): void;
+    /**
+     * How a withheld container inside this form asks for its content
+     * (ADR-0103): the form's own reactive re-evaluation, so what arrives is
+     * built against the reader's entries rather than the form's defaults.
+     * Absent on a form with nothing reactive, whose content the plain scope
+     * reload builds identically, and on every nested context.
+     */
+    followUp?: OrielFollowUpVisit;
 }
 
 export interface ScopedValidationOutcome {

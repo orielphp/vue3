@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import OrielRegionSkeleton from "@/components/region/OrielRegionSkeleton.vue";
 import { useOrielDeferredRegistry, useOrielReloadScope } from "@/composables/orielDeferred";
+import { orielFormKey } from "@/composables/orielForm";
 import { isDev, type OrielNode } from "@/protocol";
 
 /**
@@ -22,6 +23,8 @@ const props = defineProps<{
 
 const registry = useOrielDeferredRegistry();
 const scope = useOrielReloadScope();
+// Inside a form, the form decides how the content is fetched (ADR-0103).
+const form = inject(orielFormKey, undefined);
 const page = usePage();
 const skeleton = ref<InstanceType<typeof OrielRegionSkeleton> | null>(null);
 
@@ -47,7 +50,7 @@ function ask(renew: boolean): void {
         return;
     }
 
-    registry.request(key, scope, renew);
+    registry.request(key, scope, renew, form?.followUp);
 }
 
 onMounted(() => {

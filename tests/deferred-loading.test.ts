@@ -175,12 +175,66 @@ describe("the loaded-set registry", () => {
         }
 
         consoleSpies.warn.mockImplementation(() => {});
-        registry.request("orders", ["envelope"]);
+        // Answered, so a form holding its submit knows nothing is coming (ADR-0103).
+        expect(registry.request("orders", ["envelope"])).toBe(false);
         await Promise.resolve();
 
         expect(hoisted.reload).toHaveBeenCalledTimes(3);
         expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('withholding the deferred node "orders"'));
         consoleSpies.warn.mockClear();
+    });
+
+    it("hands the whole coalesced follow-up to the visit an asking form supplies (ADR-0103)", async () => {
+        const registry = createOrielDeferredRegistry();
+        const visit = vi.fn();
+
+        expect(registry.request("budget", ["envelope"], false, visit)).toBe(true);
+        registry.request("activity", ["envelope"]);
+        await Promise.resolve();
+
+        // One request for the scope, through the form's transport, carrying
+        // both keys and the registry's own bookkeeping.
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        expect(visit).toHaveBeenCalledTimes(1);
+        expect(visit.mock.calls[0]![0]).toMatchObject({ only: ["envelope"], headers: { "X-Oriel-Loaded": "budget,activity" } });
+
+        const options = visit.mock.calls[0]![0] as ReloadOptions;
+
+        expect(registry.isWaiting("budget")).toBe(true);
+        options.onBeforeUpdate?.();
+        options.onFinish?.();
+        expect(registry.isWaiting("budget")).toBe(false);
+    });
+
+    it("still reloads the scope when no asking node supplies a visit", async () => {
+        // The control for the test above.
+        const registry = createOrielDeferredRegistry();
+
+        registry.request("activity", ["envelope"]);
+        await Promise.resolve();
+
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        expect(reloadCall(0)).toMatchObject({ only: ["envelope"], preserveUrl: true, preserveErrors: true });
+    });
+
+    it("counts every finish, landed, failed or cancelled, and knows what is waiting in any scope", async () => {
+        const registry = createOrielDeferredRegistry();
+
+        registry.request("orders", ["envelope"]);
+        registry.request("feed", ["regions.feed"]);
+        await Promise.resolve();
+
+        expect(registry.isWaiting("orders")).toBe(true);
+        expect(registry.isWaiting("feed")).toBe(true);
+        expect(registry.isWaiting("nothing")).toBe(false);
+        expect(registry.settled.value).toBe(0);
+
+        land(0);
+        reloadCall(1).onFinish?.();
+
+        expect(registry.settled.value).toBe(2);
+        expect(registry.isWaiting("orders")).toBe(false);
+        expect(registry.isWaiting("feed")).toBe(false);
     });
 
     it("counts only follow-ups that landed, so a failing one keeps retrying", async () => {
