@@ -158,6 +158,51 @@ describe("a dotted field on a save that does not navigate", () => {
 
     // The toggle's own error would go on the edit alone (retire-on-edit), so the one
     // asserted is a field the save CARRIED and the reader never touched.
+    // A field a reactive answer reveals joins the form's names, so what a save
+    // carried for it is known: accepted, it becomes what the server holds, and
+    // a later refusal puts that back.
+    it("rolls a revealed dotted field back to the value its last accepted save carried", async () => {
+        const node: OrielNode = {
+            type: "form",
+            props: { action: "/members/1", save: { url: "/members/1/save" }, reactive: "/members/1/_oriel/reactive", submitLabel: "Save" },
+            children: [{ type: "text-input", props: { name: "kind", label: "Kind", live: true } }],
+        };
+        const answer: OrielNode = {
+            ...node,
+            children: [
+                node.children![0]!,
+                { type: "fieldset", props: { label: "Team" }, children: [{ type: "toggle", props: { name: "team.active", label: "Active", savesOnChange: true } }] },
+            ],
+        };
+
+        vi.spyOn(router, "post").mockImplementation((_url, _data, options) => {
+            options?.onStart?.({} as never);
+            options?.onBeforeUpdate?.({ props: { formScope: answer } } as never);
+            options?.onFinish?.({} as never);
+        });
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        await wrapper.find("input").setValue("staff");
+        await wrapper.find("input").trigger("input");
+        await vi.waitFor(() => expect(wrapper.find('[role="switch"]').exists()).toBe(true));
+
+        await wrapper.find('[role="switch"]').trigger("click");
+        await settle();
+
+        hoisted.results.push({ ok: false, failure: { kind: "forbidden", status: 403, body: {} } });
+        await wrapper.find('[role="switch"]').trigger("click");
+        await settle();
+
+        expect(hoisted.sent).toEqual([
+            { kind: "staff", team: { active: true } },
+            { kind: "staff", team: { active: false } },
+        ]);
+        expect(wrapper.find('[role="switch"]').attributes("aria-checked")).toBe("true");
+
+        wrapper.unmount();
+    });
+
     it("retires the error an accepted save answered on a field it carried", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: savableTeam() }, attachTo: document.body });
         const form = hoisted.forms[hoisted.forms.length - 1]!;

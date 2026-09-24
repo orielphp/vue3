@@ -1746,7 +1746,6 @@ function submitNow(): void {
             modal?.succeeded?.();
 
             if (modal && !modal.keepOpen && !another) {
-                keepDefaultsFlat();
                 modal.close();
 
                 return;
