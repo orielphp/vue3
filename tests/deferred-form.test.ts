@@ -171,6 +171,8 @@ function submitted(): unknown[] {
 
 beforeEach(() => {
     hoisted.post.mockReset();
+    // A visit Inertia starts calls onStart synchronously inside router.post.
+    hoisted.post.mockImplementation((_url: string, _body: unknown, options: { onStart?: () => void }) => options.onStart?.());
     hoisted.reload.mockReset();
     hoisted.forms = [];
     hoisted.sent = [];
