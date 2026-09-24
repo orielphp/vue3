@@ -176,6 +176,10 @@ function fire(name: string, poll: RegionPoll): void {
         // A tick re-renders the region, so it names what is loaded there or a
         // loaded deferred node would fall back to its loader (ADR-0099).
         ...orielLoadedHeaders(activeOrielDeferredRegistry()),
+        // A tick is async and nothing supersedes it, so one sent before a sort
+        // can land after it; Inertia would then write the tick's older URL.
+        // The same rule as a deferred follow-up (ADR-0099 delta 5).
+        preserveUrl: true,
         onSuccess: () => {
             poll.backoff = 1;
             // Ramps on EVERY success with no change check. That is not a
