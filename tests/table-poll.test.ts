@@ -85,21 +85,30 @@ describe("a table's poll", () => {
     });
 
     // THE ONE THAT COULD NOT BE INHERITED. `router.reload` is async and
-    // non-interruptible; `router.get` is neither. Nothing upstream makes one
-    // cancel the other, so the only thing that keeps a poll from clobbering a
-    // sort is that both address the SAME prop — the later response replaces the
-    // earlier one wholesale rather than merging a stale slice into a fresh page.
-    it("addresses the same prop as a sort in flight beside it", () => {
+    // non-interruptible; `router.get` is neither, so nothing upstream makes one
+    // cancel the other. This test used to rest on both addressing the SAME prop,
+    // reasoning that the later response replaces the earlier wholesale. That was
+    // the defect rather than the guard: a tick carrying the older URL that lands
+    // later replaces the fresh rows with stale ones (ADR-0100's filed sibling,
+    // confirmed by execution). So the sort now holds the tick until it finishes,
+    // and the tick that follows still addresses the sort's own scope.
+    it("holds its tick while a sort in the same region is in flight, then addresses the sort's scope", () => {
         const { wrapper, state } = mountPolledTable({ region: "members", interval: 5000 });
 
         state.setSort("name", "asc");
         vi.advanceTimersByTime(5000);
 
-        const sortScope = (hoisted.get.mock.calls.at(-1)![2] as { only?: string[] }).only;
+        expect(hoisted.reload).not.toHaveBeenCalled();
+
+        const sort = hoisted.get.mock.calls.at(-1)![2] as { only?: string[]; onFinish: () => void };
+
+        sort.onFinish();
+        vi.advanceTimersByTime(5000);
+
         const pollScope = (hoisted.reload.mock.calls.at(-1)![0] as { only?: string[] }).only;
 
-        expect(sortScope).toEqual(["regions.members"]);
-        expect(pollScope).toEqual(sortScope);
+        expect(sort.only).toEqual(["regions.members"]);
+        expect(pollScope).toEqual(sort.only);
 
         wrapper.unmount();
     });

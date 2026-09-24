@@ -9,7 +9,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock("@inertiajs/vue3", () => ({ router: { reload: hoisted.reload } }));
 
-const { activeOrielPolls, useOrielPoll } = await import("@/composables/orielPoll");
+const { activeOrielPolls, supersedeOrielPolls, useOrielPoll } = await import("@/composables/orielPoll");
 
 const spies = installConsoleGuard();
 
@@ -413,6 +413,61 @@ describe("useOrielPoll", () => {
         vi.advanceTimersByTime(60_000);
         expect(hoisted.reload).not.toHaveBeenCalled();
         expect(activeOrielPolls()).toEqual({});
+
+        wrapper.unmount();
+    });
+
+    // ADR-0100's filed sibling, confirmed by execution: preserveUrl keeps the
+    // address bar, but a tick sent before a state visit in ITS OWN region still
+    // carries the older state, and nothing superseded it, so it landed after
+    // the visit and put the older rows back. Rule 9: the request is the property.
+    it("cancels its region's tick in flight when a state visit in that region supersedes it", () => {
+        const { wrapper } = mountPoller("feed", 5000);
+        const cancel = vi.fn();
+
+        vi.advanceTimersByTime(5000);
+        (hoisted.reload.mock.calls[0]![0] as { onCancelToken: (token: { cancel: () => void }) => void }).onCancelToken({ cancel });
+
+        const release = supersedeOrielPolls(["regions.feed"]);
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+
+        release();
+        wrapper.unmount();
+    });
+
+    it("holds its region's ticks until the superseding visit finishes, then resumes", () => {
+        const { wrapper } = mountPoller("feed", 5000);
+
+        const release = supersedeOrielPolls(["regions.feed"]);
+
+        // A tick fired DURING the visit would read the older URL too, so it waits.
+        vi.advanceTimersByTime(15_000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+
+        release();
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+
+        wrapper.unmount();
+    });
+
+    it("leaves another region's poll alone, and does nothing for a visit with no scope", () => {
+        const { wrapper } = mountPoller("feed", 5000);
+        const cancel = vi.fn();
+
+        vi.advanceTimersByTime(5000);
+        (hoisted.reload.mock.calls[0]![0] as { onCancelToken: (token: { cancel: () => void }) => void }).onCancelToken({ cancel });
+
+        supersedeOrielPolls(["regions.other"])();
+        supersedeOrielPolls(undefined)();
+
+        expect(cancel).not.toHaveBeenCalled();
+
+        // The positive control: the same region's own tick is still the next one out.
+        settle();
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
 
         wrapper.unmount();
     });
