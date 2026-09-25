@@ -255,15 +255,17 @@ describe("a slider's names and state for assistive technology", () => {
         wrapper.unmount();
     });
 
-    it("takes a disabled slider out of the tab order, and gives it back", async () => {
+    it("takes a disabled slider out of the tab order and says so, and gives it back", async () => {
         const node = sliderForm({ disabled: true });
         const wrapper = await mounted(node);
 
         expect(wrapper.find('[role="slider"]').attributes("tabindex")).toBeUndefined();
+        expect(wrapper.find('[role="slider"]').attributes("aria-disabled")).toBe("true");
         expect(wrapper.find(".noUi-target").attributes("disabled")).toBeDefined();
 
         await wrapper.setProps({ node: sliderForm({ disabled: false }) });
         await vi.waitFor(() => expect(wrapper.find('[role="slider"]').attributes("tabindex")).toBe("0"));
+        expect(wrapper.find('[role="slider"]').attributes("aria-disabled")).toBeUndefined();
 
         wrapper.unmount();
     });

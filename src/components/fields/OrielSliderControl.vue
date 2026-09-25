@@ -98,6 +98,10 @@ function applyHandleAttributes(): void {
         setAttribute(handle, "aria-labelledby", labelledBy === "" ? undefined : labelledBy);
         setAttribute(handle, "aria-describedby", props.describedBy);
         setAttribute(handle, "aria-invalid", props.invalid === true ? "true" : undefined);
+        // noUiSlider's disable() only takes the handle out of the tab order, so
+        // a disabled handle was still announced as an ordinary slider, in v5
+        // too. The state is said where the role is.
+        setAttribute(handle, "aria-disabled", props.disabled === true ? "true" : undefined);
     });
 }
 
@@ -185,7 +189,13 @@ watch(
 
 watch(() => [props.labelledBy, props.describedBy, props.invalid, handleNames.value], applyHandleAttributes);
 
-watch(() => props.disabled, applyDisabled);
+watch(
+    () => props.disabled,
+    () => {
+        applyDisabled();
+        applyHandleAttributes();
+    },
+);
 
 /** Leaving the slider, not moving between its own handles, is the blur. */
 function onFocusOut(event: FocusEvent): void {
