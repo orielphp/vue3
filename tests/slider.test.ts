@@ -25,6 +25,7 @@ supportCssSupports();
 
 afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.documentElement.style.removeProperty("direction");
 });
 
@@ -316,5 +317,104 @@ describe("the wrap contract", () => {
             .map((path) => path.slice(root.length + 1));
 
         expect(naming).toEqual(["components/fields/OrielSliderControl.vue"]);
+    });
+});
+
+// ADR-0048 D7 to D10: a live slider re-evaluates through its form's scoped
+// transport, once per change it sends. The state follows `change`, so a key
+// press is one change; leaving the slider afterwards is not a second one.
+describe("a live slider", () => {
+    function reevaluations(): string[] {
+        const urls: string[] = [];
+
+        // A live field also sends a Precognition validate, through fetch.
+        vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 204, headers: { precognition: "true", "precognition-success": "true" } })));
+
+        vi.spyOn(router, "post").mockImplementation((url, _data, options) => {
+            urls.push(String(url));
+            options?.onStart?.({} as never);
+            options?.onFinish?.({} as never);
+        });
+
+        return urls;
+    }
+
+    it.each([
+        ["live()", { live: true }],
+        ["live(onBlur: true)", { live: true, liveOnBlur: true }],
+    ])("re-evaluates once for a change and the blur after it, under %s", async (_label, live) => {
+        const urls = reevaluations();
+        const wrapper = await mounted(sliderForm({ step: 10, default: 40, ...live }, { reactive: "/prices/_oriel/reactive" }));
+        const handle = wrapper.find('[role="slider"]');
+
+        await handle.trigger("keydown", { key: "ArrowRight" });
+        await flushPromises();
+        await handle.trigger("focusout", { relatedTarget: document.body });
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(urls.filter((url) => url.endsWith("/_oriel/reactive"))).toHaveLength(1);
+
+        wrapper.unmount();
+    });
+});
+
+// The refuter's findings on the first build (ADR-0105, the adversarial review).
+describe("a slider under review", () => {
+    // F1: a rebuilt node with the same options is not a new slider. The watch
+    // compared a fresh array every run, so any re-render rebuilt noUiSlider and
+    // dropped the reader's focus to <body>.
+    it("keeps its handle, and the reader's focus, when the node is rebuilt with the same options", async () => {
+        const node = sliderForm({ step: 10, default: 40 });
+        const wrapper = await mounted(node);
+        const handle = wrapper.find('[role="slider"]').element as HTMLElement;
+
+        handle.focus();
+        await wrapper.setProps({ node: JSON.parse(JSON.stringify(node)) });
+        await flushPromises();
+
+        expect(wrapper.find('[role="slider"]').element).toBe(handle);
+        expect(document.activeElement).toBe(handle);
+
+        wrapper.unmount();
+    });
+
+    // F4 and F6: noUiSlider draws a value off the step, or off the track, where
+    // it can land, so the seed must be that value or an untouched submit posts
+    // one the handle never showed and the rules may refuse.
+    it.each([
+        ["a padding off the step", { step: 10, rangePadding: 15 }, 20],
+        ["a default off the step", { step: 10, default: 15 }, 20],
+        ["a default past the maximum", { default: 150 }, 100],
+        ["a default below the padded minimum", { rangePadding: 5, default: 2 }, 5],
+    ])("posts what the handle shows for %s", async (_label, field, shown) => {
+        const sent = bodies();
+        const wrapper = await mounted(sliderForm(field));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(wrapper.find('[role="slider"]').attributes("aria-valuenow")).toBe(`${shown}.0`);
+        expect(sent).toEqual([{ price: shown }]);
+
+        wrapper.unmount();
+    });
+
+    // F11: an error on one value (`price.0`) is the slider's error too.
+    it("marks the handles invalid when the error is on one of its values", async () => {
+        vi.spyOn(router, "post").mockImplementation((_url, _data, options) => {
+            options?.onStart?.({} as never);
+            options?.onError?.({ "price.0": "The first value is off the step." } as never);
+            options?.onFinish?.({} as never);
+        });
+
+        const wrapper = await mounted(sliderForm({ default: [20, 70], translations: { handle: ":position of :count" } }));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(wrapper.findAll('[role="slider"]').map((handle) => handle.attributes("aria-invalid"))).toEqual(["true", "true"]);
+
+        wrapper.unmount();
     });
 });
