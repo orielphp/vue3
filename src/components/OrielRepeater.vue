@@ -14,24 +14,18 @@ import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 /**
- * A repeater (ADR-0043).
+ * A repeater. It owns one form key holding an ordered array of rows, as KeyValue and a multiple
+ * FileUpload do. Its child fields do not write into the form's flat state, because a literal key
+ * `items.0.title` is not an array element to Laravel. Instead it provides a nested form context,
+ * so a child's ordinary useOrielField() reads and writes a slot of this field's array without
+ * knowing it is inside a repeater.
  *
- * It owns ONE form key holding an ordered array of rows, the same compound
- * contract KeyValue and a multiple FileUpload already follow. Its child fields do
- * not write into the enclosing form's flat state, because a literal key
- * `items.0.title` is not an array element and Laravel would never see it as one.
- * Instead this component PROVIDES a nested form context, so a child field's
- * ordinary useOrielField() call reads and writes a slot of this field's array
- * without knowing it is inside a repeater at all.
+ * That indirection is also where error routing lives: a child asks for the error under its current
+ * name, and the nested context answers with the error the server keyed by the index that item held
+ * when the form was submitted, so after a failed submit each message travels with its own row when
+ * the reader reorders.
  *
- * That indirection is also where the error routing lives. A child asks for the
- * error under its CURRENT name; the nested context answers with the error the
- * server keyed by the index that item occupied when the form was SUBMITTED. So a
- * reader who reorders after a failed submit watches each message travel with its
- * own row, which is the one behaviour this whole design exists for.
- *
- * It reads its own wire node because the items and the template are subtrees it
- * has to place itself, not children to hand to a default slot.
+ * It reads its own wire node because the items and the template are subtrees it places itself.
  */
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
@@ -48,7 +42,7 @@ interface Translations {
     actions_column?: string;
 }
 
-/** One column heading of a table() rendering, as core serializes it (ADR-0064 D2). */
+/** One column heading of a table() rendering, as core serializes it. */
 interface RepeaterTableColumn {
     label: string;
     alignment?: string;
@@ -58,13 +52,8 @@ interface RepeaterTableColumn {
     hiddenHeaderLabel?: boolean;
 }
 
-// ADR-0063. `itemHeaders` and `truncateLabel` are TRUE by default and reach the
-// wire only when turned off (ADR-0002 canonical form). Vue coerces an ABSENT
-// boolean prop to `false` rather than undefined, so withDefaults is what restores
-// the true default — the trap OrielKeyValue, OrielDatePicker's `native` and
-// OrielTagsInput's `showSuggestionsWhenEmpty` each already record. Without it
-// every existing repeater in the codebase would have lost its item headers the
-// moment these props landed, which is what the suite said the first time.
+// `itemHeaders` and `truncateLabel` default to true and reach the wire only when off. Vue coerces
+// an absent boolean prop to `false`, so withDefaults restores the true default.
 const props = withDefaults(
     defineProps<OrielFieldProps & {
         node: OrielNode;
@@ -86,8 +75,8 @@ const props = withDefaults(
 );
 
 /**
- * Where the add control sits. Core normalises `left`/`right` to `start`/`end` and
- * omits the prop entirely at `start`, so three values map here and absent is start.
+ * Where the add control sits. Core normalises `left` and `right` to `start` and `end` and omits
+ * the prop at `start`.
  */
 const addAlignmentClass = computed(() =>
     props.addActionAlignment === "center"
@@ -125,7 +114,7 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
     );
 }
 
-/** A blank row, so a field with no default still has a slot to write into. */
+/** A blank row, so a field with no default has a slot to write into. */
 function emptyValueFor(node: OrielNode): unknown {
     return registry.value.fieldDefault(node.type)?.(node, registry.value) ?? "";
 }
@@ -137,20 +126,18 @@ const tableColumns = computed(() => props.tableColumns ?? []);
 const isTable = computed(() => tableColumns.value.length > 0);
 
 /**
- * A simple() row is the field's bare value, seeded through the same per-type
- * resolver the keyed path takes (the ADR-0063 seam, via emptyValueFor above).
+ * A simple() row is the field's bare value, seeded through the per-type resolver the keyed path
+ * uses (emptyValueFor above).
  */
 function simpleRow(node: OrielNode): unknown {
     return simpleRowValue(node.children ?? [], field.value, emptyValueFor) ?? "";
 }
 
 /**
- * Everything about owning an ordered collection of items lives in the shared
- * composable (ADR-0043 B1): the stable ids, the submit-time snapshot that routes
- * an index-keyed error, the nested form context, the add/remove/duplicate/reorder
- * operations, and the drop-keys contract. A repeater is the untyped case of it, so
- * its hooks are all one-liners; the Builder's differ only in which template an add
- * instantiates and in what an item's descriptor carries.
+ * Owning an ordered collection lives in the shared composable: stable ids, the submit-time
+ * snapshot that routes an index-keyed error, the nested form context, add, remove, duplicate and
+ * reorder, and the drop-keys contract. A repeater is the untyped case, so its hooks are
+ * one-liners.
  */
 const collection = useItemCollection<unknown>({
     field: () => field.value,
@@ -163,9 +150,8 @@ const collection = useItemCollection<unknown>({
     describe: (node) => ({
         nodes: node.children ?? [],
         label: typeof node.props?.label === "string" ? node.props.label : undefined,
-        // ADR-0067 D1. Only a relationship-backed repeater's EXPANDED items carry
-        // one; the template never does, so a row instantiated from it is a create
-        // by construction rather than by a rule anybody had to write.
+        // Only a relationship-backed repeater's expanded items carry one; the template never does,
+        // so a row made from it is a create by construction.
         recordKey:
             typeof node.props?.recordKey === "string" || typeof node.props?.recordKey === "number"
                 ? node.props.recordKey
@@ -218,19 +204,15 @@ function onReorderKeydown(event: KeyboardEvent, position: number): void {
 provide(orielFormKey, collection.nestedContext);
 
 /**
- * Each item's nodes, re-indexed to wherever the item sits right now, plus the
- * heading it draws.
+ * Each item's nodes, re-indexed to wherever it sits now, plus its heading.
  *
- * A heading is the label the SERVER resolved for that item when it could, and
- * the item's position when it could not (ADR-0043 amendment, D3). A closure
- * itemLabel resolves against the state the server knew, so a client-added item
- * has no resolution of its own and inherits the template's, which was evaluated
- * against an empty row; a static string, by contrast, is the same for every item
- * including the template, so it carries across with nothing to compute.
+ * The heading is the label the server resolved for that item when it could, and the item's
+ * position when not. A closure itemLabel resolves against the state the server knew, so a
+ * client-added item inherits the template's resolution (evaluated against an empty row); a static
+ * string is the same for every item.
  *
- * Falling back to a position is a deliberate divergence: v5 guards its heading
- * with filled() and draws none, which leaves a reader with several rows that
- * look identical and no way to refer to one of them.
+ * Falling back to a position is a deliberate divergence: v5 draws no heading when its label is
+ * empty, leaving several identical-looking rows a reader cannot refer to.
  */
 const renderedItems = computed(() =>
     items.value.map((item: CollectionItem, position: number) => ({
@@ -242,28 +224,22 @@ const renderedItems = computed(() =>
 );
 
 /**
- * The node with its label forced visually hidden. Both modes suppress the
- * field's own visible label the way v5's simple() does (`hiddenLabel()`,
- * Repeater.php:1332, v5.7.6) — but as a RENDER concern rather than a wire one,
- * so the children stay byte-identical to the stacked rendering's and every
- * control keeps its sr-only accessible name. v5's table never suppresses at
- * all: its cells show the column header AND the field's label, and its
- * documented hiddenLabel() workaround erases the mobile card view's only
- * visible labels.
+ * The node with its label hidden visually. Both modes suppress the field's visible label as v5's
+ * simple() does (`hiddenLabel()`), as a render concern rather than a wire one, so the children
+ * stay identical to the stacked rendering's and every control keeps its sr-only name. v5's table
+ * shows the column header and the field's label both, and its documented hiddenLabel() workaround
+ * erases the mobile view's only labels.
  */
 function withHiddenLabel(node: OrielNode): OrielNode {
     return { ...node, props: { ...node.props, hiddenLabel: true } };
 }
 
 /**
- * One rendered cell per declared column, paired against the TEMPLATE's order
- * (ADR-0064 D2). Pairing is by re-indexed NAME wherever the template entry has
- * one, because a per-row conditionally hidden field is OMITTED from that item's
- * wire subtree entirely (ADR-0017 D3): positional pairing would shift every
- * later cell under the wrong heading, where a name miss keeps the header and
- * empties exactly the one cell. An unnamed entry (a layout container) falls
- * back to its template position. Hidden-type nodes pair with no column at all;
- * hiddenNodesFor() is what still renders them.
+ * One cell per declared column, paired against the template's order. Pairing is by re-indexed name
+ * wherever the template entry has one, because a per-row hidden field is omitted from that item's
+ * subtree: positional pairing would shift later cells under the wrong heading, where a name miss
+ * empties exactly one cell. An unnamed entry (a layout container) falls back to its template
+ * position. Hidden-type nodes pair with no column; hiddenNodesFor() still renders them.
  */
 function cellsFor(entry: { nodes: OrielNode[]; position: number }): Array<OrielNode | undefined> {
     const pairable = (template.value?.children ?? []).filter((child) => child.type !== "hidden");
@@ -291,9 +267,8 @@ function hiddenNodesFor(entry: { nodes: OrielNode[] }): OrielNode[] {
 }
 
 /**
- * Whether the column's paired field marks itself required. The header's
- * asterisk DERIVES from the field where v5's `markAsRequired()` is a second,
- * unsynced flag an author must keep aligned by hand (ADR-0064 D2).
+ * Whether the column's paired field marks itself required. The header's asterisk derives from the
+ * field, where v5's `markAsRequired()` is a second flag an author must keep aligned by hand.
  */
 function columnRequired(column: number): boolean {
     const pairable = (template.value?.children ?? []).filter((child) => child.type !== "hidden");
@@ -302,10 +277,9 @@ function columnRequired(column: number): boolean {
 }
 
 /**
- * A column alignment, applied to the header AND its cells. The read-only
- * repeatable keeps v5's header-only alignment because its child entries carry
- * an alignment() of their own; a form field has no such tuner, so here the
- * column is the only place a cell's alignment can come from.
+ * A column alignment, applied to the header and its cells. The read-only repeatable keeps v5's
+ * header-only alignment because its entries have their own alignment(); a form field has no such
+ * tuner, so the column is the only source here.
  */
 function alignmentClass(alignment: string | undefined): string | undefined {
     if (alignment === "center") {
@@ -320,28 +294,19 @@ function alignmentClass(alignment: string | undefined): string | undefined {
 }
 
 /**
- * The header's alignment, with the start default EXPLICIT. A th's UA default
- * is `text-align: center`, so start has to be a class of its own — and it
- * cannot sit in the static class list, because these are plain CSS classes
- * with equal specificity: a static `text-start` beside a bound `text-end`
- * resolves by STYLESHEET order, and the visual pass caught the Amount heading
- * painting start-aligned while the `text-end` class sat right there in the
- * DOM. One binding, one alignment class, no fight.
+ * The header's alignment with the start default explicit. A th's UA default is `text-align:
+ * center`, so start needs its own class, and it cannot sit in the static list: a static
+ * `text-start` beside a bound `text-end` would resolve by stylesheet order. One binding, one
+ * alignment class.
  */
 function headerAlignmentClass(alignment: string | undefined): string {
     return alignmentClass(alignment) ?? "text-start";
 }
 
 /**
- * A column's CROSS-axis alignment, on its cells only (ADR-0064 amendment
- * 2026-08-17). v5 reads this in exactly one place too, on the td
- * (`Repeater.php:2070`), and a header row one line tall has no cross-axis space
- * to distribute, so there is no header twin here and no divergence to record.
- *
- * The start default is EXPLICIT for the reason headerAlignmentClass above spells
- * out: `align-top` and `align-middle` are plain classes of equal specificity, so
- * a static `align-top` beside a bound `align-middle` would resolve by stylesheet
- * order rather than by intent. One binding, one vertical-align class.
+ * A column's cross-axis alignment, on its cells only, as v5 reads it on the td; a one-line header
+ * row has no cross-axis space. The start default is explicit for the reason headerAlignmentClass
+ * gives: a static `align-top` beside a bound `align-middle` would resolve by stylesheet order.
  */
 function cellVerticalAlignmentClass(verticalAlignment: string | undefined): string {
     if (verticalAlignment === "center") {
@@ -355,28 +320,19 @@ function cellVerticalAlignmentClass(verticalAlignment: string | undefined): stri
     return "align-top";
 }
 
-// The exact patterns a wizard step containing this repeater has to send, exposed
-// so the step can ask rather than guess (ADR-0043 I1).
+// The patterns a wizard step containing this repeater must send, exposed so the step can ask
+// rather than guess.
 defineExpose({ precognitionPatterns: () => precognitionPatterns(props.node, field.value) });
 
 const list = ref<HTMLElement | null>(null);
 
 /**
- * The pointer reorder, in the shape the table already proved (ADR-0025's
- * 2026-07-18 hardening amendment). Three things differ from what shipped, and
- * each was its own defect (ADR-0043 amendment, D2).
- *
- * It binds through useSortable rather than a Sortable.create() in onMounted,
- * because the list element is behind a v-if: a repeater that renders empty never
- * had one to bind to, and emptying a populated repeater destroyed the one it had
- * for good. useSortable watches its target, so both cases re-bind.
- *
- * `draggable` scopes the drag to items, so nothing else the list ever holds
- * becomes a drag source or a drop target and the index arithmetic cannot skew.
- *
- * And the drop reverts Sortable's own DOM mutation to the node's captured origin
- * before the reorder is applied through state, so Vue's keyed render stays the
- * single source of truth.
+ * The pointer reorder. It binds through useSortable rather than Sortable.create() in onMounted,
+ * because the list sits behind a v-if: an empty repeater has no element to bind at mount, and
+ * emptying a populated one would destroy it; useSortable watches its target, so both re-bind.
+ * `draggable` scopes the drag to items, so nothing else becomes a drag source or drop target and
+ * the index arithmetic cannot skew. The drop reverts Sortable's own DOM mutation before the
+ * reorder is applied through state, so Vue's keyed render stays the source of truth.
  */
 let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
@@ -384,9 +340,7 @@ useSortable(
     () => (props.reorderable === true ? list.value : null),
     [],
     {
-        // NOT the default. useSortable only calls tryOnMounted(start) unless
-        // this is set, which is the very lifecycle that shipped broken: bound
-        // once at mount or never.
+        // Not the default: without it useSortable binds only once, at mount.
         watchElement: true,
         handle: "[data-oriel-repeater-grip]",
         draggable: '[data-slot="oriel-repeater-item"]',
@@ -413,11 +367,9 @@ useSortable(
 );
 
 /**
- * ADR-0025's focus-follows-grip contract, which the repeater shipped without.
- * Moving a keyed item relocates its DOM node, and relocating a node blurs
- * whatever inside it held focus, so without this every arrow press dropped the
- * reader back onto the body. Keyed by item id so focus rides the moved row
- * rather than the position it left.
+ * Focus follows the grip. Moving a keyed item relocates its DOM node, which blurs whatever inside
+ * it held focus, so each arrow press would otherwise drop the reader onto the body. Keyed by item
+ * id so focus rides the moved row.
  */
 async function focusGrip(id: number): Promise<void> {
     await nextTick();
@@ -428,10 +380,9 @@ async function focusGrip(id: number): Promise<void> {
 
 <template>
     <!--
-        data-oriel-repeater carries the FIELD NAME, the data-oriel-select
-        precedent: a form legitimately holds several repeaters, and a test (or
-        Playwright's strict locators) needs one anchor per field that exists
-        whatever the item count — :has()-based scoping dies on an empty field.
+      data-oriel-repeater carries the field name, as data-oriel-select does: a form may hold
+      several repeaters, and a test needs one anchor per field whatever the item count;
+      :has()-based scoping fails on an empty field.
     -->
     <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-repeater" :data-oriel-repeater="name">
         <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
@@ -439,15 +390,10 @@ async function focusGrip(id: number): Promise<void> {
         </FieldLabel>
 
         <!--
-            `text-foreground` is load bearing (ADR-0043 amendment 2). The Field
-            above puts `data-[invalid=true]:text-destructive` on the container,
-            and a repeater is the only Field in Oriel that ENCLOSES other
-            independent Fields, so that colour is inherited by every row's
-            labels, headings and values the moment the field carries an error of
-            its own. Restoring the ambient colour here stops a failure that
-            belongs to the field, or to a row that is gone, from rendering rows
-            that never failed as invalid. A row that DID fail still reddens: its
-            own Field sits deeper and sets the colour itself.
+          `text-foreground` is load-bearing: the Field puts `data-[invalid=true]:text-destructive`
+          on the container, and a repeater is the one Field that encloses other Fields, so every
+          row would inherit that colour whenever the field carries an error of its own. A row that
+          did fail still reddens, since its own Field sits deeper.
         -->
         <ul
             v-if="renderedItems.length > 0 && !simple && !isTable"
@@ -463,29 +409,20 @@ async function focusGrip(id: number): Promise<void> {
                 :data-item-id="entry.item.id"
             >
                 <!--
-                    One header row holding the grip, the heading and the item
-                    actions, the shape v5 uses (fi-fo-repeater-item-header). The
-                    grip used to sit beside the whole item with a hand-tuned
-                    mt-1, which left it 4px below the heading it was supposed to
-                    line up with; sharing a row is what actually aligns them.
+                  One header row holds the grip, the heading and the item actions, v5's shape,
+                  which is what aligns the grip with the heading.
                 -->
                 <!--
-                    The divider separates the header from the fields, so a
-                    collapsed item drops it: there is nothing under it to divide
-                    and the rule plus the card's own bottom padding read as a
-                    half-rendered row. The ADR-0032 collapsed-section precedent,
-                    which is why this is asserted as geometry rather than as
-                    presence.
+                  The divider separates the header from the fields, so a collapsed item drops it:
+                  with nothing below, the rule plus the card's bottom padding would read as a
+                  half-rendered row.
                 -->
                 <!--
-                    ADR-0063. itemHeaders(false) removes this row outright, which
-                    is v5's own behaviour: it relocates nothing, so the grip, the
-                    collapse toggle, the clone and the remove control all go with
-                    it. Core REFUSES the flag beside reorderable(), collapsible()
-                    or cloneable() for exactly that reason, where v5 permits the
-                    combination and leaves those controls undrawable. Removal is
-                    the one control that goes quietly, there being no deletable()
-                    to turn it off with; see docs/05-forms/14-repeater.md.
+                  itemHeaders(false) removes this row outright, as v5 does, taking the grip,
+                  collapse toggle, clone and remove control with it. Core refuses the flag beside
+                  reorderable(), collapsible() or cloneable(), which v5 permits and leaves
+                  undrawable. Removal goes quietly, there being no deletable(); see
+                  docs/05-forms/14-repeater.md.
                 -->
                 <div
                     v-if="itemHeaders"
@@ -552,12 +489,8 @@ async function focusGrip(id: number): Promise<void> {
                 </div>
 
                 <!--
-                    The header's own bottom padding and rule are what separated it
-                    from the fields, so with no header there is nothing above to
-                    clear and the top padding goes with it. Asserted as computed
-                    geometry rather than presence (rule 3(c)): this class is the
-                    whole difference between a tidy card and one carrying an empty
-                    16px band above its first field.
+                  With no header there is nothing above to clear, so the top padding goes too;
+                  otherwise the card carries an empty 16px band above its first field.
                 -->
                 <div
                     v-show="!(collapsible && entry.item.collapsed)"
@@ -574,11 +507,9 @@ async function focusGrip(id: number): Promise<void> {
         </ul>
 
         <!--
-            Simple mode (ADR-0064 D1): no item header at all, which is v5's own
-            shape — the one field IS the row, its label rendered sr-only via
-            withHiddenLabel so every control keeps its accessible name, and the
-            per-item controls sit inline beside the value. `text-foreground` is
-            the same containment amendment 2 required of the stacked list.
+          Simple mode: no item header, v5's shape. The one field is the row, its label sr-only via
+          withHiddenLabel, and the per-item controls sit inline beside the value.
+          `text-foreground` contains the error colour as on the stacked list.
         -->
         <ul
             v-else-if="renderedItems.length > 0 && simple"
@@ -638,23 +569,15 @@ async function focusGrip(id: number): Promise<void> {
         </ul>
 
         <!--
-            Table mode (ADR-0064 D2): a semantic table, at EVERY viewport. v5
-            reshapes its rows into stacked cards below xl (display toggles, no
-            table semantics left), which is also what makes its documented
-            hiddenLabel() advice erase the mobile view's only labels. Oriel
-            keeps the table and lets it scroll in its own box instead — the
-            wrapper's overflow-x is the rule-3(c) geometry the browser suite
-            measures at 390.
+          Table mode: a semantic table at every viewport. v5 reshapes its rows into stacked cards
+          below xl, losing table semantics, which is also why its hiddenLabel() advice erases the
+          mobile view's labels. Oriel keeps the table and scrolls it in its own box.
         -->
         <!--
-            [contain:layout] is load bearing beside the overflow-x. Chromium
-            propagates a TABLE's layout overflow to the ROOT scroller straight
-            through its own scroll container once the table outgrows the
-            viewport, so a squeezed page grew a horizontal scrollbar over
-            nothing paintable — the wrap clipped correctly the whole time.
-            Layout containment stops the propagation at this box; the visual
-            pass measured root scrollWidth 652 over a 390 viewport without it
-            and 390 with it, with the wrap's own scroll extents identical.
+          [contain:layout] is load-bearing beside overflow-x: Chromium propagates a table's layout
+          overflow to the root scroller through its own scroll container once the table outgrows
+          the viewport, so the page grew a horizontal scrollbar. Layout containment stops the
+          propagation at this box.
         -->
         <div
             v-else-if="renderedItems.length > 0"
@@ -662,13 +585,10 @@ async function focusGrip(id: number): Promise<void> {
             data-slot="oriel-repeater-table-wrap"
         >
             <!--
-                The min-width floor is what makes the 390 squeeze a SCROLL
-                rather than a crush: without it the browser shrinks the one
-                un-widthed column's inputs toward zero while the declared
-                column widths hold, which the visual pass saw as a 40px Item
-                input beside an intact 11rem Kind. max-content keeps every
-                cell at its intrinsic width and hands the overflow to the
-                wrapper's own scroll box; at desktop widths w-full still wins.
+              The min-width floor makes a narrow viewport scroll rather than crush: without it the
+              browser shrinks the un-widthed column's inputs toward zero while declared widths
+              hold. max-content keeps every cell at its intrinsic width and hands the overflow to
+              the wrapper; at desktop widths w-full wins.
             -->
             <table class="w-full min-w-max text-sm" data-slot="oriel-repeater-table">
                 <thead>
@@ -711,12 +631,9 @@ async function focusGrip(id: number): Promise<void> {
                             </button>
                         </td>
                         <!--
-                            A cell can be EMPTY while its header stays: a per-row
-                            conditionally hidden field is omitted from that item's
-                            wire subtree, and name-keyed pairing empties exactly
-                            that cell rather than shifting its neighbours (v5
-                            reaches the same reader-visible state through an empty
-                            fi-hidden td).
+                          A cell can be empty while its header stays: a per-row hidden field is
+                          omitted from that item's subtree, and name-keyed pairing empties exactly
+                          that cell rather than shifting its neighbours, as v5 draws an empty td.
                         -->
                         <td
                             v-for="(cell, columnIndex) in cellsFor(entry)"
@@ -770,18 +687,11 @@ async function focusGrip(id: number): Promise<void> {
         </p>
 
         <!--
-            The wrapper is load bearing, and `w-fit` alone was not. The vendored
-            fieldVariants puts `*:w-full` on the Field container
-            (ui/field/index.ts), which compiles to `:is(.*\:w-full > *)
-            { width: 100% }`. That has the same specificity as `.w-fit` and is
-            emitted after it, so a DIRECT child of the Field loses on source
-            order and the add control spanned the whole field, reading as a
-            primary form action rather than the secondary add it is. The
-            vendored file solves this for its own escape hatch structurally
-            (`[&>.sr-only]:w-auto`), and one level of nesting is the same move:
-            `> *` now matches this div, and the button inside sizes to its
-            label. Asserted as computed width rather than presence (rule 3(c)),
-            because the class was present the whole time it was doing nothing.
+          The wrapper is load-bearing: the vendored fieldVariants puts `*:w-full` on the Field
+          (ui/field/index.ts), compiling to `:is(.*\:w-full > *) { width: 100% }`, which ties with
+          `.w-fit` on specificity and comes later, so a direct child of the Field would span the
+          whole field and read as a primary action. One level of nesting moves `> *` onto this
+          div, and the button sizes to its label.
         -->
         <div class="flex" :class="addAlignmentClass">
             <Button

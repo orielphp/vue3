@@ -5,23 +5,19 @@ import type { TableTr } from "@/lib/tableTranslations";
 import type { TableSavedViews } from "@/composables/orielTableState";
 import type { TableTranslations } from "@/lib/tableTranslations";
 
-// The D2 drift contract's SURFACE (ADR-0069). Filament v5 has no counterpart:
-// its filters iterate the declared list so a dead key is never read, its dead
-// sort falls through to defaultSort, and nothing anywhere tells the reader. This
-// strip is the one place Oriel goes past v5 on this feature, and it exists
-// because a named object raises the stakes: with a bookmark the reader typed the
-// URL themselves, and with a view they trusted a name.
+// The drift contract's surface. v5 has no counterpart: dead filter keys are never read, a dead
+// sort falls through to defaultSort, and nothing tells the reader. This strip goes past v5 because
+// a named view raises the stakes: the reader trusted a name.
 //
-// A strip above the table rather than a toast, because it describes the state of
-// what they are looking at for as long as they look at it, and a toast that has
-// faded cannot answer "why is this view showing everything".
+// A strip rather than a toast, because it describes the state of what they are looking at for as
+// long as they look, and a faded toast cannot answer "why is this view showing everything".
 const props = defineProps<{
     savedViews: TableSavedViews;
     tr: TableTr;
 }>();
 
-// The wire carries family KEYS, and the labels are a map beside them, so nothing
-// here parses English and a test asserts the keys rather than a sentence.
+// The wire carries family keys, with labels in a map beside them, so nothing parses English and a
+// test asserts keys rather than a sentence.
 const FAMILY_KEYS: Record<string, keyof TableTranslations> = {
     sort: "savedViewFamilySort",
     group: "savedViewFamilyGroup",
@@ -74,9 +70,10 @@ const message = computed<string | null>(() => {
 </script>
 
 <template>
-    <!-- role="status" rather than "alert": the reader is being told why their
-         view is not doing what its name says, which is information about the
-         page they just loaded, not an interruption. -->
+    <!--
+      role="status" rather than "alert": it explains why the view is not doing what its name says,
+      information about the page just loaded rather than an interruption.
+    -->
     <div
         v-if="message !== null"
         role="status"

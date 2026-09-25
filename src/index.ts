@@ -1,42 +1,22 @@
-// THE EXPORT SET AND THE REGISTRY SET ARE NOT THE SAME SET, and the difference
-// is functional rather than an oversight. Six components are registered here
-// and NOT exported (OrielBuilder, OrielBuilderItem, OrielRepeater,
-// OrielRepeaterItem, OrielRuleBuilder, OrielWizard): the registry resolves them
-// from a wire type string, nothing imports them by name, and exporting them
-// would manufacture a public contract for a class of component that has none.
-// Six are exported and NOT registered (OrielRenderer, OrielNodeRenderer,
-// OrielPage, OrielToaster, OrielModalHost, OrielGlobalSearch): a host
-// application mounts these in its own layout, so their props ARE a public
-// contract, documented as carefully as a node (ADR-0052 D2). Recorded here
-// after the set difference was filed three times as residue (2026-09-04).
+// The export set and the registry set differ on purpose. Six components are registered but not
+// exported (OrielBuilder, OrielBuilderItem, OrielRepeater, OrielRepeaterItem, OrielRuleBuilder,
+// OrielWizard): the registry resolves them from a wire type and nothing imports them by name. Six
+// are exported but not registered (OrielRenderer, OrielNodeRenderer, OrielPage, OrielToaster,
+// OrielModalHost, OrielGlobalSearch): a host mounts them in its own layout, so their props are a
+// public contract.
 //
-// ONE ORIEL APP PER PAGE, and that is a scope decision rather than an
-// oversight. Vue's `useId()` is unique per APP INSTANCE, so two Oriel apps
-// mounted on one page mint the SAME ids, and a `<label for>` then resolves
-// document-wide to whichever rendered first. Mounting more than one Oriel app
-// on a single page is therefore out of scope: a host that needs it owns the
-// collision. The honest alternative was an Oriel-wide id minter plus an
-// `app.config.idPrefix` requirement, and it was refused because the vendored
-// reka tree calls `useId()` too and rule 2 keeps it byte-identical, so a fix
-// inside Oriel's own adapters would read as complete while reka's ids kept
-// colliding. Stated here once, in the shape ADR-0052 D2 is stated above,
-// rather than in each of the 26 components that would have to repeat it
-// (the ninth election's verdict 6, executed 2026-09-10 by the tenth's bundle 3).
+// One Oriel app per page. Vue's `useId()` is unique per app instance, so two Oriel apps on one
+// page mint the same ids and a `<label for>` resolves to whichever rendered first. An Oriel-wide
+// id minter would not fix it, because the vendored reka tree calls `useId()` too and stays
+// byte-identical.
 export type { OrielEnvelope, OrielNode } from "./protocol";
 export { REACTIVE_KEY, SUPPORTED_PROTOCOL } from "./protocol";
 export type { OrielRegistry } from "./registry";
 export { createDefaultRegistry, createRegistry } from "./registry";
-// ADR-0024 D3 documents the curated icon registry as something "a host extends
-// with registerIcons()", but the function was never exported, so that path was
-// unreachable from the published package. Found while giving a Builder block an
-// icon(), which is the first author-supplied icon name a host has had to supply
-// itself. Exporting it is what makes the documented contract true.
+// A host extends the curated icon registry with registerIcons().
 export { registerIcons, resolveIcon } from "@/lib/iconRegistry";
-// ADR-0082: the Chart.js plugin seam, exported for the same reason
-// registerIcons() is. A plugin is a JavaScript object with hook functions on
-// it, so there is no wire shape for one and v5's own answer is a JavaScript
-// registration too. This is a HOST-facing contract rather than a node, which
-// is the rule for what belongs in this file.
+// The Chart.js plugin seam. A plugin is a JavaScript object with hook functions, so it has no wire
+// shape; v5's answer is a JavaScript registration too.
 export { registerChartPlugins } from "@/lib/chart";
 export { default as OrielRenderer } from "@/components/OrielRenderer";
 export { default as OrielNodeRenderer } from "@/components/OrielNodeRenderer";
@@ -52,7 +32,7 @@ export { default as OrielFlex } from "@/components/OrielFlex.vue";
 export { default as OrielHeading } from "@/components/OrielHeading.vue";
 export { default as OrielText } from "@/components/OrielText.vue";
 export { default as OrielBadge } from "@/components/OrielBadge.vue";
-// ADR-0059: the two widget nodes.
+// The two widget nodes.
 export { default as OrielStat } from "@/components/OrielStat.vue";
 export { default as OrielChart } from "@/components/OrielChart.vue";
 export { default as OrielForm } from "@/components/OrielForm.vue";
@@ -89,8 +69,8 @@ export { default as OrielAction } from "@/components/OrielAction.vue";
 export { default as OrielActionGroup } from "@/components/OrielActionGroup.vue";
 export { default as OrielToaster } from "@/components/OrielToaster.vue";
 export { default as OrielModalHost } from "@/components/OrielModalHost.vue";
-// The third host-mounted surface (ADR-0052 D2): mounted in the application's
-// own layout, not by the wire, so its props are a public contract.
+// Mounted in the application's own layout rather than by the wire, so its props are a public
+// contract.
 export { default as OrielGlobalSearch } from "@/components/OrielGlobalSearch.vue";
 export { GLOBAL_SEARCH_DEBOUNCE_MS, tolerantGroups, useGlobalSearch } from "@/composables/orielGlobalSearch";
 export type { GlobalSearchResult } from "@/composables/orielGlobalSearch";

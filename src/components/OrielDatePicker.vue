@@ -16,18 +16,14 @@ import { useOrielField } from "@/composables/orielForm";
 import { useOrielCalendarTuners } from "@/composables/orielCalendarTuners";
 import { displayLabel } from "@/lib/temporalDisplay";
 
-// The stored value is always an ISO Y-m-d string (ADR-0027 D4). A date-only field
-// has exactly one legal storage shape, which is why ADR-0066 gave this field no
-// format() while giving one to its two siblings.
+// The stored value is always an ISO Y-m-d string: a date-only field has one legal storage shape,
+// so it has no format().
 //
-// displayFormat IS READ HERE as of ADR-0066 D2. It had been declared and read by
-// nothing since ADR-0027 while the docs and the parity row both described it
-// working, so an author's format was silently dropped. It applies to the vendored
-// calendar's trigger only; a native input's display belongs to the browser and
-// its locale, which is inert in v5 for the same reason.
-// native defaults to true: the wire omits it at its true default and emits
-// false only for the calendar. Vue coerces an absent boolean prop to false, so
-// withDefaults restores the native-input default when the flag is absent.
+// displayFormat applies to the vendored calendar's trigger only; a native input's display belongs
+// to the browser and its locale, as in v5.
+//
+// native defaults to true: the wire emits only false. Vue coerces an absent boolean prop to false,
+// so withDefaults restores the default.
 defineOptions({ orielReceivesNode: true });
 
 const props = withDefaults(
@@ -38,12 +34,11 @@ const props = withDefaults(
         minDate?: string;
         maxDate?: string;
         displayFormat?: string;
-        // The vendored calendar's caption layout (ADR-0027 date amendment): opts
-        // the month and year into dropdowns. Absent renders the plain prev/next
-        // heading. Inert on the native input.
+        // The vendored calendar's caption layout, putting month and year in dropdowns. Absent
+        // renders the plain prev and next heading. Inert on the native input.
         captionLayout?: LayoutTypes;
-        // ADR-0088's calendar tuners, all five inert on the native input for the
-        // reason v5's own are: the browser owns that picker's panel.
+        // The calendar tuners, all inert on the native input for v5's reason: the browser owns
+        // that picker's panel.
         closeOnDateSelection?: boolean;
         defaultFocusedDate?: string;
         disabledDates?: string[];
@@ -73,18 +68,16 @@ const calendarValue = computed<DateValue | undefined>({
 const minValue = computed(() => toDateValue(props.minDate));
 const maxValue = computed(() => toDateValue(props.maxDate));
 
-// ADR-0088. The wire carries scalars and a list of ISO strings; the vendored
-// calendar wants a placeholder DateValue, a predicate and a Sunday-based index,
-// so the derivation lives in one composable rather than twice in two pickers.
+// The wire carries scalars and ISO strings; the vendored calendar wants a DateValue placeholder, a
+// predicate and a Sunday-based index, so the derivation lives in one composable shared by both
+// pickers.
 const tuners = useOrielCalendarTuners(props);
-// Controlled only so closeOnDateSelection() has somewhere to act. A picker that
-// never sets the flag still opens and closes exactly as the vendored popover
-// decides, because nothing but the flag ever writes this.
+// Controlled only so closeOnDateSelection() can act; nothing else writes this, so a picker without
+// the flag opens and closes as the vendored popover decides.
 const calendarOpen = ref(false);
 
-// closeOnDateSelection(). Bound beside v-model rather than instead of it, so
-// the value still writes through the existing setter and this only decides
-// whether the panel stays up afterwards.
+// Bound beside v-model, so the value still writes through the existing setter and this only
+// decides whether the panel stays up.
 function onCalendarPicked(): void {
     if (tuners.closeOnSelect.value) {
         calendarOpen.value = false;
@@ -99,10 +92,9 @@ const triggerLabel = computed(() => {
     const stored = model.value ?? "";
     const value = toDateValue(stored);
 
-    // A stored value the control cannot parse falls back to the placeholder, and
-    // crucially does NOT write anything back: `model` is untouched here and the
-    // native input below is bound one-way, so a value this renderer cannot show
-    // still submits exactly as it arrived (ADR-0066 D3).
+    // A stored value the control cannot parse falls back to the placeholder and writes nothing
+    // back: `model` is untouched and the native input is bound one way, so a value this renderer
+    // cannot show still submits as it arrived.
     if (value === undefined) {
         return props.placeholder ?? "";
     }
@@ -140,16 +132,17 @@ const triggerLabel = computed(() => {
                 :prefix-icon-color="prefixIconColor"
                 :suffix-icon-color="suffixIconColor"
             >
-                <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
-                     picker chrome follows the app's light/dark theme with no host CSS,
-                     since color-scheme is scoped to the element it is set on.
-                     scheme-light/scheme-dark are static Tailwind v4 utilities, so the
-                     literal tokens survive the dist scan. -->
-                <!-- Bound ONE WAY, like both sibling pickers. A native date input
-                     sanitizes a value it cannot parse to the empty string (measured),
-                     so a two-way binding would let the act of DISPLAYING an
-                     unparseable stored value be what erases it. Writes travel back
-                     only through the explicit handler, on a real edit (ADR-0066 D3). -->
+                <!--
+                  Component-scoped color-scheme: the native picker chrome follows the app's theme
+                  with no host CSS. scheme-light and scheme-dark are static Tailwind utilities, so
+                  the tokens survive the dist scan.
+                -->
+                <!--
+                  Bound one way, like both sibling pickers: a native date input sanitizes an
+                  unparseable value to the empty string, so a two-way binding would let displaying
+                  such a value erase it. Writes travel back only through the handler, on a real
+                  edit.
+                -->
                 <Input
                     v-if="!useCalendar"
                     :id="id"
@@ -166,13 +159,13 @@ const triggerLabel = computed(() => {
                     @blur="blurred()"
                 />
 
-                <!-- The trigger's accessible name is the FIELD LABEL via a computed
-                     aria-label, never the placeholder (visual-only) or the value.
-                     aria-label rather than aria-labelledby: reka names the calendar
-                     dialog through aria-labelledby -> the trigger element, and accname
-                     computation of a referenced element reads its aria-label but does
-                     not recurse into its own aria-labelledby, so only this form names
-                     both the trigger and the dialog (the empty-trigger axe failure). -->
+                <!--
+                  The trigger's accessible name is the field label, via aria-label, never the
+                  placeholder or the value. aria-label rather than aria-labelledby: reka names the
+                  calendar dialog through aria-labelledby pointing at the trigger, and accname
+                  reads a referenced element's aria-label without recursing into its
+                  aria-labelledby, so only this names both.
+                -->
                 <Popover v-else v-model:open="calendarOpen">
                     <PopoverTrigger as-child>
                         <Button
@@ -186,12 +179,11 @@ const triggerLabel = computed(() => {
                             :aria-invalid="error ? true : undefined"
                             :aria-describedby="describedBy"
                         >
-                            <!-- Always-present decorative icon (D1, ADR-0027 date
-                                 amendment): a placeholder-less empty trigger would
-                                 otherwise render as a blank outline button. An Oriel
-                                 extension: Filament v5 shows no default icon, but its
-                                 JS trigger reads as an empty text input, a composition
-                                 Oriel's outline button does not share. -->
+                            <!--
+                              An always-present decorative icon, so an empty trigger does not
+                              render as a blank outline button. v5 shows none, but its trigger
+                              reads as an empty text input, which Oriel's outline button does not.
+                            -->
                             <CalendarIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
                             {{ triggerLabel }}
                         </Button>

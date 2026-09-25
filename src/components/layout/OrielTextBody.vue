@@ -5,10 +5,9 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import { cn } from "@/lib/utils";
 
 /**
- * The inside of a stateless text node (ADR-0086): its words and its optional
- * decorative icon. Extracted so the tooltipped and untooltipped branches of
- * `OrielText` render one markup rather than two copies that can drift, which
- * is the shape `OrielTableTextBody` already has for the table cell.
+ * The inside of a stateless text node: its words and optional decorative icon, shared by
+ * `OrielText`'s tooltipped and untooltipped branches, as `OrielTableTextBody` is for the table
+ * cell.
  */
 const props = defineProps<{
     content?: string;

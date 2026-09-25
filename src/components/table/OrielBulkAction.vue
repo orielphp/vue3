@@ -10,20 +10,19 @@ import { surfaceColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
 import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 
-// A node that dispatches the current selection. Two wire shapes reach it: a
-// `bulk-action` node (ADR-0019 D5), which the toolbar mounts only once a
-// selection exists, and a plain `action` node carrying accessesSelectedRecords
-// (ADR-0040 S1), which stays visible and disables itself while the selection is
-// empty. Either way it reuses the action chrome and the hoisted confirmation
-// dialog and fires through fireOrielBulkAction with the selection payload.
+// A node that dispatches the current selection, reached by two wire shapes: a `bulk-action` node,
+// which the toolbar mounts only once a selection exists, and a plain `action` carrying
+// accessesSelectedRecords, which stays visible and disables itself while the selection is empty.
+// Either way it reuses the action chrome and hoisted confirmation and fires through
+// fireOrielBulkAction with the selection payload.
 const props = defineProps<{
     node: OrielNode;
     payload: () => SelectionPayload;
     count: number;
-    // ADR-0040 S1: a plain selection-carrying action is always mounted, so it
-    // needs the empty-selection gate a bulk action gets from not being rendered.
+    // A plain selection-carrying action is always mounted, so it needs the empty-selection gate a
+    // bulk action gets from not being rendered.
     disabledWhenEmpty?: boolean;
-    // ADR-0040 T2: called on the success branch when the node asked for it.
+    // Called on the success branch when the node asked for it.
     onCompleted?: () => void;
 }>();
 
@@ -33,21 +32,18 @@ const confirm = computed(() => actionProps.value.confirm === true);
 const modal = computed(() => actionProps.value.modal);
 const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 
-// The count-aware confirm description (ADR-0019 D6): the :count token is
-// interpolated client side with the live selection count, since the server
-// cannot see a count that exists only after a client selection.
+// The confirm description's :count is interpolated client side with the live selection count,
+// which the server cannot see.
 const description = computed(() => modal.value?.description?.replaceAll(":count", String(props.count)));
 
-// A bulk action carrying a schema (form fields) opens a form modal (ADR-0026)
-// instead of firing; the modal merges the submitted form data with the selection
-// payload and interpolates :count against the live selection.
+// A bulk action with a schema opens a form modal instead of firing; the modal merges the submitted
+// fields with the selection payload and interpolates :count.
 const hasForm = computed(() => (props.node.children?.length ?? 0) > 0);
 const { open } = useOrielModals();
 
 const processing = ref(false);
 
-// deselectRecordsAfterCompletion() on the node (ADR-0040 T2). Read here rather
-// than in the parent so both wire shapes honour it through one path.
+// deselectRecordsAfterCompletion(), read here so both wire shapes honour it through one path.
 const deselectAfterCompletion = computed(() => props.node.props?.deselectRecordsAfterCompletion === true);
 
 const disabled = computed(() => processing.value || (props.disabledWhenEmpty === true && props.count === 0));
@@ -60,11 +56,9 @@ function notifyCompleted(): void {
 
 function fire(): void {
     if (hasForm.value) {
-        // ADR-0050 D1: a bulk form modal prefills from the SELECTION, so its GET
-        // carries the envelope. The payload is read at click time rather than
-        // held, so the url describes the selection the reader just acted on.
-        // Undefined when the action declared no prefill, which is the zero-fetch
-        // default (ADR-0018 A2) unchanged.
+        // A bulk form modal prefills from the selection, so its GET carries the envelope, read at
+        // click time so the url describes the selection just acted on. Undefined when the action
+        // declared no prefill.
         open(props.node, resolveBulkPrefillUrl(props.node, props.payload()), {
             selection: props.payload,
             count: props.count,

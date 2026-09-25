@@ -25,10 +25,8 @@ export default defineComponent({
 
         return () => {
             if (props.envelope.protocol !== SUPPORTED_PROTOCOL) {
-                // ADR-0002 defines this for higher versions: fail hard in
-                // development, log and render nothing in production. Any
-                // other version is treated the same, since 1 is the only
-                // version that has ever existed.
+                // A higher protocol version fails hard in development and logs and renders nothing
+                // in production; any other version is treated the same, since 1 is the only one.
                 const message = `[oriel] Unsupported protocol version ${props.envelope.protocol}; this renderer supports ${SUPPORTED_PROTOCOL}.`;
 
                 if (isDev()) {

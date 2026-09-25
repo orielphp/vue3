@@ -1,10 +1,8 @@
 import type { OrielNode } from "@/protocol";
 
-// True when the node is a bulk action, or an action group that holds one at any
-// depth. Mirrors the server's HasToolbarActions::hasBulkAction() recursion
-// (ADR-0019), so the selection chrome (the checkbox column and the count banner)
-// and the "Bulk actions" menu appear whether a bulk action sits flat in the
-// toolbar or nested inside a group rendered as a labelled section (ADR-0015).
+// True when the node is a bulk action, or an action group holding one at any depth. Mirrors the
+// server's HasToolbarActions::hasBulkAction(), so the selection chrome appears whether a bulk
+// action sits flat in the toolbar or nested in a group.
 export function nodeHasBulkAction(node: OrielNode): boolean {
     if (node.type === "bulk-action") {
         return true;
@@ -18,35 +16,18 @@ export function nodeHasBulkAction(node: OrielNode): boolean {
 }
 
 /**
- * A bulk endpoint with the table's own query state on it, MERGED rather than
- * concatenated.
+ * A bulk endpoint with the table's query state merged on. Table state travels only on the URL: the
+ * server reads it through `rawTableState()`, which consults `$request->query()` and never
+ * `input()`, so a POST body cannot carry it.
  *
- * Table state travels on the URL and only on the URL: the server reads it
- * through `rawTableState()`, which consults `$request->query()` and never
- * `input()` (`oriel/src/Schema/Components/Table/Concerns/HasQueryStringIdentifier.php:130,133`),
- * so a bulk POST's body cannot carry it. That is why this is a url concern at
- * all rather than a payload one.
+ * A merge rather than a string splice, because an endpoint that already carries a parameter would
+ * get a second "?" mid-value and the selection would resolve against the wrong set.
  *
- * It replaces `action + window.location.search`, which was a string splice and
- * wrote a SECOND "?" into the middle of a value whenever the endpoint already
- * carried a parameter. ADR-0080 shipped exactly that shape as a workaround
- * (a server-side append on the endpoint), so the two appends stacked and
- * `filter[trashed][value]=only` reached the server as the string
- * "only?filter[trashed][value]=only". The filter dialect whitelists its values
- * and falls back to the default reading on one it cannot place (ADR-0051 D1),
- * so the reader's selection resolved against the WRONG set and the action
- * reported success on nought of nought. With two or more state parameters the
- * damage was repaired by accident, because PHP's last-wins parse overwrote the
- * corrupted pair with a clean one later in the string; with one it was not.
+ * The owned keys are snapshotted before the loop: a `multiple()` filter writes repeated bracketed
+ * parameters, and a `has()` inside the loop would turn true after the first append and drop the
+ * rest.
  *
- * THE OWNED KEYS ARE SNAPSHOTTED BEFORE THE LOOP, not asked for inside it. A
- * `multiple()` filter writes repeated bracketed parameters
- * (`composables/orielTableState.ts:527`), and a `has()` consulted inside the
- * loop turns true after the first append, so every value after the first would
- * be dropped and a narrower set would be acted on under the reader's name.
- *
- * An endpoint's own parameter WINS over an inherited one of the same name: the
- * author named it deliberately, the page did not name it for them.
+ * An endpoint's own parameter wins over an inherited one of the same name.
  */
 export function withPageQuery(url: string): string {
     if (typeof window === "undefined") {

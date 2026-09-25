@@ -13,13 +13,10 @@ import type { TableTranslations } from "@/lib/tableTranslations";
 import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue";
 
 /**
- * One layout container and its subtree (ADR-0034 L1), recursive.
- *
- * Every container resolves its classes through the SAME bounded tables the
- * ADR-0028/0032 nodes already use: Split rides FLEX_FROM's breakpoint
- * vocabulary, Grid rides gridColumnsClasses, Stack's cross-axis alignment rides
- * the Flex vertical-alignment table. Nothing here invents a second mechanism,
- * which is what keeps `check:classes` able to prove the literals survive into
+ * One layout container and its subtree, recursive. Every container resolves its classes through
+ * the same bounded tables the layout nodes use: Split through FLEX_FROM's breakpoints, Grid
+ * through gridColumnsClasses, Stack's cross-axis alignment through the Flex vertical-alignment
+ * table. No second mechanism, which keeps `check:classes` able to prove the literals survive into
  * dist.
  */
 const props = defineProps<{
@@ -50,10 +47,8 @@ const containerClasses = computed<string[]>(() => {
 });
 
 /**
- * Whether this container lays its children out along a main axis, and so
- * whether a child's grow(false) means anything. Only a Split does; inside a
- * Stack, a Grid, or a Panel the flag is inert, which is the documented
- * inertness ADR-0028 L2 established for columnSpan() inside a Flex.
+ * Whether this container lays children along a main axis, so whether a child's grow(false) means
+ * anything. Only a Split does; inside a Stack, Grid or Panel the flag is inert.
  */
 const isSplit = computed(() => props.node.type === "split");
 
@@ -62,8 +57,8 @@ function childClasses(child: LayoutNode): string[] {
         return [];
     }
 
-    // A Split child that grows fills the free space; one that opts out keeps
-    // its natural width. flexItemClasses is the same helper the Flex node uses.
+    // A Split child that grows fills the free space; one that opts out keeps its natural width,
+    // through the Flex node's own helper.
     return flexItemClasses(child.grow, undefined);
 }
 
@@ -90,10 +85,9 @@ function columnOf(node: LayoutNode): (WrappableColumn & { label?: string; type?:
     <div :id="regionId" :class="containerClasses" :data-oriel-container="node.type">
         <template v-for="(child, index) in node.children" :key="index">
             <!--
-              A known container recurses. An unknown one resolves to undefined
-              above, having warned once, and renders nothing at all: the
-              ADR-0002 tolerant runtime skips what it cannot draw rather than
-              emitting an empty box that reads as missing data.
+              A known container recurses; an unknown one resolved to undefined above, having
+              warned once, and renders nothing rather than an empty box that reads as missing
+              data.
             -->
             <OrielTableContainer
                 v-if="childOf(child)"

@@ -1,30 +1,20 @@
 /**
- * The rule tree the client edits, and the wire tree the server accepts
- * (ADR-0054 D4a/D4b).
+ * The rule tree the client edits, and the wire tree the server accepts. A draft carries a
+ * client-minted id so Vue can key a row with no server identity, and it may be incomplete (an
+ * operator whose required setting is still blank). A wire node is what the server accepts, and an
+ * incomplete rule never becomes one. The two are kept apart so that guarantee rests on one
+ * function rather than on every call site remembering to filter.
  *
- * TWO SHAPES, NOT ONE. A DRAFT is what the reader is editing: it carries a
- * client-minted id so Vue can key a row that has no stable server identity, and
- * it may be INCOMPLETE (an operator whose required setting is still blank). A
- * WIRE node is what the server will accept, and by ADR-0054 D4b an incomplete
- * rule never becomes one. The two are kept apart deliberately, because the
- * moment a draft could be submitted directly the D4b guarantee would rest on
- * every call site remembering to filter rather than on one function.
- *
- * The server refuses whatever it does not recognise, whole (ADR-0054 D2), so
- * every departure here is a departure from a tree that would be REFUSED, never
- * one that would be quietly trimmed on arrival.
+ * The server refuses whatever it does not recognise, whole, so every departure here is from a tree
+ * that would be refused, never one that would be quietly trimmed.
  */
 
 /**
  * A leaf on the wire. `settings` is absent exactly when the operator takes none.
  *
- * Spelled as a type ALIAS rather than an interface, and that is load bearing
- * rather than stylistic: TypeScript gives an alias of an object literal an
- * implicit index signature and an interface none, so only the alias is
- * assignable to the generic nested-value type the URL writer and the selection
- * signature both walk. An interface here would have forced an `as unknown` cast
- * at each of those call sites, which is the shape that lets a genuinely wrong
- * value through later.
+ * A type alias rather than an interface on purpose: TypeScript gives an alias of an object literal
+ * an implicit index signature, so only the alias is assignable to the nested-value type the URL
+ * writer and the selection signature walk, with no cast at either.
  */
 export type WireRule = {
     type: string;
@@ -136,14 +126,10 @@ export function settingName(setting: WireSetting): string {
 }
 
 /**
- * A fresh rule for a constraint, with its FIRST operator already selected.
- *
- * That default is Filament v5's (`Constraint::getOperatorSelectOptions()` feeds
- * a Select whose `->default(array_key_first(...))` is set, v5.7.6), and it is
- * load bearing rather than cosmetic: it collapses "constraint picked, no
- * operator" out of existence, so the only incomplete state left is a required
- * setting still blank. An operator taking no settings (`isTrue`, `isFilled`)
- * therefore produces a rule that is complete the instant it is added.
+ * A fresh rule for a constraint, with its first operator selected, as v5's operator Select
+ * defaults to the first key. That collapses "constraint picked, no operator" out of existence, so
+ * the only incomplete state left is a blank required setting; an operator with no settings
+ * (`isTrue`, `isFilled`) yields a complete rule at once.
  */
 export function newRule(constraint: WireConstraint): DraftRule {
     const operator = constraint.operators[0];
@@ -185,11 +171,10 @@ function settingIsFilled(value: string | string[] | undefined): boolean {
 }
 
 /**
- * Whether a draft rule is one the server would accept: an operator the
- * constraint offers, and every setting that operator declares carrying
- * something. This is D4b's whole test, and it is deliberately the only one:
- * the boundary re-derives it from the authored vocabulary anyway, so a client
- * check that went further would be guessing at rules it does not own.
+ * Whether a draft rule is one the server would accept: an operator the constraint offers, and
+ * every setting that operator declares carrying something. Deliberately the only test: the
+ * boundary re-derives it from the authored vocabulary, so a stricter client check would guess at
+ * rules it does not own.
  */
 export function ruleIsComplete(rule: DraftRule, constraints: WireConstraint[]): boolean {
     const constraint = findConstraint(constraints, rule.type);
@@ -203,9 +188,8 @@ export function ruleIsComplete(rule: DraftRule, constraints: WireConstraint[]): 
 }
 
 /**
- * Every incomplete leaf in the tree, at any depth. The count the reader is
- * shown, and the reason the tree they submit can be smaller than the tree they
- * see (ADR-0054 D4b, amended by this session's D2).
+ * Every incomplete leaf in the tree, at any depth: the count the reader is shown, and why the
+ * submitted tree can be smaller than the one on screen.
  */
 export function incompleteRules(nodes: DraftNode[], constraints: WireConstraint[]): DraftRule[] {
     return nodes.flatMap((node) =>
@@ -217,11 +201,9 @@ export function incompleteRules(nodes: DraftNode[], constraints: WireConstraint[
     );
 }
 
-/** Leaf rules at any depth, complete or not. Bounded by `maxRules`. */
 /**
- * The leaf rules in an APPLIED tree, v5's `countRules()`, for the trigger's
- * badge (ADR-0097 D2). Narrowed rather than asserted, because it reads a
- * filter's wire value, which only a query builder's holds a tree in.
+ * The leaf rules in an applied tree, v5's `countRules()`, for the trigger's badge. Narrowed rather
+ * than asserted, since it reads a filter's wire value and only a query builder's holds a tree.
  */
 export function countWireRules(nodes: unknown): number {
     if (!Array.isArray(nodes)) {
@@ -239,6 +221,7 @@ export function countWireRules(nodes: unknown): number {
     }, 0);
 }
 
+/** Leaf rules at any depth, complete or not. Bounded by `maxRules`. */
 export function countRules(nodes: DraftNode[]): number {
     return nodes.reduce(
         (total, node) =>
@@ -248,18 +231,11 @@ export function countRules(nodes: DraftNode[]): number {
 }
 
 /**
- * The draft tree as the server will read it.
- *
- * Two departures, and both narrow the result set rather than widening it, which
- * is the direction ADR-0054 D2 cares about:
- *
- *  - an INCOMPLETE rule is omitted (D4b);
- *  - an `or` node left with fewer than two non-empty groups is FLATTENED into
- *    the surrounding AND-list rather than dropped. Dropping it would remove a
- *    condition and hand back rows the reader asked to exclude, which is exactly
- *    the widening the boundary exists to prevent; flattening keeps the one
- *    group's rules in force. The server refuses a one-group `or` outright
- *    (`RuleTree::parseOrGroup`), so this is also the only spelling it accepts.
+ * The draft tree as the server will read it. Two departures, both narrowing the result set rather
+ * than widening it. An incomplete rule is omitted. An `or` node left with fewer than two non-empty
+ * groups is flattened into the surrounding AND-list rather than dropped: dropping it would remove
+ * a condition and return rows the reader excluded, and the server refuses a one-group `or`
+ * (`RuleTree::parseOrGroup`) anyway.
  */
 export function serializeTree(nodes: DraftNode[], constraints: WireConstraint[]): WireNode[] {
     return nodes.flatMap((node): WireNode[] => {
@@ -309,13 +285,10 @@ function serializeRule(rule: DraftRule, constraints: WireConstraint[]): WireRule
 
 
 /**
- * The applied wire tree as a draft the reader can edit. The inverse of
- * serializeTree for every tree the server produced, which is what makes an
- * applied query editable rather than only re-runnable.
- *
- * Values arrive COERCED (`RuleTree::toWire()` emits the PHP value, so a month
- * is an int), and they are normalised to strings here because a control binds a
- * string and the query string carries one regardless.
+ * The applied wire tree as an editable draft, the inverse of serializeTree for every tree the
+ * server produced. Values arrive coerced (`RuleTree::toWire()` emits PHP values, so a month is an
+ * int) and are normalised to strings, since a control binds a string and the query string carries
+ * one.
  */
 export function hydrateTree(raw: unknown, constraints: WireConstraint[]): DraftNode[] {
     if (!Array.isArray(raw)) {

@@ -8,22 +8,21 @@ import type { OrielNode } from "@/protocol";
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
-    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    /** The raw wire node, for its extra-content slots. */
     node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
-    // { value, label } per ADR-0034 C1, the same shape a table's colour
-    // column cell already carries; copyable/copyMessage mirror its C1b click
-    // to copy.
+    // { value, label }, the shape a table's colour cell carries; copyable and copyMessage mirror
+    // its click to copy.
     value: unknown;
     placeholder?: string;
     align?: string;
     wrap?: boolean;
-    // ADR-0036 E1: url()/action() ship on every entry, unconditionally.
+    // url() and action() ship on every entry.
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
-    /** ADR-0085, forwarded to `OrielEntryFrame`'s own `<dl>`; see its doc comment. */
+    /** Forwarded to `OrielEntryFrame`'s `<dl>`; see its doc comment. */
     extraEntryWrapperAttributes?: Record<string, unknown>;
     copyable?: boolean;
     copyMessage?: string;

@@ -1,9 +1,7 @@
 <script lang="ts">
-// A page-level group is resolved through the registry, so it opts into
-// receiving its raw wire node: its action children are dropdown menu items, not
-// rendered components, so the group reads the child subtree itself rather than
-// taking a rendered default slot. inheritAttrs is off so unknown wire attrs
-// never leak onto the trigger.
+// A page-level group opts into its raw wire node: its action children are dropdown menu items, so
+// the group reads the child subtree itself rather than a rendered default slot. inheritAttrs is
+// off so unknown wire attrs never leak onto the trigger.
 export default {
     orielReceivesNode: true,
     inheritAttrs: false,
@@ -30,9 +28,8 @@ import { isDev } from "@/protocol";
 import { surfaceColor } from "@/lib/colorVariant";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
-// `class` is an optional override on the trigger button, so a table can make the
-// row-action trigger compact through the existing cn() merge (ADR-0012 D4). It
-// never reaches the menu items or the dialog.
+// `class` overrides the trigger button, so a table can make the row-action trigger compact through
+// cn(). It never reaches the menu items or the dialog.
 const props = defineProps<{
     node: OrielNode;
     class?: HTMLAttributes["class"];
@@ -40,9 +37,8 @@ const props = defineProps<{
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 
-// A visible text trigger when the author set a label, otherwise the default
-// ghost ellipsis icon button whose accessible name is the localized openMenu
-// chrome string (ADR-0014), with an English tolerance fallback.
+// A text trigger when the author set a label, otherwise the ghost ellipsis icon button named by
+// the localized openMenu string, with an English fallback.
 const label = computed(() => props.node.props?.label as string | undefined);
 const openMenuLabel = computed(() => {
     const translations = props.node.props?.translations as Record<string, string> | undefined;
@@ -50,17 +46,13 @@ const openMenuLabel = computed(() => {
     return translations?.openMenu ?? "Open menu";
 });
 
-// Pending lives on the group, not on a menu item: the menu closes on select, so
-// a fired item unmounts, and only the group survives to reflect the in-flight
-// request on its trigger (ADR-0015 D4).
+// Pending lives on the group, not a menu item: the menu closes on select, so a fired item unmounts
+// and only the group survives to show the in-flight request on its trigger.
 const processing = ref(false);
 
-// ADR-0082's dropdown geometry. Each lever resolves to a prop the vendored
-// panel already takes, except the two the ADR-0063 precedent governs: the
-// panel's width and its height ceiling are CSS CUSTOM PROPERTIES, which a
-// plain class does not beat, so those two ship as bounded literal classes the
-// tailwind-merge can win with. That is the same device ADR-0063 shipped after
-// its own visual pass found a picker menu unusable at the trigger's width.
+// Dropdown geometry. Each lever resolves to a prop the vendored panel takes, except width and
+// height ceiling: those are CSS custom properties a plain class does not beat, so they ship as
+// bounded literal classes tailwind-merge can win with.
 const DROPDOWN_WIDTHS: Record<string, string> = {
     xs: "w-screen max-w-xs",
     sm: "w-screen max-w-sm",
@@ -84,8 +76,8 @@ const dropdownSide = computed(() => {
     return typeof side === "string" ? (side as "top" | "right" | "bottom" | "left") : undefined;
 });
 
-// The vendored default is `end`, which every group shipped before this drew,
-// so an unset alignment keeps it rather than falling back to reka's own start.
+// The vendored default is `end`, so an unset alignment keeps it rather than falling back to reka's
+// start.
 const dropdownAlign = computed(() => {
     const align = groupProps.value.dropdownAlign;
 
@@ -98,10 +90,9 @@ const dropdownOffset = computed(() => {
     return typeof offset === "number" ? offset : undefined;
 });
 
-// avoidCollisions is reka's own name for what v5 spells as a placement value.
-// It is ON by default in reka, so the flag only ever turns it back on after an
-// author pinned a side; leaving it true unconditionally would make a declared
-// side a suggestion, which is the opposite of declaring one.
+// avoidCollisions is reka's name for what v5 spells as a placement value. It is on by default, so
+// the flag only turns it back on after an author pinned a side; always true would make a declared
+// side a suggestion.
 const avoidCollisions = computed(() => groupProps.value.dropdownAutoPlacement === true || dropdownSide.value === undefined);
 
 const dropdownWidthClass = computed(() => {
@@ -124,10 +115,8 @@ const dropdownWidthClass = computed(() => {
     return resolved;
 });
 
-// A verbatim CSS length, so it rides an inline style rather than a class: the
-// value is the author's and Tailwind cannot generate a class for an arbitrary
-// one at runtime. It overrides the vendored available-height cap, which is what
-// a ceiling tighter than the viewport means.
+// A verbatim CSS length, so an inline style rather than a class: Tailwind cannot generate a class
+// for an arbitrary runtime value. It overrides the vendored available-height cap.
 const dropdownStyle = computed(() => {
     const height = groupProps.value.dropdownMaxHeight;
 
@@ -140,17 +129,14 @@ const tooltip = computed(() => {
     return typeof value === "string" && value !== "" ? value : undefined;
 });
 
-// buttonGroup() joins the trigger to the control beside it: the shared edge
-// loses its rounding and its own margin, so the pair reads as one segmented
-// control rather than two buttons that happen to touch.
+// buttonGroup() joins the trigger to the control beside it: the shared edge loses its rounding and
+// margin, so the pair reads as one segmented control.
 const buttonGroupClass = computed(() => (groupProps.value.buttonGroup === true ? "-ms-px rounded-s-none" : ""));
 
-// The confirming action awaiting its dialog. The dialog renders outside the menu
-// content, so selecting a confirming item closes the menu and then opens the
-// dialog, avoiding a menu-inside-dialog portal clash (ADR-0015 D4). Dialog
-// visibility is a separate flag from the captured action so the confirm button's
-// own close (which drives open to false) never erases which action to fire
-// before the click handler reads it.
+// The confirming action awaiting its dialog. The dialog renders outside the menu content, so
+// selecting a confirming item closes the menu and then opens the dialog, avoiding a
+// menu-inside-dialog portal clash. Visibility is a separate flag from the captured action, so the
+// confirm button's own close never erases which action to fire before the click handler reads it.
 const dialogOpen = ref(false);
 const activeConfirm = ref<OrielNode | null>(null);
 
@@ -160,16 +146,14 @@ function actionProps(node: OrielNode): OrielActionProps {
     return (node.props ?? {}) as OrielActionProps;
 }
 
-// The item-level readings (destructive variant, submenu nesting, the flattened
-// block's separators) moved to OrielMenuItems in ADR-0050 D3, where the
-// row-action group and the bulk-actions menu now share one copy of them.
+// Item-level readings (destructive variant, submenu nesting, separators) live in OrielMenuItems,
+// shared with the bulk-actions menu.
 
 function onSelect(node: OrielNode): void {
     const target = actionProps(node);
 
-    // A form modal item opens the host modal, seeded from its own route
-    // (ADR-0018 D2). The menu closes on select, so the modal opens cleanly
-    // outside its portal, the same hoisting the confirm dialog relies on.
+    // A form modal item opens the host modal, seeded from its own route. The menu closes on
+    // select, so the modal opens outside its portal, the hoisting the confirm dialog relies on.
     if ((node.children?.length ?? 0) > 0) {
         openModal(node, target.action);
 
@@ -194,16 +178,16 @@ function confirmActive(): void {
     }
 }
 
-// The active action's modal chrome, passed raw to OrielConfirmDialog, which
-// owns the English default strings (ADR-0018 D8).
+// The active action's modal chrome, passed raw to OrielConfirmDialog, which owns the English
+// defaults.
 const activeConfirmText = computed(() => (activeConfirm.value?.props?.modal ?? {}) as OrielActionModal);
 
 const activeConfirmSurface = computed(() =>
     surfaceColor(activeConfirm.value ? actionProps(activeConfirm.value).color : undefined, "action"),
 );
 
-// Unknown child types are skipped per the ADR-0002 tolerant runtime; warn once
-// in development so an author notices a type the menu cannot render.
+// Unknown child types are skipped by the tolerant runtime; warn once in development so an author
+// notices a type the menu cannot render.
 onMounted(() => {
     if (!isDev()) {
         return;
@@ -218,10 +202,11 @@ onMounted(() => {
 </script>
 
 <template>
-    <!-- Non-modal so the menu does not aria-hidden the focusable page behind
-    it (reka's modal path calls useHideOthers, which fails axe's
-    aria-hidden-focus). DismissableLayer still handles Escape and outside click,
-    so dismissal is unchanged. -->
+    <!--
+      Non-modal so the menu does not aria-hide the focusable page behind it (reka's modal path
+      calls useHideOthers, which fails axe's aria-hidden-focus). DismissableLayer still handles
+      Escape and outside click.
+    -->
     <DropdownMenu :modal="false">
         <DropdownMenuTrigger as-child>
             <Button
@@ -249,9 +234,11 @@ onMounted(() => {
                 <EllipsisVertical v-else class="size-4" />
             </Button>
         </DropdownMenuTrigger>
-        <!-- w-auto lets the menu size to its content (the vendored default locks
-        it to the trigger width and clips wider labels); paired with the items'
-        whitespace-nowrap this keeps a long label on one line and fully visible. -->
+        <!--
+          w-auto sizes the menu to its content (the vendored default locks it to the trigger width
+          and clips wider labels); with the items' whitespace-nowrap a long label stays on one
+          line.
+        -->
         <DropdownMenuContent
             :side="dropdownSide"
             :align="dropdownAlign"

@@ -13,14 +13,12 @@ import { hashString } from "@/lib/hashString";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
-// The section reads each child's columnSpan off the raw wire node (its
-// content is a grid context), so it renders its own subtree.
+// The section reads each child's columnSpan off the raw node (its content is a grid context), so
+// it renders its own subtree.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
-// `contained` defaults to true: the wire omits it at that default and emits
-// false when an author turns the surface off, the same shape `native` and
-// `inline` already use. Vue casts an ABSENT boolean prop to false, so the
-// default has to be restored here or every section renders uncontained.
+// `contained` defaults to true and is emitted only as false. Vue casts an absent boolean prop to
+// false, so the default is restored here.
 const props = withDefaults(defineProps<{
     heading?: string;
     description?: string;
@@ -28,7 +26,7 @@ const props = withDefaults(defineProps<{
     collapsed?: boolean;
     persistCollapsed?: boolean;
     columns?: number | Record<string, unknown>;
-    /** The container chrome (ADR-0086). */
+    /** The container chrome. */
     icon?: string;
     iconColor?: string;
     iconSize?: string;
@@ -41,7 +39,7 @@ const props = withDefaults(defineProps<{
 }>(), { contained: true });
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
-// ADR-0099: the content is withheld on this response and follows on view.
+// The content is withheld on this response and follows on view.
 const withheld = computed(() => props.node.props?.withheld !== undefined);
 const aside = computed<OrielNode[]>(() => props.node.slots?.aside ?? []);
 const footer = computed<OrielNode[]>(() => props.node.slots?.footer ?? []);
@@ -50,11 +48,9 @@ const afterHeader = computed<OrielNode[]>(() => props.node.slots?.["after-header
 const isContained = computed(() => props.contained);
 
 /**
- * A section with no surface of its own (ADR-0086, v5's `contained(false)`):
- * the card's fill, ring, rounding and inline padding all go, and what is left
- * is the heading and content stacked on the page. The vendored card keeps its
- * vertical rhythm, which is what stops an uncontained section from collapsing
- * onto the block above it.
+ * A section with no surface of its own, v5's `contained(false)`: the card's fill, ring, rounding
+ * and inline padding go, leaving the heading and content stacked on the page. The card keeps its
+ * vertical rhythm, so an uncontained section does not collapse onto the block above.
  */
 const cardClass = computed(() =>
     cn(
@@ -64,15 +60,14 @@ const cardClass = computed(() =>
     ),
 );
 
-/** Compact is the vendored card's own `sm` size, not a second padding scale. */
+/** Compact is the vendored card's `sm` size, not a second padding scale. */
 const cardSize = computed(() => (props.compact === true ? "sm" : undefined));
 
 const edgeClass = computed(() => (isContained.value ? "" : "px-0"));
 
-// The collapse trigger's accessible name is the heading itself (ADR-0028 L5),
-// so a heading-less section cannot offer a nameable trigger and ignores the
-// collapse flags rather than shipping an unnamed button. A childless section
-// has nothing to collapse (and no content element for aria-controls to name).
+// The collapse trigger's accessible name is the heading, so a heading-less section ignores the
+// collapse flags rather than ship an unnamed button. A childless section has nothing to collapse,
+// and no content element for aria-controls.
 const wantsCollapse = props.collapsible === true || props.collapsed === true;
 
 if (wantsCollapse && !props.heading) {
@@ -82,10 +77,9 @@ if (wantsCollapse && !props.heading) {
 const isCollapsible = computed(() => wantsCollapse && !!props.heading && children.value.length > 0);
 
 /**
- * The persistence identity (ADR-0032 P1): the node key when the author set one,
- * else the heading, hashed with the page path. The same derivation shape as the
- * column manager's tableId and for the same reason: the preference belongs to
- * this section on this page, not to every section sharing a heading.
+ * The persistence identity: the node key when set, else the heading, hashed with the page path, as
+ * the column manager's tableId is: the preference belongs to this section on this page, not every
+ * section sharing a heading.
  */
 const storageKey = computed(() => {
     const identity = props.node.key ?? props.heading ?? "";
@@ -100,15 +94,14 @@ function hasStorage(): boolean {
     return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
 
-/** The section's declared open state, before anything stored is considered. */
+/** The declared open state, before anything stored. */
 function declaredOpen(): boolean {
     return props.collapsed !== true;
 }
 
 /**
- * Sanitize on load: this key may only hold one of two booleans, so any other
- * shape (a stale payload, a hand-edited value, another app's collision) is
- * dropped rather than coerced, and the declared collapsed() default applies.
+ * Sanitized on load: the key may hold only a boolean, so any other shape (stale, hand-edited,
+ * another app's collision) is dropped and the declared collapsed() default applies.
  */
 function readPersisted(): boolean | null {
     if (!hasStorage() || !persists.value) {
@@ -143,16 +136,15 @@ function initialOpen(): boolean {
 const open = ref(initialOpen());
 const contentId = useId();
 
-// Synchronous so a reload sees the write, matching the column manager.
+// Synchronous so a reload sees the write, as in the column manager.
 watch(open, (value) => {
     if (!hasStorage() || !persists.value) {
         return;
     }
 
     try {
-        // The declared state clears the key rather than storing it, so an
-        // untouched section leaves no trace and a later change to collapsed() is
-        // respected instead of being overridden by a stale preference.
+        // The declared state clears the key rather than storing it, so an untouched section leaves
+        // no trace and a later change to collapsed() is not overridden by a stale preference.
         if (value === declaredOpen()) {
             window.localStorage.removeItem(storageKey.value);
 
@@ -161,15 +153,13 @@ watch(open, (value) => {
 
         window.localStorage.setItem(storageKey.value, JSON.stringify(!value));
     } catch {
-        // A private-mode or quota failure leaves the in-memory state intact;
-        // the preference simply does not survive the reload.
+        // A private-mode or quota failure keeps the in-memory state; the preference just does not
+        // survive a reload.
     }
 }, { flush: "sync" });
 
-// The second consumer of the T2 mechanism (ADR-0032 T2): a collapsed section
-// hides a validation failure exactly as an inactive tab does, and
-// persistCollapsed() makes it hide across visits. There is one region here, so
-// revealing it just means opening it.
+// A collapsed section hides a validation failure as an inactive tab does, and persistCollapsed()
+// hides it across visits, so it registers for reveal; with one region, revealing means opening it.
 const injectedRegistry = inject(registryKey, undefined);
 
 useConcealedErrors(
@@ -184,17 +174,12 @@ useConcealedErrors(
 <template>
     <Card :data-size="cardSize" :class="cardClass">
         <!--
-            The header is a flex ROW rather than the vendored card's own grid
-            (ADR-0086). v5 lays a section header out the same way — icon, then a
-            text container, then the after-header region — and the card's grid
-            has two columns, which cannot seat an icon beside a title-plus-
-            description block without a third.
+          The header is a flex row rather than the vendored card's grid: v5 lays a section header
+          out as icon, text container, then after-header region, and the card's two-column grid
+          cannot seat an icon beside a title and description.
 
-            The icon sits OUTSIDE the collapse trigger, which is the structural
-            half of ADR-0028 L5: the trigger's accessible name is computed from
-            its own text content, so an icon that is never inside it cannot
-            change that name whatever its aria state. It carries aria-hidden as
-            well, because it is decorative in its own right.
+          The icon sits outside the collapse trigger, so the trigger's accessible name, computed
+          from its own text, cannot change; the icon is aria-hidden as decoration too.
         -->
         <CardHeader
             v-if="heading || description || icon || afterHeader.length > 0"
@@ -242,9 +227,9 @@ useConcealedErrors(
         </CardHeader>
         <CardContent v-if="children.length > 0 || withheld" v-show="open" :id="contentId" :class="edgeClass">
             <!--
-                The aside sits beside the content from md up and stacks below it
-                (ADR-0032 P3). The section's own columns() grid governs the
-                content region alone, so the two never compete for one axis.
+              The aside sits beside the content from md up and stacks below it. The section's
+              columns() grid governs the content region alone, so the two never compete for one
+              axis.
             -->
             <div v-if="aside.length > 0" class="flex flex-col gap-4 md:flex-row md:items-start">
                 <div class="w-full flex-1">
@@ -259,21 +244,16 @@ useConcealedErrors(
             <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="1" :divided="divided" />
         </CardContent>
         <!--
-            v-if, not the content region's v-show. The vendored card reads
-            has-data-[slot=card-footer]:pb-0 and hands its bottom padding to the
-            footer, and :has() answers on DOM presence, which display:none does
-            not change: a collapsed section kept a footer that contributed no
-            height while the card kept no padding, so the heading sat flush on
-            the bottom edge. Presence has to mean visible here. The content
-            region stays on v-show for the opposite reason, since its fields
-            keep local state and their errors have to stay renderable for the
-            ADR-0032 T2 reveal; a footer holds supplementary chrome, so
-            remounting it costs nothing.
+          v-if, not the content region's v-show: the vendored card reads
+          has-data-[slot=card-footer]:pb-0 and hands its bottom padding to the footer, and :has()
+          answers on DOM presence, which display:none does not change, so a collapsed section
+          would keep a zero-height footer and no padding, its heading flush on the bottom edge.
+          The content region stays on v-show because its fields keep local state and their errors
+          must stay renderable for reveal; a footer holds only chrome.
         -->
         <!--
-            `block` overrides the vendored footer's own `flex items-center`,
-            for the reason the callout's footer is a grid: a lone aligned
-            `Flex` has to span the region or its alignment has no room.
+          `block` overrides the vendored footer's `flex items-center`, as the callout's footer is
+          a grid: a lone aligned `Flex` must span the region or its alignment has no room.
         -->
         <CardFooter
             v-if="footer.length > 0 && open"

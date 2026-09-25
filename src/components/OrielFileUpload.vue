@@ -10,19 +10,14 @@ import { sendForm, type UploadProgress } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 
 /**
- * A file upload field (ADR-0042).
+ * A file upload field. Its value is a signed token string, never bytes, so the enclosing form's
+ * submit stays a JSON POST. This component owns the one part that is not JSON: a multipart POST to
+ * the app-owned endpoint the wire names, sent through the non-visit seam so it carries the
+ * credentials, the XSRF header and the shared failure classification.
  *
- * The field's VALUE is a signed token string, never bytes, so the enclosing
- * form's submit stays exactly the JSON POST it has always been. This component
- * owns the one part that is not JSON: a multipart POST to the app-owned endpoint
- * the wire names, sent through the non-visit seam so it inherits the credentials,
- * the XSRF header, and the ADR-0035 Part B failure classification every other
- * Oriel request already has.
- *
- * The stored-value guarantee (U4a): a file the record already holds arrives in
- * the `files` prop as a descriptor, so an edit form renders its filename with
- * ZERO fetches. The same descriptor shape comes back from the upload endpoint,
- * so a just-uploaded file and a stored one render through one path.
+ * A file the record already holds arrives in the `files` prop as a descriptor, so an edit form
+ * renders its filename with no fetch. The upload endpoint returns the same shape, so a
+ * just-uploaded file and a stored one render through one path.
  */
 
 interface FileDescriptor {
@@ -93,9 +88,9 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
 }
 
 /**
- * A row the reader can see. `settled` rows are what the form state holds; a
- * `uploading` or `failed` row exists only here, because a file that never
- * reached the server has no token to submit.
+ * A row the reader can see. `settled` rows are what the form state holds; an `uploading` or
+ * `failed` row exists only here, because a file that never reached the server has no token to
+ * submit.
  */
 interface Row {
     id: number;
@@ -112,16 +107,13 @@ interface Row {
 let nextRowId = 0;
 
 /**
- * Whether a row is an image, and where to draw it from. The decision is the
- * descriptor's `mime` and nothing else: a previewable() flag beside it would be
- * a second source of truth for one fact the disk already knows, and the two
- * would drift the first time an author set one and not the other.
+ * Whether a row is an image, and where to draw it from. The descriptor's `mime` alone decides: a
+ * previewable() flag beside it would be a second source of truth for a fact the disk already
+ * knows.
  *
- * A file picked in this page previews from its own bytes, so the thumbnail is up
- * before the upload finishes and the network is never asked. A file the record
- * already held previews from the URL its descriptor arrived with, which is the
- * zero-fetch stored-value guarantee holding: no request asks the server what it
- * has already said.
+ * A file picked on this page previews from its own bytes, so the thumbnail appears before the
+ * upload finishes. A file the record held previews from its descriptor's URL, so no request asks
+ * the server what it already said.
  */
 function isImage(row: Row): boolean {
     return row.descriptor?.mime?.startsWith("image/") === true || row.objectUrl !== undefined;
@@ -142,8 +134,7 @@ function releaseObjectUrl(row: Row): void {
     }
 }
 
-// The wire's descriptors seed the rows, which is the whole of the zero-fetch
-// stored-value render: nothing here asks the server what it already told us.
+// The wire's descriptors seed the rows: nothing here asks the server what it already said.
 const rows = ref<Row[]>((props.files ?? []).map((descriptor) => ({
     id: nextRowId++,
     name: descriptor.name,
@@ -151,9 +142,8 @@ const rows = ref<Row[]>((props.files ?? []).map((descriptor) => ({
     descriptor,
 })));
 
-// A reset (ADR-0005 resetOnSuccess) replaces the whole value, and the rows have
-// to follow it back. Only a settled/value mismatch resyncs, so an in-flight
-// upload is never torn down by an unrelated write to form state.
+// A reset replaces the whole value and the rows must follow it. Only a settled-versus-value
+// mismatch resyncs, so an in-flight upload is never torn down by an unrelated write.
 watch(
     () => model.value,
     (value) => {
@@ -215,9 +205,9 @@ function humanSize(kilobytes: number): string {
 }
 
 /**
- * The pre-flight refusal. It is an affordance, not the enforcement: the app's
- * endpoint validates the same constraints for real before it stores a byte, and
- * this only spares the reader a round trip that was always going to fail.
+ * The pre-flight refusal, an affordance rather than the enforcement: the app's endpoint validates
+ * the same constraints before storing a byte, and this only spares the reader a round trip that
+ * would fail.
  */
 function refuse(file: File): string | undefined {
     if (props.maxSize !== undefined && file.size > props.maxSize * 1024) {
@@ -270,10 +260,9 @@ async function upload(file: File): Promise<void> {
     rows.value = props.multiple === true ? [...rows.value, pending] : [pending];
     replaced.forEach(releaseObjectUrl);
 
-    // Everything past this point reaches the row THROUGH rows.value by id. The
-    // object literal above is not the object the ref holds: a ref deep-reactifies
-    // its contents, so writing to the raw literal updates nothing the template
-    // reads, and comparing it by identity against a proxy is always false.
+    // From here the row is reached through rows.value by id: a ref deep-reactifies its contents,
+    // so writing to the raw literal above updates nothing the template reads, and an identity
+    // comparison against the proxy is always false.
     const rowById = (): Row | undefined => rows.value.find((entry) => entry.id === id);
 
     const body = new FormData();
@@ -291,8 +280,8 @@ async function upload(file: File): Promise<void> {
         },
     });
 
-    // The reader cancelled or removed the row while it was in flight, so there
-    // is nothing to settle onto and nothing to say.
+    // The reader cancelled or removed the row while it was in flight, so there is nothing to
+    // settle.
     const row = rowById();
 
     if (row === undefined) {
@@ -322,10 +311,9 @@ async function upload(file: File): Promise<void> {
         return;
     }
 
-    // An upload rejected mid-form is NOT a form validation error, so it never
-    // touches the error bag: it belongs to this file, and it says so beside it.
-    // Everything else speaks the shared ADR-0035 Part B language, which is why a
-    // 419 reads as an expired session rather than as a bad file.
+    // A rejected upload is not a form validation error, so it never touches the error bag: it
+    // belongs to this file and says so beside it. Everything else speaks the shared failure
+    // language, so a 419 reads as an expired session rather than a bad file.
     const failure = result.failure;
 
     row.message = failure.kind === "validation" ? validationMessage(failure.body) ?? tr("failed") : tr("failed");
@@ -337,7 +325,7 @@ async function upload(file: File): Promise<void> {
     }
 }
 
-/** Laravel's own {message, errors} body, read defensively because it is remote data. */
+/** Laravel's {message, errors} body, read defensively because it is remote data. */
 function validationMessage(body: unknown): string | undefined {
     if (typeof body !== "object" || body === null) {
         return undefined;
@@ -373,27 +361,25 @@ function accepted(list: FileList | null): Promise<unknown> {
 function onPick(event: Event): void {
     const input = event.target as HTMLInputElement;
 
-    // Clearing lets the same file be chosen twice in a row, which is otherwise
-    // silently inert because the input's value has not changed. It waits for the
-    // upload to settle because clearing detaches the File from the input, and a
-    // request still reading that blob has no defined behaviour to rely on.
+    // Clearing lets the same file be chosen twice in a row, which is otherwise inert because the
+    // input's value has not changed. It waits for the upload to settle, since clearing detaches
+    // the File from the input and a request still reading that blob has no defined behaviour.
     void accepted(input.files).finally(() => {
         input.value = "";
     });
 }
 
 function remove(row: Row): void {
-    // Removing drops the token from form state. It does NOT delete the stored
-    // file: an unclaimed temporary is the prune command's to sweep, and a
-    // retained one still belongs to the record until the submit says otherwise.
+    // Removing drops the token from form state but does not delete the stored file: an unclaimed
+    // temporary is the prune command's to sweep, and a retained one belongs to the record until
+    // the submit says otherwise.
     row.abort?.abort();
     releaseObjectUrl(row);
     rows.value = rows.value.filter((entry) => entry !== row);
     commitFromRows();
 }
 
-// An object URL pins its blob until it is revoked, so a form left and returned to
-// would leak one per file previewed. The row owns it and hands it back.
+// An object URL pins its blob until revoked, so the row revokes its own.
 onBeforeUnmount(() => {
     rows.value.forEach(releaseObjectUrl);
 });
@@ -407,8 +393,7 @@ function onDrop(event: DragEvent): void {
         return;
     }
 
-    // A dropped file is not attached to the input, so there is nothing to clear
-    // and nothing to wait for.
+    // A dropped file is not attached to the input, so there is nothing to clear or wait for.
     void accepted(event.dataTransfer?.files ?? null);
 }
 </script>
@@ -430,24 +415,20 @@ function onDrop(event: DragEvent): void {
         :slots="node?.slots"
     >
         <!--
-            The real input sits INSIDE the decorated drop-zone <label>, so its
-            implicit name would be that zone's own "Choose a file / or drop it
-            here" copy. `aria-labelledby` against the frame's label overrides
-            both that and the `for`-linked FieldLabel, which is exactly what this
-            adapter did before the frame existed; the frame hands the id out as
-            `labelledBy` so the override still has something to point at.
+          The real input sits inside the decorated drop-zone <label>, so its implicit name would
+          be the zone's "Choose a file / or drop it here" copy. `aria-labelledby` against the
+          frame's label overrides both that and the `for`-linked FieldLabel.
         -->
         <template #control="{ describedBy, labelledBy }">
             <!--
-                The drop zone is a decorated LABEL around a real file input. The input
-                is never hidden from assistive technology or from the tab order: drag
-                and drop is the accelerator, and the keyboard path is the control.
+              The drop zone is a decorated label around a real file input, never hidden from
+              assistive technology or the tab order: drag and drop is the accelerator, and the
+              keyboard path is the control.
             -->
             <!--
-                Hidden rather than dimmed once the field is full. A single-file field
-                at capacity was rendering a live-looking "Choose a file" panel that
-                did nothing, which is the inert control the project doctrine says to
-                omit rather than reproduce. Removing the file brings it back.
+              Hidden rather than dimmed once the field is full: a full single-file field would
+              otherwise show a live-looking "Choose a file" panel that does nothing. Removing the
+              file brings it back.
             -->
             <label
                 v-if="!atCapacity"
@@ -487,9 +468,8 @@ function onDrop(event: DragEvent): void {
                     :data-state="row.state"
                 >
                     <!--
-                        Decorative by construction: the filename beside it is already
-                        the row's accessible name, so an alt repeating it would make a
-                        screen reader say the same file twice.
+                      Decorative: the filename beside it is the row's accessible name, so an alt
+                      repeating it would announce the file twice.
                     -->
                     <img
                         v-if="thumbnailFor(row)"

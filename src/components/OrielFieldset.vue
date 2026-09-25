@@ -5,8 +5,8 @@ import OrielGridContext from "@/components/layout/OrielGridContext";
 import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
 import type { OrielNode } from "@/protocol";
 
-// The fieldset reads each child's columnSpan off the raw wire node (its
-// content is a grid context), so it renders its own subtree.
+// The fieldset reads each child's columnSpan off the raw node (its content is a grid context), so
+// it renders its own subtree.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{

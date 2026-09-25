@@ -7,14 +7,10 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import { cn } from "@/lib/utils";
 
 /**
- * A bare icon in a schema (ADR-0086).
- *
- * Its naming inverts every other icon in this renderer, and deliberately. An
- * icon beside words is decorative and hidden; this one has no words, so a
- * `label` becomes its accessible name through `role="img"`, and an icon with
- * no label stays hidden on the reading that an author who named nothing meant
- * decoration. Same rule `OrielTableCell` applies to an icon COLUMN, whose icon
- * is likewise the only content in its cell.
+ * A bare icon in a schema. Its naming inverts every other icon here: an icon beside words is
+ * decorative and hidden, while this one has no words, so a `label` becomes its accessible name
+ * through `role="img"`, and an unlabelled one stays hidden as decoration. OrielTableCell applies
+ * the same rule to an icon column.
  */
 const props = defineProps<{
     icon?: string;

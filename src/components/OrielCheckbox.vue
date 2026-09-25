@@ -6,15 +6,12 @@ import { useOrielField } from "@/composables/orielForm";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 
-// inline defaults to true: the wire omits it at that default and emits false
-// only on opt-out. Vue coerces an absent boolean prop to false, so withDefaults
-// restores the true default when the flag is absent (the same pattern the
-// DatePicker uses for native and TagsInput uses for showSuggestionsWhenEmpty).
+// inline defaults to true: the wire emits only false. Vue coerces an absent boolean prop to false,
+// so withDefaults restores the default.
 //
-// This is one of the two CONTROL-FIRST shapes (the other is OrielToggle): the
-// control paints before the label and the chrome groups inside a FieldContent.
-// `controlFirst` is the frame's name for that, and it is the only structural
-// divergence among the twenty-one adapters (ADR-0081).
+// One of the two control-first shapes (with OrielToggle): the control paints before the label and
+// the chrome groups inside a FieldContent. `controlFirst` is the frame's name for it, the only
+// structural divergence among the field adapters.
 defineOptions({ orielReceivesNode: true });
 
 const props = withDefaults(
@@ -48,15 +45,12 @@ const { model, error, errors, validate } = useOrielField<boolean>(() => props.na
         :control-id="id"
         :slots="node?.slots"
     >
-        <!-- The vendored Field carries `*:w-full` in its VERTICAL orientation,
-             a universal child rule that stretched an inline(false) checkbox into
-             a full-width bar with its label underneath. It ties on specificity
-             with the vendored `size-4`, so width was decided by stylesheet order
-             rather than intent; `w-4!` settles it. The vendored tree stays
-             byte-identical (rule 2) -- it already carves out
-             `[&>.sr-only]:w-auto` the same way. Presence, axe and every browser
-             assertion passed on the stretched bar; only the rule 3(b) visual
-             review saw it. -->
+        <!--
+          The vendored Field carries `*:w-full` in its vertical orientation, which stretched an
+          inline(false) checkbox into a full-width bar. It ties on specificity with the vendored
+          `size-4`, so stylesheet order decided width; `w-4!` settles it without editing the
+          vendored tree, which carves out `[&>.sr-only]:w-auto` the same way.
+        -->
         <template #control="{ describedBy }">
             <Checkbox
                 :id="id"

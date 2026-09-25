@@ -4,23 +4,15 @@ import { postCellEdit } from "@/lib/cellEdit";
 import { pushInlineBag } from "@/lib/inlineBag";
 
 /**
- * One editable cell's state (ADR-0033 D3, D5).
+ * One editable cell's state, optimistic with rollback: the cell shows the new value the instant
+ * the reader acts, a non-navigating request goes out, and on failure the cell returns to its
+ * previous value while a toast explains why. A divergence from v5 both ways: v5 shows no toast (it
+ * hangs a tooltip off the input) and does not revert. Without per-cell error display, leaving a
+ * rejected value in the cell as if accepted would be the worse lie.
  *
- * The elected model is optimistic with rollback. The cell shows the new value
- * the instant the reader acts, a non-navigating request goes out, and on
- * failure the cell returns to the value it held before while a toast explains
- * why. That is a deliberate divergence from Filament v5 in both directions:
- * v5 shows no toast (it hangs an x-tooltip off the input) and v5 does NOT
- * revert (the rejected input stays in the field). Oriel cannot copy the
- * tooltip half, because per-cell error display depends on the per-item error
- * routing this project has deferred; and having chosen not to show the error
- * beside the field, leaving a rejected value sitting in the cell as though it
- * had been accepted would be the worse of the two lies.
- *
- * The sequence guard (D5) is what makes optimistic safe. Every commit takes
- * the next ticket; a response is applied only if its ticket is still the
- * latest. Two fast edits on one cell therefore settle on the second, never on
- * whichever response happened to land last.
+ * The sequence guard makes optimistic safe: every commit takes the next ticket, and a response
+ * applies only if its ticket is still the latest, so two fast edits settle on the second whatever
+ * order the responses land in.
  */
 
 export interface CellEditEndpoint {
@@ -28,11 +20,9 @@ export interface CellEditEndpoint {
     method?: string;
     disabled?: boolean;
     /**
-     * The `name` the drawn control carries, for native form participation
-     * (ADR-0094). Both boolean primitives are ARIA-emulating buttons that emit
-     * their hidden native input only when this is supplied, so an absent name is
-     * a control that posts nothing — which is what every editable cell was
-     * before this key existed.
+     * The `name` the drawn control carries, for native form participation. Both boolean primitives
+     * are ARIA buttons that emit their hidden native input only when given one, so without a name
+     * the control posts nothing.
      */
     name?: string;
 }
@@ -42,20 +32,16 @@ export interface UseCellEdit<T> {
     value: Ref<T>;
     /** True from commit until that commit's response settles. */
     pending: ComputedRef<boolean>;
-    /** Commits a new value. Safe to call repeatedly; the guard sorts it out. */
+    /** Commits a new value; safe to call repeatedly, since the guard sorts it out. */
     commit: (next: T) => void;
     /** Discards an uncommitted edit and restores the last settled value. */
     revert: () => void;
     /**
-     * The whole cell the server answered with, once one has arrived (ADR-0061 V1).
-     *
-     * `value` is only the state; a cell also carries what a server closure
-     * computed for it, and for a per-row select that includes THE OPTIONS THIS ROW
-     * NOW OFFERS. A status that has just moved from planned to active offers a
-     * different set than it did a moment ago, and the client cannot derive that,
-     * which is the same argument D4 made for returning a cell rather than an
-     * acknowledgement. Undefined until a commit succeeds, and cleared by a real
-     * re-serialization, which outranks it.
+     * The whole cell the server answered with, once one has arrived. `value` is only the state; a
+     * cell also carries what a server closure computed for it, and for a per-row select that
+     * includes the options this row now offers, which a changed status can alter and the client
+     * cannot derive. Undefined until a commit succeeds, and cleared by a real re-serialization,
+     * which outranks it.
      */
     serverCell: Ref<unknown>;
 }
@@ -63,18 +49,16 @@ export interface UseCellEdit<T> {
 export interface CellEditFailure {
     /** The server's message for this column, when the rejection was a 422. */
     message?: string;
-    /** True when the response carried its own notifications (ADR-0033 D4). */
+    /** True when the response carried its own notifications. */
     spokenByServer: boolean;
     /**
-     * True on a 401 or 419. The session or its CSRF token expired, so the edit
-     * was never seen by the application at all: no validation ran, no inline
-     * bag came back, and repeating the edit cannot help until the page reloads.
+     * True on a 401 or 419: the session or its CSRF token expired, so the application never saw
+     * the edit, no validation ran, and repeating it cannot help until the page reloads.
      */
     expired: boolean;
     /**
-     * True on a 429 (ADR-0035 Part B). The edit was refused for arriving too
-     * often, which is the app's own throttle talking, so the cell rolls back and
-     * the reader is told to wait rather than told the value was wrong.
+     * True on a 429: the app's throttle refused the edit for arriving too often, so the cell rolls
+     * back and the reader is told to wait rather than that the value was wrong.
      */
     throttled: boolean;
 }
@@ -85,14 +69,12 @@ export interface CellEditOptions<T> {
     column: string;
     /** The authoritative value from the wire; re-seeds the cell when it changes. */
     serverValue: () => T;
-    /** Reads the value out of the server's re-serialized cell (ADR-0033 D4). */
+    /** Reads the value out of the server's re-serialized cell. */
     readCell?: (cell: unknown) => T;
     /**
-     * Called once per rejected edit, after the rollback, with the server's
-     * validation message when there was one. The composable does not raise the
-     * toast itself: an application that sends its own Notification from the
-     * handler would otherwise get two, so the caller decides whether the
-     * inline bag already spoke.
+     * Called once per rejected edit, after the rollback, with the server's validation message when
+     * there was one. The composable raises no toast itself, since an application sending its own
+     * Notification would get two; the caller decides whether the inline bag already spoke.
      */
     onFailure?: (failure: CellEditFailure) => void;
 }
@@ -117,10 +99,9 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
 
     const pending = computed<boolean>(() => inFlight.value > 0);
 
-    // A real navigation (a sort, a filter, a page change) re-serializes the
-    // table, and that value outranks anything held here. Skipped while a
-    // request is in flight so a partial reload cannot yank the cell out from
-    // under an edit the reader is still waiting on.
+    // A real navigation (a sort, a filter, a page change) re-serializes the table, and that value
+    // outranks anything held here. Skipped while a request is in flight, so a partial reload
+    // cannot yank the cell from under a pending edit.
     watch(
         () => options.serverValue(),
         (next) => {
@@ -130,8 +111,8 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
 
             settled.value = next;
             value.value = next;
-            // A fresh serialization is authoritative over anything an earlier
-            // edit's response left here.
+            // A fresh serialization is authoritative over anything an earlier edit's response
+            // left.
             serverCell.value = undefined;
         },
     );
@@ -162,9 +143,8 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
         ).then((response) => {
             inFlight.value -= 1;
 
-            // A stale response never touches the cell. Its notifications still
-            // speak: the server did do something, and silence about it would
-            // be a lie of a different kind.
+            // A stale response never touches the cell, but its notifications still speak: the
+            // server did do something.
             pushInlineBag(response.oriel);
 
             if (ticket <= applied) {
@@ -174,8 +154,8 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
             applied = ticket;
 
             if (!response.ok) {
-                // Roll back to the value that was authoritative before THIS
-                // commit, not to whatever the cell shows now.
+                // Roll back to the value authoritative before this commit, not whatever the cell
+                // shows now.
                 settled.value = previous;
                 value.value = previous;
 
@@ -189,10 +169,9 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
                 return;
             }
 
-            // The server's re-serialized cell wins over the optimistic value.
-            // This is what keeps a decorated column honest: a badge colour
-            // computed by a server closure cannot be derived on the client, so
-            // the authoritative cell replaces the guess (ADR-0033 D4).
+            // The server's re-serialized cell wins over the optimistic value, which keeps a
+            // decorated column honest: a badge colour computed by a server closure cannot be
+            // derived on the client.
             const read = options.readCell ?? defaultReadCell;
             const authoritative = response.cell === undefined ? next : (read(response.cell) as T);
 

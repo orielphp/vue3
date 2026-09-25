@@ -6,13 +6,9 @@ import OrielTableCellAction from "@/components/table/OrielTableCellAction.vue";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 
 /**
- * One cell's content and the single wrapper it earns (ADR-0033 L1/L2).
- *
- * Extracted from OrielTable when ADR-0034 L1 added a second rendering mode:
- * the headed table renders this inside a <td>, columns-layout mode renders it
- * inside a container tree, and both go through the one wrapperFor() decision.
- * The alternative was a copy of four mutually exclusive branches in the layout
- * template, which is how a structural guarantee turns into a convention.
+ * One cell's content and the single wrapper it earns. The headed table renders this inside a <td>
+ * and columns-layout mode inside a container tree, both through the one wrapperFor() decision, so
+ * the guarantee is structural rather than a convention.
  */
 const props = defineProps<{
     column: WrappableColumn & { label?: string; type?: string };
@@ -23,14 +19,13 @@ const props = defineProps<{
     identityKey?: string;
     openInNewTab?: boolean;
     tr: (key: keyof TableTranslations, fallback: string) => string;
-    /** Same-tab row navigation, intercepted for an Inertia visit by the table. */
+    /** Same-tab row navigation, intercepted by the table for an Inertia visit. */
     onRecordLinkClick: (event: MouseEvent, url: string | undefined) => void;
 }>();
 
 /**
- * The row's identity for a composed accessible name (ADR-0033 C1). A table of
- * switches announced as fifteen identical "Featured" controls is unusable, so
- * each one is named "{column label}, {this row}".
+ * The row's identity for a composed accessible name: fifteen switches all announced "Featured" are
+ * unusable, so each is named "{column label}, {this row}".
  */
 function rowIdentity(): string {
     const cell = props.identityKey === undefined ? undefined : props.row[props.identityKey];
@@ -70,11 +65,9 @@ function cellAriaLabel(): string {
         data-slot="table-cell-link"
     ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
     <!--
-      A real <button>, not a div with a click handler: focusability, Enter and
-      Space activation, and the announced role all come from the platform. The
-      action's label is the accessible name because the cell's own text (a date,
-      a number) is often not one; the visible content stays the cell's value,
-      matching what v5 renders.
+      A real <button>: focusability, Enter and Space and the announced role come from the
+      platform. The action's label is the accessible name, since the cell's text (a date, a
+      number) often is not one; the visible content stays the cell's value, as in v5.
     -->
     <OrielTableCellAction
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'cell-action'"

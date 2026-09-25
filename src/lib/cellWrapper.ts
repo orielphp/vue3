@@ -2,24 +2,17 @@ import type { RecordLinkColumn } from "@/lib/recordLink";
 import type { RowActionNode } from "@/lib/rowActions";
 
 /**
- * THE ONE decision about what wraps a cell's content (ADR-0033 L1/L2), lifted
- * out of OrielTable so the headed mode and the ADR-0034 columns-layout mode
- * share it rather than each remembering the rule.
- *
- * That sharing is the point. ADR-0033's whole mechanism is "eligibility, plus a
- * single wrapper site, makes nested anchors unrepresentable". A second copy of
- * this function for layout mode would be a second site, and the guarantee would
- * quietly become a convention.
+ * The one decision about what wraps a cell's content, shared by the headed table and
+ * columns-layout mode. A single wrapper site is what makes nested anchors unrepresentable; a
+ * second copy would turn that guarantee into a convention.
  *
  *   "cell-link"   the column's own url()      -> <a>
  *   "cell-action" the column's own action()   -> <button>
  *   "row-link"    the table's recordUrl()     -> <a>, on the eligible column
  *   "none"        plain content, and also what disabledClick() forces
  *
- * A column can never reach row-link while carrying a url or an action, because
- * isRecordLinkEligible already excluded it from being the recordLinkKey. There
- * is no combination of wire props that produces two wrappers, at any nesting
- * depth, because depth is flattened away before the key is chosen.
+ * A column carrying a url or an action never reaches row-link, because isRecordLinkEligible
+ * already excluded it from being the recordLinkKey.
  */
 export type CellWrapper = "cell-link" | "cell-action" | "row-link" | "none";
 
@@ -39,10 +32,8 @@ export interface WrappableRow {
     _key: string;
     _url?: string;
     /**
-     * The keys of the row actions this row hides (ADR-0080 D1). Declared
-     * explicitly rather than left to the index signature below, because the
-     * columns-layout row reads it to decide what to draw and `unknown` would
-     * make that a cast at the call site.
+     * The keys of the row actions this row hides. Declared explicitly because the columns-layout
+     * row reads it, and the index signature's `unknown` would force a cast.
      */
     _hiddenActions?: string[];
     [key: string]: unknown;
@@ -75,12 +66,9 @@ export function wrapperFor(
     row: WrappableRow,
     recordLinkKey: string | undefined,
 ): CellWrapper {
-    // disabledClick() takes the cell's click away whatever earned it (ADR-0082).
-    // It is checked FIRST rather than folded into eligibility alone, because a
-    // column may carry its own url() and still refuse to be clicked: eligibility
-    // only decides who may hold the ROW anchor, and this decides whether this
-    // cell wraps in anything at all. v5 reads it in exactly this position, as
-    // the guard on its own wrapper-tag match (index.blade.php:2334-2340).
+    // disabledClick() takes the cell's click away whatever earned it. Checked first rather than
+    // folded into eligibility: a column may carry its own url() and still refuse clicks, and
+    // eligibility only decides who may hold the row anchor. v5 reads it in the same position.
     if (column.disabledClick === true) {
         return "none";
     }
@@ -100,18 +88,13 @@ export function wrapperFor(
     return "none";
 }
 
-/** The column types that render a form control (ADR-0033 C1/C2). */
+/** The column types that render a form control. */
 const EDITABLE_CELL_TYPES = new Set(["toggle", "checkbox", "select", "text-input"]);
 
 /**
- * Whether this column renders through the editable cell.
- *
- * Keyed on the TYPE, not on the presence of an endpoint. A column of an
- * editable type that the author never gave an endpoint is still a toggle, a
- * select, or an input; it is simply inert, and the editable cell renders it
- * disabled. Routing it here rather than to the display cell is both the honest
- * presentation (a disabled switch shows a boolean far better than the text
- * "false") and the reason the display cell never sees a type it cannot name.
+ * Whether this column renders through the editable cell. Keyed on the type, not on an endpoint: an
+ * editable column with no endpoint renders disabled, which shows a boolean better than the text
+ * "false" and keeps these types out of the display cell.
  */
 export function isEditableCell(column: { type?: string }): boolean {
     return EDITABLE_CELL_TYPES.has(column.type ?? "text");

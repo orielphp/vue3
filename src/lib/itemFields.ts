@@ -1,45 +1,28 @@
 import type { OrielNode } from "@/protocol";
 
 /**
- * The pure half of every field that expands one declared subtree once per item
- * (ADR-0043, generalised for the Builder in B1), kept out of the components so
- * the things the ADR actually decided can be pinned without mounting anything.
+ * The pure half of every field that expands one declared subtree once per item (repeater,
+ * builder), kept out of the components so it can be tested without mounting. Every function is
+ * parameterised by the field's own name, and the path parser splits the index from a remainder of
+ * any length, so a builder's deeper `content.0.data.text` routes through it too.
  *
- * Nothing here knows which field is calling. Every function is parameterised by
- * the field's own name, and the path parser was written as index-plus-REMAINDER
- * rather than index-plus-one-segment, which is why a builder's deeper
- * `content.0.data.text` routed through it with no change at all: the suffix is
- * simply longer.
- *
- * N1: the server sends expanded item subtrees plus one blank TEMPLATE whose
- * field names carry Laravel's wildcard in place of an index. Instantiating an
- * item is substituting that wildcard.
- *
- * N2: a validation error comes back keyed by the index the item occupied when it
- * was SUBMITTED. Routing it means resolving that index to the stable id it
- * belonged to, then that id to wherever the item sits now.
+ * The server sends expanded item subtrees plus one blank template whose field names carry
+ * Laravel's wildcard in place of an index; instantiating an item substitutes that wildcard. A
+ * validation error comes back keyed by the index the item had when submitted, so routing it
+ * resolves that index to the item's stable id, then the id to where the item sits now.
  */
 
 /** The wildcard the core writes into a template field's name. */
 export const INDEX_WILDCARD = "*";
 
 /**
- * A row copied deeply enough that nothing inside it is still shared with the row
- * it came from (ADR-0062).
+ * A row copied deeply enough that nothing inside it is shared with its source. A shallow
+ * `{...row}` would leave a Builder clone and its source sharing one `data` object, and the nested
+ * write path walks into it, so editing a duplicate would rewrite the original.
  *
- * A shallow `{...row}` is not enough, and the defect it caused is the reason
- * this exists. A Builder's row is `{type, data: {...}}`, so a shallow copy left
- * the CLONE and its SOURCE pointing at one `data` object; the nested write path
- * walks INTO that object to reach `data.text`, so editing a duplicated block
- * silently rewrote the block it was duplicated from. A Repeater escaped it only
- * because its leaf writes replace at the row's top level and never walk in,
- * which makes this a difference in depth rather than in kind, and exactly the
- * kind of thing that comes back the moment a row grows a nested value.
- *
- * Plain objects and arrays are rebuilt; everything else is carried by reference
- * on purpose. A File chosen in an upload, a Date, a Blob: these are values a row
- * legitimately holds and that a structural copy would either corrupt or refuse,
- * and none of them is a container this write path can descend into.
+ * Plain objects and arrays are rebuilt; everything else (a File, a Date, a Blob) is carried by
+ * reference, since a structural copy would corrupt or refuse it and the write path never descends
+ * into it.
  */
 export function deepCloneRow<T>(value: T): T {
     if (Array.isArray(value)) {
@@ -56,53 +39,38 @@ export function deepCloneRow<T>(value: T): T {
 }
 
 /**
- * All these functions need of an item: its stable client id. Kept this narrow so
- * the routing helpers stay indifferent to what else an item carries, which is
- * what let a typed builder block reuse them unchanged.
- *
- * The helpers take it as a type PARAMETER bounded by this rather than as this
- * type directly, so a caller passing a richer item (a repeater row, a typed
- * block) is inferred rather than flagged for the extra properties it carries.
+ * All these functions need of an item: its stable client id. The helpers take it as a type
+ * parameter bounded by this, so a richer item (a repeater row, a typed block) is inferred rather
+ * than flagged for its extra properties.
  */
 export interface ItemIdentity {
     readonly id: number;
 }
 
 /**
- * The TEMPLATE name for a live item field: every numeric segment replaced by the
- * wildcard the core writes into a template's field names (ADR-0053 D4).
- *
- * A collection's wire subtree carries one expanded item per row the server knew
- * about, plus the blank template. So a row the reader ADDED has a field name the
- * server has never emitted (`lines.2.kind`), and anything keyed by the names on the
- * wire cannot find it. Its template sibling (`lines.*.kind`) is what describes it,
- * which is the same substitution the item expansion performs in the other direction.
+ * The template name for a live item field: every numeric segment replaced by the wildcard. A row
+ * the reader added has a name the server never emitted (`lines.2.kind`), so wire-keyed lookups
+ * cannot find it; its template sibling (`lines.*.kind`) describes it.
  */
 export function templateNameFor(name: string): string {
     return name.replace(/\.\d+(?=\.)/g, `.${INDEX_WILDCARD}`);
 }
 
 /**
- * The bare-path variant (ADR-0064 D1): also wildcards a TRAILING numeric
- * segment, which templateNameFor deliberately refuses — `tags.1` is a compound
- * field's own child key (ADR-0027), not an item path. A caller uses this as a
- * LAST fallback only: the keys it is matched against are wire field names, and
- * only a simple() repeater's template ever carries a bare-wildcard name
- * (`items.*`), so a value key wildcarded here matches nothing rather than the
- * wrong thing.
+ * The bare-path variant: also wildcards a trailing numeric segment, which templateNameFor refuses
+ * because `tags.1` is a compound field's child key, not an item path. Use it only as a last
+ * fallback: only a simple() repeater's template carries a bare-wildcard name (`items.*`), so a
+ * value key wildcarded here matches nothing rather than the wrong thing.
  */
 export function bareTemplateNameFor(name: string): string {
     return templateNameFor(name).replace(/\.\d+$/, `.${INDEX_WILDCARD}`);
 }
 
 /**
- * Splits `items.0.title` (or `items.*.title`) into its index and the rest.
- *
- * A BARE path — `items.0` with nothing after the index — parses with an empty
- * suffix (ADR-0064 D1): a simple() repeater's one field is named by the row's
- * own path because the row IS the value, so the suffix has nothing to say.
- * Everything downstream that joins the parts back together goes through
- * joinPath(), which is what keeps a bare name from growing a trailing dot.
+ * Splits `items.0.title` (or `items.*.title`) into its index and the rest. A bare path (`items.0`)
+ * parses with an empty suffix: a simple() repeater's one field is named by the row's own path,
+ * because the row is the value. Joining back goes through joinPath(), so a bare name never grows a
+ * trailing dot.
  */
 function parsePath(name: string, field: string): { index: string; suffix: string } | undefined {
     if (!name.startsWith(`${field}.`)) {
@@ -162,13 +130,9 @@ export function withIndex(nodes: readonly OrielNode[], field: string, index: num
 }
 
 /**
- * The row of values a server-expanded item arrived with, read out of its own
- * field nodes' defaults.
- *
- * The defaults are already correct because the SERVER resolved them: a
- * FileUpload's default is a retained token rather than the stored path, and only
- * the field knew how to turn one into the other. Reading them back here is why
- * the client never has to reimplement fill().
+ * The row of values a server-expanded item arrived with, read from its field nodes' defaults. The
+ * server resolved those (a FileUpload's default is a retained token, not the stored path), so the
+ * client never reimplements fill().
  */
 export function rowFromNodes(
     nodes: readonly OrielNode[],
@@ -183,22 +147,14 @@ export function rowFromNodes(
             const parsed = parsePath(name, field);
 
             if (parsed !== undefined && parsed.suffix !== "") {
-                // Written along the suffix PATH rather than at a flat key. A
-                // repeater's suffix is always one segment (a field inside an item
-                // is guarded against a dotted name), so this is a no-op there; a
-                // builder's `data.text` becomes the nested `{data: {text}}` that
-                // its stored shape actually is. A BARE name (empty suffix) is a
-                // simple() row, which is not an object at all — simpleRowValue()
-                // is its reader, so it is skipped here rather than written at a
-                // key nothing owns.
+                // Written along the suffix path rather than at a flat key: a repeater's suffix is
+                // one segment, and a builder's `data.text` becomes the nested `{data: {text}}` it
+                // is stored as. A bare name (empty suffix) is a simple() row, not an object, and
+                // simpleRowValue() reads it.
                 //
-                // Cloned at the hand-off (ADR-0063 V3): a wire default is an
-                // object the NODE owns, and this call runs once per row built
-                // from that node, so writing it by reference gave every row
-                // added from one template one shared map — with each other and
-                // with the wire itself. Not live only because no field mutates
-                // its model in place, which is exactly how the ADR-0062 Builder
-                // clone defect started.
+                // Cloned because a wire default is an object the node owns and this runs once per
+                // row built from it; by reference, every row added from one template would share
+                // one map, with each other and with the wire.
                 writeInto(into, parsed.suffix.split("."), deepCloneRow(node.props?.default ?? fallback(node)));
             }
         }
@@ -214,14 +170,10 @@ export function rowFromNodes(
 }
 
 /**
- * The one bare value a simple() repeater's item arrived holding (ADR-0064 D1).
- *
- * The counterpart of rowFromNodes() for a row that is not an object: the item
- * holds exactly one field, named by the row's own bare path (`items.0`,
- * `items.*`), and its resolved default IS the row. The fallback is the same
- * per-type resolver rowFromNodes() takes — the ADR-0063 seam — so a blank
- * scalar row and a blank keyed row resolve their emptiness through one
- * machinery.
+ * The one bare value a simple() repeater's item arrived holding: the counterpart of rowFromNodes()
+ * for a row that is not an object. The item holds one field, named by the row's bare path
+ * (`items.0`, `items.*`), and its resolved default is the row. The fallback is the same per-type
+ * resolver rowFromNodes() takes.
  */
 export function simpleRowValue(
     nodes: readonly OrielNode[],
@@ -255,19 +207,15 @@ export function expandedItems(node: OrielNode, itemType: string): OrielNode[] {
 }
 
 /**
- * Every blank template the add path can instantiate from.
- *
- * A repeater ships one and a builder ships one per block type, both in the same
- * single `template` slot: the protocol's slot names are strict kebab-case, so
- * `template:heading` is not a legal region and N nodes in one region is what a
- * typed field's templates had to be. That is also why the protocol schema did
- * not move for either field.
+ * Every blank template the add path can instantiate from. A repeater ships one and a builder one
+ * per block type, all in the single `template` slot: slot names are strict kebab-case, so
+ * `template:heading` is not a legal region.
  */
 export function templateItems(node: OrielNode): OrielNode[] {
     return node.slots?.template ?? [];
 }
 
-/** The single blank item a untyped field instantiates from. */
+/** The single blank item an untyped field instantiates from. */
 export function templateItem(node: OrielNode): OrielNode | undefined {
     return templateItems(node)[0];
 }
@@ -278,18 +226,12 @@ export function templateFor(node: OrielNode, blockType: string): OrielNode | und
 }
 
 /**
- * Resolves an error key the SERVER produced to the position that error should be
- * drawn at now, given the order the form was submitted in.
+ * Resolves a server error key to the position the error should be drawn at now. `submitted` is the
+ * item ids in submit order, captured at submit time; `current` is the ids in their order now. An
+ * error keyed `items.2.email` belongs to whichever id was third when the request left.
  *
- * This is the whole of N2. `submitted` is the item ids in the order they went to
- * the server, captured at submit time; `current` is the ids in the order they sit
- * in now. An error keyed `items.2.email` belongs to whichever id was third when
- * the request left, wherever that item has since moved to.
- *
- * Returns undefined when the error cannot be placed on any item, which happens
- * for exactly one reason worth distinguishing: the item was DELETED after the
- * submit. The caller surfaces those at field level rather than dropping them, so
- * a reader is never told a form failed without being told what failed.
+ * Returns undefined when the item was deleted after the submit; the caller surfaces those at field
+ * level, so a reader is never told a form failed without being told what failed.
  */
 export function routeErrorKey<TItem extends ItemIdentity>(
     key: string,
@@ -321,20 +263,12 @@ export function routeErrorKey<TItem extends ItemIdentity>(
 }
 
 /**
- * The keys in the bag that belong to no item the reader can still see, each with
- * the position its item occupied in the SUBMITTED order.
+ * The bag keys that belong to no item the reader can still see, each with its item's position in
+ * the submitted order. "Was any item removed" is the wrong question: removing a row that never
+ * failed orphans nothing. A message cannot say which index produced it, so the caller gets keys.
  *
- * This is the deleted-item fallback's actual question, and getting it wrong is
- * how the fallback first shipped (ADR-0043 amendment, D1). "Was any item
- * removed" is not the same question: removing a row that never failed orphans
- * nothing, and answering the first question makes the field claim a failure
- * disappeared when it did not. Nor is the answer a message, because a message
- * cannot say which index produced it, so the caller has to be handed keys and
- * look each one up itself.
- *
- * A key that does not parse as an item path is skipped rather than orphaned:
- * the field's own array-level key (`items`) folds into the same prefix scan and
- * belongs to the field, not to any row.
+ * A key that does not parse as an item path is skipped: the field's own array-level key (`items`)
+ * belongs to the field, not to a row.
  */
 export function orphanedErrorKeys<TItem extends ItemIdentity>(
     keys: readonly string[],
@@ -353,9 +287,8 @@ export function orphanedErrorKeys<TItem extends ItemIdentity>(
 
         const submittedIndex = Number(parsed.index);
 
-        // Never submitted at that index at all, so this is not a row the reader
-        // deleted; it is a key from some other round trip. Saying nothing beats
-        // inventing a row to blame.
+        // Never submitted at that index, so not a row the reader deleted but a key from another
+        // round trip. Saying nothing beats inventing a row to blame.
         if (!Number.isInteger(submittedIndex) || submitted[submittedIndex] === undefined) {
             continue;
         }
@@ -401,21 +334,16 @@ export function submittedKeyFor<TItem extends ItemIdentity>(
 }
 
 /**
- * The Precognition patterns a container has to send to reach a repeater's rules
- * (ADR-0043 I1), derived from the template's own field names.
- *
- * The names already ARE the patterns: Laravel compares a pattern to each rule
- * KEY after turning `*` into `[^.]+`, so `items.*.title` matches the rule key
- * `items.*.title` exactly. The parent name is included for the array-level rules
- * and is NOT sufficient on its own, which is the trap: `items.*` is a
- * two-segment pattern and every item rule key has three.
+ * The Precognition patterns a container sends to reach a repeater's rules, derived from the
+ * template's field names. The names already are the patterns: Laravel turns `*` into `[^.]+`, so
+ * `items.*.title` matches the rule key exactly. The parent name is included for the array-level
+ * rules and is not enough alone: `items.*` has two segments and every item rule key three.
  */
 export function precognitionPatterns(node: OrielNode, field: string): string[] {
     const patterns = new Set<string>([field]);
 
-    // EVERY template, not the first. A builder's rules live under one pattern per
-    // field per block type, so sending only one type's patterns would leave every
-    // other type's rules unrun and report success.
+    // Every template, not the first: a builder's rules live under one pattern per field per block
+    // type, so one type's patterns would leave the others' rules unrun and report success.
     for (const template of templateItems(node)) {
         collectNames(template.children ?? [], field, patterns);
     }

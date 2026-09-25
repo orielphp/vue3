@@ -5,21 +5,15 @@ import type { TableGroupOption, TableGroupState } from "@/composables/orielTable
 import type { TableTr } from "@/lib/tableTranslations";
 
 /**
- * The grouping selector (ADR-0058 D4).
+ * The grouping selector. Oriel ships one placement, inline, which is v5's second variant (v5
+ * defaults to a dropdown behind an icon button, and renders this same pair inline when
+ * `groupingSettingsInDropdownOnDesktop()` is off). Inline matches `OrielTableSortControl`'s "by"
+ * and direction selects, and a listbox inside a menu would nest two portalled overlays with their
+ * own focus models.
  *
- * PLACEMENT IS A DELIBERATE DIVERGENCE, and it is v5's own second variant rather
- * than an invention. v5 renders these two controls inside a dropdown behind an
- * icon-button trigger by default, and renders the identical pair INLINE when
- * `groupingSettingsInDropdownOnDesktop()` is off. Oriel ships one placement, the
- * inline one, for two reasons: it is the shape `OrielTableSortControl` already
- * established for exactly this question (a "by" select beside a direction
- * select), and putting a listbox inside a menu nests two portalled overlays with
- * their own focus models for no behaviour anyone asked for.
- *
- * Both selects write the ONE URL group parameter through the table's own
- * setGroup(), so a grouping chosen here is bookmarkable, survives a reload, and
- * is whitelisted server side against the declared ids exactly as a sort is
- * whitelisted against sortable columns.
+ * Both selects write the one URL group parameter through the table's setGroup(), so a grouping is
+ * bookmarkable, survives a reload, and is whitelisted server side against the declared ids as a
+ * sort is against sortable columns.
  */
 const props = defineProps<{
     options: TableGroupOption[];
@@ -33,9 +27,8 @@ const byLabel = computed(() => props.tr("groupBy", "Group by"));
 const noneLabel = computed(() => props.tr("groupNone", "No grouping"));
 const directionLabel = computed(() => props.tr("sortDirection", "Direction"));
 
-// The same sentinel the sort control uses, and for the same reka reason: a
-// SelectItem with an empty string value is unselectable. It never reaches the
-// URL, because it maps back to undefined here.
+// The sort control's sentinel, for the same reason: a reka SelectItem with an empty string value
+// is unselectable. It maps back to undefined, so it never reaches the URL.
 const NONE = "__none__";
 
 const activeKey = computed(() => props.group?.key ?? NONE);
@@ -74,10 +67,9 @@ function onDirection(value: unknown): void {
         </label>
 
         <!--
-          The direction select appears only once a group is chosen, matching both
-          v5's x-show="group" and the sort control beside it: a direction with
-          nothing to order is a control that cannot do anything, and hiding it
-          beats disabling it because there is no state to explain.
+          The direction select appears only once a group is chosen, as v5's x-show="group" and the
+          sort control do: a direction with nothing to order does nothing, and hiding beats
+          disabling since there is no state to explain.
         -->
         <label
             v-if="group !== undefined && directionHidden !== true"

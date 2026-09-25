@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// An ordinary container (ADR-0036): it carries no props of its own, so its
-// children (entry nodes and/or layout containers alike) render through the
-// normal OrielNodeRenderer recursion via the default slot, the same as
-// OrielStack; the vertical flex just spaces the entries out visually.
+// An ordinary container with no props of its own: its children, entries and layout containers
+// alike, render through the default slot as OrielStack's do; the vertical flex spaces them.
 defineOptions({ inheritAttrs: false });
 </script>
 

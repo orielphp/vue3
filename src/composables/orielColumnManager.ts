@@ -2,8 +2,8 @@ import { computed, type ComputedRef, ref, type Ref, watch } from "vue";
 import { hashString } from "@/lib/hashString";
 import type { TableTr } from "@/lib/tableTranslations";
 
-// The manager reads only these fields off a column node; the table's own richer
-// column type extends this, so useColumnManager stays generic over it (ADR-0025).
+// The fields the manager reads off a column node; the table's richer column type extends this, so
+// useColumnManager stays generic.
 export interface ManagerColumn {
     key: string;
     label?: string;
@@ -12,25 +12,23 @@ export interface ManagerColumn {
     fixed?: boolean;
 }
 
-// The single localStorage payload (ADR-0025 D4): the full column order and the
-// hidden set, both key lists so a reordered or renamed column set reconciles.
+// The single localStorage payload: the full column order and the hidden set, both as key lists, so
+// a reordered or renamed column set reconciles.
 interface PersistedState {
     order: string[];
     hidden: string[];
 }
 
 export interface UseColumnManagerOptions {
-    // Overridable so a demo (and the tests) can pin a deterministic key;
-    // otherwise derived from the pathname, the table's wire id, and the column
-    // key set.
+    // Overridable so a demo or test can pin a deterministic key; otherwise derived from the
+    // pathname, the table's wire id and the column key set.
     tableId?: string;
-    // The table's own `id` from the wire, folded into the derived key so two
-    // tables on one page never share stored preferences (ADR-0037 T1).
+    // The table's wire `id`, folded into the derived key so two tables on one page never share
+    // stored preferences.
     wireId?: string;
-    // The table-level reorder switch (ADR-0025 table-level amendment): mirrors
-    // the wire `reorderableColumns` flag. When false, no column is reorderable
-    // and fixed() is inert; when true, every column is reorderable unless it is
-    // fixed(), and the fixed block pins to the logical start edge.
+    // The table-level reorder switch, mirroring the wire `reorderableColumns` flag. Off, no column
+    // is reorderable and fixed() is inert; on, every column is reorderable unless fixed(), and the
+    // fixed block pins to the logical start edge.
     reorderable?: boolean;
 }
 
@@ -56,9 +54,8 @@ export interface OrielColumnManager<T extends ManagerColumn> {
     onReorderKeydown: (event: KeyboardEvent, key: string) => void;
 }
 
-// The English tolerance copies for the live-region announcements, matching the
-// server lang defaults (ADR-0014): the resolver is handed these as the fallback,
-// so the interpolation runs against the active locale's copy on the wire.
+// The English fallbacks for the live-region announcements, matching the server's defaults; the
+// resolver interpolates against the active locale's copy from the wire.
 const ANNOUNCEMENT_FALLBACK = {
     reorderGrabbed: "Grabbed :label. Position :position of :total. Use arrow keys to move, space to drop, escape to cancel.",
     reorderMoved: "Moved :label to position :position of :total.",
@@ -79,34 +76,23 @@ function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 }
 
 /**
- * The single source of truth for a table's column order and visibility
- * (ADR-0025, table-level reorder amendment): it owns the ordered/visible column
- * lists the header, body, and manager list all render from, the per-user
- * localStorage persistence, and the accessible keyboard grab-and-move reorder
- * announced through an aria-live region. Reordering is a single table-level
- * switch; every column is reorderable unless fixed(), and the fixed columns pin
- * to the logical start edge in declaration order, so the reorderable columns
- * form one contiguous run beside them and the arrows move within that run with
- * no hop-over. The pointer drag lives in the component and calls
- * applyReorderableOrder(); this composable stays DOM free so it unit-tests
- * without a mounted table.
+ * The single source of truth for a table's column order and visibility: it owns the ordered and
+ * visible lists the header, body and manager render from, the per-user localStorage persistence,
+ * and the keyboard grab-and-move reorder announced through an aria-live region. Every column is
+ * reorderable unless fixed(); fixed columns pin to the start edge in declaration order, so the
+ * reorderable columns form one contiguous run and the arrows move within it. The pointer drag
+ * lives in the component and calls applyReorderableOrder(); this composable stays DOM-free so it
+ * unit-tests without a mounted table.
  */
 export function useColumnManager<T extends ManagerColumn>(
     columns: Ref<T[]> | ComputedRef<T[]>,
     tr: TableTr,
     options: UseColumnManagerOptions = {},
 ): OrielColumnManager<T> {
-    // The stored-preference key (ADR-0037 T1 fix). The table's own id is part of
-    // the hash input, not just the pathname and the column keys: two tables on
-    // one page whose column key lists happened to match derived the SAME key and
-    // silently shared one set of visibility and order preferences, which a
-    // relation manager beside its parent table makes an everyday shape rather
-    // than a corner case. The id is required on every table, so this separates
-    // them always.
-    //
-    // The consequence is deliberate and one-time: because the hash input
-    // changed, preferences stored under the old key are not found and every
-    // table starts from its declared column order once.
+    // The stored-preference key. The table's id is part of the hash, not only the pathname and
+    // column keys: two tables on one page with matching column keys would otherwise share one set
+    // of preferences, which a relation manager beside its parent table makes common. The id is
+    // required on every table, so this always separates them.
     const tableId = options.tableId ?? hashString(
         `${typeof window !== "undefined" ? window.location.pathname : ""}::${options.wireId ?? ""}::${columns.value.map((column) => column.key).join(",")}`,
     );
@@ -120,18 +106,15 @@ export function useColumnManager<T extends ManagerColumn>(
         return columns.value.filter((column) => column.fixed === true).map((column) => column.key);
     }
 
-    // A column participates in the interactive reorder run when the table opts
-    // in, the column is not fixed, and it is currently visible. A hidden column
-    // keeps its stored slot (like the pinned fixed block) and rejoins the run at
-    // that slot when the manager re-shows it, so the run the header renders and
-    // the run the reorder math walks are always the same set.
+    // A column joins the reorder run when the table opts in, the column is not fixed, and it is
+    // visible. A hidden column keeps its stored slot and rejoins the run there when re-shown, so
+    // the run the header renders and the run the reorder math walks are the same set.
     function isReorderableColumn(key: string): boolean {
         return tableReorderable && columnByKey.value.get(key)?.fixed !== true && !hidden.value.has(key);
     }
 
-    // The default order: plain declaration order when the table is not
-    // reorderable (fixed() is inert), otherwise the fixed block pinned to the
-    // start edge followed by the reorderable columns in declaration order.
+    // The default order: declaration order when not reorderable (fixed() inert), otherwise the
+    // fixed block at the start followed by the reorderable columns in declaration order.
     function declarationOrder(): string[] {
         const declared = columns.value.map((column) => column.key);
 
@@ -145,9 +128,9 @@ export function useColumnManager<T extends ManagerColumn>(
         return [...fixed, ...declared.filter((key) => !fixedSet.has(key))];
     }
 
-    // Forces the invariant the header renders on: when the table is reorderable,
-    // every fixed column sits at the start edge in declaration order and the
-    // reorderable columns follow in the given order. A no-op otherwise.
+    // Forces the invariant the header renders on: when reorderable, every fixed column sits at the
+    // start edge in declaration order and the reorderable columns follow in the given order. A
+    // no-op otherwise.
     function sanitizeOrder(keys: string[]): string[] {
         if (!tableReorderable) {
             return keys;
@@ -170,9 +153,9 @@ export function useColumnManager<T extends ManagerColumn>(
 
     let orderAtGrab: string[] | null = null;
 
-    // Persist only a genuine customisation (ADR-0025 D4): the default state
-    // clears the key instead of writing it, so reset() naturally removes it and
-    // an untouched table stores nothing. Synchronous so a reload sees the write.
+    // Persist only a genuine customisation: the default state clears the key rather than writing
+    // it, so reset() removes it and an untouched table stores nothing. Synchronous so a reload
+    // sees the write.
     function persist(): void {
         if (!hasStorage()) {
             return;
@@ -189,8 +172,8 @@ export function useColumnManager<T extends ManagerColumn>(
 
             window.localStorage.setItem(storageKey, JSON.stringify({ order: order.value, hidden: [...hidden.value] } satisfies PersistedState));
         } catch {
-            // A private-mode or quota failure leaves the in-memory state intact;
-            // the preference simply does not survive the reload.
+            // A private-mode or quota failure keeps the in-memory state; the preference just does
+            // not survive a reload.
         }
     }
 
@@ -229,13 +212,11 @@ export function useColumnManager<T extends ManagerColumn>(
         }
     }
 
-    // Applies any stored preference over the defaults, reconciling against the
-    // live column set: a stored key that no longer exists is dropped, a new
-    // column is appended in declaration order (hidden if it is hidden-by-default
-    // and the stored state predates it), and the order is sanitized so a fixed
-    // column is forced back to the start edge however it was stored (ADR-0025
-    // table-level amendment). Called from the component's onMounted so the
-    // server render and first paint stay on defaults (no hydration mismatch).
+    // Applies a stored preference over the defaults, reconciled against the live column set: a
+    // stored key that no longer exists is dropped, a new column is appended in declaration order
+    // (hidden if hidden-by-default and the stored state predates it), and the order is sanitized
+    // so a fixed column returns to the start edge. Called from the component's onMounted so the
+    // server render and first paint use the defaults.
     function hydrate(): void {
         const persisted = readPersisted();
 
@@ -263,23 +244,15 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     /**
-     * Seeds the reader's column state from an applied SAVED VIEW (ADR-0069 D3).
+     * Seeds the reader's column state from an applied saved view. The view's column state wins for
+     * the navigation that applied it and writes through, so localStorage stays the zero-setup
+     * default and there is one answer afterwards rather than two stores drifting apart.
      *
-     * The precedence D3 states, in one place: a view's column state wins for the
-     * navigation that applied it, and it WRITES THROUGH, so localStorage stays
-     * the zero-setup default and a view is the opt-in server side rather than a
-     * competing second store. After this runs there is exactly one answer to
-     * "what is my column layout", which is the property that keeps the two from
-     * drifting apart.
+     * The reconciliation is `hydrate()`'s: a stored key naming a missing column is dropped and a
+     * new column appended in declaration order.
      *
-     * The reconciliation is `hydrate()`'s, deliberately reused rather than
-     * rewritten: a stored key naming a column that no longer exists is dropped
-     * and a new column is appended in declaration order. That is why the D3 half
-     * of the drift contract needed no new code at all.
-     *
-     * An EMPTY view payload is a real instruction rather than a no-op, and it is
-     * why the caller passes the payload rather than a pair of lists: `{}` means
-     * the view wants the declared layout, so it resets.
+     * An empty view payload is an instruction, not a no-op: `{}` means the view wants the declared
+     * layout, so it resets, which is why the caller passes the payload rather than two lists.
      */
     function applyViewColumns(view: { order?: string[]; hidden?: string[] }): void {
         const declaration = declarationOrder();
@@ -322,10 +295,9 @@ export function useColumnManager<T extends ManagerColumn>(
         hidden.value = defaultHidden();
     }
 
-    // Moves a reorderable column to another reorderable column's slot within the
-    // contiguous reorderable run: the run is permuted, then rewoven into the full
-    // order at the reorderable positions, leaving the pinned fixed block at the
-    // start edge untouched.
+    // Moves a reorderable column to another's slot within the contiguous run: the run is permuted,
+    // then rewoven into the full order at the reorderable positions, leaving the fixed block
+    // untouched.
     function move(fromKey: string, toKey: string): void {
         if (fromKey === toKey || !isReorderableColumn(fromKey) || !isReorderableColumn(toKey)) {
             return;
@@ -346,10 +318,9 @@ export function useColumnManager<T extends ManagerColumn>(
         order.value = order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key));
     }
 
-    // Applies a full new order of the reorderable keys (the pointer drag result),
-    // rewoven into the pinned positions. Ignores anything that is not a
-    // permutation of the current reorderable run, so a stray drag can never drop
-    // or duplicate a column.
+    // Applies a full new order of the reorderable keys (the pointer drag result), rewoven into the
+    // pinned positions. Anything that is not a permutation of the current run is ignored, so a
+    // stray drag can never drop or duplicate a column.
     function applyReorderableOrder(sequence: string[]): void {
         const current = reorderableColumns.value.map((column) => column.key);
 

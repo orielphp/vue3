@@ -1,32 +1,17 @@
 /**
- * The DISPLAY half of the temporal fields (ADR-0066 D2): `displayFormat()`.
+ * The display half of the temporal fields: `displayFormat()`. Kept apart from `temporalFields.ts`
+ * because what a field stores and what it shows are two contracts.
  *
- * Kept apart from `temporalFields.ts` on purpose. What a field STORES and what it
- * SHOWS are two contracts, and conflating them is what left `displayFormat` a
- * dead prop through ADR-0027, ADR-0049 and ADR-0053 — declared on both pickers,
- * carried on the wire, present in two fixtures, and read by nothing, while the
- * parity row and the docs both claimed it worked on the calendar.
+ * One direction only: this formats a value for a reader and never parses typing back, which is
+ * what makes a bounded token subset safe. v5's display half is equally one-way (a `readonly`
+ * input), and its wire state is written in a fixed format `displayFormat` never touches.
  *
- * ONE DIRECTION ONLY. This formats a value for a reader; nothing here parses a
- * reader's typing back. That asymmetry is what makes a bounded token subset safe
- * — v5's own display half is equally one-way, feeding a `readonly` input
- * (`DateTimePicker.php:227-235`, monorepo filamentphp/filament at v5.7.6
- * `e220b31`), and v5's wire state is written by a hardcoded literal format that
- * `displayFormat` never touches.
+ * Inert on a native control, as in v5, whose only read of `getDisplayFormat()` sits in the
+ * non-native branch: a native input's display belongs to the browser and its locale.
  *
- * INERT ON A NATIVE CONTROL, exactly as in v5, where the only read of
- * `getDisplayFormat()` sits inside the non-native branch (`:194` under the
- * `} else {` at `:188`). A native input's display belongs to the browser and its
- * locale; no attribute can format it. That is parity, not a divergence.
- *
- * The token subset is bounded and core refuses anything outside it, so an
- * unsupported token is an error the author sees rather than a letter rendered
- * literally into a date. THE SUBSET IS NOT RESTATED HERE. A `DISPLAY_TOKENS`
- * constant mirroring core's guard sat in this file, exported and read by
- * nothing, with the two constants it concatenated equally unread — a second
- * copy of core's whitelist that could drift from it silently. The switch in
- * `token()` below is the renderer's real and only token list (removed
- * 2026-09-04).
+ * The core refuses any token outside the subset, so an unsupported token is an author error rather
+ * than a literal letter in a date. The switch in `token()` below is the renderer's only token
+ * list.
  */
 
 function monthName(date: Date, locale: string | undefined, month: "short" | "long"): string {
@@ -91,12 +76,10 @@ function token(date: Date, letter: string, locale: string | undefined): string |
 }
 
 /**
- * Formats a UTC-read date against a bounded PHP date() format.
- *
- * A backslash escapes the next character into a literal, as PHP's own `date()`
- * does — which is also how the `\T` in a storage format stays a literal T. Any
- * character that is not a supported token and not escaped passes through, so
- * separators need no special handling.
+ * Formats a UTC-read date against a bounded PHP date() format. A backslash escapes the next
+ * character into a literal, as in PHP's `date()`, which keeps the `\T` of a storage format a
+ * literal T. Any other character that is not a supported token passes through, so separators need
+ * no handling.
  */
 export function formatDisplay(date: Date, format: string, locale?: string): string {
     let out = "";

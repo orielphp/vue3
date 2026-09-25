@@ -29,26 +29,19 @@ import { sendForm, sendJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 
 /**
- * The markdown editor (ADR-0056).
+ * The markdown editor.
  *
- * THE WIDGET IS EasyMDE, LOADED LAZILY, which is the standing-rule-2 exception
- * this bundle took and recorded. Two things make the exception bounded rather
- * than open-ended. The import is DYNAMIC, so a consumer whose pages contain no
- * markdown field never downloads it (measured: the library is 483,537 bytes, and
- * with `easymde` externalised the dynamic import survives into `dist` as a bare
- * specifier for the host bundler to split). And EVERY wire semantic lives here
- * rather than in the library: the toolbar is ours, the preview is ours, and
- * EasyMDE is reduced to an editing surface driven through its public action API.
+ * The widget is EasyMDE, loaded lazily, and bounded two ways. The import is dynamic, so a consumer
+ * with no markdown field never downloads it (the library is about 480 KB, and with `easymde`
+ * externalised the import survives into `dist` as a bare specifier for the host bundler to split).
+ * And every wire semantic lives here: the toolbar and the preview are ours, and EasyMDE is only an
+ * editing surface driven through its public actions.
  *
- * THE SECURITY INTERLOCK, which is the sharpest thing in this file. EasyMDE binds
- * Cmd-P and F9 to its own client-side preview by default, and that preview
- * renders with `marked`, which does not sanitize. Filament v5 ships with those
- * shortcuts bound and gets away with it only by accident: `marked` is undeclared
- * in its monorepo, so the code path throws a ReferenceError instead of rendering.
- * Installing the library properly REPAIRS that bug, and a repaired bug here would
- * be an unsanitized render of reader-supplied HTML. So both shortcuts are unbound
- * explicitly below, the preview this component offers goes to the server instead,
- * and a browser test presses Cmd-P to prove nothing renders.
+ * The security interlock: EasyMDE binds Cmd-P and F9 to its own client-side preview, which renders
+ * with `marked`, which does not sanitize. v5 ships those shortcuts bound and is safe only because
+ * `marked` is undeclared there and the path throws. So both shortcuts are unbound explicitly
+ * below, the preview goes to the server instead, and a browser test presses Cmd-P to prove nothing
+ * renders.
  */
 defineOptions({ orielReceivesNode: true });
 
@@ -65,9 +58,8 @@ const props = defineProps<OrielFieldProps & {
     fileAttachmentsAcceptedFileTypes?: string[];
     fileAttachmentsMaxSize?: number;
     /**
-     * Chrome resolved on the server, the arrangement every field with its own
-     * chrome uses. The fallbacks below are English so a hand-built node (a test,
-     * a fixture) still renders named controls rather than bare icons.
+     * Chrome resolved on the server. The fallbacks are English so a hand-built node (a test, a
+     * fixture) still renders named controls.
      */
     translations?: Record<string, string>;
     node?: OrielNode;}>();
@@ -75,9 +67,8 @@ const props = defineProps<OrielFieldProps & {
 const id = useId();
 
 /**
- * This editor's thirteen button names to their icons. It lived in the toolbar
- * until ADR-0057 made that component shared: the toolbar knows about groups,
- * labels and keyboard order, and each editor knows its own vocabulary.
+ * This editor's button names to their icons. The shared toolbar knows groups, labels and keyboard
+ * order; each editor knows its own vocabulary.
  */
 const ICONS: Record<string, Component> = {
     bold: Bold,
@@ -125,19 +116,17 @@ function t(key: string): string {
 const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
 /**
- * v5's own defaults, held here rather than sent on every envelope: the core omits
- * a prop that equals its default (ADR-0002 canonical form), so the adapter is
- * where the default lives. Verified against v5.7.6.
+ * v5's defaults, held here rather than sent on every envelope: core omits a prop equal to its
+ * default, so the adapter is where the default lives.
  */
 const DEFAULT_MIN_HEIGHT = "11.25rem";
 
 const hasAttachments = computed(() => typeof props.fileAttachmentsUrl === "string");
 
 /**
- * The default toolbar, which mirrors MarkdownEditor::defaultToolbarButtons()
- * including its `attachFiles` conditional. An absent prop means "the default";
- * an EMPTY array means "no toolbar", which is a real state the core serializes
- * deliberately, so the two cases must not collapse.
+ * The default toolbar, mirroring MarkdownEditor::defaultToolbarButtons() including its
+ * `attachFiles` conditional. Absent means the default; an empty array means no toolbar, a real
+ * state core serializes, so the two must not collapse.
  */
 const groups = computed<string[][]>(() => {
     if (props.toolbarButtons !== undefined) {
@@ -157,17 +146,12 @@ const buttonLabels = computed<Record<string, string>>(() =>
     Object.fromEntries(groups.value.flat().map((button) => [button, t(button)])),
 );
 
-// ---------------------------------------------------------------------------
-// The editing surface
-// ---------------------------------------------------------------------------
-
 const textarea = ref<HTMLTextAreaElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 
-// Typed as unknown rather than as EasyMDE: the package is an OPTIONAL peer
-// dependency, so its types may be absent in a consumer that never installs it,
-// and a hard type import here would break their build. The narrow surface this
-// component uses is described by EditorLike instead.
+// Typed as unknown rather than EasyMDE: the package is an optional peer dependency whose types may
+// be absent, and a hard type import would break that consumer's build. EditorLike describes the
+// narrow surface used.
 interface EditorLike {
     value(): string;
     value(next: string): void;
@@ -186,7 +170,7 @@ let unmounted = false;
 type EditorAction = (editor: EditorLike) => void;
 const actions = ref<Record<string, EditorAction>>({});
 
-/** v5's button names to EasyMDE's public static actions. attachFiles is ours. */
+/** v5's button names to EasyMDE's public static actions; attachFiles is ours. */
 const ACTION_NAMES: Record<string, string> = {
     bold: "toggleBold",
     italic: "toggleItalic",
@@ -209,7 +193,7 @@ onMounted(async () => {
 
     const module = await import("easymde");
 
-    // Unmounted while EasyMDE loaded, so there is nothing left to attach to.
+    // Unmounted while EasyMDE loaded, so there is nothing to attach to.
     if (unmounted) {
         return;
     }
@@ -220,20 +204,18 @@ onMounted(async () => {
     const instance = new EasyMDE({
         element: textarea.value,
         initialValue: model.value ?? "",
-        // Ours, for the reasons in the component docblock.
+        // Ours; see the component docblock.
         toolbar: false,
         status: false,
-        // No spell checker: it is a second dictionary download and v5 turns it off too.
+        // No spell checker: a second dictionary download, and v5 turns it off too.
         spellChecker: false,
         autoDownloadFontAwesome: false,
         minHeight: props.minHeight ?? DEFAULT_MIN_HEIGHT,
         maxHeight: props.maxHeight,
         placeholder: props.placeholder,
-        // THE INTERLOCK. Null unbinds a shortcut (EasyMDE merges this over its
-        // defaults and its binding loop skips nulls). Without these three lines
-        // Cmd-P would render reader-supplied markdown through `marked`, which
-        // does not sanitize, entirely bypassing the server-side pipeline that
-        // exists precisely to make that safe.
+        // The interlock. Null unbinds a shortcut (EasyMDE merges this over its defaults and skips
+        // nulls). Without it Cmd-P would render reader-supplied markdown through `marked`, which
+        // does not sanitize, bypassing the server-side pipeline.
         shortcuts: {
             togglePreview: null,
             toggleSideBySide: null,
@@ -250,17 +232,10 @@ onMounted(async () => {
     }
 
     /**
-     * CodeMirror moves editing into a hidden textarea of its own and leaves the
-     * one this component rendered behind it, so the FieldLabel's `for` now points
-     * at an element the reader can no longer reach. That hidden input is a real
-     * form control as far as assistive technology is concerned, and unlabelled it
-     * is a CRITICAL axe failure ("Form elements must have labels") — which is
-     * exactly what the first run of this component's browser test reported.
-     *
-     * v5 does the same repair (`markdown-editor.js` sets `aria-label` on
-     * `getInputField()`) but ONLY when a label was configured, so a hiddenLabel or
-     * unlabelled editor stays unnamed there. Here the fallback chain always ends
-     * in a name, which is the parity-is-the-floor line again.
+     * CodeMirror moves editing into a hidden textarea of its own, leaving the FieldLabel's `for`
+     * pointing at an element the reader cannot reach. That textarea is a real form control to
+     * assistive technology, and unlabelled it is a critical axe failure. v5 does the same repair
+     * only when a label is configured; here the fallback chain always ends in a name.
      */
     const input = instance.codemirror.getInputField?.();
 
@@ -290,9 +265,8 @@ onBeforeUnmount(() => {
     editor.value = null;
 });
 
-// A reset or a server-side $set rewrites the state underneath us; the editor is
-// only told when the value actually differs, or every keystroke would round-trip
-// through itself and lose the cursor.
+// A reset or a server-side $set rewrites the state underneath; the editor is told only when the
+// value differs, or every keystroke would round-trip and lose the cursor.
 watch(model, (next) => {
     if (editor.value !== null && (next ?? "") !== editor.value.value()) {
         editor.value.value(next ?? "");
@@ -314,9 +288,7 @@ function onToolbarAction(button: string) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The preview (ADR-0056 D2): rendered on the SERVER, sanitized there
-// ---------------------------------------------------------------------------
+// The preview, rendered and sanitized on the server.
 
 const mode = ref<"write" | "preview">("write");
 const previewHtml = ref("");
@@ -353,11 +325,9 @@ async function showPreview() {
 
     const html = (result.data as { html?: unknown } | null)?.html;
 
-    // Only a string is accepted, and only from this endpoint. The markup is
-    // rendered with v-html below, which is the same bend ADR-0053 made for
-    // CodeEntry -- with the difference, stated in the core's MarkdownRenderer,
-    // that the SOURCE here is reader-supplied rather than record-supplied, which
-    // is why the server wears two belts before this line is reached.
+    // Only a string, only from this endpoint. It renders through v-html below, as CodeEntry does,
+    // except the source here is reader-supplied, which is why the server applies two belts (see
+    // core's MarkdownRenderer).
     previewHtml.value = typeof html === "string" ? html : "";
 }
 
@@ -365,9 +335,7 @@ function showWrite() {
     mode.value = "write";
 }
 
-// ---------------------------------------------------------------------------
-// Attachments (ADR-0056 D3)
-// ---------------------------------------------------------------------------
+// Attachments.
 
 const attaching = ref(false);
 const attachmentError = ref<string | null>(null);
@@ -385,15 +353,14 @@ async function onFileChosen(event: Event) {
         return;
     }
 
-    // Cleared immediately so choosing the SAME file twice fires change again.
+    // Cleared immediately so choosing the same file twice fires change again.
     input.value = "";
 
     const maxSize = props.fileAttachmentsMaxSize ?? DEFAULT_ATTACHMENT_MAX_SIZE;
     const accepted = props.fileAttachmentsAcceptedFileTypes ?? DEFAULT_ATTACHMENT_TYPES;
 
-    // The pre-flight refusal, which is an affordance rather than the enforcement:
-    // the core's validateFileAttachment() re-checks both on the server. The rule
-    // itself is shared with the rich editor, which used to spell it differently.
+    // The pre-flight refusal, an affordance rather than the enforcement: core's
+    // validateFileAttachment() re-checks on the server. The rule is shared with the rich editor.
     if (refusesAttachmentType(file.type, accepted)) {
         attachmentError.value = t("wrong_type");
 
@@ -430,10 +397,9 @@ async function onFileChosen(event: Event) {
         return;
     }
 
-    // The markdown an attachment becomes. The alt text is the file's own name,
-    // and both halves are escaped for markdown's link syntax rather than
-    // interpolated raw, so a filename containing brackets cannot break out of the
-    // image expression it lands in.
+    // The markdown an attachment becomes. The alt text is the file's name, and both halves are
+    // escaped for markdown's link syntax, so a filename with brackets cannot break out of the
+    // image expression.
     const alt = file.name.replace(/[[\]]/g, "");
     const href = returned.replace(/[()\s]/g, encodeURIComponent);
 
@@ -460,12 +426,11 @@ async function onFileChosen(event: Event) {
     >
         <template #control="{ describedBy }">
             <!--
-                The field-level class distinguishes this editor's toolbar from the rich
-                editor's when both are on one page (ADR-0057): both are named
-                "Formatting", which is the right name for each.
+              The field-level class distinguishes this editor's toolbar from the rich editor's on
+              one page, since both are named "Formatting".
             -->
             <div class="oriel-markdown-field flex flex-col">
-                <!-- The write/preview switch, present only when an endpoint is. -->
+                <!-- The write and preview switch, present only with an endpoint. -->
                 <div v-if="hasPreview" class="mb-2 flex items-center gap-1">
                     <Button
                         type="button"
@@ -500,9 +465,8 @@ async function onFileChosen(event: Event) {
                 />
 
                 <!--
-                    v-show rather than v-if: EasyMDE has taken this textarea over, so
-                    unmounting it in preview mode would destroy the editor and lose
-                    the undo history on every toggle.
+                  v-show rather than v-if: EasyMDE has taken this textarea over, so unmounting it
+                  in preview mode would destroy the editor and its undo history on every toggle.
                 -->
                 <div v-show="mode === 'write'" class="oriel-markdown" :data-invalid="error ? true : undefined">
                     <textarea

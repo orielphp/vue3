@@ -4,51 +4,35 @@ import type { OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
 
 /**
- * The description region of a toast that carries actions (ADR-0035 N3).
+ * The description region of a toast that carries actions.
  *
- * Why it lives here rather than in vue-sonner's own `action` slot: that slot
- * renders a plain `<button>` and stringifies whatever it is given, so a
- * component handed to it would paint as "[object Object]". Its `description`
- * slot, by contrast, renders a real dynamic component inside sonner's own
- * `[data-description]` element. So the toast surface, the icon, the title, the
- * close affordance, the swipe and the timer all stay vue-sonner's, and only this
- * one region is ours. That is the whole extent of the fork.
+ * vue-sonner's `action` slot renders a plain `<button>` and stringifies what it is given, so a
+ * component there would paint "[object Object]"; its `description` slot renders a real dynamic
+ * component inside sonner's `[data-description]`. So the toast surface, icon, title, close
+ * affordance, swipe and timer stay vue-sonner's, and only this region is ours.
  *
- * What is REUSED, not forked: the buttons are OrielAction, the same component a
- * page or a row renders. Its confirmation dialog, its colour mapping, its
- * disabled and processing states, its new-tab handling, and its Inertia visit
- * are the same code paths, so an undo action that confirms needed no new
- * machinery at all. Only the variant default differs, and the server decides
- * that (Notification::toArray stamps it, as v5 does).
+ * The buttons are OrielAction, the component a page or row renders, so confirmation, colour
+ * mapping, disabled and processing states, new-tab handling and the Inertia visit are the same
+ * code paths. Only the variant default differs, and the server stamps it, as v5 does.
  *
- * The one visual override is `text-current`, and axe found the reason for it: the
- * link treatment paints `text-primary`, which on a solid status toast (a warning
- * surface, say) fails contrast outright. An in-toast action therefore inherits the
- * toast's own foreground and is distinguished by its underline. A second colour on
- * top of an already status-coloured surface is redundant as well as unsafe, so no
- * signal is lost. It rides the existing `class` override (ADR-0012 D4) through the
- * vendored cn() merge; nothing is forked to achieve it.
- *
- * The underline is kept ON rather than left to hover: with the colour flattened to
- * the toast's foreground, an underline that only appears on hover would leave the
- * action indistinguishable from the body text it sits under, and a pointer hover is
- * not an affordance a keyboard or touch reader has.
+ * The one visual override is `text-current`: the link treatment paints `text-primary`, which fails
+ * contrast on a solid status toast (a warning surface), so an in-toast action inherits the toast's
+ * foreground and is distinguished by its underline. It rides the existing `class` override through
+ * cn(). The underline stays on, since a hover-only underline would leave the action
+ * indistinguishable from body text for keyboard and touch readers.
  */
 const props = defineProps<{
-    /** The notification's own id, so an action can dismiss its own toast. */
+    /** The notification's id, so an action can dismiss its own toast. */
     toastId: string;
-    /** The optional body line, which sonner would have rendered here itself. */
+    /** The optional body line, which sonner would otherwise render here. */
     body?: string;
     /** The action nodes, at most two (Notification::MAX_ACTIONS). */
     actions: OrielNode[];
 }>();
 
-// Close immediately on dispatch (ADR-0035 N3b). The handler's own flashed
-// notification arrives on the visit this dispatch just started, so leaving the
-// toast up would stack "Undone" underneath a live "Undo". Dismissal is keyed on
-// DISPATCH rather than on the trigger click, which is what lets a confirming
-// action keep its dialog: the dialog is a child of this toast, so closing on the
-// trigger click would tear the dialog down before it could be answered.
+// Closes on dispatch: the handler's own notification arrives on the visit this dispatch starts, so
+// leaving the toast up would stack "Undone" under a live "Undo". Keyed on dispatch rather than the
+// trigger click, so a confirming action keeps its dialog, which is a child of this toast.
 function onDispatched(): void {
     toast.dismiss(props.toastId);
 }

@@ -8,8 +8,7 @@ import { surfaceColor } from "@/lib/colorVariant";
 import type { WireNode } from "@/lib/ruleTree";
 import type { TableTr } from "@/lib/tableTranslations";
 
-// The filter wire state and the composable mutators the chip row drives, plus
-// the parent's string resolver.
+// The filter wire state and the mutators the chip row drives, plus the parent's string resolver.
 const props = defineProps<{
     filters: TableFilterState[];
     setFilter: (name: string, fields: FilterFields) => void;
@@ -23,10 +22,9 @@ interface FilterChip {
     indicator: TableFilterIndicator;
 }
 
-// The server writes every chip (ADR-0097 D2, BREAKING): this row renders each
-// applied filter's `indicators` as they arrive and derives nothing. What a chip
-// says, whether it can be removed and which field removing it clears are all
-// decided where the options, relationship titles and closures live.
+// The server writes every chip: this row renders each applied filter's `indicators` as they arrive
+// and derives nothing. What a chip says, whether it can be removed and which field removing it
+// clears are decided where the options, relationship titles and closures live.
 const chips = computed<FilterChip[]>(() =>
     props.filters.flatMap((filter) =>
         (filter.indicators ?? []).map((indicator, index) => ({
@@ -40,17 +38,15 @@ const chips = computed<FilterChip[]>(() =>
 // v5 draws its remove-all only while some chip can be removed.
 const anyRemovable = computed(() => chips.value.some((chip) => chip.indicator.removable !== false));
 
-// An uncoloured chip keeps the neutral chip it has always been; a colour rides
-// the shared badge vocabulary.
+// An uncoloured chip stays the neutral chip; a colour rides the shared badge vocabulary.
 function chipSurface(chip: FilterChip) {
     return chip.indicator.color === undefined ? { variant: "secondary" as const, class: "" } : surfaceColor(chip.indicator.color, "filter chip");
 }
 
-// No removeField clears the whole filter. A query builder's names a top-level
-// rule, which is spliced out and the rest written back whole. Anything else
-// names one field of the filter's map, which is dropped. Every removal applies
-// at once, even under deferred filters, because it is one complete intent
-// (ADR-0030 D5).
+// No removeField clears the whole filter. A query builder's names a top-level rule, which is
+// spliced out and the rest written back whole; anything else names one field of the filter's map,
+// which is dropped. Every removal applies at once, even under deferred filters, as one complete
+// intent.
 function removeChip(chip: FilterChip): void {
     const { filter, indicator } = chip;
 

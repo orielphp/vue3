@@ -3,24 +3,19 @@ import { computed, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } fr
 import { sameSliderValue, sliderOptions, sliderState, type SliderConfig, type SliderValue } from "@/lib/slider";
 
 /**
- * The driven surface of the ADR-0105 slider, and the ONLY module in this package
- * that loads noUiSlider.
+ * The slider's driven surface, and the only module that loads noUiSlider.
  *
- * THE WRAP CONTRACT (ADR-0105 D1). noUiSlider is the fifth standing-rule-2
- * exception, after EasyMDE, Tiptap, chart.js and vue-currency-input, bounded the same way: an
- * optional peer dependency pinned at 15.8.1, externalised, and imported here
- * lazily so a page with no slider never fetches it. Nothing outside this file
- * names it, and what this file uses of it is enumerated in `NoUiSliderApi`
- * below. The adapter above owns every wire semantic; this speaks numbers.
+ * noUiSlider is an optional peer dependency pinned at 15.8.1, externalised and imported here
+ * lazily, so a page with no slider never fetches it. Nothing else names it, and what this file
+ * uses of it is enumerated in `NoUiSliderApi`. The adapter above owns every wire semantic; this
+ * speaks numbers.
  *
- * ITS STYLESHEET IS NOT IMPORTED. The functional rules noUiSlider needs are
- * restated in `styles/oriel.css`, scoped to `.oriel-slider` and themed on the
- * host's tokens, so a consumer imports nothing beside `oriel.css` and there is
- * no hardcoded colour to retarget in dark mode.
+ * Its stylesheet is not imported: the functional rules are restated in `styles/oriel.css`, scoped
+ * to `.oriel-slider` and themed on the host's tokens, so a consumer imports only `oriel.css` and
+ * dark mode has no hardcoded colour to retarget.
  *
- * THE STATE FOLLOWS `change`, as v5's does (`slider.js:84-86`): noUiSlider fires
- * it when a drag ends, on a tap and on a key press, and never for a `set()`, so
- * pushing the state back in cannot loop.
+ * The state follows `change`, as v5's does: noUiSlider fires it when a drag ends, on a tap and on
+ * a key press, never for a `set()`, so pushing state back in cannot loop.
  */
 interface NoUiSliderApi {
     target: HTMLElement;
@@ -41,7 +36,7 @@ const props = defineProps<{
     describedBy?: string;
     invalid?: boolean;
     disabled?: boolean;
-    /** ADR-0105 D3: the per-handle name template, `:position of :count`. */
+    /** The per-handle name template, `:position of :count`. */
     handleLabel?: string;
 }>();
 
@@ -60,9 +55,8 @@ let disposed = false;
 const handleCount = computed(() => (Array.isArray(props.modelValue) ? props.modelValue.length : 1));
 
 /**
- * v5 names every handle with the field's one label (`slider.js:67-78`), so the
- * two handles of a range announce the same name. Each gets its position joined
- * to that label here: "Price, 1 of 2".
+ * v5 names every handle with the field's one label, so a range's two handles announce the same
+ * name. Each gets its position joined to that label here: "Price, 1 of 2".
  */
 const handleNames = computed(() =>
     handleCount.value > 1 && props.handleLabel !== undefined
@@ -77,9 +71,8 @@ function handleNameId(index: number): string {
 }
 
 /**
- * Unset, the track follows the page's direction, and a vertical track runs
- * bottom to top, which noUiSlider calls right to left: v5's default
- * (`Slider.php:368-371`), reading the page's `dir` where v5 reads its panel's.
+ * Unset, the track follows the page's direction, and a vertical track runs bottom to top
+ * (noUiSlider's right to left), v5's default, reading the page's `dir` where v5 reads its panel's.
  */
 function isRtl(element: HTMLElement): boolean {
     return props.config.rtl ?? (props.config.vertical === true || getComputedStyle(element).direction === "rtl");
@@ -98,9 +91,9 @@ function applyHandleAttributes(): void {
         setAttribute(handle, "aria-labelledby", labelledBy === "" ? undefined : labelledBy);
         setAttribute(handle, "aria-describedby", props.describedBy);
         setAttribute(handle, "aria-invalid", props.invalid === true ? "true" : undefined);
-        // noUiSlider's disable() only takes the handle out of the tab order, so
-        // a disabled handle was still announced as an ordinary slider, in v5
-        // too. The state is said where the role is.
+        // noUiSlider's disable() only removes the handle from the tab order, so a disabled handle
+        // would still be announced as an ordinary slider, as in v5. The state is said where the
+        // role is.
         setAttribute(handle, "aria-disabled", props.disabled === true ? "true" : undefined);
     });
 }
@@ -137,8 +130,8 @@ async function create(): Promise<void> {
     try {
         noUiSlider = (await import("nouislider")).default as unknown as typeof noUiSlider;
     } catch (error) {
-        // An OPTIONAL peer dependency, so a host may render a slider without it:
-        // say what is missing rather than leave an unhandled rejection behind.
+        // An optional peer dependency, so say what is missing rather than leave an unhandled
+        // rejection.
         console.error("[oriel] A slider could not load noUiSlider, an optional peer dependency of @oriel/vue3. If it is not installed: npm install nouislider@15.8.1", error);
 
         return;
@@ -155,9 +148,8 @@ async function create(): Promise<void> {
     applyHandleAttributes();
     applyDisabled();
 
-    // The state follows what is drawn. The seed already lands where noUiSlider
-    // would draw it, but a rebuild can move a handle (a reactive answer
-    // narrowing the track), and noUiSlider's own arithmetic has the last word.
+    // The state follows what is drawn: a rebuild can move a handle (a reactive answer narrowing
+    // the track), and noUiSlider's arithmetic has the last word.
     const drawn = slider.get();
     const landed = sliderState(Array.isArray(drawn) ? drawn : [drawn]);
 
@@ -179,12 +171,10 @@ onBeforeUnmount(() => {
 });
 
 /**
- * The options noUiSlider was built from, as one string. A rebuilt node (a
- * reactive answer, a new record) may change one noUiSlider cannot update in
- * place, such as the orientation or the handle count, so a change here rebuilds
- * it from the current state. A string, and only the options, because the
- * config is the adapter's whole props: comparing an array rebuilt on every run
- * rebuilt the slider on every re-render and dropped the reader's focus.
+ * The options noUiSlider was built from, as one string. A rebuilt node may change an option
+ * noUiSlider cannot update in place (orientation, handle count), so a change rebuilds it from the
+ * current state. A string of the options only: comparing an array rebuilt every run would rebuild
+ * the slider on every re-render and drop the reader's focus.
  */
 const optionsKey = computed(() =>
     JSON.stringify([sliderOptions(props.config, 0, false), props.config.decimalPlaces, props.config.rtl, handleCount.value]),
@@ -221,7 +211,7 @@ watch(
     },
 );
 
-/** Leaving the slider, not moving between its own handles, is the blur. */
+/** Leaving the slider, not moving between its handles, is the blur. */
 function onFocusOut(event: FocusEvent): void {
     if (!(event.relatedTarget instanceof Node) || group.value?.contains(event.relatedTarget) !== true) {
         emit("blurred");

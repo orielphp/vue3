@@ -1,42 +1,30 @@
 /*
- * @oriel/vue3 — single-import theming entry for a shadcn-vue (Tailwind v4) host.
- *
- * A host consumes the whole package's theming contract with one line:
+ * @oriel/vue3: the single-import theming entry for a shadcn-vue (Tailwind v4) host:
  *
  *     @import "@oriel/vue3/oriel.css";
  *
- * This file is raw authored CSS, resolved by the host's Tailwind pipeline; it
- * never passes through the library build (its directives are meant for the
- * consumer's compilation, not to be pre-compiled here). It assumes the host
- * already defines the shadcn base tokens (--primary, --destructive, ...) and
- * its own `dark` variant; it adds only what is Oriel's to add. A host with no
- * shadcn base of its own imports "@oriel/vue3/tokens.css" instead. See
- * ../oriel/docs/adr/0010-theming.md (ADR-0010).
+ * Raw authored CSS, resolved by the host's Tailwind pipeline and never by the library build. It
+ * assumes the host defines the shadcn base tokens (--primary, --destructive, ...) and its own
+ * `dark` variant, and adds only what is Oriel's. A host with no shadcn base imports
+ * "@oriel/vue3/tokens.css" instead.
  */
 
 /*
- * vue-sonner's structural stylesheet, folded in (ADR-0010 D6) so the single
- * import also carries the toaster's CSS and a host needs no separate JS import
- * of it. This bare package specifier resolves through the host's Tailwind/Vite
- * build the same way `@import "tailwindcss"` does.
+ * vue-sonner's structural stylesheet, folded in so the single import carries the toaster's CSS
+ * too. The bare specifier resolves through the host's build as `@import "tailwindcss"` does.
  */
 @import "vue-sonner/style.css";
 
 /*
- * Scan the built renderer for class literals. Tailwind ignores node_modules by
- * default; @source is the sanctioned override, resolved relative to this file,
- * so this points at the shipped dist alongside it. This replaces a host having
- * to add the content-scan path by hand.
+ * Scan the built renderer for class literals. Tailwind ignores node_modules by default; @source,
+ * resolved relative to this file, points at the shipped dist beside it.
  */
 @source "../dist";
 
 /*
- * reka-nova state variants. The vendored shadcn-vue components are sourced in
- * the reka-nova style, whose class names use the data-checked / data-open
- * shorthand variants (a switch track is transparent until data-checked:bg-primary
- * applies). Per ADR-0003 the package ships class names only and the host provides
- * the definitions those names depend on; shipping them here means a host no
- * longer hand-copies this block. Sourced verbatim from shadcn-vue's reka-nova
+ * reka-nova state variants. The vendored components use the data-checked / data-open shorthand
+ * variants (a switch track is transparent until data-checked:bg-primary applies), and the package
+ * ships class names only, so the definitions ship here. Verbatim from shadcn-vue's reka-nova
  * tailwind.css.
  */
 @custom-variant data-open {
@@ -100,14 +88,11 @@
 }
 
 /*
- * data-inset (dropdown menu items indented to align with a leading icon) and
- * data-placeholder (a select trigger showing its placeholder rather than a value)
- * are shorthand reka-nova variants the vendored dropdown-menu and select sources
- * use (data-inset:pl-7, data-placeholder:text-muted-foreground). They are set as
- * bare attributes when active, so they follow the present-unless-false pattern of
- * the variants above. Harvested here after the ADR-0027 field wave added the
- * sources that use them; the drift guard (tests/orielVariantDrift.test.ts) fails
- * if a future vendored source uses a shorthand data-* variant this layer misses.
+ * data-inset (a dropdown item indented to align with a leading icon) and data-placeholder (a
+ * select trigger showing its placeholder) are shorthand variants the vendored dropdown-menu and
+ * select use. They are bare attributes when active, so they follow the present-unless-false
+ * pattern above. tests/orielVariantDrift.test.ts fails if a vendored source uses a shorthand
+ * data-* variant this layer misses.
  */
 @custom-variant data-inset {
     &:where([data-inset]:not([data-inset="false"])) {
@@ -122,11 +107,10 @@
 }
 
 /*
- * Register the Oriel-added surfaces as Tailwind utilities (bg-success,
- * text-success-foreground, text-success, ...). `@theme inline` is required
- * rather than plain `@theme`: the tokens hold a var() reference, so inline bakes
- * `var(--success)` into the utility and it re-resolves at the element, picking
- * up the .dark redefinition below; plain @theme would freeze it at :root.
+ * Register the Oriel-added surfaces as Tailwind utilities (bg-success, text-success-foreground,
+ * ...). `@theme inline`, not plain `@theme`: the tokens hold a var() reference, so inline bakes
+ * `var(--success)` into the utility and it re-resolves at the element, picking up the .dark
+ * redefinition; plain @theme would freeze it at :root.
  */
 @theme inline {
     --color-success: var(--success);
@@ -138,11 +122,9 @@
 }
 
 /*
- * Fallback values for the added surfaces, in a named cascade layer so any host
- * that defines these tokens the ordinary (unlayered) way wins regardless of
- * import order, per the CSS unlayered-beats-layered rule. No !important, so an
- * ordinary host override — and even a host !important — beats these cleanly.
- * All pairs clear WCAG AA (4.5:1) for normal text in both modes (ADR-0010 D3).
+ * Fallback values for the added surfaces, in a named cascade layer so a host defining these tokens
+ * unlayered wins regardless of import order. No !important. All pairs clear WCAG AA (4.5:1) for
+ * normal text in both modes.
  */
 @layer oriel-tokens {
     :root {
@@ -165,17 +147,12 @@
 }
 
 /*
- * Toast status surfaces (ADR-0010 amendment 2026-07-17). vue-sonner's built-in
- * rich-colors palette failed WCAG AA in light mode (success measured ~2.2:1), so
- * OrielToaster no longer passes `rich-colors`. Each status toast is instead a
- * solid fill driven by the Oriel status tokens through vue-sonner's own
- * `--normal-*` hooks: re-pointing them per `data-type` recolours the whole toast
- * (the root background, and the title and icon which read --normal-text). The
- * description hardcodes a fixed gray in vue-sonner, so it is forced to inherit
- * for the four status types. `danger` maps to the host `--destructive`; its
- * dark-mode value is a bright, text-tuned red that white text cannot clear on a
- * solid fill, so the dark danger toast inks with `--background` (the darkest
- * neutral) instead. All four statuses clear 4.5:1 for normal text in both modes.
+ * Toast status surfaces. vue-sonner's rich-colors palette fails WCAG AA in light mode, so each
+ * status toast is a solid fill driven by the Oriel status tokens through vue-sonner's `--normal-*`
+ * hooks, re-pointed per `data-type` (the title and icon read --normal-text). The description
+ * hardcodes a gray, so it is forced to inherit. `danger` maps to `--destructive`, whose dark value
+ * is a text-tuned red white text cannot clear, so the dark danger toast inks with `--background`.
+ * All four clear 4.5:1 in both modes.
  */
 [data-sonner-toast][data-type="success"] {
     --normal-bg: var(--success);
@@ -206,10 +183,8 @@
 }
 
 /*
- * vue-sonner's own description rule (`[data-sonner-toast][data-styled] [data-description]`,
- * a hardcoded gray) and its dark variant are both (0,3,0); an equal-specificity
- * override does not reliably win, so the `[data-sonner-toaster]` ancestor lifts
- * these to (0,4,0) to force the description to inherit the fill's foreground.
+ * vue-sonner's description rule and its dark variant are both (0,3,0), so an equal-specificity
+ * override does not reliably win; the `[data-sonner-toaster]` ancestor lifts these to (0,4,0).
  */
 [data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-description],
 [data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-description],
@@ -219,17 +194,11 @@
 }
 
 /*
- * Calendar selected-day contrast in dark mode (ADR-0027 stabilization). The
- * vendored CalendarCellTrigger is a ghost button, and reka-nova's ghost carries a
- * dark hover fill (dark:hover:bg-accent/50). That utility ties on specificity with
- * the selected-day override (data-[selected]:hover:bg-primary) and wins on source
- * order, so hovering the selected day in dark mode paints it dark-on-dark: the
- * dark primary-foreground text sits on the accent fill instead of the light
- * primary surface, and the selection vanishes (verified: computed background
- * resolved to accent/50, not primary). The calendar is vendored byte-identical, so
- * the fix belongs here, following ADR-0010's host-owns-contrast pattern. Scoping to
- * `.dark` and matching two attributes plus the state clears the specificity tie;
- * the resting selected day already renders correctly and is left untouched.
+ * Calendar selected-day contrast in dark mode. The vendored day trigger is a ghost button whose
+ * dark hover fill (dark:hover:bg-accent/50) ties on specificity with
+ * data-[selected]:hover:bg-primary and wins on source order, so hovering the selected day paints
+ * it dark-on-dark. The calendar is vendored byte-identical, so the fix lives here: scoping to
+ * `.dark` with two attributes plus the state breaks the tie.
  */
 .dark [data-slot="calendar-cell-trigger"][data-selected]:hover {
     background-color: var(--primary);
@@ -237,31 +206,18 @@
 }
 
 /*
- * The code entry's dark theme (ADR-0053 D1).
+ * The code entry's dark theme. The highlighter renders both themes into one payload on the server:
+ * light as inline styles on the <pre> and each token, dark as `--phiki-dark-*` custom properties
+ * beside them, so the swap is CSS, as in Filament. `!important` because the values being
+ * overridden are inline styles.
  *
- * The highlighter renders BOTH themes into one payload on the server: the light
- * theme lands as inline styles on the <pre> and each token, and the dark theme
- * lands beside it as `--phiki-dark-*` custom properties. So the swap is CSS rather
- * than a second render, a second request, or any client-side theme logic, and this
- * is where it happens. Filament arranges its own the same way (its
- * infolists/resources/css/components/code.css does exactly this under its own dark
- * variant, verified at v5.7.5).
- *
- * `!important` is load bearing rather than lazy: the values being overridden are
- * INLINE styles, which no selector can outrank. Filament's rule carries it for the
- * same reason.
- *
- * The chrome (rounding, padding, ring, horizontal scroll) is Oriel's own and stays
- * in one place so a code block reads like every other bordered surface here.
+ * The chrome (rounding, padding, ring, horizontal scroll) is Oriel's own.
  */
 /*
- * THE SCROLL CONTAINER IS OURS, not the highlighter's <pre>, and that is an
- * accessibility fix rather than a preference. axe fails a scrollable region that
- * cannot be reached by keyboard (`scrollable-region-focusable`, serious), and the
- * <pre> is generated markup this project cannot add a tabindex to. So the wrapper
- * scrolls and carries the tabindex, and the <pre> keeps its own padding and its
- * inline background. Caught by the browser layer on a deliberately over-wide
- * payload; the same rule caught the table's scroll container once before.
+ * The scroll container is the wrapper, not the highlighter's <pre>: axe fails a scrollable region
+ * unreachable by keyboard (`scrollable-region-focusable`, serious), and the generated <pre> cannot
+ * take a tabindex. So the wrapper scrolls and carries the tabindex, and the <pre> keeps its
+ * padding and inline background.
  */
 .oriel-code {
     overflow-x: auto;
@@ -277,8 +233,10 @@
 }
 
 .oriel-code .phiki {
-    /* Fills the container so the theme's background covers the whole block, and
-       grows past it so the container is what scrolls. */
+    /*
+     * Fills the container so the theme's background covers the block, and grows past it so the
+     * container scrolls.
+     */
     min-width: 100%;
     width: max-content;
     padding: 0.75rem 1rem;
@@ -296,20 +254,16 @@
     text-decoration: var(--phiki-dark-text-decoration) !important;
 }
 
-/* ---------------------------------------------------------------------------
-   The markdown editor (ADR-0056)
-
-   EasyMDE is an OPTIONAL peer dependency, so its stylesheet is NOT imported
-   here: a hard `@import "easymde/dist/easymde.min.css"` would fail to resolve
-   for every consumer who does not render a markdown field, which is most of
-   them. The consumer imports it themselves, beside this file, and what lives
-   here is the part that cannot: the retargeting of EasyMDE's hardcoded colours
-   onto the reka-nova tokens.
-
-   It hardcodes `color:#000` and `background:#fff` on `.CodeMirror`, so without
-   these rules the editor is black-on-white inside a dark page, which is both an
-   obvious visual break and a contrast failure the axe gate would catch.
-   --------------------------------------------------------------------------- */
+/*
+ * ---------------------------------------------------------------------------
+ * The markdown editor
+ *
+ * EasyMDE is an optional peer dependency, so its stylesheet is not imported here: a hard `@import`
+ * would fail for every consumer without it. The consumer imports it beside this file. These rules
+ * retarget EasyMDE's hardcoded `color:#000` and `background:#fff` on `.CodeMirror` onto the
+ * tokens, or the editor would be black-on-white inside a dark page.
+ * ---------------------------------------------------------------------------
+ */
 
 .oriel-markdown .CodeMirror {
     height: auto;
@@ -324,8 +278,10 @@
     line-height: 1.6;
 }
 
-/* The toolbar is absent when disableAllToolbarButtons() emptied it, and then the
-   editor owns all four corners rather than sitting under a missing edge. */
+/*
+ * The toolbar is absent when disableAllToolbarButtons() emptied it, and then the editor owns all
+ * four corners.
+ */
 .oriel-markdown:first-child .CodeMirror {
     border-radius: var(--radius-md);
 }
@@ -353,20 +309,20 @@
     background: color-mix(in oklch, var(--primary) 22%, transparent);
 }
 
-/* EasyMDE's markdown token palette is tuned for a white page. These four are the
-   ones that actually appear while writing prose, retargeted onto tokens so they
-   hold their contrast in both modes. */
+/*
+ * EasyMDE's token palette is tuned for a white page; these four, the ones prose writing shows, are
+ * retargeted onto tokens.
+ */
 .oriel-markdown .cm-s-easymde .cm-header {
     color: var(--foreground);
     font-weight: 600;
 }
 
-/* EasyMDE sizes headings with VIEWPORT UNITS (`calc(1.375rem + 1.5vw)` for an
-   h1), which inside a form field renders a `# ` line at roughly 41px on a
-   desktop and re-sizes it as the window moves. That is a document-editor scale
-   in a control that is one field among a dozen, so it is capped here to a
-   modest fixed ramp: the source stays legible AS SOURCE, and the rendered
-   preview is where real heading sizes belong. */
+/*
+ * EasyMDE sizes headings in viewport units (`calc(1.375rem + 1.5vw)` for an h1), a document-editor
+ * scale that also resizes with the window. Capped to a modest fixed ramp: the source stays legible
+ * as source, and the preview carries real heading sizes.
+ */
 .oriel-markdown .cm-s-easymde .cm-header-1 { font-size: 1.35em; }
 .oriel-markdown .cm-s-easymde .cm-header-2 { font-size: 1.2em; }
 .oriel-markdown .cm-s-easymde .cm-header-3 { font-size: 1.1em; }
@@ -386,13 +342,14 @@
     border-radius: calc(var(--radius-md) / 2);
 }
 
-/* ---------------------------------------------------------------------------
-   The rendered preview.
-
-   This markup is generated by the SERVER and sanitized there (ADR-0056 D2), so
-   the element vocabulary it can contain is exactly the sanitizer's allow-list.
-   These rules give that vocabulary readable spacing without a typography plugin.
-   --------------------------------------------------------------------------- */
+/*
+ * ---------------------------------------------------------------------------
+ * The rendered preview
+ *
+ * Server-generated and sanitized markup, so its element vocabulary is the sanitizer's allow-list.
+ * These rules give it readable spacing without a typography plugin.
+ * ---------------------------------------------------------------------------
+ */
 
 .oriel-prose {
     color: var(--foreground);
@@ -486,18 +443,18 @@
     border-color: var(--border);
 }
 
-/* ---------------------------------------------------------------------------
-   The rich editor (ADR-0057) and the alignment classes its content carries.
-   --------------------------------------------------------------------------- */
+/*
+ * ---------------------------------------------------------------------------
+ * The rich editor and the alignment classes its content carries
+ * ---------------------------------------------------------------------------
+ */
 
 /*
- * THE FOUR ALIGNMENT CLASSES. They exist because Tiptap's TextAlign writes an
- * inline `style` by default and Filament v5 keeps that working by re-allowing
- * `style` on every element, which its own docs flag as a danger since the
- * sanitizer does not parse CSS. Oriel emits a class instead and allows no
- * `style` at all, so this stylesheet is the other half of that decision: the
- * server's allow-list names exactly these four tokens, and nothing renders
- * alignment unless they are defined here.
+ * The four alignment classes. Tiptap's TextAlign writes an inline `style` by default, and Filament
+ * v5 keeps that working by allowing `style` on every element, which its docs flag as a danger
+ * since the sanitizer does not parse CSS. Oriel emits a class and allows no `style`: the server's
+ * allow-list names exactly these four tokens, and nothing renders alignment unless they are
+ * defined here.
  */
 .oriel-align-start { text-align: start; }
 .oriel-align-center { text-align: center; }
@@ -513,8 +470,10 @@
     border-color: var(--destructive);
 }
 
-/* The placeholder, drawn from the data attribute the adapter sets, because a
-   contenteditable div has no placeholder of its own. */
+/*
+ * The placeholder, drawn from the data attribute the adapter sets, since a contenteditable div has
+ * none of its own.
+ */
 .oriel-rich-editor .ProseMirror.is-editor-empty:first-child::before,
 .oriel-rich-editor .ProseMirror p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
@@ -568,70 +527,42 @@
 }
 
 /*
- * The vertically centred toaster (ADR-0071). Filament v5 exposes two axes,
- * `Notifications::alignment()` and `verticalAlignment()`, and its
- * `VerticalAlignment::Center` is a real branch (`notifications.css` gives it
- * `flex-col justify-center`). vue-sonner carries both axes in ONE `position`
- * prop whose six members have no vertically centred one, so the horizontal axis
- * and the two edges map straight through and only this third vertical case
- * needs placing. It is placed here rather than by fighting the library, in the
- * same authored-rule-on-a-vue-sonner-data-attribute shape the toast status
- * surfaces above already use.
+ * The vertically centred toaster. v5 has a real `VerticalAlignment::Center`; vue-sonner's single
+ * `position` prop has no vertically centred member, so only this case is placed here, on a
+ * vue-sonner data attribute as the status surfaces are. `top` stays the anchor, so the entry
+ * animation still slides from the edge.
  *
- * `top` stays the anchor so the entry animation keeps sliding from the edge a
- * reader already knows from the default; only the resting place moves.
- *
- * The redundant-looking `[data-y-position]` is load bearing and was found by
- * execution rather than by reading. It raises this rule to (0,3,0) so it beats
- * vue-sonner's own `[data-sonner-toaster][data-y-position=top]` (0,2,0) on
- * SPECIFICITY rather than on source order, which cannot be relied on: a host
- * that vendors its own sonner component imports `vue-sonner/style.css` from
- * JavaScript, and that stylesheet then lands AFTER oriel.css no matter where
- * oriel.css sits in the host's CSS entry. The playground is exactly such a host
- * (`resources/js/components/ui/sonner/Sonner.vue` imports it), and an
- * order-only rule measured 24px from the top there while matching the element
- * correctly.
+ * `[data-y-position]` raises this rule to (0,3,0) to beat vue-sonner's
+ * `[data-sonner-toaster][data-y-position=top]` (0,2,0) on specificity: a host that imports
+ * `vue-sonner/style.css` from JavaScript (the playground does) loads it after oriel.css, so source
+ * order cannot be relied on.
  */
 [data-sonner-toaster][data-y-position].oriel-toaster-middle {
     top: 50%;
     bottom: auto;
     /*
-     * The independent `translate` property rather than `transform`, and this
-     * too was found by measuring. vue-sonner centres the HORIZONTAL axis with
-     * `transform: translate(-50%)` on the same element
-     * (`[data-sonner-toaster][data-x-position=center]`), so a `transform` here
-     * replaces it outright and a centre-centre toaster lands half its own width
-     * off. `translate` composes with `transform` instead of competing with it.
-     *
-     * And it translates by half the FRONT TOAST's height rather than by -50%,
-     * which was the first draft and was wrong in a way only a measurement at
-     * 390 showed. The list element is a fixed-position box whose toasts are
-     * positioned inside it, so its own height is zero and `-50%` of zero moves
-     * nothing: the container's top EDGE landed on the centre line and the toast
-     * hung below it by half its height. `--front-toast-height` is vue-sonner's
-     * own published custom property, set inline on this element, and is the
-     * same kind of library-supplied hook the toast status surfaces above read.
+     * The independent `translate` property, not `transform`: vue-sonner centres the horizontal
+     * axis with `transform: translate(-50%)` on this element, which `transform` would replace. It
+     * moves by half the front toast's height, not -50%, because the list is a fixed box of zero
+     * height; `--front-toast-height` is vue-sonner's own custom property, set inline here.
      */
     translate: 0 calc(-0.5 * var(--front-toast-height, 0px));
 }
 
-/* ---------------------------------------------------------------------------
-   The slider (ADR-0105)
-
-   noUiSlider is an OPTIONAL peer dependency, and unlike EasyMDE its stylesheet
-   is not needed at all: the rules it cannot work without are restated below
-   from `nouislider.css` 15.8.1 (its "Functional styling" block and the pip and
-   tooltip placement), and everything it paints is replaced by the host's
-   tokens. So a consumer imports nothing beside this file, a hard `@import` of
-   an optional package cannot break a build that never installed it, and there
-   is no hardcoded colour to retarget in dark mode. Every rule is scoped to
-   `.oriel-slider`, the adapter's own root, so a host styling its own
-   noUiSlider elsewhere is untouched.
-
-   The geometry is the shadcn slider's (a 0.375rem track, a 1rem round thumb)
-   rather than noUiSlider's 18px bar and 34px tab, so it sits with the rest of
-   the form. v5's 10rem vertical track height is kept (`slider.css`, `h-40`).
-   --------------------------------------------------------------------------- */
+/*
+ * ---------------------------------------------------------------------------
+ * The slider
+ *
+ * noUiSlider is an optional peer dependency whose stylesheet is not needed: the functional rules
+ * (and the pip and tooltip placement) are restated below from `nouislider.css` 15.8.1, and
+ * everything painted uses the host's tokens. A consumer imports nothing beside this file, and
+ * nothing needs retargeting in dark mode. Every rule is scoped to `.oriel-slider`, so a host's own
+ * noUiSlider elsewhere is untouched.
+ *
+ * The geometry is the shadcn slider's (a 0.375rem track, a 1rem round thumb), and v5's 10rem
+ * vertical track height is kept.
+ * ---------------------------------------------------------------------------
+ */
 
 .oriel-slider {
     padding: 0.5rem;
@@ -756,9 +687,10 @@
 }
 
 /* Paint, on the host's tokens. */
-/* `--input`, the control border token, rather than `--muted`: on a white page
-   the muted fill all but vanished, so an empty track (a rating at 0) gave the
-   reader nothing to aim at. */
+/*
+ * `--input`, the control border token, rather than `--muted`: on a white page the muted fill all
+ * but vanished, leaving an empty track (a rating at 0) with nothing to aim at.
+ */
 .oriel-slider .noUi-target {
     border-radius: 9999px;
     background: var(--input);

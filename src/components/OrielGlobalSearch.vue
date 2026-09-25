@@ -18,48 +18,31 @@ import { sendJson } from "@/lib/nonVisit";
 import { cn } from "@/lib/utils";
 
 /**
- * The global search palette (ADR-0052 D2).
+ * The global search palette. A host-mounted component, like OrielToaster and OrielModalHost: the
+ * application mounts it in its persistent layout, because Oriel owns no app shell and a per-page
+ * search box cannot outlive its page. Everything arrives as props, which are a public contract
+ * documented in `docs/`.
  *
- * This is a HOST-MOUNTED component, the third after OrielToaster (ADR-0007) and
- * OrielModalHost: the application mounts it in its own persistent layout, not
- * inside the wire, because Oriel owns no app shell and a per-page search box
- * cannot outlive its page. Everything it needs therefore arrives as PROPS
- * rather than as wire chrome, and those props are as much a public contract as
- * a node's shape is. They are documented in `docs/` accordingly.
+ * The shape is v5's: an inline input with a results panel below, not a modal palette. The panel is
+ * a plain positioned element rather than the vendored Popover: a portalled focus scope inside a
+ * combobox fights over focus, and an aria-activedescendant combobox needs the input to keep focus
+ * while the cursor moves.
  *
- * The shape is v5's: an inline input with a results panel below it, NOT a
- * modal palette. The panel is a plain positioned element rather than the
- * vendored Popover, for the reason ADR-0031 D7 already recorded when it
- * hand-composed the filter combobox: nesting a portalled focus scope inside a
- * combobox fights over focus, and an aria-activedescendant combobox needs the
- * input to KEEP focus while the cursor moves.
+ * Accessibility is a deliberate divergence: v5's template has no `aria` attributes and no `role`.
+ * This implements the WAI-ARIA combobox pattern: `role="combobox"` with `aria-expanded`,
+ * `aria-controls` and `aria-activedescendant`, and a polite live region announcing the result
+ * count.
  *
- * Accessibility is a deliberate divergence rather than a port. v5's
- * `global-search.blade.php` contains zero `aria` attributes and no `role`: no
- * combobox semantics, no live region, and result navigation done purely with
- * Alpine focus moves. Re-verified at v5.8.1 by grepping that template, against
- * positive controls (`role=` appears in 10 v5 blade files, `aria` in 35). Per
- * the project doctrine (parity is the floor), this implements the WAI-ARIA
- * combobox pattern properly: `role="combobox"` with `aria-expanded`/
- * `aria-controls`/`aria-activedescendant`, and a polite live region announcing
- * the result count.
+ * The popup is a grid, not a listbox: a result with actions carries focusable descendants, which
+ * `role="option"` may not have (an anchor inside raises `nested-interactive` at serious).
+ * `gridcell` permits them, so the panel follows APG's combobox-with-grid-popup pattern:
+ * `role="grid"` with `aria-haspopup="grid"` on the field (a MUST in ARIA 1.2, since combobox
+ * defaults to `listbox`), one `rowgroup` per resource labelled by its heading, one `row` per
+ * result, and `gridcell`s for the result and each action.
  *
- * THE POPUP IS A GRID, not a listbox (ADR-0078), and the reason is structural
- * rather than cosmetic. A result that carries actions carries focusable
- * descendants, and `role="option"` may not have any: an anchor inside one
- * raises `nested-interactive` at serious on every option, which was measured
- * with axe rather than reasoned about. `gridcell` is the one popup position
- * that permits them, so the panel follows APG's combobox-with-grid-popup
- * pattern: `role="grid"` with `aria-haspopup="grid"` on the field (ARIA 1.2
- * makes that a MUST, since combobox's implicit default is `listbox`), one
- * `rowgroup` per resource labelled by its heading, one `row` per result, and
- * `gridcell`s for the result and each of its actions.
- *
- * The keyboard model gains a second axis and gives up nothing. Up/down still
- * walk results across group boundaries and wrap, Enter still opens the active
- * result, and Escape still closes then clears. Left/right walk the cells of an
- * active row and are swallowed ONLY while a row is active, so with no cursor in
- * the popup they remain ordinary caret keys.
+ * Up and down walk results across groups and wrap, Enter opens the active result, and Escape
+ * closes then clears. Left and right walk the cells of an active row and are swallowed only while
+ * a row is active, so otherwise they stay caret keys.
  */
 const props = withDefaults(
     defineProps<{
@@ -69,23 +52,19 @@ const props = withDefaults(
         label?: string;
         placeholder?: string;
         /**
-         * Opt-in open shortcut, e.g. ["meta+k", "ctrl+k"]. Default is NONE,
-         * which is v5's own default (`globalSearchKeyBindings = []`, v5.7.5):
-         * a host-mounted component must not claim a global shortcut an
-         * application may already use.
+         * Opt-in open shortcut, e.g. ["meta+k", "ctrl+k"]. None by default, as in v5: a
+         * host-mounted component must not claim a shortcut the application may use.
          */
         keyBindings?: string[];
         /**
-         * The hint drawn inside the trailing edge of the field (v5's
-         * `globalSearchFieldSuffix()`). Plain text; it is decorative, and the
-         * shortcut it names is announced through `aria-keyshortcuts` instead.
+         * The hint drawn inside the field's trailing edge, v5's `globalSearchFieldSuffix()`.
+         * Decorative plain text; the shortcut is announced through `aria-keyshortcuts`.
          */
         suffix?: string;
         /**
-         * Derive the suffix from the first key binding instead of naming it
-         * (v5's `globalSearchFieldKeyBindingSuffix()`). An explicit `suffix`
-         * wins, mirroring v5, where both methods write the same property and
-         * the last call on the chain is the one that survives.
+         * Derives the suffix from the first key binding, v5's
+         * `globalSearchFieldKeyBindingSuffix()`. An explicit `suffix` wins, as in v5, where both
+         * write the same property and the last call survives.
          */
         keyBindingSuffix?: boolean;
         debounceMs?: number;
@@ -109,23 +88,17 @@ const props = withDefaults(
 const query = ref("");
 const open = ref(false);
 const activeIndex = ref(-1);
-// The SECOND axis (ADR-0078). Cell 0 is the result itself; 1..n are its action
-// cells. Entering a row lands on cell 0, which is the grid role's own guidance:
-// the element that receives focus SHOULD be a gridcell, so there is no
-// "the row itself" state to be in.
+// The second axis. Cell 0 is the result; 1 to n are its action cells. Entering a row lands on cell
+// 0: the element receiving focus should be a gridcell, so there is no row-itself state.
 const activeCell = ref(0);
-// The ref lands on the vendored Input COMPONENT, whose root element is the
-// <input> itself, so focusing goes through $el. Reading .focus() off the
-// component instance silently does nothing until it throws, which is exactly
-// what the opt-in shortcut test caught.
+// The ref lands on the vendored Input component, whose root is the <input>, so focusing goes
+// through $el.
 const input = ref<{ $el: HTMLInputElement } | null>(null);
 
 const panelId = useId();
-// The listbox is a SEPARATE element from the panel, and only exists when there
-// are options in it. axe is right to insist: `role="listbox"` on the panel made
-// the loading and empty states a listbox with no options, which is an
-// aria-required-children violation, and the two states that most need to be
-// readable were the two that were broken.
+// The listbox is a separate element from the panel and exists only when it has options:
+// `role="listbox"` on the panel made the loading and empty states a listbox with no options, an
+// aria-required-children violation.
 const listboxId = `${panelId}-listbox`;
 const optionId = (index: number): string => `${panelId}-option-${index}`;
 // Cell 0 is the result itself; 1..n are its action cells.
@@ -137,8 +110,7 @@ const { active, loading, groups, count } = useGlobalSearch({
     debounceMs: () => props.debounceMs,
 });
 
-// The flat walk order the keyboard model uses, which is the panel's visual
-// order across group boundaries rather than per group.
+// The flat walk order the keyboard uses: the panel's visual order across group boundaries.
 const flat = computed<GlobalSearchResult[]>(() => groups.value.flatMap((group) => group.results));
 
 const indexOf = (groupIndex: number, resultIndex: number): number =>
@@ -147,13 +119,10 @@ const indexOf = (groupIndex: number, resultIndex: number): number =>
 const showPanel = computed(() => open.value && (active.value || loading.value));
 
 /**
- * The activedescendant chain. It names a CELL rather than a row, which is what
- * the ARIA grid role asks for ("authors SHOULD ensure the element that receives
- * focus is a gridcell, rowheader, or columnheader element") and what APG's own
- * grid-popup combobox example does on every move. It is also the better
- * announcement, measured rather than assumed: the title cell is named
- * "Novaline Rollout" where the row is named "Novaline RolloutEditArchive",
- * because a row's accessible name concatenates its action labels too.
+ * The activedescendant names a cell rather than a row, as the ARIA grid role asks ("the element
+ * that receives focus SHOULD be a gridcell") and APG's grid-popup example does. It also announces
+ * better: the title cell is "Novaline Rollout" where the row is "Novaline RolloutEditArchive",
+ * since a row's name concatenates its action labels.
  */
 const activeDescendant = computed<string | undefined>(() => {
     if (activeIndex.value < 0) {
@@ -164,27 +133,22 @@ const activeDescendant = computed<string | undefined>(() => {
 });
 
 /**
- * APG's own `gridFocused` guard, and the answer to the question the parity row
- * left open. Left/right are swallowed ONLY while a row is active; with no row
- * active they are ordinary text-editing keys and the caret moves normally. So
- * the second axis is opt-in rather than imposed: a reader who never walks into
- * the popup never loses a key.
+ * APG's `gridFocused` guard: left and right are swallowed only while a row is active, so a reader
+ * who never walks into the popup keeps ordinary caret keys.
  */
 const gridFocused = computed(() => activeIndex.value >= 0);
 
-/** The actions on one result. Absent is the common case. */
+/** The actions on one result; absent is the common case. */
 const actionsOf = (result: GlobalSearchResult | undefined): GlobalSearchResultAction[] => result?.actions ?? [];
 
 /**
- * The active row's own last cell index. Rows are RAGGED on purpose: two groups
- * come from two resources, which need not declare the same number of actions,
- * and no aria-colcount is emitted precisely so the grid is not claiming a
- * uniform width it does not have.
+ * The active row's last cell index. Rows are ragged: two resources need not declare the same
+ * number of actions, and no aria-colcount is emitted, so the grid claims no uniform width.
  */
 const lastCell = computed(() => actionsOf(flat.value[activeIndex.value]).length);
 
-// What the live region says. Loading is announced too, because a slow endpoint
-// with no announcement is indistinguishable from a broken one.
+// What the live region says. Loading is announced too, since a slow endpoint with no announcement
+// is indistinguishable from a broken one.
 const announcement = computed(() => {
     if (!active.value) {
         return "";
@@ -197,9 +161,8 @@ const announcement = computed(() => {
     return count.value === 0 ? props.emptyMessage : `${count.value} result${count.value === 1 ? "" : "s"}`;
 });
 
-// A new result set invalidates the cursor: keeping index 3 across a term change
-// would leave aria-activedescendant pointing at an option that is now something
-// else entirely.
+// A new result set invalidates the cursor, which would otherwise point aria-activedescendant at an
+// option that is now something else.
 watch(flat, () => {
     activeIndex.value = -1;
     activeCell.value = 0;
@@ -214,17 +177,15 @@ function move(delta: number): void {
 
     // Wraps, matching every other list in this codebase.
     activeIndex.value = next < 0 ? flat.value.length - 1 : next >= flat.value.length ? 0 : next;
-    // A row move always re-enters at the title cell, never mid-row, so a
-    // ragged neighbour can never leave the cursor past its last cell.
+    // A row move re-enters at the title cell, so a ragged neighbour never leaves the cursor past
+    // its last cell.
     activeCell.value = 0;
 }
 
 /**
- * The cell axis. It wraps inside ONE row rather than spilling into the next the
- * way APG's example does, which is a deliberate divergence: APG's grid is a
- * table of data where every cell is peer content, whereas here cell 0 is the
- * result and the rest are things you can do to it. Rolling off the end into
- * another record's actions would be a way to archive the wrong row.
+ * The cell axis wraps inside one row rather than spilling into the next as APG's example does:
+ * cell 0 is the result and the rest are things to do to it, so rolling into another record's
+ * actions could archive the wrong row.
  */
 function moveCell(delta: number): void {
     if (activeIndex.value < 0) {
@@ -238,16 +199,10 @@ function moveCell(delta: number): void {
 }
 
 /**
- * Running one action. A navigating action is an anchor and a mutating one is a
- * button, and this is the keyboard path to both, so Enter on a cell does
- * exactly what clicking that cell does.
- *
- * The mutation rides `sendJson`, the one non-visit seam, which is what makes it
- * carry the XSRF header: the ADR-0033 amendment recorded a bespoke fetch that
- * 419'd on every real click while both test layers passed, and nothing about
- * being outside the envelope changes that lesson. The response's `oriel` bag is
- * pushed into the inline channel, which `OrielToaster` and `OrielModalHost`
- * already consume as host-mounted siblings of this component.
+ * Runs one action: a navigating action is an anchor and a mutating one a button, so Enter on a
+ * cell does what clicking it does. The mutation rides `sendJson`, the one non-visit seam, so it
+ * carries the XSRF header, and the response's `oriel` bag goes into the inline channel
+ * OrielToaster and OrielModalHost consume.
  */
 async function runAction(action: GlobalSearchResultAction): Promise<void> {
     if (action.disabled === true) {
@@ -320,9 +275,7 @@ function onKeydown(event: KeyboardEvent): void {
         return;
     }
 
-    // The cell axis. The guard is APG's own: the key is only swallowed while a
-    // row is active, so a reader who never walked into the popup still gets
-    // ordinary caret movement out of the same two keys.
+    // The cell axis, with APG's guard: the key is swallowed only while a row is active.
     if (event.key === "ArrowRight") {
         if (gridFocused.value) {
             event.preventDefault();
@@ -342,8 +295,8 @@ function onKeydown(event: KeyboardEvent): void {
     }
 
     if (event.key === "Enter") {
-        // Only when the reader has actually picked a row. With no cursor, Enter
-        // is left alone so a surrounding form behaves normally.
+        // Only when the reader picked a row; with no cursor, Enter is left alone so a surrounding
+        // form behaves normally.
         if (activeIndex.value >= 0) {
             event.preventDefault();
 
@@ -365,8 +318,8 @@ function onKeydown(event: KeyboardEvent): void {
     }
 
     if (event.key === "Escape") {
-        // First Escape closes the panel, a second clears the term: the same
-        // two-step every combobox in this codebase uses.
+        // The first Escape closes the panel and a second clears the term, as every combobox here
+        // does.
         if (open.value && showPanel.value) {
             event.preventDefault();
             close();
@@ -391,14 +344,10 @@ function matchesBinding(event: KeyboardEvent, binding: string): boolean {
     );
 }
 
-// The suffix's key-binding derivation (ADR-0071), and the ONE place this
-// diverges from v5 on purpose. v5 derives the glyphs server side from
-// `Platform::detect()`, which is three `str_contains` checks against the
-// request's User-Agent (`Support/Enums/Platform.php`), and returns NOTHING at
-// all for `Platform::Other`. A renderer can just ask the machine it is running
-// on, which is right behind a proxy that rewrites the header, right for a UA
-// string none of those three substrings match, and right when the same
-// server-rendered response is read on two different machines.
+// The suffix's key-binding glyphs, and the one deliberate divergence from v5, which derives them
+// server side from the User-Agent (`Platform::detect()`) and returns nothing for an unrecognised
+// platform. The renderer asks the machine it runs on, which stays right behind a header-rewriting
+// proxy, for an unmatched UA, and when one response is read on two machines.
 const MAC_GLYPHS: Record<string, string> = {
     alt: "⌥",
     option: "⌥",
@@ -432,7 +381,7 @@ function isMac(): boolean {
     return /mac/i.test(platform);
 }
 
-/** One binding rendered the way a reader on THIS machine writes it. */
+/** One binding rendered as a reader on this machine writes it. */
 function bindingLabel(binding: string): string {
     const mac = isMac();
 
@@ -449,11 +398,9 @@ function bindingLabel(binding: string): string {
 
             return named ?? key.toUpperCase();
         })
-        // v5 keeps the "+" between every part, including between a glyph and
-        // the key, so "mod+k" reads "⌘+K" rather than the compact "⌘K". Mac
-        // convention is the compact form and v5's own docs show the compact
-        // form in their screenshot, so the separator is dropped where every
-        // modifier rendered as a glyph.
+        // v5 keeps "+" between every part, so "mod+k" reads "⌘+K"; Mac convention, and v5's own
+        // screenshots, use the compact "⌘K", so the separator is dropped when every modifier
+        // rendered as a glyph.
         .join(mac ? "" : "+");
 }
 
@@ -472,13 +419,9 @@ const resolvedSuffix = computed<string | undefined>(() => {
 });
 
 /**
- * The shortcut as ARIA states it, which is what a screen reader announces. v5
- * paints the suffix as loose visible text with no relationship to the input at
- * all (no `aria-hidden`, no `aria-describedby`, and the field's own accessible
- * name comes from a separate sr-only label), so a reader who cannot see it is
- * never told the shortcut exists. `aria-keyshortcuts` is the attribute for
- * exactly this, so it rides the input whenever bindings are declared, whether
- * or not a suffix is drawn.
+ * The shortcut as ARIA states it, which is what a screen reader announces. v5 paints the suffix as
+ * loose text with no relation to the input, so a reader who cannot see it is never told.
+ * `aria-keyshortcuts` rides the input whenever bindings are declared, suffix or not.
  */
 const ariaKeyShortcuts = computed<string | undefined>(() => {
     if (props.keyBindings.length === 0) {
@@ -555,10 +498,10 @@ onBeforeUnmount(() => {
             @keydown="onKeydown"
         />
 
-        <!-- The trailing hint (ADR-0071). aria-hidden because it is a second
-        rendering of what aria-keyshortcuts on the input already says, and
-        pointer-events-none so it can never swallow a click meant for the
-        field. -->
+        <!--
+          aria-hidden because it repeats what aria-keyshortcuts says, and pointer-events-none so
+          it never swallows a click meant for the field.
+        -->
         <span
             v-if="resolvedSuffix !== undefined"
             class="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 select-none text-xs text-muted-foreground"
@@ -566,8 +509,10 @@ onBeforeUnmount(() => {
             aria-hidden="true"
             >{{ resolvedSuffix }}</span>
 
-        <!-- Announced out of band, so the count reaches a screen reader without
-        moving focus off the input. v5 has no equivalent. -->
+        <!--
+          Announced out of band, so the count reaches a screen reader without moving focus off the
+          input. v5 has no equivalent.
+        -->
         <div class="sr-only" role="status" aria-live="polite" data-slot="global-search-status">{{ announcement }}</div>
 
         <div
@@ -638,17 +583,12 @@ onBeforeUnmount(() => {
                             </span>
                         </div>
 
-                        <!-- The action cells (ADR-0078). A gridcell is the one
-                        popup position that may hold a focusable descendant,
-                        which is exactly what the listbox popup could not: an
-                        anchor inside a role="option" raises nested-interactive
-                        at serious on every option, measured with axe.
-
-                        Every control is tabindex="-1" deliberately. DOM focus
-                        never leaves the input in an aria-activedescendant
-                        combobox, so a tabbable control here would put a tab
-                        stop inside a transient popup and take focus off the
-                        field the reader is typing in. -->
+                        <!--
+                          The action cells: a gridcell is the one popup position that may hold a
+                          focusable descendant. Every control is tabindex="-1": DOM focus never
+                          leaves the input in an aria-activedescendant combobox, and a tab stop
+                          inside a transient popup would take focus off the field being typed in.
+                        -->
                         <div
                             v-for="(action, actionIndex) in actionsOf(result)"
                             :id="cellId(indexOf(groupIndex, resultIndex), actionIndex + 1)"
@@ -664,10 +604,11 @@ onBeforeUnmount(() => {
                                 )
                             "
                         >
-                            <!-- The element is DERIVED from url XOR action, so
-                            an author cannot contradict their own choice: v5
-                            authors this as a `tag` prop, which can disagree
-                            with the href beside it. -->
+                            <!--
+                              The element is derived from url or action, so an author cannot
+                              contradict their own choice, as v5's `tag` prop can disagree with
+                              the href beside it.
+                            -->
                             <component
                                 :is="action.url === undefined ? 'button' : 'a'"
                                 :type="action.url === undefined ? 'button' : undefined"
@@ -698,9 +639,10 @@ onBeforeUnmount(() => {
                                     aria-hidden="true"
                                 />
 
-                                <!-- hiddenLabel hides the label VISUALLY and
-                                never drops it: an icon-only control still has
-                                to say what it does. -->
+                                <!--
+                                  hiddenLabel hides the label visually and never drops it: an
+                                  icon-only control must still say what it does.
+                                -->
                                 <span :class="action.hiddenLabel === true ? 'sr-only' : undefined">{{ action.label }}</span>
 
                                 <OrielBadge

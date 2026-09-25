@@ -68,8 +68,8 @@ interface TableColumn {
     label?: string;
     sortable?: boolean;
     searchable?: boolean;
-    // ADR-0024 column display: the type discriminator (default text) and the
-    // column-wide static display config. Per-record decoration rides the cell.
+    // The type discriminator (default text) and the column-wide static display config; per-record
+    // decoration rides the cell.
     type?: string;
     align?: string;
     wrap?: boolean;
@@ -79,17 +79,16 @@ interface TableColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
-    // ADR-0025 column manager: opt-in visibility flags and the per-column
-    // fixed() opt out, omitted at their default (false) on the wire. Reordering
-    // itself is the table-level reorderableColumns flag (below).
+    // Column manager flags and the per-column fixed() opt-out, omitted at false. Reordering is the
+    // table-level reorderableColumns flag below.
     toggleable?: boolean;
     toggledHiddenByDefault?: boolean;
     fixed?: boolean;
-    // ADR-0051 D3: this column gets its own search input, rendered in the
-    // column-search <tr> rather than the header cell.
+    // This column gets its own search input, rendered in the column-search <tr> rather than the
+    // header cell.
     individuallySearchable?: boolean;
-    // ADR-0033: the editable block (present only when the author declared an
-    // endpoint), the select/text-input config, and the per-cell link or action.
+    // The editable block (present only when the author declared an endpoint), the select and
+    // text-input config, and the per-cell link or action.
     editable?: { url: string; method?: string; disabled?: boolean; name?: string };
     options?: { value: unknown; label: unknown }[];
     placeholder?: string;
@@ -99,14 +98,12 @@ interface TableColumn {
     urlInNewTab?: boolean;
     urlPerRecord?: boolean;
     action?: RowActionNode;
-    // ADR-0034 C1b: click-to-copy on a colour swatch, generalised to a text
-    // column by ADR-0049.
+    // Click to copy, on a colour swatch or a text column.
     copyable?: boolean;
     copyMessage?: string;
-    // The ADR-0049 display tuners, all column-wide statics the cell reads. Listed
-    // here as well as on the cell's own CellColumn because this interface is the
-    // documented shape of a wire column; the values themselves reach the cell
-    // untouched either way, since prop filtering is per NODE, not per column key.
+    // The display tuners, column-wide statics the cell reads, listed here because this interface
+    // documents a wire column; they reach the cell regardless, since prop filtering is per node,
+    // not per column key.
     weight?: string;
     icon?: string;
     iconPosition?: string;
@@ -116,12 +113,11 @@ interface TableColumn {
     overlap?: number;
     ring?: number;
     limitedRemainingText?: boolean;
-    // The per-column header and cell chrome (ADR-0082). `width` is a verbatim
-    // CSS length on the header cell, `wrapHeader` is the heading's own opt-out
-    // of nowrap (distinct from `wrap`, which is the cell's), `headerTooltip`
-    // explains the column rather than the value, `disabledClick` takes the
-    // cell's own link and the row anchor away, and `verticalAlignment` is the
-    // cross-axis placement, absent at its `center` default.
+    // Per-column header and cell chrome. `width` is a verbatim CSS length on the header cell,
+    // `wrapHeader` the heading's opt-out of nowrap (distinct from the cell's `wrap`),
+    // `headerTooltip` explains the column rather than the value, `disabledClick` removes the
+    // cell's own link and the row anchor, and `verticalAlignment` is the cross-axis placement,
+    // absent at `center`.
     width?: string;
     wrapHeader?: boolean;
     headerTooltip?: string;
@@ -129,8 +125,8 @@ interface TableColumn {
     verticalAlignment?: string;
 }
 
-// ADR-0100 D4: a simple table carries no total or last page, and a cursor one
-// no page number either; the pagination bar reads which it has.
+// A simple table carries no total or last page, and a cursor one no page number; the pagination
+// bar reads which it has.
 interface TablePagination {
     page?: number;
     perPage: number | "all";
@@ -142,49 +138,38 @@ interface TablePagination {
     nextCursor?: string;
 }
 
-// _url is the reserved ADR-0017 D5 sibling of _key: present only when the
-// table's recordUrl() resolved a url for this row.
+// _url is the reserved sibling of _key, present only when the table's recordUrl() resolved a url
+// for this row.
 type TableRowData = Record<string, unknown> & {
     _key: string;
     _url?: string;
     _selectable?: boolean;
     /**
-     * `recordClasses()` on the wire (ADR-0071), already RESOLVED: the server
-     * ran the closure and flattened Filament's conditional class-array form, so
-     * this is one class string or nothing.
+     * `recordClasses()`, already resolved: the server ran the closure and flattened v5's
+     * conditional class-array form, so this is one class string or nothing.
      */
     _class?: string;
     /**
-     * The keys of the row actions THIS row hides (ADR-0080 D1), the fifth and
-     * newest reserved key. Absent means nothing is hidden, which is the same
-     * minimisation `_selectable` uses.
-     *
-     * It exists because `recordActions` is serialized ONCE for the whole table
-     * while a soft-delete action's visibility varies per record: Restore only
-     * makes sense on a trashed row, Delete only on a live one. The server
-     * resolves that per row and names what it hid; matching is by the action
-     * node's own `key`, which the server has already proved present and unique
-     * for any action that varies. A group whose every child was hidden for a
-     * row is named here too, so this renderer never has to decide whether a
-     * dropdown would open onto nothing.
+     * The keys of the row actions this row hides; absent means none, the minimisation
+     * `_selectable` uses. `recordActions` is serialized once for the table while a soft-delete
+     * action's visibility varies per record (Restore only on a trashed row, Delete only on a live
+     * one), so the server resolves it per row and names what it hid, matching by the action's own
+     * `key`, which it has proved present and unique. A group whose every child is hidden is named
+     * too, so the renderer never decides whether a dropdown would open onto nothing.
      */
     _hiddenActions?: string[];
 };
 
-// The wire props of the table node (ADR-0011, the ADR-0012 search prop, and the
-// ADR-0014 translations bag). OrielNodeRenderer filters incoming wire props to
-// exactly these, so an unknown prop never reaches the adapter.
+// The table node's wire props. OrielNodeRenderer filters incoming props to exactly these, so an
+// unknown prop never reaches the adapter.
 const props = defineProps<{
     id?: string;
-    // A flat column list in the headed mode, a CONTAINER TREE in columns-layout
-    // mode (ADR-0034 L1). The union is the honest shape: one wire key carries
-    // both, and columnsLayout says which, exactly as v5's one $columns property
-    // holds either.
+    // A flat column list in headed mode and a container tree in columns-layout mode: one wire key
+    // carries both and columnsLayout says which, as v5's one $columns property holds either.
     columns?: (TableColumn | LayoutContainer)[];
     reorderableColumns?: boolean;
-    // The table's query string identity (ADR-0037 T1). Present only when the
-    // server declared one, and its presence is what makes this table namespace
-    // its own state instead of writing the bare keys.
+    // The table's query string identity, present only when declared; its presence makes this table
+    // namespace its own state instead of writing bare keys.
     queryStringIdentifier?: string;
     rows?: TableRowData[];
     sort?: TableSortState;
@@ -192,9 +177,8 @@ const props = defineProps<{
     filters?: TableFilterState[];
     recordActions?: RowActionNode[];
     toolbarActions?: OrielNode[];
-    // The header region (ADR-0044 H1): chrome above the toolbar and outside the
-    // row model. All four are absent unless the table declared one, so no table
-    // shipped before this record renders anything new.
+    // The header region: chrome above the toolbar and outside the row model, each key absent
+    // unless declared.
     heading?: string;
     description?: string;
     headerActions?: OrielNode[];
@@ -202,10 +186,10 @@ const props = defineProps<{
     pagination?: TablePagination;
     emptyStateHeading?: string;
     emptyStateDescription?: string;
-    // ADR-0082: a curated-registry icon name above the heading, and ordinary
-    // Action nodes beneath the description. Both absent unless the author asked.
+    // A curated-registry icon above the empty-state heading, and ordinary Action nodes beneath the
+    // description, each absent unless asked for.
     emptyStateIcon?: string;
-    /** ADR-0082's column-manager chrome, absent on a table that set none. */
+    /** The column-manager chrome, absent on a table that set none. */
     columnManager?: {
         deferred?: boolean;
         layout?: string;
@@ -216,99 +200,83 @@ const props = defineProps<{
     emptyStateActions?: OrielNode[];
     translations?: TableTranslations;
     recordUrlOpensInNewTab?: boolean;
-    // ADR-0040 S1: the table asked for a checkbox column of its own. Absent
-    // when a bulk action already implies one, which is why the flag is an
-    // addition to the inference rather than a replacement for it.
+    // The table asked for a checkbox column of its own. Absent when a bulk action already implies
+    // one: an addition to the inference, not a replacement.
     selectable?: boolean;
-    // ADR-0040 T2: suppress the cross-page "Select all :total" offer.
+    // Suppresses the cross-page "Select all :total" offer.
     selectCurrentPageOnly?: boolean;
-    // ADR-0098: the group checkbox is the only selection control.
+    // The group checkbox is the only cross-group selection control.
     selectGroupsOnly?: boolean;
-    // ADR-0071's cap. DECLARED HERE and not only on the composable's own prop
-    // interface: `useOrielSelection(props, ...)` reads this component's resolved
-    // props, and Vue exposes only what defineProps names, so an undeclared key
-    // reaches the composable as undefined however faithfully the wire carried it.
+    // The selection cap, declared here as well as on the composable: `useOrielSelection(props,
+    // ...)` reads this component's resolved props, and Vue exposes only what defineProps names.
     maxSelectableRecords?: number;
-    // ADR-0055 D4/D5: the app-owned reorder endpoint, and whether the reader has
-    // the mode switched on. Absent on every table that never declared one, which
-    // is what keeps this additive.
+    // The app-owned reorder endpoint, and whether the reader has the mode on; absent on a table
+    // that declared none.
     reorder?: RecordReorderEndpoint;
-    // ADR-0071's RecordActionsPosition, four cases (its enum's docblock carries
-    // the measurement that kills v5's fifth). Absent means the MODE's default,
-    // which is what the core minimises against.
+    // Where row actions sit, four cases (see the enum's docblock for v5's fifth). Absent means the
+    // mode's default, which core minimises against.
     recordActionsPosition?: RecordActionsPosition;
     /**
-     * ADR-0071 amendment 2. Absent means the table resolved to the default its
-     * POSITION implies, which the server minimises against, so this prop only
-     * ever carries a deliberate choice by the author.
+     * Absent means the default the position implies, which core minimises against, so this only
+     * carries an author's deliberate choice.
      */
     recordActionsAlignment?: string;
-    // The ADR-0040 amendment: keep the selection across a search or filter change.
+    // Keeps the selection across a search or filter change.
     keepSelectionWhenFiltered?: boolean;
-    // deferFilters(false) on the wire: filters apply per change with no Apply
-    // button; omitted means the deferred default (ADR-0030 D5).
-    /**
-     * `striped()` on the wire (ADR-0071): draw every SECOND row on a tinted
-     * background. Absent means off, which is v5's default too.
-     */
+    // deferFilters(false): filters apply per change with no Apply button; omitted means the
+    // deferred default.
+    /** `striped()`: every second row on a tinted background. Absent means off, v5's default too. */
     striped?: boolean;
     liveFilters?: boolean;
-    // ADR-0051 D2: the nine filter placements. Omitted for the default
-    // dropdown. filtersFormColumns/filtersFormWidth ride the same ADR;
-    // absent means "derive the layout's own default" and "unbounded"
-    // respectively (resolved in resolveFiltersFormColumns/filtersBlockWidthClass).
+    // The nine filter placements, omitted for the default dropdown. Absent filtersFormColumns and
+    // filtersFormWidth mean the layout's own default and unbounded respectively
+    // (resolveFiltersFormColumns, filtersBlockWidthClass).
     filtersLayout?: string;
     filtersFormColumns?: number | Record<string, number>;
     filtersFormWidth?: string;
-    // ADR-0051 D3: the applied per-column search terms, keyed by column. Also
-    // read by useOrielTableState (resetFilters) and useOrielSelection (the
-    // query signature a search or filter change clears the selection on) —
-    // both already fold it in; passing the whole `props` object into each is
-    // what wires it, with no extra plumbing on either composable's call.
+    // The applied per-column search terms, keyed by column. useOrielTableState (resetFilters) and
+    // useOrielSelection (the query signature that clears a selection) read them too, through the
+    // whole `props` object each is passed.
     columnSearches?: Record<string, string>;
-    // ADR-0034 S4a: the footer summary rows, keyed by column so hiding or
-    // reordering a column moves its summary with no server involvement.
+    // The footer summary rows, keyed by column so hiding or reordering a column moves its summary
+    // with no server involvement.
     summaries?: TableSummaryRow[];
-    // Record grouping (ADR-0058). Three keys, each absent on an ungrouped table:
-    // the selector's choices, the ACTIVE grouping, and this page's runs.
+    // Record grouping, three keys each absent on an ungrouped table: the selector's choices, the
+    // active grouping, and this page's runs.
     groupOptions?: TableGroupOption[];
     groupDirectionHidden?: boolean;
     group?: TableGroupState;
     groups?: TableGroupDescriptor[];
-    // ADR-0098: while a group is active, each group is one summary row and no
-    // record renders, so there is no header per run, no sort and no selection.
+    // While a group is active in groups-only mode, each group is one summary row and no record
+    // renders, so there is no header per run, no sort and no selection.
     groupsOnly?: boolean;
-    // ADR-0034 L1: columns-layout mode. Set when any declared column is a
-    // layout container, in which case `columns` carries a tree rather than a
-    // flat list and the whole body renders as a record list instead of a table.
+    // Columns-layout mode: set when any declared column is a layout container, in which case
+    // `columns` is a tree and the body renders as a record list instead of a table.
     columnsLayout?: boolean;
-    // ADR-0026 D4: the survivors of the selection a bulk action just submitted.
-    // Read by the selection composable, which REPLACES its own state with it.
-    // Present only on the render that follows a handler which reconciled.
+    // The survivors of the selection a bulk action just submitted, which the selection composable
+    // adopts in place of its own state. Present only on the render after a handler that
+    // reconciled.
     reconciledSelection?: SelectionPayload;
-    // Saved views (ADR-0069). Absent on every table that declared none.
+    // Saved views; absent on a table that declared none.
     savedViews?: TableSavedViews;
-    // Live loading (ADR-0094), in milliseconds. Absent unless the table asked,
-    // and suppressed server-side while the reorder mode is on.
+    // Live loading, in milliseconds. Absent unless asked, and suppressed server side while the
+    // reorder mode is on.
     pollingInterval?: number;
-    // Filters chrome (ADR-0094). The trigger glyph rides only when it moved off
-    // the renderer's own default; the label replaces its translation key in
-    // place, so it needs no prop.
+    // Filters chrome. The trigger glyph rides only when moved off the renderer's default; the
+    // label replaces its translation key in place, so it needs no prop.
     filtersTriggerIcon?: string;
     hiddenFilterIndicators?: boolean;
-    // ADR-0097: only "footer" rides; absent means v5's header.
+    // Only "footer" rides; absent means v5's header.
     filtersResetPosition?: string;
-    // ADR-0099: the records are withheld on this response and follow on load.
-    // A string rather than a boolean, the trigger vocabulary a container's
-    // marker and a region's `deferred` share.
+    // The records are withheld on this response and follow on load. A string rather than a
+    // boolean, the trigger vocabulary a container's marker and a region's `deferred` share.
     withheld?: "load";
 }>();
 
-// All URL query state (sort, page, per page, search, filters) and the universal
-// page reset rule live in one composable (ADR-0012 D7). clearFilters clears the
-// filters alone for the chip row; resetFilters clears search and filters for the
-// filtered empty state. A single instance owns the state; its handlers are
-// threaded into the toolbar, chip row, and pagination child regions.
+// All URL query state (sort, page, per page, search, filters) and the page reset rule live in one
+// composable. clearFilters clears the filters alone for the chip row; resetFilters clears search
+// and filters for the filtered empty state. One instance owns the state, its handlers threaded
+// into the toolbar, chip row and pagination.
 const {
     regionName,
     scopedProps,
@@ -331,17 +299,15 @@ const {
     clearView,
 } = useOrielTableState(props);
 
-// ADR-0099. A withheld table draws its chrome and the loading body it already
-// has for a sort, so the reader sees exactly what a slow sort shows.
+// A withheld table draws its chrome and the loading body it already has for a sort, so the reader
+// sees what a slow sort shows.
 const isWithheld = computed(() => props.withheld !== undefined);
 const bodyLoading = computed(() => loading.value || isWithheld.value);
 
-// The trigger is a WATCH, never onMounted: a same-page action patches this
-// table in place with preserveState, so a table withheld again by that
-// response is never remounted (ADR-0099 member 11). `columns` is in the source
-// because every response that changed the envelope brings a new array, which
-// is how a table that is still withheld learns that a NEWER response re-drew
-// it while its follow-up was in flight, and renews that follow-up.
+// The trigger is a watch, never onMounted: a same-page action patches this table in place with
+// preserveState, so a table withheld again by that response is not remounted. `columns` is in the
+// source because every response changing the envelope brings a new array, which is how a
+// still-withheld table learns a newer response re-drew it mid-follow-up, and renews the follow-up.
 const deferredRegistry = useOrielDeferredRegistry();
 
 watch(
@@ -372,9 +338,9 @@ watch(
     { immediate: true },
 );
 
-// A follow-up that Inertia cancelled (a visit leaving the path cancels every
-// async request) is asked for again at the next response. Its node may see no
-// change of its own, because Inertia keeps a deep-equal envelope's old object.
+// A follow-up Inertia cancelled (a visit leaving the path cancels every async request) is asked
+// for again at the next response; its node may see no change of its own, since Inertia keeps a
+// deep-equal envelope's old object.
 watch(
     () => deferredRegistry?.responses.value,
     () => {
@@ -387,26 +353,23 @@ watch(
     },
 );
 
-// Live loading (ADR-0094). The same composable Stat and Chart mount, over the
-// region the state visit already resolved, so a poll and a sort can never
-// address different props.
+// Live loading, through the composable Stat and Chart mount, over the region the state visit
+// resolved, so a poll and a sort address the same props.
 useOrielPoll(
     regionName,
     computed(() => props.pollingInterval),
 );
 
-// The collapsible toggle draws the same glyph the toolbar trigger does, so it
-// reads the same wire key (ADR-0094).
+// The collapsible toggle draws the toolbar trigger's glyph, so it reads the same wire key.
 const filtersTriggerIconComponent = computed(() => resolveIcon(props.filtersTriggerIcon ?? "list-filter"));
 
-// A node owned string with its English tolerance fallback (ADR-0014).
+// A node-owned string with its English fallback.
 function tr(key: keyof TableTranslations, fallback: string): string {
     return props.translations?.[key] ?? fallback;
 }
 
 const displayRows = computed<TableRowData[]>(() => props.rows ?? []);
-// Capped at five regardless, so "all" needs no row count of its own here: the
-// skeleton is a hint about shape, not a promise about how many rows land.
+// Capped at five regardless: the skeleton hints at shape, not at how many rows land.
 const skeletonRowCount = computed(() => {
     const perPage = props.pagination?.perPage;
 
@@ -414,87 +377,63 @@ const skeletonRowCount = computed(() => {
 });
 
 /**
- * Columns-layout mode (ADR-0034 L1): a SECOND RENDERING MODE, not an additive
- * container shape. The wire flag switches which branch of the template runs,
- * exactly as v5's hasColumnsLayout switches which branch of index.blade.php
- * runs, and three features go off with it: there is no header row, no column
- * manager, and no reordering.
- *
- * The declared tree, containers and all. Only the layout branch reads it.
+ * Columns-layout mode is a second rendering mode, not an additive container shape: the wire flag
+ * switches which template branch runs, as v5's hasColumnsLayout does, and there is no header row,
+ * column manager or reordering. This is the declared tree, read only by the layout branch.
  */
 const layoutNodes = computed<LayoutNode[]>(() => (props.columns ?? []) as unknown as LayoutNode[]);
 const isLayoutMode = computed(() => props.columnsLayout === true);
 
 /**
- * The columns each mode feeds to everything downstream.
- *
- * Headed mode hands over the DECLARED columns and lets the manager own order
- * and visibility. Layout mode hands over the FLATTENED tree and no manager at
- * all: the containers are drawn by the layout branch, and every per-column
- * question (which cell carries the anchor, which columns are sortable, what the
- * row's identity is) is asked of the flat list, which is L2's "children are the
- * unit" on the client side.
+ * The columns each mode feeds downstream. Headed mode hands over the declared columns and lets the
+ * manager own order and visibility. Layout mode hands over the flattened tree and no manager: the
+ * containers are drawn by the layout branch, and every per-column question (which cell carries the
+ * anchor, which columns sort, the row's identity) is asked of the flat list.
  */
 const columns = computed<TableColumn[]>(() =>
     isLayoutMode.value
         ? (flattenLayoutColumns(layoutNodes.value) as unknown as TableColumn[])
-        // Not a tree: columnsLayout is false, so the server sent a flat list.
-        // The union on the prop is what the wire key can hold across both
-        // modes, and this branch is the one that knows which it got.
+        // columnsLayout is false, so the server sent a flat list.
         : ((props.columns ?? []) as TableColumn[]),
 );
 
-// The column manager (ADR-0025) is the single source of truth for column order
-// and visibility: the header, body, skeleton, colspan, and the manager dropdown
-// all render from its visible/ordered lists. Persistence rehydrates after mount
-// so the server render and first paint stay on the declared defaults.
+// The column manager is the source of truth for column order and visibility: the header, body,
+// skeleton, colspan and manager dropdown all render from its lists. Persistence rehydrates after
+// mount, so the server render and first paint use the declared defaults.
 //
-// SUPPRESSED in columns-layout mode, matching v5's initTableColumnManager()
-// early return. Oriel goes one step further than v5, which still renders its
-// trigger button wired to state it never seeded: the server refuses
-// toggleable() and reorderableColumns() outright there, and isManageable is
-// forced false here so no manager chrome can reach the toolbar even if a
-// hand-written envelope carried a toggleable column.
+// Suppressed in columns-layout mode, as v5's initTableColumnManager() returns early. Oriel goes
+// further than v5, which still renders a trigger wired to unseeded state: the server refuses
+// toggleable() and reorderableColumns() there, and isManageable is forced false so no manager
+// chrome can reach the toolbar even from a hand-written envelope.
 const manager = useColumnManager(columns, tr, { wireId: props.id, reorderable: props.reorderableColumns && !isLayoutMode.value });
 const { visibleColumns, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
     manager;
 const headerRowRef = ref<HTMLElement | null>(null);
 
-// The manager's own answer, overridden to false in layout mode. Asserted by
-// tests rather than merely omitted from the template: "the chrome happens not
-// to render" and "the chrome cannot render" are different guarantees, and only
-// the second one survives a refactor.
+// The manager's answer, forced false in layout mode and asserted by tests: "the chrome happens not
+// to render" and "the chrome cannot render" are different guarantees, and only the second survives
+// a refactor.
 const isManageable = computed(() => !isLayoutMode.value && manager.isManageable.value);
 
-// The sortable columns the layout sort control offers (ADR-0034 L1). Drawn from
-// the flattened tree, so a column nested three containers deep is offered
-// exactly as a top-level one is.
+// The sortable columns the layout sort control offers, from the flattened tree, so a deeply nested
+// column is offered like a top-level one.
 const sortableColumns = computed(() => columns.value.filter((column) => column.sortable === true));
 
-// The cell that carries a navigable row's real <a>: the first visible text
-// column, not positional index 0, which is the pinned avatar once a column is
-// fixed() (ADR-0017 D5 amendment 2026-07-19). Reactive to hide/reorder because
-// it reads visibleColumns.
+// The cell carrying a navigable row's real <a>: the first visible text column, not index 0, which
+// is a pinned avatar once a column is fixed(). Reactive to hide and reorder.
 const recordLinkKey = computed<string | undefined>(() => recordLinkColumnKey(visibleColumns.value));
 
 /**
- * The row's identity for a composed accessible name (ADR-0033 C1). The identity
- * is the eligible record-link column's text, which is the same cell already
- * chosen as the most human-meaningful in the row; when a table has no eligible
- * column it falls back to the first visible column, and then to the row key.
- *
- * The wrapper decision itself, and the cell markup each branch produces, now
- * live in lib/cellWrapper and OrielTableCellContent, because ADR-0034 L1 gave
- * the table a second rendering mode and ADR-0033's guarantee depends on there
- * being exactly ONE site that decides this.
+ * The row's identity for a composed accessible name: the eligible record-link column's text, the
+ * row's most human-meaningful cell; else the first visible column, then the row key. The wrapper
+ * decision and each branch's markup live in lib/cellWrapper and OrielTableCellContent, the one
+ * site that decides it for both rendering modes.
  */
 const identityKey = computed(() => recordLinkKey.value ?? visibleColumns.value[0]?.key);
 
 /**
- * The reader's live column state, for a save that opts into carrying it
- * (ADR-0069 D3). Read off the MANAGER rather than off localStorage, because the
- * manager is already the single source of truth for order and visibility and
- * reading the store directly would be a second answer to the same question.
+ * The reader's live column state, for a save that carries it, read off the manager, the source of
+ * truth, rather than localStorage.
  */
 function currentColumnState(): { order: string[]; hidden: string[] } {
     return {
@@ -504,13 +443,10 @@ function currentColumnState(): { order: string[]; hidden: string[] } {
 }
 
 /**
- * Mount order is load bearing (ADR-0069 D3). `hydrate()` restores the reader's
- * own stored chrome first, and an APPLIED VIEW carrying column state then wins
- * over it, which is the precedence D3 states: localStorage stays the zero-setup
- * default and a view is the opt-in server side. Because applyViewColumns writes
- * through the same refs the persistence watcher observes, the view's layout
- * BECOMES the reader's stored layout, so there is one answer afterwards rather
- * than two stores disagreeing on the next visit.
+ * Mount order is load-bearing: `hydrate()` restores the reader's stored chrome first, and an
+ * applied view carrying column state then wins over it, so localStorage is the zero-setup default
+ * and a view the opt-in. applyViewColumns writes through the refs the persistence watcher
+ * observes, so the view's layout becomes the stored layout and there is one answer afterwards.
  */
 onMounted(() => {
     manager.hydrate();
@@ -528,18 +464,14 @@ onMounted(() => {
     }
 });
 
-// The pointer drag (ADR-0025 D5) shares the keyboard path's reorder: SortableJS
-// moves a reorderable header cell (grip handle only), then we read the new
-// reorderable order from the DOM, revert Sortable's node move so Vue owns the
-// DOM, and apply the order to state (the pinned fixed block stays put). The
-// keyboard grab-and-move is the deterministic path; this is the pointer
-// enhancement.
+// The pointer drag shares the keyboard path's reorder: SortableJS moves a reorderable header cell
+// (by its grip), we read the new order from the DOM, revert Sortable's move so Vue owns the DOM,
+// and apply the order to state, the fixed block staying put. The keyboard grab-and-move is the
+// deterministic path; this is the pointer enhancement.
 //
-// draggable is scoped to [data-oriel-reorderable], so a fixed column is neither a
-// drag source nor a drop target: only the contiguous reorderable run participates,
-// which keeps the pointer path aligned with the composable's contiguous model
-// (ADR-0025 table-level amendment) rather than letting Sortable drop a column into
-// the pinned fixed block.
+// draggable is scoped to [data-oriel-reorderable], so a fixed column is neither drag source nor
+// drop target and only the contiguous reorderable run participates, matching the composable's
+// contiguous model.
 let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
 useSortable(headerRowRef, [], {
@@ -550,10 +482,8 @@ useSortable(headerRowRef, [], {
     onUpdate: onColumnDragUpdate,
 });
 
-// Records the dragged cell's original DOM anchor so the move can be reverted
-// without index math against a child list that also holds the non-draggable
-// selection and row-action header cells (the old parent.children[oldIndex] revert
-// was off by those cells whenever the table carried them).
+// Records the dragged cell's DOM anchor so the move can be reverted without index arithmetic
+// against a child list that also holds the selection and row-action header cells.
 function onColumnDragStart(event: Sortable.SortableEvent): void {
     dragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
 }
@@ -564,8 +494,8 @@ function onColumnDragUpdate(event: Sortable.SortableEvent): void {
         .map((element) => element.dataset.orielColKey)
         .filter((key): key is string => typeof key === "string");
 
-    // Revert Sortable's DOM mutation to the captured origin so Vue's keyed render
-    // stays the single source of truth, then drive the reorder through state.
+    // Revert Sortable's DOM mutation to the captured origin so Vue's keyed render stays the source
+    // of truth, then drive the reorder through state.
     if (dragOrigin !== null) {
         parent.insertBefore(dragOrigin.item, dragOrigin.nextSibling);
         dragOrigin = null;
@@ -578,12 +508,10 @@ function reorderAria(column: TableColumn): string {
     return tr("reorderColumn", "Reorder :label").replaceAll(":label", column.label ?? column.key);
 }
 
-// The keyboard reorder mutates the order, so Vue re-renders and relocates the
-// grabbed header cell, which drops focus off its grip and strands a keyboard
-// user mid-move. After any key the composable acted on (it preventDefaults those,
-// so defaultPrevented is the signal), re-acquire focus on the acted column's grip
-// once the render has settled, keyed by column key so focus follows the moved
-// node (ADR-0025 amendment 2026-07-18, the focus-follows-grip contract).
+// The keyboard reorder re-renders and relocates the grabbed header cell, dropping focus off its
+// grip mid-move. After any key the composable acted on (it preventDefaults those), re-acquire
+// focus on the acted column's grip once the render settles, keyed by column so focus follows the
+// moved node.
 function handleReorderKeydown(event: KeyboardEvent, key: string): void {
     onReorderKeydown(event, key);
 
@@ -593,9 +521,8 @@ function handleReorderKeydown(event: KeyboardEvent, key: string): void {
 }
 
 function focusReorderHandle(key: string): void {
-    // headerRowRef holds the TableRow component instance, so resolve it to the
-    // underlying <tr> (unrefElement, the same resolution useSortable relies on)
-    // before scoping the query to this table's header.
+    // headerRowRef holds the TableRow component, so it is resolved to the <tr> (unrefElement, as
+    // useSortable resolves it) before scoping the query to this table's header.
     const row = unrefElement(headerRowRef);
     const handle = row?.querySelector<HTMLElement>(
         `[data-oriel-col-key="${CSS.escape(key)}"] [data-oriel-reorder-handle]`,
@@ -607,35 +534,25 @@ function focusReorderHandle(key: string): void {
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
 const hasRecordActions = computed(() => recordActions.value.length > 0);
 
-// Bulk actions (ADR-0019): the selection checkbox column is renderer injected
-// when the toolbar carries a bulk action, never authored. The selection is a set
-// of the reserved _key values; it persists across pagination through the
-// preserveState navigation and clears on a search or filter change.
+// The selection checkbox column is injected by the renderer when the toolbar carries a bulk
+// action, never authored. The selection is a set of reserved _key values; it persists across
+// pagination through preserveState and clears on a search or filter change.
 const toolbarActions = computed<OrielNode[]>(() => props.toolbarActions ?? []);
 const headerActions = computed<OrielNode[]>(() => props.headerActions ?? []);
 const hasBulkActions = computed(() => toolbarActions.value.some(nodeHasBulkAction));
 
-// ADR-0040 S1: a checkbox column now has two independent reasons to exist. The
-// bulk-action inference is unchanged, so every table shipped before this renders
-// identically; selectable() is the second reason, for a table whose dispatch
-// path is a plain toolbar action carrying the selection.
-//
-// A groupsOnly() report (ADR-0098) renders no record, so it has nothing to select
-// and draws no checkbox column, as v5's does (`index.blade.php:115`).
+// A checkbox column has two independent reasons: the bulk-action inference, and selectable() for a
+// table whose dispatch is a plain toolbar action carrying the selection. A groupsOnly() report
+// renders no record, so it has nothing to select and draws no checkbox column, as in v5.
 const isGroupsOnly = computed(() => props.groupsOnly === true);
 const hasSelection = computed(() => !isGroupsOnly.value && (props.selectable === true || hasBulkActions.value));
 
-// selectGroupsOnly() (ADR-0098) removes the two controls that select across
-// groups in one click, the page checkbox and the "Select all" offer, and keeps
-// the row and group checkboxes. Those are v5's seven sites, every one of them a
-// page checkbox or the select-all link (`index.blade.php:819-1902`); v5's row
-// checkbox does not read the flag (`:2351`).
-// Withheld: v5 withholds select-all with the records, and a page of no rows has
-// nothing for it to select (ADR-0099).
+// selectGroupsOnly() removes the two controls that select across groups in one click, the page
+// checkbox and the "Select all" offer, keeping the row and group checkboxes, as v5 does. A
+// withheld table has no rows, so no page checkbox either.
 const hasPageCheckbox = computed(() => hasSelection.value && props.selectGroupsOnly !== true && !isWithheld.value);
 
-// ADR-0040 S2: the reserved row key, read back as a predicate. Only a row the
-// server refused carries it, so the absent case is the selectable one.
+// The reserved row key read back as a predicate: only a row the server refused carries it.
 const unselectableKeys = computed(
     () => new Set(displayRows.value.filter((row) => row._selectable === false).map((row) => row._key)),
 );
@@ -644,12 +561,9 @@ const isRowSelectable = (key: string): boolean => !unselectableKeys.value.has(ke
 const selection = useOrielSelection(props, isRowSelectable);
 const pageKeys = computed(() => displayRows.value.map((row) => row._key));
 
-// ADR-0071's cap message, and it is the one place this member exceeds v5. At the
-// cap a v5 reader gets a bare disabled checkbox: no lang key for it anywhere in
-// the Filament packages, no `title` attribute anywhere in its 2650-line table
-// view, and no tooltip. Here the disabled control SAYS why, as its accessible
-// name and as its tooltip, so the explanation reaches a reader who cannot see it
-// and one who can.
+// The cap message, where Oriel exceeds v5: at the cap v5 shows a bare disabled checkbox with no
+// explanation anywhere. Here the disabled control says why, as its accessible name and its
+// tooltip.
 const capReachedLabel = computed(() =>
     tr("selectionCapReached", "Selection limit reached, :max maximum").replaceAll(
         ":max",
@@ -657,39 +571,32 @@ const capReachedLabel = computed(() =>
     ),
 );
 
-// The select-all-on-page control's own name, which becomes the cap message when
-// the click it offers is the one being refused.
+// The select-all-on-page control's name, which becomes the cap message when its click is the one
+// refused.
 const pageSelectLabel = computed(() =>
     selection.canToggle(pageKeys.value) ? tr("selectPage", "Select all on this page") : capReachedLabel.value,
 );
 const headerState = computed(() => selection.pageState(pageKeys.value));
 
-// ---------------------------------------------------------------------------
-// Record reordering (ADR-0055 D4/D5/D6)
-// ---------------------------------------------------------------------------
+// Record reordering.
 
-// The mode is a query-string flag read back off the wire, never client state.
-// Oriel has no component to hold a boolean in, and a URL-bound mode is shareable
-// and survives the back button. The toggle below writes it through the same
-// navigate() every sort, filter and page change uses.
+// The mode is a query-string flag read back off the wire, never client state: a URL-bound mode is
+// shareable and survives the back button, and the toggle writes it through the same navigate()
+// every sort, filter and page change uses.
 const bodyRef = ref<HTMLElement | null>(null);
 const reorderEndpoint = computed<RecordReorderEndpoint | undefined>(() => props.reorder);
 const isReordering = computed(() => props.reorder?.active === true);
 
-// THE DRAG HANDLE DISPLACES THE CHECKBOX (D5's matrix), rather than sitting
-// beside it. One leading cell either way, so the header, the skeleton, the
-// column-search row, the summary footer and the empty-state colspan all keep
-// counting the same number of columns. Selection itself is NOT cleared: it
-// survives the mode toggle, and only the bulk-action menu hides while the mode
-// is on, because a reorder is not a bulk operation on the selection.
+// The drag handle displaces the checkbox rather than sitting beside it, so the header, skeleton,
+// column-search row, summary footer and empty-state colspan keep counting the same number of
+// columns. The selection survives the mode toggle; only the bulk-action menu hides while it is on,
+// since a reorder is not a bulk operation on the selection.
 const hasReorderHandle = computed(() => isReordering.value);
 const hasLeadingCell = computed(() => hasReorderHandle.value || hasSelection.value);
 
-// ADR-0071's RecordActionsPosition. The DEFAULT IS MODE-DERIVED, which is v5's
-// own shape (`Table/Concerns/HasRecordActions.php:112-125`, v5.7.6): a classic
-// table trails its actions and a columns-layout row puts them after the content.
-// The core minimises the prop against that same default, so an untouched table
-// carries no key and this fallback is the whole contract.
+// The default is mode-derived, v5's shape: a classic table trails its actions, and a
+// columns-layout row puts them after the content. Core minimises against the same default, so an
+// untouched table carries no key and this fallback is the whole contract.
 const actionsPosition = computed<RecordActionsPosition>(
     () => props.recordActionsPosition ?? (isLayoutMode.value ? "after-content" : "after-columns"),
 );
@@ -698,18 +605,15 @@ const actionsBeforeCells = computed(() => hasRecordActions.value && actionsPosit
 const actionsBeforeColumns = computed(() => hasRecordActions.value && actionsPosition.value === "before-columns");
 const actionsAfterColumns = computed(() => hasRecordActions.value && actionsPosition.value === "after-columns");
 
-// How many cells stand ahead of the data cells. This is what a group header has
-// to skip, and it is the ONLY count the position changes: columnSpan below sums
-// both extras and so is position independent by construction.
+// How many cells stand ahead of the data cells: what a group header must skip, and the only count
+// the position changes. columnSpan below sums both extras, so it is position-independent.
 const leadingCellCount = computed(
     () => (hasLeadingCell.value ? 1 : 0) + (actionsBeforeCells.value || actionsBeforeColumns.value ? 1 : 0),
 );
 
-// A row's human identity for the announcements and the handle's accessible name.
-// The same column the row anchor descends to (ADR-0017), so the name a screen
-// reader hears for "row 3" is the text a sighted reader reads in it. A row whose
-// identity column is empty falls back to its key, which is never pretty but is
-// never ambiguous either.
+// A row's human identity for the announcements and the handle's name: the column the row anchor
+// descends to, so the name a screen reader hears for a row is the text a sighted reader sees. An
+// empty identity falls back to the key.
 function reorderLabelFor(key: string): string {
     const row = displayRows.value.find((candidate) => candidate._key === key);
     const value = identityKey.value === undefined ? undefined : row?.[identityKey.value];
@@ -730,9 +634,8 @@ const recordReorder = useRecordReorder({
             return;
         }
 
-        // The server's own Notification wins when it sent one, exactly as the
-        // cell edit's does: an app that speaks for itself must not be spoken
-        // over (ADR-0033 D4).
+        // The server's own Notification wins when it sent one, as for a cell edit: an app that
+        // speaks for itself is not spoken over.
         if (failure.spokenByServer) {
             return;
         }
@@ -741,9 +644,8 @@ const recordReorder = useRecordReorder({
     },
 });
 
-// The rows in the order the READER put them, which is the working order while a
-// commit is in flight and the server's order at every other moment. Non-reorder
-// tables never touch it, so their body renders straight off the wire.
+// The rows in the order the reader put them, the working order while a commit is in flight and the
+// server's order otherwise. Tables that do not reorder render straight off the wire.
 const orderedRows = computed<TableRowData[]>(() => {
     if (!isReordering.value) {
         return displayRows.value;
@@ -756,16 +658,18 @@ const orderedRows = computed<TableRowData[]>(() => {
         .filter((row): row is TableRowData => row !== undefined);
 });
 
-/** Writes the mode flag through the shared state machine, so it is namespaced like every other parameter. */
+/**
+ * Writes the mode flag through the shared state machine, so it is namespaced like every other
+ * parameter.
+ */
 function toggleReordering(): void {
     setReordering(!isReordering.value);
 }
 
-// The pointer path (D1, elected at the V3 checkpoint): the same useSortable the
-// ADR-0025 column drag uses, at the same version v5 itself bundles, with the same
-// revert-then-drive-state shape. Sortable moves a <tr>, we read the new key order
-// out of the DOM, put the node back so Vue's keyed render stays the single source
-// of truth, and apply the order to state, which commits.
+// The pointer path, through the same useSortable the column drag uses (the version v5 bundles)
+// with the same revert-then-drive-state shape: Sortable moves a <tr>, we read the key order from
+// the DOM, put the node back so Vue's keyed render stays the source of truth, and apply the order
+// to state, which commits.
 let rowDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
 useSortable(bodyRef, [], {
@@ -791,10 +695,8 @@ useSortable(bodyRef, [], {
 });
 
 /**
- * The ADR-0025 focus-follows-grip contract, ported to rows. A keyboard move
- * re-renders the body and relocates the moved <tr>, which drops focus off its
- * handle and strands the reader mid-move. Re-acquire it on the row's own handle,
- * keyed by row so focus rides the moved node.
+ * Focus follows the grip, for rows. A keyboard move re-renders the body and relocates the moved
+ * <tr>, dropping focus off its handle; it is re-acquired on the row's own handle, keyed by row.
  */
 function handleRowReorderKeydown(event: KeyboardEvent, key: string): void {
     recordReorder.onReorderKeydown(event, key);
@@ -804,7 +706,7 @@ function handleRowReorderKeydown(event: KeyboardEvent, key: string): void {
     }
 }
 
-/** The same re-acquisition after a move-up / move-down button press. */
+/** The same re-acquisition after a move-up or move-down press. */
 function stepRow(key: string, direction: -1 | 1): void {
     recordReorder.step(key, direction);
     void nextTick(() => focusRowReorderHandle(key, direction));
@@ -815,8 +717,8 @@ function focusRowReorderHandle(key: string, direction?: -1 | 1): void {
     const row = body?.querySelector<HTMLElement>(`[data-oriel-row-key="${CSS.escape(key)}"]`);
     const selector = direction === -1 ? "[data-oriel-row-reorder-up]" : direction === 1 ? "[data-oriel-row-reorder-down]" : "[data-oriel-row-reorder-handle]";
 
-    // A row at an edge loses the button that moved it there (it is disabled), so
-    // focus falls back to the grip rather than being dropped on the document.
+    // A row at an edge loses the button that moved it there (now disabled), so focus falls back to
+    // the grip.
     const target = row?.querySelector<HTMLElement>(selector);
     const usable = target !== null && target !== undefined && !(target as HTMLButtonElement).disabled ? target : row?.querySelector<HTMLElement>("[data-oriel-row-reorder-handle]");
 
@@ -824,41 +726,32 @@ function focusRowReorderHandle(key: string, direction?: -1 | 1): void {
 }
 
 /**
- * A per-row accessible name carrying the row's own identity. A table of
- * identically named "Reorder" buttons is unusable to a screen reader, which is
- * the same reason the ADR-0033 editable cell composes its name from the record.
+ * A per-row accessible name with the row's identity: a table of identical "Reorder" buttons is
+ * unusable to a screen reader, as for the editable cell.
  */
 function rowReorderAria(key: "reorderRecord" | "reorderRecordUp" | "reorderRecordDown", fallback: string, rowKey: string): string {
     return tr(key, fallback).replaceAll(":label", reorderLabelFor(rowKey));
 }
 
 /**
- * A navigable row is clickable, EXCEPT while reordering: a row anchor and a drag
- * gesture on the same element fight each other, and a reader who nudges a row
- * would navigate away from the table they were sorting.
+ * A navigable row is clickable except while reordering: a row anchor and a drag gesture on one
+ * element fight, and a reader nudging a row would navigate away.
  */
 function rowClass(row: TableRowData, rowIndex: number): string | undefined {
-    // The stripe rides EVERY state, including the reorder mode: it is the
-    // table's own alternation and a reader loses their place in the rows if it
-    // disappears while they drag. `bg-muted/40` is deliberately weaker than the
-    // hover and selection fills, both of which carry a pseudo-class or data
-    // attribute and so win the cascade over a bare utility without needing any
-    // ordering luck.
+    // The stripe rides every state, reorder mode included, since a reader loses their place if the
+    // alternation disappears mid-drag. `bg-muted/40` is weaker than the hover and selection fills,
+    // which carry a pseudo-class or data attribute and so win the cascade over a bare utility.
     const classes: string[] = stripedRows.value.has(rowIndex) ? ["bg-muted/40"] : [];
 
-    // The author's own classes, LAST of the three sources so a deliberate
-    // per-row treatment wins over the stripe it shares a row with. It is bound
-    // through Vue's class binding like every other class here, which escapes
-    // the value: a record-derived class name cannot break out of the attribute.
+    // The author's classes come last, so a deliberate per-row treatment wins over the stripe.
+    // Bound through Vue's class binding, which escapes the value, so a record-derived class name
+    // cannot break out of the attribute.
     const authored = typeof row._class === "string" && row._class !== "" ? [row._class] : [];
 
     if (isReordering.value) {
-        // AN OUTLINE, NOT A BACKGROUND, and axe is what settled it. A `bg-muted`
-        // lift indicator changes the backdrop under everything in the row, and on
-        // a table carrying a destructive row action that took the button's
-        // contrast from passing to 4.17:1 against the muted fill. An outline sits
-        // outside the content box and changes no computed contrast at all, while
-        // still reading as "this row is lifted" in both modes.
+        // An outline, not a background: a `bg-muted` lift would change the backdrop under the
+        // whole row and drop a destructive row action's contrast to 4.17:1. An outline sits
+        // outside the content box and changes no computed contrast.
         if (recordReorder.grabbedKey.value === row._key) {
             classes.push("outline", "outline-2", "-outline-offset-2", "outline-ring");
         }
@@ -873,30 +766,23 @@ function rowClass(row: TableRowData, rowIndex: number): string | undefined {
     return [...classes, ...authored].join(" ") || undefined;
 }
 
-// The row-action and selection columns each widen the header, skeleton, and
-// empty-state spans. The reorder handle displaces the checkbox rather than
-// adding to it, so the leading cell is counted once for either.
+// The row-action and selection columns each widen the header, skeleton and empty-state spans; the
+// reorder handle displaces the checkbox, so the leading cell counts once either way.
 const columnSpan = computed(
     () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasLeadingCell.value ? 1 : 0),
 );
 
-// ---------------------------------------------------------------------------
-// Record grouping (ADR-0058)
-// ---------------------------------------------------------------------------
+// Record grouping.
 
-// The server hands over finished descriptors, so the client derives nothing: no
-// title, no boundary, no collapse key. That is D1's whole point — a title can
-// come from a getTitleFromRecordUsing() closure, and a closure cannot travel, so
-// derivation is server work by construction rather than by preference.
-//
-// What IS computed here is the inverse index the template needs: which row index
-// opens which run, and which run every row belongs to. Both fall out of walking
-// the descriptors' counts once.
+// The server hands over finished descriptors, so the client derives no title, boundary or collapse
+// key: a title can come from a getTitleFromRecordUsing() closure, which cannot travel. Computed
+// here is the inverse index the template needs, which row opens which run and which run each row
+// belongs to, from one walk of the descriptors' counts.
 const groupedRows = computed(() => {
     const headerAt = new Map<number, TableGroupDescriptor>();
     const keyAt = new Map<number, string>();
-    // ADR-0097 D3: the row index a group's summary follows, for the runs the
-    // server gave one (a group continuing onto the next page has none yet).
+    // The row index a group's summary follows, for runs the server gave one (a group continuing
+    // onto the next page has none yet).
     const summaryAfter = new Map<number, TableGroupDescriptor>();
 
     let index = 0;
@@ -921,19 +807,10 @@ const groupedRows = computed(() => {
 const isGrouped = computed(() => (props.groups?.length ?? 0) > 0 && !isReordering.value);
 
 /**
- * Which row indexes carry the stripe (ADR-0071), computed once per render
- * rather than per row.
- *
- * v5's rule, ported exactly: the flag starts FALSE and flips after each row
- * closes, so the first row is bare and the second is tinted, and it RESETS at
- * every group header so each group starts bare again
- * (`tables/resources/views/index.blade.php:1999,2207,2436` at v5.7.6). Reset at
- * the header rather than a global alternation is what keeps a two-row group
- * from reading as though its second row were selected.
- *
- * A collapsed group's rows are counted even though they are not rendered, which
- * is invisible by construction: the count only feeds the alternation INSIDE the
- * group, and the next group resets regardless.
+ * Which rows carry the stripe, computed once per render. v5's rule: the flag starts false and
+ * flips after each row, so the first row is bare and the second tinted, and it resets at every
+ * group header, so a two-row group's second row does not read as selected. A collapsed group's
+ * rows are counted though not rendered, which affects only the alternation inside that group.
  */
 const stripedRows = computed<Set<number>>(() => {
     const striped = new Set<number>();
@@ -960,14 +837,10 @@ const stripedRows = computed<Set<number>>(() => {
     return striped;
 });
 
-// The reader's collapse toggles, stored as the DELTA from what the server
-// declared rather than as absolute state — the discipline OrielSection's
-// persisted collapse already established. It means collapsedGroupsByDefault()
-// changing on the server does not leave the client asserting a stale absolute.
-//
-// Purely in memory, and no request (D5). v5's is the same: `groupVisibility` is a
-// plain Alpine array with no localStorage, no sessionStorage and no $persist
-// behind it, so its collapse dies on reload too.
+// The reader's collapse toggles, stored as the delta from what the server declared, as
+// OrielSection's persisted collapse does, so a server-side change to collapsedGroupsByDefault() is
+// not overridden by a stale absolute. In memory only, with no request: v5's is a plain Alpine
+// array too, so its collapse dies on reload.
 const collapseToggled = ref(new Set<string>());
 
 function isGroupCollapsed(key: string): boolean {
@@ -988,10 +861,9 @@ function toggleGroup(key: string): void {
     collapseToggled.value = next;
 }
 
-// Picking a different group resets the folds, which v5 also does
-// (x-on:change="resetCollapsedGroups()"). Without this the toggles would survive
-// the visit — navigate() preserves component state — and a key from the old
-// grouping could collide with one from the new.
+// Picking a different group resets the folds, as v5 does; otherwise the toggles would survive the
+// visit (navigate() preserves component state) and an old grouping's key could collide with a new
+// one.
 watch(
     () => props.group?.key,
     () => {
@@ -1009,12 +881,10 @@ function isRowCollapsed(rowIndex: number): boolean {
     return key !== undefined && isGroupCollapsed(key);
 }
 
-// The group checkbox selects the WHOLE group across every page (ADR-0098), v5's
-// default: the server sends the group's keys, and they join the selection the
-// table already holds through togglePage(), into the explicit list or out of the
-// except-list, so the ADR-0022 envelope needs no third mode. Without them
-// (selectCurrentPageOnly(), or a records() table) it covers the rows rendered
-// here, which is every row of the group on a single-page source.
+// The group checkbox selects the whole group across every page, v5's default: the server sends the
+// group's keys, and they join the selection through togglePage(), into the explicit list or out of
+// the except-list, so the envelope needs no third mode. Without them (selectCurrentPageOnly(), or
+// a records() table) it covers the rows rendered here, the whole group on a single-page source.
 function groupSelectionKeys(groupKey: string): string[] {
     const whole = props.groups?.find((descriptor) => descriptor.key === groupKey)?.keys;
 
@@ -1034,10 +904,8 @@ function groupSelectionKeys(groupKey: string): string[] {
 }
 
 function groupSelectState(groupKey: string): boolean | "indeterminate" | null {
-    // No group checkbox at a cap of one, which is v5's radio mode: every group
-    // checkbox there sits inside `@if ($maxSelectableRecords !== 1)`
-    // (`index.blade.php:2159`), and one click would otherwise select a whole
-    // group the server then refuses (found by the ADR-0098 review).
+    // No group checkbox at a cap of one, v5's radio mode: one click would otherwise select a whole
+    // group the server then refuses.
     if (!hasSelection.value || selection.cap.value === 1) {
         return null;
     }
@@ -1051,54 +919,40 @@ function toggleGroupSelection(groupKey: string): void {
     selection.togglePage(groupSelectionKeys(groupKey));
 }
 
-// The cap message when this group's click is the one the cap refuses, v5's
-// `x-bind:disabled` on the group checkbox (`index.blade.php:2170-2175`).
+// The cap message when this group's click is the one refused, v5's disabled group checkbox.
 function groupSelectRefusedLabel(groupKey: string): string | undefined {
     return selection.canToggle(groupSelectionKeys(groupKey)) ? undefined : capReachedLabel.value;
 }
 
-// A groupsOnly() report's rows: every group the server summarized, which in this
-// mode is every group, because the server names each summarized column on every
-// row, empty where nothing came out (ADR-0098 review).
+// A groupsOnly() report's rows: every group the server summarized, each naming every summarized
+// column, empty where nothing came out.
 const groupsOnlyRows = computed(() =>
     isGroupsOnly.value ? (props.groups ?? []).filter((descriptor) => descriptor.summary !== undefined) : [],
 );
 const hasNoRows = computed(() => (isGroupsOnly.value ? groupsOnlyRows.value.length === 0 : displayRows.value.length === 0));
 
-// The footer summary rows (ADR-0034). Suppressed while loading, because a
-// skeleton table has no settled values to total, and suppressed on an empty
-// result, where a footer under nothing reads as a stray row.
+// The footer summary rows, suppressed while loading (a skeleton has no settled values) and on an
+// empty result, where a footer under nothing reads as a stray row.
 const summaryRows = computed<TableSummaryRow[]>(() =>
     bodyLoading.value || hasNoRows.value ? [] : (props.summaries ?? []),
 );
 
 const filters = computed<TableFilterState[]>(() => props.filters ?? []);
-// The badge counts active filters, not active values (ADR-0030 D6): a
-// multiple() filter with three values contributes one.
+// Counts active filters, not active values: a multiple() filter with three values contributes one.
 const appliedFilterCount = computed(() => filters.value.filter(isFilterActive).length);
-// The trigger's badge follows v5 since ADR-0097 D2: each filter's own count,
-// so it agrees with the chips the server wrote rather than with applied state.
+// The trigger's badge sums each filter's own count, as v5 does, so it agrees with the chips the
+// server wrote.
 const activeFilterCount = computed(() => filters.value.reduce((total, filter) => total + filterActiveCount(filter), 0));
 
-// A no-results state is distinct from the true empty state (ADR-0012 D6): it
-// appears when a search or a filter is active but matched nothing, and it offers
-// a reset.
+// A no-results state, distinct from the true empty state: a search or filter is active and matched
+// nothing, and it offers a reset.
 const isFiltered = computed(() => (props.search?.value ?? "") !== "" || appliedFilterCount.value > 0);
 
-// The filter type vocabulary every mounter of the shared filter-form body
-// tolerates (ADR-0030 D6, re-affirmed as a per-mounter decision by ADR-0051):
-// the untyped select (single or multiple) plus the discriminated ternary and
-// base shapes. A schema-carrying filter (ADR-0051 D1) keeps whatever type it
-// always had, so it needs no separate entry. An unknown type is dev-warned
-// and skipped (ADR-0002). This used to live in OrielTableToolbar.vue alone;
-// it moved here because the toolbar's popover is no longer the only mount
-// site — six of the nine ADR-0051 placements render OrielTableFilters
-// directly from this component's own template.
-// ADR-0054 adds the fourth. It is listed rather than let through by the
-// schema-presence branch below it, because this allowlist is the deliberate
-// gate the ADR-0051 filter surface put in front of "a type this renderer has
-// never heard of": a query builder renders because this renderer knows what one
-// is, not because it happened to arrive carrying a schema.
+// The filter types every mounter of the shared filter-form body tolerates: the untyped select
+// (single or multiple), the ternary and base shapes, and the query builder. A schema-carrying
+// filter keeps its type, so it needs no entry. An unknown type is dev-warned and skipped. This
+// allowlist is the deliberate gate in front of types this renderer has never heard of: a query
+// builder renders because the renderer knows one, not because it arrived carrying a schema.
 const KNOWN_FILTER_TYPES = [undefined, "ternary", "base", "query-builder"];
 const supportedFilters = computed(() => filters.value.filter((filter) => KNOWN_FILTER_TYPES.includes(filter.type)));
 
@@ -1114,31 +968,24 @@ onMounted(() => {
     }
 });
 
-// ADR-0051 D2: the nine filter placements, resolved to a concrete layout
-// (dropdown, absent a wire value, matching Filament's own default).
+// The nine filter placements, resolved to a concrete layout (dropdown when absent, as in v5).
 const filtersLayout = computed(() => resolveFiltersLayout(props.filtersLayout));
 
-// One boolean serves the two overlays (popover/dialog open state) and the
-// three collapsible variants (block shown/hidden), because exactly one of
-// the nine placements is ever active for a given table render.
+// One boolean serves both overlays (popover or dialog open) and the three collapsible variants
+// (block shown or hidden), since exactly one placement is active per render.
 const filtersOpen = ref(false);
 
 function setFiltersOpen(open: boolean): void {
     filtersOpen.value = open;
 }
 
-// Whether this layout's content is currently visible at all (filtersVisibility
-// folds in which layouts gate their content behind filtersOpen, and which
-// render it unconditionally).
+// Whether this layout's content is visible at all; filtersVisibility folds in which layouts gate
+// their content behind filtersOpen and which render it unconditionally.
 const filtersVisible = computed(() => filtersVisibility(filtersLayout.value, filtersOpen.value));
 
-// The shared pending-filters buffer (ADR-0030 D5, re-keyed by ADR-0051
-// D1/D4a): every control writes its verdict here as a FIELD MAP, one entry
-// per Filament field name. Deferred mode applies the whole buffer on Apply;
-// live mode navigates per change. Lifted out of OrielTableToolbar.vue
-// (ADR-0051 D2): three of the nine placements read and write it from outside
-// that component's template, so it cannot live only where the dropdown's
-// popover used to keep it.
+// The shared pending-filters buffer: every control writes its verdict here as a field map keyed by
+// v5's field names. Deferred mode applies the whole buffer on Apply; live mode navigates per
+// change. It lives here because several placements read and write it from outside the toolbar.
 const pendingFilters = ref<Record<string, FilterFields>>({});
 
 function seedPendingFilters(): void {
@@ -1151,29 +998,21 @@ function seedPendingFilters(): void {
     pendingFilters.value = pending;
 }
 
-// Reseeds from the applied wire state every time this layout's content
-// becomes visible — the dropdown/modal's open transition, a collapsible
-// block's expand, or (for the six always-visible layouts, where
-// filtersVisible never changes) once, on mount.
+// Reseeds from the applied wire state whenever this layout's content becomes visible: an overlay
+// opening, a collapsible block expanding, or once on mount for the always-visible layouts.
 watch(filtersVisible, (visible) => {
     if (visible) {
         seedPendingFilters();
     }
 }, { immediate: true });
 
-// Rewrites one filter's whole field map — never merges into the prior one,
-// matching how the state composable's setFilter()/applyFilters() replace a
-// filter's whole query-string subtree — and, under live filters, applies it
-// immediately.
+// Rewrites one filter's whole field map, never merging, as the state composable replaces a
+// filter's whole query-string subtree, and applies it at once under live filters.
 //
-// Mutates the key IN PLACE rather than replacing the whole pendingFilters
-// object: OrielTableFilters holds the same reactive object by reference in
-// its `pending` prop, and a wholesale replace would only reach it on the next
-// render, which Vue batches. A checkbox group toggled twice with no `await`
-// between the two DOM events would read the FIRST toggle's write through a
-// still-stale prop and clobber it, losing the first member. An in-place
-// write on the shared object is visible to the next read immediately, with
-// no render in between to wait for.
+// Mutates the key in place rather than replacing pendingFilters: OrielTableFilters holds the same
+// reactive object by reference in its `pending` prop, and a wholesale replace would reach it only
+// on the next batched render, so two quick toggles of a checkbox group would read a stale prop and
+// lose the first. An in-place write is visible to the next read immediately.
 function setPendingFilter(name: string, fields: FilterFields): void {
     pendingFilters.value[name] = fields;
 
@@ -1182,9 +1021,8 @@ function setPendingFilter(name: string, fields: FilterFields): void {
     }
 }
 
-// Applies the buffer and, for the two overlay placements only, closes the
-// popover/dialog: an always-visible or collapsible block has no such
-// "closes on apply" affordance in v5 either, so it stays open.
+// Applies the buffer and closes the popover or dialog for the two overlay placements only; an
+// always-visible or collapsible block has no close-on-apply in v5 either.
 function onApplyFilters(): void {
     applyFilters({ ...pendingFilters.value });
 
@@ -1193,23 +1031,19 @@ function onApplyFilters(): void {
     }
 }
 
-// The filter form's own Reset is an immediate, complete intent covering
-// search and filters together (ADR-0012 D6 scope), unchanged by ADR-0051; the
-// local buffer clears with it so a still-open or always-visible form reflects
-// the reset at once rather than waiting for the next visible-transition reseed.
+// The filter form's Reset clears search and filters together at once; the local buffer clears with
+// it so an open or always-visible form reflects the reset immediately.
 function onResetFiltersBuffer(): void {
     pendingFilters.value = Object.fromEntries(supportedFilters.value.map((filter) => [filter.name, {}]));
     resetFilters();
 }
 
-// The resolved filtersFormColumns (ADR-0051 D2): an author's own setting
-// always wins, otherwise the layout family's own default. Passed straight
-// through to every OrielTableFilters mount's own `columns` prop.
+// The resolved filtersFormColumns: the author's setting wins, else the layout family's default.
+// Passed to every OrielTableFilters mount's `columns` prop.
 const resolvedFiltersFormColumns = computed(() => resolveFiltersFormColumns(filtersLayout.value, props.filtersFormColumns));
 
-// The props every direct OrielTableFilters mount in THIS component's own
-// template shares (the seven block placements; the toolbar builds its own
-// equivalent for the dropdown/modal pair it owns).
+// The props every direct OrielTableFilters mount here shares; the toolbar builds its own for the
+// dropdown and modal pair.
 const filtersFormProps = computed(() => ({
     filters: supportedFilters.value,
     pending: pendingFilters.value,
@@ -1223,17 +1057,12 @@ const filtersFormProps = computed(() => ({
     resetPosition: props.filtersResetPosition,
 }));
 
-// before-content/after-content's own width bound (ADR-0051 D2); unbounded
-// (no class at all) when filtersFormWidth is absent, which core never sends
-// for the three always-visible layouts and need not send for these two either.
+// The before-content and after-content width bound; no class when filtersFormWidth is absent.
 const filtersBlockWidth = computed(() => filtersBlockWidthClass(props.filtersFormWidth));
 
-// The column-search row (ADR-0051 D3): shown whenever any VISIBLE column
-// carries individuallySearchable, regardless of whether any row matched.
-// Columns-layout mode renders no <table> at all (ADR-0034 L1), so this row
-// has nowhere to go there; it is scoped to the headed branch's own template
-// below rather than gated by an extra flag here, which is the same choice
-// the header row and every other <table>-only region already made.
+// The column-search row shows whenever any visible column is individuallySearchable, whether or
+// not any row matched. Columns-layout mode renders no <table>, so the row is scoped to the headed
+// branch's template, like every other table-only region.
 const hasColumnSearch = computed(() => visibleColumns.value.some((column) => column.individuallySearchable === true));
 
 function ariaSort(key: string): "ascending" | "descending" | "none" {
@@ -1244,11 +1073,9 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
     return props.sort?.direction === "asc" ? "ascending" : "descending";
 }
 
-// Column-wide presentation (ADR-0024 D4): alignment and wrap ride the column
-// definition and apply to every cell in the column, so they live on the cell
-// element rather than the cell content (which OrielTableCell owns).
-// The horizontal alignment both a body cell and its heading take, so the two
-// cannot drift apart.
+// Column-wide presentation: alignment and wrap ride the column definition and apply to every cell,
+// so they sit on the cell element rather than its content. This alignment is shared by a body cell
+// and its heading so the two cannot drift.
 function alignClass(column: TableColumn): string[] {
     if (column.align === "center") {
         return ["text-center"];
@@ -1261,8 +1088,8 @@ function alignClass(column: TableColumn): string[] {
     return [];
 }
 
-// The cross-axis placement of a cell's content (ADR-0082). `center` is the
-// vendored <td>'s own `align-middle`, so it carries no class and no wire key.
+// The cross-axis placement of a cell's content. `center` is the vendored <td>'s own
+// `align-middle`, so it carries no class and no wire key.
 const VERTICAL_ALIGN: Record<string, string> = {
     start: "align-top",
     end: "align-bottom",
@@ -1284,20 +1111,13 @@ function cellClass(column: TableColumn): string[] {
     return classes;
 }
 
-// A header follows its column's alignment (ADR-0024 note, 2026-07-25). D4 put
-// alignment on the body cells only, so an alignEnd column painted a
-// right-aligned number, and after ADR-0034 a right-aligned total, under a
-// left-aligned header. Filament v5 aligns the header cell with the column
-// (fi-align-end sets text-end on the header cell and justify-end on its sort
-// button), so the same two classes ride the th. The header's own content is an
-// inline-flex box, which text-align does position; it is switched to a
-// full-width flex row for a non-start alignment so the sort button's justify
-// decides where the label sits, exactly as v5 does.
-// A HEADING wraps on its own flag, never on the cell's (ADR-0082). This used to
-// return cellClass() whole, which made wrap() wrap the heading too; v5 keeps the
-// two apart (`fi-wrapped` on the header cell comes from canHeaderWrap() alone,
-// index.blade.php:1791 at v5.8.2) and so does this now. Vertical alignment is
-// likewise a CELL property in v5 and never reaches the heading.
+// A header follows its column's alignment, as v5 aligns the header cell (text-end on the cell,
+// justify-end on its sort button). The header's content is an inline-flex box; for a non-start
+// alignment it becomes a full-width flex row so the sort button's justify places the label, as in
+// v5.
+//
+// A heading wraps on its own flag, never the cell's, and vertical alignment is a cell property
+// that never reaches the heading, both as in v5.
 function headerClass(column: TableColumn): string[] {
     const classes = alignClass(column);
 
@@ -1308,15 +1128,11 @@ function headerClass(column: TableColumn): string[] {
     return classes;
 }
 
-// The sort button's -mx-2 (in the template) cancels its own px-2 on both sides,
-// so the label text sits on the cell's padding edge whichever way the column is
-// aligned, while the hover affordance keeps a comfortable hit area. Filament
-// reaches the same place with a p-0 sort button and no hover surface at all.
-// One contiguous string per branch rather than an array of tokens: Tailwind does
-// not run at build time here, so the host's scan of the built dist has to find
-// these literals verbatim, and an array serializes as separate quoted tokens that
-// the check:classes guard cannot match (found by that guard, once it was written
-// correctly).
+// The sort button's -mx-2 cancels its own px-2, so the label sits on the cell's padding edge
+// however the column is aligned while the hover affordance keeps a comfortable hit area. One
+// contiguous string per branch rather than an array of tokens: the host's scan of the built dist
+// must find these literals verbatim, and an array serializes as separate quoted tokens the
+// check:classes guard cannot match.
 function headerContentClass(column: TableColumn): string {
     if (column.align === "center") {
         return "flex w-full justify-center";
@@ -1329,9 +1145,8 @@ function headerContentClass(column: TableColumn): string {
     return "inline-flex";
 }
 
-// Whole-row navigation (ADR-0017 D5): opening in a new tab reuses the exact
-// call fireOrielAction makes for a url-type action's own new-tab path, so the
-// two navigation surfaces behave identically.
+// Whole-row navigation. Opening in a new tab reuses the call fireOrielAction makes for a url
+// action's new-tab path, so the two navigation surfaces behave identically.
 function navigateToRecord(url: string): void {
     if (props.recordUrlOpensInNewTab) {
         window.open(url, "_blank", "noopener");
@@ -1342,14 +1157,10 @@ function navigateToRecord(url: string): void {
     router.visit(url);
 }
 
-// The first cell's anchor click always goes through navigateToRecord() in
-// same-tab mode (intercepting the default full-page anchor navigation for an
-// Inertia visit instead); in new-tab mode the anchor's own href and target
-// already do the right, most robust thing (respecting modifier and middle
-// clicks natively), so the click is left alone entirely.
-// url is optional so the template can call this from the row-link branch,
-// where the wrapper computed already guaranteed a url but TypeScript cannot
-// narrow through it. An absent url falls through to the browser's own default.
+// In same-tab mode the first cell's anchor click goes through navigateToRecord(), an Inertia visit
+// instead of a full page load; in new-tab mode the anchor's own href and target handle it,
+// respecting modifier and middle clicks natively. url is optional because TypeScript cannot narrow
+// through the wrapper computed; an absent url falls through to the browser default.
 function onRecordLinkClick(event: MouseEvent, url: string | undefined): void {
     if (props.recordUrlOpensInNewTab || url === undefined) {
         return;
@@ -1359,11 +1170,9 @@ function onRecordLinkClick(event: MouseEvent, url: string | undefined): void {
     navigateToRecord(url);
 }
 
-// A click anywhere in a navigable row's cells, other than an interactive
-// descendant (the first-cell anchor, a row action button, the kebab trigger,
-// or a menu item), navigates via the same navigateToRecord() path. The
-// dropdown menu's own content is portalled outside the row entirely, so only
-// its trigger button ever reaches this guard in practice.
+// A click anywhere in a navigable row's cells, except on an interactive descendant (the first-cell
+// anchor, a row action, the kebab trigger, a menu item), navigates through navigateToRecord(). The
+// dropdown's content is portalled outside the row, so only its trigger reaches this guard.
 function onRowClick(event: MouseEvent, row: TableRowData): void {
     if (isReordering.value || row._url === undefined || isInteractiveDescendant(event.target)) {
         return;
@@ -1377,23 +1186,23 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
     <div :aria-busy="bodyLoading || undefined">
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
 
-        <!-- ADR-0099: v5's loading announcement, which the table's own loading
-        body never had. Present from first paint and only written into, the
-        condition for a live region to be observed at all. -->
+        <!--
+          v5's loading announcement. Present from first paint and only written into, the condition
+          for a live region to be observed.
+        -->
         <div class="sr-only" role="status" aria-live="polite" data-slot="table-loading-live">{{ isWithheld ? tr('loading', 'Loading...') : '' }}</div>
 
-        <!-- The RECORD reorder's own live region (ADR-0055 D6), separate from the
-        ADR-0025 column one above. Two regions rather than one shared string,
-        because the two reorders can be announced in the same session and a
-        single node would have to be cleared between them to re-announce the same
-        text. Both exist in the DOM from first paint and are only ever written
-        into, which is the documented condition for a live region to be observed
-        at all. -->
+        <!--
+          The record reorder's own live region, separate from the column one above: both reorders
+          can be announced in one session, and a single node would need clearing between them to
+          repeat the same text. Both exist from first paint and are only written into.
+        -->
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-record-reorder-live">{{ recordReorder.announcement.value }}</div>
 
-        <!-- ADR-0044 H1. First, above the toolbar, and outside every branch
-        below it: the region survives columns-layout mode and an empty table
-        because it is chrome, not part of the row model. -->
+        <!--
+          First, above the toolbar and outside every branch below, so the region survives
+          columns-layout mode and an empty table: it is chrome, not the row model.
+        -->
         <OrielTableHeader
             v-if="heading !== undefined || description !== undefined || headerActions.length > 0"
             :heading="heading"
@@ -1404,13 +1213,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :selection-count="selection.count.value"
         />
 
-        <!-- above-content / above-content-collapsible (ADR-0051 D2): between
-        the header region and the toolbar. The collapsible variant renders its
-        OWN inline toggle (v5's own choice, not the toolbar trigger, which
-        renders no trigger at all for this family), which is also this
-        control's whole accessible name, so the block passes no separate
-        heading; the plain variant has no toggle of any kind, so it names
-        itself with one instead. -->
+        <!--
+          above-content and above-content-collapsible, between the header region and the toolbar.
+          The collapsible variant renders its own inline toggle (v5's choice; the toolbar renders
+          no trigger for this family), which is its whole accessible name, so the block passes no
+          heading; the plain variant has no toggle, so it names itself with one.
+        -->
         <div
             v-if="filtersLayout === 'above-content' || filtersLayout === 'above-content-collapsible'"
             data-slot="table-filters-block"
@@ -1488,11 +1296,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         />
 
         <!--
-            ADR-0094. hiddenFilterIndicators() suppresses the chip row and
-            nothing else: the trigger's active count is client-derived and stays,
-            which is NARROWER than v5's flag, and deliberately so — v5's hides
-            three indicator sources and Oriel has only this one, the search term
-            never having been a chip here (ADR-0012 A2).
+          hiddenFilterIndicators() suppresses the chip row only; the trigger's active count stays.
+          Narrower than v5's flag, which hides three indicator sources where Oriel has only this
+          one.
         -->
         <OrielTableFilterChips
             v-if="!props.hiddenFilterIndicators"
@@ -1514,13 +1320,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :tr="tr"
         />
 
-        <!-- before-content / before-content-collapsible (ADR-0051 D2): a
-        width-bounded block BEFORE the table body, as its own sibling of the
-        table container. Both variants share the toolbar's trigger; the
-        collapsible one toggles this block through it, the plain one renders
-        an always-visible block beside a trigger that names the affordance
-        without toggling anything (v5's own hasFiltersTrigger formula does
-        not distinguish the two, ADR-0051 D2). -->
+        <!--
+          before-content and before-content-collapsible: a width-bounded block before the table
+          body, a sibling of the table container. Both share the toolbar's trigger; the
+          collapsible one toggles this block, the plain one renders it always beside a trigger
+          that only names the affordance, as v5's hasFiltersTrigger does not distinguish them.
+        -->
         <div
             v-if="(filtersLayout === 'before-content' || filtersLayout === 'before-content-collapsible') && filtersVisible"
             data-slot="table-filters-block"
@@ -1531,31 +1336,22 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         </div>
 
         <!--
-          COLUMNS-LAYOUT MODE (ADR-0034 L1). No <table>, no <thead>, no cells:
-          v5 leaves the table element entirely in this mode and renders a list
-          of records, and a card list genuinely is not tabular data.
-
-          Everything above this point is shared with the headed mode and is
-          unconditional in v5 too: the toolbar, the search field, the filter
-          trigger and chips, the selection banner. Everything below it
-          (pagination) likewise. Only the body branch differs.
+          Columns-layout mode: no <table>, <thead> or cells. v5 leaves the table element entirely
+          in this mode and renders a list of records, since a card list is not tabular data.
+          Everything above (toolbar, search, filter trigger and chips, selection banner) and below
+          (pagination) is shared with headed mode; only the body differs.
         -->
         <template v-if="isLayoutMode">
             <!--
-              The sort control is the WHOLE sort affordance here, because the
-              header that normally carries it does not exist. ADR-0034 recorded
-              v5 as offering none; it renders exactly this, gated the same way.
+              The sort control is the whole sort affordance here, since the header that normally
+              carries it does not exist, as in v5.
             -->
             <!--
-              The content header: select-all-on-page and the sort control, the
-              two things that lost their home when the header row went away.
-
-              The checkbox carries a VISIBLE label, which v5's does not. Left
-              bare it sits immediately before the words "Sort by" and reads as a
-              checkbox labelled "Sort by" — caught in the visual review, and the
-              kind of defect an aria-label hides from axe precisely because the
-              accessible name is already correct. The separator keeps the two
-              groups from reading as one control.
+              The content header: select-all-on-page and the sort control, which lost their home
+              with the header row. The checkbox carries a visible label, which v5's does not:
+              bare, it sits right before "Sort by" and reads as a checkbox labelled "Sort by", a
+              defect an aria-label hides from axe because the accessible name is already correct.
+              The separator keeps the two groups apart.
             -->
             <div
                 v-if="hasSelection || sortableColumns.length > 0"
@@ -1626,18 +1422,17 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <Table v-else>
             <TableHeader>
                 <TableRow ref="headerRowRef">
-                    <!-- The reorder handle DISPLACES the checkbox (ADR-0055 D5),
-                    so the leading cell is one cell either way and every span that
-                    counts columns keeps counting the same number. The header cell
-                    is deliberately empty and not a <th> with a label: the column
-                    holds a per-row control whose own accessible name names the
-                    row, so a column heading would be read before every one of
-                    them and say nothing. -->
-                    <!-- The actions cell sits in ONE of three slots
-                    (ADR-0071's RecordActionsPosition), so it is written out
-                    three times rather than moved by a class: a <td> order is
-                    document order, and reordering with CSS would leave the
-                    accessibility tree and the tab order reading the old one. -->
+                    <!--
+                      The reorder handle displaces the checkbox, so the leading cell is one cell
+                      either way. The header cell is empty rather than a labelled <th>: the column
+                      holds a per-row control whose own name names the row, so a heading would be
+                      read before each and say nothing.
+                    -->
+                    <!--
+                      The actions cell sits in one of three slots, written out three times rather
+                      than moved by a class: <td> order is document order, and CSS reordering
+                      would leave the accessibility tree and tab order reading the old one.
+                    -->
                     <TableHead v-if="actionsBeforeCells" class="w-0 whitespace-nowrap" data-oriel-actions-header>
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
@@ -1682,19 +1477,17 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             >
                                 <GripVertical class="size-4" />
                             </button>
-                            <!-- The sort control is SUPPRESSED while the reorder
-                            mode is on (ADR-0055 D5). The server has already
-                            forced the order to the sequence column and dropped
-                            the reader's sort, so a header that still offered to
-                            sort would be offering something the next render
-                            ignores. v5 suppresses the same control the same way,
-                            gating isColumnSortable on the mode
-                            (index.blade.php:1749, v5.7.6). The heading itself
-                            stays, as plain text, so the column is still named. -->
-                            <!-- Suppressed in a groupsOnly() report too (ADR-0098):
-                            there is no record for a sort to order, and v5
-                            ignores the sort in that mode while still drawing
-                            the control (`Concerns/CanSortRecords.php:80`). -->
+                            <!--
+                              The sort control is suppressed while reorder mode is on: the server
+                              has forced the order to the sequence column and dropped the reader's
+                              sort, so a sortable header would offer something the next render
+                              ignores. v5 gates it the same way. The heading stays as plain text.
+                            -->
+                            <!--
+                              Suppressed in a groupsOnly() report too: there is no record to
+                              order, and v5 ignores the sort in that mode while still drawing the
+                              control.
+                            -->
                             <button
                                 v-if="column.sortable && !isReordering && !isGroupsOnly"
                                 type="button"
@@ -1715,28 +1508,18 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     </TableHead>
                 </TableRow>
                 <!--
-                  The per-column search row (ADR-0051 D3), one <td>-shaped cell
-                  per rendered column, rendered even when there are zero rows so
-                  a search that matches nothing keeps its inputs.
+                  The per-column search row, one cell per rendered column, rendered even with zero
+                  rows so a search matching nothing keeps its inputs.
 
-                  DIVERGENCE from v5, deliberate. v5 puts this row inside
-                  <tbody> as its first child (index.blade.php:1932-1995), which
-                  makes a row of CHROME indistinguishable from a record: every
-                  `tbody tr:first-child` selector silently starts pointing at
-                  the inputs instead of the first record, and anything counting
-                  rows (assistive tech announcing "row 1 of N" included) counts
-                  one that holds no data. It lives in <thead> here, which is
-                  where a per-column filter row conventionally sits and which
-                  keeps "the first row of the body" meaning the first record for
-                  every consumer. The cells stay <th>-free: they are ordinary
-                  cells in a header row, carrying no column scope of their own.
+                  A deliberate divergence: v5 puts this row first in <tbody>, making a row of
+                  chrome indistinguishable from a record: every `tbody tr:first-child` selector
+                  points at the inputs, and anything counting rows (assistive tech's "row 1 of N"
+                  included) counts one with no data. It lives in <thead> here, where a per-column
+                  filter row conventionally sits. The cells stay <th>-free: ordinary cells in a
+                  header row, with no column scope.
 
-                  The leading selection cell and trailing actions cell mirror
-                  the counts the data row emits, so this row cannot go out of
-                  alignment with it if either ever changes.
-
-                  Columns-layout mode renders no <table> at all (ADR-0034 L1),
-                  so this row has no home there; that branch never reaches this
+                  The leading selection cell and trailing actions cell mirror the data row's
+                  counts, so the row stays aligned. Columns-layout mode never reaches this
                   template.
                 -->
                 <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row">
@@ -1787,9 +1570,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :on-reset="resetFilters"
                     />
                 </TableEmpty>
-                <!-- A groupsOnly() report (ADR-0098): one summary row per group,
-                headed by the group's title as the row's own header, and nothing
-                else in the body. -->
+                <!--
+                  A groupsOnly() report: one summary row per group, headed by the group's title as
+                  the row header, and nothing else in the body.
+                -->
                 <template v-else-if="isGroupsOnly">
                     <OrielTableSummaryRow
                         v-for="descriptor in groupsOnlyRows"
@@ -1807,10 +1591,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 </template>
                 <template v-else>
                     <template v-for="(row, rowIndex) in orderedRows" :key="row._key">
-                    <!-- The group header is a real row BETWEEN the runs it
-                    separates (ADR-0058 D1), emitted wherever the server's
-                    descriptors say a run opens. The client decides nothing about
-                    where that is. -->
+                    <!--
+                      The group header is a real row between the runs it separates, emitted
+                      wherever the server's descriptors say a run opens; the client decides
+                      nothing about where.
+                    -->
                     <OrielTableGroupHeader
                         v-if="isGrouped && groupedRows.headerAt.get(rowIndex) !== undefined"
                         :descriptor="groupedRows.headerAt.get(rowIndex)!"
@@ -1826,9 +1611,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :on-toggle="toggleGroup"
                         :on-select="toggleGroupSelection"
                     />
-                    <!-- v5's fi-selected: a fill plus a start edge. The fill is
-                    the stripe's weight, not the vendored bg-muted, which takes
-                    muted-foreground text to 4.31:1 in light mode (measured). -->
+                    <!--
+                      v5's fi-selected: a fill plus a start edge. The fill is the stripe's weight,
+                      not the vendored bg-muted, which takes muted-foreground text to 4.31:1 in
+                      light mode.
+                    -->
                     <TableRow
                         v-if="!isRowCollapsed(rowIndex)"
                         :data-oriel-row-key="row._key"
@@ -1839,17 +1626,14 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :class="rowClass(row, rowIndex)"
                         @click="onRowClick($event, row)"
                     >
-                        <!-- The reorder cell, which REPLACES the checkbox while
-                        the mode is on (ADR-0055 D5). Three controls, one move:
-                        the grip is the pointer drag handle AND the keyboard
-                        lift, and the two arrows are the single-pointer path with
-                        no dragging that WCAG 2.2 SC 2.5.7 asks for. All three end
-                        at the same step(), so they cannot disagree.
-
-                        Every accessible name interpolates the row's own identity,
-                        because a table of identical "Reorder" buttons is unusable
-                        to a screen reader, which is the same reason the ADR-0033
-                        editable cell composes its name from the record. -->
+                        <!--
+                          The reorder cell, replacing the checkbox while the mode is on. Three
+                          controls, one move: the grip is the pointer drag handle and the keyboard
+                          lift, and the two arrows are the single-pointer, no-drag path WCAG 2.2
+                          SC 2.5.7 asks for. All three end at the same step(). Every accessible
+                          name interpolates the row's identity, since identical "Reorder" buttons
+                          are unusable to a screen reader.
+                        -->
                         <OrielTableRowActionsCell
                             v-if="actionsBeforeCells"
                             :align="recordActionsAlignment"
@@ -1859,13 +1643,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :hidden-actions="row._hiddenActions"
                         />
                         <TableCell v-if="hasReorderHandle" class="w-10" @click.stop>
-                            <!-- ROW, NOT A STACK, and 24px targets, because WCAG
-                            2.2 SC 2.5.8 Target Size (Minimum) is Level AA and
-                            asks for 24 by 24 CSS pixels. Measured at 20 by 12 in
-                            a vertical stack, which also failed the spacing
-                            exception because the two buttons touch. Laying them
-                            out in a row keeps the row height unchanged where
-                            stacking two 24px targets would have grown it. -->
+                            <!--
+                              A row, not a stack, with 24px targets: WCAG 2.2 SC 2.5.8 (Level AA)
+                              asks for 24 by 24 CSS pixels, and a vertical stack measured 20 by 12
+                              with the two buttons touching. A row keeps the row height unchanged
+                              where stacking two 24px targets would grow it.
+                            -->
                             <div class="flex items-center gap-0.5">
                                 <button
                                     type="button"
@@ -1923,12 +1706,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :hidden-actions="row._hiddenActions"
                         />
                         <!--
-                          One wrapper per cell, chosen by wrapperFor(), which is
-                          the only place in the renderer that decides this
-                          (ADR-0033 L1/L2). Because the branches are exclusive
-                          here and eligibility already excluded linked and
-                          acting columns from carrying the row anchor, no wire
-                          shape can nest an <a> or a <button> inside another.
+                          One wrapper per cell, chosen by wrapperFor(), the only place the
+                          renderer decides this. The branches are exclusive and eligibility
+                          already excluded linked and acting columns from the row anchor, so no
+                          wire shape can nest an <a> or <button> inside another.
                         -->
                         <TableCell
                             v-for="column in visibleColumns"
@@ -1954,10 +1735,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :hidden-actions="row._hiddenActions"
                         />
                     </TableRow>
-                    <!-- A group's summary row (ADR-0097 D3), after its last row
-                    and OUTSIDE the collapse gate above, so a folded group still
-                    shows its total, as v5's does. Suppressed while loading, as
-                    the footer is. -->
+                    <!--
+                      A group's summary row, after its last row and outside the collapse gate
+                      above, so a folded group still shows its total, as v5's does. Suppressed
+                      while loading, as the footer is.
+                    -->
                     <OrielTableSummaryRow
                         v-if="isGrouped && !bodyLoading && groupedRows.summaryAfter.get(rowIndex)?.summary !== undefined"
                         :row="groupedRows.summaryAfter.get(rowIndex)!.summary!"
@@ -1992,10 +1774,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :tr="tr"
         />
 
-        <!-- below-content (ADR-0051 D2): inside the table container, AFTER
-        the pagination bar. v5 renders no trigger at all for this layout, so
-        it has no toolbar affordance to share and always carries its own
-        heading. -->
+        <!--
+          below-content: inside the table container, after the pagination bar. v5 renders no
+          trigger for this layout, so it carries its own heading.
+        -->
         <div
             v-if="filtersLayout === 'below-content'"
             data-slot="table-filters-block"
@@ -2005,16 +1787,13 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             <OrielTableFilters v-bind="filtersFormProps" :heading="tr('filters', 'Filters')" />
         </div>
 
-        <!-- after-content / after-content-collapsible (ADR-0051 D2): a
-        width-bounded block after EVERYTHING, which is what distinguishes it
-        from below-content. v5 renders below-content inside the content
-        container after the pagination bar and after-content outside that
-        container altogether, so after-content is last in DOM order and the
-        pagination bar sits above it, not below
-        (`index.blade.php:2568-2576` versus `:2579-2600`, v5.7.5). Oriel paints
-        one flat container, so the ordering IS the distinction, and getting it
-        backwards put a width-bounded block between the rows and their own
-        pagination. -->
+        <!--
+          after-content and after-content-collapsible: a width-bounded block after everything,
+          which is what distinguishes it from below-content. v5 renders below-content inside the
+          content container after the pagination bar and after-content outside that container, so
+          after-content is last in DOM order with the pagination bar above it. Oriel paints one
+          flat container, so the ordering is the distinction.
+        -->
         <div
             v-if="(filtersLayout === 'after-content' || filtersLayout === 'after-content-collapsible') && filtersVisible"
             data-slot="table-filters-block"

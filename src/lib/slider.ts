@@ -1,6 +1,6 @@
 /**
- * The slider's wire props (ADR-0105), each under its v5 setter's name. The core
- * omits every one at its v5 default, so absent means default here.
+ * The slider's wire props, each under its v5 setter's name. The core omits every one at its v5
+ * default, so absent means default.
  */
 export interface SliderConfig {
     default?: number | number[];
@@ -26,9 +26,8 @@ export interface SliderConfig {
 export type SliderValue = number | number[];
 
 /**
- * The option object `noUiSlider.create()` takes, as far as this renderer fills
- * it. Declared here rather than imported, so the one component that loads
- * noUiSlider is the only module that names it (ADR-0105 D1, the wrap contract).
+ * The option object `noUiSlider.create()` takes, as far as this renderer fills it. Declared here
+ * rather than imported, so only the one component that loads noUiSlider names it.
  */
 export interface SliderOptions {
     behaviour: string;
@@ -85,11 +84,10 @@ function landing(value: number, config: SliderConfig): number {
 }
 
 /**
- * What a slider seeds: its default, else v5's minimum, each moved to where the
- * handle is drawn (ADR-0105 D4). v5 seeds the minimum (`Slider.php:87`), which a
- * range padding puts out of reach, and noUiSlider snaps a value off the step or
- * off the track, so the handle drew one value while the state held another,
- * which an untouched submit then posted and the field's own rules could refuse.
+ * What a slider seeds: its default, else v5's minimum, each moved to where the handle is drawn. v5
+ * seeds the minimum, which a range padding puts out of reach, and noUiSlider snaps a value off the
+ * step or track, so the handle would draw one value while the state held another that an untouched
+ * submit posts and the field's rules may refuse.
  */
 export function sliderSeed(config: SliderConfig): SliderValue {
     const seed = config.default ?? config.minValue ?? MIN;

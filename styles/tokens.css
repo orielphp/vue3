@@ -123,9 +123,8 @@
 }
 
 /*
- * Oriel-added surfaces (ADR-0010), layered so a host that redefines them the
- * ordinary way wins. All pairs clear WCAG AA (4.5:1) for normal text in both
- * modes.
+ * Oriel-added surfaces, layered so a host that redefines them the ordinary way wins. All pairs
+ * clear WCAG AA (4.5:1) for normal text in both modes.
  */
 @layer oriel-tokens {
     :root {

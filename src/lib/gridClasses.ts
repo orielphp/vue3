@@ -1,11 +1,9 @@
 /*
- * The ADR-0028 literal class tables. Tailwind cannot mint classes from runtime
- * JSON: the host compiles its stylesheet by scanning class literals, including
- * this package's built dist via the oriel.css `@source "../dist"` directive,
- * so every class the renderer can ever emit for the bounded layout vocabulary
- * (columns 1-12, spans 1-12 or "full", breakpoints default/sm/md/lg/xl/2xl)
- * is written out here as an authoring-time constant. Never build these
- * strings by concatenation; an interpolated class does not survive the scan.
+ * The literal layout class tables. Tailwind cannot mint classes from runtime JSON: the host
+ * compiles its stylesheet by scanning class literals, including this package's dist via
+ * oriel.css's `@source "../dist"`, so every class for the bounded vocabulary (columns 1-12, spans
+ * 1-12 or "full", breakpoints default/sm/md/lg/xl/2xl) is an authoring-time constant. Never build
+ * these by concatenation.
  */
 
 const BREAKPOINTS = ["default", "sm", "md", "lg", "xl", "2xl"] as const;
@@ -193,15 +191,11 @@ const COL_SPAN: Record<Breakpoint, Record<number | "full", string>> = {
 };
 
 /*
- * The ADR-0032 additions to the same mechanism: order and start across the
- * bounded 1-12, -1 to -12, and keyword vocabulary, the flex direction rows, and
- * the flex alignment rows. Same rule as above: every class is an authoring-time
- * literal, never built by concatenation, because the host's Tailwind scan reads
- * this package's dist as source.
+ * Order and start across the bounded 1-12, -1 to -12 and keyword vocabulary, plus the flex
+ * direction and alignment rows, as literals by the same rule.
  *
- * Order and start have no implicit base, unlike a span: CSS defaults order to 0
- * and start to auto, so a bare wire value emits its lg row alone rather than a
- * base row plus an lg row.
+ * Order and start have no implicit base, unlike a span: CSS defaults order to 0 and start to auto,
+ * so a bare wire value emits its lg row alone.
  */
 
 type OrderKey = number | "first" | "last";
@@ -554,15 +548,9 @@ const FLEX_FROM: Record<Breakpoint, string> = {
 };
 
 /**
- * The table layout Split's reflow table (ADR-0034 L1). The same bounded
- * breakpoint vocabulary FLEX_FROM rides, with the gap and cross-axis treatment
- * folded in per tier, because a Split changes all three at its breakpoint:
- * stacked and loosely spaced below it, a centred row from it. That is exactly
- * what v5's split.css does across its own five tiers.
- *
- * One contiguous literal per tier rather than an array of tokens: Tailwind does
- * not run at build time here, so the host's scan of the built dist has to find
- * these strings verbatim (the same constraint headerContentClass records).
+ * The table layout Split's reflow table. A Split changes gap and cross-axis treatment at its
+ * breakpoint as well as direction (stacked and loose below, a centred row from it), as v5's
+ * split.css does. One contiguous literal per tier, so the host's scan of dist finds it verbatim.
  */
 const SPLIT_FROM: Record<Breakpoint, string> = {
     "default": "flex-row items-center gap-3",
@@ -574,11 +562,9 @@ const SPLIT_FROM: Record<Breakpoint, string> = {
 };
 
 /**
- * The table layout Stack's three rhythm tiers (ADR-0034 L1), matching v5's
- * fi-gap-sm / fi-gap-md / fi-gap-lg. v5 reaches these with space-y-*; gap-* is
- * the same resolved spacing on a flex column and does not depend on child
- * ordering, so a stack whose first child is conditionally absent still spaces
- * correctly.
+ * The table layout Stack's three rhythm tiers, v5's fi-gap-sm/md/lg. v5 uses space-y-*; gap-*
+ * resolves to the same spacing on a flex column without depending on child order, so a
+ * conditionally absent first child still spaces correctly.
  */
 const STACK_SPACE: Record<number, string> = {
     1: "gap-1",
@@ -591,9 +577,8 @@ function isBreakpoint(value: string): value is Breakpoint {
 }
 
 function warnIgnored(prop: string, detail: unknown): void {
-    // ADR-0002 tolerant runtime: an out-of-vocabulary wire value warns and is
-    // ignored rather than throwing; the builder guard makes this unreachable
-    // for schemas built by the PHP package.
+    // An out-of-vocabulary wire value warns and is ignored rather than throwing; the builder guard
+    // makes this unreachable for PHP-built schemas.
     console.warn(`[oriel] Ignoring an out-of-vocabulary ${prop} value:`, detail);
 }
 
@@ -809,30 +794,19 @@ function signedClasses(value: unknown, prop: string, table: Record<Breakpoint, R
 }
 
 /**
- * The flex container's own classes: horizontal at every width unless `from`
- * names the breakpoint it becomes horizontal at, with the two bounded alignment
- * vocabularies. Vertical alignment defaults to start, the useful default for
- * panels of unequal height.
- */
-/**
- * The PINNED treatment (ADR-0082), applied while a sticky row is out of its own
- * place and held at the bottom of the viewport.
- *
- * `position: fixed` rather than `position: sticky`, and the choice is a
- * MEASUREMENT rather than a preference. `sticky` was tried first, on the
- * reasoning that the browser already does what v5's two observers are written
- * to reproduce; measured in the playground, the row scrolled clean out of view
- * (painted top -671 after an 800px scroll). A sticky element sticks within its
- * PARENT's box, and a row inside a flex-column page whose children each size to
- * their own content has no range to stick through, so the property engages
- * never. v5 uses fixed for exactly this reason, and so does this.
- *
- * The background and the padding are not decoration: a pinned row with a
- * transparent background lets the content it is holding still read through it,
- * which is worse than not pinning it at all.
+ * The pinned treatment, applied while a sticky row is out of its place and held at the bottom of
+ * the viewport. `position: fixed`, not `sticky`, as in v5: a sticky element sticks within its
+ * parent's box, and a row in a flex-column page whose children size to their content has no range
+ * to stick through (measured: the row scrolled out of view). The background and padding stop the
+ * content underneath reading through.
  */
 const FLEX_PINNED = ["fixed", "bottom-0", "z-10", "bg-background", "py-2", "shadow-lg"];
 
+/**
+ * The flex container's own classes: horizontal at every width unless `from` names the breakpoint
+ * it becomes horizontal at, with the two bounded alignment vocabularies. Vertical alignment
+ * defaults to start, the useful default for panels of unequal height.
+ */
 export function flexClasses(from: unknown, align: unknown, verticalAlignment: unknown, sticky?: unknown): string[] {
     const classes = ["flex", "gap-4"];
 
@@ -883,10 +857,9 @@ export function flexItemClasses(grow: unknown, order: unknown): string[] {
 }
 
 /**
- * A table layout Split container's own classes (ADR-0034 L1): a flex row that
- * stacks below its `from` breakpoint. An absent `from` means horizontal at
- * every width, which is both the unset default and what the "default"
- * breakpoint spells on the server.
+ * A table layout Split container's classes: a flex row that stacks below its `from` breakpoint. An
+ * absent `from` means horizontal at every width, which is also what the "default" breakpoint
+ * spells.
  */
 export function splitClasses(from: unknown): string[] {
     if (from === undefined || from === null) {
@@ -903,9 +876,8 @@ export function splitClasses(from: unknown): string[] {
 }
 
 /**
- * A table layout Stack container's own classes (ADR-0034 L1): a flex column
- * with a bounded rhythm tier and a cross-axis alignment drawn from the same
- * table the Flex node's verticalAlignment already uses.
+ * A table layout Stack container's classes: a flex column with a bounded rhythm tier and a
+ * cross-axis alignment from the Flex node's verticalAlignment table.
  */
 export function stackClasses(align: unknown, space: unknown): string[] {
     const classes = ["flex", "flex-col", pickAlignment(align, "align", FLEX_VERTICAL_ALIGN)];
@@ -926,31 +898,18 @@ export function stackClasses(align: unknown, space: unknown): string[] {
 }
 
 /**
- * A table layout Panel container's box (ADR-0034 L1). v5 paints
- * `bg-gray-50 ring-gray-950/5` in light and `bg-white/5 ring-white/10` in dark;
- * these are the Oriel token equivalents, so the box follows the host's theme
- * (ADR-0010) instead of pinning two literal greys that would ignore it.
+ * A table layout Panel container's box: Oriel token equivalents of v5's `bg-gray-50
+ * ring-gray-950/5` (light) and `bg-white/5 ring-white/10` (dark), so the box follows the host's
+ * theme.
  */
 export function panelClasses(): string[] {
     return ["rounded-lg bg-muted/40 p-4 ring-1 ring-border ring-inset"];
 }
 
 /**
- * The node types that render no box at all, so a layout container must not wrap
- * one in a grid or flex item (ADR-0049).
- *
- * `hidden` is the whole list today: its root element is an `<input type="hidden">`,
- * which the UA stylesheet paints `display: none !important`, so it takes no track
- * and adds no gap wherever it lands directly. An ITEM WRAPPER around it would,
- * though, because the wrapper is the grid item and nothing inside it can undo
- * that, which is exactly how a hidden field between two visible ones would paint
- * a blank cell.
- *
- * A type test rather than a registry flag: the containers already read their
- * children's own wire nodes to place them (a span belongs to the item, not to the
- * child's root), and this is the same kind of question about the same node. A
- * host-registered field that renders nothing would need its own answer, which is
- * a decision for the day one exists rather than a public flag invented now.
+ * The node types that render no box, so a layout container must not wrap one in a grid or flex
+ * item. `hidden` renders an `<input type="hidden">`, which takes no track, but a wrapper around it
+ * would be a grid item and paint a blank cell.
  */
 export function rendersNoBox(type: string): boolean {
     return type === "hidden";

@@ -6,18 +6,10 @@ import { textColorClass } from "@/lib/colorVariant";
 import { cn } from "@/lib/utils";
 
 /**
- * The icon on a CONTAINER's header (ADR-0086): one component behind `section`,
- * `callout` and `empty-state`, which is the whole reason the chrome is built
- * before the two components that consume it.
- *
- * It is DECORATIVE by construction, and that is the property the three
- * containers rely on. Each one's accessible name comes from its heading, so an
- * icon beside that heading is `aria-hidden` and contributes nothing — which is
- * also what keeps a collapsible section's trigger name unchanged when an icon
- * is added to its header (ADR-0028 L5, discharged and then asserted live).
- *
- * An unknown icon name resolves to null and renders nothing, the ADR-0002
- * tolerant runtime the registry already applies everywhere else.
+ * The icon on a container's header: one component behind `section`, `callout` and `empty-state`.
+ * Decorative by construction: each container's accessible name comes from its heading, so the icon
+ * is `aria-hidden`, which also keeps a collapsible section's trigger name unchanged. An unknown
+ * icon name resolves to null and renders nothing.
  */
 const props = defineProps<{
     icon?: string;

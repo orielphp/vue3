@@ -23,18 +23,14 @@ import { tagSurfaceClass } from "@/lib/colorVariant";
 import { tagSplitDelimiter } from "@/lib/tagSplit";
 import { useSortable } from "@vueuse/integrations/useSortable";
 
-// Free-text tags with autocomplete (ADR-0027 D7, listbox amendment 2026-07-19).
-// The value is always an array of strings. suggestions() are surfaced as a
-// filtered listbox anchored to the input (the reka Combobox + TagsInput
-// composition, hand-assembled here rather than through a shadcn wrapper whose
-// InputGroup shape does not fit tags). Enter/comma commit the typed free text;
-// Enter after roving into the list with the arrow keys commits the highlighted
-// suggestion; a pointer click commits one too. Child-key errors (tags.1)
-// aggregate under the field via the shared errors list.
-// showSuggestionsWhenEmpty defaults to true: the wire omits it at that default
-// and only emits false on opt-out. Vue coerces an absent boolean prop to false,
-// so withDefaults restores the browse-all default when the flag is absent (the
-// same pattern the DatePicker uses for native).
+// Free-text tags with autocomplete; the value is always an array of strings. suggestions() appear
+// as a filtered listbox anchored to the input (a hand-assembled reka Combobox and TagsInput
+// composition, since the shadcn wrapper's InputGroup shape does not fit tags). Enter or comma
+// commit the typed text; Enter after arrowing into the list commits the highlighted suggestion; a
+// click commits one too. Child-key errors (tags.1) aggregate under the field.
+//
+// showSuggestionsWhenEmpty defaults to true and is emitted only as false. Vue coerces an absent
+// boolean prop to false, so withDefaults restores browse-all.
 defineOptions({ orielReceivesNode: true });
 
 const props = withDefaults(
@@ -44,9 +40,8 @@ const props = withDefaults(
         default?: string[];
         translations?: { remove?: string; suggestions?: string; no_suggestions?: string };
         showSuggestionsWhenEmpty?: boolean;
-        // ADR-0089. splitKeys are KEY NAMES as event.key reports them, which
-        // is v5's vocabulary; the paste split derives its pattern from the
-        // same list, exactly as v5 does.
+        // splitKeys are key names as event.key reports them, v5's vocabulary; the paste split
+        // derives its pattern from the same list, as in v5.
         splitKeys?: string[];
         tagPrefix?: string;
         tagSuffix?: string;
@@ -61,9 +56,8 @@ const inputId = useId();
 const { model, errors, validate } = useOrielField<string[]>(() => props.name, props.default ?? []);
 const hasError = computed(() => errors.value.length > 0);
 
-// The one shared value model: both ComboboxRoot and TagsInputRoot bind it, so a
-// suggestion select and a free-text add both land in the same array. Writing
-// through it re-validates a live field.
+// The one shared value model: ComboboxRoot and TagsInputRoot both bind it, so a suggestion pick
+// and a free-text add land in the same array. Writing through it re-validates a live field.
 const tags = computed<string[]>({
     get: () => (Array.isArray(model.value) ? model.value : []),
     set: (value) => {
@@ -74,15 +68,13 @@ const tags = computed<string[]>({
     },
 });
 
-// The combobox query, shared with reka's ComboboxInput (its filterSearch).
+// The combobox query, shared with reka's ComboboxInput.
 const query = ref("");
 const { contains } = useFilter({ sensitivity: "base" });
 
-// The listbox open state is controlled so it opens on focus for the browse-all
-// case (reka's own openOnFocus does not reach the input through the as-child
-// TagsInput composition). We still mirror reka's own open/close decisions through
-// @update:open, so its blur-race carve-out (a pointer-down on a non-focusable
-// option does not close the list) and its close-on-select/escape are preserved.
+// The open state is controlled so the list opens on focus for browse-all (reka's openOnFocus does
+// not reach the input through the as-child composition). reka's own decisions are mirrored through
+// @update:open, so its blur-race carve-out and close-on-select and Escape are kept.
 const isOpen = ref(false);
 
 function openWhenBrowseAll(): void {
@@ -91,13 +83,10 @@ function openWhenBrowseAll(): void {
     }
 }
 
-// A native focus/click listener on the actual input, because reka's own
-// openOnFocus handler and a forwarded @focusin both fail to reach the input
-// through the as-child chain; this is the one reliable open-on-focus signal. The
-// input is held by a template REF on the INNER element of that chain rather than
-// looked up in the document: `useId()` is unique per APP INSTANCE, so two Oriel
-// apps on one page mint the same id and a `getElementById()` lookup binds both
-// mounts' listeners to whichever rendered first.
+// A native focus and click listener on the actual input, because reka's openOnFocus and a
+// forwarded @focusin both fail to reach it through the as-child chain. The input is held by a
+// template ref on the inner element rather than looked up in the document: `useId()` is unique per
+// app instance, so two Oriel apps on one page mint the same id.
 const inputRef = ref<ComponentPublicInstance | null>(null);
 let inputEl: HTMLElement | null = null;
 
@@ -120,8 +109,8 @@ const combo = useTagsCombobox({
     contains,
 });
 
-// Typing resets roving so a later plain Enter commits free text again; any commit
-// clears the query (reka clears on select, commitFreeText clears on free text).
+// Typing resets roving so a later plain Enter commits free text again; any commit clears the
+// query.
 watch(query, () => combo.resetRove());
 
 const suggestionsLabel = computed(() => props.translations?.suggestions ?? "Suggestions");
@@ -131,38 +120,29 @@ function removeLabel(tag: string): string {
     return (props.translations?.remove ?? "Remove :label").replaceAll(":label", tag);
 }
 
-// The conditional-Enter glue. Attached in the capture phase on the anchor (an
-// ancestor of the input) so it runs before reka's own keydown handlers on the
-// input: a plain Enter is intercepted and commits free text, stopping reka from
-// taking the auto-highlighted suggestion; a roved Enter is left to propagate so
-// reka commits the highlighted suggestion. Arrow keys only mark roving, then
-// propagate so reka moves the highlight.
+// The conditional-Enter handler, attached in the capture phase on the anchor so it runs before
+// reka's keydown handlers on the input: a plain Enter commits free text and stops reka taking the
+// auto-highlighted suggestion, while a roved Enter propagates so reka commits the highlight. Arrow
+// keys only mark roving, then propagate.
 const chipClass = computed(() => tagSurfaceClass(props.color));
 
 /*
- * v5 uses ONE list for two jobs (tags-input.js:76,91-99): the keys that commit
- * on keydown, and — escaped and joined into one alternation — the pattern that
- * splits pasted text. reka's TagsInputRoot takes a single `delimiter`, string
- * or RegExp, so the list becomes a RegExp for the paste half while the keydown
- * half stays in this component's own capture handler beside Enter.
- *
- * Absent, the delimiter stays the comma the field has always had, so a field
- * that never calls splitKeys() behaves exactly as before.
+ * v5 uses one list for two jobs: the keys that commit on keydown, and, escaped and joined, the
+ * pattern that splits pasted text. reka's TagsInputRoot takes a single `delimiter`, so the list
+ * becomes a RegExp for pasting while the keydown half stays in this component's capture handler.
+ * Absent, the delimiter is the comma.
  */
 const splitPattern = computed(() => tagSplitDelimiter(props.splitKeys));
 
 const tagList = ref<HTMLElement | null>(null);
 
 /*
- * The stored array IS the order, so a drag writes the field's own value and
- * nothing is arbitrated server-side.
+ * The stored array is the order, so a drag writes the field's own value.
  *
- * Bound exactly the way the Repeater binds its own (ADR-0043): a GETTER that
- * returns null when reordering is off, plus watchElement, because useSortable
- * otherwise only calls tryOnMounted(start) — bound once at mount or never,
- * which is the lifecycle that shipped broken there. Sortable then moves the
- * DOM node itself, so the node is put back before the order is applied through
- * state, leaving Vue's keyed render the single source of truth.
+ * Bound as the Repeater binds its own: a getter returning null when reordering is off, plus
+ * watchElement, since useSortable otherwise binds once at mount or never. Sortable moves the DOM
+ * node, so it is put back before the order is applied through state, leaving Vue's keyed render
+ * the source of truth.
  */
 let tagDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
@@ -187,9 +167,8 @@ useSortable(
                 tagDragOrigin = null;
             }
 
-            // Reordered by identity against the model rather than by taking the
-            // DOM's text: a chip's text node carries the prefix and suffix too,
-            // and those are presentation that never belonged to the value.
+            // Reordered by identity against the model rather than the DOM's text, which carries
+            // the prefix and suffix too.
             const reordered = order
                 .map((text) => tags.value.find((tag) => text === `${props.tagPrefix ?? ""}${tag}${props.tagSuffix ?? ""}`))
                 .filter((tag): tag is string => tag !== undefined);
@@ -202,9 +181,8 @@ useSortable(
 );
 
 function onKeydownCapture(event: KeyboardEvent): void {
-    // A split key commits the typed text exactly as Enter does. Checked before
-    // the Enter branch so a field declaring Enter among its keys cannot commit
-    // twice.
+    // A split key commits the typed text as Enter does, checked before the Enter branch so a field
+    // declaring Enter among its keys cannot commit twice.
     if (props.splitKeys?.includes(event.key) === true && !combo.roved.value) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -262,12 +240,12 @@ function onKeydownCapture(event: KeyboardEvent): void {
                     "
                     @keydown.capture="onKeydownCapture"
                 >
-                    <!-- as-child so the sortable container is a plain element
-                         rather than a component instance: reading $el off one
-                         inside a reactive getter makes Vue warn about
-                         enumerating an instance's keys, and the DOM is
-                         identical either way because reka merges onto the
-                         child it is given. -->
+                    <!--
+                      as-child so the sortable container is a plain element rather than a
+                      component instance: reading $el off one inside a reactive getter makes Vue
+                      warn about enumerating an instance's keys, and reka merges onto the child,
+                      so the DOM is identical.
+                    -->
                     <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :add-on-paste="true" :disabled="disabled">
                     <div ref="tagList" class="flex flex-1 flex-wrap items-center gap-1.5">
                         <TagsInputItem
@@ -277,10 +255,10 @@ function onKeydownCapture(event: KeyboardEvent): void {
                             data-oriel-tag
                             :class="cn('flex items-center rounded', chipClass, reorderable && !disabled && 'cursor-grab')"
                         >
-                            <!-- The affixes are presentation and never reach the
-                                 stored value, so they sit beside the text rather
-                                 than inside it: TagsInputItemText renders the tag
-                                 itself and nothing else. -->
+                            <!--
+                              The affixes are presentation and never reach the stored value, so
+                              they sit beside the text: TagsInputItemText renders the tag alone.
+                            -->
                             <span v-if="tagPrefix" class="ps-2 text-sm" aria-hidden="true">{{ tagPrefix }}</span>
                             <TagsInputItemText :class="cn('py-0.5 text-sm', tagPrefix ? 'ps-0.5' : 'ps-2', tagSuffix ? 'pe-0.5' : 'pe-2')" />
                             <span v-if="tagSuffix" class="pe-2 text-sm" aria-hidden="true">{{ tagSuffix }}</span>

@@ -1,12 +1,8 @@
 /**
- * The paste delimiter a tags field hands the vendored component, derived from
- * v5's `splitKeys()` (ADR-0089).
- *
- * v5 uses ONE list for two jobs (`forms/resources/js/components/tags-input.js`
- * `:76,91-99`): the keys that commit a tag on keydown, and the same strings
- * escaped into one alternation to split PASTED text. Only the second job is the
- * vendored component's, because reka takes a single `delimiter` matched against
- * input DATA while v5's entries are KEY NAMES.
+ * The paste delimiter a tags field hands the vendored component, derived from v5's `splitKeys()`.
+ * v5 uses one list both for the keys that commit a tag on keydown and, escaped into one
+ * alternation, to split pasted text. Only the second job is the vendored component's: reka matches
+ * a single `delimiter` against input data, while v5's entries are key names.
  */
 export function tagSplitDelimiter(keys: string[] | undefined): string | RegExp {
     if (keys === undefined || keys.length === 0) {
@@ -22,11 +18,8 @@ export function tagSplitDelimiter(keys: string[] | undefined): string | RegExp {
         return ",";
     }
 
-    // NO `g` flag, deliberately, and it is not cosmetic. reka calls BOTH
-    // `delimiter.test(event.data)` and `value.split(delimiter)` on this, and a
-    // g-flagged RegExp carries `lastIndex` across `test()` calls, so it answers
-    // true, false, true for the same input. `split()` behaves identically
-    // without the flag. v5 can use it safely because its pattern only ever
-    // reaches `split()`.
+    // No `g` flag: reka calls both `delimiter.test(event.data)` and `value.split(delimiter)` on
+    // this, and a g-flagged RegExp carries `lastIndex` across `test()` calls, answering true,
+    // false, true for the same input. `split()` behaves the same without it.
     return new RegExp(characters.map((key) => key.replace(/[/\-\\^$*+?.()|[\]{}]/g, "\\$&")).join("|"));
 }

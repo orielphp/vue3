@@ -5,33 +5,21 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import { textColor } from "@/lib/colorVariant";
 
 /**
- * The leading and trailing affixes shared by every surface the ADR-0060
- * `HasAffixes` concern serves: the text input, the tags input, the select, the
- * three date and time pickers, the colour picker, and the infolist text entry.
+ * The leading and trailing affixes for every surface the `HasAffixes` concern serves: the text
+ * input, tags input, select, three date and time pickers, colour picker and infolist text entry.
+ * Internal, never registered or exported.
  *
- * ONE COMPONENT RATHER THAN EIGHT COPIES, which is the renderer half of the D2
- * placement. An INTERNAL child per ADR-0016 — never registered, never exported —
- * so it adds no public surface.
+ * With no affixes it renders the slot bare, with no wrapper, so an untuned field keeps exactly its
+ * own DOM.
  *
- * WITH NO AFFIXES IT RENDERS THE SLOT BARE, with no wrapper element at all. That
- * is deliberate rather than an optimisation: every untuned field keeps exactly
- * the DOM it had before this shipped, so no existing geometry assertion, axe
- * scan or snapshot moves.
+ * The composition is v5's non-inline one: an affix beside the control rather than inside its
+ * border. v5's `inlinePrefix()` toggles between its two CSS compositions; Oriel draws one, so the
+ * inline setters are refused. The inline rendering would need shadcn-vue's `input-group` threaded
+ * through all the surfaces.
  *
- * THE COMPOSITION IS v5's NON-INLINE ONE, an affix sitting beside the control
- * rather than inside its border. v5 offers both through `inlinePrefix()`, whose
- * two states are its own CSS; Oriel draws one, and the inline setters are
- * refused rather than shipped as a flag with one live state. Reaching v5's
- * inline rendering would mean vendoring shadcn-vue's `input-group` and threading
- * it through all eight surfaces, which is its own decision rather than a rider
- * on this one.
- *
- * THE ICONS ARE DECORATIVE. Each carries `aria-hidden`, because the control is
- * already named by its label and an announced affix would give one field two
- * names. v5's affix icons are decorative too — `generate_icon_html()` bakes
- * `aria-hidden` into the SVG it emits — so this matches rather than diverges.
- * Affix TEXT is not hidden: a currency symbol or a unit is content a reader
- * needs, and it is the one part of an affix that carries meaning.
+ * The icons are decorative and `aria-hidden`: the control is named by its label, and an announced
+ * affix would give one field two names; v5's affix icons are decorative too. Affix text is not
+ * hidden: a currency symbol or a unit is content a reader needs.
  */
 const props = defineProps<OrielAffixProps>();
 
@@ -46,8 +34,8 @@ const affixed = computed(
         trailingIcon.value !== null,
 );
 
-// `gray` is the omitted default on the wire, so an unset colour resolves to the
-// same muted foreground the affix text uses rather than to inherited colour.
+// `gray` is the omitted default, so an unset colour resolves to the affix text's muted foreground
+// rather than inherited colour.
 const leadingColor = computed(() => textColor(props.prefixIconColor ?? "gray", "affix icon"));
 const trailingColor = computed(() => textColor(props.suffixIconColor ?? "gray", "affix icon"));
 </script>

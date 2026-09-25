@@ -9,49 +9,26 @@ import { CHART_SERIES_COLORS, chartChromeColors, chartColorValue, loadChart, onO
 import { resolveIcon } from "@/lib/iconRegistry";
 
 /**
- * ADR-0059: a chart.
+ * A chart. The fallback is the feature and the canvas the enhancement: a canvas exposes nothing to
+ * assistive technology, and axe cannot see the problem (no axe rule references `canvas`). The one
+ * rule that engages is `role-img-alt`, whose selector matches a canvas, so the role below turns a
+ * missing name into a Serious failure rather than silence.
  *
- * THE FALLBACK IS THE FEATURE, and the canvas is the enhancement over it. A
- * canvas exposes nothing to assistive technology, and axe cannot even see the
- * problem: axe-core contains no rule that references `canvas` at all, so a
- * nameless, roleless one passes a serious-level scan cleanly. The one rule that
- * does engage is `role-img-alt`, whose selector
- * `[role='img']:not(img, area, input, object)` DOES match a canvas, so adding
- * the role below turns a missing name into a Serious failure rather than
- * silence. That is why the role is added rather than avoided.
+ * Two halves, the WAI Complex Images shape. The short description is `role="img"` with an
+ * `aria-label` from the heading and description, as v5 ships. The long description is a real table
+ * of the same numbers, in one of three postures: `sr-only` by default, so the numbers stay in the
+ * document and every assertion reads them without a disclosure control most readers never open;
+ * `dataTable: "visible"` for a `<details>` disclosure; and `dataTable: "none"`, which removes it
+ * and leaves the author owing the canvas an equivalent. The hidden data table is a convention
+ * assembled from sources, not a documented standard.
  *
- * Two halves, which is the WAI Complex Images shape (a W3C non-normative
- * tutorial, cited as such):
- *
- * - the SHORT description, `role="img"` plus an `aria-label` built from the
- *   heading and description. This is exactly what v5.7.6 ships, and v5.6.7
- *   shipped nothing at all.
- * - the LONG description, a real table of the same numbers. AMENDED
- *   2026-08-11: it is now VISUALLY opt-in, with three states rather than one.
- *   By default the table renders `sr-only`, so the numbers stay in the
- *   document (and stay the surface every assertion reads) while the canvas is
- *   not followed by a disclosure control most readers never open.
- *   `dataTable: "visible"` reaches ADR-0059's shipped `<details>`, which is
- *   the posture the visible-beats-hidden argument was made for and which an
- *   author now elects per chart. `dataTable: "none"` removes the table
- *   altogether, and the author then owes the canvas an equivalent.
- *
- * The always-present hidden data table is CONVENTION assembled from parts (one
- * hedged WCAG 1.1.1 Understanding example, USWDS, Highcharts' on-demand
- * disclosure) rather than a documented standard, and it is recorded as
- * convention in ADR-0059 rather than cited as a rule.
- *
- * `dataTable` is a STRING on the wire rather than a boolean because the state
- * is three-valued and Vue coerces an absent boolean prop to `false` rather
- * than `undefined` — the trap the DatePicker's `native` and the TagsInput's
- * `showSuggestionsWhenEmpty` both recorded — which here would silently collapse
- * the screen-reader default into the "removed" case.
+ * `dataTable` is a string because the state has three values and Vue coerces an absent boolean
+ * prop to `false`, which would collapse the screen-reader default into "removed".
  */
 const props = defineProps<{
     heading?: string;
-    // ADR-0082: the empty state's own words and glyph, and the collapse pair.
-    // Each absent unless the author asked; the heading falls back to the
-    // localized string the translations bag already carries.
+    // The empty state's words and glyph, and the collapse pair, each absent unless asked for; the
+    // heading falls back to the localized string in the translations bag.
     emptyStateHeading?: string;
     emptyStateDescription?: string;
     emptyStateIcon?: string;
@@ -65,9 +42,8 @@ const props = defineProps<{
     options?: Record<string, unknown>;
     pollingInterval?: number;
     dataTable?: "visible" | "none";
-    // The data table's chrome (ADR-0061 Part 0b). Server-resolved through the
-    // ADR-0014 bag; the English defaults below are the tolerance fallback for a
-    // node built by something that predates the bag, never the source of truth.
+    // The data table's chrome, server-resolved; the English defaults are a fallback for a node
+    // built without the bag, never the source.
     translations?: Partial<Record<"data_table" | "label" | "point" | "value" | "no_data" | "series", string>>;
 }>();
 
@@ -92,37 +68,31 @@ useOrielPoll(
 const canvas = useTemplateRef<HTMLCanvasElement>("canvas");
 const container = useTemplateRef<HTMLElement>("container");
 
-// shallowRef, never a deep ref: a reactive Proxy around the instance breaks
-// Chart.js's own identity comparisons (the ADR-0057 Tiptap trap, same shape).
+// shallowRef, never a deep ref: a reactive Proxy around the instance breaks Chart.js's identity
+// comparisons.
 const chart = shallowRef<ChartLike | undefined>();
 const unavailable = ref(false);
 
 const series = computed(() => props.datasets ?? []);
 
 /**
- * A chart with nothing to plot (ADR-0082), which is v5's own `isEmpty()`:
- * `empty($this->getCachedData())`. The server refuses a chart with NO dataset
- * at all, so the empty case here is every declared series holding no points,
- * which is what a query that returned nothing produces.
+ * A chart with nothing to plot, v5's `isEmpty()`. The server refuses a chart with no dataset, so
+ * empty here is every series holding no points, what a query returning nothing produces.
  */
 const isEmpty = computed(() => series.value.every((dataset) => (dataset.data?.length ?? 0) === 0));
 
-// The empty state's own words. The heading falls back to the localized
-// `no_data` string the translations bag has carried since ADR-0061, so the
-// author's override is an override rather than the only source.
+// The heading falls back to the localized `no_data` string, so the author's text is an override
+// rather than the only source.
 const emptyHeading = computed(() => props.emptyStateHeading ?? tableChrome.value.no_data);
 const emptyIcon = computed(() => (props.emptyStateIcon === undefined ? null : resolveIcon(props.emptyStateIcon)));
 
-// ADR-0082: the collapse pair, over the shared CanBeCollapsed vocabulary the
-// server already carries for Section, Repeater and Builder. A chart MANDATES a
-// heading (the canvas has no other accessible name), so the ADR-0028 L5
-// constraint that the trigger is named by the heading is satisfied by
-// construction here rather than guarded as it is on a section.
+// The collapse pair, over the shared CanBeCollapsed vocabulary. A chart mandates a heading (the
+// canvas has no other name), so the trigger is always named by it.
 const isCollapsible = computed(() => props.collapsible === true || props.collapsed === true);
 const open = ref(props.collapsed !== true);
 const bodyId = useId();
 
-/** The canvas's accessible name, built the way v5.7.6 builds its own. */
+/** The canvas's accessible name, built as v5 builds it. */
 const accessibleLabel = computed(() =>
     [props.heading, props.description].filter((part): part is string => typeof part === "string" && part !== "").join(". "),
 );
@@ -130,13 +100,10 @@ const accessibleLabel = computed(() =>
 const plotsPoints = computed(() => props.type === "scatter" || props.type === "bubble");
 
 /**
- * The long description's posture. An absent prop is the screen-reader default,
- * and a chart whose canvas could not be drawn PROMOTES to the visible
- * disclosure, open — because at that point the table is the only rendering of
- * the numbers there is, which is the whole meaning of the fallback being the
- * feature. An explicit `none` is not promoted: the author declared they owe the
- * canvas an equivalent, and quietly reinstating ours would make that promise
- * untestable for them.
+ * The long description's posture. Absent is the screen-reader default, and a chart whose canvas
+ * could not be drawn promotes to the visible disclosure, open, since the table is then the only
+ * rendering of the numbers. An explicit `none` is not promoted: the author declared they owe the
+ * canvas an equivalent.
  */
 const tablePosture = computed<"visible" | "screen-reader" | "none">(() => {
     if (props.dataTable === "none") {
@@ -157,22 +124,19 @@ async function draw(): Promise<void> {
     let Chart;
 
     try {
-        // Guarded around the whole construction, not only the import: a throw
-        // anywhere inside an async draw() is an unhandled rejection nothing
-        // surfaces, and a silently blank canvas passes presence, axe and the
-        // data table alike.
+        // Guarded around the whole construction, not only the import: a throw inside an async
+        // draw() is an unhandled rejection, and a silently blank canvas passes presence, axe and
+        // the data table alike.
         Chart = await loadChart();
     } catch {
-        // The peer dependency is optional. A consumer who renders a chart
-        // without installing chart.js keeps the table, which is the whole
-        // point of the fallback being the feature.
+        // chart.js is an optional peer dependency; without it the table remains.
         unavailable.value = true;
 
         return;
     }
 
-    // Unmounted while chart.js loaded: a chart built now sits on a detached
-    // canvas that the unmount hook, already run, never destroys.
+    // Unmounted while chart.js loaded: a chart built now would sit on a detached canvas the
+    // already-run unmount hook never destroys.
     if (unmounted) {
         return;
     }
@@ -200,9 +164,8 @@ async function draw(): Promise<void> {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            // The canvas is decorative given the table beneath it, so the
-            // hover affordances stay, but nothing here is the only route to a
-            // number.
+            // The canvas is decorative beside the table, so hover affordances stay but nothing
+            // here is the only route to a number.
             plugins: {
                 legend: { display: series.value.length > 1, labels: { color: chrome.text } },
                 tooltip: { enabled: true },
@@ -218,19 +181,16 @@ async function draw(): Promise<void> {
     });
 }
 
-// The first draw is onMounted and NOT an immediate watcher, which is the
-// distinction a blank canvas taught: an immediate watcher runs during setup,
-// before the template ref exists, so draw() returned early and nothing ever
-// triggered it again. Presence, axe and the data table all passed on that,
-// which is rule 3(c) one level deeper than a layout flag.
+// The first draw is onMounted, not an immediate watcher: an immediate watcher runs during setup,
+// before the template ref exists, so draw() would return early and never run again.
 let unsubscribeTheme: (() => void) | undefined;
 let unmounted = false;
 
 onMounted(() => {
     void draw();
 
-    // A canvas holds painted literals, so a theme flip has to redraw it. v5
-    // watches the same pair of sources.
+    // A canvas holds painted literals, so a theme flip redraws it. v5 watches the same pair of
+    // sources.
     unsubscribeTheme = onOrielThemeChange(() => void draw());
 });
 
@@ -270,10 +230,10 @@ onUnmounted(() => {
         </CardHeader>
 
         <CardContent v-show="open" :id="bodyId">
-            <!-- ADR-0082: nothing to plot draws the empty state instead of an
-            empty canvas. The canvas is skipped entirely rather than drawn
-            blank, because a blank canvas with an accessible name announces a
-            chart that is not there. -->
+            <!--
+              Nothing to plot draws the empty state instead of an empty canvas: a blank canvas
+              with an accessible name announces a chart that is not there.
+            -->
             <div
                 v-if="isEmpty"
                 data-slot="chart-empty-state"
@@ -289,18 +249,20 @@ onUnmounted(() => {
                 <canvas v-if="!unavailable" ref="canvas" role="img" :aria-label="accessibleLabel" />
             </div>
 
-            <!-- The long description, in whichever of its three postures the
-            wire elected. Both rendered postures carry the same data-slot, so an
-            assertion that reads the numbers reads them either way; only the
-            wrapper differs, which is the whole change. -->
+            <!--
+              The long description in the posture the wire elected. Both rendered postures carry
+              the same data-slot, so an assertion reads the numbers either way.
+            -->
             <details v-if="tablePosture === 'visible'" data-slot="chart-table" class="mt-3" :open="unavailable">
                 <summary class="text-muted-foreground w-fit cursor-pointer text-sm underline-offset-4 hover:underline">
                     {{ tableChrome.data_table }}
                 </summary>
 
-                <!-- The scroll container belongs to the VISIBLE posture only:
-                a narrow viewport can scroll a painted table sideways, and there
-                is nothing to scroll inside `sr-only`. -->
+                <!--
+                  The scroll container belongs to the visible posture only: a narrow viewport can
+                  scroll a painted table sideways, and there is nothing to scroll inside
+                  `sr-only`.
+                -->
                 <div class="mt-2 overflow-x-auto">
                     <OrielChartTable :labels="labels" :datasets="series" :plots-points="plotsPoints" :caption="accessibleLabel" :chrome="tableChrome" />
                 </div>

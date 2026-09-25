@@ -1,38 +1,24 @@
 import { classifyFailure, type NonVisitFailure } from "@/lib/nonVisit";
 
 /**
- * ADR-0035 Part B applied to the one Oriel request that does NOT go through the
+ * The shared failure classification applied to the one Oriel request that does not go through the
  * non-visit seam: a Precognition validate-only call.
  *
- * Why it needs its own module. `form.validate()` returns the FORM, not the
- * promise (`@inertiajs/vue3` 3.6.1, `useForm.withPrecognition`), and the
- * precognition validator's own catch re-throws everything that is not a
- * cancellation and not a 422 (`laravel-precognition` 2.0.0,
- * `validator.js` the debounced validator's `.catch`). Nothing holds the derived
- * promise, so every `live()` blur and every wizard step gate has been leaving an
- * unhandled rejection behind on any other status. ADR-0041 recorded that as an
- * inherited property; this closes it.
+ * `form.validate()` returns the form, not the promise, and the precognition validator re-throws
+ * everything that is neither a cancellation nor a 422, so without this every `live()` blur and
+ * wizard step gate would leave an unhandled rejection on any other status.
  *
- * Why an unhandled-rejection listener rather than a status handler. The
- * precognition client routes exactly six statuses to a config callback (401,
- * 403, 404, 409, 422, 423) and rejects on everything else with no hook to catch
- * it, so 419, 429, and a dead network are structurally unreachable from the call
- * site. The guard is armed by the client's own `onStart` and disarmed by its
- * `onFinish`, both of which fire exactly once per REAL request (a debounced-away
- * call produces neither), so the window is the request and nothing wider.
+ * An unhandled-rejection listener rather than a status handler, because the precognition client
+ * routes only six statuses (401, 403, 404, 409, 422, 423) to a callback and rejects on the rest
+ * with no hook, so 419, 429 and a dead network are unreachable from the call site. The guard is
+ * armed by the client's `onStart` and disarmed by its `onFinish`, which fire once per real
+ * request, so the window is the request.
  *
- * What the classification can and cannot see, recorded rather than glossed. The
- * precognition client asserts the `Precognition` response header before it looks
- * at the status (`client.js`, `validatePrecognitionResponse`), and Laravel sets
- * that header in `HandlePrecognitiveRequests` by tapping the response on the way
- * back out. A failure rendered INSIDE that middleware therefore keeps its status
- * (a 422 from the FormRequest, a 429 from route-level `throttle`, a 500), and a
- * failure rendered OUTSIDE it does not: the header is missing, the client throws
- * a plain Error naming the missing middleware, and the real status is gone
- * before any caller can read it. The archetype is a 419, because CSRF is group
- * middleware and therefore always outer. Those land as `fatal`, which ADR-0035
- * already defines as the quiet case, and the wizard's own `unavailable` message
- * covers the one surface where silence would strand the reader.
+ * The client asserts the `Precognition` response header before reading the status, and Laravel
+ * sets it in `HandlePrecognitiveRequests` on the way out. A failure rendered inside that
+ * middleware keeps its status; one rendered outside it (a 419, since CSRF is outer group
+ * middleware) loses it and lands as `fatal`, the quiet case. The wizard's own `unavailable`
+ * message covers the one surface where silence would strand the reader.
  */
 
 /** What a caller does with a classified failure. Toasting is the caller's call. */
@@ -46,11 +32,10 @@ let reporter: PrecognitionReporter | undefined;
 let listening = false;
 
 /**
- * Whether a rejection is one of ours. Armed alone is not enough: an unrelated
- * rejection during the same window must still reach the console, so the reason
- * has to look like something the precognition transport produces — a response
- * carrying a status, its own "not a Precognition response" assertion, or a
- * transport error with no response at all (the offline case).
+ * Whether a rejection is one of ours. Being armed is not enough: an unrelated rejection in the
+ * same window must still reach the console, so the reason must look like something the
+ * precognition transport produces (a response with a status, its own "not a Precognition response"
+ * assertion, or a transport error with no response).
  */
 function isPrecognitionRejection(reason: unknown): boolean {
     if (armed === 0) {

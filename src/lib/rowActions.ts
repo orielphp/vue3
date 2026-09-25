@@ -1,8 +1,6 @@
-// A record action travels as an ordinary action node whose url or action may
-// carry the reserved {key} placeholder (ADR-0012 D4), or as an action-group node
-// whose children carry theirs (ADR-0015 D5). The table substitutes the key per
-// row before rendering, recursing through a group so a grouped action is
-// substituted identically to a flat one.
+// A record action travels as an ordinary action node whose url or action may carry the reserved
+// {key} placeholder, or as an action-group node whose children carry theirs. The table substitutes
+// the key per row, recursing through a group so a grouped action is substituted like a flat one.
 export interface RowActionNode {
     type: string;
     key?: string;
@@ -27,12 +25,10 @@ function hasStringPrefill(modal: unknown): modal is { prefill: string } {
 }
 
 /**
- * Returns a copy of the record action with the {key} placeholder in its url,
- * action, and modal prefill replaced by the row's key, URL-encoded so a key
- * that carries reserved characters stays a single path segment (for example
- * "a/b" becomes "a%2Fb"). A group carries no url, action, or modal of its own,
- * so the substitution recurses into its children to reach the grouped and
- * sectioned actions (ADR-0015 D5). The original node is never mutated.
+ * Returns a copy of the record action with the {key} placeholder in its url, action and modal
+ * prefill replaced by the row's key, URL-encoded so a key with reserved characters stays one path
+ * segment ("a/b" becomes "a%2Fb"). A group has no url, action or modal of its own, so the
+ * substitution recurses into its children. The original node is never mutated.
  */
 export function substituteRowActionKey(action: RowActionNode, key: string): RowActionNode {
     const encoded = encodeURIComponent(key);

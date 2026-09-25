@@ -28,14 +28,10 @@ import { Label } from "@/components/ui/label";
 import type { TableTr } from "@/lib/tableTranslations";
 import type { SavedViewItem, TableSavedViews } from "@/composables/orielTableState";
 
-// The saved views picker (ADR-0069): the list, the apply, the save affordance
-// and the per-view delete. Non-modal for the same axe reason the column manager
-// is: the trigger stays in the tab order and the overlay does not aria-hidden
-// the toolbar it sits in.
-//
-// EVERY PRIMITIVE HERE IS ALREADY VENDORED. The one thing that did not exist
-// anywhere in the tree was a name-entry affordance, and it is a plain vendored
-// Input inside a vendored Dialog rather than anything new.
+// The saved views picker: the list, the apply, the save affordance and per-view delete. Non-modal
+// for the column manager's axe reason: the trigger stays in the tab order and the overlay does not
+// aria-hide the toolbar. Every primitive is vendored; name entry is a vendored Input inside a
+// vendored Dialog.
 const props = defineProps<{
     savedViews: TableSavedViews;
     canPersistColumns: boolean;
@@ -54,14 +50,13 @@ const label = ref("");
 const includeColumns = ref(false);
 const processing = ref(false);
 
-// The trigger reads the applied view's name once one is applied, because "Views"
-// tells a reader nothing about what they are looking at and the name is the whole
-// point of the feature.
+// The trigger reads the applied view's name once one is applied, since "Views" tells a reader
+// nothing about what they see.
 const triggerLabel = computed(() => activeItem.value?.label ?? props.tr("savedViews", "Views"));
 
 /**
- * The apply is a NAVIGATION, and the radio group is only the affordance for it.
- * Selecting the already-active view is a no-op rather than a redundant visit.
+ * The apply is a navigation, and the radio group only its affordance. Selecting the active view is
+ * a no-op rather than a redundant visit.
  */
 function onSelect(key: string): void {
     if (key !== active.value) {
@@ -70,17 +65,14 @@ function onSelect(key: string): void {
 }
 
 /**
- * Saving posts to the app's own endpoint with the table's live query string
- * RIDING ALONG on the URL (ADR-0022), which is what lets the server capture the
- * state the reader is actually looking at through its own resolvers. The body
- * carries only what the server cannot know: the name, and the reader's column
- * state when the view is to keep it, since that lives in their localStorage and
- * has never been near the server.
+ * Saving posts to the app's endpoint with the table's live query string riding on the URL, so the
+ * server captures the state the reader sees through its own resolvers. The body carries only what
+ * the server cannot know: the name, and the reader's column state when kept, which lives in their
+ * localStorage.
  *
- * An ordinary Inertia visit rather than the non-visit seam, deliberately. Saving
- * a view is an infrequent, deliberate act whose whole point is that the page
- * comes back showing the new view in the list, so a full round trip means there
- * is no second copy of the list to reconcile and no new failure vocabulary.
+ * An ordinary Inertia visit rather than the non-visit seam: saving is an infrequent, deliberate
+ * act whose point is the page returning with the new view listed, so a full round trip leaves no
+ * second copy of the list to reconcile.
  */
 function save(): void {
     const endpoint = props.savedViews.save;
@@ -114,11 +106,10 @@ function save(): void {
 }
 
 /**
- * The `{key}` placeholder is substituted client side, the same convention a
- * modal prefill URL uses (ADR-0021). Whether this reader may delete this view is
- * the SERVER's answer, not this component's: the control is offered and the
- * boundary refuses, which is why a shared view someone else owns shows a delete
- * that answers 403 rather than a hidden control that lies about why.
+ * The `{key}` placeholder is substituted client side, as a modal prefill URL's is. Whether this
+ * reader may delete this view is the server's answer: the control is offered and the boundary
+ * refuses, so another owner's shared view shows a delete that answers 403 rather than a hidden
+ * control that lies about why.
  */
 function remove(key: string): void {
     const endpoint = props.savedViews.delete;
@@ -147,26 +138,23 @@ function remove(key: string): void {
                 <span class="max-w-40 truncate">{{ triggerLabel }}</span>
             </Button>
         </DropdownMenuTrigger>
-        <!-- The vendored content sizes itself to the TRIGGER
-        (`w-(--reka-dropdown-menu-trigger-width)`), and that is wrong here: a row
-        carries a label, up to two badges and a delete control, so at the trigger's
-        width the labels crushed to "Te…" and "U…". Found by the rule 3(b) visual
-        pass, not by a test, because presence assertions pass happily on an
-        unusable picker. Bounded on the other side too, so it cannot exceed a
-        narrow viewport. -->
+        <!--
+          The vendored content sizes itself to the trigger
+          (`w-(--reka-dropdown-menu-trigger-width)`), wrong here: a row holds a label, up to two
+          badges and a delete control, which crush at the trigger's width. Bounded on the other
+          side too, so it cannot exceed a narrow viewport.
+        -->
         <DropdownMenuContent
             align="end"
             data-slot="table-saved-views"
             class="w-auto min-w-64 max-w-[calc(100vw-2rem)]"
         >
-            <!-- The label sits INSIDE the radio group, and that placement is the
-            whole of a critical accessibility fix rather than a tidy-up. reka's
-            MenuGroup renders `aria-labelledby` unconditionally, pointing at an id
-            that only a MenuLabel inside the same group ever puts on an element;
-            with the label as a sibling the idref dangled, so the group had no
-            accessible name and axe raised a critical `aria-valid-attr-value`. It
-            went unseen for the life of ADR-0069 because a dangling idref is
-            reported as needs-review, which the gate could not read until now. -->
+            <!--
+              The label sits inside the radio group, a critical accessibility fix: reka's
+              MenuGroup renders `aria-labelledby` unconditionally, pointing at an id only a
+              MenuLabel inside the same group supplies, so as a sibling the idref dangled and axe
+              raised a critical `aria-valid-attr-value`.
+            -->
             <DropdownMenuRadioGroup :model-value="active">
                 <DropdownMenuLabel>{{ props.tr('savedViews', 'Views') }}</DropdownMenuLabel>
                 <div v-for="item in items" :key="item.key" class="flex items-center gap-1">
@@ -185,12 +173,12 @@ function remove(key: string): void {
                             {{ props.tr('savedViewShared', 'Shared') }}
                         </Badge>
                     </DropdownMenuRadioItem>
-                    <!-- A DropdownMenuItem rather than a Button, and this is a
-                    correctness fix rather than a style choice: `role="menu"`
-                    permits only menu-item children, so a plain <button> inside
-                    the content fails axe's aria-required-children at the CRITICAL
-                    level. The open-state scan caught it, which is exactly why the
-                    ADR-0009 gate scans open widgets and not only default renders. -->
+                    <!--
+                      A DropdownMenuItem rather than a Button: `role="menu"` permits only
+                      menu-item children, so a plain <button> fails axe's aria-required-children
+                      at critical. The open-state scan catches this, which is why the axe gate
+                      scans open widgets.
+                    -->
                     <DropdownMenuItem
                         v-if="props.savedViews.delete !== undefined"
                         class="size-7 shrink-0 justify-center p-0"

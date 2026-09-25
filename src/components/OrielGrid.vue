@@ -4,8 +4,7 @@ import OrielGridContext from "@/components/layout/OrielGridContext";
 import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
 import type { OrielNode } from "@/protocol";
 
-// The grid must read each child's columnSpan off the raw wire node, so it
-// renders its own subtree instead of taking rendered children.
+// The grid reads each child's columnSpan off the raw node, so it renders its own subtree.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{

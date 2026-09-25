@@ -7,20 +7,17 @@ import { sliderSeed, type SliderConfig, type SliderValue } from "@/lib/slider";
 import type { OrielNode } from "@/protocol";
 
 /**
- * v5's slider (ADR-0105): one or more handles along a track, drawn by noUiSlider
- * through `OrielSliderControl`, the one module that loads it. This adapter owns
- * the wire: the value, the frame's chrome, and the names the frame hands out.
- *
- * A track has no single labelable element, so the frame draws its label without
- * a `for` and hands back its id, which names the group and each handle, as v5's
- * `role="group"` and `aria-labelledby` do (`Slider.php:528-533`).
+ * v5's slider: one or more handles along a track, drawn by noUiSlider through
+ * `OrielSliderControl`, the one module that loads it. This adapter owns the wire: the value, the
+ * frame's chrome and the names the frame hands out. A track has no single labelable element, so
+ * the frame draws its label without a `for` and hands back its id, which names the group and each
+ * handle, as v5's `role="group"` and `aria-labelledby` do.
  */
 defineOptions({ orielReceivesNode: true });
 
-// `rtl` DEFAULTS TO UNDEFINED through withDefaults, and that is load-bearing:
-// Vue coerces an ABSENT boolean prop to `false`, which would read every slider
-// as told "not right to left" and lose the third state, where the track follows
-// the page's direction and a vertical one runs bottom to top.
+// `rtl` defaults to undefined through withDefaults: Vue coerces an absent boolean prop to `false`,
+// which would lose the third state, where the track follows the page's direction and a vertical
+// one runs bottom to top.
 const props = withDefaults(
     defineProps<
         OrielFieldProps &
@@ -36,11 +33,10 @@ const props = withDefaults(
 
 const { model, error, errors, validate, blurred } = useOrielField<SliderValue>(() => props.name, sliderSeed(props));
 
-// Every live slider validates, and so re-evaluates, on the change, as v5
-// entangles even a live(onBlur) slider live (`HasStateBindingModifiers.php`):
-// a tap on the track moves the handle without focusing it, so no blur would
-// ever follow. Leaving the slider therefore adds nothing for a live one, where
-// it would send the same round trip twice.
+// Every live slider validates, and so re-evaluates, on change, as v5 entangles even a live(onBlur)
+// slider live: a tap on the track moves the handle without focusing it, so no blur would follow.
+// Leaving the slider adds nothing for a live one, which would otherwise send the same round trip
+// twice.
 function changed(value: SliderValue): void {
     model.value = value;
 

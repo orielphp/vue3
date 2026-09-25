@@ -25,20 +25,14 @@ import {
 } from "@/lib/ruleTree";
 
 /**
- * One AND-list of the rule tree, and the recursion itself (ADR-0054 D1).
+ * One AND-list of the rule tree, and the recursion itself. The list holds rules and `or` nodes; an
+ * `or` node holds groups; a group is a list. This one component calling itself spells that shape,
+ * so an affordance added at the root exists at every depth.
  *
- * The list holds rules and `or` nodes; an `or` node holds groups; a group IS a
- * list. That two-level recursion is the whole shape, and it is spelled with
- * this one component calling itself rather than with a second component per
- * level, so an affordance added at the root is an affordance at every depth by
- * construction.
- *
- * DEPTH is passed down rather than derived, because the bound belongs to the
- * server: `RuleTree::parseList()` checks `$depth > $maxNestingDepth` BEFORE it
- * touches a child, with the root list at level 1, so a list at level d may hold
- * an `or` node only while `d < maxNestingDepth`. The client stops offering the
- * affordance at exactly the point the boundary would refuse it, which is what
- * keeps "the button was there" from ever meaning "and the tree was rejected".
+ * Depth is passed down rather than derived because the bound is the server's:
+ * `RuleTree::parseList()` checks `$depth > $maxNestingDepth` before touching a child, with the
+ * root at level 1, so a list at level d may hold an `or` node only while `d < maxNestingDepth`.
+ * The client stops offering the affordance exactly where the boundary would refuse it.
  */
 const props = defineProps<{
     nodes: DraftNode[];
@@ -49,9 +43,8 @@ const props = defineProps<{
     atMaxRules: boolean;
     /**
      * The constraint menu's layout, v5's `constraintPickerColumns()` and
-     * `constraintPickerWidth()`. Passed down the recursion rather than injected,
-     * for the reason `depth` is: a nested list draws the same menu, so it has to
-     * draw it the same way or the tree would change shape with its depth.
+     * `constraintPickerWidth()`, passed down like `depth` so a nested list draws the same menu the
+     * same way.
      */
     constraintPickerColumns?: number | Record<string, number>;
     constraintPickerWidth?: string;
@@ -60,21 +53,16 @@ const props = defineProps<{
     /** Rendered under the add controls when the tree is at its rule bound. */
     maxRulesNotice?: string;
     /**
-     * This list's dotted position path ("" at the root, "3" inside the third
-     * node, "3.2" one level further in), prefixed onto every position this list
-     * names (ADR-0054 D4, 2026-08-08).
-     *
-     * It exists because a bare index is ambiguous the moment the tree nests: at
-     * depth three every level rendered its own "Rule 1", so a reader met three
-     * controls all called "Remove rule 1" and four stacked borders that each
-     * said only "RULE GROUP". Position alone is only unique WITHIN a list, and
-     * the reader is looking at the whole tree.
+     * This list's dotted position path ("" at the root, "3" inside the third node, "3.2" one
+     * further), prefixed onto every position this list names. A bare index is unique only within a
+     * list, so at depth three every level would say "Rule 1" and a reader would meet several
+     * "Remove rule 1" controls.
      */
     path?: string;
     /**
-     * Applies a change to THIS list, inside the owner's closure. The list never
-     * writes to `nodes` itself: the adapter holds the one draft, and every level
-     * reaches it through an applier narrowed to its own slice.
+     * Applies a change to this list inside the owner's closure. The list never writes `nodes`
+     * itself: the adapter holds the one draft, and every level reaches it through an applier
+     * narrowed to its slice.
      */
     mutate: (apply: (nodes: DraftNode[]) => void) => void;
 }>();
@@ -86,10 +74,8 @@ const addDisabled = computed(() => props.disabled === true || props.atMaxRules);
 const pickerWidth = computed(() => pickerWidthClass(props.constraintPickerWidth, "constraintPickerWidth"));
 
 /*
- * The tracks ride a wrapper INSIDE the menu so the picker's own label never
- * becomes a grid cell, which is the Builder's lesson carried across rather than
- * relearned. gridColumnsClasses returns the track classes only, so `grid` is
- * supplied here (ADR-0063: every consumer owns its own display).
+ * The tracks ride a wrapper inside the menu so the picker's label never becomes a grid cell, as in
+ * the Builder. gridColumnsClasses returns track classes only, so `grid` is supplied here.
  */
 const pickerGridClasses = computed(() =>
     props.constraintPickerColumns === undefined
@@ -98,13 +84,9 @@ const pickerGridClasses = computed(() =>
 );
 
 /**
- * A nested list's own applier, derived from this one's.
- *
- * Every level reads its `nodes` and writes through `mutate`, which reaches back
- * to the ONE owner of the draft (the adapter's own ref) rather than editing the
- * array it was handed. That is unidirectional flow spelled for a recursive
- * structure, and it is the same shape `useItemCollection` gives the builder and
- * the repeater: the collection owns the array and the children get functions.
+ * A nested list's applier, derived from this one's. Every level reads its `nodes` and writes
+ * through `mutate`, which reaches the one owner of the draft rather than editing the array it was
+ * handed, the shape `useItemCollection` gives the builder and repeater.
  */
 function groupMutator(position: number, groupPosition: number): (apply: (nodes: DraftNode[]) => void) => void {
     return (apply) => props.mutate((nodes) => {
@@ -143,16 +125,15 @@ function removeAlternative(position: number, groupPosition: number): void {
     props.mutate((nodes) => {
         const node = nodes[position];
 
-        // Two groups are an `or`'s minimum: the boundary refuses a one-group
-        // `or` outright, so the affordance closes at two rather than letting the
-        // reader build a tree the server will not take.
+        // Two groups are an `or`'s minimum: the boundary refuses a one-group `or`, so the
+        // affordance closes at two.
         if (node !== undefined && isOrGroup(node) && node.groups.length > 2) {
             node.groups.splice(groupPosition, 1);
         }
     });
 }
 
-/** This row's own applier, narrowed from the list's to the one leaf it edits. */
+/** This row's applier, narrowed from the list's to the one leaf it edits. */
 function ruleMutator(position: number): (apply: (rule: DraftRule) => void) => void {
     return (apply) => props.mutate((nodes) => {
         const node = nodes[position];
@@ -163,14 +144,14 @@ function ruleMutator(position: number): (apply: (rule: DraftRule) => void) => vo
     });
 }
 
-/** This node's full path, so "Rule 2" at the root and "Rule 3.1.2" at depth three. */
+/** This node's full path: "Rule 2" at the root, "Rule 3.1.2" at depth three. */
 function positionOf(index: number): string {
     const own = String(index + 1);
 
     return props.path === undefined || props.path === "" ? own : `${props.path}.${own}`;
 }
 
-/** Whether a leaf is one the client will actually submit (ADR-0054 D4b/D2). */
+/** Whether a leaf is one the client will actually submit. */
 function incomplete(node: DraftNode): boolean {
     return !isOrGroup(node) && !ruleIsComplete(node, props.constraints);
 }
@@ -180,25 +161,19 @@ function incomplete(node: DraftNode): boolean {
     <div class="flex flex-col gap-3" data-slot="oriel-rule-list">
         <template v-for="(node, index) in nodes" :key="node.id">
             <!--
-                The conjunction between siblings is TEXT, not a border. A rule
-                list whose relationship is conveyed only by spacing reads as an
-                unordered pile to anyone not looking at it, and v5 spells it the
-                same way (a literal label between items rather than a styled
-                divider alone).
+              The conjunction between siblings is text, not a border: a list whose relationship is
+              conveyed only by spacing reads as an unordered pile to anyone not looking at it. v5
+              also spells it as a literal label.
             -->
             <p v-if="index > 0" class="text-muted-foreground text-xs font-medium uppercase" data-slot="oriel-rule-conjunction">
                 {{ tr("and") }}
             </p>
 
             <!--
-                A group gets a HEADER rather than a bare bordered box, and both
-                halves of it earn their place. The name makes the nesting
-                legible: at depth three a reader looking at four stacked borders
-                cannot tell which one they are inside, and a border is the only
-                other cue. And it gives the group's own remove control an
-                unambiguous home — floated into the card's corner it landed
-                within a few pixels of the FIRST RULE's remove control, so the
-                two dismissals of very different scopes sat side by side.
+              A group gets a header rather than a bare bordered box. The name makes the nesting
+              legible, since at depth three four stacked borders cannot tell a reader which one
+              they are in. And it gives the group's remove control its own home, away from the
+              first rule's remove control.
             -->
             <div
                 v-if="isOrGroup(node)"
@@ -208,10 +183,10 @@ function incomplete(node: DraftNode): boolean {
                 data-slot="oriel-rule-group"
             >
                 <div class="flex items-center justify-between gap-2">
-                    <!-- The group's own PATH, not the bare word (ADR-0054 D4).
-                    "Rule group 3.1" tells a reader at depth three which of four
-                    stacked borders they are inside; "Rule group" told them
-                    nothing, because every level said it. -->
+                    <!--
+                      The group's own path, not the bare word: "Rule group 3.1" tells a reader
+                      which stacked border they are inside.
+                    -->
                     <span class="text-muted-foreground text-xs font-medium uppercase" data-slot="oriel-rule-group-label">
                         {{ tr("group") }} {{ positionOf(index) }}
                     </span>
@@ -238,11 +213,10 @@ function incomplete(node: DraftNode): boolean {
                         {{ tr("or") }}
                     </p>
 
-                    <!-- The nesting STEP: a left accent rule plus real padding.
-                    Border inset alone gave 13px between levels (measured 928px
-                    at left 176 outside, 902px at left 189 inside), which reads
-                    as two boxes that happen to touch rather than as one inside
-                    the other. -->
+                    <!--
+                      The nesting step: a left accent rule plus real padding. Border inset alone
+                      reads as two boxes that happen to touch rather than one inside the other.
+                    -->
                     <div
                         class="border-muted-foreground/25 flex items-start gap-2 border-s-2 ps-3"
                         :data-alternative="groupIndex"
@@ -307,10 +281,11 @@ function incomplete(node: DraftNode): boolean {
                     class="grow"
                 />
 
-                <!-- ADR-0054 D2 (2026-08-08). A rule whose required setting is
-                still blank is NOT submitted, and says so where the reader is
-                looking rather than only in a count further down. v5 keeps such
-                a rule, applies nothing from it, and shows nothing at all. -->
+                <!--
+                  A rule whose required setting is blank is not submitted, and says so where the
+                  reader is looking. v5 keeps such a rule, applies nothing from it and shows
+                  nothing.
+                -->
                 <span
                     v-if="incomplete(node)"
                     class="text-muted-foreground shrink-0 text-xs font-medium uppercase"
@@ -335,11 +310,9 @@ function incomplete(node: DraftNode): boolean {
 
         <div class="flex flex-wrap gap-2">
             <!--
-                Non-modal, the ADR-0015 finding reused by the builder's own
-                picker: reka's modal dropdown aria-hides the focusable page
-                behind it, which fails axe's aria-hidden-focus and, on a table
-                page, hides the table. DismissableLayer still handles Escape and
-                outside click.
+              Non-modal: reka's modal dropdown aria-hides the focusable page behind it, failing
+              axe's aria-hidden-focus and hiding the table. DismissableLayer still handles Escape
+              and outside click.
             -->
             <DropdownMenu :modal="false">
                 <DropdownMenuTrigger as-child>
@@ -359,10 +332,11 @@ function incomplete(node: DraftNode): boolean {
                     <DropdownMenuLabel>{{ tr("constraintPicker") }}</DropdownMenuLabel>
 
                     <div :class="pickerGridClasses" data-slot="oriel-rule-picker-items">
-                        <!-- The icon is the author's, resolved through the ADR-0024
-                        D3 curated registry. There is no server default (ADR-0054
-                        D3), so a constraint with no icon() renders its label alone
-                        and the menu stays aligned either way. -->
+                        <!--
+                          The icon is the author's, from the curated registry. There is no server
+                          default, so a constraint with no icon() renders its label alone and the
+                          menu stays aligned.
+                        -->
                         <DropdownMenuItem
                             v-for="constraint in constraints"
                             :key="constraint.name"

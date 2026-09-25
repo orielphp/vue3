@@ -10,10 +10,9 @@ import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 import type { OrielNode } from "@/protocol";
 
-// An editable key-value field (ADR-0027 D8). The value is an object. Rows are
-// local state synced to the object, skipping empty and duplicate keys; a
-// duplicate key is blocked with an inline message (the client-side block the
-// maintainer elected). reorderable() adds a drag handle and an arrow-key path.
+// An editable key-value field whose value is an object. Rows are local state synced to the object,
+// skipping empty and duplicate keys; a duplicate key is blocked with an inline message.
+// reorderable() adds a drag handle and an arrow-key path.
 interface KeyValueTranslations {
     remove?: string;
     duplicate?: string;
@@ -26,14 +25,9 @@ interface Row {
     value: string;
 }
 
-// editableKeys, editableValues, addable, and deletable all default TRUE on
-// the wire (Filament's own defaults), so the builder omits every one of them
-// at that default per ADR-0002 canonical form and emits only the false case.
-// Vue coerces an absent boolean prop to false rather than undefined, so
-// withDefaults restores the true default when a flag is absent, the same
-// pattern OrielDatePicker's native and OrielTagsInput's
-// showSuggestionsWhenEmpty use. Getting this wrong would lock every
-// existing key-value field in the codebase the moment these props landed.
+// editableKeys, editableValues, addable and deletable default to true, as in v5, so the wire emits
+// only false. Vue coerces an absent boolean prop to false, so withDefaults restores the defaults;
+// otherwise every key-value field would lock.
 defineOptions({ orielReceivesNode: true });
 
 const props = withDefaults(
@@ -64,8 +58,8 @@ function objectToRows(source: Record<string, string>): Row[] {
 
 const rows = ref<Row[]>(objectToRows(model.value));
 
-// A row is a duplicate when its non-empty key already appeared in an earlier
-// row. Those rows are excluded from the object and flagged inline.
+// A row is a duplicate when its non-empty key appeared in an earlier row; such rows are excluded
+// from the object and flagged inline.
 const duplicateIds = computed<Set<number>>(() => {
     const seen = new Set<string>();
     const duplicates = new Set<number>();
@@ -128,8 +122,8 @@ function updateValue(row: Row, value: string | number): void {
     sync();
 }
 
-// Rebuild rows only on an external model change (a reset), never on our own
-// sync, so typing does not lose cursor position.
+// Rows are rebuilt only on an external model change (a reset), never on our own sync, so typing
+// keeps the cursor.
 watch(
     () => model.value,
     (value) => {
@@ -175,43 +169,23 @@ function onReorderKeydown(event: KeyboardEvent, index: number): void {
     }
 }
 
-// The field-level error list and the whole-field invalid treatment come from the
-// server only. A client-known duplicate key is a per-row condition (the offending
-// row's key input is flagged and described inline), not a whole-field state, so it
-// is deliberately kept out of the field-level treatment (ADR-0027 amendment). The
-// still-deferred server-side per-item error routing is a separate, unchanged gap.
+// The field-level error list and invalid treatment come from the server only. A client-known
+// duplicate key is a per-row condition, flagged on the offending row's key input, not a
+// whole-field state.
 const displayErrors = computed(() => (errors.value.length > 0 ? errors.value : undefined));
 
 const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 
-// Pointer drag through sortablejs (already a dependency), matched by the arrow
-// key path above so the reorder is reachable without a mouse (ADR-0025 D5).
+// Pointer drag through sortablejs, matched by the arrow-key path above so the reorder is reachable
+// without a mouse.
 const rowsContainer = ref<HTMLElement | null>(null);
 
 /**
- * Bound through useSortable, like its three siblings (OrielRepeater,
- * OrielBuilder, OrielTable) rather than through a Sortable.create() in
- * onMounted, which is what this file did until 2026-09-04. Of the three defects
- * OrielRepeater's own note records for that pattern, TWO DO NOT APPLY here and
- * were checked before the swap: rowsContainer sits behind no v-if, so there is
- * always an element at mount, and the container's only child is the row v-for,
- * so nothing else can become a drag source and the index arithmetic cannot
- * skew. Neither is a reason to convert; being the one consumer that binds a
- * shared dependency its own way is.
+ * Bound through useSortable, like OrielRepeater, OrielBuilder and OrielTable. watchElement lets a
+ * node re-rendered with reorderable turned on bind for the rest of the page.
  *
- * watchElement mirrors the sibling deliberately. It is not needed for the
- * v-if case, which does not exist here, but reorderable arrives on the wire and
- * a node re-rendered from false to true would otherwise stay unbound for the
- * life of the page.
- *
- * THE THIRD DEFECT STILL APPLIES AND IS NOT FIXED HERE. OrielRepeater reverts
- * Sortable's own DOM mutation to the captured origin before applying the
- * reorder through state, so Vue's keyed render stays the single source of
- * truth; this handler calls move() straight out of onEnd with no such revert.
- * That is a behaviour fix, filed separately as a red-first candidate, and this
- * commit is behaviour-preserving: passing onEnd overrides useSortable's own
- * default onUpdate (moveArrayElement, which would have reverted), so the swap
- * changes nothing about what a drop does.
+ * Unlike OrielRepeater, this does not revert Sortable's own DOM mutation before applying the
+ * reorder through state: onEnd calls move() directly, overriding useSortable's default onUpdate.
  */
 useSortable(
     () => (props.reorderable === true ? rowsContainer.value : null),
@@ -247,14 +221,11 @@ useSortable(
         :slots="node?.slots"
     >
         <!--
-            No single element is this field's control (it is a variable-length
-            list of key/value row pairs), so the group container carries both the
-            name and the description, per the frame's own carve-out for a
-            composite control. It is named by `aria-labelledby` against the
-            label the frame draws -- the frame hands that id out as `labelledBy`
-            for exactly this case, so a composite control keeps the programmatic
-            link to its visible label rather than carrying an `aria-label` copy
-            of the same string.
+          No single element is this field's control (a variable-length list of row pairs), so the
+          group container carries the name and the description, the frame's carve-out for a
+          composite control. It is named by `aria-labelledby` against the frame's label, which the
+          frame hands out as `labelledBy`, keeping the link to the visible label rather than an
+          `aria-label` copy.
         -->
         <template #control="{ describedBy, labelledBy }">
             <div
@@ -289,12 +260,12 @@ useSortable(
                             >
                                 <GripVertical class="size-4" />
                             </button>
-                            <!-- A locked field is readonly rather than disabled (ADR-0060), so
-                                 it keeps its place in the tab order -- but readonly alone
-                                 looks exactly like an editable input, leaving nothing to
-                                 say the lock exists. The muted fill is that signal, and it
-                                 is a fill rather than a text treatment so the value keeps
-                                 its full contrast. -->
+                            <!--
+                              A locked field is readonly rather than disabled, so it keeps its tab
+                              stop, but readonly alone looks editable. The muted fill signals the
+                              lock, as a fill rather than a text treatment so the value keeps full
+                              contrast.
+                            -->
                             <Input
                                 :model-value="row.key"
                                 class="flex-1 read-only:bg-muted/50"
@@ -328,9 +299,11 @@ useSortable(
                                 <X class="size-4" />
                             </Button>
                         </div>
-                        <!-- The duplicate message is scoped to the offending row and links
-                             to its key input through aria-describedby, so the whole field
-                             is not flagged for a per-row, client-known condition. -->
+                        <!--
+                          The duplicate message is scoped to the offending row and linked to its
+                          key input through aria-describedby, so the whole field is not flagged
+                          for a per-row condition.
+                        -->
                         <p
                             v-if="duplicateIds.has(row.id)"
                             :id="duplicateMessageId(row.id)"

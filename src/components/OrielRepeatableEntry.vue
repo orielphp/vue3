@@ -3,14 +3,12 @@ import type { OrielNode } from "@/protocol";
 import { computed, useSlots } from "vue";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 
-// The server already expanded this into one `stack` child node per item
-// (ADR-0036); it does no per-item resolution of its own and renders its
-// children through the ordinary OrielNodeRenderer recursion via the default
-// slot, exactly like OrielStack. The only thing it adds is the optional
-// group label, a visual divider between items, and the empty state below.
+// The server already expanded this into one `stack` child per item, so it does no per-item
+// resolution and renders its children through the default slot, like OrielStack. It adds only the
+// optional group label, a divider between items, and the empty state.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
-/** One heading of the `table()` presentation (ADR-0036 amendment 2026-07-29). */
+/** One heading of the `table()` presentation. */
 interface RepeatableTableColumn {
     label: string;
     alignment?: string;
@@ -19,41 +17,29 @@ interface RepeatableTableColumn {
     hiddenHeaderLabel?: boolean;
 }
 
-// `contained` defaults to TRUE on the wire, so only `false` is ever sent. Vue
-// coerces an ABSENT Boolean prop to false, which would invert that default and
-// silently ship the uncontained rendering everywhere, so the wire default is
-// restated here rather than inferred from undefined. This is the same trap the
-// DatePicker `native` flag, the TagsInput `showSuggestionsWhenEmpty` flag, and
-// the Tabs `contained` flag each hit; withDefaults is the standing answer.
+// `contained` defaults to true, so only `false` is sent. Vue coerces an absent boolean prop to
+// false, which would invert the default, so withDefaults restates it.
 const props = withDefaults(
     defineProps<{
-    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    /** The raw wire node, for its extra-content slots. */
     node?: OrielNode;
         label?: string;
-        // Suppresses the group label visually, keeping it as an accessible name,
-        // the same v5 semantics OrielEntryFrame carries for a leaf entry.
+        // Hides the group label visually, keeping it as the accessible name, as OrielEntryFrame
+        // does for a leaf entry.
         hiddenLabel?: boolean;
-        // Rendered only when the collection expanded to nothing. Read here rather
-        // than in the frame because a repeatable has no frame: it names no scalar
-        // value of its own, so its "blank" is the absence of children.
+        // Rendered only when the collection expanded to nothing. Read here because a repeatable
+        // has no frame: it has no scalar value, so its blank is the absence of children.
         placeholder?: string;
-        // Present exactly when the author called table(). Its presence switches the
-        // PRESENTATION and nothing else: the children below are byte-identical to
-        // the ones the stacked rendering receives, because the rows are the same
-        // expanded item schema either way.
+        // Present exactly when the author called table(), switching the presentation and nothing
+        // else: the children are identical to the stacked rendering's.
         tableColumns?: RepeatableTableColumn[];
-        // ADR-0049: the item track count, absent meaning one.
+        // The item track count; absent means one.
         grid?: number;
-        // ADR-0049: each item as a card. A DELIBERATE BREAKING default change,
-        // taken to match Filament v5, whose repeatable entries are contained
-        // unless the author opts out.
+        // Each item as a card, contained by default as in v5.
         contained?: boolean;
         /**
-         * ADR-0085. `extraEntryWrapperAttributes()` targets the entry's wrapper,
-         * and this adapter draws its own (`data-slot="repeatable-entry"` below)
-         * rather than mounting `OrielEntryFrame` — "a repeatable has no frame"
-         * per the ADR-0036 note above — so the bag binds here directly instead
-         * of forwarding through a frame that does not exist for this type.
+         * This adapter draws its own wrapper (`data-slot="repeatable-entry"`) rather than mounting
+         * `OrielEntryFrame`, so the bag binds here directly.
          */
         extraEntryWrapperAttributes?: Record<string, unknown>;
     }>(),
@@ -63,10 +49,8 @@ const props = withDefaults(
 const slots = useSlots();
 
 /**
- * An empty collection emits NO `children` key at all (canonical
- * minimisation), and OrielNodeRenderer only installs a default slot when
- * there is at least one child, so an absent default slot IS the empty state.
- * Nothing about item count has to cross the wire for this to be decidable.
+ * An empty collection emits no `children` key, and OrielNodeRenderer installs a default slot only
+ * for at least one child, so an absent default slot is the empty state.
  */
 function isEmpty(): boolean {
     return slots.default === undefined;
@@ -76,17 +60,13 @@ const columns = computed<RepeatableTableColumn[]>(() => props.tableColumns ?? []
 const isTable = computed(() => columns.value.length > 0);
 
 /**
- * The stacked presentation's item container (ADR-0049).
+ * The stacked presentation's item container. The track count reads through the grid's literal
+ * class table, so an out-of-vocabulary count is tolerated as a Grid's is. It stacks below `sm`,
+ * the breakpoint the table presentation reflows at: two items side by side on a phone are two
+ * unreadable columns.
  *
- * The track count is read through the ADR-0028 literal class table rather than
- * a second one of its own, so an out-of-vocabulary count is tolerated exactly
- * the way a Grid's is. It stacks below `sm` and only splits from there, the
- * same breakpoint the table presentation above reflows at: two items side by
- * side on a phone are two unreadable columns.
- *
- * A contained item is a card, and cards carry their own edges, so `divide-y`
- * belongs only to the uncontained single-column case, which is the rendering
- * every repeatable had before this record.
+ * A contained item is a card with its own edges, so `divide-y` belongs only to the uncontained
+ * single-column case.
  */
 const CARD_ITEM_CLASS = "[&>*]:rounded-xl [&>*]:border [&>*]:bg-card [&>*]:p-4 [&>*]:text-card-foreground";
 
@@ -105,16 +85,11 @@ const itemsClass = computed<string[]>(() => {
 });
 
 /**
- * The column track list, inherited by every item row through a custom property
- * rather than written onto each one, because the rows arrive through a slot and
- * cannot be given an inline style from here. A declared width becomes its own
- * track; everything else shares the remaining space, with `minmax(0, 1fr)`
- * rather than `1fr` so a long unbroken value shrinks instead of forcing the
- * whole row wider than its container.
- *
- * Interpolated Tailwind classes are not generatable by the consumer's scanner
- * (the same reason OrielStack applies its gap inline), so the tracks are a
- * style, and only the fixed literals below are classes.
+ * The column track list, inherited by every item row through a custom property because the rows
+ * arrive through a slot and cannot take an inline style from here. A declared width becomes its
+ * own track; the rest share the remaining space with `minmax(0, 1fr)`, so a long unbroken value
+ * shrinks rather than widening the row. The tracks are a style because interpolated classes are
+ * not generatable by the consumer's scanner.
  */
 const gridStyle = computed(() => ({
     "--oriel-repeatable-columns": columns.value
@@ -123,11 +98,8 @@ const gridStyle = computed(() => ({
 }));
 
 /**
- * v5 applies a column's alignment to its HEADING only; a body cell gets no
- * alignment class at all. Oriel agrees, and an author aligning the VALUES does
- * it on the child entry, which already carries alignment() of its own
- * (ADR-0036). Recorded rather than silently narrowed: it is the same split v5
- * has, reached by reading its blade rather than by guessing.
+ * v5 applies a column's alignment to its heading only, and so does Oriel; an author aligning
+ * values does it on the child entry, which has its own alignment().
  */
 function headingClass(column: RepeatableTableColumn): string[] {
     const classes = [column.wrapHeader === true ? "whitespace-normal" : "whitespace-nowrap"];
@@ -143,8 +115,7 @@ function headingClass(column: RepeatableTableColumn): string[] {
 </script>
 
 <template>
-    <!-- v-bind after data-slot, the family's one collision rule: the author's
-         key wins. See fields/OrielFieldFrame.vue for why it is that way round. -->
+    <!-- v-bind after data-slot, so the author's key wins; see fields/OrielFieldFrame.vue. -->
     <div data-slot="repeatable-entry" v-bind="extraEntryWrapperAttributes">
         <div
             v-if="label"
@@ -153,26 +124,25 @@ function headingClass(column: RepeatableTableColumn): string[] {
         >
             {{ label }}
         </div>
-        <!-- An empty collection with no placeholder renders nothing at all,
-             matching what a blank leaf entry does with no placeholder. The
-             headings still arrived on the wire; drawing a headed table over no
-             rows would be a worse answer than the entry's own empty state. -->
+        <!--
+          An empty collection with no placeholder renders nothing, as a blank leaf entry does; a
+          headed table over no rows would be worse than the empty state.
+        -->
         <div v-if="isEmpty() && placeholder !== undefined" class="mt-1" data-slot="repeatable-entry-placeholder">
             {{ placeholder }}
         </div>
 
-        <!-- THE TABLE PRESENTATION. Rows below the `sm` breakpoint stay stacked
-             label/value blocks and become a real grid above it, which is the
-             shape v5 reaches with a container query; a viewport breakpoint is
-             the honest simplification, since Oriel's repeatable is not inside a
-             resizable panel the way v5's is.
+        <!--
+          The table presentation. Below `sm` rows stay stacked label and value blocks and become a
+          grid above it, the shape v5 reaches with a container query; a viewport breakpoint
+          suffices, since Oriel's repeatable is not in a resizable panel.
 
-             Every cell KEEPS its own <dt> label, visually hidden once the
-             heading row appears. v5 removes it at that width and leans on a
-             real <th scope="col">; these rows are divs, so no th could be
-             associated with them, and a removed label would leave each cell
-             unnamed. The heading row is therefore aria-hidden: it is the
-             VISUAL naming, and the cells carry the programmatic one. -->
+          Every cell keeps its own <dt> label, visually hidden once the heading row appears. v5
+          removes it and relies on a real <th scope="col">; these rows are divs, so no th can
+          associate with them, and a removed label would leave each cell unnamed. The heading row
+          is therefore aria-hidden: it is the visual naming, and the cells carry the programmatic
+          one.
+        -->
         <div
             v-else-if="isTable && !isEmpty()"
             data-slot="repeatable-entry-table"
@@ -203,9 +173,10 @@ function headingClass(column: RepeatableTableColumn): string[] {
             </div>
         </div>
 
-        <!-- Uncontained and ungridded, divide-y borders fall only BETWEEN items
-             (never before the first or after the last), so no first-child
-             exception is needed here. -->
+        <!--
+          Uncontained and ungridded, divide-y draws borders only between items, so no first-child
+          exception is needed.
+        -->
         <div
             v-else-if="!isEmpty()"
             :class="itemsClass"

@@ -11,27 +11,18 @@ import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
 
 /**
- * A segmented single- or multi-choice field (ADR-0091).
+ * A segmented single- or multi-choice field on native inputs.
  *
- * IT RENDERS ON NATIVE INPUTS, and that is a decision rather than a shortcut.
- * v5's control is a hidden `<input type="radio">` or `<input type="checkbox">`
- * with a `<label for>` styled as a button
- * (`forms/src/Components/ToggleButtons.php:130-141` at v5.8.4), and its
- * container is `role="radiogroup"` when single, `role="group"` when multiple
- * (`:94`). shadcn-vue's `toggle-group` is the wrong primitive for it: measured
- * at the installed reka-ui 2.10.1, `ToggleGroupRoot` emits `role="group"`
- * (`ToggleGroupRoot.js:96`) and its items are `aria-pressed` buttons, so a
- * single-select built on it would either announce a mutually exclusive choice
- * as a row of independent toggles, or carry `role="radiogroup"` over children
- * that are not radios — the invalid ARIA relationship this project refuses to
- * reproduce. A native input is also the thing ADR-0083 D3 found missing from
- * both of Oriel's editable boolean controls, so this surface has it by
- * construction: real group semantics, real keyboard behaviour, real form
- * participation, none of it emulated.
+ * v5's control is a hidden `<input type="radio">` or `<input type="checkbox">` with a `<label
+ * for>` styled as a button, its container `role="radiogroup"` when single and `role="group"` when
+ * multiple. shadcn-vue's `toggle-group` is the wrong primitive: reka's `ToggleGroupRoot` emits
+ * `role="group"` with `aria-pressed` buttons, so a single-select would announce an exclusive
+ * choice as independent toggles, or put `role="radiogroup"` over non-radios, an invalid ARIA
+ * relationship. Native inputs give real group semantics, keyboard behaviour and form
+ * participation.
  *
- * The input is hidden but NOT removed from the tab order, so it is still the
- * control the reader focuses and operates; the focus ring is drawn on the label
- * through `peer-focus-visible`.
+ * The input is hidden but stays in the tab order, so it is still the control the reader focuses;
+ * the focus ring draws on the label through `peer-focus-visible`.
  */
 interface ToggleOption {
     value: string | number | boolean;
@@ -92,10 +83,9 @@ function select(value: ToggleOption["value"], checked: boolean): void {
 }
 
 /**
- * The button treatment. An UNSELECTED option is an outline button whatever its
- * colour, because a row where every option is painted in its own colour says
- * nothing about which one is chosen; the colour is what SELECTION looks like.
- * v5 reaches the same place through its own `fi-btn` colour states.
+ * The button treatment. An unselected option is an outline button whatever its colour, since a row
+ * painted in every option's colour says nothing about which is chosen; colour is what selection
+ * looks like, as in v5's `fi-btn` states.
  */
 function surfaceFor(value: ToggleOption["value"]): string {
     if (!isSelected(value)) {
@@ -109,8 +99,8 @@ function surfaceFor(value: ToggleOption["value"]): string {
 
 const containerClass = computed(() => {
     if (props.grouped === true) {
-        // One segmented bar: the buttons share edges, so only the outer corners
-        // round and the inner borders collapse into one.
+        // One segmented bar: the buttons share edges, so only the outer corners round and inner
+        // borders collapse into one.
         return "flex w-fit flex-row items-stretch [&>*>label]:rounded-none [&>*:first-child>label]:rounded-l-md [&>*:last-child>label]:rounded-r-md [&>*:not(:first-child)>label]:-ms-px";
     }
 
@@ -122,20 +112,11 @@ const containerClass = computed(() => {
 });
 
 /**
- * TRUNCATION BELONGS TO THE GRID AND NOWHERE ELSE, and the reason is that only
- * the grid has a width the button did not choose. `columns(n)` gives every
- * button a fixed track, so a long word has to be cut rather than allowed to
- * overflow its neighbour. An inline row wraps instead, and a joined bar is
- * `w-fit` and sized BY its content, so `truncate` there cuts a label to fit a
- * width that was derived from the label — which painted "Team only" as
- * "Team on..." with empty space beside it.
- *
- * Found by the visual pass, and the FIRST measurement of it was wrong in the
- * way this project has already recorded once: an assertion on the BUTTON's
- * scroll extent saw nothing, because the button is not the element that
- * overflows, and a `+ 1` tolerance meant to absorb sub-pixel noise then
- * swallowed the one pixel the SPAN was over by. The browser assertion measures
- * the span, with no tolerance.
+ * Truncation belongs to the grid alone, because only the grid gives a button a width it did not
+ * choose: `columns(n)` gives each button a fixed track, so a long word is cut rather than
+ * overflowing. An inline row wraps instead, and a joined bar is `w-fit`, sized by its content, so
+ * `truncate` there would cut a label to fit a width derived from that label. The browser assertion
+ * measures the span, which is the element that overflows, with no tolerance.
  */
 const truncates = computed(() => props.grouped !== true && props.inline !== true);
 const optionWrapperClass = computed(() => (truncates.value ? "relative min-w-0" : "relative shrink-0"));
@@ -171,11 +152,11 @@ const gridStyle = computed(() =>
         :label-for="false"
         :slots="node?.slots"
     >
-        <!-- Like a radio group, this has no single labelable control, so the
-        frame is told not to point its label's `for` anywhere and the container
-        names itself against that label instead. describedBy goes on the
-        container for the same reason. v5 reaches the identical conclusion from
-        the other direction, passing `labelTag: 'div'` rather than a label. -->
+        <!--
+          Like a radio group this has no single labelable control, so the frame's label points its
+          `for` nowhere and the container names itself against that label, with describedBy on the
+          container. v5 reaches the same answer by passing `labelTag: 'div'`.
+        -->
         <template #control="{ describedBy, labelledBy }">
             <div
                 :role="multiple ? 'group' : 'radiogroup'"
@@ -197,11 +178,11 @@ const gridStyle = computed(() =>
                         :aria-disabled="disabled ? 'true' : undefined"
                         @change="select(option.value, ($event.target as HTMLInputElement).checked)"
                     >
-                    <!-- A DISABLED option that carries a tooltip keeps its
-                    control enabled and says so with aria-disabled alone, which
-                    is v5's own behaviour (ToggleButtons.php:118): a disabled
-                    element cannot show a tooltip, so disabling it would make
-                    the explanation for the disabling unreachable. -->
+                    <!--
+                      A disabled option with a tooltip keeps its control enabled and says so with
+                      aria-disabled alone, as v5 does: a disabled element cannot show a tooltip,
+                      so disabling it would make the explanation unreachable.
+                    -->
                     <TooltipProvider v-if="tooltips?.[keyOf(option.value)] !== undefined">
                         <Tooltip>
                             <TooltipTrigger as-child>
