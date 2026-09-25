@@ -811,7 +811,7 @@ function onLiveChange(name: string): void {
  * The non-navigating save.
  *
  * Coalesced rather than guarded: an in-flight guard that drops the second call
- * is fine for a poll, where a skipped refresh costs nothing, but wrong here — a
+ * is fine for a poll, where a skipped refresh costs nothing, but wrong here: a
  * reader who flips two toggles quickly would have the second dropped silently.
  * A call arriving mid-flight sets a flag and re-fires once, reading the body
  * from the form's state at send time so the re-fire carries the latest values.

@@ -417,9 +417,9 @@ describe("OrielModal author attribute bag (ADR-0085)", () => {
     });
 
     // windowAttributes and overlayAttributes are two separate bags that must
-    // never land on one element (ADR-0085): each reaches only its own, in
-    // both presentations. overlayAttributes is forwarded by the vendored
-    // DialogContent/SheetContent's own "oriel edit (ADR-0085)" prop bridge
+    // never land on one element: each reaches only its own, in both
+    // presentations. overlayAttributes is forwarded by the vendored
+    // DialogContent/SheetContent's own "oriel edit" prop bridge
     // onto their DialogOverlay/SheetOverlay.
     it("reaches the overlay in the dialog, and keeps the two bags apart", async () => {
         mount(OrielModal, {

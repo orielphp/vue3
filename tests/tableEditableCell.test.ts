@@ -200,7 +200,7 @@ describe("select cell", () => {
 
     // The loading and empty words live inside SelectContent, which reka renders
     // only while the listbox is really open, and emitting update:open on the root
-    // does not open it — it only runs the handler this layer is here to pin. Both
+    // does not open it: it only runs the handler this layer is here to pin. Both
     // states are asserted in the playground browser suite, where the listbox
     // opens for real; what this layer owns is the request and the state feeding
     // them, below.
