@@ -57,6 +57,13 @@ describe("isInteractiveDescendant", () => {
         expect(isInteractiveDescendant(option.querySelector("span"))).toBe(true);
     });
 
+    it("is true anywhere inside an editable cell, a decorative icon included", () => {
+        const cell = elementFromHtml('<div data-oriel-editable-cell><div><input /><svg><path /></svg></div></div>');
+
+        expect(isInteractiveDescendant(cell.querySelector("path"))).toBe(true);
+        expect(isInteractiveDescendant(cell)).toBe(true);
+    });
+
     it("is false for a non-Element event target", () => {
         expect(isInteractiveDescendant(window)).toBe(false);
     });

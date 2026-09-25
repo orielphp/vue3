@@ -363,6 +363,13 @@ function openCombo(): void {
     onComboOpen(true);
 }
 
+// The whole anchor opens the list, so its chevron behaves like the listbox
+// trigger's own.
+function openFromAnchor(): void {
+    comboInputEl?.focus();
+    openCombo();
+}
+
 // The label for a value reka hands back, used by displayValue on every reset. It
 // prefers the list, then the cell's own seeded pair, and falls back to the raw
 // value, which is the ADR-0031 D5 honest fallback unchanged by the presentation.
@@ -414,12 +421,10 @@ onMounted(() => {
 
     comboInputEl = (comboInputRef.value?.$el as HTMLElement | undefined) ?? null;
     comboInputEl?.addEventListener("focus", openCombo);
-    comboInputEl?.addEventListener("click", openCombo);
 });
 
 onBeforeUnmount(() => {
     comboInputEl?.removeEventListener("focus", openCombo);
-    comboInputEl?.removeEventListener("click", openCombo);
 });
 
 const comboState = computed<"loading" | "no-results" | "no-options" | "options">(() => {
@@ -691,6 +696,7 @@ const known = computed<boolean>(() => {
                         (disabled || pending) && 'cursor-not-allowed opacity-50',
                     )
                 "
+                @click="openFromAnchor"
             >
                 <!--
                   BOTH bindings, and each covers what the other cannot.

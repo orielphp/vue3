@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrielTable from "@/components/OrielTable.vue";
 import { resetUnknownContainerWarnings } from "@/lib/layoutColumns";
+import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import { installConsoleGuard } from "./console-guard";
 
 /**
@@ -247,6 +248,26 @@ describe("the anchor, descended", () => {
 });
 
 describe("editable children and tolerance", () => {
+    it("excludes an editable child from row navigation, as a headed table excludes its cell", () => {
+        const wrapper = mount(OrielTable, {
+            props: layoutProps({
+                columns: [
+                    {
+                        type: "split",
+                        children: [
+                            { key: "title" },
+                            { key: "pinned", type: "toggle", editable: { url: "/pin/{key}" } },
+                        ],
+                    },
+                ],
+                rows: [{ _key: "1", _url: "/inbox/1", title: "Backup finished", pinned: true }],
+            }),
+        });
+
+        expect(isInteractiveDescendant(wrapper.get('[data-oriel-col-key="pinned"]').element)).toBe(true);
+        expect(isInteractiveDescendant(wrapper.get('[data-oriel-col-key="title"]').element)).toBe(false);
+    });
+
     it("renders an editable column from inside a container", () => {
         const wrapper = mount(OrielTable, {
             props: layoutProps({

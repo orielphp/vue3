@@ -8,7 +8,7 @@ import {
     type LayoutNode,
     warnUnknownContainer,
 } from "@/lib/layoutColumns";
-import type { WrappableColumn, WrappableRow } from "@/lib/cellWrapper";
+import { isEditableCell, type WrappableColumn, type WrappableRow } from "@/lib/cellWrapper";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue";
 
@@ -106,7 +106,12 @@ function columnOf(node: LayoutNode): (WrappableColumn & { label?: string; type?:
                 :tr="tr"
                 :on-record-link-click="onRecordLinkClick"
             />
-            <div v-else-if="columnOf(child)" :class="childClasses(child)" :data-oriel-col-key="columnOf(child)!.key">
+            <div
+                v-else-if="columnOf(child)"
+                :class="childClasses(child)"
+                :data-oriel-col-key="columnOf(child)!.key"
+                :data-oriel-editable-cell="isEditableCell(columnOf(child)!) ? '' : undefined"
+            >
                 <OrielTableCellContent
                     :column="columnOf(child)!"
                     :row="row"

@@ -1,4 +1,7 @@
-const INTERACTIVE_SELECTOR = 'a, button, input, select, label, [role="menuitem"], [role="option"], [role="listbox"]';
+// An editable cell is excluded whole, as v5's disabledClick() on every editable
+// column does: its decorative parts (a chevron, the padding) are not controls.
+const INTERACTIVE_SELECTOR =
+    'a, button, input, select, label, [role="menuitem"], [role="option"], [role="listbox"], [data-oriel-editable-cell]';
 
 /**
  * Whether a row click originated from an interactive descendant (a link, a

@@ -2,7 +2,7 @@
 import { ChevronDown } from "@lucide/vue";
 import { computed, ref, useId } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { WrappableRow } from "@/lib/cellWrapper";
+import { isEditableCell, type WrappableRow } from "@/lib/cellWrapper";
 import {
     findCollapsibleContainer,
     isKnownContainer,
@@ -141,7 +141,11 @@ function columnOf(node: LayoutNode) {
                         :tr="tr"
                         :on-record-link-click="onRecordLinkClick"
                     />
-                    <div v-else-if="columnOf(node)" :data-oriel-col-key="columnOf(node)!.key">
+                    <div
+                        v-else-if="columnOf(node)"
+                        :data-oriel-col-key="columnOf(node)!.key"
+                        :data-oriel-editable-cell="isEditableCell(columnOf(node)!) ? '' : undefined"
+                    >
                         <OrielTableCellContent
                             :column="columnOf(node)!"
                             :row="row"
