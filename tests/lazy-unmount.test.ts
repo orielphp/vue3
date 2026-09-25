@@ -81,7 +81,10 @@ describe.each([
     ["a rich editor", "nodes/rich-editor.json", "tiptap"],
     ["a slider", "nodes/slider-range.json", "slider"],
 ] as const)("%s loaded lazily", (_label, fixture, kind) => {
-    it("builds nothing when it unmounts before its library has loaded", async () => {
+    // Nor throws: a continuation that ran on and failed on a detached element
+    // builds nothing too, and Vue only warns about the error.
+    it("builds nothing, and throws nothing, when it unmounts before its library has loaded", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>(fixture) }, attachTo: document.body });
 
         wrapper.unmount();
@@ -89,6 +92,9 @@ describe.each([
         await new Promise((resolve) => setTimeout(resolve, 0));
 
         expect(hoisted.created[kind]).toBe(0);
+        expect(warn.mock.calls.flat().map(String).join(" ")).not.toContain("Unhandled error");
+
+        warn.mockRestore();
     });
 
     it("builds its instance once the library has loaded, while mounted", async () => {
