@@ -273,8 +273,8 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // matched against the error bag like every other field's.
         "hidden": { component: OrielHidden, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
         "radio": { component: OrielRadio, fieldDefault: (node) => (node.props?.default as string | number | boolean | undefined) ?? "" },
-        // ADR-0091. Which default is right depends on multiple(), the same
-        // scalar-or-list split Select has.
+        // Which default is right depends on multiple(), the same scalar-or-list
+        // split Select has.
         "toggle-buttons": {
             component: OrielToggleButtons,
             fieldDefault: (node) =>
@@ -289,7 +289,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
                 (node.props?.default as string | string[] | undefined) ?? (node.props?.multiple === true ? [] : ""),
         },
         "tags-input": { component: OrielTagsInput, fieldDefault: (node) => (node.props?.default as string[] | undefined) ?? [] },
-        // ADR-0105. A number, or one per handle; unset, the padded minimum.
+        // A number, or one per handle; unset, the padded minimum.
         "slider": { component: OrielSlider, fieldDefault: (node) => sliderSeed((node.props ?? {}) as SliderConfig) },
         "key-value": { component: OrielKeyValue, fieldDefault: (node) => (node.props?.default as Record<string, string> | undefined) ?? {} },
         // The default is derived from the items the server expanded, so an edit form's initial

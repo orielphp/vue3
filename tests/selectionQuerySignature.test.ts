@@ -42,7 +42,7 @@ describe("orielSelection query signature (ADR-0051 regression)", () => {
         selection.toggle("1");
         expect(selection.isSelected("1")).toBe(true);
 
-        // Same length, same first member — only the second member differs.
+        // Same length, same first member: only the second member differs.
         props.filters[0]!.value = { values: ["admin", "other"] };
         await nextTick();
 

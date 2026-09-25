@@ -140,7 +140,7 @@ function normaliseTime(time: string, seconds: boolean): string {
  *
  * The empty string passes through: it is "no value", not a time. Anything else
  * is split tolerantly and rejoined exactly, which is what absorbs the two things
- * a native control does to its own value — it always reports the `T` separator,
+ * a native control does to its own value: it always reports the `T` separator,
  * and it drops the seconds component whenever that component is `:00`.
  */
 export function toStorage(value: string, shape: StorageShape): string {
