@@ -32,6 +32,7 @@ import { useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
+import { isEditableCell } from "@/lib/cellWrapper";
 import {
     filtersBlockWidthClass,
     filtersVisibility,
@@ -1929,7 +1930,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                           acting columns from carrying the row anchor, no wire
                           shape can nest an <a> or a <button> inside another.
                         -->
-                        <TableCell v-for="column in visibleColumns" :key="column.key" :class="cellClass(column)">
+                        <TableCell
+                            v-for="column in visibleColumns"
+                            :key="column.key"
+                            :class="cellClass(column)"
+                            :data-oriel-editable-cell="isEditableCell(column) ? '' : undefined"
+                        >
                             <OrielTableCellContent
                                 :column="column"
                                 :row="row"

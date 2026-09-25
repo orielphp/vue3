@@ -1,3 +1,5 @@
+import { isEditableCell } from "@/lib/cellWrapper";
+
 /** The shape of a column definition this module reasons about. */
 export interface RecordLinkColumn {
     key: string;
@@ -24,8 +26,6 @@ export interface RecordLinkColumn {
     disabledClick?: boolean;
 }
 
-/** The column types that render a form control (ADR-0033 C1/C2). */
-const EDITABLE_TYPES = new Set(["toggle", "select", "text-input"]);
 
 /**
  * Whether a column may carry the row's recordUrl anchor (ADR-0033 L1).
@@ -71,7 +71,7 @@ export function isRecordLinkEligible(column: RecordLinkColumn): boolean {
         column.urlPerRecord !== true &&
         column.action === undefined &&
         column.copyable !== true &&
-        !EDITABLE_TYPES.has(column.type ?? "text")
+        !isEditableCell(column)
     );
 }
 

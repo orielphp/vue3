@@ -552,6 +552,22 @@ describe("searchable select cell (v5's searchableOptions)", () => {
         expect(plain.find('[data-slot="table-edit-select-search"]').exists()).toBe(false);
     });
 
+    it("opens from its chevron, as the listbox trigger's own chevron does", async () => {
+        const wrapper = mountCell(
+            {
+                type: "select",
+                editable: { url: "/c" },
+                searchableOptions: true,
+                options: [{ value: "a", label: "Ada Lovelace" }],
+            },
+            { value: "a" },
+        );
+
+        await wrapper.get('[data-slot="table-edit-select-combobox"] svg').trigger("click");
+
+        expect(wrapper.findComponent({ name: "ComboboxRoot" }).props("open")).toBe(true);
+    });
+
     it("carries the composed accessible name on the input the reader focuses", () => {
         const wrapper = mountCell(
             {

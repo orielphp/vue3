@@ -65,6 +65,10 @@ describe("recordLinkColumnKey under ADR-0033 anchor precedence", () => {
         }
     });
 
+    it("never falls back onto a checkbox column, which is editable like the rest", () => {
+        expect(recordLinkColumnKey([{ key: "done", type: "checkbox" }, { key: "avatar", type: "image" }])).toBe("avatar");
+    });
+
     it("renders no row anchor when every visible column is interactive", () => {
         // The correct answer is no anchor, not a wrong anchor: the guarded row
         // click still navigates, and nothing nests.
