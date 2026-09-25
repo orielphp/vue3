@@ -51,6 +51,11 @@ export default defineConfig({
                 // it. It is an OPTIONAL peer dependency for the same reason.
                 "chart.js",
                 "easymde",
+                // ADR-0105 D1, the third standing-rule-2 exception, external for
+                // the easymde reason: the adapter's dynamic `import("nouislider")`
+                // stays a bare specifier, so the host splits it into its own chunk
+                // and a consumer with no slider never downloads it.
+                "nouislider",
                 // ADR-0076 D1, the FOURTH standing-rule-2 exception, external
                 // for the same two reasons. It is the smallest of the four by an
                 // order of magnitude: gzip -9 over each package's own published

@@ -9,6 +9,16 @@ import { describe, expect, it, vi } from "vitest";
 // the stub is captured as it is made. Every other fixture ignores it.
 const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
 
+// chart.js needs a 2D canvas context, which happy-dom does not have, so a chart
+// whose import had landed logged "Failed to create chart" into whichever test
+// was running at the time: the dashboard's once an earlier test waited long
+// enough for the import to finish (ADR-0105's slider tests). What these tests
+// assert is everything around the canvas, so the library is held back.
+vi.mock("@/lib/chart", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/chart")>()),
+    loadChart: () => new Promise(() => {}),
+}));
+
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
     const { makeStubForm } = await import("./oriel-form-stub");
@@ -48,6 +58,7 @@ import type { StubForm } from "./oriel-form-stub";
 import { activeOrielPolls } from "@/composables/orielPoll";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
+import { supportCssSupports } from "./slider-support";
 
 const consoleSpies = installConsoleGuard();
 
@@ -1150,6 +1161,57 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(textarea.classes()).toContain("field-sizing-content");
         expect(textarea.classes()).toContain("resize-none");
         expect(textarea.attributes("maxlength")).toBe("500");
+    },
+
+    // ADR-0105. Unlike the two editors below, noUiSlider does draw under
+    // happy-dom once `CSS.supports` exists, so these assert the real handles:
+    // their role, their names and their values, each against the wire.
+    "nodes/slider.json": async () => {
+        supportCssSupports();
+        const node = loadFixture<OrielNode>("nodes/slider.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        await vi.waitFor(() => expect(wrapper.find('[role="slider"]').exists()).toBe(true));
+
+        const label = wrapper.find('[data-slot="field-label"]');
+        const handle = wrapper.find('[role="slider"]');
+
+        expect(label.text()).toContain("Rating");
+        expect(label.attributes("for")).toBeUndefined();
+        expect(wrapper.find(".oriel-slider").attributes("aria-labelledby")).toBe(label.attributes("id"));
+        expect(handle.attributes("aria-labelledby")).toBe(label.attributes("id"));
+        // Unset, the seed is the minimum: v5's 0 to 100 range.
+        expect(handle.attributes("aria-valuenow")).toBe("0.0");
+        expect(wrapper.findAll('[role="slider"]')).toHaveLength(1);
+
+        wrapper.unmount();
+    },
+
+    "nodes/slider-range.json": async () => {
+        supportCssSupports();
+        const node = loadFixture<OrielNode>("nodes/slider-range.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        await vi.waitFor(() => expect(wrapper.findAll('[role="slider"]')).toHaveLength(2));
+
+        const labelId = wrapper.find('[data-slot="field-label"]').attributes("id");
+        const handles = wrapper.findAll('[role="slider"]');
+
+        // One name per handle, the field's label and its position (D3).
+        handles.forEach((handle, index) => {
+            const [label, position] = handle.attributes("aria-labelledby")!.split(" ");
+
+            expect(label).toBe(labelId);
+            expect(wrapper.find(`[id="${position}"]`).text()).toBe(`${index + 1} of 2`);
+        });
+
+        expect(handles.map((handle) => handle.attributes("aria-valuenow"))).toEqual(["200.0", "700.0"]);
+        // fillTrack [false, true, false]: one filled segment, between the handles.
+        expect(wrapper.findAll(".noUi-connect")).toHaveLength(1);
+        expect(wrapper.findAll(".noUi-tooltip").map((tooltip) => tooltip.text())).toEqual(["200", "700"]);
+        expect(wrapper.findAll(".noUi-value").map((value) => value.text())).toEqual(["0", "250", "500", "750", "1000"]);
+
+        wrapper.unmount();
     },
 
     // ADR-0056. EasyMDE is a dynamic import that never resolves under happy-dom
