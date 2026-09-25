@@ -756,9 +756,12 @@
 }
 
 /* Paint, on the host's tokens. */
+/* `--input`, the control border token, rather than `--muted`: on a white page
+   the muted fill all but vanished, so an empty track (a rating at 0) gave the
+   reader nothing to aim at. */
 .oriel-slider .noUi-target {
     border-radius: 9999px;
-    background: var(--muted);
+    background: var(--input);
 }
 
 .oriel-slider .noUi-connects {
