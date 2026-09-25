@@ -47,6 +47,8 @@ import OrielStat from "@/components/OrielStat.vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
 import OrielMarkdownEditor from "@/components/OrielMarkdownEditor.vue";
+import OrielSlider from "@/components/OrielSlider.vue";
+import { sliderSeed, type SliderConfig } from "@/lib/slider";
 import OrielRichEditor from "@/components/OrielRichEditor.vue";
 import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
@@ -319,6 +321,8 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
                 (node.props?.default as string | string[] | undefined) ?? (node.props?.multiple === true ? [] : ""),
         },
         "tags-input": { component: OrielTagsInput, fieldDefault: (node) => (node.props?.default as string[] | undefined) ?? [] },
+        // ADR-0105. A number, or one per handle; unset, the padded minimum.
+        "slider": { component: OrielSlider, fieldDefault: (node) => sliderSeed((node.props ?? {}) as SliderConfig) },
         "key-value": { component: OrielKeyValue, fieldDefault: (node) => (node.props?.default as Record<string, string> | undefined) ?? {} },
         // ADR-0043. The default is derived from the items the SERVER expanded, so
         // an edit form's initial value is already right without a fetch and

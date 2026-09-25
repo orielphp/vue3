@@ -1,0 +1,318 @@
+import { router } from "@inertiajs/core";
+import { flushPromises, mount } from "@vue/test-utils";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Inertia's REAL useForm, so the submit body is the one a browser would post
+// (rule 9); only the visit is answered, by a spy on core's router.
+vi.mock("@inertiajs/vue3", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
+
+    return { ...actual, usePage: () => ({ props: {} }) };
+});
+
+vi.mock("vue-sonner", () => ({ toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn() } }));
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { sameSliderValue, sliderOptions, sliderSeed, sliderState } from "@/lib/slider";
+import { installConsoleGuard } from "./console-guard";
+import { supportCssSupports } from "./slider-support";
+
+installConsoleGuard();
+supportCssSupports();
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.style.removeProperty("direction");
+});
+
+// ---------------------------------------------------------------------------
+// The thirteen clusters v5 hands noUiSlider (slider.js:32-65), one by one
+// ---------------------------------------------------------------------------
+
+describe("the options a slider hands noUiSlider", () => {
+    it("are v5's defaults when the wire carries nothing", () => {
+        expect(sliderOptions({}, 0, false)).toEqual({
+            behaviour: "tap",
+            direction: "ltr",
+            connect: false,
+            format: expect.any(Object),
+            limit: undefined,
+            margin: undefined,
+            orientation: "horizontal",
+            padding: undefined,
+            pips: undefined,
+            range: { min: 0, max: 100 },
+            start: 0,
+            step: undefined,
+            tooltips: false,
+        });
+    });
+
+    it("carry each cluster from its wire prop", () => {
+        const options = sliderOptions(
+            {
+                behavior: "tap-drag",
+                fillTrack: [false, true, false],
+                maxDifference: 40,
+                minDifference: 10,
+                vertical: true,
+                rangePadding: [5, 10],
+                pipsMode: "values",
+                pipsDensity: 4,
+                pipsValues: [0, 50],
+                steppedPips: true,
+                minValue: 10,
+                maxValue: 90,
+                nonLinearPoints: { "50%": [60, 5] },
+                step: 5,
+                tooltips: [true, false],
+            },
+            [20, 70],
+            true,
+        );
+
+        expect(options).toMatchObject({
+            behaviour: "tap-drag",
+            direction: "rtl",
+            connect: [false, true, false],
+            limit: 40,
+            margin: 10,
+            orientation: "vertical",
+            padding: [5, 10],
+            // No pip formatter: noUiSlider's own labels a pip with a whole number.
+            pips: { density: 4, mode: "values", stepped: true, values: [0, 50] },
+            range: { min: 10, "50%": [60, 5], max: 90 },
+            start: [20, 70],
+            step: 5,
+            tooltips: [true, false],
+        });
+        expect(Object.keys(options.pips ?? {})).not.toContain("format");
+        // The range keeps noUiSlider's order: min, the points, max.
+        expect(Object.keys(options.range)).toEqual(["min", "50%", "max"]);
+    });
+
+    it("default a pip density to v5's 10 once a mode is set", () => {
+        expect(sliderOptions({ pipsMode: "range" }, 0, false).pips).toEqual({ density: 10, mode: "range", stepped: false, values: undefined });
+    });
+
+    it("round the value to decimalPlaces and keep it a number, as v5's format does", () => {
+        expect(sliderOptions({ decimalPlaces: 1 }, 0, false).format.to(33.3333)).toBe(33.3);
+        expect(sliderOptions({}, 0, false).format.to(33.3333)).toBe(33.3333);
+        expect(sliderOptions({}, 0, false).format.from("12.5")).toBe(12.5);
+    });
+});
+
+describe("the state a slider holds", () => {
+    it("seeds the default, else the minimum moved in by the padding (D4)", () => {
+        expect(sliderSeed({ default: [20, 70] })).toEqual([20, 70]);
+        expect(sliderSeed({ default: 4 })).toBe(4);
+        expect(sliderSeed({})).toBe(0);
+        expect(sliderSeed({ minValue: 10, rangePadding: 5 })).toBe(15);
+        expect(sliderSeed({ minValue: 10, rangePadding: [3, 8] })).toBe(13);
+    });
+
+    it("is one number, or one per handle", () => {
+        expect(sliderState(["20"])).toBe(20);
+        expect(sliderState([20, "70.5"])).toEqual([20, 70.5]);
+        expect(sameSliderValue([1, 2], [1, 2])).toBe(true);
+        expect(sameSliderValue(1, [1])).toBe(true);
+        expect(sameSliderValue([1, 2], [1, 3])).toBe(false);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// The adapter, over a real noUiSlider and a real useForm
+// ---------------------------------------------------------------------------
+
+function sliderForm(field: Record<string, unknown>, extra: Record<string, unknown> = {}): OrielNode {
+    return {
+        type: "form",
+        props: { action: "/prices", submitLabel: "Save", ...extra },
+        children: [{ type: "slider", props: { name: "price", label: "Price", ...field } }],
+    };
+}
+
+async function mounted(node: OrielNode) {
+    const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+    await vi.waitFor(() => expect(wrapper.find('[role="slider"]').exists()).toBe(true));
+
+    return wrapper;
+}
+
+function bodies(): unknown[] {
+    const sent: unknown[] = [];
+
+    vi.spyOn(router, "post").mockImplementation((_url, data) => {
+        sent.push(JSON.parse(JSON.stringify(data)));
+    });
+
+    return sent;
+}
+
+describe("a slider in a form", () => {
+    it("posts the value a key press moved it to (rule 9: the request)", async () => {
+        const sent = bodies();
+        const wrapper = await mounted(sliderForm({ step: 10, default: 40 }));
+
+        await wrapper.find('[role="slider"]').trigger("keydown", { key: "ArrowRight" });
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(wrapper.find('[role="slider"]').attributes("aria-valuenow")).toBe("50.0");
+        expect(sent).toEqual([{ price: 50 }]);
+
+        wrapper.unmount();
+    });
+
+    it("posts one number per handle, each where its key press left it", async () => {
+        const sent = bodies();
+        const wrapper = await mounted(sliderForm({ step: 5, default: [20, 70], translations: { handle: ":position of :count" } }));
+        const handles = wrapper.findAll('[role="slider"]');
+
+        await handles[0]!.trigger("keydown", { key: "ArrowLeft" });
+        await handles[1]!.trigger("keydown", { key: "End" });
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(sent).toEqual([{ price: [15, 100] }]);
+
+        wrapper.unmount();
+    });
+
+    it("posts the seeded value when the reader never touches it, which the padded minimum passes", async () => {
+        const sent = bodies();
+        const wrapper = await mounted(sliderForm({ minValue: 10, rangePadding: 5 }));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(wrapper.find('[role="slider"]').attributes("aria-valuenow")).toBe("15.0");
+        expect(sent).toEqual([{ price: 15 }]);
+
+        wrapper.unmount();
+    });
+
+    it("moves its handle when the state changes underneath it", async () => {
+        const wrapper = await mounted(sliderForm({ default: 40 }, { resetOnSuccess: true }));
+        vi.spyOn(router, "post").mockImplementation((_url, _data, options) => {
+            options?.onStart?.({} as never);
+            void Promise.resolve(options?.onSuccess?.({ props: {} } as never)).then(() => options?.onFinish?.({} as never));
+        });
+
+        await wrapper.find('[role="slider"]').trigger("keydown", { key: "ArrowRight" });
+        expect(wrapper.find('[role="slider"]').attributes("aria-valuenow")).not.toBe("40.0");
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        // The reset returned the state to its seed, and the handle followed it.
+        expect(wrapper.find('[role="slider"]').attributes("aria-valuenow")).toBe("40.0");
+
+        wrapper.unmount();
+    });
+});
+
+describe("a slider's names and state for assistive technology", () => {
+    it("names each handle of a range with the label and its position, past v5 (D3)", async () => {
+        const wrapper = await mounted(sliderForm({ default: [20, 70], translations: { handle: ":position of :count" } }));
+        const labelId = wrapper.find('[data-slot="field-label"]').attributes("id");
+        const names = wrapper.findAll('[role="slider"]').map((handle) =>
+            handle
+                .attributes("aria-labelledby")!
+                .split(" ")
+                .map((id) => document.getElementById(id)?.textContent?.trim()),
+        );
+
+        expect(names).toEqual([
+            ["Price", "1 of 2"],
+            ["Price", "2 of 2"],
+        ]);
+        expect(wrapper.find('[role="slider"]').attributes("aria-labelledby")!.startsWith(`${labelId} `)).toBe(true);
+
+        wrapper.unmount();
+    });
+
+    it("names a lone handle with the label alone", async () => {
+        const wrapper = await mounted(sliderForm({ default: 20, translations: { handle: ":position of :count" } }));
+
+        expect(wrapper.find('[role="slider"]').attributes("aria-labelledby")).toBe(wrapper.find('[data-slot="field-label"]').attributes("id"));
+
+        wrapper.unmount();
+    });
+
+    it("describes each handle with the helper text, and marks it invalid with the error", async () => {
+        const wrapper = await mounted(sliderForm({ helperText: "Pick a budget." }));
+        const handle = wrapper.find('[role="slider"]');
+        const description = document.getElementById(handle.attributes("aria-describedby")!);
+
+        expect(description?.textContent).toBe("Pick a budget.");
+        expect(handle.attributes("aria-invalid")).toBeUndefined();
+
+        wrapper.unmount();
+    });
+
+    it("takes a disabled slider out of the tab order, and gives it back", async () => {
+        const node = sliderForm({ disabled: true });
+        const wrapper = await mounted(node);
+
+        expect(wrapper.find('[role="slider"]').attributes("tabindex")).toBeUndefined();
+        expect(wrapper.find(".noUi-target").attributes("disabled")).toBeDefined();
+
+        await wrapper.setProps({ node: sliderForm({ disabled: false }) });
+        await vi.waitFor(() => expect(wrapper.find('[role="slider"]').attributes("tabindex")).toBe("0"));
+
+        wrapper.unmount();
+    });
+});
+
+describe("a slider's direction", () => {
+    it("runs a vertical track bottom to top unless told otherwise, as v5's does", async () => {
+        const up = await mounted(sliderForm({ vertical: true }));
+        expect(up.find(".noUi-target").classes()).toContain("noUi-rtl");
+        up.unmount();
+
+        const down = await mounted(sliderForm({ vertical: true, rtl: false }));
+        expect(down.find(".noUi-target").classes()).toContain("noUi-ltr");
+        down.unmount();
+    });
+
+    it("follows the page's direction when rtl is unset, where v5 reads its panel's", async () => {
+        const ltr = await mounted(sliderForm({}));
+        expect(ltr.find(".noUi-target").classes()).toContain("noUi-ltr");
+        ltr.unmount();
+
+        // happy-dom maps no `dir` attribute to `direction` (a browser's UA sheet
+        // does), so the page's direction is set the way a stylesheet sets it.
+        document.documentElement.style.direction = "rtl";
+        const rtl = await mounted(sliderForm({}));
+        expect(rtl.find(".noUi-target").classes()).toContain("noUi-rtl");
+        rtl.unmount();
+    });
+});
+
+// ---------------------------------------------------------------------------
+// The wrap contract (ADR-0105 D1)
+// ---------------------------------------------------------------------------
+
+function sourceFiles(directory: string): string[] {
+    return readdirSync(directory).flatMap((entry) => {
+        const path = join(directory, entry);
+
+        return statSync(path).isDirectory() ? sourceFiles(path) : [path];
+    });
+}
+
+describe("the wrap contract", () => {
+    it("lets exactly one module name noUiSlider", () => {
+        const root = join(__dirname, "..", "src");
+        const naming = sourceFiles(root)
+            .filter((path) => /nouislider/i.test(readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")))
+            .map((path) => path.slice(root.length + 1));
+
+        expect(naming).toEqual(["components/fields/OrielSliderControl.vue"]);
+    });
+});
