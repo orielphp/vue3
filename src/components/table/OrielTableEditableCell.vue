@@ -903,7 +903,7 @@ const known = computed<boolean>(() => {
             :aria-busy="pending || undefined"
             :data-oriel-pending="pending || undefined"
             data-slot="table-edit-input"
-            class="h-8 min-w-0"
+            class="h-8 min-w-48"
             @input="onInput"
             @blur="onCommit"
             @keydown.enter.prevent="onCommit"
