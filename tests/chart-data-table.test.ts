@@ -3,21 +3,11 @@ import { describe, expect, it } from "vitest";
 import OrielChart from "@/components/OrielChart.vue";
 
 /**
- * ADR-0059 amendment (2026-08-11): the chart's long description is VISUALLY
- * opt-in.
- *
- * ADR-0059 D6 shipped the data table behind an always-visible `<details>`, and
- * the argument for visible-rather-than-hidden still holds for a reader who
- * wants it. What it did not weigh is that every chart on a page then carries a
- * control most readers never open. So the three states are separated: the
- * DEFAULT keeps the table in the document for assistive technology and takes
- * the disclosure away, `dataTable()` reaches ADR-0059's shipped posture, and
- * `dataTable(false)` removes the table altogether.
- *
- * The default is the interesting one to pin, because "no visible disclosure"
- * and "no table" look identical to a presence assertion that only reads
- * `<summary>`. Both halves are asserted together every time, which is the
- * suppression-needs-a-positive-control doctrine applied to one element.
+ * The chart's long description is visually opt-in. The default keeps the table in the document for
+ * assistive technology with no disclosure, `dataTable()` shows the disclosure, and
+ * `dataTable(false)` removes the table. The default is the one to pin, because "no visible
+ * disclosure" and "no table" look alike to a presence assertion reading only `<summary>`, so both
+ * halves are asserted together.
  */
 const numbers = {
     heading: "Projects created",
@@ -81,7 +71,7 @@ describe("the chart data table's three postures", () => {
     });
 });
 
-// ---- ADR-0061 Part 0b: the chrome is server-resolved ----
+// ---- the chrome is server-resolved ----
 describe("the data table's chrome", () => {
     it("renders the wire's strings, so a translated app reaches every part of the table", () => {
         const wrapper = mount(OrielChart, {

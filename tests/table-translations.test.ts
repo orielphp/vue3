@@ -42,7 +42,7 @@ describe("OrielTable strings from the wire", () => {
         const wrapper = renderTable({ ...BASE_TABLE, translations: DE_TRANSLATIONS });
 
         expect(wrapper.find('[data-slot="table-search"] input').attributes("placeholder")).toBe("Suchen");
-        // The filter trigger is icon-only (ADR-0020): its label rides aria-label, not visible text.
+        // The filter trigger is icon-only: its label rides aria-label, not visible text.
         expect(wrapper.find('[data-slot="table-filters-trigger"]').attributes("aria-label")).toBe("Filter");
         expect(wrapper.find('[data-slot="table-clear-filters"]').text()).toBe("Alle entfernen");
         expect(wrapper.text()).toContain("Zeilen pro Seite");

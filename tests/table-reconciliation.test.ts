@@ -14,13 +14,10 @@ installConsoleGuard();
 enableAutoUnmount(afterEach);
 
 /**
- * ADR-0026 D4 at the renderer: the survivors the server computed arrive on the
- * table's own node and REPLACE the client's selection.
- *
- * The failure mode this closes is a phantom key, so the interesting assertions
- * are about what the client no longer holds. Each of them ships beside a
- * positive control, because "the key is gone" passes just as happily on a
- * selection that was never applied at all.
+ * The survivors the server computed arrive on the table's own node and replace the client's
+ * selection. The failure mode is a phantom key, so the interesting assertions are about what the
+ * client no longer holds, each beside a positive control, because "the key is gone" passes on a
+ * selection that was never applied.
  */
 const TRANSLATIONS = {
     selectedCount: ":count selected",
@@ -187,10 +184,9 @@ describe("the survivors arriving", () => {
     });
 
     it("reconciles a table that lives inside a region, addressed by its own identity", async () => {
-        // ADR-0037 plus ADR-0039: a relation manager's table is namespaced and
-        // reloads through its region, and the survivors ride the table node, so
-        // they arrive with the region's payload and need no channel of their
-        // own. Two tables on one page must not read each other's.
+        // A relation manager's table is namespaced and reloads through its region, and the
+        // survivors ride the table node, so they arrive with the region's payload and need no
+        // channel of their own. Two tables on one page must not read each other's.
         const page: OrielNode = {
             type: "stack",
             children: [

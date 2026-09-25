@@ -26,10 +26,9 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-// The SEAM is stubbed, not the module above it, so everything ADR-0068 added on
-// top of it (the body, the coalescing, the response handling) is really exercised
-// and only the socket is fake. `classifyStatus` stays real, because the whole
-// point of the `forbidden` kind is which status maps to it.
+// The seam is stubbed, not the module above it, so the body, coalescing and response handling
+// really run and only the socket is fake. `classifyStatus` stays real, since the point of the
+// `forbidden` kind is which status maps to it.
 vi.mock("@/lib/nonVisit", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/lib/nonVisit")>();
 
@@ -113,8 +112,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(hoisted.sent[0]?.url).toBe("/settings/save");
     });
 
-    // D1: the body IS the submit's body. This is the assertion that composition
-    // rather than competition is real rather than claimed.
+    // The body is the submit's body: the assertion that composition rather than competition is
+    // real.
     it("sends the whole form state, not only the field that triggered it", async () => {
         const wrapper = renderSavable();
         const form = currentForm();
@@ -223,8 +222,7 @@ describe("the non-navigating form save (ADR-0068)", () => {
         await settle();
 
         expect(form.quiet).toBe("server said so");
-        // Untouched by the patch, which is the ADR-0048 reactiveWrites rule: a
-        // keystroke that raced the request survives it.
+        // Untouched by the patch, so a keystroke that raced the request survives it.
         expect(form.name).toBe("typed while in flight");
     });
 
@@ -241,8 +239,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(inlineNotifications().value.map((entry) => entry.title)).toEqual(["Saved"]);
     });
 
-    // D3, the reader's half. A refusal that says nothing looks exactly like a
-    // feature that does not work.
+    // The reader's half of the refusal: a refusal that says nothing looks exactly like a feature
+    // that does not work.
     it("speaks the refusal message on a 403 rather than failing silently", async () => {
         hoisted.results.push({
             ok: false,

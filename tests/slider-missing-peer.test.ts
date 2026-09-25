@@ -1,9 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 
-// noUiSlider is an OPTIONAL peer dependency (ADR-0105 D1). A host that renders a
-// slider without installing it met an unhandled rejection and a field with no
-// handle (the review's F10); the failure is now caught and named.
+// noUiSlider is an optional peer dependency. A host that renders a slider without installing it
+// gets the failure caught and named, not an unhandled rejection and a field with no handle.
 vi.mock("nouislider", () => {
     throw new Error("Cannot find module 'nouislider'");
 });

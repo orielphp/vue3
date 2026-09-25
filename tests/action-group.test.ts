@@ -161,11 +161,8 @@ describe("OrielActionGroup menu", () => {
         wrapper.unmount();
     });
 
-    // ADR-0050 D3, BREAKING: a nested group used to render as a labelled section
-    // (a DropdownMenuLabel plus a separator, its items spliced into this menu).
-    // It is now a submenu, so the trigger is what appears at this level and the
-    // items live behind it. The old assertions are inverted rather than deleted:
-    // a stray label here would mean the section reading survived somewhere.
+    // A nested group renders as a submenu: the trigger appears at this level and the items live
+    // behind it. A stray label here would mean a labelled-section reading survived.
     it("renders a nested group as a submenu trigger, not a labelled section", async () => {
         const wrapper = mountGroup(
             groupNode([
@@ -218,10 +215,9 @@ describe("OrielActionGroup menu", () => {
         wrapper.unmount();
     });
 
-    // ADR-0050 D3b: dropdown(false) splices the children into THIS menu with no
-    // heading at all, which is v5's own flatten, and fences them with separators.
-    // The absent label is the assertion that distinguishes it from the section
-    // reading it replaces, so it is asserted rather than assumed.
+    // dropdown(false) splices the children into this menu with no heading, v5's own flatten,
+    // fenced with separators. The absent label is what distinguishes it from a section, so it is
+    // asserted.
     it("splices a flattened group into this menu, unlabelled and fenced", async () => {
         const wrapper = mountGroup(
             groupNode([
@@ -244,8 +240,7 @@ describe("OrielActionGroup menu", () => {
         wrapper.unmount();
     });
 
-    // ADR-0050 D3a: depth is unbounded, so the recursion has to actually recurse
-    // rather than special-case one level.
+    // Depth is unbounded, so the recursion has to recurse rather than special-case one level.
     it("nests a submenu inside a submenu", async () => {
         const wrapper = mountGroup(
             groupNode([

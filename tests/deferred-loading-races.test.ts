@@ -4,16 +4,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createOrielDeferredRegistry, orielLoadedHeaders, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 
 /**
- * ADR-0099's follow-up against the REAL Inertia 3.6.1 router, with only its HTTP
- * client replaced so the test decides when each request answers. The races here
- * are all Inertia's own behaviour (it cancels every async request when a visit
- * leaves the path, and it interrupts a sync visit when another starts), so a
- * mocked router could not show any of them. Each was found and confirmed by
- * execution in the build's adversarial review slice, and each test was red
- * before the registry learned to keep a cancelled follow-up's keys owed.
+ * The follow-up against the real Inertia 3.6.1 router, with only its HTTP client replaced so the
+ * test decides when each request answers. These races are Inertia's own (it cancels every async
+ * request when a visit leaves the path, and interrupts a sync visit when another starts), so a
+ * mocked router could not show them.
  *
- * `simulateNodes()` is what a withheld node does on every page response: if it is
- * still withheld and the registry says its key is owed, it asks again.
+ * `simulateNodes()` is what a withheld node does on every page response: if still withheld and its
+ * key is owed, it asks again.
  */
 
 type Sent = {

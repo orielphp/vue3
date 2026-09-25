@@ -5,12 +5,10 @@ import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 import { loadFixture } from "./fixtures";
 
-// ADR-0085 client half, entry side only: `extraEntryWrapperAttributes()` is a
-// RAW author attribute bag (ADR-0083 D1, no filtering/escaping/allow-listing)
-// that lands on the entry's WRAPPER element and never on the value markup
-// inside it. Six leaf entries forward it to `OrielEntryFrame`'s own `<dl>`;
-// `OrielRepeatableEntry` has no frame (ADR-0036) and binds it on its own root
-// instead, covered separately below.
+// Entry side only: `extraEntryWrapperAttributes()` is a raw author attribute bag (no filtering,
+// escaping or allow-listing) that lands on the entry's wrapper and never on the value markup. Six
+// leaf entries forward it to `OrielEntryFrame`'s `<dl>`; `OrielRepeatableEntry` has no frame and
+// binds it on its own root, covered below.
 
 describe("extraEntryWrapperAttributes reaches the wrapper", () => {
     installConsoleGuard();
@@ -87,9 +85,9 @@ describe("extraEntryWrapperAttributes reaches the wrapper", () => {
             },
         };
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
-        // ADR-0085's one collision rule: the author's key wins. The frame could
-        // have won here for free, being a plain <dl>, and takes the rule the
-        // field wrapper is structurally forced into so all five answer alike.
+        // The one collision rule: the author's key wins. The frame, a plain <dl>, could win for
+        // free, but takes the rule the field wrapper is forced into so all five landing points
+        // answer alike.
         const dl = wrapper.find('[data-slot="hijacked"]');
 
         expect(dl.exists()).toBe(true);

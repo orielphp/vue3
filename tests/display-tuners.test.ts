@@ -8,10 +8,9 @@ import { OrielNodeRenderer } from "@/index";
 import { actionSizeClass, limitWords, overlapClass, ringClass, sizeClass, weightClass } from "@/lib/displayTuners";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0049: the display tuners. The class lookups are LITERAL tables (an
-// interpolated class does not survive the host's scan of the built dist), the
-// copy button is the one shared clipboard mechanism, and the stacked image row
-// paints by DOM order.
+// The display tuners. The class lookups are literal tables (an interpolated class does not survive
+// the host's scan of the built dist), the copy button is the one shared clipboard mechanism, and
+// the stacked image row paints by DOM order.
 
 describe("the literal class tables", () => {
     const spies = installConsoleGuard();
@@ -38,10 +37,9 @@ describe("the literal class tables", () => {
         expect(["xs", "sm", "md", "lg"].map(sizeClass)).toEqual(["text-xs", "text-sm", "text-base", "text-lg"]);
     });
 
-    // The tenth election's verdict 1: a SECOND size vocabulary for
-    // action-shaped surfaces, which is v5's own factoring (Size has five cases,
-    // TextSize four, verified at v5.8.1). The two tables agree on the four
-    // shared steps and only the action table has the fifth.
+    // A second size vocabulary for action-shaped surfaces, v5's own factoring (Size has five
+    // cases, TextSize four). The tables agree on the four shared steps; only the action table has
+    // the fifth.
     it("maps the five action sizes, agreeing with the display table on the four they share", () => {
         expect(["xs", "sm", "md", "lg", "xl"].map(actionSizeClass)).toEqual([
             "text-xs",
@@ -54,20 +52,17 @@ describe("the literal class tables", () => {
         expect(["xs", "sm", "md", "lg"].map(actionSizeClass)).toEqual(["xs", "sm", "md", "lg"].map(sizeClass));
     });
 
-    // The half that keeps the vocabularies apart, and it is the divergence the
-    // verdict refused rather than a tidiness assertion: widening the DISPLAY
-    // table would let a display surface emit a size v5's own display
-    // vocabulary does not have. Tolerantly ignored with a dev warning, per
-    // ADR-0002, which is why the console guard sees one.
+    // The half that keeps the vocabularies apart: widening the display table would let a display
+    // surface emit a size v5's display vocabulary lacks. Ignored with a dev warning, which is why
+    // the console guard sees one.
     it("refuses the fifth step on the display vocabulary", () => {
         expect(sizeClass("xl")).toBe("");
         expect(spies.warn).toHaveBeenCalledWith("[oriel] Ignoring an out-of-vocabulary size value:", "xl");
         spies.warn.mockClear();
     });
 
-    // And the step BEYOND this vocabulary, which is real in v5 on a third enum
-    // (IconSize carries 2xl). It is filed rather than ported, so it must be
-    // ignored here rather than silently emitting a class the host cannot see.
+    // And the step beyond both vocabularies, real in v5 on a third enum (IconSize carries 2xl), is
+    // ignored rather than emitting a class the host cannot see.
     it("ignores 2xl on both vocabularies, the step IconSize has and neither of these does", () => {
         expect(actionSizeClass("2xl")).toBe("");
         expect(sizeClass("2xl")).toBe("");
@@ -217,9 +212,8 @@ describe("OrielTableCell copyable text", () => {
     });
 
     it("reports a clipboard that is unavailable rather than doing nothing", async () => {
-        // The rule-6 case made visible: on plain http navigator.clipboard is
-        // undefined, so the click can NEVER succeed, and neither Pest layer can
-        // see that. A silent no-op would leave a user clicking forever.
+        // On plain http navigator.clipboard is undefined, so the click can never succeed and
+        // neither Pest layer can see it. A silent no-op would leave a user clicking forever.
         vi.stubGlobal("navigator", {});
 
         const spy = vi.spyOn(toast, "error").mockImplementation(() => "");
@@ -313,8 +307,7 @@ describe("OrielTableCell stacked images", () => {
         expect(images[1]!.attributes("alt")).toBe("Member ben");
         expect(images[0]!.classes()).toContain("ring-2");
         expect(images[0]!.classes()).toContain("ring-background");
-        // The size is a LENGTH on a style since 2026-09-16, not one of three
-        // class tokens. 24px is what the retired `sm` drew (size-6).
+        // The size is a length on a style, not a class token.
         expect(images[0]!.attributes("style")).toContain("width: 24px");
         expect(images[0]!.attributes("style")).toContain("height: 24px");
         expect(images[0]!.classes()).toContain("rounded-full");
@@ -461,18 +454,10 @@ describe("OrielRepeatableEntry grid and containment", () => {
 });
 
 /**
- * THE RENDERER TRUTH ASSERTIONS for the five-surface size typing (2026-09-16).
- *
- * The core half refuses a size it cannot draw; this half is the other side of
- * the same claim, and it is the side that was actually lying. An icon cell drew
- * a hard-coded `size-4` and read the declared prop NOWHERE, so every one of the
- * six sizes painted identically and the prop was inert on both icon surfaces at
- * once. An image cell honoured three tokens and drew medium for everything else.
- *
- * So each assertion below compares TWO sizes against each other rather than
- * checking one against an expected class. A test that asserted `md` draws
- * `size-4` would have passed on the defect, because the defect drew `size-4` for
- * everything.
+ * The renderer truth assertions for size typing. The core refuses a size it cannot draw; this is
+ * the other half of that claim. Each assertion compares two sizes against each other rather than
+ * one against an expected class, because a renderer drawing one fixed size for everything would
+ * pass a single-class check.
  */
 describe("display size typing", () => {
     installConsoleGuard();
@@ -493,16 +478,14 @@ describe("display size typing", () => {
             return svg.classes().find((entry) => entry.startsWith("size-")) ?? "(none)";
         });
 
-        // Six declared sizes, six distinct painted sizes. Before the repair this
-        // was ["size-4", "size-4", "size-4", "size-4", "size-4", "size-4"].
+        // Six declared sizes, six distinct painted sizes.
         expect(painted).toEqual(["size-3", "size-3.5", "size-4", "size-5", "size-6", "size-7"]);
         expect(new Set(painted).size).toBe(6);
     });
 
     it("keeps the icon cell's previous default when no size is declared", () => {
-        // The one thing that must NOT move: an icon nobody sized still draws
-        // exactly what it drew before, so the repair repaints only what an
-        // author asked to change.
+        // What must not move: an icon nobody sized still draws `size-4`, so only what an author
+        // asked to change repaints.
         expect(iconCell().find("svg").classes()).toContain("size-4");
     });
 
@@ -517,8 +500,7 @@ describe("display size typing", () => {
                 .find("img")
                 .attributes("style") ?? "";
 
-        // Three lengths the old three-token ternary could not tell apart: it
-        // drew size-9 for all three.
+        // Three lengths a three-token mapping could not tell apart.
         expect(at("18px")).toContain("width: 18px");
         expect(at("2.5rem")).toContain("width: 2.5rem");
         expect(at("60%")).toContain("width: 60%");

@@ -37,11 +37,8 @@ describe("unknown type", () => {
     });
 
     it("tells the reader something is missing in production, without naming the type", () => {
-        // ADR-0077 D4. This test used to assert the OPPOSITE — "renders
-        // nothing and warns in production" — and that was the hole rather
-        // than the contract: a log is invisible to a reader, so a node whose
-        // registration was missing or misspelled simply disappeared, which is
-        // ADR-0074's own motivating shape reached by a different route.
+        // A node whose component is missing must not simply disappear in production: a log is
+        // invisible to a reader, so a missing or misspelled registration would vanish silently.
         vi.stubEnv("NODE_ENV", "production");
 
         const wrapper = mount(OrielNodeRenderer, { props: { node: unknownNode } });
@@ -51,9 +48,8 @@ describe("unknown type", () => {
         expect(notice.attributes("role")).toBe("alert");
         expect(notice.text()).toContain("could not be displayed");
 
-        // The elected half of D4: the type is a developer's identifier and
-        // does not go in a reader's page. Asserted three ways, because a
-        // notice that leaked it through any of them would be the defect.
+        // The type is a developer's identifier and does not go in a reader's page. Asserted three
+        // ways, because a notice leaking it through any of them would be the defect.
         expect(wrapper.text()).not.toContain("mystery-widget");
         expect(wrapper.html()).not.toContain("mystery-widget");
         expect(wrapper.find("[data-oriel-unknown-type]").exists()).toBe(false);
@@ -98,8 +94,8 @@ describe("malformed nodes", () => {
     });
 
     it("skips malformed entries in slot arrays", () => {
-        // No core component renders a named slot since the card retired
-        // (ADR-0028), so a local host component exercises the slot path.
+        // No core component renders a named slot, so a local host component exercises the slot
+        // path.
         const SlotHost = defineComponent({
             name: "SlotHost",
             setup(_, { slots }) {

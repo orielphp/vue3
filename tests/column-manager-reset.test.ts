@@ -4,11 +4,10 @@ import OrielColumnManager from "@/components/table/OrielColumnManager.vue";
 import type { TableTr } from "@/lib/tableTranslations";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0097: where the column manager's reset paints. Header is the default on
-// both resets since the ADR-0082 amendment of 2026-09-23; Footer moves it
-// beneath the toggles after Apply; the modal always puts it in its footer after
-// Apply, as v5's does. The surfaces portal to the body, so they are mounted
-// attached and read from the document, in DOM order.
+// Where the column manager's reset paints: Header is the default on both resets, Footer moves it
+// beneath the toggles after Apply, and the modal always puts it in its footer after Apply, as v5's
+// does. The surfaces portal to the body, so they are mounted attached and read from the document
+// in DOM order.
 installConsoleGuard();
 
 const tr: TableTr = (_key, fallback) => fallback;

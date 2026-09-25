@@ -26,15 +26,10 @@ import type { StubForm } from "./oriel-form-stub";
 installConsoleGuard();
 
 /**
- * ADR-0063 V3: no resolved default is ever the wire node's own object.
- *
- * The landmine as filed: rowFromNodes wrote `node.props.default` BY REFERENCE
- * into every row built from that node, so every row added from one template
- * shared one map — with each other and with the wire node itself. Not live only
- * because no shipped field mutates its model in place, which is the same
- * unwritten-invariant-plus-landmine shape the ADR-0062 Builder clone defect
- * grew from. The mutant for these pins is literally the shared reference:
- * remove the clone at the hand-off and every assertion below goes red.
+ * No resolved default is ever the wire node's own object: written by reference, every row added
+ * from one template would share one map, with each other and with the wire node. The mutant for
+ * these pins is the shared reference: remove the clone at the hand-off and every assertion below
+ * goes red.
  */
 
 const TEMPLATE: OrielNode = {
@@ -58,7 +53,7 @@ describe("a resolved default is never the wire node's own object (ADR-0063 V3)",
         const rowA = rowFromNodes(TEMPLATE.children ?? [], "items", () => "");
         const rowB = rowFromNodes(TEMPLATE.children ?? [], "items", () => "");
 
-        // The in-place write no shipped field performs today, done deliberately.
+        // The in-place write no shipped field performs, done deliberately.
         (rowA.meta as Record<string, string>).tone = "cold";
         (rowA.meta as Record<string, string>).added = "later";
 

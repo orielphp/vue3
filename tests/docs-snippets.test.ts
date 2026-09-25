@@ -12,8 +12,8 @@ installConsoleGuard();
 
 const envelope = (schema: OrielNode): OrielEnvelope => ({ protocol: 1, schema });
 
-// docs/09-extending.md — "Registering a custom component": StatCard declares the
-// props it expects, so the renderer passes through only those.
+// docs/09-extending.md, "Registering a custom component": StatCard declares the props it expects,
+// so the renderer passes through only those.
 const StatCard = defineComponent({
     props: {
         label: { type: String, default: "" },
@@ -26,8 +26,8 @@ const StatCard = defineComponent({
         ]),
 });
 
-// docs/09-extending.md — "Registering a custom field" (primary path): binds one
-// value through useOrielField, exactly as the page shows.
+// docs/09-extending.md, "Registering a custom field" (primary path): binds one value through
+// useOrielField, as the page shows.
 const UseOrielFieldTextField = defineComponent({
     props: {
         name: { type: String, default: undefined },
@@ -52,8 +52,8 @@ const UseOrielFieldTextField = defineComponent({
     },
 });
 
-// docs/09-extending.md — "Reaching for the form context directly" (escape hatch):
-// injects OrielFormContext through orielFormKey, exactly as the page shows.
+// docs/09-extending.md, "Reaching for the form context directly" (escape hatch): injects
+// OrielFormContext through orielFormKey, as the page shows.
 const CustomTextField = defineComponent({
     props: {
         name: { type: String, default: undefined },

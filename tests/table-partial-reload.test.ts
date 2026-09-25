@@ -4,9 +4,8 @@ import { defineComponent } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
 
-// useOrielTableState drives Inertia visits through router.get; spy on it so
-// the ADR-0021 D5 partial-reload scoping can be asserted without an Inertia
-// app.
+// useOrielTableState drives Inertia visits through router.get; spied so the partial-reload scoping
+// can be asserted without an Inertia app.
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import { orielEnvelopePropKey, orielRegionNameKey } from "@/composables/orielPage";
@@ -107,11 +106,10 @@ describe("useOrielTableState partial reload scoping (ADR-0021 D5)", () => {
     });
 
     it("preserves the errors bag on every path, so sorting a table cannot clear a form's messages", () => {
-        // Laravel shares `errors` through Inertia::always(), so it comes back on
-        // a partial too, resolved from an already-consumed flash and therefore
-        // empty, which the client's shallow spread writes over the live errors.
-        // Asserted on all three scopings because the fix is deliberately not
-        // region-only (ADR-0039 R4).
+        // Laravel shares `errors` through Inertia::always(), so it returns on a partial too,
+        // resolved from an already-consumed flash and so empty, which the client's shallow spread
+        // would write over the live errors. Asserted on all three scopings, since the fix is not
+        // region-only.
         for (const options of [{ provide: "envelope" }, { region: "tasks" }, {}]) {
             hoisted.get.mockReset();
             mountTableState(options).onPage(2);
@@ -121,10 +119,9 @@ describe("useOrielTableState partial reload scoping (ADR-0021 D5)", () => {
     });
 
     it("stays unscoped when called directly outside any component instance", () => {
-        // Mirrors the existing direct-call pattern used elsewhere in this
-        // suite (e.g. table-filters.test.ts): useOrielTableState invoked as a
-        // plain function, with no mounted host and thus no active instance
-        // for inject() to resolve against.
+        // useOrielTableState invoked as a plain function, with no mounted host and so no active
+        // instance for inject() to resolve against, as elsewhere in this suite
+        // (table-filters.test.ts).
         const state = useOrielTableState({});
 
         state.onPage(2);
@@ -149,9 +146,9 @@ describe("useOrielTableState region scoping (ADR-0039 R2)", () => {
     });
 
     it("keeps scoping to the envelope when inside a page but no region", () => {
-        // The fallback that keeps every page shipped before ADR-0039 unchanged,
-        // and the positive control for the assertion above: `regions.tasks` must
-        // appear because a region provided it, not because the path is always used.
+        // The fallback for a page with no region, and the positive control for the assertion
+        // above: `regions.tasks` must appear because a region provided it, not because the path is
+        // always used.
         const state = mountTableState({ provide: "envelope" });
 
         state.onPage(2);

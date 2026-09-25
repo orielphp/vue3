@@ -7,9 +7,8 @@ import type { TableTr } from "@/lib/tableTranslations";
 // fallback it is handed, so the composable interpolates the real templates.
 const tr: TableTr = (_key, fallback) => fallback;
 
-// The table-level reorder switch (ADR-0025 table-level amendment) defaults on for
-// the reorder specs; a column opts out of the reorderable run with fixed(), and
-// the fixed block pins to the logical start edge.
+// The table-level reorder switch defaults on for the reorder specs; a column opts out of the
+// reorderable run with fixed(), and the fixed block pins to the start edge.
 function manager(columns: ManagerColumn[], tableId = "t", reorderable = true) {
     return useColumnManager(ref(columns), tr, { tableId, reorderable });
 }
@@ -285,9 +284,8 @@ describe("keyboard grab-and-move over the contiguous region", () => {
     });
 });
 
-// ADR-0037 T1. Two tables on one page whose column key lists happen to match
-// derived the SAME storage key and silently shared one set of preferences,
-// which a relation manager beside its parent table makes an everyday shape.
+// Two tables on one page whose column key lists match must not derive the same storage key and
+// share one set of preferences, an everyday shape with a relation manager beside its parent.
 describe("stored-preference key isolation", () => {
     const identical: ManagerColumn[] = [{ key: "title", toggleable: true }, { key: "status" }];
 

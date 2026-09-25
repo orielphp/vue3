@@ -4,9 +4,8 @@ import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import { isRecordLinkEligible, recordLinkColumnKey } from "@/lib/recordLink";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0034 C1: the colour swatch. Two divergences from v5 are under test here
-// because v5 omits both: the ring (a #ffffff swatch is invisible on a light table
-// and #0a0a0a in dark) and the accessible name (v5 emits none at all).
+// The colour swatch. Two divergences from v5 are under test because v5 omits both: the ring (a
+// #ffffff swatch is invisible on a light table and #0a0a0a in dark) and the accessible name.
 
 function colourCell(column: Record<string, unknown>, cell: unknown) {
     return mount(OrielTableCell, {
@@ -65,8 +64,7 @@ describe("colour swatch", () => {
     });
 
     it("tolerates a scalar cell where a structured one was expected", () => {
-        // ADR-0002 tolerant runtime: a malformed cell renders nothing rather than
-        // throwing through the whole table.
+        // A malformed cell renders nothing rather than throwing through the whole table.
         expect(colourCell({}, "#f59e0b").find("[data-slot='table-color']").exists()).toBe(false);
     });
 });
@@ -110,9 +108,8 @@ describe("copyable swatch", () => {
     });
 
     it("reports an unavailable clipboard rather than doing nothing", async () => {
-        // The rule-6 case made visible. On plain http navigator.clipboard is
-        // undefined, so the click can never succeed, and NEITHER Pest layer can
-        // see that. A silent no-op would leave a user clicking forever.
+        // On plain http navigator.clipboard is undefined, so the click can never succeed and
+        // neither Pest layer can see it. A silent no-op would leave a user clicking forever.
         vi.stubGlobal("navigator", {});
 
         const wrapper = colourCell({ copyable: true }, { value: "#f59e0b", label: "Amber" });

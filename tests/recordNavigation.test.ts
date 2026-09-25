@@ -4,10 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrielRecordNavigation from "@/components/OrielRecordNavigation.vue";
 
 /**
- * ADR-0075. The fixtures pin the two positional branches (a record with both
- * neighbours, and one at an edge); this file pins the two things a fixture
- * cannot describe, because neither is an authored state: the record that has
- * LEFT the set, and what a click actually does.
+ * The fixtures pin the two positional branches (both neighbours, and an edge); this file pins what
+ * a fixture cannot describe, because neither is an authored state: a record that has left the set,
+ * and what a click does.
  */
 vi.mock("@inertiajs/vue3", () => ({
     router: { visit: vi.fn() },
@@ -107,9 +106,8 @@ describe("the position readout", () => {
     });
 
     it("falls back to English when a label is missing rather than rendering a token", () => {
-        // The renderer keeps English only as a tolerance fallback (ADR-0014):
-        // the server always sends the active locale's copy, and a miss there is
-        // loud on the server rather than silent here.
+        // English is only a tolerance fallback: the server always sends the active locale's copy,
+        // and a miss there is loud on the server.
         const wrapper = mount(OrielRecordNavigation, {
             props: { previousUrl: "/p/1", position: 2, total: 3 },
         });
@@ -139,10 +137,8 @@ describe("the landmark and the icons", () => {
     });
 
     it("never emits disabled=false on the anchor branch", () => {
-        // A regression pin for a real defect this suite caught: the vendored
-        // Button forwards `disabled` as an ordinary attribute through reka's
-        // Primitive, so a literal `false` stringified into disabled="false" on
-        // the <a>.
+        // The vendored Button forwards `disabled` as an ordinary attribute through reka's
+        // Primitive, so a literal `false` would stringify into disabled="false" on the <a>.
         const wrapper = mount(OrielRecordNavigation, {
             props: { previousUrl: "/p/1", nextUrl: "/p/3", position: 2, total: 3, labels: LABELS },
         });

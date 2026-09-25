@@ -12,9 +12,9 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 enableAutoUnmount(afterEach);
 
-// ADR-0098: the group checkbox selects its whole group across every page, from
-// the keys the server sends on the descriptor; selectGroupsOnly() leaves it as
-// the only selection control; groupsOnly() renders one summary row per group.
+// The group checkbox selects its whole group across every page, from the keys the server sends on
+// the descriptor; selectGroupsOnly() leaves the group checkboxes and row checkboxes; groupsOnly()
+// renders one summary row per group.
 
 const TRANSLATIONS = {
     selectedCount: ":count selected",
@@ -213,7 +213,7 @@ describe("groupsOnly() (ADR-0098)", () => {
     });
 });
 
-// ADR-0098 review findings 3, 4 and 5, each written before its fix.
+// The group checkbox against the selection cap.
 describe("the group checkbox against the selection cap (ADR-0098 review)", () => {
     it("draws no group checkbox at a cap of one, which is v5's radio mode", () => {
         expect(render({ maxSelectableRecords: 1 }).find('[data-slot="table-group-select"]').exists()).toBe(false);
@@ -241,8 +241,8 @@ describe("the group checkbox against the selection cap (ADR-0098 review)", () =>
     });
 });
 
-// The server's side of finding 5 is the red test (TableGroupsOnlyTest); this
-// pins how the renderer draws the shape the server now sends.
+// The server's side is pinned in TableGroupsOnlyTest; this pins how the renderer draws the shape
+// the server sends.
 describe("groupsOnly() groups whose summaries came out empty (ADR-0098 review)", () => {
     it("draws the group headed by its title, its empty column still a cell of its own", () => {
         const wrapper = render({

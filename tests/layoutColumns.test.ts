@@ -10,8 +10,8 @@ import { isRecordLinkEligible, recordLinkColumnKey } from "@/lib/recordLink";
 import { splitClasses, stackClasses } from "@/lib/gridClasses";
 
 /**
- * ADR-0034 L1/L2 on the client: flattening, the extended anchor-descent matrix,
- * and the bounded class tables.
+ * Columns layout on the client: flattening, the anchor-descent matrix, and the bounded class
+ * tables.
  */
 
 const text = (key: string) => ({ key });

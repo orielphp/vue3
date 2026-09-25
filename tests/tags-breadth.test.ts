@@ -8,16 +8,10 @@ import { tagSurfaceClass } from "@/lib/colorVariant";
 import { tagSplitDelimiter } from "@/lib/tagSplit";
 
 /*
- * NO installConsoleGuard() here, deliberately, and the reason is a defect this
- * suite found rather than caused: committing ONE tag logs ~60 identical Vue
- * warnings ("Avoid app logic that relies on enumerating keys on a component
- * instance"). Measured against the commit BEFORE this work — 60 there, 62
- * here — so it is shipped behaviour, not ADR-0089's. It is invisible today
- * because no existing test commits a tag while the guard is watching.
- *
- * Filed separately. When it is fixed, install the guard here and delete this
- * comment; the unsupported-colour assertion below uses its own local spy so it
- * needs no change.
+ * No installConsoleGuard() here, deliberately: committing one tag logs about 60 identical Vue
+ * warnings ("Avoid app logic that relies on enumerating keys on a component instance"), a defect
+ * in shipped behaviour filed separately. When it is fixed, install the guard here and delete this
+ * comment; the unsupported-colour assertion below uses its own local spy.
  */
 
 function makeContext(initial: Record<string, unknown> = {}) {
@@ -182,14 +176,11 @@ describe("the paste delimiter derived from splitKeys", () => {
     });
 
     it("carries NO `g` flag, because reka calls test() on it and a g-flag is stateful", () => {
-        // Asserted on the pattern itself rather than through the component,
-        // and that is deliberate: this component's own capture handler commits
-        // a split key on keydown and stops propagation, so reka's
-        // `delimiter.test(event.data)` is never reached by a typed key in this
-        // composition and a behavioural test would pass either way. The flag
-        // still matters, because reka runs that test() on input paths a
-        // keydown never covers, and a g-flagged RegExp answers true, false,
-        // true for the same input.
+        // Asserted on the pattern rather than through the component, deliberately: this
+        // component's capture handler commits a split key on keydown and stops propagation, so
+        // reka's `delimiter.test(event.data)` is never reached by a typed key here and a
+        // behavioural test would pass either way. The flag still matters, because reka runs that
+        // test() on input paths a keydown never covers.
         const pattern = tagSplitDelimiter([";"]) as RegExp;
 
         expect(pattern.flags).toBe("");
@@ -206,12 +197,10 @@ describe("reorderable", () => {
     });
 
     it("keeps a chip's text exactly prefix+tag+suffix, which is what the reorder matches on", () => {
-        // The drag itself cannot be driven here, so what is pinned instead is
-        // the ASSUMPTION the reorder rests on: after Sortable moves the nodes,
-        // each chip is resolved back to its stored tag by comparing its text
-        // against prefix + tag + suffix. If the delete control ever contributed
-        // text, every chip would fail to resolve and the reorder would silently
-        // no-op (the handler only writes when every chip resolves).
+        // The drag cannot be driven here, so the assumption the reorder rests on is pinned: after
+        // Sortable moves the nodes, each chip is resolved back to its stored tag by comparing its
+        // text to prefix + tag + suffix. If the delete control contributed text, no chip would
+        // resolve and the reorder would silently no-op.
         const { wrapper } = tags({ tagPrefix: "#", tagSuffix: "!" }, ["alpha"]);
 
         expect(wrapper.get("[data-oriel-tag]").element.textContent?.trim()).toBe("#alpha!");

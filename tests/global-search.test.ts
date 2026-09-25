@@ -2,13 +2,12 @@ import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ADR-0052: the host-mounted global search palette. The transport is the same
-// non-visit GET the async options contract uses (ADR-0031), so it is spied the
-// same way, behind Inertia's own HTTP client.
+// The host-mounted global search palette. Its transport is the same non-visit GET the async
+// options contract uses, so it is spied the same way, behind Inertia's HTTP client.
 const hoisted = vi.hoisted(() => ({
     httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve({ groups: [] })),
-    // The whole request, so a mutating result action's verb and endpoint can be
-    // asserted rather than inferred from the url alone (ADR-0078, rule 9).
+    // The whole request, so a mutating result action's verb and endpoint are asserted rather than
+    // inferred from the url.
     request: vi.fn(),
     visit: vi.fn(),
     toastError: vi.fn(),
@@ -172,11 +171,9 @@ describe("the results", () => {
         const labels = wrapper.findAll('[data-slot="global-search-group-label"]').map((node) => node.text());
         expect(labels).toEqual(["users", "projects"]);
 
-        // The heading is CAPITALIZED at the presentation layer and the label data
-        // stays exactly as the resource derived it, which is what v5 does too:
-        // `.fi-global-search-result-group-header` carries Tailwind's `capitalize`
-        // (verified at v5.7.5) over a `getPluralModelLabel()` that is lowercase.
-        // The text above is the data half of that claim; this is the styling half.
+        // The heading is capitalized at the presentation layer while the label data stays as the
+        // resource derived it, as v5 does (`capitalize` over a lowercase `getPluralModelLabel()`).
+        // The text above is the data half; this is the styling half.
         expect(wrapper.get('[data-slot="global-search-group-label"]').classes()).toContain("capitalize");
 
         const details = wrapper.findAll('[data-slot="global-search-result-details"]');
@@ -228,14 +225,13 @@ describe("the accessibility contract", () => {
         expect(input.attributes("aria-expanded")).toBe("true");
         expect(input.attributes("aria-controls")).toBe(panel.attributes("id"));
 
-        // The grid is a separate element INSIDE the panel, and exists only
-        // when it has rows. Putting the popup role on the panel itself made
-        // the loading and empty states a popup with no children, which axe
-        // failed as critical; this assertion is what would have caught it.
+        // The grid is a separate element inside the panel and exists only when it has rows: the
+        // popup role on the panel itself would make the loading and empty states a popup with no
+        // children, which axe fails as critical.
         expect(panel.attributes("role")).toBeUndefined();
 
-        // ADR-0078 moved this from listbox to grid, because a listbox option
-        // may not carry a focusable descendant and an action is one.
+        // A grid rather than a listbox, because a listbox option may not carry a focusable
+        // descendant and an action is one.
         expect(wrapper.get('[data-slot="global-search-listbox"]').attributes("role")).toBe("grid");
 
         // ARIA 1.2 makes this a MUST rather than a nicety: combobox's implicit
@@ -408,14 +404,12 @@ describe("the open shortcut", () => {
     });
 });
 
-// ---- ADR-0071: the field suffix ----
+// ---- the field suffix ----
 //
-// v5's two methods write ONE property, so an explicit suffix and a derived one
-// are the same slot with two ways to fill it, and the last call wins. Here they
-// are two props, so the precedence has to be asserted rather than inherited.
-// The derivation itself is the deliberate divergence: v5 resolves the platform
-// SERVER side from the User-Agent and returns nothing at all for a UA it does
-// not recognise, which a renderer has no reason to reproduce.
+// v5's two methods write one property, so an explicit and a derived suffix share one slot and the
+// last call wins. Here they are two props, so the precedence is asserted. The derivation diverges
+// on purpose: v5 resolves the platform server side from the User-Agent and returns nothing for an
+// unrecognised one, which a renderer has no reason to reproduce.
 describe("the field suffix (ADR-0071)", () => {
     const platform = Object.getOwnPropertyDescriptor(window.navigator, "platform");
 
@@ -448,10 +442,9 @@ describe("the field suffix (ADR-0071)", () => {
         expect(wrapper.get('[data-slot="global-search-suffix"]').text()).toBe("⌘K");
     });
 
-    // Deliberate divergence, recorded: v5 uppercases the WHOLE derived string
-    // (`->upper()`), so it renders "CTRL+K" on Windows and "⌘+K" on a Mac.
-    // Neither is the platform's own convention for writing a shortcut, and this
-    // is chrome a reader reads rather than a behaviour anything depends on.
+    // A divergence: v5 uppercases the whole derived string (`->upper()`), rendering "CTRL+K" on
+    // Windows and "⌘+K" on a Mac, neither the platform's own convention. This is chrome a reader
+    // reads, not behaviour anything depends on.
     it("derives a named shortcut off a Mac, where a glyph would mean nothing", () => {
         pretendPlatform("Win32");
         const wrapper = mountSearch({ keyBindings: ["ctrl+k"], keyBindingSuffix: true });
@@ -513,7 +506,7 @@ describe("the field suffix (ADR-0071)", () => {
     });
 });
 
-// ---- ADR-0078: actions on a result -------------------------------------
+// ---- actions on a result ----
 
 /** The same two groups, but the users each carry a navigating and a mutating action. */
 const actionPayload = {
@@ -559,8 +552,8 @@ describe("result actions (ADR-0078)", () => {
 
         expect(wrapper.findAll('[data-slot="global-search-result-action"]')).toHaveLength(0);
 
-        // Every row still has exactly its own title cell, so a popup with no
-        // actions anywhere is structurally what ADR-0052 shipped, just re-roled.
+        // Every row still has exactly its own title cell, so a popup with no actions anywhere is
+        // structurally the plain palette, re-roled.
         expect(wrapper.findAll('[data-slot="global-search-result-title"]')).toHaveLength(3);
     });
 
@@ -649,9 +642,8 @@ describe("result actions (ADR-0078)", () => {
         const wrapper = mountSearch();
         await search(wrapper, "a");
 
-        // This is the parity row's inherited falsifier, pinned as a test: the
-        // second axis must be opt-in. With no cursor in the popup the keys are
-        // ordinary text editing and must not be swallowed.
+        // The second axis must be opt-in: with no cursor in the popup the keys are ordinary text
+        // editing and must not be swallowed.
         expect(press(wrapper, "ArrowLeft").defaultPrevented).toBe(false);
         expect(press(wrapper, "ArrowRight").defaultPrevented).toBe(false);
 
@@ -683,9 +675,8 @@ describe("result actions (ADR-0078)", () => {
         await controls[1]?.trigger("click");
         await vi.advanceTimersByTimeAsync(0);
 
-        // Rule 9: the request is asserted, not the DOM. Going through
-        // http.getClient() is what carries the XSRF header, which is the
-        // ADR-0033 amendment's lesson and does not stop applying out here.
+        // The request is asserted, not the DOM. Going through http.getClient() is what carries the
+        // XSRF header.
         const write = hoisted.request.mock.calls.map(([config]) => config).find((config) => config.method === "post");
 
         expect(write).toMatchObject({ method: "post", url: "/users/1/archive" });
@@ -823,17 +814,10 @@ describe("result actions (ADR-0078)", () => {
     });
 });
 
-// The three size defaults, asserted in BOTH directions, because none of them
-// was pinned before 2026-09-13 and the whole family changed under a green suite.
-// That is the gap this test closes as much as the values: a default nothing
-// asserts is a default nothing defends, and two of these three were wrong.
-//
-// v5 at v5.8.1 (`2a8d99a`) lands a result action on Small, because
-// `GlobalSearchResult` forces `->defaultSize(Size::Small)` at construction
-// (`panels/src/GlobalSearch/GlobalSearchResult.php:27-29`) and `getSize()`
-// falls back to it (`actions/src/Concerns/HasSize.php:33-36`). From there its
-// button generator derives `IconSize::Small` for the icon and `Size::ExtraSmall`
-// for the badge (`support/src/View/Concerns/CanGenerateButtonHtml.php:68,74-77`).
+// The three size defaults, asserted in both directions: a default nothing asserts is a default
+// nothing defends. v5 lands a result action on Small, because `GlobalSearchResult` forces
+// `->defaultSize(Size::Small)` and `getSize()` falls back to it; its button generator then derives
+// `IconSize::Small` for the icon and `Size::ExtraSmall` for the badge.
 it("defaults the action, icon and badge sizes the way v5 resolves them", async () => {
     hoisted.httpGet.mockResolvedValue({
         groups: [
@@ -858,20 +842,13 @@ it("defaults the action, icon and badge sizes the way v5 resolves them", async (
 
     const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
 
-    // UNSET takes v5's resolved value. Only `size` and `iconSize` are asserted
-    // here, and the omission of `badgeSize` is deliberate rather than an
-    // oversight: the vendored badge's cva base already carries `text-xs`
-    // (`ui/badge/index.ts:7`), so an unset badge size cannot be distinguished
-    // from a resolved `xs` by any assertion, which a mutation check proved by
-    // staying green when the default was removed. It is recorded on the type
-    // instead of pinned here, because a test that cannot fail is not a pin.
+    // Unset takes v5's resolved value. Only `size` and `iconSize` are asserted: the vendored
+    // badge's cva base already carries `text-xs` (`ui/badge/index.ts:7`), so an unset badge size
+    // cannot be told from a resolved `xs` by any assertion. A test that cannot fail is not a pin.
     expect(controls[0]?.classes()).toContain("text-sm");
-    // The icon is asserted as a WIDTH class, not a font size. `text-sm` on an
-    // <svg> was what shipped until 2026-09-13 and it sized nothing: a lucide
-    // icon carries width/height attributes, so the font size it was given was
-    // never consulted and the icon painted 24x24 beside 14px text. Found by the
-    // rule 3(b) visual pass, not by this suite, which is the second time that
-    // has happened on this component after ADR-0078's surfaceColor() gotcha.
+    // The icon is asserted as a width class, not a font size: a lucide icon carries width/height
+    // attributes, so a `text-sm` on the <svg> would size nothing and it would paint 24x24 beside
+    // 14px text.
     expect(controls[0]?.find("svg").classes()).toContain("size-3.5");
     expect(controls[0]?.find("svg").classes()).not.toContain("text-sm");
 
@@ -885,19 +862,13 @@ it("defaults the action, icon and badge sizes the way v5 resolves them", async (
     // all. So the wire key is proven live even though its default is not.
     expect(wrapper.findAll('[data-slot="badge"]')[1]?.classes()).toContain("text-base");
 
-    // And the old default is GONE rather than merely joined, which is what
-    // makes this a repaint: `xs` was the size every result action carried
-    // until today and nothing asserted it.
+    // And `xs` is gone rather than joined, which is what makes this a repaint.
     expect(controls[0]?.classes()).not.toContain("text-xs");
 });
 
-// A red-first assertion added after the visual pass caught the defect it
-// describes: the action declared `color: "danger"` and rendered the same
-// foreground as an uncoloured one. `surfaceColor()` returns a colour as a cva
-// VARIANT with an empty `.class`, so reading only `.class` discarded it
-// silently. A link is a text surface, so `textColor()` is the resolver. This is
-// the condition-true-consequence-false shape again: the colour was declared,
-// carried on the wire, read by the template, and applied to nothing.
+// A declared colour must reach the control: `surfaceColor()` returns a colour as a cva variant
+// with an empty `.class`, so reading only `.class` would discard it. A link is a text surface, so
+// `textColor()` is the resolver.
 it("applies a declared colour to the control, not just to the wire", async () => {
     hoisted.httpGet.mockResolvedValue({
         groups: [
@@ -923,11 +894,8 @@ it("applies a declared colour to the control, not just to the wire", async () =>
 
     const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
 
-    // An uncoloured control inherits, which is the documented default. The
-    // check is against the semantic TOKENS rather than any `text-` class,
-    // because the size tuner emits one on every control (`text-sm` by default
-    // since 2026-09-13; this comment said `text-xs` and was corrected with the
-    // default rather than left to rot).
+    // An uncoloured control inherits, the documented default. The check is against the semantic
+    // tokens rather than any `text-` class, because the size tuner emits one on every control.
     const COLOUR_TOKENS = ["text-destructive", "text-muted-foreground", "text-success", "text-warning", "text-info"];
     expect(controls[0]?.classes().filter((c) => COLOUR_TOKENS.includes(c))).toEqual([]);
 

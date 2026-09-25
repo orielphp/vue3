@@ -91,9 +91,8 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /**
- * ADR-0103, the renderer half: a layout container deferred inside a page form.
- * Rule 9 governs: the property under test is the REQUEST the form makes, and
- * above all the submit it does NOT send while a section is still withheld.
+ * A layout container deferred inside a page form, renderer half. The property under test is the
+ * request the form makes, above all the submit it does not send while a section is still withheld.
  */
 
 type VisitOptions = {
@@ -214,10 +213,9 @@ describe("a submit pressed before a withheld section arrives", () => {
 
         await flushPromises();
 
-        // The follow-up IS the re-evaluation, naming no field, carrying the
-        // loaded set, so the section is built against the reader's entries. It
-        // names this form and asks for this form alone (the ADR-0048 amendment
-        // of 2026-09-24), so no other form on the page is rebuilt by it.
+        // The follow-up is the re-evaluation, naming no field and carrying the loaded set, so the
+        // section is built against the reader's entries. It names this form and asks for it alone,
+        // so no other form on the page is rebuilt.
         expect(hoisted.reload).not.toHaveBeenCalled();
         expect(hoisted.post).toHaveBeenCalledTimes(1);
         expect(hoisted.post.mock.calls[0]![0]).toBe(REACTIVE_URL);
@@ -285,8 +283,8 @@ describe("a submit pressed before a withheld section arrives", () => {
     });
 
     it("keeps holding through a cancelled follow-up, and asks again only at the next response", async () => {
-        // Review F2: asking again on the cancel itself raced the same-scope visit
-        // that cancelled it, which will fill the section anyway.
+        // Asking again on the cancel itself would race the same-scope visit that cancelled it,
+        // which fills the section anyway.
         const registry = createOrielDeferredRegistry();
         const wrapper = mountForm(formNode(false), registry);
 
@@ -315,7 +313,7 @@ describe("a submit pressed before a withheld section arrives", () => {
     });
 
     it("sends its follow-up async, so it never interrupts a visit the reader started", async () => {
-        // Review F2: a sync visit interrupts every sync visit in flight.
+        // A sync visit interrupts every sync visit in flight.
         const wrapper = mountForm(formNode(false));
 
         await wrapper.find("form").trigger("submit");
@@ -325,8 +323,8 @@ describe("a submit pressed before a withheld section arrives", () => {
     });
 
     it("asks for a section that only appears once another has arrived", async () => {
-        // Review F6: a nested deferred section is named by no key until the outer
-        // one arrives, and the hold dropped the submit instead of asking for it.
+        // A nested deferred section is named by no key until the outer one arrives; the hold must
+        // ask for it rather than drop the submit.
         const inner = (arrived: boolean): OrielNode => arrived
             ? { type: "section", key: "inner", props: { heading: "Inner" }, children: [{ type: "text-input", props: { name: "code", label: "Code", default: "C" } }] }
             : { type: "section", key: "inner", props: { heading: "Inner", withheld: "visible" } };
@@ -363,7 +361,6 @@ describe("a submit pressed before a withheld section arrives", () => {
     });
 
     it("asks for a withheld table by its id, the key its own follow-up names", async () => {
-        // Review F11.
         const table: OrielNode = { type: "table", key: "orders-table", props: { id: "orders", columns: [{ key: "ref", label: "Ref" }], emptyStateHeading: "None", translations: { loading: "Loading..." }, withheld: "load" } };
         const wrapper = mountForm(formNode(true, { reactive: REACTIVE_URL }, [table]));
 
@@ -432,8 +429,8 @@ describe("a section withheld again by the response to a failed submit", () => {
 
         expect(wrapper.text()).toContain("The budget field is required.");
 
-        // The redirect after the 422 is a full response, so the section is
-        // withheld again (ADR-0099 D3) and its field is not on the page.
+        // The redirect after the 422 is a full response, so the section is withheld again and its
+        // field is not on the page.
         await wrapper.setProps({ node: formNode(false) });
 
         expect(form.errors).toEqual({ budget: "The budget field is required." });
@@ -448,7 +445,7 @@ describe("a section withheld again by the response to a failed submit", () => {
     });
 
     it("still clears the verdict of a field whose container is gone rather than withheld", async () => {
-        // The control: a field that truly vanishes keeps ADR-0048's rule.
+        // The control: a field that truly vanishes keeps the ordinary rule.
         const wrapper = mountForm(formNode(true));
         const form = hoisted.forms[hoisted.forms.length - 1]!;
 
@@ -474,9 +471,9 @@ describe("a section withheld again by the response to a failed submit", () => {
 
 describe("a closed deferred tab whose field the server refused", () => {
     it("is asked for as soon as the refusal lands, so its tab can say it holds the error", async () => {
-        // Review F3: the redirect after the 422 withheld the tab again, its field
-        // was parked (so no orphan notice), the strip had no fields to mark and a
-        // hidden panel never intersects, so the message was drawn nowhere.
+        // The redirect after the 422 withholds the tab again with its field parked (so no orphan
+        // notice); the strip has no fields to mark and a hidden panel never intersects, so without
+        // the hold asking, the message would be drawn nowhere.
         const tabs = (arrived: boolean): OrielNode => ({
             type: "tabs",
             props: { label: "Detail", translations: { hasErrors: "Contains errors" } },
@@ -510,8 +507,8 @@ describe("a closed deferred tab whose field the server refused", () => {
 
 describe("a keyed node sharing a withheld section's key", () => {
     it("does not cancel the section's parked fields", async () => {
-        // Review F7: the last keyed node walked won, so a tab keyed "budget"
-        // replaced the section's field names and the refusal was cleared again.
+        // A tab keyed "budget" must not replace the section's field names: the last keyed node
+        // walked would win and clear the refusal again.
         const tab: OrielNode = { type: "tabs", props: { label: "More", translations: { hasErrors: "Contains errors" } }, children: [{ type: "tab", key: "budget", props: { label: "Budget" }, children: [{ type: "text", props: { content: "About budgets" } }] }] };
         const wrapper = mountForm(formNode(true, { reactive: REACTIVE_URL }, [tab]));
         const form = hoisted.forms[hoisted.forms.length - 1]!;

@@ -6,18 +6,14 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /**
- * Pins the fix to orielSelection's query-state signature (ADR-0051). Before
- * the fix, the signature interpolated each filter's applied `value` directly
- * into a string; now that value is a field-map OBJECT (ADR-0051 D1/D4a),
- * every filter stringified to the identical "[object Object]", so the
- * signature never changed and a selection SURVIVED a filter change that no
- * longer described it. The fix flattens the field map's own entries (sorted,
- * so a re-serialisation in a different key order does not read as a change)
- * and folds in the applied per-column searches.
+ * The selection's query-state signature. A filter's applied `value` is a field-map object, so
+ * interpolating it would stringify every filter to the identical "[object Object]" and a selection
+ * would survive a filter change that no longer described it. The signature flattens the field
+ * map's entries (sorted, so a re-serialisation in another key order is not a change) and folds in
+ * the applied per-column searches.
  *
- * Per rule 11, these assert the OBSERVED property a reader would notice — the
- * selection state itself (isSelected/count) — never the signature string,
- * which is a private implementation detail orielSelection.ts does not expose.
+ * These assert what a reader would notice, the selection state itself (isSelected/count), never
+ * the signature string, which orielSelection.ts does not expose.
  */
 describe("orielSelection query signature (ADR-0051 regression)", () => {
     it("drops the selection when a filter's field map changes", async () => {
@@ -79,10 +75,9 @@ describe("orielSelection query signature (ADR-0051 regression)", () => {
         selection.toggle("1");
         expect(selection.isSelected("1")).toBe(true);
 
-        // A page or sort change reaches this composable only through
-        // pagination (it takes no sort/page props at all), and leaves the
-        // search, filter, and column-search state that the signature reads
-        // untouched — so the selection this composable owns must survive it.
+        // A page or sort change reaches this composable only through pagination (it takes no sort
+        // or page props), leaving the search, filter and column-search state the signature reads
+        // untouched, so the selection must survive it.
         props.pagination.total = 30;
         await nextTick();
 

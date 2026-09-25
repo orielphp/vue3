@@ -4,10 +4,9 @@ import OrielTable from "@/components/OrielTable.vue";
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0034 S4a/S4b: the footer summary region. Values arrive keyed by column and
-// the renderer resolves the heading's colspan against the CURRENT visible order,
-// because the server's construction guard can only see the declared order and the
-// ADR-0025 manager moves columns without telling it.
+// The footer summary region. Values arrive keyed by column and the renderer resolves the heading's
+// colspan against the current visible order, because the server's construction guard sees only the
+// declared order and the column manager moves columns without telling it.
 
 const COLUMNS = [{ key: "name" }, { key: "status" }, { key: "budget", align: "end" }];
 
@@ -59,7 +58,7 @@ describe("OrielTableSummary", () => {
         expect(summary({ rows: [] }).find("tfoot").exists()).toBe(false);
     });
 
-    // ---- computed geometry (rule 3(c)): the heading's span, not its presence ----
+    // ---- computed geometry: the heading's span, not its presence ----
 
     it("spans the heading across the leading run of columns carrying no summary", () => {
         // name and status carry nothing, so the heading owns both cells and the
@@ -109,14 +108,14 @@ describe("OrielTableSummary", () => {
         const rows = [{ heading: "Total", values: { status: "3" } }];
         const cells = summary({ rows }).findAll("[data-oriel-summary-cell]");
 
-        // status and budget are both in the tail; budget has no value on the wire,
-        // which is what an empty summary cell means (ADR-0002 minimisation).
+        // status and budget are both in the tail; budget has no value on the wire, which is what
+        // an empty summary cell means.
         expect(cells).toHaveLength(2);
         expect(cells[1]!.attributes("data-oriel-summary-key")).toBe("budget");
         expect(cells[1]!.text()).toBe("");
     });
 
-    // ---- the ADR-0024 scalar-or-list cell ----
+    // ---- the scalar-or-list cell ----
 
     it("renders a bare scalar value", () => {
         expect(summary().findAll("[data-oriel-summary-cell]")[0]!.text()).toBe("20,400");
@@ -143,7 +142,7 @@ describe("OrielTableSummary", () => {
         expect(cell.text()).toContain("Avg");
     });
 
-    // ---- the S4b degradation the construction guard structurally cannot cover ----
+    // ---- the degradation the construction guard cannot cover ----
 
     it("shares the heading cell with a value when a summarized column is first visible", () => {
         // Only reachable by hiding or reordering, which the server never sees.
@@ -197,9 +196,9 @@ describe("OrielTable summary region", () => {
     });
 });
 
-// ADR-0097 D3: a group's summary row rides its descriptor and is drawn in the
-// body after the group's last row, kept while the group is folded, and absent
-// for a run the server gave none (a group continuing onto the next page).
+// A group's summary row rides its descriptor and is drawn in the body after the group's last row,
+// kept while the group is folded, and absent for a run the server gave none (a group continuing
+// onto the next page).
 describe("per-group summary rows (ADR-0097)", () => {
     installConsoleGuard();
 

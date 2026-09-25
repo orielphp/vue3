@@ -16,11 +16,9 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /*
- * ADR-0088. Four of the five tuners are derivations rather than forwards, so
- * they are asserted on the derivation itself: mounting only proves a prop
- * arrived, and what can be wrong here is the SHAPE it arrived in. reka types
- * isDateDisabled as a predicate and weekStartsOn as a Sunday-based index, and
- * v5 speaks neither.
+ * Four of the five tuners are derivations rather than forwards, so the derivation itself is
+ * asserted: mounting only proves a prop arrived, and what can be wrong is its shape. reka types
+ * isDateDisabled as a predicate and weekStartsOn as a Sunday-based index, and v5 speaks neither.
  */
 describe("the wire-to-calendar derivations", () => {
     it("turns a list of ISO days into the predicate reka wants", () => {
@@ -52,13 +50,9 @@ describe("the wire-to-calendar derivations", () => {
 
         expect(mapped).toEqual([0, 1, 2, 3, 4, 5, 6, 0]);
 
-        // Said out loud because it is the honest limit of this assertion: at
-        // reka-ui 2.10.1 an unnormalised 7 renders IDENTICALLY to 0, so no
-        // served page can tell this mapping from its absence. It is normalising
-        // into reka's declared WeekStartsOn union rather than fixing a visible
-        // bug, and only a reka version that clamps or throws would make the
-        // difference observable. Asserting it here is therefore the ONLY place
-        // it can be asserted at all.
+        // The honest limit of this assertion: at reka-ui 2.10.1 an unnormalised 7 renders
+        // identically to 0, so no page can tell this mapping from its absence. It normalises into
+        // reka's declared WeekStartsOn union, and this is the only place it can be asserted.
         expect(mapped.every((day) => day !== undefined && day >= 0 && day <= 6)).toBe(true);
     });
 

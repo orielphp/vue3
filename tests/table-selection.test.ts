@@ -24,10 +24,8 @@ const TRANSLATIONS = {
 };
 
 /**
- * ADR-0040 S1, S2, and T2 at the renderer. The wire shapes are the four things
- * the core now emits: `selectable`, `selectCurrentPageOnly`, a row's reserved
- * `_selectable: false`, and an action's `accessesSelectedRecords` /
- * `deselectRecordsAfterCompletion`.
+ * The selection wire shapes: `selectable`, `selectCurrentPageOnly`, a row's reserved `_selectable:
+ * false`, and an action's `accessesSelectedRecords` / `deselectRecordsAfterCompletion`.
  */
 function selectionTableNode(overrides: Record<string, unknown> = {}): OrielNode {
     return {
@@ -88,8 +86,8 @@ describe("selection without a bulk action (ADR-0040 S1)", () => {
 
         await wrapper.get('[data-slot="bulk-action"]').trigger("click");
 
-        // Rule 9: the behaviour under test is what the CLIENT sends, so the
-        // assertion is on the request rather than on any resulting DOM.
+        // What the client sends is under test, so the assertion is on the request rather than the
+        // DOM.
         expect(hoisted.visit).toHaveBeenCalledWith(
             "/users/archive",
             expect.objectContaining({ data: { records: ["1"], mode: "explicit" } }),
@@ -175,11 +173,9 @@ describe("per-row selectability (ADR-0040 S2)", () => {
 });
 
 describe("an unpaginated table's matching total (ADR-0071 amendment)", () => {
-    // `paginated(false)` omits the pagination block, and the matching total was
-    // read off that block alone. ADR-0071 D2 measured this cell as UNAFFECTED,
-    // which was true of v5 and false here: without the fix the all-mode count
-    // goes to zero, the cross-page offer disappears, and the banner paints
-    // "All 0 selected" on a table where everything is in fact selected.
+    // `paginated(false)` omits the pagination block, so the matching total must not be read off
+    // that block alone: the all-mode count would go to zero, the cross-page offer disappear, and
+    // the banner paint "All 0 selected" on a table where everything is selected.
     it("reads the matching total off the rendered rows when there is no pagination block", () => {
         const rows = [{ _key: "1" }, { _key: "2" }, { _key: "3" }];
 
@@ -276,9 +272,8 @@ describe("the two selection flags (ADR-0040 T2)", () => {
 
         await wrapper.get('[data-slot="bulk-action"]').trigger("click");
 
-        // Drive Inertia's success branch, which is the only branch that clears:
-        // a failure leaves the selection to retry with (the recorded divergence
-        // from v5, which deselects in a finally).
+        // Drive Inertia's success branch, the only one that clears: a failure leaves the selection
+        // to retry with, where v5 deselects in a finally.
         const options = hoisted.visit.mock.calls[0]![1] as { onSuccess: () => void };
         options.onSuccess();
         await nextTick();

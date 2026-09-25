@@ -4,11 +4,9 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0036: infolist entries, "a column outside a table". Every kind-entry
-// delegates its resolved value to the already-table-agnostic OrielTableCell,
-// so most of this suite proves the thin label/value/placeholder wiring rather
-// than re-testing OrielTableCell's own display logic (covered in
-// table-cell-display.test.ts).
+// Infolist entries, a column outside a table. Every kind-entry delegates its resolved value to the
+// table-agnostic OrielTableCell, so this suite proves the label/value/placeholder wiring rather
+// than re-testing the cell's display logic (table-cell-display.test.ts).
 
 describe("OrielInfolist", () => {
     installConsoleGuard();
@@ -158,9 +156,8 @@ describe("OrielTextEntry", () => {
         });
     });
 
-    // ADR-0036 E1: url() and action() ship on an entry, matching v5, and
-    // unconditionally (an infolist has no row anchor to nest inside, unlike
-    // ADR-0033's table cell precedence).
+    // url() and action() ship on an entry, as in v5, unconditionally: an infolist has no row
+    // anchor to nest inside.
     describe("url() and action()", () => {
         it("wraps the value in a link when url is set", () => {
             const wrapper = mount(OrielNodeRenderer, {
@@ -356,9 +353,8 @@ describe("OrielRepeatableEntry", () => {
         expect(items[1]?.textContent).toContain("Gadget");
     });
 
-    // The filed pair, closed here. placeholder() was accepted by the builder,
-    // emitted on the wire, and never read, so an empty repeatable rendered
-    // nothing at all rather than its declared empty state.
+    // placeholder() must be read: an empty repeatable renders its declared empty state rather than
+    // nothing.
     it("renders the placeholder when the collection expanded to no items", () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: { type: "repeatable-entry", props: { label: "Steps", placeholder: "No steps yet" } } },
@@ -411,10 +407,9 @@ describe("OrielRepeatableEntry", () => {
 describe("hiddenLabel on an entry", () => {
     installConsoleGuard();
 
-    // v5-exact: the label element STAYS in the DOM carrying the dt/dd
-    // association and goes visually hidden (v5 emits `fi-sr-only`), so a
-    // suppressed label still names its value. Dropping the <dt> would break
-    // the definition-list pairing the frame is built on.
+    // As in v5, the label stays in the DOM with the dt/dd association and goes visually hidden (v5
+    // emits `fi-sr-only`), so a suppressed label still names its value; dropping the <dt> would
+    // break the definition-list pairing.
     it("keeps the label in the DOM and hides it visually", () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: { type: "text-entry", props: { label: "Step", value: "Draft the brief", hiddenLabel: true } } },
@@ -506,9 +501,8 @@ describe("an entry composed with layout", () => {
 });
 
 describe("blank structured values", () => {
-    // Found in the ADR-0036 rule 3 visual pass: a non-text entry always
-    // serializes a structured payload, so a null underlying attribute arrives
-    // as { value: null, ... } and was never recognised as blank.
+    // A non-text entry always serializes a structured payload, so a null underlying attribute
+    // arrives as { value: null, ... } and must still read as blank.
     it("shows an image entry's placeholder when the source is null", () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: {
@@ -556,8 +550,8 @@ describe("blank structured values", () => {
 });
 
 /**
- * ADR-0053 D1: the code entry, and the two properties that make its markup prop
- * safe to render as markup rather than as text.
+ * The code entry, and the two properties that make its markup prop safe to render as markup rather
+ * than text.
  */
 describe("the code entry", () => {
     const cell = {

@@ -6,8 +6,8 @@ import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import { installConsoleGuard } from "./console-guard";
 
 /**
- * ADR-0034 L1 at the table level: columns-layout mode as a SECOND RENDERING
- * MODE, and the three features that switch off with it.
+ * Columns-layout mode as a second rendering mode at the table level, and the three features that
+ * switch off with it.
  */
 
 const ROWS = [
@@ -83,10 +83,9 @@ describe("the mode switch", () => {
 describe("the column manager, suppressed", () => {
     installConsoleGuard();
 
-    // Asserted rather than merely omitted: "the chrome happens not to render"
-    // and "the chrome cannot render" are different guarantees. The server
-    // refuses toggleable() in this mode, so this covers a hand-written envelope
-    // that carried one anyway.
+    // Asserted rather than omitted: "the chrome happens not to render" and "the chrome cannot
+    // render" are different guarantees. The server refuses toggleable() in this mode, so this
+    // covers a hand-written envelope that carries one.
     const withToggleable = layoutProps({
         columns: [
             {

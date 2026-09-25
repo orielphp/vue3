@@ -17,15 +17,14 @@ export interface StubForm {
     // onSuccess), so a test can exercise the error-keeps-modal-open contract.
     failNextSubmit: boolean;
     clearErrors: (...fields: string[]) => void;
-    // ADR-0048: OrielForm reshapes the submitted body on a REACTIVE form (a field
-    // the schema no longer renders must stop submitting) and widens the form's key
-    // set when a field is revealed. Both are real `useForm` members, so the stub
-    // carries them rather than the component guarding against a stub's absence.
+    // OrielForm reshapes the submitted body on a reactive form (a field the schema no longer
+    // renders stops submitting) and widens the key set when a field is revealed. Both are real
+    // `useForm` members, so the stub carries them.
     transform: (callback: (data: Record<string, unknown>) => Record<string, unknown>) => void;
     defaults: (fields?: Record<string, unknown>) => void;
     data: () => Record<string, unknown>;
-    // ADR-0068: a non-navigating save writes a 422 bag back through setError, and
-    // reads the body it sends from data(). Both are real `useForm` members.
+    // A non-navigating save writes a 422 bag back through setError and reads the body it sends
+    // from data(). Both are real `useForm` members.
     setError: (errors: Record<string, string>) => void;
     validate: (name: string) => void;
     submit: (options?: unknown) => void;
@@ -46,21 +45,15 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         method,
         url,
         failNextSubmit: false,
-        // Inertia's own signature: field names as varargs, and NO arguments means
-        // clear the whole bag. Both halves are modelled, because the form context
-        // guards on that second half.
-        // The last callback handed to transform(), kept so a test can read the
-        // body a submit would send (ADR-0102's no-double-carry check). Calling
-        // it is the test's choice; the stub still applies nothing on its own.
+        // The last callback handed to transform(), kept so a test can read the body a submit would
+        // send. Calling it is the test's choice; the stub applies nothing on its own.
         transformer: undefined as ((data: Record<string, unknown>) => Record<string, unknown>) | undefined,
         transform: (callback: (data: Record<string, unknown>) => Record<string, unknown>) => {
             form.transformer = callback;
         },
         defaults: () => {},
-        // CURRENT state, not the creation-time snapshot. Inertia's own data() reads
-        // live values, and this returned `{...data}` (the object captured at
-        // construction) until ADR-0068 needed the body a save actually sends. A
-        // stub that answers a stale value is a stub that cannot see the defect.
+        // Current state, not the creation-time snapshot: Inertia's data() reads live values, and a
+        // stub answering a stale value cannot see the defect.
         data: () => {
             const current: Record<string, unknown> = {};
 
@@ -73,6 +66,8 @@ export function makeStubForm(method: string, url: string, data: Record<string, u
         setError: (errors: Record<string, string>) => {
             Object.assign(form.errors, errors);
         },
+        // Inertia's own signature: field names as varargs, and no arguments means clear the whole
+        // bag. Both halves are modelled, because the form context guards on the second.
         clearErrors: (...fields: string[]) => {
             for (const key of fields.length > 0 ? fields : Object.keys(form.errors)) {
                 delete form.errors[key];

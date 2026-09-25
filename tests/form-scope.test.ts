@@ -64,9 +64,9 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /**
- * The ADR-0048 amendment of 2026-09-24, the renderer half: a page form asks for
- * itself alone and draws the answer at its own position, and a rebuild it did
- * not send never takes away a field the reader's own state revealed.
+ * The renderer half of per-form scope: a page form asks for itself alone and draws the answer at
+ * its own position, and a rebuild it did not send never takes away a field the reader's own state
+ * revealed.
  */
 
 type VisitOptions = {
@@ -231,11 +231,10 @@ describe("a page form's own re-evaluation", () => {
         expect(labels(wrapper)).toEqual(["Plan"]);
     });
 
-    // Laravel saves the whole session at the end of every request, so one the
-    // submit abandoned on the client still ran on the server and, finishing
-    // after the submit, overwrote the errors or the notice the submit had
-    // flashed for its redirect (ADR-0104 rule 6, measured live: 2 of 5 refusals
-    // lost). So the submit waits for it instead of cancelling it.
+    // Laravel saves the whole session at the end of every request, so a round trip the submit
+    // abandoned on the client still runs on the server and, finishing after the submit, overwrites
+    // the errors or notice the submit flashed for its redirect. So the submit waits for it instead
+    // of cancelling it.
     it("is waited for by the form's own submit, never cancelled, so it finishes on the server first", async () => {
         const wrapper = mountTree(page([planForm("monthly")]));
         const cancel = vi.fn();

@@ -7,15 +7,9 @@ import { OrielNodeRenderer } from "@/index";
 import { loadFixture } from "./fixtures";
 
 /**
- * ADR-0085, the client half: `extraFieldWrapperAttributes` on the sixteen
- * field adapters, bound onto the one shared `OrielFieldFrame` wrapper.
- *
- * Not registered in `fixture-rendering.test.ts`'s `fixtureAssertions` map:
- * that file's completeness guard also covers two fixtures (the action and
- * entry halves of the same ADR) two sibling sessions are landing at the same
- * time, and a shared object literal is exactly the kind of file three
- * concurrent edits collide on. This file reads the same real fixture through
- * the same `loadFixture` seam instead.
+ * `extraFieldWrapperAttributes` on the sixteen field adapters, bound onto the one shared
+ * `OrielFieldFrame` wrapper. This file reads the real fixture through the same `loadFixture` seam
+ * as `fixture-rendering.test.ts`.
  */
 describe("extraFieldWrapperAttributes", () => {
     it("reaches the wrapper on the real fixture, by name and by value", () => {
@@ -40,8 +34,8 @@ describe("extraFieldWrapperAttributes", () => {
             props: {
                 name: "field",
                 label: "Field",
-                // RAW per ADR-0083 D1: an event handler attribute is exactly
-                // what the channel exists to carry, not a case to special-case.
+                // Raw: an event handler attribute is what the channel exists to carry, not a case
+                // to special-case.
                 extraFieldWrapperAttributes: { "data-testid": "probe", onclick: "alert(1)" },
             },
         });
@@ -65,10 +59,9 @@ describe("extraFieldWrapperAttributes", () => {
 
     describe("the collision rule: the author's key wins, class merges", () => {
         it("lets an author override an attribute the frame itself sets on the wrapper", () => {
-            // `role="group"` is the frame's own default (Field.vue, unconditional
-            // on every field). Overriding it is exactly the kind of "safety
-            // guard" the maintainer's RAW verdict refuses to re-bound, applied
-            // to the attribute NAME rather than its value.
+            // `role="group"` is the frame's own default (Field.vue, on every field). Overriding it
+            // is exactly the kind of safety guard the raw channel refuses, applied to the
+            // attribute name rather than its value.
             const wrapper = mount(OrielTextInput, {
                 props: {
                     name: "field",

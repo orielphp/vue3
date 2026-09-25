@@ -10,8 +10,8 @@ const { oriel, pageRegions, reload } = vi.hoisted(() => ({
         effects: [] as Array<Record<string, unknown>>,
         modals: {} as Record<string, string>,
     },
-    // The page's declared regions (ADR-0039), which the refresh effect checks a
-    // name against before firing a visit.
+    // The page's declared regions, which the refresh effect checks a name against before firing a
+    // visit.
     pageRegions: { value: undefined as Record<string, unknown> | undefined },
     reload: vi.fn(),
 }));
@@ -21,9 +21,8 @@ vi.mock("@inertiajs/vue3", () => ({
     router: { reload },
 }));
 
-// The close-notification effect (ADR-0065 D3) reaches vue-sonner's imperative
-// dismiss. Only that call is mocked; the bookkeeping half of closing is real, so
-// the interplay pin below asserts the actual signature map rather than a double.
+// The close-notification effect reaches vue-sonner's imperative dismiss. Only that call is mocked;
+// the bookkeeping half of closing is real, so the interplay pin asserts the actual signature map.
 const vueSonner = vi.hoisted(() => ({ toast: { dismiss: vi.fn() } }));
 vi.mock("vue-sonner", () => vueSonner);
 
@@ -74,11 +73,9 @@ describe("OrielModalHost effects consumer", () => {
         expect(modals.stack.value[0]?.node.props?.label).toBe("First");
     });
 
-    // A close effect now marks the target closing so its OrielModal plays the
-    // exit transition before leaving the stack (ADR-0018 unified close amendment); the actual
-    // removal is driven by the mounted modal and asserted with fake timers in
-    // modal.test.ts. Here the host is shallow-mounted, so only the marking is
-    // observable.
+    // A close effect marks the target closing, so its OrielModal plays the exit transition before
+    // leaving the stack; the removal is driven by the mounted modal and asserted with fake timers
+    // in modal.test.ts. Here the host is shallow-mounted, so only the marking is observable.
     it("marks the top modal closing on a bare close-modal effect", () => {
         modals.open(editNode("Stay"));
         modals.open(editNode("Go"));
@@ -178,9 +175,8 @@ describe("prefill resolution", () => {
     });
 });
 
-// ADR-0039 R5: the refresh effect, deferred twice before this record. It reloads
-// one region as a partial visit and never navigates, so it cannot disturb a form
-// with unsaved edits elsewhere on the page.
+// The refresh effect reloads one region as a partial visit and never navigates, so it cannot
+// disturb a form with unsaved edits elsewhere.
 describe("the refresh effect", () => {
     it("reloads only the named region", () => {
         pageRegions.value = { tasks: [] };
@@ -192,9 +188,8 @@ describe("the refresh effect", () => {
     });
 
     it("dev-warns and fires no visit for a region the page does not declare", () => {
-        // The elected posture (R5b): the server throws on a malformed name, the
-        // client tolerates an unknown one, because an effect may legitimately
-        // outlive the page shape that raised it.
+        // The server throws on a malformed name and the client tolerates an unknown one, because
+        // an effect may outlive the page shape that raised it.
         pageRegions.value = { tasks: [] };
         oriel.effects = [{ id: "r2", type: "refresh", region: "ghosts" }];
 
@@ -243,9 +238,8 @@ describe("the refresh effect", () => {
     });
 });
 
-// ADR-0065 D2: the window event. The one effect whose whole job is to leave
-// Oriel, so what is asserted is the DOM event a host listener would actually
-// receive rather than anything about the renderer's own state.
+// The window event, the one effect whose job is to leave Oriel, so what is asserted is the DOM
+// event a host listener would receive.
 describe("the event effect", () => {
     function record(name: string): { calls: CustomEvent[]; stop: () => void } {
         const calls: CustomEvent[] = [];
@@ -280,10 +274,9 @@ describe("the event effect", () => {
         heard.stop();
     });
 
-    // RULE 9, THE IDEMPOTENCE PIN. An effect is a flash consumed on arrival, and
-    // for this member double consumption is directly observable: the listener
-    // fires twice. Counting is the only assertion that can see it, which is why
-    // this counts rather than checking that the event happened.
+    // The idempotence pin. An effect is a flash consumed on arrival, and for this member double
+    // consumption is observable: the listener fires twice. Only counting can see it, so this
+    // counts.
     it("fires exactly once for a repeated effect id, however many times it appears", () => {
         const heard = record("printed");
         oriel.effects = [
@@ -327,9 +320,9 @@ describe("the event effect", () => {
     });
 });
 
-// ADR-0065 D3: closing a notification by id. The renderer holds the dismissal
-// because Oriel's toaster owns a store rather than a window listener, so unlike
-// v5 this cannot be an application of the event effect above.
+// Closing a notification by id. The renderer holds the dismissal because Oriel's toaster owns a
+// store rather than a window listener, so unlike v5 this cannot be an application of the event
+// effect.
 describe("the close-notification effect", () => {
     it("dismisses the targeted toast and forgets it", () => {
         const { toast } = vueSonner;
@@ -341,10 +334,9 @@ describe("the close-notification effect", () => {
         expect(toast.dismiss).toHaveBeenCalledWith("greeting");
     });
 
-    // THE INTERPLAY PIN. Dismissing is only half of closing. The ADR-0035 N1b
-    // signature map skips an IDENTICAL repeat, so a close that dismissed without
-    // forgetting would leave that signature behind and the same notification
-    // could never be shown again for the life of the page.
+    // The interplay pin. Dismissing is half of closing: the signature map skips an identical
+    // repeat, so a close that did not forget would leave the signature and that notification could
+    // never show again.
     it("lets the identical notification be shown again after a close", () => {
         const signature = JSON.stringify({ id: "greeting", title: "Hello" });
 
@@ -359,9 +351,9 @@ describe("the close-notification effect", () => {
     });
 
     it("is a silent no-op for an id that is not on screen", () => {
-        // v5's own tolerance (Notifications::removeNotification opens with a
-        // has($id) guard) and closeModal's. A toast that auto-dismissed before the
-        // handler ran is the ordinary case, so this must not warn.
+        // v5's own tolerance (Notifications::removeNotification opens with a has($id) guard), and
+        // closeModal's: a toast that auto-dismissed first is the ordinary case, so this must not
+        // warn.
         oriel.effects = [{ id: "n3", type: "close-notification", target: "long-gone" }];
 
         expect(() => shallowMount(OrielModalHost)).not.toThrow();
@@ -382,7 +374,7 @@ describe("the close-notification effect", () => {
     });
 });
 
-// ADR-0065 D1: literal prefill data, on the same wire key the url modes use.
+// Literal prefill data, on the same wire key the url modes use.
 describe("literal prefill resolution", () => {
     function modalNode(modal: Record<string, unknown>): OrielNode {
         return { type: "action", props: { label: "Edit", action: "/users/7", modal }, children: [] };

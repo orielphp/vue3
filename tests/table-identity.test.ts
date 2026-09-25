@@ -60,8 +60,8 @@ beforeEach(() => {
     window.history.replaceState({}, "", "/projects/1/edit");
 });
 
-// THE ADDITIVITY PROOF. A table with no identity writes exactly the keys it
-// wrote before ADR-0037, so every shipped table's URLs are untouched.
+// The additivity proof: a table with no identity writes bare keys, so tables without one keep
+// their URLs.
 
 describe("an unnamespaced table (ADR-0037 T1 additivity)", () => {
     it("writes the bare parameter names", () => {
@@ -134,9 +134,9 @@ describe("a namespaced table (ADR-0037 T1)", () => {
     });
 
     it("keeps the explicit-clear form nested for a defaulted filter", () => {
-        // ADR-0030 D4: a defaulted filter clears as present-but-empty so the
-        // server can tell "cleared" from "no verdict". That dialect has to
-        // survive namespacing, or a nested defaulted filter could never clear.
+        // A defaulted filter clears as present-but-empty so the server can tell "cleared" from "no
+        // verdict", and that dialect must survive namespacing or a nested defaulted filter could
+        // never clear.
         const state = mountTableState({
             queryStringIdentifier: "tasks",
             filters: [{ name: "status", label: "Status", hasDefault: true }],
@@ -163,8 +163,8 @@ describe("two tables on one page", () => {
 
         nested.toggleSort("title");
         commitLastNavigation();
-        // Paging LAST: applyFilters resets the page by design (ADR-0012 D7), so
-        // asking for page 2 before it would assert the reset, not the paging.
+        // Paging last: applyFilters resets the page by design, so asking for page 2 before it
+        // would assert the reset, not the paging.
         nested.applyFilters({ status: { value: "done" } });
         commitLastNavigation();
         nested.onPage(2);

@@ -5,15 +5,10 @@ import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import { useCellEdit } from "@/composables/orielCellEdit";
 import { clearXsrfCookie, seedXsrfCookie, settle, stubXhr } from "./xhr-stub";
 
-// ADR-0033 D1/D3/D4/D5: the non-navigating edit dispatch, its optimistic
-// rollback, and the sequence guard that makes optimism safe.
-//
-// These tests stub XMLHttpRequest rather than Inertia's client, so the REAL
-// XhrHttpClient runs: the CSRF header these assertions check is the one
-// Inertia puts on the wire, not one this suite invented. That is the whole
-// point of the 2026-07-25 amendment — the bespoke fetch it replaced sent no
-// token at all, and no test could see it because both Pest layers run in the
-// testing environment, where Laravel's CSRF middleware short-circuits.
+// The non-navigating edit dispatch, its optimistic rollback, and the sequence guard that makes
+// optimism safe. XMLHttpRequest is stubbed rather than Inertia's client, so the real XhrHttpClient
+// runs and the CSRF header checked is the one Inertia puts on the wire. Neither Pest layer can see
+// a missing token, since CSRF is skipped in the testing environment.
 
 beforeEach(() => {
     resetInlineBag();
@@ -61,10 +56,9 @@ describe("postCellEdit", () => {
     });
 
     it("sends the XSRF cookie back as the X-XSRF-TOKEN header, URL-decoded", async () => {
-        // Laravel writes the encrypted token into the cookie URL-encoded, and
-        // reads the header back through the encrypter. A header carrying the
-        // still-encoded value fails to decrypt, which is a 419 — verified
-        // against the live app, not assumed.
+        // Laravel writes the encrypted token into the cookie URL-encoded and reads the header back
+        // through the encrypter; a still-encoded header fails to decrypt, which is a 419 (verified
+        // against the live app).
         seedXsrfCookie("eyJpdiI6ImFiYyJ9==");
 
         const { request, pending } = await dispatch();
@@ -201,8 +195,8 @@ describe("useCellEdit", () => {
 
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
-        // D3's rollback semantics are unchanged by the expiry path: the value
-        // never reached the server, so the cell must not keep showing it.
+        // Rollback holds on the expiry path too: the value never reached the server, so the cell
+        // must not keep showing it.
         expect(cell.value.value).toBe(false);
         expect(onFailure).toHaveBeenCalledWith(
             expect.objectContaining({ expired: true, spokenByServer: false }),

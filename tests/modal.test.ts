@@ -2,18 +2,17 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// OrielModal owns the prefill fetch (ADR-0018 amendment A2). useHttp is spied so
-// the fetch (or its absence) is observable; useForm is the shared stub, since the
-// ready branch mounts a real OrielForm.
+// OrielModal owns the prefill fetch. useHttp is spied so the fetch, or its absence, is observable;
+// useForm is the shared stub, since the ready branch mounts a real OrielForm.
 const hoisted = vi.hoisted(() => ({
     httpGet: vi.fn((_url: string) => Promise.resolve({})),
     forms: [] as unknown[],
     toastError: vi.fn(),
 }));
 
-// The Part B treatments raise a toast beside the fetch-error state, so the toast
-// surface is spied. Only vue-sonner's imperative call is mocked here; the
-// toaster's own rendering has its own real-component suite.
+// The failure treatments raise a toast beside the fetch-error state, so the toast surface is
+// spied. Only vue-sonner's imperative call is mocked; the toaster's own rendering has its own
+// suite.
 vi.mock("vue-sonner", () => ({ toast: { error: hoisted.toastError } }));
 
 vi.mock("@inertiajs/vue3", async () => {
@@ -102,7 +101,7 @@ describe("OrielModal animated close (ADR-0018 unified close amendment)", () => {
     });
 });
 
-// ---- ADR-0035 Part B: the prefill fetch stops swallowing a failure ----
+// ---- the prefill fetch reports its failures ----
 
 describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
     async function mountFailing(status: number, headers: Record<string, string> = {}) {
@@ -118,11 +117,9 @@ describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
     it("says the session expired on a 419, and still shows its fetch-error state", async () => {
         await mountFailing(419);
 
-        // Both, deliberately: the form genuinely has no values, so the error
-        // state is right, and the toast is what says WHICH failure it was. Before
-        // Part B an expired session read as a broken endpoint and the reader
-        // retried forever. The dialog is portalled, so the error state is read off
-        // the document rather than the wrapper.
+        // Both, deliberately: the form genuinely has no values, so the error state is right, and
+        // the toast says which failure it was, so an expired session does not read as a broken
+        // endpoint. The dialog is portalled, so the error state is read off the document.
         expect(document.body.textContent).toContain("Could not load.");
         expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("expired"));
     });
@@ -157,8 +154,8 @@ describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
 });
 
 /**
- * ADR-0040 M1, M2, and M3: the presentation flag, the two dismissal opt-outs,
- * the parent-stack close, and the body and footer slots.
+ * The presentation flag, the two dismissal opt-outs, the parent-stack close, and the body and
+ * footer slots.
  */
 function modalNode(modal: Record<string, unknown>, extra: Partial<OrielNode> = {}): OrielNode {
     return {
@@ -174,15 +171,13 @@ describe("OrielModal presentation and dismissal (ADR-0040 M1)", () => {
         const slideOver = mount(OrielModal, { props: { node: modalNode({ slideOver: true }), chrome } });
         const dialog = mount(OrielModal, { props: { node: modalNode({}), chrome } });
 
-        // The vendored content teleports and reka keeps it out of happy-dom
-        // entirely, which is why no test in this file asserts modal DOM; the
-        // observable contract here is WHICH primitive the modal mounted. The
-        // painted result is the playground browser suite's job (rule 3).
+        // The vendored content teleports and reka keeps it out of happy-dom, so no test here
+        // asserts modal DOM; the observable contract is which primitive the modal mounted. The
+        // painted result is the browser suite's job.
         expect(slideOver.findComponent(SheetContent).exists()).toBe(true);
         expect(slideOver.findComponent(DialogContent).exists()).toBe(false);
 
-        // The positive control: without the flag it is still the dialog every
-        // modal shipped before this rendered.
+        // The positive control: without the flag it is still the dialog.
         expect(dialog.findComponent(DialogContent).exists()).toBe(true);
         expect(dialog.findComponent(SheetContent).exists()).toBe(false);
     });
@@ -252,10 +247,9 @@ describe("OrielModal presentation and dismissal (ADR-0040 M1)", () => {
 });
 
 /**
- * The slot CONTRACT at this layer: which node lists the modal reads off the
- * wire, and whether a form is drawn at all. Where they paint relative to one
- * another is DOM, which reka teleports out of happy-dom, so the order and the
- * footer row are asserted in the playground browser suite instead (rule 3).
+ * The slot contract at this layer: which node lists the modal reads off the wire, and whether a
+ * form is drawn. Where they paint is DOM, which reka teleports out of happy-dom, so order and the
+ * footer row are asserted in the browser suite.
  */
 describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
     it("reads the three slots off the node", () => {
@@ -285,10 +279,8 @@ describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
         expect(vm.hasForm).toBe(true);
     });
 
-    // ADR-0082's chrome tail. Asserted through the component's own resolved
-    // state rather than through DOM, for the reason this file already records:
-    // reka teleports the dialog out of happy-dom. The painted result is the
-    // playground browser suite's job (rule 3).
+    // The chrome members, asserted through the component's resolved state rather than DOM, since
+    // reka teleports the dialog out of happy-dom. The painted result is the browser suite's job.
     it("resolves every chrome-tail member from its wire flag, and its default from the absence of one", () => {
         const on = mount(OrielModal, {
             props: {
@@ -313,9 +305,8 @@ describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
         expect(set.hasSubmitAction).toBe(false);
         expect(set.cancelParentActionsOnClose).toBe(true);
 
-        // POSITIVE CONTROL: with no flags at all, every one resolves to the
-        // behaviour every modal had before this record, which is the half that
-        // would break silently if a key were read with the wrong polarity.
+        // Positive control: with no flags, every member resolves to the plain modal's behaviour,
+        // the half that would break silently if a key were read with the wrong polarity.
         const off = mount(OrielModal, { props: { node: modalNode({}), chrome } });
         const unset = off.vm as unknown as Record<string, boolean>;
 
@@ -327,9 +318,8 @@ describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
         expect(unset.cancelParentActionsOnClose).toBe(false);
     });
 
-    // The 2026-09-18 decision sitting. `clickThrough` is the one chrome-tail
-    // member that CHANGES ANOTHER MEMBER'S resolved value, which is v5's own
-    // behaviour and is exactly the thing a per-flag assertion would miss.
+    // `clickThrough` is the one chrome member that changes another member's resolved value, v5's
+    // own behaviour and exactly what a per-flag assertion would miss.
     it("takes dismiss-on-backdrop away with click-through, and leaves Escape alone", () => {
         const through = mount(OrielModal, {
             props: { node: modalNode({ clickThrough: true }), chrome },
@@ -380,11 +370,8 @@ describe("OrielModal body and footer slots (ADR-0040 M2, M3)", () => {
     });
 });
 
-// ADR-0085: the author's raw, unescaped attribute bags for the modal's own
-// card and its backdrop (ADR-0083 D1's RAW election). The dialog is
-// portalled to document.body once a tick after mount (confirmed empirically
-// here and already relied on by the prefill-failure block above), so its DOM
-// is read off the document rather than the wrapper.
+// The author's raw attribute bags for the modal's card and its backdrop. The dialog is portalled
+// to document.body a tick after mount, so its DOM is read off the document.
 describe("OrielModal author attribute bag (ADR-0085)", () => {
     afterEach(() => {
         document.body
@@ -417,10 +404,9 @@ describe("OrielModal author attribute bag (ADR-0085)", () => {
         expect(el?.className).toContain("shadow-lg");
     });
 
-    // The collision rule decided once for all five ADR-0085 landing points
-    // (fields/OrielFieldFrame.vue): the author's key wins, because
-    // windowAttributes is v-bound LAST. Here that means an author can turn
-    // OFF the click-through marker OrielModal itself just set.
+    // The collision rule (fields/OrielFieldFrame.vue): the author's key wins, because
+    // windowAttributes is v-bound last, so an author can turn off the click-through marker
+    // OrielModal set.
     it("wins a collision against the component's own click-through marker", async () => {
         mount(OrielModal, {
             props: { node: modalNode({ clickThrough: true, windowAttributes: { "data-testid": "w4", "data-oriel-click-through": "author-value" } }), chrome },
@@ -458,11 +444,8 @@ describe("OrielModal author attribute bag (ADR-0085)", () => {
         expect(document.body.querySelector('[data-testid="o6"]')?.getAttribute("data-slot")).toBe("sheet-overlay");
     });
 
-    // v5 parity, not a bug (ADR-0085, per modalClickThrough()): reka gates the
-    // overlay element itself on the dialog root's `modal` flag, so
-    // click-through removes it entirely and overlayAttributes has nothing to
-    // land on. Recorded deliberately rather than left to be found by
-    // experiment.
+    // v5 parity, not a bug: reka gates the overlay element on the dialog root's `modal` flag, so
+    // click-through removes it and overlayAttributes has nothing to land on.
     it("applies overlayAttributes to nothing under click-through, deliberately", async () => {
         mount(OrielModal, {
             props: { node: modalNode({ clickThrough: true, windowAttributes: { "data-testid": "w7" }, overlayAttributes: { "data-testid": "o7" } }), chrome },

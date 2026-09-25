@@ -21,19 +21,11 @@ import OrielTimePicker from "@/components/OrielTimePicker.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 
 /**
- * The guard for `src/lib/fieldProps.ts`.
- *
- * Those adapters take their shared props from an IMPORTED type rather than an
- * inline literal, and Vue's SFC compiler has to resolve that import to generate
- * the runtime prop declarations. The failure mode is silent in every other
- * layer: if resolution ever stops working, `vue-tsc` still passes (the types are
- * fine), and the only visible symptom is that every shared key stops being a
- * prop and starts falling through as a DOM attribute. So this asserts the
- * RUNTIME declarations, which is the thing that would break.
- *
- * Verified to be a real check rather than a vacuous one: with the imported type
- * swapped for an unresolvable local, both cases fail with the declared list
- * reduced to the adapter's own props.
+ * The guard for `src/lib/fieldProps.ts`. Those adapters take their shared props from an imported
+ * type, and Vue's SFC compiler must resolve the import to generate the runtime prop declarations.
+ * If resolution stopped working, `vue-tsc` would still pass and every shared key would silently
+ * fall through as a DOM attribute, so this asserts the runtime declarations. Swapping the imported
+ * type for an unresolvable local fails both cases.
  */
 const FIELD_KEYS = ["name", "label", "helperText", "disabled", "required", "live", "hiddenLabel"];
 const AFFIX_KEYS = ["prefix", "suffix", "prefixIcon", "suffixIcon", "prefixIconColor", "suffixIconColor"];

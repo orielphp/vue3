@@ -14,10 +14,9 @@ vi.mock("@inertiajs/vue3", async () => {
 
             return form;
         },
-        // The form resolves the shared ADR-0035 Part B messages in setup, so a
-        // form mounted outside a real Inertia page still needs a page object to
-        // read (orielErrorMessages falls back to the English defaults when the
-        // bag is absent, which is exactly the shape here).
+        // The form resolves the shared failure messages in setup, so a form mounted outside a real
+        // Inertia page still needs a page object (orielErrorMessages falls back to the English
+        // defaults when the bag is absent).
         usePage: () => ({ props: {} }),
     };
 });
@@ -251,11 +250,9 @@ describe("OrielForm inside a modal", () => {
         expect(form.name).toBe("Ada");
     });
 
-    // ADR-0093. "Create & create another" is a SECOND SUBMIT on this form, not
-    // an action, which is v5's own shape (makeModalSubmitAction re-enters the
-    // same mounted action with one extra argument). The decision it carries is
-    // PER SUBMIT, where the modal's keepOpen is per MODAL, and that is the
-    // distinction these three cases pin.
+    // "Create & create another" is a second submit on this form, not an action, v5's own shape
+    // (makeModalSubmitAction re-enters the same action with one extra argument). Its decision is
+    // per submit, where the modal's keepOpen is per modal, which these three cases pin.
     describe("the create-another submit", () => {
         const withAnother: OrielNode = {
             type: "form",
@@ -318,13 +315,9 @@ describe("OrielForm inside a modal", () => {
 });
 
 /**
- * ADR-0043 amendment 2: the bag drop, asserted against the form context's REAL
- * implementation rather than a stub of it.
- *
- * The renderer's repeater tests provide their own form context, so they pin the
- * repeater's side of this contract and say nothing about OrielForm's. A mutation
- * check found that gap by making OrielForm's clearErrors a no-op and watching 43
- * repeater tests stay green.
+ * The bag drop, against the form context's real implementation. The repeater tests provide their
+ * own form context, so they pin the repeater's side of this contract and say nothing about
+ * OrielForm's; a no-op clearErrors in OrielForm would leave them all green.
  */
 describe("OrielForm and a repeater's removed row", () => {
     const itemNode = (index: string): OrielNode => ({
@@ -401,15 +394,10 @@ describe("OrielForm and a repeater's removed row", () => {
 });
 
 /**
- * ADR-0046. A create-option form rides its select's children, but it belongs to
- * a DIFFERENT request: its fields submit to the select's createOptionUrl, not to
- * the form the select sits in.
- *
- * Rule 11: the property under test is the one that was actually observed. The
- * project form's own `name` was BLANKED, because the create form's field of the
- * same name was collected last and won, and the submit then failed validation on
- * a field the reader had filled in. So this asserts the parent's value survives,
- * not merely that some extra key is absent.
+ * A create-option form rides its select's children but belongs to a different request: its fields
+ * submit to the select's createOptionUrl, not the enclosing form. The observed defect is the
+ * property under test: the parent's `name` must survive, not be blanked by the create form's field
+ * of the same name collected last.
  */
 describe("a create-option form's fields belong to their own request", () => {
     const FORM_WITH_CREATE_OPTION: OrielNode = {
@@ -452,18 +440,10 @@ describe("a create-option form's fields belong to their own request", () => {
 });
 
 /**
- * ADR-0074: the notice for an error the renderer can place on no field.
- *
- * The contract under test is the forms documentation's own: "a form may never
- * hide a validation failure". ADR-0073 D8 found this reachable rather than
- * hypothetical, and found it the hard way round: a browser suite stayed GREEN
- * under a mutant that returned a 422 keyed to fields no longer on the page,
- * because a message drawn nowhere looks, in the DOM, exactly like a 422 onto the
- * visible fields alone.
- *
- * Every suppression assertion here carries its positive control in the same
- * mount (project doctrine): "no notice" is asserted beside a key that DOES
- * produce one, so it cannot pass on a notice that is merely broken.
+ * The notice for an error the renderer can place on no field: a form may never hide a validation
+ * failure. A 422 keyed to fields no longer on the page, drawn nowhere, looks in the DOM exactly
+ * like a 422 on the visible fields alone. Every suppression here carries its positive control in
+ * the same mount.
  */
 describe("OrielForm and an error it can place on no field", () => {
     const ORPHAN_NOTICE = "This form could not be saved, and the problem below is not shown beside any field on this page.";
@@ -483,10 +463,9 @@ describe("OrielForm and an error it can place on no field", () => {
     }
 
     /**
-     * A FAILING SUBMIT, which is what makes the bag this form's own answer
-     * rather than the page's. Inertia's bag is shared across every form on a
-     * page, so the notice is deliberately inert until this form has been told
-     * that ITS submit failed.
+     * A failing submit, which makes the bag this form's own answer rather than the page's:
+     * Inertia's bag is shared across every form on a page, so the notice stays inert until this
+     * form is told its submit failed.
      */
     async function failSubmit(wrapper: ReturnType<typeof renderForm>, form: StubForm) {
         form.failNextSubmit = true;
@@ -568,10 +547,9 @@ describe("OrielForm and an error it can place on no field", () => {
         const wrapper = renderForm(REPEATER_NOTICE_FORM);
         const form = currentForm();
 
-        // A row index the page does not render. It is still the repeater's to
-        // place or to retire through its removed-row notice (ADR-0043 amendment
-        // 2), never this notice's, and the rule that draws that line is that
-        // `lines` answers for every `lines.*` key.
+        // A row index the page does not render. It is still the repeater's to place or retire
+        // through its removed-row notice, never this notice's, because `lines` answers for every
+        // `lines.*` key.
         await failSubmit(wrapper, form);
         form.errors["lines.7.hours"] = "The hours are required.";
         form.errors["lines"] = "Too many lines.";
@@ -587,14 +565,10 @@ describe("OrielForm and an error it can place on no field", () => {
     });
 
     /**
-     * THE REGRESSION THIS SCOPING EXISTS FOR, found while building rather than
-     * by a report. Inertia's error bag belongs to the PAGE, so two forms on one
-     * page read the same object, and every key of a sibling form is a key this
-     * form has no field for. Without the own-submit gate the notice would fire
-     * on the form the reader never touched.
-     *
-     * The reactive demo page holds exactly two forms, so this is the shipped
-     * shape and not a contrived one.
+     * The regression this scoping exists for: Inertia's error bag belongs to the page, so two
+     * forms on one page read the same object, and every key of a sibling form is one this form has
+     * no field for. Without the own-submit gate the notice would fire on the form the reader never
+     * touched. The reactive demo page holds exactly two forms, so this is a shipped shape.
      */
     it("stays silent when it was a SIBLING form's submit that failed", async () => {
         const TWO_FORMS: OrielNode = {
@@ -653,13 +627,10 @@ describe("OrielForm and an error it can place on no field", () => {
     });
 
     /**
-     * The masking case that is real, and it is not the one a first reading
-     * suggests. A repeater's rows carry QUALIFIED names on the wire
-     * (`items.0.title`), so descending through one could never mask a top-level
-     * key. A Select's create-option schema is the case that can: it rides in a
-     * slot and its fields carry BARE names (ADR-0046), so a create-option form
-     * with a field called `name` would make a top-level `name` failure look
-     * drawable while nothing on the page draws it.
+     * The masking case that is real. A repeater's rows carry qualified names on the wire
+     * (`items.0.title`), so they cannot mask a top-level key. A Select's create-option schema can:
+     * it rides in a slot with bare names, so a create field called `name` would make a top-level
+     * `name` failure look drawable while nothing draws it.
      */
     it("does not let a create-option field mask a top-level key of the same name", async () => {
         const SELECT_FORM: OrielNode = {

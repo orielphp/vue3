@@ -3,14 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 
 /**
- * ADR-0046: the created-option channel, client side. The select mints a token
- * when it opens the create modal, the token rides the modal's submit body, and
- * the pair that comes back is routed to the ONE select still holding it.
+ * The created-option channel, client side. The select mints a token when it opens the create
+ * modal, the token rides the modal's submit body, and the returning pair is routed to the one
+ * select holding it.
  *
- * usePage is stubbed to feed the shared prop the arrival rides, exactly as the
- * toaster test does. Nothing on the routing seam itself is mocked: the real
- * registry, the real modal stack, and the real OrielSelect are mounted, so a
- * pair that does not actually reach the field's state fails these.
+ * usePage is stubbed to feed the shared prop the arrival rides, as the toaster test does. Nothing
+ * on the routing seam is mocked: the real registry, modal stack and OrielSelect are mounted, so a
+ * pair that does not reach the field's state fails these.
  */
 const state = vi.hoisted(() => ({ page: undefined as { props: { oriel: { createdOptions: unknown[] } } } | undefined }));
 
@@ -31,8 +30,8 @@ const shared = reactive({ oriel: { createdOptions: [] as unknown[], updatedOptio
 
 state.page = { props: shared };
 
-// ADR-0053 D2b moved both option forms into named slots, so the node the field
-// reads its create form out of is a slot rather than its children.
+// Both option forms live in named slots, so the node the field reads its create form from is a
+// slot.
 const CREATE_NODE = {
     type: "select",
     props: {},
@@ -95,16 +94,14 @@ describe("the created-option channel", () => {
         const modal = node?.props?.modal as { heading?: string; submitLabel?: string } | undefined;
 
         expect(modal?.heading).toBe("New team");
-        // The submit label defaults to the same localized word the button
-        // carries, which is v5's default for this modal. Without it the generic
-        // form default showed, which the visual review caught and no assertion
-        // would have.
+        // The submit label defaults to the localized word the button carries, v5's default for
+        // this modal; a generic form default would read wrong, which only a visual review would
+        // catch.
         expect(modal?.submitLabel).toBe("Create");
     });
 
-    // ADR-0061 V3: the two Oriel-only chrome setters reach the SAME modal keys an
-    // Action's own modalWidth() and modalSubmitActionLabel() use, so OrielModal
-    // needs no change to honour them.
+    // The two Oriel-only chrome setters reach the same modal keys an Action's modalWidth() and
+    // modalSubmitActionLabel() use, so OrielModal needs no change to honour them.
     it("passes a declared submit label and width straight onto the modal node", async () => {
         const wrapper = mountSelect({
             createOption: { url: "/oriel-teams", label: "Create", heading: "New team", submitLabel: "Add it", width: "2xl" },
@@ -139,9 +136,8 @@ describe("the created-option channel", () => {
         await nextTick();
         await nextTick();
 
-        // Rule 11: the property the reader describes is the VISIBLE selected
-        // label, not merely that some state changed. reka writes the display
-        // value through the combobox input.
+        // The property the reader describes is the visible selected label, not merely that some
+        // state changed; reka writes the display value through the combobox input.
         expect((wrapper.find("input").element as HTMLInputElement).value).toBe("Reliability");
     });
 
@@ -162,11 +158,10 @@ describe("the created-option channel", () => {
         expect(wrapper.find('[data-oriel-select-chip="7"]').text()).toContain("Reliability");
     });
 
-    // ADR-0093, and this is the assertion a green DOM could not fake. One token
-    // per OPEN was correct until a modal could submit twice: a token is consumed
-    // on arrival (added to the module-level seen set, deleted from the handler
-    // map), so a second create re-sending the first one short-circuits BEFORE
-    // the dev warning about an unclaimed token, and is dropped in silence.
+    // The assertion a green DOM cannot fake. A token is consumed on arrival (added to the
+    // module-level seen set, deleted from the handler map), so a second create in one open
+    // re-sending the first token would short-circuit before the unclaimed-token warning and be
+    // dropped in silence.
     it("mints a fresh token after each arrival, so a second create in one open is not dropped", async () => {
         const wrapper = mountSelect({ multiple: true, default: [] });
 
@@ -178,8 +173,8 @@ describe("the created-option channel", () => {
         await nextTick();
         await nextTick();
 
-        // THE TOKEN ON THE STILL-OPEN MODAL HAS CHANGED. Without this the second
-        // submit would carry a token the registry has already consumed.
+        // The token on the still-open modal has changed; otherwise the second submit would carry a
+        // token the registry already consumed.
         const second = tokenOnTopModal();
 
         expect(second).toBeDefined();
@@ -199,11 +194,9 @@ describe("the created-option channel", () => {
         const first = mountSelect();
         const second = mountSelect({ name: "other_team_id" });
 
-        // BOTH selects have a create modal open and a token outstanding. That is
-        // what makes this a routing test: with only one token registered, any
-        // implementation that ignores the token entirely still lands on the right
-        // field, which is exactly how a mutation that consumed the first pending
-        // handler survived the first version of this case.
+        // Both selects have a create modal open and a token outstanding, which makes this a
+        // routing test: with one token registered, an implementation ignoring the token still
+        // lands on the right field.
         await first.find("[data-oriel-select-create]").trigger("click");
 
         const firstToken = tokenOnTopModal();
@@ -289,10 +282,8 @@ describe("the created-option channel", () => {
 });
 
 /**
- * ADR-0053 D2: the edited half of the same channel. What separates these cases from
- * the created ones above is the INSTRUCTION: an arriving edit replaces the label of
- * an option already there and leaves the selection alone, where a create appends and
- * selects.
+ * The edited half of the channel. The instruction differs: an arriving edit replaces the label of
+ * an option already there and leaves the selection alone, where a create appends and selects.
  */
 describe("the edited-option channel", () => {
     function mountEditable(overrides: Record<string, unknown> = {}) {
@@ -341,14 +332,9 @@ describe("the edited-option channel", () => {
     });
 
     it("asks the modal to PREFILL, and hands it the url to fetch", async () => {
-        // Rule 9's shape at this layer: the fill is a request the client makes, so
-        // what is asserted is the instruction that makes it.
-        //
-        // The prefillUrl on the modal INSTANCE is the load-bearing half, and the
-        // reason it is asserted separately: the first version of this feature set
-        // the node's marker and did not resolve it into the open() call, so the
-        // modal declared a prefill and fetched nothing. A marker-only assertion
-        // passed on it; the browser layer is what caught it.
+        // The fill is a request the client makes, so the instruction that makes it is asserted.
+        // The prefillUrl on the modal instance is asserted separately, because a node marker
+        // alone, unresolved into the open() call, would declare a prefill and fetch nothing.
         const wrapper = mountEditable();
 
         await wrapper.find("[data-oriel-select-edit]").trigger("click");
@@ -392,10 +378,9 @@ describe("the edited-option channel", () => {
         await nextTick();
         await nextTick();
 
-        // Rule 11: the property under test is the VISIBLE label of the selection.
-        // The plain listbox renders its trigger from the item it was given, which is
-        // why replacing only the label map would pass a weaker assertion and fail
-        // this one.
+        // The property under test is the visible label of the selection. The plain listbox renders
+        // its trigger from the item it was given, so replacing only the label map would pass a
+        // weaker assertion and fail this one.
         expect(wrapper.find('[data-oriel-select="team_id"]').text()).toContain("Platform renamed");
     });
 
@@ -417,10 +402,9 @@ describe("the edited-option channel", () => {
     });
 
     it("routes an edited pair to the select that asked, leaving one still waiting untouched", async () => {
-        // The same non-degenerate staging the created case uses, and the reason it is
-        // repeated here rather than assumed: the edit path mints its own token and
-        // registers its own handler, so a router that took the first pending handler
-        // would land the edit on the wrong field even with the create case green.
+        // The same non-degenerate staging as the created case: the edit path mints its own token
+        // and registers its own handler, so a router taking the first pending handler would land
+        // the edit on the wrong field even with the create case green.
         const first = mountEditable();
         const second = mountEditable({ name: "other_team_id" });
 
@@ -444,15 +428,10 @@ describe("the edited-option channel", () => {
     });
 
     it("takes the instruction from the KEY, not from the modal that was opened", async () => {
-        // The two-keys decision, asserted from the consuming side, and the assertion
-        // that made the decision load bearing. The first version of this case assumed
-        // the modal decided, and it failed: the registry routed by token alone, so
-        // the key did no work at all and the distinction was cosmetic. Both handlers
-        // are now registered per token and the key picks one.
-        //
-        // Here the reader opened the EDIT modal and the route flashed a CREATED pair,
-        // which is what a route that creates a record does. So it appends and
-        // selects, because a record really was created.
+        // The two-keys decision, from the consuming side: both handlers are registered per token
+        // and the share key picks one, so the key does real work. Here the reader opened the edit
+        // modal and the route flashed a created pair, as a route that creates a record does, so it
+        // appends and selects.
         const wrapper = mountEditable();
 
         await wrapper.find("[data-oriel-select-edit]").trigger("click");

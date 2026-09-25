@@ -4,10 +4,9 @@ import { defineComponent, h, ref } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), reload: vi.fn() }));
 
-// BOTH verbs, deliberately. The table's own state visit goes through
-// `router.get` and the poll through `router.reload`, and the whole point of the
-// assertions below is that the two agree about what they address — which a mock
-// carrying only one of them could not show.
+// Both verbs, deliberately: the table's state visit goes through `router.get` and the poll through
+// `router.reload`, and the point is that the two agree about what they address, which a mock
+// carrying one could not show.
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, reload: hoisted.reload } }));
 
 import type { OrielNode } from "@/index";
@@ -20,13 +19,10 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /**
- * ADR-0094, the renderer half of the table poll. Rule 9 applies exactly as it
- * does one node over: the property under test is the REQUEST, never anything
- * rendered, because the server answers identically whether the client polled.
- *
- * What is new here and is not inherited from the widget cases: a Stat and a
- * Chart have no state visits of their own, so a table is the first node where a
- * poll and a navigation can be in flight at once.
+ * The renderer half of the table poll. The property under test is the request, never anything
+ * rendered, because the server answers identically whether the client polled. A Stat and a Chart
+ * have no state visits of their own, so a table is the first node where a poll and a navigation
+ * can be in flight at once.
  */
 function mountPolledTable(options: { region?: string; interval?: number } = {}) {
     const interval = ref(options.interval);
@@ -84,14 +80,10 @@ describe("a table's poll", () => {
         wrapper.unmount();
     });
 
-    // THE ONE THAT COULD NOT BE INHERITED. `router.reload` is async and
-    // non-interruptible; `router.get` is neither, so nothing upstream makes one
-    // cancel the other. This test used to rest on both addressing the SAME prop,
-    // reasoning that the later response replaces the earlier wholesale. That was
-    // the defect rather than the guard: a tick carrying the older URL that lands
-    // later replaces the fresh rows with stale ones (ADR-0100's filed sibling,
-    // confirmed by execution). So the sort now holds the tick until it finishes,
-    // and the tick that follows still addresses the sort's own scope.
+    // The one that could not be inherited: `router.reload` is async and non-interruptible and
+    // `router.get` is neither, so nothing upstream makes one cancel the other. A tick carrying the
+    // older URL that lands later would replace the fresh rows with stale ones, so the sort holds
+    // the tick until it finishes, and the tick that follows addresses the sort's own scope.
     it("holds its tick while a sort in the same region is in flight, then addresses the sort's scope", () => {
         const { wrapper, state } = mountPolledTable({ region: "members", interval: 5000 });
 
@@ -113,10 +105,9 @@ describe("a table's poll", () => {
         wrapper.unmount();
     });
 
-    // The client refuses a region-less poll rather than falling back to an
-    // unscoped reload, which MATCHES the server guard rather than duplicating
-    // it: the builders make this unreachable, so the only way here is a
-    // hand-written envelope, and silence would be the inert control again.
+    // The client refuses a region-less poll rather than falling back to an unscoped reload,
+    // matching the server guard: the builders make this unreachable, so the only way here is a
+    // hand-written envelope, and silence would be an inert control.
     it("ignores an interval outside any region, and says so", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         const { wrapper } = mountPolledTable({ interval: 5000 });

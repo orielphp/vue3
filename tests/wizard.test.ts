@@ -3,10 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 
 /**
- * The Inertia form is stubbed rather than driven, because what this suite has to
- * pin is the REQUEST the step gate makes (rule 9): the header list a step sends,
- * and which of the three outcomes moves the wizard. Asserting only the DOM would
- * pass just as happily on a gate that sent every field in the form.
+ * The Inertia form is stubbed rather than driven, because what this suite pins is the request the
+ * step gate makes: the header list a step sends, and which of the three outcomes moves the wizard.
+ * A DOM-only assertion would pass on a gate that sent every field in the form.
  */
 const validateCalls: Array<Record<string, unknown>> = [];
 let outcome: "valid" | "invalid" | "unavailable" = "valid";
@@ -41,10 +40,9 @@ const formStub = {
 vi.mock("@inertiajs/vue3", () => ({
     useForm: () => formStub,
     router: { visit: vi.fn(), get: vi.fn() },
-    // The form resolves the shared ADR-0035 Part B messages in setup, so a form
-    // mounted outside a real Inertia page still needs a page object to read
-    // (orielErrorMessages falls back to the English defaults when the bag is
-    // absent, which is exactly the shape here).
+    // The form resolves the shared failure messages in setup, so a form mounted outside a real
+    // Inertia page still needs a page object (orielErrorMessages falls back to the English
+    // defaults when the bag is absent).
     usePage: () => ({ props: {} }),
 }));
 
@@ -160,8 +158,8 @@ describe("the step gate's request (rule 9)", () => {
     });
 
     it("makes no request at all where there is no gate", async () => {
-        // Outside a form (W3), and again under skippable(true), which is what v5's
-        // own flag does: it wraps the whole validation block, gate included.
+        // Outside a form, and again under skippable(true), as v5's own flag does: it wraps the
+        // whole validation block, gate included.
         const bare = mount(OrielNodeRenderer, { props: { node: wizardNode() } });
         await bare.get('[data-slot="wizard-next"]').trigger("click");
 
@@ -270,8 +268,8 @@ describe("the reveal contract (ADR-0032 T2, extended)", () => {
         errors["invites.0"] = "Not an email address.";
         await nextTick();
 
-        // A dotted child key counts, because errorsFor() folds children under
-        // their field (ADR-0027 D2) and the composable asks per collected name.
+        // A dotted child key counts, because errorsFor() folds children under their field and the
+        // composable asks per collected name.
         const marker = wrapper.find("[data-oriel-wizard-step-error]");
         expect(marker.exists()).toBe(true);
 
@@ -293,11 +291,8 @@ describe("the stepper's markup and ARIA", () => {
         expect(wrapper.find('[role="tablist"]').exists()).toBe(false);
         expect(wrapper.find('[role="tab"]').exists()).toBe(false);
 
-        // A panel is a named group. This was recorded as a divergence from v5 for
-        // two years and is NOT one: measured at v5.8.4 and at v5.8.2 alike, v5's
-        // own step panel is role="group" named by aria-labelledby
-        // (Wizard/Step.php:177,180), with a source comment making the same
-        // argument. Corrected at ADR-0090. tabpanel DOES exist in v5, at
+        // A panel is a named group, as in v5: its own step panel is role="group" named by
+        // aria-labelledby (Wizard/Step.php:177,180). tabpanel exists in v5 only at
         // Tabs/Tab.php:165, where there is a real tablist to own it.
         const panel = wrapper.get('[data-oriel-wizard-panel="details"]');
         expect(panel.attributes("role")).toBe("group");
@@ -305,11 +300,10 @@ describe("the stepper's markup and ARIA", () => {
         expect(wrapper.find('[role="tabpanel"]').exists()).toBe(false);
     });
 
-    // ADR-0090. The member is one flag, and its whole cost is the panel's NAME:
-    // the button that names it lives inside the strip, so a bare removal would
-    // leave a dangling idref that axe reads as needs-review rather than as a
-    // violation. Asserted as a trio, with the shown case above as the positive
-    // control that the strip is normally there at all.
+    // The member is one flag, and its cost is the panel's name: the button naming it lives inside
+    // the strip, so a bare removal would leave a dangling idref axe reads as needs-review.
+    // Asserted as a trio, with the shown case above as the positive control that the strip is
+    // normally there.
     it("removes the strip under hiddenHeader and moves the panel's name onto itself", () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: formWithWizard({ label: "Create a project", hiddenHeader: true }) },
@@ -329,10 +323,9 @@ describe("the stepper's markup and ARIA", () => {
         expect(wrapper.find('[data-slot="wizard-next"]').exists()).toBe(true);
     });
 
-    // ADR-0094. The flag hides the WORD and not the NAME, which is the whole of
-    // why the refusal it replaces was wrong, so the assertion that matters is
-    // that the button still reads its label after the pixels go. The unflagged
-    // sibling step is the positive control.
+    // The flag hides the word, not the name, so the assertion that matters is that the button
+    // still reads its label after the pixels go. The unflagged sibling step is the positive
+    // control.
     it("takes a step's label out of the picture without taking its name", () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: {
@@ -429,12 +422,9 @@ describe("the footer's submit ownership (S1)", () => {
 });
 
 /*
- * The other half of the same ownership rule, which no test held until now.
- * `Wizard.php:194-197` says the last step's primary control is "the enclosing
- * Form's submit label, OR THE MODAL'S", and only the Form half above was
- * pinned. The modal half is the live case that makes a `Wizard::submitLabel()`
- * a third spelling of a button that already has two, so the refusal rests on
- * it and it is asserted rather than asserted-about.
+ * The other half of the ownership rule: `Wizard.php:194-197` makes the last step's primary control
+ * "the enclosing Form's submit label, OR THE MODAL'S". The modal half is the live case that makes
+ * a `Wizard::submitLabel()` a third spelling of a button that already has two, so it is asserted.
  */
 describe("the wizard's own label setters (ADR-0087)", () => {
     it("shadows the enclosing FORM's submit label", async () => {
@@ -508,10 +498,7 @@ describe("the wizard's own label setters (ADR-0087)", () => {
         expect(wrapper.find('[data-slot="wizard-cancel"]').exists()).toBe(false);
     });
 
-    // ADR-0090, BREAKING. The control used to require the word; it now requires
-    // only the modal, and the word is the node's own chrome when nobody named
-    // one. This is the assertion that was missing entirely under the opt-in
-    // default: nothing anywhere pinned which way it went.
+    // The cancel requires only the modal; the word is the node's own chrome when nobody named one.
     it("draws the cancel in a modal even when no author named the word", async () => {
         const wrapper = mount(OrielModal, {
             props: {
@@ -552,10 +539,8 @@ describe("the footer's submit ownership, in modal context", () => {
 
         await nextTick();
 
-        // The dialog teleports, so the wizard lives in document.body rather
-        // than under the wrapper. Querying the wrapper finds the teleport
-        // anchor and nothing else, which fails on the selector rather than on
-        // the claim.
+        // The dialog teleports, so the wizard lives in document.body; querying the wrapper finds
+        // only the teleport anchor, which would fail on the selector rather than the claim.
         const next = document.body.querySelector('[data-slot="wizard-next"]') as HTMLElement | null;
         expect(next).not.toBeNull();
         next?.click();

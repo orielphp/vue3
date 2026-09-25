@@ -2,21 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 
-// The two editors' attachment acceptance, and the guard that keeps it ONE rule.
-//
-// `editorAttachments.ts` already shared the default type list between
-// `OrielMarkdownEditor` and `OrielRichEditor`, on its own stated reasoning that
-// two copies of "which files a reader may upload" stay correct only until one
-// side is edited. The PREDICATE was never shared, and it diverged exactly there:
-// on an empty accepted-types list Markdown accepted everything and Rich refused
-// everything, so the same wire produced opposite behaviour in two editors.
-//
-// The elected semantic (2026-08-19) is that an empty list means the author
-// declared no restriction, so everything is accepted. That is what the SERVER
-// already does for both editors -- `HasFileAttachments::validateFileAttachment()`
-// adds a `mimetypes:` rule only when the list is non-empty -- and what HTML's own
-// `accept=""` means. Refusing every attachment is expressed by not declaring the
-// endpoint at all, so it needs no second spelling.
+// The two editors' attachment acceptance, and the guard that keeps it one rule. An empty
+// accepted-types list means the author declared no restriction, so everything is accepted, as the
+// server does for both editors (`HasFileAttachments::validateFileAttachment()` adds `mimetypes:`
+// only for a non-empty list) and as HTML's `accept=""` means. Refusing every attachment is spelled
+// by declaring no endpoint.
 describe("refusesAttachmentType", () => {
     it("accepts any type when the author declared no restriction", () => {
         expect(refusesAttachmentType("application/pdf", [])).toBe(false);
@@ -43,13 +33,11 @@ describe("refusesAttachmentType", () => {
     });
 });
 
-// The structural half, on the `nonVisitSeam` precedent: sharing the rule is only
-// durable if both call sites USE it. A re-inlined comparison in either editor is
-// how the divergence happened once, so it fails the suite rather than review.
+// The structural half: sharing the rule lasts only if both call sites use it, so a re-inlined
+// comparison in either editor fails the suite.
 //
-// Blind spots, recorded rather than hidden (the nonVisitSeam precedent): this is
-// a TEXTUAL scan, so a comparison spelled some other way (a `find()`, a `Set`, a
-// regex over the type) would pass it, and it bounds only these two files.
+// Blind spots: this is a textual scan, so a comparison spelled another way (a `find()`, a `Set`, a
+// regex) would pass, and it bounds only these two files.
 describe("both editors resolve attachment acceptance through the shared rule", () => {
     const sources = import.meta.glob("../src/components/Oriel{MarkdownEditor,RichEditor}.vue", {
         query: "?raw",

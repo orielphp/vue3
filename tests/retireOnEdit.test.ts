@@ -6,18 +6,15 @@ import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
 import type { OrielNode } from "@/protocol";
 
 /**
- * ADR-0043 amendment 4: a verdict whose evidence changed has no standing, so
- * editing a field DELETES its error keys from the bag rather than suppressing
- * their display over a bag that still holds them.
+ * A verdict whose evidence changed has no standing, so editing a field deletes its error keys from
+ * the bag rather than hiding their display over a bag that still holds them.
  *
- * The defect this closes was a TRANSIENT, which is why every case here asserts
- * across `submit()` as well as before it. The suppression this replaces was
- * reset when the request LEFT while the bag was only cleared when it LANDED, so
- * a corrected field re-painted its invalid treatment for the whole round trip
- * and every assertion that ran after the response passed on the live defect
- * (rule 11). `submit()` on the stub runs exactly the before-submit callbacks a
- * real submit runs, and nothing else, so what these tests observe after calling
- * it IS the state the reader sees while the request is in flight.
+ * The defect this guards is transient, which is why every case asserts across `submit()` as well
+ * as before it: a suppression reset when the request left while the bag cleared when it landed
+ * would re-paint a corrected field invalid for the whole round trip, and every assertion after the
+ * response would pass. `submit()` on the stub runs exactly the before-submit callbacks a real
+ * submit runs, so what these observe after it is the state the reader sees while the request is in
+ * flight.
  */
 
 interface StubForm extends OrielFormContext {

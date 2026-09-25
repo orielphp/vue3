@@ -68,13 +68,10 @@ afterEach(() => {
 });
 
 /**
- * The adapters that load their library lazily each built it after an
- * await, and none checked it was still mounted: unmounted while the chunk loaded
- * (a page left mid-load, a modal closed, a reactive answer that dropped the
- * field), each built an instance on a detached element that its own unmount
- * hook, having already run, never destroyed. The chart's surfaced as a console
- * error in a later test once something awaited long enough (ADR-0105's slider
- * fixture tests).
+ * The adapters that load their library lazily build it after an await. Unmounted while the chunk
+ * loads (a page left mid-load, a modal closed, a reactive answer that dropped the field), an
+ * adapter must not build an instance on a detached element that its already-run unmount hook will
+ * never destroy.
  */
 describe.each([
     ["a chart", "nodes/chart.json", "chart"],

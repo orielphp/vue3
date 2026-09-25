@@ -6,8 +6,8 @@ const hoisted = vi.hoisted(() => ({
     get: vi.fn(),
 }));
 
-// OrielPage mounts Inertia's Head and, for the D5 integration test, a nested
-// table drives Inertia visits through router.get.
+// OrielPage mounts Inertia's Head, and for the integration test a nested table drives visits
+// through router.get.
 vi.mock("@inertiajs/vue3", () => ({
     Head: {
         name: "Head",
@@ -78,11 +78,9 @@ describe("OrielPage", () => {
         expect(hoisted.headProps).toHaveLength(0);
     });
 
-    // ADR-0077 D5. Until 2026-09-09 OrielPage took no registry and forwarded
-    // none, so the component hatch was unreachable from the page path this
-    // component defines: OrielRenderer provides registryKey unconditionally, so
-    // even providing from an ancestor was shadowed. These four assertions are
-    // the contract, and the third is the one that would have caught the gap.
+    // OrielPage takes and forwards an application registry. OrielRenderer provides registryKey
+    // unconditionally, so providing one from an ancestor would be shadowed; these four assertions
+    // are the contract, and the third is the one that catches a page that forwards none.
     describe("the application registry (ADR-0077 D5)", () => {
         const HATCH_ENVELOPE: OrielEnvelope = {
             protocol: 1,
@@ -132,9 +130,8 @@ describe("OrielPage", () => {
             consoleSpies.warn.mockClear();
         });
 
-        // ADR-0077's probe 5, made permanent. Both properties are what make
-        // the hatch the SANCTIONED answer to "render my own thing" rather than
-        // a markup channel wearing a different name.
+        // Both properties are what make the hatch the sanctioned answer to "render my own thing"
+        // rather than a markup channel wearing a different name.
         it("renders markup in an application prop as text, never as markup", () => {
             const wrapper = mount(OrielPage, {
                 props: {

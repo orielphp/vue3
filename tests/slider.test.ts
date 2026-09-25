@@ -4,8 +4,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Inertia's REAL useForm, so the submit body is the one a browser would post
-// (rule 9); only the visit is answered, by a spy on core's router.
+// Inertia's real useForm, so the submit body is the one a browser would post; only the visit is
+// answered, by a spy on core's router.
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
 
@@ -298,7 +298,7 @@ describe("a slider's direction", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The wrap contract (ADR-0105 D1)
+// The wrap contract
 // ---------------------------------------------------------------------------
 
 function sourceFiles(directory: string): string[] {
@@ -320,9 +320,9 @@ describe("the wrap contract", () => {
     });
 });
 
-// ADR-0048 D7 to D10: a live slider re-evaluates through its form's scoped
-// transport, once per change it sends. The state follows `change`, so a key
-// press is one change; leaving the slider afterwards is not a second one.
+// A live slider re-evaluates through its form's scoped transport, once per change it sends. The
+// state follows `change`, so a key press is one change, and leaving the slider afterwards is not a
+// second.
 describe("a live slider", () => {
     function reevaluations(): string[] {
         const urls: string[] = [];
@@ -359,11 +359,10 @@ describe("a live slider", () => {
     });
 });
 
-// The refuter's findings on the first build (ADR-0105, the adversarial review).
+// Edge cases of the first build, each confirmed by execution.
 describe("a slider under review", () => {
-    // F1: a rebuilt node with the same options is not a new slider. The watch
-    // compared a fresh array every run, so any re-render rebuilt noUiSlider and
-    // dropped the reader's focus to <body>.
+    // A rebuilt node with the same options is not a new slider: comparing a fresh array every run
+    // would rebuild noUiSlider on any re-render and drop the reader's focus to <body>.
     it("keeps its handle, and the reader's focus, when the node is rebuilt with the same options", async () => {
         const node = sliderForm({ step: 10, default: 40 });
         const wrapper = await mounted(node);
@@ -379,9 +378,9 @@ describe("a slider under review", () => {
         wrapper.unmount();
     });
 
-    // F4 and F6: noUiSlider draws a value off the step, or off the track, where
-    // it can land, so the seed must be that value or an untouched submit posts
-    // one the handle never showed and the rules may refuse.
+    // noUiSlider draws a value off the step, or off the track, where it can land, so the seed must
+    // be that value, or an untouched submit posts one the handle never showed and the rules may
+    // refuse.
     it.each([
         ["a padding off the step", { step: 10, rangePadding: 15 }, 20],
         ["a default off the step", { step: 10, default: 15 }, 20],
@@ -407,7 +406,7 @@ describe("a slider under review", () => {
         wrapper.unmount();
     });
 
-    // F11: an error on one value (`price.0`) is the slider's error too.
+    // An error on one value (`price.0`) is the slider's error too.
     it("marks the handles invalid when the error is on one of its values", async () => {
         vi.spyOn(router, "post").mockImplementation((_url, _data, options) => {
             options?.onStart?.({} as never);
@@ -426,7 +425,7 @@ describe("a slider under review", () => {
     });
 });
 
-// The review's second pass.
+// More edge cases.
 describe("a slider under a second review", () => {
     // noUiSlider reads a value back from a percentage, so on a track the step
     // does not divide it posts 20.000000000000004 (measured), which v5 posts as
@@ -445,8 +444,8 @@ describe("a slider under a second review", () => {
         wrapper.unmount();
     });
 
-    // F3: a rebuild (a reactive answer narrowing the track) re-lands the handle,
-    // and the state follows what is drawn.
+    // A rebuild (a reactive answer narrowing the track) re-lands the handle, and the state follows
+    // what is drawn.
     it("follows its handle when a rebuild moves it", async () => {
         const sent = bodies();
         const wrapper = await mounted(sliderForm({ default: 80 }));
@@ -461,8 +460,8 @@ describe("a slider under a second review", () => {
         wrapper.unmount();
     });
 
-    // F4: a tap on the track moves the handle without ever focusing it, so no
-    // blur follows. v5 entangles a live(onBlur) slider live, on every change.
+    // A tap on the track moves the handle without focusing it, so no blur follows; v5 entangles a
+    // live(onBlur) slider live, on every change.
     it("re-evaluates a live(onBlur) slider on a tap that never focuses it", async () => {
         const urls: string[] = [];
 

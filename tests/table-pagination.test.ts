@@ -56,10 +56,9 @@ describe("OrielTable pagination bar", () => {
         expect(wrapper.find('[data-slot="table-pagination-summary"]').text()).toBe("Showing 51 to 57 of 57 results");
     });
 
-    // The maintainer's 2026-09-24 verdict on ADR-0103's member 3: a records()
-    // array keeps its pager, and its summary counts the one page it draws. The
-    // static source sends the default page size with every row it holds, so a
-    // range read off perPage alone claimed "1 to 10" above twelve rows.
+    // A records() array keeps its pager, and its summary counts the one page it draws: the static
+    // source sends the default page size with every row it holds, so a range read off perPage
+    // alone would claim "1 to 10" above twelve rows.
     it("counts every row of a single page, even past the page size", () => {
         const wrapper = renderTable({
             pagination: { page: 1, perPage: 10, total: 12, lastPage: 1, pageOptions: [5, 10, 25, 50] },
@@ -84,8 +83,8 @@ describe("OrielTable pagination bar", () => {
         const prev = wrapper.find('[data-slot="pagination-previous"]');
         const next = wrapper.find('[data-slot="pagination-next"]');
 
-        // Icon-only (ADR-0020): an svg icon named by a translated aria-label that
-        // overrides the vendored primitive's default English name, with no visible text.
+        // Icon-only: an svg named by a translated aria-label that overrides the vendored
+        // primitive's English name, with no visible text.
         expect(prev.find("svg").exists()).toBe(true);
         expect(prev.attributes("aria-label")).toBe("Zurück");
         expect(prev.text()).toBe("");
@@ -119,9 +118,8 @@ describe("OrielTable pagination bar", () => {
     });
 });
 
-// ADR-0055 D2: the `'all'` page size on the bar. The wire carries the reader's
-// chosen OPTION rather than a resolved row count, so these assert what the
-// control shows as well as what the pager draws.
+// The `'all'` page size. The wire carries the reader's chosen option rather than a resolved row
+// count, so these assert what the control shows as well as what the pager draws.
 describe("the all page size", () => {
     const ALL_TRANSLATIONS = { ...DEFAULT_TRANSLATIONS, perPageAll: "All" };
 
@@ -149,16 +147,9 @@ describe("the all page size", () => {
     it("draws no pager at all when there is only the one page", () => {
         const wrapper = allNode(57);
 
-        // CHANGED SIDES 2026-08-09 (ADR-0055 D2, executed). This pin used to
-        // assert ONE item, the page the reader is already on. That was the drift
-        // rather than the contract: D2 recorded that at one page "the numbered
-        // pager and the previous/next controls have nothing to draw and
-        // disappear", and v5 gates the whole <ol> behind `$paginator->hasPages()`
-        // (v5.7.6 packages/support/resources/views/components/pagination/index.blade.php:118).
-        // A lone "1" beside a previous and a next that cannot go anywhere is
-        // three controls that do nothing. The test is kept and renamed for what
-        // it now guarantees rather than deleted, because it is what exposed the
-        // gap.
+        // At one page the numbered pager and previous/next have nothing to draw and disappear, as
+        // v5 gates the whole <ol> behind `$paginator->hasPages()`: a lone "1" between a previous
+        // and a next that go nowhere is three controls that do nothing.
         expect(wrapper.findAll('[data-slot="pagination-item"]')).toHaveLength(0);
         expect(wrapper.find('[data-slot="pagination-previous"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="pagination-next"]').exists()).toBe(false);
@@ -176,20 +167,18 @@ describe("the all page size", () => {
     });
 
     it("draws no bar at all on an empty table, as every page size does", () => {
-        // The bar mounts only when there are rows to page, so "all" over zero
-        // rows is the empty state and not a zero-width window. The hazard the
-        // zero total really carries (a page size of zero, which the paginator
-        // divides by) is pinned server side, where the division happens.
+        // The bar mounts only when there are rows to page, so "all" over zero rows is the empty
+        // state. The real zero-total hazard (a page size of zero, which the paginator divides by)
+        // is pinned server side, where the division happens.
         expect(allNode(0).find('[data-slot="table-pagination-summary"]').exists()).toBe(false);
     });
 });
 
-// ---- ADR-0071: extremePaginationLinks() ----
+// ---- extremePaginationLinks() ----
 //
-// Pager chrome, so what is under test is presence-and-placement plus the PAGE
-// each control asks for. A first/last control that renders but jumps to the
-// wrong page passes any existence assertion, and the page it asks for is the
-// only thing that distinguishes it from previous/next.
+// Pager chrome, so presence and placement are under test, plus the page each control asks for: a
+// first/last control that jumps to the wrong page passes any existence assertion, and the page it
+// asks for is all that distinguishes it from previous/next.
 describe("extremePaginationLinks (ADR-0071)", () => {
     function extreme(page: number) {
         return {
@@ -227,9 +216,8 @@ describe("extremePaginationLinks (ADR-0071)", () => {
         expect(wrapper.get('[data-slot="pagination-last"]').attributes("aria-label")).toBe("Last page");
     });
 
-    // Rule 9: the page is the SERVER's, so a click here changes nothing the DOM
-    // shows until a response lands. What distinguishes a jump-to-first from a
-    // previous is the page it ASKS for, so that is what is read.
+    // The page is the server's, so a click changes nothing on screen until a response lands. What
+    // distinguishes a jump-to-first from a previous is the page it asks for, so that is read.
     it("asks for page one and for the last page, which is what makes them extreme", async () => {
         hoisted.get.mockClear();
         const wrapper = renderTable(extreme(3));
@@ -260,10 +248,9 @@ describe("extremePaginationLinks (ADR-0071)", () => {
     });
 });
 
-// ADR-0100 D4. v5 draws Simple and Cursor identically: Previous and Next, each
-// only where there is a page that way, and no summary or numbered items. Rule 9:
-// the property is the request each control makes, since the server answers a
-// page the same whichever control asked for it.
+// v5 draws Simple and Cursor identically: Previous and Next, each only where there is a page that
+// way, and no summary or numbered items. The request each control makes is the property, since the
+// server answers a page the same whichever control asked.
 describe("OrielTable simple and cursor pagination", () => {
     it("draws a simple table's Previous and Next only, with no summary and no numbered items", () => {
         const wrapper = renderTable({ pagination: { page: 2, perPage: 10, pageOptions: [10, 25], hasMorePages: true } });

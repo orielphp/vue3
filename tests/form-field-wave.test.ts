@@ -32,7 +32,7 @@ function makeContext(initial: Record<string, unknown> = {}) {
         validate: (name) => {
             validated.push(name);
         },
-        // ADR-0068 D4: the adapter reports the blur and the FORM decides.
+        // The adapter reports the blur and the form decides.
         blurred: (name) => {
             blurredNames.push(name);
         },
@@ -69,9 +69,8 @@ describe("OrielDatePicker adapter", () => {
         expect(values.birthday).toBe("1990-05-01");
     });
 
-    // ADR-0068 D4 moved the decision to the form (see fields.test.ts for the full
-    // note). The live-field-only rule is pinned in form.test.ts, where the wire
-    // tree carrying `live` exists; what the adapter owes is the report.
+    // The form decides what a blur means (see fields.test.ts); the live-field-only rule is pinned
+    // in form.test.ts, where the wire tree carrying `live` exists. The adapter owes the report.
     it("reports a blur to the form under its own name", async () => {
         const live = makeContext();
         const wrapper = mount(OrielDatePicker, { props: { name: "birthday", live: true }, ...withForm(live.context) });
@@ -80,8 +79,7 @@ describe("OrielDatePicker adapter", () => {
     });
 
     it("renders the declared displayFormat on the calendar trigger (ADR-0066 D2)", () => {
-        // The prop shipped in ADR-0027 and was read by NOTHING for three records,
-        // while the parity row and the docs both described it working.
+        // displayFormat must be read, not merely carried on the wire.
         const { context } = makeContext({ birthday: "1990-05-01" });
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false, displayFormat: "d/m/Y" },
@@ -317,10 +315,10 @@ describe("OrielTagsInput adapter", () => {
         await tick();
     }
 
-    // The multi-app duplicate-id hazard, the twin of the OrielSelect pin in
-    // tests/select-breadth.test.ts. `useId()` is unique per APP INSTANCE, so two
-    // Oriel apps on one page mint the same id and a document-wide lookup binds
-    // both mounts' open-on-click listeners to whichever rendered first.
+    // The multi-app duplicate-id hazard, twin of the OrielSelect pin in
+    // tests/select-breadth.test.ts. `useId()` is unique per app instance, so two Oriel apps on one
+    // page mint the same id and a document-wide lookup would bind both mounts' open-on-click
+    // listeners to whichever rendered first.
     it("opens the SECOND mount's own suggestion list from its own input", async () => {
         const first = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP"] }, attachTo: document.body });
         const second = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["Rust"] }, attachTo: document.body });
@@ -510,10 +508,9 @@ describe("OrielKeyValue adapter", () => {
         expect(wrapper.find('[data-slot="field-error"]').text()).toContain("Invalid role.");
     });
 
-    // ADR-0027 D8 amendment. All four default TRUE (the wire omits them at
-    // that default), so a seeded row is fully editable and both buttons render
-    // with no props set at all: the positive control every suppression below
-    // needs.
+    // All four default true (the wire omits them at that default), so a seeded row is fully
+    // editable and both buttons render with no props set: the positive control every suppression
+    // below needs.
     it("defaults editableKeys, editableValues, addable, and deletable all to true when absent from the wire", () => {
         const { context } = makeContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata" }, ...withForm(context) });
@@ -529,8 +526,8 @@ describe("OrielKeyValue adapter", () => {
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata", editableKeys: false }, ...withForm(context) });
 
         const key = wrapper.find('[aria-label="Key"]');
-        // readonly, NOT disabled: a disabled input drops out of the tab order,
-        // which is the exact defect this divergence from v5 avoids.
+        // readonly, not disabled: a disabled input drops out of the tab order, the defect this
+        // divergence from v5 avoids.
         expect(key.attributes("readonly")).toBeDefined();
         expect(key.attributes("disabled")).toBeUndefined();
 
@@ -578,9 +575,8 @@ describe("OrielKeyValue adapter", () => {
     });
 });
 
-// hiddenLabel() reaches these group-label fields through the same shared
-// concern (2026-07-26): the group's FieldLabel stays in the DOM naming the
-// group via aria-labelledby, and only goes visually sr-only.
+// hiddenLabel() reaches these group-label fields through the same shared concern: the group's
+// FieldLabel stays in the DOM naming the group via aria-labelledby and only goes visually sr-only.
 describe("hiddenLabel on a group-label field", () => {
     it("applies to date picker, radio, checkbox list, tags input, and key value", () => {
         const { context } = makeContext({ metadata: { role: "admin" } });
