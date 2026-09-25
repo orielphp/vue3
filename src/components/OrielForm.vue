@@ -1584,9 +1584,14 @@ provide(orielWizardHostKey, {
 // handler and one form serve both a page and a dialog with no branching.
 const modal = inject(orielModalKey, null);
 
+// A submit waiting on a Precognition validate (afterValidation, below). The
+// button says so; left enabled, a second press sent a second submit when the
+// validate landed (the ADR-0105 review's F2).
+const waitingToSubmit = ref(false);
+
 if (modal) {
     watchEffect(() => {
-        modal.processing.value = form.processing;
+        modal.processing.value = form.processing || waitingToSubmit.value;
     });
 }
 
@@ -1816,8 +1821,23 @@ function afterValidation(send: () => void): void {
     );
 }
 
+/**
+ * A submit waiting on a validate is already on its way, with the values it will
+ * read as it leaves, so another press adds nothing and is released at once.
+ */
 function submitNow(done: () => void = () => {}): void {
-    afterValidation(() => sendSubmit(done));
+    if (waitingToSubmit.value || form.processing) {
+        done();
+
+        return;
+    }
+
+    waitingToSubmit.value = true;
+
+    afterValidation(() => {
+        waitingToSubmit.value = false;
+        sendSubmit(done);
+    });
 }
 
 function sendSubmit(done: () => void): void {
@@ -1913,7 +1933,7 @@ function sendSubmit(done: () => void): void {
             :class="stickyFooter ? 'bg-background sticky bottom-0 z-10 py-2' : ''"
             :data-oriel-sticky-footer="stickyFooter ? '' : undefined"
         >
-            <Button v-if="!props.hideSubmitAction" type="submit" class="w-fit" :disabled="form.processing || holding">
+            <Button v-if="!props.hideSubmitAction" type="submit" class="w-fit" :disabled="form.processing || holding || waitingToSubmit">
                 {{ submitLabel }}
             </Button>
             <!--
@@ -1931,7 +1951,7 @@ function sendSubmit(done: () => void): void {
                 type="submit"
                 variant="secondary"
                 class="w-fit"
-                :disabled="form.processing || holding"
+                :disabled="form.processing || holding || waitingToSubmit"
                 data-slot="create-another"
                 @click="keepOpenThisSubmit = true"
             >

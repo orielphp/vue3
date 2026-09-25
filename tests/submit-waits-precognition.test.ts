@@ -126,6 +126,27 @@ describe("a submit beside a Precognition validate", () => {
         wrapper.unmount();
     });
 
+    // The review's F2: while the submit waited for the validate, the button
+    // stayed enabled and a second press queued a second submit.
+    it("sends once however often Save is pressed while it waits, and shows it is waiting", async () => {
+        const { events, answers } = harness();
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        await leaveWith(wrapper, "Ada");
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeDefined();
+
+        await wrapper.find("form").trigger("submit");
+        answers.shift()!();
+        await flushPromises();
+
+        expect(events).toEqual(["validate:sent", "validate:answered", "submit:sent"]);
+
+        wrapper.unmount();
+    });
+
     it("sends no validate while it is in flight, and validates again once it has landed", async () => {
         const { events, answers } = harness();
         let finish = (): void => {};
