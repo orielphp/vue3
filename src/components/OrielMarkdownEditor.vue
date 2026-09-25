@@ -182,6 +182,7 @@ interface EditorLike {
 }
 
 const editor = ref<EditorLike | null>(null);
+let unmounted = false;
 type EditorAction = (editor: EditorLike) => void;
 const actions = ref<Record<string, EditorAction>>({});
 
@@ -207,6 +208,11 @@ onMounted(async () => {
     }
 
     const module = await import("easymde");
+
+    // Unmounted while EasyMDE loaded, so there is nothing left to attach to.
+    if (unmounted) {
+        return;
+    }
     const EasyMDE = (module.default ?? module) as unknown as Record<string, EditorAction> & {
         new (options: Record<string, unknown>): EditorLike;
     };
@@ -278,6 +284,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+    unmounted = true;
     editor.value?.cleanup?.();
     editor.value?.toTextArea();
     editor.value = null;

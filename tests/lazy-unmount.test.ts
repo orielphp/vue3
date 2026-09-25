@@ -1,0 +1,90 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => {
+    // Any property or construction answers itself, and it is not a thenable,
+    // so an adapter can drive a stand-in instance as far as it likes. A call
+    // answers itself too, or `false` for a stand-in whose calls the adapter
+    // reads as state (Tiptap's `isActive()` reaches `aria-pressed`).
+    function anything(calls: "self" | "false" = "self"): unknown {
+        const target = function () {};
+        const proxy: unknown = new Proxy(target, {
+            get: (_target, key) => (key === "then" ? undefined : proxy),
+            apply: () => (calls === "false" ? false : proxy),
+            construct: () => proxy as object,
+        });
+
+        return proxy;
+    }
+
+    const created = { chart: 0, easymde: 0, tiptap: 0 };
+
+    return {
+        anything,
+        created,
+        Instance: (kind: keyof typeof created, calls: "self" | "false" = "self") =>
+            class {
+                constructor() {
+                    created[kind] += 1;
+
+                    return anything(calls) as object;
+                }
+            },
+    };
+});
+
+vi.mock("@/lib/chart", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/chart")>()),
+    loadChart: () => Promise.resolve(hoisted.Instance("chart")),
+}));
+vi.mock("easymde", () => ({ default: hoisted.Instance("easymde") }));
+vi.mock("@tiptap/core", () => ({ Editor: hoisted.Instance("tiptap", "false") }));
+vi.mock("@tiptap/starter-kit", () => ({ StarterKit: hoisted.anything() }));
+vi.mock("@tiptap/extension-subscript", () => ({ Subscript: hoisted.anything() }));
+vi.mock("@tiptap/extension-superscript", () => ({ Superscript: hoisted.anything() }));
+vi.mock("@tiptap/extension-text-align", () => ({ TextAlign: hoisted.anything() }));
+vi.mock("@tiptap/extension-image", () => ({ Image: hoisted.anything() }));
+vi.mock("@tiptap/extension-table", () => ({ TableKit: hoisted.anything() }));
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { loadFixture } from "./fixtures";
+
+afterEach(() => {
+    hoisted.created.chart = 0;
+    hoisted.created.easymde = 0;
+    hoisted.created.tiptap = 0;
+});
+
+/**
+ * The three adapters that load their library lazily each built it after an
+ * await, and none checked it was still mounted: unmounted while the chunk loaded
+ * (a page left mid-load, a modal closed, a reactive answer that dropped the
+ * field), each built an instance on a detached element that its own unmount
+ * hook, having already run, never destroyed. The chart's surfaced as a console
+ * error in a later test once something awaited long enough (ADR-0105's slider
+ * fixture tests).
+ */
+describe.each([
+    ["a chart", "nodes/chart.json", "chart"],
+    ["a markdown editor", "nodes/markdown-editor.json", "easymde"],
+    ["a rich editor", "nodes/rich-editor.json", "tiptap"],
+] as const)("%s loaded lazily", (_label, fixture, kind) => {
+    it("builds nothing when it unmounts before its library has loaded", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>(fixture) }, attachTo: document.body });
+
+        wrapper.unmount();
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(hoisted.created[kind]).toBe(0);
+    });
+
+    it("builds its instance once the library has loaded, while mounted", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>(fixture) }, attachTo: document.body });
+
+        await vi.waitFor(() => expect(hoisted.created[kind]).toBe(1));
+
+        wrapper.unmount();
+    });
+});
