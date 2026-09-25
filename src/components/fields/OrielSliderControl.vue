@@ -139,7 +139,7 @@ async function create(): Promise<void> {
     } catch (error) {
         // An OPTIONAL peer dependency, so a host may render a slider without it:
         // say what is missing rather than leave an unhandled rejection behind.
-        console.error("[oriel] A slider needs noUiSlider, an optional peer dependency of @oriel/vue3: npm install nouislider@15.8.1", error);
+        console.error("[oriel] A slider could not load noUiSlider, an optional peer dependency of @oriel/vue3. If it is not installed: npm install nouislider@15.8.1", error);
 
         return;
     }
@@ -154,6 +154,16 @@ async function create(): Promise<void> {
 
     applyHandleAttributes();
     applyDisabled();
+
+    // The state follows what is drawn. The seed already lands where noUiSlider
+    // would draw it, but a rebuild can move a handle (a reactive answer
+    // narrowing the track), and noUiSlider's own arithmetic has the last word.
+    const drawn = slider.get();
+    const landed = sliderState(Array.isArray(drawn) ? drawn : [drawn]);
+
+    if (!sameSliderValue(landed, props.modelValue)) {
+        emit("update:modelValue", landed);
+    }
 }
 
 function destroy(): void {

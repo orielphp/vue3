@@ -25,6 +25,7 @@ const props = withDefaults(
     defineProps<
         OrielFieldProps &
             SliderConfig & {
+                /** Declared so it does not fall through; see changed(). */
                 liveOnBlur?: boolean;
                 translations?: { handle?: string };
                 node?: OrielNode;
@@ -35,13 +36,22 @@ const props = withDefaults(
 
 const { model, error, errors, validate, blurred } = useOrielField<SliderValue>(() => props.name, sliderSeed(props));
 
-// A live(onBlur) slider validates, and so re-evaluates, when focus leaves it;
-// validating on the change as well sent the same round trip twice.
+// Every live slider validates, and so re-evaluates, on the change, as v5
+// entangles even a live(onBlur) slider live (`HasStateBindingModifiers.php`):
+// a tap on the track moves the handle without focusing it, so no blur would
+// ever follow. Leaving the slider therefore adds nothing for a live one, where
+// it would send the same round trip twice.
 function changed(value: SliderValue): void {
     model.value = value;
 
-    if (props.live === true && props.liveOnBlur !== true) {
+    if (props.live === true) {
         validate();
+    }
+}
+
+function left(): void {
+    if (props.live !== true) {
+        blurred();
     }
 }
 </script>
@@ -72,7 +82,7 @@ function changed(value: SliderValue): void {
                 :disabled="disabled"
                 :handle-label="translations?.handle"
                 @update:model-value="changed"
-                @blurred="blurred()"
+                @blurred="left"
             />
         </template>
     </OrielFieldFrame>

@@ -425,3 +425,66 @@ describe("a slider under review", () => {
         wrapper.unmount();
     });
 });
+
+// The review's second pass.
+describe("a slider under a second review", () => {
+    // noUiSlider reads a value back from a percentage, so on a track the step
+    // does not divide it posts 20.000000000000004 (measured), which v5 posts as
+    // it is. A stepped slider's value is rounded to the step's own decimals.
+    it("posts a stepped value without the float noise noUiSlider carries", async () => {
+        const sent = bodies();
+        const wrapper = await mounted(sliderForm({ maxValue: 95, step: 10, default: 0 }));
+
+        await wrapper.find('[role="slider"]').trigger("keydown", { key: "ArrowRight" });
+        await wrapper.find('[role="slider"]').trigger("keydown", { key: "ArrowRight" });
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(sent).toEqual([{ price: 20 }]);
+
+        wrapper.unmount();
+    });
+
+    // F3: a rebuild (a reactive answer narrowing the track) re-lands the handle,
+    // and the state follows what is drawn.
+    it("follows its handle when a rebuild moves it", async () => {
+        const sent = bodies();
+        const wrapper = await mounted(sliderForm({ default: 80 }));
+
+        await wrapper.setProps({ node: sliderForm({ default: 80, maxValue: 50 }) });
+        await vi.waitFor(() => expect(wrapper.find('[role="slider"]').attributes("aria-valuenow")).toBe("50.0"));
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(sent).toEqual([{ price: 50 }]);
+
+        wrapper.unmount();
+    });
+
+    // F4: a tap on the track moves the handle without ever focusing it, so no
+    // blur follows. v5 entangles a live(onBlur) slider live, on every change.
+    it("re-evaluates a live(onBlur) slider on a tap that never focuses it", async () => {
+        const urls: string[] = [];
+
+        vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 204, headers: { precognition: "true", "precognition-success": "true" } })));
+        vi.spyOn(router, "post").mockImplementation((url, _data, options) => {
+            urls.push(String(url));
+            options?.onStart?.({} as never);
+            options?.onFinish?.({} as never);
+        });
+
+        const wrapper = await mounted(sliderForm({ live: true, liveOnBlur: true }, { reactive: "/prices/_oriel/reactive" }));
+        const base = wrapper.find(".noUi-base").element as HTMLElement;
+
+        base.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 6, right: 100, bottom: 6, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+        base.dispatchEvent(new MouseEvent("mousedown", { clientX: 70, clientY: 3, buttons: 1, bubbles: true }));
+        document.dispatchEvent(new MouseEvent("mouseup", { clientX: 70, clientY: 3, bubbles: true }));
+        await flushPromises();
+
+        expect(wrapper.find('[role="slider"]').attributes("aria-valuenow")).toBe("70.0");
+        expect(urls.filter((url) => url.endsWith("/_oriel/reactive"))).toHaveLength(1);
+
+        wrapper.unmount();
+    });
+});
+

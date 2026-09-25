@@ -40,10 +40,11 @@ vi.mock("@/lib/chart", async (importOriginal) => ({
 vi.mock("easymde", () => ({ default: hoisted.Instance("easymde") }));
 vi.mock("nouislider", () => ({
     default: {
-        create: () => {
+        create: (target: HTMLElement) => {
             hoisted.created.slider += 1;
 
-            return hoisted.anything();
+            // The instance the control drives, down to what it reads back.
+            return { target, on: () => {}, get: () => [200, 700], set: () => {}, disable: () => {}, enable: () => {}, destroy: () => {} };
         },
     },
 }));
