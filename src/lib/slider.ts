@@ -97,12 +97,23 @@ export function sliderSeed(config: SliderConfig): SliderValue {
     return Array.isArray(seed) ? seed.map((value) => landing(value, config)) : landing(seed, config);
 }
 
+/** The decimals a step is written with, noUiSlider's own `countDecimals()`. */
+function stepDecimals(step: number): number {
+    const [mantissa = "", exponent] = String(step).split("e-");
+    const decimals = (mantissa.split(".")[1] ?? "").length + (exponent === undefined ? 0 : Number(exponent));
+
+    return Math.min(decimals, 20);
+}
+
 /**
  * v5's `format` (`slider.js:36-42`): a value rounded to `decimalPlaces` when it
- * is set and untouched otherwise, as a number, so the state is a number.
+ * is set, as a number, so the state is a number. Past v5, a stepped slider with
+ * no decimal places is rounded to its step's decimals: noUiSlider reads a value
+ * back from a percentage, so on a track the step does not divide it hands over
+ * 20.000000000000004, which v5 posts as it is (measured on 0 to 95 by 10).
  */
 export function sliderFormat(config: SliderConfig): { to: (value: number) => number; from: (value: string) => number } {
-    const places = config.decimalPlaces;
+    const places = config.decimalPlaces ?? (config.step === undefined ? undefined : stepDecimals(config.step));
 
     return {
         to: (value) => (places === undefined ? value : +value.toFixed(places)),
