@@ -42,11 +42,9 @@ describe("isInteractiveDescendant", () => {
     });
 
     it("is true for a click on a listbox option rendered inside the row", () => {
-        // The searchable editable cell (v5's searchableOptions) is the first
-        // overlay whose list renders INSIDE the row rather than through a portal,
-        // and a reka ComboboxItem is a div with a role rather than any element
-        // this guard used to name. Without these two roles, choosing an option
-        // committed the edit and then navigated away from the table.
+        // The searchable editable cell's list renders inside the row rather than through a portal,
+        // and a reka ComboboxItem is a div with a role, so without these two roles choosing an
+        // option would commit the edit and then navigate away.
         expect(isInteractiveDescendant(elementFromHtml('<div role="option">Grace Hopper</div>'))).toBe(true);
         expect(isInteractiveDescendant(elementFromHtml('<div role="listbox"></div>'))).toBe(true);
 

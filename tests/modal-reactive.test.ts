@@ -7,10 +7,9 @@ const hoisted = vi.hoisted(() => ({
     forms: [] as unknown[],
 }));
 
-// A modal's re-evaluation is a router.post, so the REQUEST is the thing under
-// test (standing rule 9): which endpoint, which payload, and which prop it asks
-// the page for. The answer is handed back through the post's onSuccess, which
-// the tests invoke with a page the way Inertia would.
+// A modal's re-evaluation is a router.post, so the request is under test: which endpoint, which
+// payload, which prop it asks the page for. The answer comes back through the post's onSuccess,
+// which the tests invoke with a page as Inertia would.
 vi.mock("@inertiajs/vue3", async () => {
     const { makeStubForm } = await import("./oriel-form-stub");
 
@@ -43,9 +42,8 @@ installConsoleGuard();
 const chrome = { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" };
 
 /**
- * A row action's modal as the table hands it to the host: its url already
- * filled with the row's key, and the page's endpoint on it because its schema
- * reads state (ADR-0102).
+ * A row action's modal as the table hands it to the host: its url filled with the row's key, and
+ * the page's endpoint on it because its schema reads state.
  */
 function refundNode(modal: Record<string, unknown> = {}): OrielNode {
     return {
@@ -171,9 +169,9 @@ it("submits the modal's fields and nothing its re-evaluation carried", async () 
     expect(sent).toMatchObject({ reason: "other" });
 });
 
-// A round trip the submit abandoned on the client still ran on the server, and
-// Laravel's session, saved whole at the end of that request, then overwrote what
-// the submit had flashed for its redirect (ADR-0104 rule 6).
+// A round trip the submit abandoned on the client still runs on the server, and Laravel's session,
+// saved whole at the end of that request, would overwrite what the submit flashed for its
+// redirect.
 it("waits for its own round trip in flight before it submits, rather than abandoning it", async () => {
     hoisted.post.mockImplementation((_url: string, _body: unknown, options: { onStart?: () => void }) => options.onStart?.());
 
@@ -217,9 +215,8 @@ it("leaves an unwired modal's form without an endpoint", async () => {
 });
 
 it("keeps a page form's re-evaluation on its own form scope, naming its form and no action", async () => {
-    // The positive control for the scope assertions above: the page form's own
-    // round trip names the form rather than an action, and since the ADR-0048
-    // amendment of 2026-09-24 it asks for that form alone.
+    // The positive control for the scope assertions above: the page form's own round trip names
+    // the form rather than an action, and asks for that form alone.
     const wrapper = mount(OrielNodeRenderer, {
         props: {
             node: {
@@ -242,7 +239,7 @@ it("keeps a page form's re-evaluation on its own form scope, naming its form and
     expect((body as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).toMatchObject({ [REACTIVE_FORM]: "/accounts" });
 });
 
-// ---- The refuter's renderer findings, each confirmed by execution first ----
+// ---- the renderer's edge cases, each confirmed by execution ----
 
 it("names the region its action was opened from", async () => {
     await open(refundNode(), { region: "orders" });

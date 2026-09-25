@@ -3,12 +3,10 @@ import type { NonVisitFailure } from "@/lib/nonVisit";
 import { absorbPrecognitionRejection, precognitionGuard, resetPrecognitionGuard } from "@/lib/precognition";
 
 /**
- * ADR-0035 Part B applied to the precognitive validate call (the Part 0b fix,
- * 2026-07-27). `form.validate()` returns the form rather than the promise, and
- * the precognition validator re-throws every status that is not a cancellation
- * and not a 422, so until now every `live()` blur and every wizard step gate
- * left an unhandled rejection behind. These pin what the CLIENT does with each
- * status (rule 9), not what any DOM ends up showing.
+ * The shared failure classification on the precognitive validate call. `form.validate()` returns
+ * the form rather than the promise, and the precognition validator re-throws every status but a
+ * cancellation and a 422, so without the guard every `live()` blur and wizard step gate would
+ * leave an unhandled rejection. These pin what the client does with each status, not any DOM.
  */
 
 /** The shape Inertia's HTTP client rejects with: an error carrying the response. */
@@ -98,12 +96,10 @@ describe("the precognition guard", () => {
     });
 
     it("falls back to fatal when the client destroyed the status", () => {
-        // A 419 arrives here as a plain Error, because the precognition client
-        // asserts the response header before it looks at the status and Laravel
-        // sets that header only on a response that flowed back out through the
-        // precognition middleware. Quiet, per Part B's own fatal row, and the
-        // wizard's `unavailable` message covers the surface where silence would
-        // strand a reader.
+        // A 419 arrives as a plain Error, because the precognition client asserts the response
+        // header before the status and Laravel sets that header only on a response that flowed
+        // back through the precognition middleware. Quiet, as fatal is, and the wizard's
+        // `unavailable` message covers the surface where silence would strand a reader.
         const report = vi.fn();
         arm(report);
 
@@ -150,9 +146,8 @@ describe("the precognition guard", () => {
 
         absorbPrecognitionRejection(fakeEvent(rejection(429)));
 
-        // The guard classifies and reports. It owns no transport, so there is
-        // nothing here that could re-issue the request, which is the ADR-0035
-        // "nothing auto-retries" rule holding by construction.
+        // The guard classifies and reports. It owns no transport, so nothing here could re-issue
+        // the request: nothing auto-retries, by construction.
         expect(report).toHaveBeenCalledTimes(1);
     });
 });

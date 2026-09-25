@@ -1,4 +1,4 @@
-// The ADR-0049 leaf fields: date-time-picker, time-picker, color-picker, hidden.
+// The leaf fields: date-time-picker, time-picker, color-picker, hidden.
 import { mount } from "@vue/test-utils";
 import { reactive } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,7 +61,7 @@ function makeContext(initial: Record<string, unknown> = {}) {
         validate: (name) => {
             validated.push(name);
         },
-        // ADR-0068 D4: the adapter reports the blur and the FORM decides.
+        // The adapter reports the blur and the form decides.
         blurred: (name) => {
             blurredNames.push(name);
         },
@@ -168,8 +168,8 @@ describe("normalising a control's value into the storage shape", () => {
         expect(splitTime("09:05:45")).toEqual({ hour: 9, minute: 5, second: 45 });
         expect(splitTime("")).toEqual({ hour: undefined, minute: undefined, second: undefined });
         expect(composeTime({ hour: 9, minute: 5, second: 45 }, true)).toBe("09:05:45");
-        // The breaking half: a field that does not store seconds now writes none,
-        // where it used to write :00 for a unit the reader could not set.
+        // A field that does not store seconds writes none, rather than :00 for a unit the reader
+        // cannot set.
         expect(composeTime({ hour: 9, minute: 5, second: 45 }, false)).toBe("09:05");
         expect(composeTime({ hour: 9, minute: undefined, second: undefined }, true)).toBe("09:00:00");
     });
@@ -272,18 +272,17 @@ describe("OrielDateTimePicker adapter", () => {
         const { context, values } = makeContext();
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment", seconds: false }, ...withForm(context) });
 
-        // What a datetime-local input hands back with its seconds spinner hidden:
-        // T-separated and one component short. seconds(false) means the declared
-        // format is `Y-m-d H:i`, so the separator is rewritten and no seconds are
-        // invented (ADR-0066's two breaking halves, in one assertion).
+        // What a datetime-local input hands back with its seconds spinner hidden: T-separated and
+        // one component short. seconds(false) declares `Y-m-d H:i`, so the separator is rewritten
+        // and no seconds are invented.
         await wrapper.find('[data-slot="input"]').setValue("2026-03-04T10:30");
 
         expect(values.appointment).toBe("2026-03-04 10:30");
     });
 
     it("writes the T separator when the format declares it, over the same native readback", async () => {
-        // The separator is the free axis ADR-0066 left on this field, and the wire
-        // carries the format only because it diverges from the derivation.
+        // The separator is this field's free axis, and the wire carries the format only because it
+        // diverges from the derivation.
         const { context, values } = makeContext();
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", format: "Y-m-d\\TH:i:s" },
@@ -297,16 +296,15 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("shows a stored value in the native control's own format without rewriting it", async () => {
-        // The projection is one way: the input needs T-separated, the value stays
-        // space-separated in state until a real edit (ADR-0066 D3).
+        // The projection is one way: the input needs T-separated, while state stays
+        // space-separated until a real edit.
         const { context, values } = makeContext({ appointment: "2026-03-04 10:30:00" });
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment" }, ...withForm(context) });
         await wrapper.vm.$nextTick();
 
-        // The element normalises what it is handed, dropping a `:00` seconds
-        // component — the same behaviour measured in Chromium, and the reason
-        // toStorage() has to put the seconds back on the way in rather than
-        // trusting the readback.
+        // The element normalises what it is handed, dropping a `:00` seconds component (as
+        // Chromium does), which is why toStorage() puts the seconds back rather than trusting the
+        // readback.
         expect((wrapper.find('[data-slot="input"]').element as HTMLInputElement).value).toBe("2026-03-04T10:30");
         // The property that matters: nothing was written back by rendering it.
         expect(values.appointment).toBe("2026-03-04 10:30:00");
@@ -354,8 +352,7 @@ describe("OrielDateTimePicker adapter", () => {
         expect(wrapper.find('input[type="datetime-local"]').exists()).toBe(false);
         const trigger = wrapper.find('[data-slot="popover-trigger"]');
         expect(trigger.exists()).toBe(true);
-        // The ADR-0027 precedent: the accessible name is the label, never the
-        // placeholder, which stays visual.
+        // The accessible name is the label, never the placeholder, which stays visual.
         expect(trigger.attributes("aria-label")).toBe("Appointment");
         expect(trigger.text()).toContain("Select a date and time");
     });
@@ -449,9 +446,8 @@ describe("OrielDateTimePicker adapter", () => {
         wrapper.unmount();
     });
 
-    // ADR-0068 D4 moved the decision to the form (see fields.test.ts for the full
-    // note). The live-field-only rule is pinned in form.test.ts; what the adapter
-    // owes is the report, and that it decides nothing itself.
+    // The form decides what a blur means (see fields.test.ts); the live-field-only rule is pinned
+    // in form.test.ts. The adapter owes the report and decides nothing.
     it("reports a blur to the form under its own name, and decides nothing", async () => {
         const live = makeContext();
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment", live: true }, ...withForm(live.context) });
@@ -523,10 +519,9 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("still stores the seconds a field hides but declares, which is the legal disagreement", async () => {
-        // The positive control for the assertion above: `H:i` is not simply what
-        // seconds(false) always produces. Core permits seconds(false) beside
-        // format('H:i:s') — a control that edits to the minute over a column that
-        // wants three components — and the format is authoritative.
+        // The positive control for the assertion above: `H:i` is not simply what seconds(false)
+        // produces. Core permits seconds(false) beside format('H:i:s'), a control editing to the
+        // minute over a column that wants three components, and the format is authoritative.
         const { context, values } = makeContext();
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", seconds: false, format: "H:i:s" },
@@ -599,7 +594,7 @@ describe("OrielTimePicker adapter", () => {
 
         const units = wrapper.findAll('input[type="number"]');
         await units[0]!.setValue("9");
-        // seconds(false) stores `H:i`, as v5 does (ADR-0066's second breaking half).
+        // seconds(false) stores `H:i`, as v5 does.
         expect(values.slot).toBe("09:00");
 
         await units[1]!.setValue("30");

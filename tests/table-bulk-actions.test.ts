@@ -67,8 +67,8 @@ function renderBulkTable(overrides: Record<string, unknown> = {}) {
     return mount(OrielNodeRenderer, { attachTo: document.body, props: { node: bulkTableNode(overrides) } });
 }
 
-// The bulk actions live behind a portalled "Bulk actions" dropdown (ADR-0020),
-// so opening it and reading its items mirrors the OrielActionGroup suite.
+// The bulk actions live behind a portalled "Bulk actions" dropdown, so opening it and reading its
+// items mirrors the OrielActionGroup suite.
 async function openBulkMenu(wrapper: ReturnType<typeof renderBulkTable>): Promise<void> {
     await wrapper.find('[data-slot="table-bulk-actions"]').trigger("click");
     await flushPromises();
@@ -159,8 +159,8 @@ describe("OrielTable bulk actions", () => {
         await wrapper.find('[data-slot="table-select-page"]').trigger("click");
         expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("2 selected");
 
-        // A preserveState page change: same component, new rows, unchanged
-        // search and filters. The selection survives (ADR-0019 D2).
+        // A preserveState page change: same component, new rows, unchanged search and filters. The
+        // selection survives.
         await wrapper.setProps({
             node: bulkTableNode({ rows: [{ _key: "3", name: "Katherine Johnson" }, { _key: "4", name: "Dorothy Vaughan" }] }),
         });
@@ -182,7 +182,7 @@ describe("OrielTable bulk actions", () => {
         expect(hoisted.visit).not.toHaveBeenCalled();
         const dialog = document.body.querySelector('[data-slot="alert-dialog-content"]');
         expect(dialog).not.toBeNull();
-        // The :count token is interpolated with the live selection count (ADR-0019 D6).
+        // The :count token is interpolated with the live selection count.
         expect(dialog?.textContent).toContain("Deactivate 1 users?");
     });
 
@@ -227,9 +227,8 @@ describe("OrielTable bulk actions", () => {
         spies.warn.mockClear();
     });
 
-    // Grouped bulk actions (ADR-0015 section mapping applied to the bulk menu):
-    // a toolbar ActionGroup of bulk actions renders as a labelled section, and
-    // the selection chrome appears even when no flat bulk action exists.
+    // Grouped bulk actions: a toolbar ActionGroup of bulk actions renders as a submenu, and the
+    // selection chrome appears even when no flat bulk action exists.
     const groupedToolbar = [
         {
             type: "action-group",
@@ -249,10 +248,8 @@ describe("OrielTable bulk actions", () => {
         expect(wrapper.find('[data-slot="table-bulk-actions"]').exists()).toBe(true);
     });
 
-    // ADR-0050 D3, BREAKING: the grouped bulk action used to sit under a
-    // DropdownMenuLabel heading in the same menu. It is now behind a submenu
-    // trigger, and the item is only reachable once that submenu opens, which is
-    // what this asserts before firing it.
+    // The grouped bulk action sits behind a submenu trigger and is reachable only once the submenu
+    // opens, which is asserted before firing it.
     it("renders a grouped bulk action as a submenu and fires the item inside it", async () => {
         const wrapper = renderBulkTable({ toolbarActions: groupedToolbar });
 
@@ -322,15 +319,11 @@ describe("fireOrielBulkAction", () => {
         expect(hoisted.visit).not.toHaveBeenCalled();
     });
 
-    // THE TRUTH ASSERTION for the toolbar-state repair. An endpoint that already
-    // carries the table's state is the shape ADR-0080 shipped as a workaround
-    // (oriel-playground ProjectResource::bulkUrl()), and concatenating the page's
-    // own query string onto it wrote a SECOND "?" into the middle of a value.
-    // With one state parameter there is no later pair to overwrite the damage,
-    // so `filter[trashed][value]` arrived as the string
-    // "only?filter[trashed][value]=only", failed every whitelist in the filter
-    // dialect, fell back to the default reading, and the action reported success
-    // on nought of nought. Asserting the REQUEST rather than the DOM, per rule 9.
+    // An endpoint that already carries the table's state must keep it intact: concatenating the
+    // page's query string onto it would write a second "?" into a value, and with one state
+    // parameter nothing later overwrites the damage, so `filter[trashed][value]` would arrive as
+    // "only?filter[trashed][value]=only", fail every whitelist in the filter dialect and fall back
+    // to the default reading. The request is asserted, not the DOM.
     it("leaves the state intact when the endpoint already carries it (the ADR-0080 workaround shape)", () => {
         window.history.replaceState({}, "", "/projects?filter%5Btrashed%5D%5Bvalue%5D=only");
         const processing = ref(false);
@@ -361,10 +354,9 @@ describe("fireOrielBulkAction", () => {
         expect(posted.searchParams.get("filter[trashed][value]")).toBe("only");
     });
 
-    // A multiple() filter writes REPEATED bracketed parameters
-    // (orielTableState.ts:527), so a merge that asks "does the url have this key
-    // already" inside the loop keeps the first value and silently drops the rest,
-    // which is a narrower selection reported as the reader's own.
+    // A multiple() filter writes repeated bracketed parameters, so a merge asking "does the url
+    // have this key already" inside the loop would keep the first value and silently drop the
+    // rest, a narrower selection reported as the reader's own.
     it("carries every value of a repeated multi-value filter parameter", () => {
         window.history.replaceState({}, "", "/projects?filter%5Bstatus%5D%5Bvalue%5D%5B%5D=a&filter%5Bstatus%5D%5Bvalue%5D%5B%5D=b");
         const processing = ref(false);
@@ -422,8 +414,8 @@ describe("OrielTable select all matching", () => {
         await enterAllMode(wrapper);
 
         expect(wrapper.find('[data-slot="table-selection-count"]').text()).toBe("All 50 selected");
-        // The clear control reads "Clear selection" in all mode too, not a
-        // mode-specific "Deselect all" (maintainer preference, one wording).
+        // The clear control reads "Clear selection" in all mode too, one wording rather than a
+        // mode-specific "Deselect all".
         expect(wrapper.find('[data-slot="table-clear-selection"]').text()).toBe("Clear selection");
         // Everything is selected, so the offer is gone and every row reads checked.
         expect(wrapper.find('[data-slot="table-select-all-matching"]').exists()).toBe(false);

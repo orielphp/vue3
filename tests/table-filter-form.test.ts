@@ -7,12 +7,9 @@ import type { FilterFields, TableFilterState } from "@/composables/orielTableSta
 import type { TableTr } from "@/lib/tableTranslations";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0051 D1/D4a: the filter form BODY (extracted from the toolbar's popover)
-// and the standalone form context a schema filter renders through. Mounted
-// directly (no OrielNodeRenderer, no Inertia mock): OrielTableFilters and
-// OrielTableFilterSchema drive their whole surface off callback props, so a
-// bare @vue/test-utils mount exercises exactly the same wiring the popover,
-// a future modal, or a future inline block would each drive it through.
+// The filter form body and the standalone form context a schema filter renders through. Mounted
+// directly: OrielTableFilters and OrielTableFilterSchema drive their whole surface off callback
+// props, so a bare mount exercises the same wiring the popover, a modal or an inline block drives.
 installConsoleGuard();
 
 const tr: TableTr = (_key, fallback) => fallback;
@@ -157,8 +154,8 @@ describe("OrielTableFilters mounted bare (ADR-0051)", () => {
         expect(mountFilters({ appliedFilterCount: 1 }).wrapper.find('[data-slot="table-filters-reset"]').exists()).toBe(true);
     });
 
-    // ADR-0097: v5's header by default, beside the heading, and beside Apply
-    // only when the table asked for the footer.
+    // v5's header by default, beside the heading, and beside Apply only when the table asked for
+    // the footer.
     it("puts Reset in the header row by default, above the controls", () => {
         const { wrapper } = mountFilters({ appliedFilterCount: 1, heading: "Filters" });
         const html = wrapper.html();

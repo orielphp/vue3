@@ -66,9 +66,8 @@ beforeEach(() => {
     window.history.replaceState({}, "", "/projects/1/edit");
 });
 
-// Every field form the server now expects, field-keyed under filter[name]
-// (ADR-0051 D1/D4a, BREAKING): base, ternary, single select, multiple select
-// as a real bracketed array, and a filter carrying its own schema.
+// Every field form the server expects, field-keyed under filter[name]: base, ternary, single
+// select, multiple select as a real bracketed array, and a filter carrying its own schema.
 
 describe("field-keyed filter dialect (ADR-0051 D1/D4a)", () => {
     it("writes a base filter's isActive field", () => {
@@ -157,9 +156,7 @@ describe("the subtree drop on a filter mutation (ADR-0051)", () => {
     });
 });
 
-// Namespacing (ADR-0037 T1) has to carry the new field-keyed dialect the same
-// way it always carried the old one: nested outside its own brackets, not
-// inside them.
+// Namespacing carries the field-keyed dialect: nested outside its own brackets, not inside them.
 
 describe("namespacing carries the field-keyed dialect (ADR-0037 T1 x ADR-0051)", () => {
     it("nests a multiple select's repeated array under the table identity", () => {
@@ -206,10 +203,9 @@ describe("isFilterActive and filterFields (ADR-0051)", () => {
     });
 });
 
-// Per-column search shares the table's one debounce constant, but a naive
-// shared debounced function would let the last-typed column key win and
-// silently drop every other key touched in the same window. Two distinct
-// keys both landing is the proof that each key debounces independently.
+// Per-column search shares the table's one debounce constant, but a shared debounced function
+// would let the last-typed column key win and drop every other key touched in the window. Two
+// distinct keys both landing proves each key debounces independently.
 
 describe("per-column search debounce (ADR-0051)", () => {
     it("debounces typing into a single navigate per column, carrying the term and a page reset", () => {
@@ -273,10 +269,9 @@ describe("per-column search debounce (ADR-0051)", () => {
     });
 });
 
-// resetFilters backs the no-results reset affordance, so it has to clear
-// column search too, or a leftover column term leaves the table empty after
-// the reader asked for everything back. clearFilters is scoped to filters
-// alone (ADR-0012 amendment A2) and must leave column search untouched.
+// resetFilters backs the no-results reset, so it clears column search too, or a leftover column
+// term would leave the table empty after the reader asked for everything back. clearFilters is
+// scoped to filters alone and leaves column search untouched.
 
 describe("resetFilters clears column search; clearFilters does not (ADR-0051)", () => {
     const filters: TableFilterState[] = [{ name: "role", label: "Role" }];
@@ -321,8 +316,7 @@ describe("resetFilters clears column search; clearFilters does not (ADR-0051)", 
     });
 });
 
-// The universal page reset rule (ADR-0012 D7) applies to every mutator this
-// ADR touches, same as it already did before it.
+// The page reset applies to every filter mutator.
 
 describe("the page reset on every ADR-0051 mutator", () => {
     it("resets to page 1 on setFilter", () => {
@@ -378,8 +372,8 @@ describe("the page reset on every ADR-0051 mutator", () => {
     });
 });
 
-// applyFilters carries every pending filter's field map in one navigation,
-// same subtree-drop rules per filter as setFilter.
+// applyFilters carries every pending filter's field map in one navigation, with the same
+// subtree-drop rules per filter as setFilter.
 
 describe("applyFilters batches every pending filter's field map (ADR-0030 D5 x ADR-0051)", () => {
     it("writes every filter's fields and clears one that resolved to nothing, in a single navigation", () => {
@@ -403,10 +397,8 @@ describe("applyFilters batches every pending filter's field map (ADR-0030 D5 x A
     });
 });
 
-// A no-op regression guard: an unrelated call between two mutations does not
-// clobber the other table's independence proof already covered by
-// table-identity.test.ts, but commitLastNavigation is exercised here so a
-// multi-step interaction on one table composes correctly too.
+// Sequential mutations on one table compose, exercising commitLastNavigation; cross-table
+// independence is covered by table-identity.test.ts.
 
 describe("sequential mutations compose on one table", () => {
     it("keeps a later mutation's subtree drop scoped to its own filter", () => {

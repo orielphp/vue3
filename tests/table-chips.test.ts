@@ -59,8 +59,7 @@ describe("OrielTable active-filter chips", () => {
 
     it("hides the chip row when no filter carries a chip, even an applied one", () => {
         expect(renderTable({ ...ACTIVE_TABLE, filters: [ROLE_FILTER] }).find('[data-slot="table-active-filters"]').exists()).toBe(false);
-        // ADR-0097 D2: the row derives nothing, so an applied filter the server
-        // gave no chip draws none.
+        // The row derives nothing, so an applied filter the server gave no chip draws none.
         expect(renderTable({ ...ACTIVE_TABLE, filters: [{ ...ROLE_FILTER, value: { value: "admin" } }] }).find('[data-slot="table-active-filters"]').exists()).toBe(false);
     });
 
@@ -148,9 +147,9 @@ describe("OrielTable toolbar layout", () => {
     });
 });
 
-// ADR-0097 D2: the server writes every chip, and the row acts on what the
-// chip says: which field its removal clears, whether it can be removed at all,
-// and its colour. Each removal is asserted as the URL the client writes.
+// The server writes every chip, and the row acts on what the chip says: which field its removal
+// clears, whether it can be removed, and its colour. Each removal is asserted as the URL the
+// client writes.
 describe("server-authored chips (ADR-0097)", () => {
     const SCHEMA_FILTER = {
         name: "registered",
@@ -244,7 +243,7 @@ describe("server-authored chips (ADR-0097)", () => {
     });
 });
 
-// ADR-0097 D2 round 2: the badge counts the v5 way, each filter's own count.
+// The badge counts the v5 way, each filter's own count.
 describe("the trigger's badge (ADR-0097)", () => {
     function badge(filters: unknown[]): string | null {
         const count = renderTable({ ...ACTIVE_TABLE, filters }).find('[data-slot="table-filters-count"]');
@@ -261,8 +260,8 @@ describe("the trigger's badge (ADR-0097)", () => {
         expect(badge([{ ...ROLE_FILTER, value: { value: "unlisted" } }])).toBe("1");
     });
 
-    // v5's TernaryFilter extends SelectFilter, so it counts once when filled
-    // however many chips an author's indicateUsing() wrote (review, 2026-09-23).
+    // v5's TernaryFilter extends SelectFilter, so it counts once when filled, however many chips
+    // an author's indicateUsing() wrote.
     it("counts a ternary once, even with two chips", () => {
         expect(badge([{ name: "verified", label: "Verified", type: "ternary", value: { value: "1" }, indicators: [{ label: "Verified" }, { label: "Recently" }] }])).toBe("1");
     });
@@ -282,10 +281,9 @@ describe("the trigger's badge (ADR-0097)", () => {
 });
 
 /**
- * ADR-0094. The suppression is one v-if, so the assertion that earns its place
- * is the PAIR: the row is there without the flag and gone with it, and the
- * trigger's own count is untouched either way — which is where Oriel's flag is
- * narrower than v5's and where a careless port would have zeroed the badge too.
+ * The suppression is one v-if, so the pair is what earns its place: the row is there without the
+ * flag and gone with it, and the trigger's count is untouched either way, which is where Oriel's
+ * flag is narrower than v5's.
  */
 describe("hiddenFilterIndicators (ADR-0094)", () => {
     it("removes the chip row and leaves the trigger's count alone", () => {

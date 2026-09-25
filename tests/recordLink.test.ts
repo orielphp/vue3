@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import { recordLinkColumnKey } from "@/lib/recordLink";
 import { wrapperFor } from "@/lib/cellWrapper";
 
-// ADR-0017 D5 amendment (2026-07-19): the row's real <a> link rides the first
-// visible TEXT column, not positional index 0, which became the pinned avatar
-// image under ADR-0025. A text link beats an image link for assistive tech.
+// The row's real <a> rides the first visible text column, not index 0, which can be a pinned
+// avatar image. A text link beats an image link for assistive tech.
 describe("recordLinkColumnKey", () => {
     it("picks the first visible text column", () => {
         expect(
@@ -37,9 +36,8 @@ describe("recordLinkColumnKey", () => {
     });
 });
 
-// ADR-0033 L1: the anchor may not land on an interactive cell, because an <a>
-// or a <button> nested inside the row's <a> is invalid HTML5. Filament v5 emits
-// exactly that nesting; Oriel filters the candidates instead.
+// The anchor may not land on an interactive cell, because an <a> or <button> inside the row's <a>
+// is invalid HTML. v5 emits that nesting; Oriel filters the candidates.
 describe("recordLinkColumnKey under ADR-0033 anchor precedence", () => {
     it("skips a column carrying its own static url and hops to the next eligible one", () => {
         expect(
@@ -82,8 +80,8 @@ describe("recordLinkColumnKey under ADR-0033 anchor precedence", () => {
     });
 
     it("still falls back to a non-text DISPLAY column, which nests legally", () => {
-        // An <img> inside an <a> is valid; only interactivity is excluded. This
-        // is the ADR-0017 D5 amendment fallback, preserved.
+        // An <img> inside an <a> is valid; only interactivity is excluded, so an image column
+        // stays the fallback.
         expect(
             recordLinkColumnKey([{ key: "done", type: "toggle" }, { key: "avatar", type: "image" }]),
         ).toBe("avatar");
@@ -108,10 +106,9 @@ describe("recordLinkColumnKey under ADR-0033 anchor precedence", () => {
     });
 });
 
-// ADR-0082: disabledClick() is the fifth exclusion, and it is the only one that
-// does not mean "something interactive already sits here". v5 folds the record
-// url into the same guard (index.blade.php:2334-2340 at v5.8.2), so a column
-// that refuses clicks refuses the row's anchor too.
+// disabledClick() is the fifth exclusion, the only one that does not mean something interactive
+// sits here. v5 folds the record url into the same guard, so a column that refuses clicks refuses
+// the row's anchor too.
 describe("recordLinkColumnKey with disabledClick", () => {
     it("never anchors the row on a column whose click is disabled", () => {
         expect(recordLinkColumnKey([{ key: "name", disabledClick: true }])).toBeUndefined();

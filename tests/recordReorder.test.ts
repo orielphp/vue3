@@ -5,12 +5,10 @@ import { resetInlineBag } from "@/lib/inlineBag";
 import { useRecordReorder } from "@/composables/orielRecordReorder";
 import { clearXsrfCookie, seedXsrfCookie, settle, stubXhr } from "./xhr-stub";
 
-// ADR-0055 D4/D5/D6: the reorder claim, and the three input paths that produce
-// one. Like the cell-edit suite these stub XMLHttpRequest rather than Inertia's
-// client, so the REAL XhrHttpClient runs and the CSRF header asserted here is
-// the one that goes on the wire. That is not belt and braces: the ADR-0033 cell
-// edit shipped green while 419ing on every real click, because both Pest layers
-// sit inside Laravel's CSRF testing exemption and neither could see it.
+// The reorder claim and the three input paths that produce one. XMLHttpRequest is stubbed rather
+// than Inertia's client, so the real XhrHttpClient runs and the CSRF header asserted is the one on
+// the wire; neither Pest layer can see a CSRF failure, since both sit inside Laravel's testing
+// exemption.
 
 beforeEach(() => {
     resetInlineBag();
@@ -133,9 +131,9 @@ describe("useRecordReorder", () => {
         expect(captured).toHaveLength(0);
     });
 
-    // THE THREE INPUT PATHS, each asserted on the REQUEST it makes rather than on
-    // the DOM (rule 9): the server produces the same rows either way, so a DOM
-    // assertion passes just as happily on a feature that never posts.
+    // The three input paths, each asserted on the request it makes rather than the DOM: the server
+    // produces the same rows either way, so a DOM assertion would pass on a feature that never
+    // posts.
 
     it("commits the whole new order when a BUTTON moves a row down", async () => {
         const captured = stubXhr();
@@ -270,9 +268,8 @@ describe("useRecordReorder", () => {
         expect(reorder.order.value).toEqual(["b", "a", "c"]);
 
         captured[0]!.respond(422, { errors: { keys: ["Nope."] } });
-        // waitFor rather than settle: a response travels further through the
-        // client's own promise chain than a send does (the cellEdit suite's
-        // precedent).
+        // waitFor rather than settle: a response travels further through the client's promise
+        // chain than a send does.
         await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
 
         expect(reorder.order.value).toEqual(["a", "b", "c"]);

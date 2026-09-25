@@ -22,9 +22,8 @@ const RECORD_URL_TABLE = {
     pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10, 25, 50] },
 };
 
-// Mirrors /oriel-users: an avatar ImageColumn declared last but fixed(), so the
-// reorderable table pins it to visible index 0. The row link must still ride the
-// Name text column, not the pinned image (ADR-0017 D5 amendment 2026-07-19).
+// An avatar ImageColumn declared last but fixed(), so the reorderable table pins it to visible
+// index 0. The row link must still ride the Name text column, not the pinned image.
 const PINNED_AVATAR_TABLE = {
     id: "members",
     reorderableColumns: true,

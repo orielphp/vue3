@@ -14,12 +14,9 @@ import {
 import type { OrielNode } from "@/protocol";
 
 /**
- * ADR-0043, renderer half.
- *
- * The one behaviour this whole design exists for is in `describe("index-stable
- * error routing")`: an error the server keyed by a submitted index has to reach
- * the item that occupied that index, and keep reaching it after the reader
- * reorders. Everything above it is the machinery that makes that possible.
+ * Renderer half of the repeater. The behaviour this design exists for is in
+ * `describe("index-stable error routing")`: an error keyed by a submitted index must reach the
+ * item that occupied it, and keep reaching it after the reader reorders.
  */
 
 function itemNode(index: string, defaults: Record<string, string> = {}): OrielNode {
@@ -115,10 +112,9 @@ function stubForm(): StubForm {
 
             return result;
         },
-        // A real bag drop, because the ADR-0043 amendment of 2026-07-28 makes
-        // the removal of a row a MUTATION of the bag rather than a reading of
-        // it, and a stub that only pretended to clear would leave every
-        // downstream matcher's test asserting nothing.
+        // A real bag drop, because removing a row mutates the bag rather than reading it, and a
+        // stub that only pretended to clear would leave every downstream matcher's test asserting
+        // nothing.
         clearErrors: (keys) => {
             for (const key of keys) {
                 delete errors[key];
@@ -380,9 +376,8 @@ describe("index-stable error routing (N2)", () => {
         await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
         await nextTick();
 
-        // Elected fallback: an honest field-level message rather than a message
-        // that silently disappears, which is what v5 does (it orphans the entry
-        // in Livewire's error bag and renders nothing).
+        // The fallback: an honest field-level message rather than one that silently disappears, as
+        // in v5 (which orphans the entry in Livewire's error bag and renders nothing).
         const field = wrapper.find('[data-slot="oriel-repeater"]');
 
         expect(field.text()).toContain("Row 2 was removed");
@@ -390,12 +385,9 @@ describe("index-stable error routing (N2)", () => {
     });
 
     /**
-     * The five below are the ADR-0043 amendment (D1). The fallback above was
-     * gated on "was ANY submitted item removed" rather than "is there an error
-     * that can no longer be placed", and it quoted the FIRST message of the
-     * prefix fold rather than the removed row's own. Neither fault is visible to
-     * an assertion that only checks the fallback appears, which is exactly what
-     * the test above did and why both shipped.
+     * The fallback must be gated on an error that can no longer be placed, not on any submitted
+     * item being removed, and must quote the removed row's own message, not the prefix fold's
+     * first. An assertion that only checks the fallback appears can see neither fault.
      */
     it("shows NO field-level fallback when the row removed had no errors of its own", async () => {
         const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
@@ -418,9 +410,9 @@ describe("index-stable error routing (N2)", () => {
         const { form, wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
 
         form.submit();
-        // Rule-major bag order (ADR-0043): every `title` failure is reported
-        // before any `email` failure, so the first folded message belongs to the
-        // row that SURVIVES. Quoting bag[0] names the wrong one.
+        // Rule-major bag order: every `title` failure is reported before any `email` failure, so
+        // the first folded message belongs to the surviving row, and quoting bag[0] would name the
+        // wrong one.
         form.errors["items.1.title"] = "The title is too long.";
         form.errors["items.0.email"] = "The email is invalid.";
         await nextTick();
@@ -587,12 +579,9 @@ describe("the guards and the chrome", () => {
     });
 
     /**
-     * ADR-0043 amendment (D2). Moving a keyed <li> relocates its DOM node, and
-     * relocating a node blurs whatever inside it had focus, so a reader driving
-     * the list from the keyboard lost their place on every press. ADR-0025 named
-     * the contract (focus follows the grip) and the table implements it; the
-     * repeater shipped without it, and this is the only reorder path that works
-     * when the pointer one is unavailable.
+     * Moving a keyed <li> relocates its DOM node, which blurs whatever inside it had focus, so a
+     * keyboard reader would lose their place on every press. Focus follows the grip, as in the
+     * column reorder; this is the only reorder path when the pointer one is unavailable.
      */
     it("keeps focus on the grip of the item it just moved", async () => {
         const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]), stubForm(), {
@@ -612,12 +601,10 @@ describe("the guards and the chrome", () => {
     });
 
     /**
-     * ADR-0043 amendment (D3). An item's heading was whatever the server
-     * resolved, and a client-added item inherited the TEMPLATE's resolution, so
-     * a closure that cannot resolve against an empty row left every row either
-     * blank or identically labelled. v5 guards its heading with filled() and has
-     * no fallback; drawing a position instead is a deliberate divergence, so a
-     * header is never blank and two rows are never indistinguishable.
+     * A client-added item inherits the template's heading resolution, so a closure that cannot
+     * resolve against an empty row would leave rows blank or identically labelled. v5 guards its
+     * heading with filled() and has no fallback; drawing the position is a deliberate divergence,
+     * so a header is never blank and two rows never indistinguishable.
      */
     it("falls back to the item's position when no label resolves", async () => {
         const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]));
@@ -669,23 +656,14 @@ describe("the guards and the chrome", () => {
 });
 
 /**
- * ADR-0043 amendment 2 (2026-07-28). The maintainer-reported defect: after a
- * submit failed on one row and the reader then REMOVED that row, every
- * surviving row rendered in the invalid state.
+ * After a submit failed on one row and the reader removed that row, no surviving row may render
+ * invalid. The property under test is the invalid state, not the message routing.
  *
- * The property under test is the invalid STATE, not the message. The amendment
- * of 2026-07-27 fixed the adjacent property (which rows draw a message) and its
- * test asserted only that, which is why this reached the maintainer: the message
- * routing was already exact, and the state that was wrong was never asserted.
- *
- * Two things are pinned here. First, no surviving row claims to be invalid,
- * which was already true and now cannot regress. Second, the field's OWN invalid
- * treatment cannot reach its items: `fieldVariants` puts
- * `data-[invalid=true]:text-destructive` on the container, and the repeater is
- * the only Field in Oriel that encloses other independent Fields, so that colour
- * INHERITS onto every row's labels, headings and values. The colour itself is
- * only observable where Tailwind runs, so the browser layer asserts the computed
- * colour and this layer asserts the reset that produces it.
+ * Two things are pinned. No surviving row claims to be invalid. And the field's own invalid
+ * treatment cannot reach its items: `fieldVariants` puts `data-[invalid=true]:text-destructive` on
+ * the container, and the repeater is the only Field in Oriel enclosing independent Fields, so that
+ * colour would inherit onto every row. The colour is only observable where Tailwind runs, so the
+ * browser layer asserts the computed colour and this layer the reset that produces it.
  */
 describe("the invalid state a removal leaves behind", () => {
     function failOn(form: StubForm, key: string, message: string): void {
@@ -775,8 +753,8 @@ describe("the invalid state a removal leaves behind", () => {
         failOn(form, "items.1.email", "The email is invalid.");
         await nextTick();
 
-        // The ADR-0032 T2 fold, which is what marks a wizard step, a tab and a
-        // collapsed section. Before the removal it must see the failure.
+        // The fold that marks a wizard step, a tab and a collapsed section. Before the removal it
+        // must see the failure.
         expect(form.errorsFor("items")).toEqual(["The email is invalid."]);
 
         await items(wrapper)[1]!.find('[aria-label="Remove item 2"]').trigger("click");
@@ -809,14 +787,10 @@ describe("the invalid state a removal leaves behind", () => {
 });
 
 /**
- * ADR-0053 D4 (closing the ADR-0048 deferral): a field inside a repeater item shown
- * or hidden by that ITEM's own values.
- *
- * The server half has been complete since ADR-0048 (a row's `$get('kind')` resolves
- * against its own row and the expanded item serializes with the field revealed). What
- * these pin is the renderer half: the collection prefers the server's expanded node
- * for rows that have one, and it keeps doing so when a REACTIVE round trip brings a
- * new one, which is the moment a conditional actually flips.
+ * A field inside a repeater item shown or hidden by that item's own values. The server half
+ * resolves a row's `$get('kind')` against its own row; these pin the renderer half: the collection
+ * prefers the server's expanded node for rows that have one, and keeps doing so when a reactive
+ * round trip brings a new one, the moment a conditional flips.
  */
 describe("per-row shapes", () => {
     function conditionalItem(index: string, revealed: boolean): OrielNode {
@@ -845,9 +819,8 @@ describe("per-row shapes", () => {
     }
 
     it("renders ONE row's conditional field and not its sibling's", async () => {
-        // The observed property the ADR-0048 filing was missing: not "the field
-        // renders somewhere" but "it renders in the row whose state revealed it, and
-        // in no other".
+        // The observed property: not that the field renders somewhere, but that it renders in the
+        // row whose state revealed it, and in no other.
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: conditionalRepeater([false, true]) },
             global: { provide: { [orielFormKey as symbol]: stubForm() } },
@@ -871,8 +844,7 @@ describe("per-row shapes", () => {
         await nextTick();
         expect(labelsPerRow(wrapper)[1]).toEqual(["Description"]);
 
-        // The reactive round trip is an only:['envelope'] patch of this very subtree
-        // (ADR-0048 D1), so at this layer it is a node prop change.
+        // The reactive round trip patches this subtree, so at this layer it is a node prop change.
         await wrapper.setProps({ node: conditionalRepeater([false, true]) });
         await nextTick();
 
@@ -925,13 +897,11 @@ describe("per-row shapes", () => {
 });
 
 /**
- * ADR-0053 D4, the other half of why a per-row conditional could not flip: the
- * REQUEST was never made. A repeater's child writes into its row and the collection
- * commits the whole array, so the only name the form ever saw was the array's, and no
- * repeater is itself live.
- *
- * Rule 9's shape at this layer: what is asserted is the name the form is told
- * changed, because that is what decides whether a round trip happens at all.
+ * The other half of why a per-row conditional could not flip: the request is never made unless the
+ * form hears the child's name. A repeater's child writes into its row and the collection commits
+ * the whole array, so the form would see only the array's name, and no repeater is itself live.
+ * What is asserted is the name the form is told changed, which decides whether a round trip
+ * happens.
  */
 describe("a live field inside an item", () => {
     it("announces its OWN name to the form, not just the array's", async () => {
@@ -957,12 +927,9 @@ describe("a live field inside an item", () => {
 });
 
 /**
- * ADR-0053 D4: the name a live() field in an ADDED row is found under.
- *
- * The wire carries one expanded item per row the server knew about plus the blank
- * template, so a row the reader added has a field name the server has never emitted.
- * Anything keyed by wire names cannot find it, and the live modifiers are keyed that
- * way: this is why a per-row conditional worked in the first row and nowhere else.
+ * The name a live() field in an added row is found under. The wire carries one expanded item per
+ * row the server knew about plus the blank template, so an added row's field name was never
+ * emitted, and the name-keyed live modifiers cannot find it without the template name.
  */
 describe("template names for added rows", () => {
     it("replaces every index with the template wildcard", () => {
@@ -976,19 +943,16 @@ describe("template names for added rows", () => {
     });
 
     it("does not touch a trailing numeric segment, which is a VALUE not an index", () => {
-        // `tags.1` is a compound field's own child key (ADR-0027), not an item path,
-        // so wildcarding it would ask for a template that does not exist.
+        // `tags.1` is a compound field's child key, not an item path, so wildcarding it would ask
+        // for a template that does not exist.
         expect(templateNameFor("tags.1")).toBe("tags.1");
     });
 });
 
 /**
- * The positive control that SCOPES the ADR-0062 clone defect. A repeater escaped
- * the aliasing that broke the builder, and the reason is depth rather than luck:
- * a repeater's leaf write replaces at the row's top level, while a builder's
- * walks INTO the shared `data` object to reach `data.text`. Pinned here so the
- * claim "the repeater was never affected" is a test rather than an assertion,
- * and so a future row that grows a nested value cannot quietly reintroduce it.
+ * A repeater is immune to the clone-aliasing a shallow copy causes in the builder: a repeater's
+ * leaf write replaces at the row's top level, while a builder's walks into the shared `data`
+ * object. Pinned so the immunity is a test, not a claim.
  */
 describe("a duplicated item is its own item (ADR-0062 scope control)", () => {
     it("leaves the source row's value alone when the copy is edited", async () => {
@@ -1017,37 +981,22 @@ describe("a duplicated item is its own item (ADR-0062 scope control)", () => {
         await wrapper.findAll("input")[0]!.setValue("Changed after commit");
         await nextTick();
 
-        // The array the form held before the edit must not have been mutated in
-        // place: a payload that changes under a request in flight is the shallow
-        // commit this fix also closed.
+        // The array the form held before the edit must not be mutated in place: a payload changing
+        // under a request in flight is the shallow commit to avoid.
         expect(submitted).toEqual([{ title: "A", email: "" }]);
     });
 
     /**
-     * ADR-0062 D5, built in ADR-0063 — and it CORRECTS the scope claim above
-     * rather than confirming it.
+     * The immunity is structural. `addressOf()` resolves `items.0.meta` to the one-segment path
+     * ['meta'], so a repeater's write always replaces at the row's top level whatever the value's
+     * shape, while a builder's `content.0.data.text` resolves to ['data', 'text'] and descends
+     * into the shared object. A repeater item's field can never carry more than one segment,
+     * because `bindItemFields()` refuses a dotted name.
      *
-     * ADR-0062 recorded that a repeater escaped the clone defect on depth, and
-     * warned that "the moment a repeater row grows a nested value it would have
-     * joined the builder". That is FALSE, and the check is what showed it:
-     * building exactly such a row (a KeyValue, the first repeater value that is
-     * itself an object) and then reverting `deepCloneRow` to the shallow `{...row}`
-     * leaves this test GREEN while all three builder tests go red.
-     *
-     * The distinguishing property was never the value's shape, it is the WRITE
-     * PATH. `addressOf()` resolves `items.0.meta` to the one-segment path
-     * ['meta'], so a repeater's write always REPLACES at the row's top level
-     * whatever the value's own shape is, while a builder's `content.0.data.text`
-     * resolves to ['data', 'text'] and descends into the shared object. A
-     * repeater item's field can never carry more than one segment, because
-     * `bindItemFields()` refuses a dotted name at construction. The immunity is
-     * structural, not luck and not depth.
-     *
-     * So this is coverage of a combination nothing exercised, not a regression
-     * guard for the clone: it pins that a duplicated row's map is independent of
-     * its source's, which the implementation now achieves twice over. Filament v5
-     * nests a KeyValue in a Repeater nowhere in its tests, demo app or docs, so
-     * these assertions are the contract rather than a mirror of one.
+     * So this covers a combination nothing else exercises (an object-valued KeyValue in a
+     * duplicated row), pinning that the copy's map is independent of its source's. v5 nests a
+     * KeyValue in a Repeater nowhere in its tests, demo or docs, so these assertions are the
+     * contract.
      */
     it("keeps a nested object value its own when the row carrying it is duplicated", async () => {
         const node = repeaterNode([{ title: "A" }]);
@@ -1090,14 +1039,12 @@ describe("a duplicated item is its own item (ADR-0062 scope control)", () => {
 });
 
 /**
- * ADR-0063, the item chrome. Every flag here is TRUE by default and reaches the
- * wire only when turned off, so each case ships beside the positive control that
- * proves the default still holds — otherwise "the class is gone" would pass on a
- * prop that had stopped arriving at all.
+ * The item chrome. Every flag is true by default and reaches the wire only when turned off, so
+ * each case ships beside the positive control that the default holds; otherwise "the class is
+ * gone" would pass on a prop that stopped arriving.
  *
- * The computed-geometry half of the header case (rule 3(c)) lives in the
- * playground's browser suite, where real CSS resolves; happy-dom has no Tailwind
- * to compute against, so what is assertable here is the class contract.
+ * The computed geometry of the header case lives in the browser suite, where real CSS resolves;
+ * here the class contract is what is assertable.
  */
 describe("the item chrome (ADR-0063)", () => {
     it("draws the item header by default and removes it outright when told to", async () => {
@@ -1253,9 +1200,8 @@ describe("simple mode (ADR-0064 D1)", () => {
     });
 
     it("seeds an added row through the PER-TYPE resolver, not a hardcoded string", async () => {
-        // The ADR-0063 seam: a tags-input's empty value is [], and a mode that
-        // reinvented its seed path would hand it "" again — the exact defect
-        // that record documents.
+        // A tags-input's empty value is [], and a mode that reinvented its seed path would hand it
+        // "".
         const { form, wrapper } = mountRepeater(simpleNode([], "tags-input"));
 
         await wrapper.find('[data-slot="oriel-repeater-add"]').trigger("click");
@@ -1394,10 +1340,8 @@ describe("table mode (ADR-0064 D2)", () => {
     });
 
     it("keeps the header and empties exactly the cell whose field a condition removed", () => {
-        // Row 1's `item` field is OMITTED from the wire, which is what a
-        // per-row conditional does (ADR-0017 D3 omits the subtree; ADR-0053 B4
-        // makes it per row). Name-keyed pairing keeps `amount` under its own
-        // heading rather than shifting it left.
+        // Row 1's `item` field is omitted from the wire, as a per-row conditional does. Name-keyed
+        // pairing keeps `amount` under its own heading rather than shifting it left.
         const { wrapper } = mountRepeater(
             tableNode([{ item: "Venue", amount: "1200" }, { amount: "800" }], {
                 rowNames: [
@@ -1421,17 +1365,16 @@ describe("table mode (ADR-0064 D2)", () => {
     it("pairs a Hidden field with no column while its value still rides the payload", () => {
         const { form, wrapper } = mountRepeater(tableNode([{ item: "Venue", amount: "1200" }], { hidden: true }));
 
-        // Two declared columns for two visible fields; the hidden field draws
-        // no cell of its own and loses nothing — v5 silently drops a trailing
-        // Hidden from the DOM once the columns run out.
+        // Two declared columns for two visible fields; the hidden field draws no cell and loses
+        // nothing, where v5 silently drops a trailing Hidden from the DOM once the columns run
+        // out.
         expect(wrapper.findAll("tbody tr")[0]!.findAll('[data-slot="oriel-repeater-cell"]')).toHaveLength(2);
         expect(form.state["lines"]).toEqual([{ item: "Venue", amount: "1200", kind: "line" }]);
     });
 
-    // ADR-0064 amendment 2026-08-17 (V0). One vertical-align class per cell, and
-    // exactly one: `align-top` and `align-middle` have equal specificity, so a
-    // leftover static default beside a bound override would resolve by
-    // stylesheet order — the defect the header alignment already paid for.
+    // One vertical-align class per cell, and exactly one: `align-top` and `align-middle` have
+    // equal specificity, so a leftover static default beside a bound override would resolve by
+    // stylesheet order.
     it("resolves each column's vertical alignment onto its own cells, one class each", () => {
         const { wrapper } = mountRepeater(
             tableNode([{ item: "Venue", amount: "1200" }], {
@@ -1454,9 +1397,8 @@ describe("table mode (ADR-0064 D2)", () => {
     });
 
     it("falls back to align-top when a column declares no vertical alignment", () => {
-        // The positive control for the omitted "start" default core serializes:
-        // a column with no verticalAlignment key must paint what every table
-        // repeater painted before this prop existed.
+        // The positive control for the omitted "start" default: a column with no verticalAlignment
+        // key must paint what a table repeater without the prop paints.
         const { wrapper } = mountRepeater(tableNode([{ item: "Venue", amount: "1200" }]));
 
         for (const cell of wrapper.findAll("tbody tr")[0]!.findAll('[data-slot="oriel-repeater-cell"]')) {
@@ -1482,9 +1424,8 @@ describe("table mode (ADR-0064 D2)", () => {
 });
 
 /**
- * ADR-0067 D1: the identity the client carries, asserted where rule 9 says it
- * has to be — in the PAYLOAD the client would send, not in the DOM the server
- * could have produced either way.
+ * The identity the client carries, asserted in the payload the client would send, not the DOM the
+ * server could produce either way.
  */
 describe("repeater relationship identity", () => {
     function relationshipNode(keys: Array<number | undefined>): OrielNode {
@@ -1511,9 +1452,7 @@ describe("repeater relationship identity", () => {
     it("submits no key at all for a repeater whose items carry none", () => {
         const { form } = mountRepeater(repeaterNode([{}, {}]));
 
-        // The create marker is ABSENCE, so a plain repeater's body is unchanged
-        // by this feature — the wire does not move for anything that was already
-        // shipping.
+        // The create marker is absence, so a plain repeater's body is unchanged by this feature.
         expect(form.state["items"]).toEqual([
             { title: "", email: "" },
             { title: "", email: "" },

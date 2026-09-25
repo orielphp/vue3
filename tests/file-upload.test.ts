@@ -18,11 +18,10 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 });
 
 /**
- * ADR-0042, renderer half. These stub XMLHttpRequest rather than the seam, so
- * Inertia's REAL client runs and the assertions read the request that actually
- * goes on the wire: the endpoint, the multipart body, and the XSRF header the
- * client reads from the cookie. Rule 9 — the DOM would look identical whether or
- * not the token ever reached the form.
+ * Renderer half of uploads. XMLHttpRequest is stubbed rather than the seam, so Inertia's real
+ * client runs and the assertions read the request on the wire: the endpoint, the multipart body,
+ * and the XSRF header from the cookie. The DOM would look identical whether or not the token
+ * reached the form.
  */
 
 interface StubForm extends OrielFormContext {
@@ -376,8 +375,8 @@ describe("the inert-control line", () => {
 });
 
 /**
- * ADR-0042 amendment: the thumbnail is driven off the descriptor's `mime`, so
- * there is no previewable() flag to keep in sync with it. One source of truth.
+ * The thumbnail is driven off the descriptor's `mime`, so there is no previewable() flag to keep
+ * in sync.
  */
 describe("the image thumbnail", () => {
     it("draws one for a stored image, from the URL the descriptor already carries", () => {
@@ -428,8 +427,8 @@ describe("the image thumbnail", () => {
         await nextTick();
 
         expect(wrapper.find("[data-slot='oriel-file-thumbnail']").exists()).toBe(true);
-        // Rule 9: the thumbnail is in the DOM either way, so the proof that the
-        // stored-value guarantee held is the absence of the REQUEST, not the img.
+        // The thumbnail is in the DOM either way, so the proof that the stored-value guarantee
+        // held is the absence of the request, not the img.
         expect(captured).toHaveLength(0);
     });
 

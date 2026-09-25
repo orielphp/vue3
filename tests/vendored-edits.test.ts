@@ -4,16 +4,13 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 
 /**
- * THE VENDORED-EDIT REGISTRY (ADR-0085 amendment).
+ * The vendored-edit registry. Rule 2 keeps `src/components/ui/**` byte-identical to its shadcn-vue
+ * source, and any unavoidable edit must be comment-marked, listed and justified: this list is the
+ * listing and this file the guard. A re-vendor overwrites the file and drops the edit, so the
+ * suite fails red instead.
  *
- * CLAUDE.md rule 2 keeps `src/components/ui/**` byte-identical to its
- * shadcn-vue source and says any unavoidable edit must be "comment-marked,
- * listed, and justified". This list is the LISTING, and this file is the
- * guard: a re-vendor (`npx shadcn-vue@latest add <name>`) overwrites the file
- * and silently drops the edit, so the suite has to fail red instead.
- *
- * `marker` identifies the edit. `proof` is the thing the edit actually does,
- * because a comment can survive an edit that no longer works.
+ * `marker` identifies the edit; `proof` is what the edit does, because a comment can survive an
+ * edit that no longer works.
  */
 const REGISTRY = [
   {

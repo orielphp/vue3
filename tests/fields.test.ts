@@ -84,16 +84,10 @@ describe("OrielTextInput adapter", () => {
         expect(wrapper.find('[data-slot="input"]').attributes("aria-invalid")).toBe("true");
     });
 
-    // ADR-0068 D4 moved the DECISION out of here. The adapter reports that its
-    // control was left and the form decides what that means, because two features
-    // now want the blur event with different rules (live validates, savesOnBlur
-    // commits) and the adapter cannot know either. What the adapter owes is that it
-    // reports at all, and that it reports its own name.
-    //
-    // The behaviour this test used to assert — a LIVE field validates on blur and an
-    // inert one does not — is pinned at its real home, where the wire tree that
-    // carries `live` actually exists: `form.test.ts`, "runs live validation for a
-    // live field only, through the shared form".
+    // The adapter reports that its control was left, and the form decides what that means: live()
+    // validates and savesOnBlur commits, and the adapter can know neither. What it owes is the
+    // report, under its own name. Live validation on blur is pinned in form.test.ts, "runs live
+    // validation for a live field only, through the shared form".
     it("reports a blur to the form, under its own name, live or not", async () => {
         const live = makeContext();
         const liveWrapper = mount(OrielTextInput, { props: { name: "email", live: true }, ...withForm(live.context) });
@@ -104,7 +98,7 @@ describe("OrielTextInput adapter", () => {
         const inertWrapper = mount(OrielTextInput, { props: { name: "email" }, ...withForm(inert.context) });
         await inertWrapper.find('[data-slot="input"]').trigger("blur");
         expect(inert.blurred).toEqual(["email"]);
-        // And it does NOT decide to validate, which is what moved.
+        // And it does not decide to validate.
         expect(inert.validated).toEqual([]);
     });
 
@@ -225,10 +219,9 @@ describe("OrielSelect adapter", () => {
     });
 });
 
-// hiddenLabel() ships on the shared PHP HasLabel concern (2026-07-26), so every
-// field type carries it. v5-exact: the label element STAYS in the DOM naming
-// the control, and only goes visually sr-only, matching the entry-side
-// semantics (infolist.test.ts).
+// hiddenLabel() ships on the shared PHP HasLabel concern, so every field type carries it. As in
+// v5, the label stays in the DOM naming the control and only goes visually sr-only, matching the
+// entry side (infolist.test.ts).
 describe("hiddenLabel on a field", () => {
     it("hides the label visually while keeping it in the DOM as the accessible name", () => {
         const { context } = makeContext();

@@ -3,9 +3,9 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { useOrielHotkeys } from "@/composables/orielHotkeys";
 
-// ADR-0082: the shortcut matcher. Every assertion presses a real key on the
-// document, because the mechanism IS a document listener and a unit that called
-// the matcher directly would prove nothing about the registration.
+// The shortcut matcher. Every assertion presses a real key on the document, because the mechanism
+// is a document listener and calling the matcher directly would prove nothing about the
+// registration.
 
 function harness(bindings: string[] | undefined, disabled = false) {
     const invoke = vi.fn();

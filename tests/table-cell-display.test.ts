@@ -5,10 +5,9 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0024 D2/D4/D5/D6: the table cell renderer. A cell is a scalar for a plain
-// text column and a structured object when the column carries a per-record
-// decoration or is a non text type; the column type drives the renderer and an
-// unknown type falls back to text.
+// The table cell renderer. A cell is a scalar for a plain text column and a structured object when
+// the column carries a per-record decoration or is a non-text type; the column type drives the
+// renderer, and an unknown type falls back to text.
 
 describe("OrielTableCell", () => {
     const spies = installConsoleGuard();
@@ -71,9 +70,9 @@ describe("OrielTableCell", () => {
         expect(wrapper.find("span").classes()).toContain("text-destructive");
     });
 
-    // ADR-0049 replaced the native `title` with the vendored reka tooltip: a
-    // title attribute is unreachable by keyboard and announced inconsistently,
-    // so the trigger is focusable and the content is wired by aria-describedby.
+    // The vendored reka tooltip, not a native `title`: a title attribute is unreachable by
+    // keyboard and announced inconsistently, so the trigger is focusable and the content is wired
+    // by aria-describedby.
     it("renders a static tooltip on a focusable, non-button trigger", () => {
         const trigger = cell({ key: "n", tooltip: "Hi" }, "x").find('[data-slot="table-cell-tooltip"]');
 
@@ -95,10 +94,9 @@ describe("OrielTableCell", () => {
 
         expect(document.body.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain("full text");
 
-        // The description is ASSOCIATED, which is the whole point of replacing
-        // the title: resolving the trigger's aria-describedby has to land on an
-        // element that really carries the text. (reka puts that id on the
-        // screen-reader copy inside the portalled content, not on the box.)
+        // The description is associated: resolving the trigger's aria-describedby must land on an
+        // element carrying the text (reka puts that id on the screen-reader copy inside the
+        // portalled content).
         const describedBy = trigger.attributes("aria-describedby") ?? "";
 
         expect(describedBy).not.toBe("");

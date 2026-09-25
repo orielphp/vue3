@@ -96,9 +96,9 @@ describe("OrielRegion resolution (ADR-0039 R3)", () => {
     });
 
     it("renders nothing and dev-warns for a region with no content, rather than throwing", () => {
-        // The ADR-0002 unknown-type posture, extended to a region: the server
-        // refuses a placeholder it cannot fill, so reaching this means a
-        // hand-wired mount or an effect that outlived its page shape.
+        // The unknown-type posture, extended to a region: the server refuses a placeholder it
+        // cannot fill, so reaching this means a hand-wired mount or an effect that outlived its
+        // page shape.
         const wrapper = mount(OrielRegion, { props: { name: "tasks" } });
 
         expect(wrapper.text()).toBe("");
@@ -121,21 +121,17 @@ describe("the region merge contract (ADR-0039 R3)", () => {
         return wrapper.vm.$nextTick().then(() => {
             expect(wrapper.text()).toContain("page 2");
             expect(wrapper.text()).not.toContain("page 1");
-            // The sibling region is untouched, which is the half a shallow prop
-            // merge would have destroyed had Inertia not deep-merged the dotted
-            // top key.
+            // The sibling region is untouched, the half a shallow prop merge would destroy;
+            // Inertia deep-merges the dotted top key.
             expect(wrapper.text()).toContain("Looks good");
         });
     });
 
     it("does NOT remount a sibling when a region reloads", async () => {
-        // THE LOAD-BEARING GUARANTEE. ADR-0037 T2 held because the whole envelope
-        // came back and Vue patched; with regions only part returns, so the merge
-        // path is new and the guarantee has to be re-proven here.
-        //
-        // Two independent assertions, because either alone is weak: DOM node
-        // identity (a remount creates a new element) and component state (a
-        // remount re-runs setup and loses the ref).
+        // The load-bearing guarantee: with regions only part of the page returns, so the merge
+        // path must keep siblings mounted. Two independent assertions, since either alone is weak:
+        // DOM node identity (a remount creates a new element) and component state (a remount
+        // re-runs setup and loses the ref).
         const { wrapper, regions } = mountRegionTree({
             tasks: [textNode("page 1")],
             comments: [textNode("Looks good")],
@@ -246,13 +242,10 @@ describe("a region provides its name to its subtree (ADR-0039 R2)", () => {
 });
 
 /**
- * ADR-0077 D3/D5. A region's nodes arrive by a different path from the
- * envelope's own tree: they come off the page's `regions` prop, which is what
- * an Inertia partial reload can address. This component's docblock claims
- * "there is no second rendering path"; for a type only the APPLICATION knows,
- * that claim is worth an assertion rather than a sentence, because a registry
- * that failed to reach here would leave an application's own node drawing the
- * unrenderable notice inside every deferred region while rendering fine inline.
+ * A region's nodes arrive by a different path from the envelope's tree: the page's `regions` prop,
+ * which a partial reload can address. For a type only the application knows, that is worth an
+ * assertion, because a registry that failed to reach here would draw the unrenderable notice
+ * inside every region while rendering fine inline.
  */
 it("resolves an application-owned type inside a region", () => {
     const StatCard = defineComponent({

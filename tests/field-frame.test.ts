@@ -8,20 +8,11 @@ import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 
 /**
- * ADR-0081, the shared field frame.
- *
- * THE FIRST TEST HERE PINS A DEFECT THIS BUNDLE SHIPPED AND THE BROWSER SUITE
- * CAUGHT, and it is written at the layer that should have caught it. `labelFor`
- * was declared as a plain optional boolean, and Vue coerces an ABSENT boolean
- * prop to `false` rather than to `undefined`, so every adapter that never
- * mentions the prop read as one that had opted out and the label lost its `for`
- * on all twenty-one fields at once. Nothing in this suite noticed, because no
- * test asserted the association — which is the same hole the frame exists to
- * close for `aria-describedby`. axe reported it as `label` (critical) on the
- * first browser run.
- *
- * It is asserted ACROSS the structurally different shapes rather than on one
- * field, because the whole point of one frame is that the shapes cannot drift.
+ * The shared field frame. The label must be associated with its control: Vue coerces an absent
+ * boolean prop to `false` rather than `undefined`, so a plain optional `labelFor` would read as
+ * opted out on every field that never mentions it, and the label would lose its `for` everywhere
+ * (axe reports it as `label`, critical). Asserted across structurally different shapes, since the
+ * point of one frame is that they cannot drift.
  */
 describe("the label is associated with its control", () => {
     it.each([
@@ -49,11 +40,9 @@ describe("the label is associated with its control", () => {
     });
 
     it("omits for on a composite control and names it by the label instead", () => {
-        // A radio group is not a labelable element, so `for` would point at
-        // something a label cannot name. The group carries `aria-labelledby`
-        // against the frame's own label instead, which is what the adapter did
-        // before the frame existed — an `aria-label` copy of the same string
-        // would read identically and drop the link to the visible label.
+        // A radio group is not a labelable element, so `for` would point at something a label
+        // cannot name. The group carries `aria-labelledby` against the frame's own label instead;
+        // an `aria-label` copy would read the same but drop the link to the visible label.
         const wrapper = mount(OrielRadio, {
             props: { name: "contact", label: "Preferred contact", options: [
                 { value: "email", label: "Email" },

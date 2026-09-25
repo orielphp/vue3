@@ -125,7 +125,7 @@ describe("OrielTable filters", () => {
     });
 });
 
-// ADR-0030: the widened composable vocabulary (explicit-clear, batch apply).
+// The composable's filter vocabulary (explicit-clear, batch apply).
 describe("useOrielTableState filters breadth (ADR-0030)", () => {
     it("writes the explicit-clear form when clearing a defaulted filter", () => {
         window.history.replaceState({}, "", "/members?filter%5Brole%5D%5Bvalue%5D=admin");
@@ -169,7 +169,7 @@ describe("useOrielTableState filters breadth (ADR-0030)", () => {
     });
 });
 
-// ADR-0030 D5/D6: the deferred popover buffer and the per-type controls.
+// The deferred popover buffer and the per-type controls.
 describe("OrielTable deferred filters (ADR-0030)", () => {
     afterEach(() => {
         document.body.innerHTML = "";
@@ -286,8 +286,7 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
     });
 });
 
-// ADR-0031 D7: the searchable filter's popover combobox (a filter input over
-// the option list), client-side over the wire options or async through the
+// The searchable filter's popover combobox, client-side over the wire options or async through the
 // filter's optionsUrl.
 describe("OrielTable searchable filters (ADR-0031)", () => {
     afterEach(() => {
@@ -375,9 +374,8 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
         expect(document.body.querySelector('[data-oriel-filter-option="9"]')).not.toBeNull();
     });
 
-    // ADR-0061 V5: the filter's lazy mode. Rule 9's territory — the rendered list
-    // is identical whether the page shipped it or fetched it, so the REQUEST is
-    // what tells a working lazy filter from a broken one.
+    // The filter's lazy mode. The rendered list is identical whether the page shipped it or
+    // fetched it, so the request tells a working lazy filter from a broken one.
     it("fetches a lazy filter's unsearched first page when the filters open, and only then", async () => {
         hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "1", label: "Platform" }]));
 
@@ -413,9 +411,8 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
         expect(document.body.querySelector('[data-oriel-filter-option="1"]')).not.toBeNull();
     });
 
-    // The lazy chip's label (ADR-0061 V5) is the SERVER's since ADR-0097 D2: the
-    // core suite asserts "Team: Design" from the related title, and the chip row
-    // renders what arrives (table-chips.test.ts).
+    // The lazy chip's label is the server's (the core suite asserts "Team: Design" from the
+    // related title); the chip row renders what arrives (table-chips.test.ts).
 
     it("keeps the applied option in a lazy list whose fetched page omits it", async () => {
         hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "1", label: "Design" }]));
@@ -456,8 +453,8 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
         await openFilters(wrapper);
         await Promise.resolve();
 
-        // The defect this asserts against: an empty lazy list reads as "start
-        // typing" while it is in fact waiting for its own first page.
+        // An empty lazy list must not read as "start typing" while it waits for its own first
+        // page.
         expect(document.body.querySelector("[data-oriel-filter-loading]")).not.toBeNull();
         expect(document.body.querySelector("[data-oriel-filter-search-prompt]")).toBeNull();
 
@@ -471,10 +468,8 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
 });
 
 /**
- * ADR-0094, family (a) at the renderer. The label needs no assertion of its own
- * here — it replaces its translation key in place, so the shipped
- * `translations` path already carries it — and what is new is the icon, which
- * has FOUR draw sites and would otherwise be half-ported.
+ * The filters trigger chrome. The label replaces its translation key in place, so the translations
+ * path already carries it; the icon has four draw sites, so each is asserted.
  */
 describe("the filters trigger chrome (ADR-0094)", () => {
     it("draws the wire's glyph on the trigger, and its own default without one", () => {

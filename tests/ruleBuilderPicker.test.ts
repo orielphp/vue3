@@ -5,18 +5,14 @@ import type { OrielNode } from "@/protocol";
 
 /**
  * The constraint picker's layout levers, v5's `constraintPickerColumns()` and
- * `constraintPickerWidth()` (the 2026-09-18 decision sitting).
+ * `constraintPickerWidth()`.
  *
- * WHAT THIS LAYER OWNS AND WHAT IT DOES NOT. happy-dom lays nothing out, so
- * nothing here claims a pixel; the painted geometry is the playground browser
- * suite's job (rule 3c), and the Builder's own picker already paid for that
- * lesson — its first build passed a track-count assertion at this layer while
- * the menu painted ~128px wide and unusable. What this file owns is which
- * classes ride which element, and that the menu's LABEL sits structurally
- * outside the track wrapper so no track can ever hold it.
+ * happy-dom lays nothing out, so nothing here claims a pixel; the painted geometry is the browser
+ * suite's job, since a track-count assertion at this layer can pass on a menu painted about 128px
+ * wide. This file owns which classes ride which element, and that the menu's label sits
+ * structurally outside the track wrapper.
  *
- * The recursion is asserted too, because the constraint picker is drawn by the
- * list component that calls itself: a nested group draws the same menu, and a
+ * The recursion is asserted too: the picker is drawn by a list component that calls itself, so a
  * lever that reached only the root would change the tree's shape with depth.
  */
 
@@ -116,8 +112,8 @@ describe("the constraint picker's layout levers", () => {
         expect(itemsWrapper()?.className).toContain("grid-cols-2");
         expect(itemsWrapper()?.className).toContain("lg:grid-cols-3");
 
-        // The label sits BESIDE the wrapper, never inside it. Structure rules
-        // that out rather than a span class, which is the Builder's lesson.
+        // The label sits beside the wrapper, never inside it; structure, not a span class, rules
+        // that out.
         const label = pickerContent()?.querySelector('[data-slot="dropdown-menu-label"]');
 
         expect(label).not.toBeNull();
@@ -179,12 +175,11 @@ describe("the constraint picker's layout levers", () => {
             attachTo: document.body,
         });
 
-        // VACUITY GUARD, and it is about WHICH list the menu belongs to rather
-        // than how many menus are open: reka unmounts a closed menu's content,
-        // so at most one is ever in the DOM and a count would prove nothing.
-        // The root list owns exactly one add-rule trigger; an `or` node adds one
-        // per group one level down. Counting the triggers across the mutation is
-        // what makes the trigger clicked below a NESTED list's, by construction.
+        // Vacuity guard, about which list the menu belongs to rather than how many menus are open:
+        // reka unmounts a closed menu's content, so a count would prove nothing. The root list
+        // owns one add-rule trigger and an `or` node adds one per group a level down, so counting
+        // the triggers across the mutation makes the trigger clicked below a nested list's by
+        // construction.
         expect(wrapper.findAll('[data-slot="oriel-rule-add"]')).toHaveLength(1);
 
         await wrapper.find('[data-slot="oriel-rule-add-group"]').trigger("click");
@@ -194,10 +189,9 @@ describe("the constraint picker's layout levers", () => {
 
         expect(triggers).toHaveLength(3);
 
-        // WHICH trigger, asserted rather than assumed. A list renders its nodes
-        // before its own add controls, so the root's trigger is LAST and the
-        // first two belong to the `or` node's two groups. A first draft clicked
-        // the last one, which re-opened the root's menu and passed on it.
+        // Which trigger, asserted rather than assumed: a list renders its nodes before its own add
+        // controls, so the root's trigger is last and the first two belong to the `or` node's
+        // groups. Clicking the last would re-open the root's menu and pass.
         const nestedTrigger = triggers[0]!;
         const lists = Array.from(
             wrapper.element.querySelectorAll('[data-slot="oriel-rule-list"]'),

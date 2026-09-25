@@ -2,13 +2,10 @@ import { vi } from "vitest";
 import { nextTick } from "vue";
 
 /**
- * A fake XMLHttpRequest, so a test drives Inertia's REAL HTTP client.
- *
- * The cell edit posts through `http.getClient()` (the ADR-0033 amendment), and
- * what makes that correct is what the client adds on the way out: the
- * XSRF-TOKEN cookie, URL-decoded, as X-XSRF-TOKEN. Stubbing the client itself
- * would assert nothing about that, so the stub goes one layer lower and the
- * assertions read the headers Inertia actually set.
+ * A fake XMLHttpRequest, so a test drives Inertia's real HTTP client. What makes a post through
+ * `http.getClient()` correct is what the client adds on the way out: the XSRF-TOKEN cookie,
+ * URL-decoded, as X-XSRF-TOKEN. Stubbing the client itself would assert nothing about that, so the
+ * stub sits one layer lower and the assertions read the headers Inertia set.
  */
 export interface CapturedRequest {
     method: string;
@@ -16,8 +13,8 @@ export interface CapturedRequest {
     headers: Record<string, string>;
     body: unknown;
     /**
-     * Answers this request with a JSON body, as the server would, plus optional
-     * response headers (Retry-After on a 429, ADR-0035 Part B).
+     * Answers this request with a JSON body, as the server would, plus optional response headers
+     * (Retry-After on a 429).
      */
     respond: (status: number, body?: unknown, headers?: Record<string, string>) => void;
     /** Kills the connection, as a dead network would. */

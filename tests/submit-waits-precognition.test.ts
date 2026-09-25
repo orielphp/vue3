@@ -67,12 +67,9 @@ async function leaveWith(wrapper: ReturnType<typeof mount>, value: string): Prom
 }
 
 /**
- * Laravel saves the whole session when a request ends, so a validate finishing
- * on the server after the submit overwrote the errors or the notice the submit
- * had flashed for its redirect (the ADR-0048 amendment's filing, "a Precognition
- * validate is debounced, so one can leave after the submit"). The submit's
- * refusal is the thing that vanished; these pin the request order that prevents
- * it (rule 9: the requests, not the DOM).
+ * Laravel saves the whole session when a request ends, so a debounced validate finishing on the
+ * server after the submit would overwrite the errors or notice the submit flashed for its
+ * redirect. These pin the request order that prevents it: the requests, not the DOM.
  */
 describe("a submit beside a Precognition validate", () => {
     it("waits for the validate in flight to land before it leaves", async () => {
@@ -126,8 +123,7 @@ describe("a submit beside a Precognition validate", () => {
         wrapper.unmount();
     });
 
-    // The review's F2: while the submit waited for the validate, the button
-    // stayed enabled and a second press queued a second submit.
+    // While the submit waits for the validate, a second press must not queue a second submit.
     it("sends once however often Save is pressed while it waits, and shows it is waiting", async () => {
         const { events, answers } = harness();
         const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
@@ -175,10 +171,9 @@ describe("a submit beside a Precognition validate", () => {
         wrapper.unmount();
     });
 
-    // The second pass's F8: the validator aborts a validate in flight when the
-    // debounced one leaves (same fingerprint), and the aborted request's own
-    // `finally` cleared `validating` while the new one was still in flight, so
-    // the submit left beside it.
+    // The validator aborts a validate in flight when the debounced one leaves (same fingerprint),
+    // and the aborted request's own `finally` must not clear `validating` while the new one is in
+    // flight, or the submit would leave beside it.
     it("waits for the validate that replaced an aborted one", async () => {
         const events: string[] = [];
         const answers: Array<() => void> = [];
@@ -223,7 +218,7 @@ describe("a submit beside a Precognition validate", () => {
         wrapper.unmount();
     });
 
-    // The second pass's F9: a wizard's own submit said nothing while it waited.
+    // A wizard's own submit must show it is waiting.
     it("disables a wizard's own submit while it waits", async () => {
         const { answers } = harness();
         const wizard: OrielNode = {

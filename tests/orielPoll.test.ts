@@ -14,14 +14,12 @@ const { activeOrielPolls, supersedeOrielPolls, useOrielPoll } = await import("@/
 const spies = installConsoleGuard();
 
 /**
- * ADR-0059 D2. The poll is a REQUEST ON A TIMER, so rule 9 makes the request
- * itself the property under test rather than any resulting DOM: the server
- * produces an identical page whether the client polled or not.
+ * The poll is a request on a timer, so the request is the property under test rather than any DOM:
+ * the server produces an identical page whether the client polled or not.
  *
- * Its stop conditions are the named mutation-check seam, and they are the half
- * that cannot be inherited: `router.reload` is `async: true`, which Inertia
- * routes to a stream configured `{ maxConcurrent: Infinity, interruptible:
- * false }`, so nothing upstream de-duplicates or cancels a stacked poll.
+ * Its stop conditions cannot be inherited: `router.reload` is `async: true`, which Inertia routes
+ * to a stream configured `{ maxConcurrent: Infinity, interruptible: false }`, so nothing upstream
+ * de-duplicates or cancels a stacked poll.
  */
 const mounted: Array<{ unmount(): void }> = [];
 
@@ -113,9 +111,8 @@ describe("useOrielPoll", () => {
     });
 
     it("runs ONE timer per region, at the shortest interval declared in it", () => {
-        // The sub-question D2's verdict left open, defaulted and pinned: a
-        // reload refreshes the whole region whatever asked for it, so a second
-        // timer would fetch the same payload twice.
+        // A reload refreshes the whole region whatever asked, so a second timer would fetch the
+        // same payload twice.
         const slow = mountPoller("live", 20_000);
         const fast = mountPoller("live", 5000);
 
@@ -193,9 +190,8 @@ describe("useOrielPoll", () => {
     });
 
     it("makes NO further request once its region unmounts", () => {
-        // THE mutation-check assertion. A naive implementation leaks the
-        // interval past the component that owns it, and every DOM assertion in
-        // the suite stays green while it does.
+        // A naive implementation leaks the interval past the component that owns it, and every DOM
+        // assertion stays green while it does.
         const { wrapper } = mountPoller("live", 5000);
 
         vi.advanceTimersByTime(5000);
@@ -243,11 +239,9 @@ describe("useOrielPoll", () => {
     });
 
     /**
-     * The success ramp (ninth election verdict 5, 2026-09-08). Rule 9 makes the
-     * REQUEST CADENCE the property under test in every assertion below, never
-     * anything rendered: the server answers identically whether the client
-     * ramped or not, so a DOM assertion here would pass on a ramp that never
-     * ramped.
+     * The success ramp. The request cadence is the property under test in every assertion below:
+     * the server answers identically whether the client ramped or not, so a DOM assertion would
+     * pass on a ramp that never ramped.
      */
     function keepAnswering(times: number, interval = 5000): void {
         for (let i = 0; i < times; i += 1) {
@@ -260,9 +254,8 @@ describe("useOrielPoll", () => {
     it("holds the declared cadence for a run of successes before it relaxes at all", () => {
         const { wrapper } = mountPoller("live", 5000);
 
-        // Four consecutive ticks at the declared rate, each one asserted. This
-        // is the half the naive one-step-per-success form got wrong: it
-        // doubled the interval the first time the server answered.
+        // Four consecutive ticks at the declared rate, each asserted: stepping on every success
+        // would double the interval the first time the server answered.
         for (let tick = 0; tick < 4; tick += 1) {
             vi.advanceTimersByTime(5000);
             expect(hoisted.reload).toHaveBeenCalledTimes(1);
@@ -370,12 +363,9 @@ describe("useOrielPoll", () => {
     });
 
     it("stops a RUNNING poll when its interval resolves to nothing", async () => {
-        // The terminal stop (ADR-0071 D3, re-sized to XS by the seventh
-        // election because the capability already ships). The suite covered
-        // interval-to-interval above and mounted-already-undefined at the top,
-        // and neither is this transition: a poll that was genuinely running and
-        // then loses its interval, which is what a server-side condition
-        // answering `null` produces.
+        // The terminal stop: a poll that was genuinely running and then loses its interval, which
+        // a server-side condition answering `null` produces. The cases above cover
+        // interval-to-interval and mounted-already-undefined, not this transition.
         const { wrapper, value } = mountPoller("live", 5000);
 
         // The positive control, and it is what makes the silence below mean
@@ -401,9 +391,8 @@ describe("useOrielPoll", () => {
     });
 
     it("warns and installs nothing for a widget outside every region", () => {
-        // Unreachable through the builders, which refuse it at serialization,
-        // and reachable through a hand-wired envelope: silence there would be
-        // the inert control this project declines to ship.
+        // Unreachable through the builders, which refuse it at serialization, but reachable
+        // through a hand-wired envelope, where silence would be an inert control.
         const { wrapper } = mountPoller(undefined, 5000);
 
         expect(spies.warn).toHaveBeenCalledTimes(1);
@@ -417,10 +406,9 @@ describe("useOrielPoll", () => {
         wrapper.unmount();
     });
 
-    // ADR-0100's filed sibling, confirmed by execution: preserveUrl keeps the
-    // address bar, but a tick sent before a state visit in ITS OWN region still
-    // carries the older state, and nothing superseded it, so it landed after
-    // the visit and put the older rows back. Rule 9: the request is the property.
+    // preserveUrl keeps the address bar, but a tick sent before a state visit in its own region
+    // still carries the older state, and unsuperseded it would land after the visit and put the
+    // older rows back. The request is the property.
     it("cancels its region's tick in flight when a state visit in that region supersedes it", () => {
         const { wrapper } = mountPoller("feed", 5000);
         const cancel = vi.fn();

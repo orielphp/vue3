@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import { classifyFailure, classifyStatus, retryAfterMs } from "@/lib/nonVisit";
 
 /**
- * ADR-0035 Part B: the shared classification all three non-visit calls run
- * through. Before it, each call caught every failure into one branch, so an
- * expired session was indistinguishable from an empty result (the audit's
- * "swallow" finding). These tests pin the mapping itself; the per-surface
- * treatments are tested against their own components.
+ * The shared classification every non-visit call runs through, so an expired session cannot read
+ * like an empty result. These pin the mapping; the per-surface treatments are tested against their
+ * own components.
  */
 function rejection(status: number, body: unknown = {}, headers: Record<string, string> = {}): unknown {
     return { response: { status, data: JSON.stringify(body), headers } };

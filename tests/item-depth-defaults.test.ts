@@ -26,23 +26,14 @@ import type { StubForm } from "./oriel-form-stub";
 installConsoleGuard();
 
 /**
- * ADR-0063 V1: a compound field's empty value at DEPTH is the same empty value
- * it seeds at top level.
+ * A compound field's empty value at depth is the same empty value it seeds at top level. The
+ * form-level seed (repeaterRows / builderRows) and the collection component must agree, because
+ * seedFromWire() adopts the form's copy whenever the form holds a non-empty array, the
+ * server-expanded case; a hard-coded "" there would make an untouched nested KeyValue submit ""
+ * where a top-level one submits {}.
  *
- * The defect these pins hold shut: the form-level seed (repeaterRows /
- * builderRows) resolved a default-less item field to a hard-coded "", while the
- * collection component resolved it per type — and seedFromWire() ADOPTS the
- * form's copy whenever the form already holds a non-empty array, which is
- * exactly the server-expanded case (an edit page, or defaultItems() on a create
- * page). So an untouched KeyValue inside an item submitted "" where a top-level
- * one submits {}, and the array rule rejected a blank row the reader never
- * touched. The renderer was correct in ISOLATION at two layers because nothing
- * isolated this seam: the repeater suite stubs the form context with empty
- * state (adopt never fires), and the old rowFromNodes pin passed the registry
- * resolver as the fallback where production passed () => "".
- *
- * These mount the REAL OrielForm over the wire shapes the server actually
- * sends, so the seam under test is the one that shipped broken.
+ * These mount the real OrielForm over the wire shapes the server sends, since the repeater suite's
+ * stubbed context never exercises the adopt path.
  */
 
 function repeaterItem(index: string): OrielNode {
@@ -172,20 +163,11 @@ describe("compound field empty values inside a server-expanded item (ADR-0063 V1
     });
 
     /**
-     * ADR-0079: the OTHER half of the same claim, and it was missing.
-     *
-     * The test above proves the registry's `fieldDefault` resolver is consulted
-     * at depth — real, and the thing ADR-0077's falsifier item named. It does
-     * NOT prove anything about `useOrielField()`, because the component it
-     * mounts is a stub that never calls it. The record that cited this file for
-     * "useOrielField is depth-tested" was reading one claim off the other.
-     *
-     * This is that test. A host-registered NAMESPACED field whose component
-     * actually calls the exported composable, resolved through the registry,
-     * mounted inside a real OrielForm, nested inside a repeater item. The
-     * assertions are the three the leaf contract owes at any depth: the value
-     * READS from the item's absolute path, a WRITE lands on that same path and
-     * nowhere else, and the ERROR the form holds for that path surfaces.
+     * The other half of the same claim. The test above proves the registry's `fieldDefault`
+     * resolver is consulted at depth, but its component never calls `useOrielField()`. This one
+     * does: a host-registered namespaced field calling the composable, mounted in a real OrielForm
+     * inside a repeater item. The leaf contract at any depth: the value reads from the item's
+     * absolute path, a write lands on that path only, and the form's error for that path surfaces.
      */
     it("binds a host-registered field through useOrielField at depth, not only its default", async () => {
         const NicknameField = defineComponent({
@@ -251,9 +233,8 @@ describe("compound field empty values inside a server-expanded item (ADR-0063 V1
         const input = wrapper.get('[data-slot="acme-nickname"]');
         expect((input.element as HTMLInputElement).value).toBe("Ada");
 
-        // WRITE: it lands inside the repeater's own array, which is where a
-        // submit reads it from. A flat `people.0.nickname` key beside the array
-        // would be the ADR-0043 failure this asserts against.
+        // WRITE: it lands inside the repeater's own array, where a submit reads it; a flat
+        // `people.0.nickname` key beside the array would be the failure.
         await input.setValue("Grace");
 
         const form = currentForm();
@@ -261,12 +242,10 @@ describe("compound field empty values inside a server-expanded item (ADR-0063 V1
         expect(rows[0]?.nickname).toBe("Grace");
         expect(Object.keys(form)).not.toContain("people.0.nickname");
 
-        // ERROR: an item-keyed message reaches the component that owns it —
-        // and the SUBMIT is what makes that possible, not ceremony. A repeater
-        // routes a child's error through the index snapshot a submit takes
-        // (ADR-0067 identity-beside-index), so before one has happened no key
-        // in the bag can belong to any row and `errorFor` correctly answers
-        // nothing. An app-authored field inherits that routing whole.
+        // ERROR: an item-keyed message reaches its component, and the submit is what makes that
+        // possible: a repeater routes a child's error through the index snapshot a submit takes,
+        // so before one no key can belong to any row and `errorFor` correctly answers nothing. An
+        // app-authored field inherits that routing whole.
         await wrapper.find("form").trigger("submit");
         form.errors["people.0.nickname"] = "That nickname is taken.";
         await wrapper.vm.$nextTick();

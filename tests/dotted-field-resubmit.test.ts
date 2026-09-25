@@ -75,10 +75,9 @@ function memberForm(extra: Record<string, unknown> = {}): OrielNode {
 }
 
 /**
- * ADR-0104 rule 6, found live: after a successful submit Inertia replaces the
- * form's defaults with `data()`, which NESTS a dotted name, so its key set lost
- * `team.name` and gained `team`, a key the form holds nothing under. The next
- * submit posted `{"name": ...}` alone and the team's rename was silently dropped.
+ * After a successful submit Inertia replaces the form's defaults with `data()`, which nests a
+ * dotted name, so its key set loses `team.name` and gains `team`. The next submit would post
+ * `{"name": ...}` alone and silently drop the team's rename.
  */
 describe("a dotted field after a successful submit", () => {
     it.each([
@@ -114,11 +113,9 @@ describe("a dotted field after a successful submit", () => {
 });
 
 /**
- * The save that does not navigate (ADR-0068) reads what it sent back per field,
- * to know what the server now holds, which errors it answered, and what to put
- * back on a refusal. The body nests a dotted name, so reading it by top-level key
- * found nothing under `team.active` and a relation container's field was never
- * rolled back nor its error retired.
+ * The non-navigating save reads what it sent back per field, to know what the server now holds,
+ * which errors it answered and what to restore on a refusal. The body nests a dotted name, so
+ * reading it by top-level key would find nothing under `team.active`.
  */
 describe("a dotted field on a save that does not navigate", () => {
     function savableTeam(): OrielNode {

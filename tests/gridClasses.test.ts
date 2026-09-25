@@ -4,9 +4,8 @@ import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
 
-// The ADR-0028 literal class tables: every wire shape maps to classes that
-// exist verbatim in source (and therefore in dist, where the host's Tailwind
-// @source scan picks them up).
+// The literal class tables: every wire shape maps to classes that exist verbatim in source, and so
+// in dist, where the host's Tailwind @source scan finds them.
 
 describe("gridColumnsClasses", () => {
     it("maps the absent prop to the container default with bare semantics", () => {

@@ -155,9 +155,9 @@ describe("OrielTable record actions", () => {
 });
 
 describe("record actions position (ADR-0071's amendment)", () => {
-    // The cell-count invariant is what a moved cell breaks, by being added on
-    // one edge and not removed from the other, and it has to hold on EVERY row
-    // shape a table can draw — including the two the fixtures do not combine.
+    // The cell-count invariant is what a moved cell breaks, by being added on one edge and not
+    // removed from the other, and it must hold on every row shape a table can draw, including the
+    // two the fixtures do not combine.
     const groupedSelectableTable = (position?: string) => ({
         ...ACTIONS_TABLE,
         selectable: true,

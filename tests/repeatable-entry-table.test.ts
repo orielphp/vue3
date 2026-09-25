@@ -9,16 +9,11 @@ installConsoleGuard();
 enableAutoUnmount(afterEach);
 
 /**
- * ADR-0036 amendment 2026-07-29 at the renderer: `tableColumns` switches the
- * PRESENTATION of an already-expanded repeatable and nothing else.
- *
- * The rows arrive through the default slot as ordinary `stack` nodes, so the
- * grid is applied to them rather than around them, and each cell keeps the
- * `<dt>` label the entry frame draws. v5 removes that label at its wide
- * breakpoint and leans on a real `<th scope="col">`; these rows are divs, so a
- * removed label would leave every cell unnamed, and it goes visually hidden
- * instead. The heading row is aria-hidden for the same reason: it is the visual
- * naming, and the cells carry the programmatic one.
+ * `tableColumns` switches the presentation of an already-expanded repeatable and nothing else. The
+ * rows arrive through the default slot as ordinary `stack` nodes, so the grid applies to them, and
+ * each cell keeps the frame's `<dt>` label: v5 removes it at its wide breakpoint and leans on a
+ * real `<th scope="col">`, but these rows are divs, so the label goes visually hidden instead. The
+ * heading row is aria-hidden: it is the visual naming, and the cells carry the programmatic one.
  */
 function repeatableNode(props: Record<string, unknown>, items: string[][]): OrielNode {
     return {

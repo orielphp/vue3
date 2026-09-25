@@ -17,8 +17,8 @@ import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
 
-// An action now receives its raw wire node (ADR-0018 D2), so its props reach it
-// under node.props rather than as flat component props.
+// An action receives its raw wire node, so its props arrive under node.props rather than as flat
+// component props.
 function actionNode(props: Record<string, unknown>, children?: OrielNode[]): OrielNode {
     return { type: "action", props, children };
 }
@@ -114,8 +114,7 @@ describe("OrielAction adapter", () => {
 });
 
 describe("OrielAction confirmation", () => {
-    // Confirmation is now a bare marker; its chrome lives in the unified modal
-    // prop (ADR-0018 D8).
+    // Confirmation is a bare marker; its chrome lives in the unified modal prop.
     const confirmNode = () =>
         actionNode({
             label: "Reset",
@@ -172,10 +171,8 @@ describe("OrielAction confirmation", () => {
     });
 });
 
-// ADR-0085: the author's raw, unescaped attribute bag on the trigger
-// (ADR-0083 D1's RAW election). No filtering, escaping, or allow-listing:
-// passing an arbitrary key through untouched is the channel working as
-// designed.
+// The author's raw attribute bag on the trigger: no filtering, escaping or allow-listing, so an
+// arbitrary key passing through untouched is the channel working.
 describe("OrielAction extraAttributes (ADR-0085)", () => {
     it("reaches the plain trigger", () => {
         const wrapper = mount(OrielAction, {
@@ -216,11 +213,9 @@ describe("OrielAction extraAttributes (ADR-0085)", () => {
         expect(classes).toContain("bg-primary");
     });
 
-    // The collision rule (ADR-0085, decided once for all five landing points,
-    // see fields/OrielFieldFrame.vue): the author's key wins a name collision,
-    // because extraAttributes is v-bound LAST (mergeProps keeps the later
-    // argument for a plain key). The cost is real: an author can turn off the
-    // component's own `disabled`.
+    // The collision rule (see fields/OrielFieldFrame.vue): the author's key wins, because
+    // extraAttributes is v-bound last and mergeProps keeps the later argument for a plain key. The
+    // cost is real: an author can turn off the component's own `disabled`.
     it("wins a collision against the component's own disabled and aria-label bindings", () => {
         const wrapper = mount(OrielAction, {
             props: {

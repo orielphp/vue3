@@ -26,10 +26,9 @@ import { installConsoleGuard } from "./console-guard";
 const consoleSpies = installConsoleGuard();
 
 /**
- * ADR-0099, the renderer half. Rule 9 governs every assertion that matters here:
- * the server answers a follow-up the same way however it was asked, so the
- * property under test is the REQUEST the renderer makes (its `only`, its loaded
- * set header, how many there are), never only what ends up on screen.
+ * The renderer half of deferred loading. The server answers a follow-up the same way however it
+ * was asked, so the property under test is the request the renderer makes (its `only`, its
+ * loaded-set header, how many), never only the screen.
  */
 
 type ReloadOptions = {
@@ -102,8 +101,8 @@ describe("the loaded-set registry", () => {
         expect(reloadCall(0).only).toEqual(["envelope"]);
         expect(reloadCall(1).only).toEqual(["regions.live"]);
         expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders,activity,live-feed" });
-        // Found by the browser suite: a follow-up landing after another scope's
-        // sort must not take the sort off the address bar.
+        // A follow-up landing after another scope's sort must not take the sort off the address
+        // bar.
         expect(reloadCall(0)).toHaveProperty("preserveUrl", true);
     });
 
@@ -116,8 +115,7 @@ describe("the loaded-set registry", () => {
     });
 
     it("sends no header option at all while nothing is deferred", () => {
-        // The additivity proof: every partial on a page with no deferred node is
-        // sent exactly as it was before this record.
+        // Additivity: every partial on a page with no deferred node is sent unchanged.
         expect(orielLoadedHeaders(createOrielDeferredRegistry())).toEqual({});
         expect(orielLoadedHeaders(undefined)).toEqual({});
     });
@@ -175,7 +173,7 @@ describe("the loaded-set registry", () => {
         }
 
         consoleSpies.warn.mockImplementation(() => {});
-        // Answered, so a form holding its submit knows nothing is coming (ADR-0103).
+        // Answered, so a form holding its submit knows nothing is coming.
         expect(registry.request("orders", ["envelope"])).toBe(false);
         await Promise.resolve();
 
@@ -328,8 +326,8 @@ describe("a withheld table", () => {
     });
 
     it("asks again when a same-page response withholds it again, without a remount", async () => {
-        // A bulk action is a full visit with preserveState: the table is patched
-        // in place, so only a watch can see it return to its loader (member 11).
+        // A bulk action is a full visit with preserveState: the table is patched in place, so only
+        // a watch can see it return to its loader.
         const registry = createOrielDeferredRegistry();
         const wrapper = mountInPage(withheldTable(), registry);
 

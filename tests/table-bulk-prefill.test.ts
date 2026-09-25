@@ -1,11 +1,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ADR-0050 D1, and standing rule 9: what this feature DOES is issue a particular
-// GET, so the assertions are about the request, not about the DOM the server
-// could produce identically either way. The prefill fetch is spied through the
-// same Inertia http client seam OrielModal uses, so the url asserted here is the
-// url the client would really put on the wire.
+// What this feature does is issue a particular GET, so the assertions are about the request, not
+// the DOM the server could produce identically either way. The prefill fetch is spied through the
+// same Inertia http client seam OrielModal uses, so the url asserted is the one on the wire.
 const hoisted = vi.hoisted(() => ({
     httpGet: vi.fn((_url: string) => Promise.resolve<Record<string, unknown>>({})),
     visit: vi.fn(),
@@ -47,7 +45,7 @@ installConsoleGuard();
 
 const modals = useOrielModals();
 
-/** A bulk action with a form and the ADR-0018 A4 prefill marker. */
+/** A bulk action with a form and the prefill marker. */
 function prefillingBulkAction(prefill: boolean | string = true): OrielNode {
     return {
         type: "bulk-action",
@@ -61,10 +59,9 @@ function prefillingBulkAction(prefill: boolean | string = true): OrielNode {
 }
 
 /**
- * The button AND the modal host, because the click only pushes onto the modal
- * stack and it is the host's OrielModal that owns the prefill fetch. Mounting
- * one without the other would observe no request at all and pass the
- * no-request tests for the wrong reason.
+ * The button and the modal host, because the click only pushes onto the modal stack and the host's
+ * OrielModal owns the prefill fetch; mounting one without the other would observe no request and
+ * pass the no-request tests for the wrong reason.
  */
 function mountBulkAction(node: OrielNode, payload: SelectionPayload) {
     return mount(
@@ -161,8 +158,8 @@ describe("the bulk prefill url", () => {
         expect(url?.startsWith("/users/role-defaults?")).toBe(true);
     });
 
-    // The zero-fetch default (ADR-0018 A2) is unchanged: no marker, no request.
-    // The positive control for this suppression is every test above.
+    // The zero-fetch default: no marker, no request. Every test above is this suppression's
+    // positive control.
     it("returns nothing when the action declares no prefill", () => {
         const node: OrielNode = {
             type: "bulk-action",
@@ -223,10 +220,9 @@ describe("a prefilling bulk action end to end", () => {
         wrapper.unmount();
     });
 
-    // ADR-0050 D2: Oriel owns no merge. A key the endpoint OMITS is how "these
-    // records disagree" is said, and it must land on the field's own default
-    // rather than on anything the prefill invented. This is the client half of
-    // that contract; the resolution half is pinned in the core suite.
+    // Oriel owns no merge: a key the endpoint omits is how "these records disagree" is said, and
+    // it must land on the field's own default rather than on anything the prefill invented. This
+    // is the client half; the resolution half is pinned in the core suite.
     it("leaves a field the prefill omits at its default, which is the differing-values contract", async () => {
         hoisted.httpGet.mockImplementation(() => Promise.resolve({ role: "admin" }));
 
@@ -248,12 +244,10 @@ describe("a prefilling bulk action end to end", () => {
         await wrapper.get('[data-slot="bulk-action"]').trigger("click");
         await flushPromises();
 
-        // Asserted on the form's own state rather than on rendered input values,
-        // because the Inertia form here is the shared stub and does not bind to
-        // the DOM. The state is where the contract lives anyway: `role` carries
-        // the prefilled value and `title`, which the endpoint omitted, carries
-        // the text-input registry default. The rendered half is pinned in the
-        // playground browser suite.
+        // Asserted on the form's own state rather than rendered input values, because the Inertia
+        // form here is the shared stub and does not bind to the DOM. `role` carries the prefilled
+        // value and `title`, which the endpoint omitted, the text-input registry default. The
+        // rendered half is pinned in the browser suite.
         const data = hoisted.forms.at(-1)!.data();
 
         expect(data.role).toBe("admin");
@@ -262,11 +256,10 @@ describe("a prefilling bulk action end to end", () => {
         wrapper.unmount();
     });
 
-    // The error-bag lifecycle against a prefilled value. A prefill is applied
-    // ONCE, into the form's initial data, so it is not a live source that could
-    // re-assert itself over a verdict: after a rejected submit the prefilled
-    // value and the error on the same field coexist, and the reader sees what was
-    // rejected rather than a field silently reset to the server's suggestion.
+    // A prefill is applied once, into the form's initial data, so it cannot re-assert itself over
+    // a verdict: after a rejected submit the prefilled value and the error on the same field
+    // coexist, and the reader sees what was rejected rather than a field reset to the server's
+    // suggestion.
     it("keeps a prefilled value beside the error a rejected submit put on it", async () => {
         hoisted.httpGet.mockImplementation(() => Promise.resolve({ role: "admin" }));
 
@@ -294,11 +287,8 @@ describe("a prefilling bulk action end to end", () => {
         wrapper.unmount();
     });
 
-    // keepOpen() resets to the form's INITIAL data, and a prefill is part of
-    // that. So a prefilled create-another loop returns to the server's suggested
-    // values rather than to blank fields, which is what a reader repeating a bulk
-    // edit expects, and is worth pinning because "reset" could just as easily
-    // have meant "empty".
+    // keepOpen() resets to the form's initial data, which includes a prefill, so a prefilled
+    // create-another loop returns to the server's suggested values rather than to blank fields.
     it("resets a keepOpen bulk form back to its prefilled values, not to blank", async () => {
         hoisted.httpGet.mockImplementation(() => Promise.resolve({ role: "admin" }));
 

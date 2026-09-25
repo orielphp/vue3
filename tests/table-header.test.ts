@@ -13,9 +13,8 @@ installConsoleGuard();
 enableAutoUnmount(afterEach);
 
 /**
- * ADR-0044 H1 at the renderer. The region is chrome OUTSIDE the row model, so
- * the interesting cases are the two places where the row model changes shape or
- * disappears: columns-layout mode, which emits no table element at all, and an
+ * The header region is chrome outside the row model, so the interesting cases are where the row
+ * model changes shape or disappears: columns-layout mode, which emits no table element, and an
  * empty table.
  */
 function headerTableNode(overrides: Record<string, unknown> = {}): OrielNode {
@@ -160,8 +159,8 @@ describe("the table header region", () => {
             },
         });
 
-        // The mode's own contract first, so this is not silently asserting the
-        // header on an ordinary table (ADR-0034 L1).
+        // The mode's own contract first, so this does not silently assert the header on an
+        // ordinary table.
         expect(wrapper.find("table").exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-heading"]').text()).toBe("Team members");
         expect(wrapper.find('[data-slot="table-header-actions"]').text()).toContain("New member");

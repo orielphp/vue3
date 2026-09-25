@@ -12,13 +12,10 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /**
- * ADR-0080 D1: the fifth reserved row key, `_hiddenActions`.
- *
- * Row actions are serialized ONCE for the whole table, so an action whose
- * visibility varies by record cannot say so on its own node. The server resolves
- * it per row and names what that row hides, by the action's `key`. These tests
- * assert both directions on every case, because "the button is gone" passes just
- * as happily when the button is broken.
+ * The reserved row key `_hiddenActions`. Row actions are serialized once for the whole table, so
+ * an action whose visibility varies by record cannot say so on its own node; the server resolves
+ * it per row and names what that row hides, by the action's `key`. Every case asserts both
+ * directions, because "the button is gone" passes when the button is broken.
  */
 function softDeleteTable(rows: Record<string, unknown>[]): OrielNode {
     return {
@@ -136,8 +133,8 @@ describe("per-row hidden actions (ADR-0080 D1)", () => {
     });
 
     it("still substitutes the row key into a surviving action's url", () => {
-        // Rule 9's shape: what the client DOES with the action it kept, not only
-        // that it kept it. A filtered list must not disturb the substitution.
+        // What the client does with the action it kept, not only that it kept it: a filtered list
+        // must not disturb the substitution.
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: softDeleteTable([{ _key: "7", name: "Ada", _hiddenActions: ["restore"] }]) },
         });

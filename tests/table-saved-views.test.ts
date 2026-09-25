@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
-// Rule 9: the behaviour under test is what the CLIENT does, so these assert the
-// REQUEST rather than the DOM the server could have produced either way. Applying
-// a view is a router.get; saving and deleting one are router.visit.
+// The client's behaviour is under test, so these assert the request rather than the DOM the server
+// could produce either way. Applying a view is a router.get; saving and deleting one are
+// router.visit.
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit } }));
 
 import type { OrielNode } from "@/index";
@@ -39,10 +39,9 @@ function renderTable(props: Record<string, unknown>) {
 }
 
 /**
- * The dropdown's content is PORTALLED to the document body by reka, so it is not
- * in the wrapper's own tree and `wrapper.find` cannot see it. Mounting attached
- * and querying the document is what reaches it; the pointerdown before the click
- * is what reka's trigger actually listens for.
+ * The dropdown's content is portalled to the document body by reka, so `wrapper.find` cannot see
+ * it. Mounting attached and querying the document reaches it; the pointerdown before the click is
+ * what reka's trigger listens for.
  */
 const attached: { unmount: () => void }[] = [];
 
@@ -52,9 +51,8 @@ async function openPicker(props: Record<string, unknown>) {
         props: { node: { type: "table", props } as OrielNode },
     });
 
-    // Tracked so afterEach can UNMOUNT it. Clearing document.body directly tears
-    // the DOM out from under a live Vue app, whose next patch then dereferences a
-    // null parent; that produced four unrelated failures before this existed.
+    // Tracked so afterEach can unmount it: clearing document.body directly tears the DOM out from
+    // under a live Vue app, whose next patch then dereferences a null parent.
     attached.push(wrapper);
 
     const trigger = wrapper.find('[data-slot="table-saved-views-trigger"]');
@@ -125,8 +123,8 @@ describe("applying a view is a navigation", () => {
     });
 
     it("leaves parameters that are not this table's alone, including another table's namespace", async () => {
-        // The ADR-0022 ride-along survives by construction: navigate() patches the
-        // live URL rather than rebuilding it, so nothing unrelated is enumerated.
+        // The ride-along survives by construction: navigate() patches the live URL rather than
+        // rebuilding it, so nothing unrelated is enumerated.
         window.history.replaceState({}, "", "/members?as=owner@example.com&tasks[sort]=-due_at&sort=name");
 
         await openPicker({ ...BASE, savedViews: VIEWS });
@@ -182,11 +180,10 @@ describe("saving a view", () => {
 
         const [url, options] = hoisted.visit.mock.calls[0]! as [string, Record<string, unknown>];
 
-        // The ride-along (ADR-0022) is what lets the server capture the state the
-        // reader is actually looking at, through its own resolvers.
-        // Verbatim, exactly as fireOrielBulkAction rides it: the query string is
-        // concatenated as the browser holds it rather than re-encoded, so one
-        // dialect reaches the server on both paths.
+        // The ride-along lets the server capture the state the reader is looking at through its
+        // own resolvers. Verbatim, as fireOrielBulkAction rides it: the query string is
+        // concatenated as the browser holds it, not re-encoded, so one dialect reaches the server
+        // on both paths.
         expect(url).toBe("/saved-views?sort=-role&filter[role][values][]=admin");
         expect(options.method).toBe("post");
         expect(options.data).toEqual({ label: "Admins only" });
@@ -274,9 +271,8 @@ describe("the drift notice", () => {
 
 describe("a view's column state", () => {
     it("seeds the column manager and writes through to the reader's own store", async () => {
-        // D3's precedence in one assertion: the view wins for this navigation and
-        // BECOMES the stored layout, so there is one answer afterwards rather than
-        // two stores disagreeing on the next visit.
+        // The precedence in one assertion: the view wins for this navigation and becomes the
+        // stored layout, so afterwards there is one answer rather than two stores disagreeing.
         const wrapper = renderTable({ ...BASE, savedViews: { ...VIEWS, active: "mine" } });
         await wrapper.vm.$nextTick();
 

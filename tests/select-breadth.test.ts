@@ -2,23 +2,21 @@ import { mount } from "@vue/test-utils";
 import { nextTick, reactive } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The ADR-0031 select breadth: the combobox modes (searchable single, chips
-// multiple), the async options contract (debounce, query encoding, pairs
-// mapping, malformed tolerance), and the edit-value guarantee (a prefilled
-// label renders with zero fetches, observed through the useHttp spy).
+// Select breadth: the combobox modes (searchable single, chips multiple), the async options
+// contract (debounce, query encoding, pairs mapping, malformed tolerance), and the edit-value
+// guarantee (a prefilled label renders with zero fetches, observed through the useHttp spy).
 const hoisted = vi.hoisted(() => ({
     httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve([])),
     toastError: vi.fn(),
 }));
 
-// Part B raises a toast for an expired session or a throttle; the toaster's own
-// rendering has its own real-component suite, so only the imperative call is spied.
+// An expired session or a throttle raises a toast; the toaster's own rendering has its own suite,
+// so only the imperative call is spied.
 vi.mock("vue-sonner", () => ({ toast: { error: hoisted.toastError } }));
 
-// Part B moved the options fetch onto Inertia's own HTTP client, the one every
-// visit uses, so the spy sits behind that client rather than behind useHttp. The
-// httpGet(url) => data shape is kept so every assertion below still reads as
-// "which url was fetched, and what came back".
+// The options fetch runs on Inertia's own HTTP client, so the spy sits behind that client. The
+// httpGet(url) => data shape keeps every assertion reading as "which url was fetched, and what
+// came back".
 vi.mock("@inertiajs/vue3", () => ({
     http: {
         getClient: () => ({
@@ -87,12 +85,10 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.useRealTimers();
-    // Attached mounts accumulate in the body, so each test starts from an empty
-    // document. This used to be load bearing for a reason that was a DEFECT
-    // rather than hygiene: the open-on-click listener was resolved through
-    // document.getElementById, so a leftover mount's duplicate id swallowed the
-    // next mount's listener. The listener now binds through a template ref, and
-    // the two-mount pin at the foot of this file holds that fixed.
+    // Attached mounts accumulate in the body, so each test starts from an empty document. The
+    // open-on-click listener binds through a template ref, not document.getElementById, so a
+    // leftover mount's duplicate id cannot swallow it; the two-mount pin at the foot of this file
+    // holds that.
     document.body.innerHTML = "";
 });
 
@@ -442,7 +438,7 @@ describe("tolerance and the plain mode", () => {
     });
 });
 
-// ---- ADR-0035 Part B: the options fetch stops swallowing a failure ----
+// ---- the options fetch reports its failures ----
 
 describe("async options failures (ADR-0035 Part B)", () => {
     /** Rejects the way Inertia's client rejects: an error carrying the response. */
@@ -530,13 +526,11 @@ describe("async options failures (ADR-0035 Part B)", () => {
     });
 });
 
-// ---- ADR-0061 D1: the lazy mode's request discipline ----
+// ---- the lazy mode's request discipline ----
 //
-// Rule 9 territory. What is under test is something the CLIENT decides (when to
-// ask the endpoint), and the rendered list looks identical whether the page was
-// fetched once, twice, or on every open, so every assertion here counts
-// REQUESTS. Each suppression ships beside the control that proves the same
-// field can fetch at all, per the positive-control doctrine.
+// The client decides when to ask the endpoint, and the rendered list looks identical whether the
+// page was fetched once, twice or on every open, so every assertion counts requests. Each
+// suppression ships beside the control that proves the same field can fetch.
 describe("lazyOptions (ADR-0061 D1)", () => {
     afterEach(() => {
         vi.useRealTimers();
@@ -587,8 +581,8 @@ describe("lazyOptions (ADR-0061 D1)", () => {
         await vi.runAllTimersAsync();
         await nextTick();
 
-        // v5 re-requests the identical list on every open with no cache of any
-        // kind (select.js:1443-1494 at v5.7.6). This is the exceeding half.
+        // v5 re-requests the identical list on every open with no cache. This is the exceeding
+        // half.
         expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
     });
 
@@ -632,14 +626,12 @@ describe("lazyOptions (ADR-0061 D1)", () => {
     });
 });
 
-// ---- The multi-app duplicate-id hazard (ADR-0071 amendment, red-first) ----
+// ---- the multi-app duplicate-id hazard ----
 //
-// Vue's `useId()` is unique per APP INSTANCE, not per document, so two Oriel
-// apps mounted on one page both mint `v-0`. A listener resolved through
-// `document.getElementById()` then binds to whichever mount rendered FIRST, and
-// the second mount's own control is inert. Requests are counted rather than
-// open state asserted, on the ADR-0061 D1 rule-9 reasoning: the list looks the
-// same whether it was fetched or not.
+// Vue's `useId()` is unique per app instance, not per document, so two Oriel apps on one page both
+// mint `v-0`. A listener resolved through `document.getElementById()` would bind to whichever
+// mount rendered first, leaving the second control inert. Requests are counted rather than open
+// state asserted, since the list looks the same whether it was fetched or not.
 describe("two mounts on one page (the duplicate-id hazard)", () => {
     function mountLazyAt(url: string) {
         const { context } = makeContext();

@@ -3,22 +3,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// A drift guard for the reka-nova variant layer (ADR-0010 / ADR-0027 stabilization).
-// The vendored ui/** sources are byte-identical to shadcn-vue's reka-nova style,
-// whose class names use shorthand data-* state variants (data-open, data-checked,
-// data-inset, ...). Tailwind cannot generate a shorthand data-* variant on its
-// own; each needs a matching @custom-variant. The host defines none of these (the
-// playground declares only the `dark` variant), so styles/oriel.css is the sole
-// source and must cover every shorthand data-* variant the vendored tree uses, or
-// those classes silently no-op (a select placeholder that never dims, a dropdown
-// inset that never indents). This test fails when a vendored component starts
-// using a shorthand data-* variant that oriel.css has not harvested.
+// A drift guard for the reka-nova variant layer. The vendored ui/** sources use shorthand data-*
+// state variants (data-open, data-checked, data-inset, ...), and Tailwind needs a matching
+// @custom-variant for each. The host defines none (the playground declares only `dark`), so
+// styles/oriel.css must cover every shorthand data-* variant the vendored tree uses, or those
+// classes silently no-op. This fails when a vendored component uses one oriel.css has not
+// harvested.
 //
-// Blind spots (recorded, not hidden): it scans only .vue files under ui/**; it
-// tracks data-* variants only, not aria-*; it deliberately ignores the bracketed
-// arbitrary form (data-[state=open]), which Tailwind generates natively and needs
-// no @custom-variant; and it assumes oriel.css is the sole provider (true while a
-// host adds none of its own, as verified against the playground).
+// Blind spots: it scans only .vue files under ui/**; it tracks data-* variants only, not aria-*;
+// it ignores the bracketed form (data-[state=open]), which Tailwind generates natively; and it
+// assumes oriel.css is the sole provider.
 
 const uiSources = import.meta.glob("../src/components/ui/**/*.vue", {
     query: "?raw",

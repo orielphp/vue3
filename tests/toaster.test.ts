@@ -2,16 +2,10 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
-// Real-component test (ADR-0009 layer 2, the mock boundary lesson). It mounts
-// the real OrielToaster, the real vendored Toaster, and the real vue-sonner.
-// Only usePage is stubbed, to feed the page props the toaster reads; nothing on
-// the toast() -> <Toaster> rendering seam is mocked. So a notification present
-// at mount must produce a real <li data-sonner-toast> in the DOM.
-//
-// The previous version of this file mocked BOTH vue-sonner and the vendored
-// Toaster (render: () => null), so it only proved toast.success() was called
-// and never that a toast rendered. That is exactly the seam where the
-// fresh-mount rendering defect lived, and why it stayed green while broken.
+// A real-component test: the real OrielToaster, the real vendored Toaster and the real vue-sonner.
+// Only usePage is stubbed, to feed the page props; nothing on the toast() to <Toaster> seam is
+// mocked, so a notification present at mount must produce a real <li data-sonner-toast>. Mocking
+// vue-sonner and the vendored Toaster would prove only that toast.success() was called.
 const state = vi.hoisted(() => ({
     notifications: [] as Array<Record<string, unknown>>,
     visits: [] as Array<{ url: string; method?: string }>,
@@ -112,10 +106,8 @@ describe("OrielToaster (real rendering)", () => {
     });
 
     it("updates the toast in place when an id repeats with new content", async () => {
-        // ADR-0035 N1b, and a deliberate behaviour change: this file previously
-        // asserted the SECOND payload was dropped. A repeated id now replaces the
-        // toast on screen, which is what makes a predictable id worth reaching
-        // for; vue-sonner keys on the id passed to it, so one toast remains.
+        // A repeated id replaces the toast on screen, which is what makes a predictable id worth
+        // reaching for; vue-sonner keys on the id passed to it, so one toast remains.
         state.notifications = [
             { id: "dup", title: "First" },
             { id: "dup", title: "Second" },
@@ -147,7 +139,7 @@ describe("OrielToaster (real rendering)", () => {
     });
 });
 
-// ---- ADR-0035: the field breadth on the rendered toast ----
+// ---- the notification fields on the rendered toast ----
 
 describe("the ADR-0035 notification fields", () => {
     it("does not auto-dismiss a persistent toast", async () => {
@@ -228,8 +220,8 @@ describe("the ADR-0035 notification fields", () => {
         const wrapper = mountToaster();
         await settle();
 
-        // ADR-0002 tolerant runtime, as ADR-0024 applied it to icons: the toast
-        // still renders and the status treatment survives.
+        // The tolerant runtime, as applied to icons: the toast still renders and the status
+        // treatment survives.
         const toasts = renderedToasts();
         expect(toasts).toHaveLength(1);
         expect(toasts[0]!.getAttribute("data-type")).toBe("success");
@@ -243,8 +235,8 @@ describe("the ADR-0035 notification fields", () => {
         const wrapper = mountToaster();
         await settle();
 
-        // ADR-0035 N4b: vue-sonner keeps the container out of the tab order and
-        // appends the hotkey that reaches it, so the label has to be translatable.
+        // vue-sonner keeps the container out of the tab order and appends the hotkey that reaches
+        // it, so the label has to be translatable.
         const section = document.querySelector("section[aria-live='polite']");
         expect(section?.getAttribute("aria-label")).toContain("Meldungen");
 
@@ -252,7 +244,7 @@ describe("the ADR-0035 notification fields", () => {
     });
 });
 
-// ---- ADR-0035: actions in a toast ----
+// ---- actions in a toast ----
 
 describe("actions in a toast", () => {
     const viewAction = {
@@ -354,8 +346,8 @@ describe("actions in a toast", () => {
         (document.querySelector("[data-description] button") as HTMLButtonElement).click();
         await settle();
 
-        // The confirmation is the hoisted ADR-0015 dialog, inherited because an
-        // in-toast action is a full Action node rendered by OrielAction (N3a).
+        // The confirmation is the hoisted dialog, inherited because an in-toast action is a full
+        // Action node rendered by OrielAction.
         expect(document.body.textContent).toContain("Restore this post?");
         expect(state.visits, "nothing dispatches until the confirmation is answered").toEqual([]);
 
@@ -378,9 +370,9 @@ describe("actions in a toast", () => {
         const wrapper = mountToaster();
         await settle();
 
-        // N4b: the ARIA reality decides. vue-sonner keeps its container at
-        // tabIndex -1 and reachable by hotkey, so an in-toast action is announced
-        // but not tabbed to, and must never be the only route to an operation.
+        // The ARIA reality decides: vue-sonner keeps its container at tabIndex -1, reachable by
+        // hotkey, so an in-toast action is announced but not tabbed to and must never be the only
+        // route to an operation.
         const section = document.querySelector("section[aria-live='polite']")!;
         const button = document.querySelector("[data-description] button")!;
 
@@ -392,15 +384,13 @@ describe("actions in a toast", () => {
     });
 });
 
-// ---- ADR-0071: toaster placement ----
+// ---- toaster placement ----
 //
-// Filament v5 carries two axes (`Notifications::alignment()` and
-// `verticalAlignment()`); vue-sonner carries one `position` prop with six
-// members and no vertically centred one. What is under test is therefore the
-// MAPPING, read off the two data attributes vue-sonner writes onto its list
-// element, plus the one authored class that places the third vertical case.
-// Reading `position` back off the component's own props would prove only that
-// the prop was set; these attributes are what actually positions the toaster.
+// v5 carries two axes (`Notifications::alignment()` and `verticalAlignment()`); vue-sonner carries
+// one `position` prop with six members and no vertically centred one. The mapping is under test,
+// read off the two data attributes vue-sonner writes onto its list element, plus the authored
+// class that places the third vertical case; reading `position` off the component's props would
+// prove only that the prop was set.
 describe("toaster placement (ADR-0071)", () => {
     it("defaults to v5's own defaults: right, and the top edge", async () => {
         mountToaster();

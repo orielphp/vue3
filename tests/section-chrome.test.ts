@@ -35,13 +35,10 @@ describe("the section's container chrome (ADR-0086)", () => {
     });
 
     /**
-     * ADR-0028 L5 ties the collapse trigger's accessible name to the heading,
-     * and the gap read's falsifier asked whether adding a header icon forces
-     * that naming to be restructured. It does not, and this is the structural
-     * half of the answer: the icon is never inside the trigger, so it cannot
-     * contribute to a name computed from the trigger's own content. The other
-     * half is a live accessible-name computation, which is a browser fact and
-     * is asserted in the playground's browser suite.
+     * The collapse trigger's accessible name comes from the heading, and adding a header icon must
+     * not change that. This is the structural half: the icon is never inside the trigger, so it
+     * cannot join a name computed from the trigger's content. The live accessible-name computation
+     * is a browser fact, asserted in the browser suite.
      */
     it("keeps the header icon outside the collapse trigger", () => {
         const wrapper = mount(OrielNodeRenderer, {

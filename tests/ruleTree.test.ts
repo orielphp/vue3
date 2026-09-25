@@ -96,10 +96,9 @@ describe("the incomplete rule (D4b, D2)", () => {
         expect(countRules([group])).toBe(1);
     });
 
-    // FLATTENS rather than drops. An `or` left with one usable group still
-    // constrains the query by that group; dropping the node would return rows
-    // the reader asked to exclude, which is the widening ADR-0054 D2 exists to
-    // prevent, while flattening only ever narrows.
+    // Flattens rather than drops: an `or` left with one usable group still constrains the query,
+    // and dropping the node would return rows the reader excluded, the widening the boundary
+    // exists to prevent.
     it("flattens an or group that has only one non-empty group", () => {
         const group = newOrGroup();
         const rule = newRule(constraints[0] as WireConstraint);
@@ -139,11 +138,9 @@ describe("the query-string dialect (D4a)", () => {
 });
 
 describe("the selection signature (the ADR-0050 interpolation lesson)", () => {
-    // The defect this closes: `[...value].join(",")` over a list of objects
-    // yields "[object Object],[object Object]", so two DIFFERENT trees produced
-    // the identical signature and a selection survived a filter change that no
-    // longer described it. Two trees differing only in a leaf's value must
-    // differ here.
+    // `[...value].join(",")` over a list of objects yields "[object Object],[object Object]", so
+    // two different trees would share a signature and a selection would survive a filter change
+    // that no longer described it. Two trees differing only in a leaf's value must differ here.
     it("distinguishes two trees that differ only in one setting", () => {
         const other: WireNode[] = [{ type: "name", operator: "contains", settings: { text: "renderer" } }];
 

@@ -7,10 +7,9 @@ import { Select } from "@/components/ui/select";
 import { resetInlineBag } from "@/lib/inlineBag";
 import { clearXsrfCookie, lastBody as bodyOf, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
 
-// ADR-0033 C1/C2: the three editable presentations, their commit semantics, and
-// the tolerance fallback for a type the renderer does not know. The transport
-// is Inertia's own client (the 2026-07-25 amendment), so these drive it through
-// a fake XMLHttpRequest rather than stubbing fetch.
+// The three editable presentations, their commit semantics, and the tolerance fallback for an
+// unknown type. The transport is Inertia's own client, so these drive it through a fake
+// XMLHttpRequest rather than stubbing fetch.
 
 function mountCell(column: Record<string, unknown>, cell: unknown) {
     return mount(OrielTableEditableCell, {
@@ -109,7 +108,7 @@ describe("select cell", () => {
         expect(wrapper.get('[data-slot="table-edit-select"]').attributes("aria-label")).toBe("Field for Apollo");
     });
 
-    // ---- ADR-0061 V1: per-row and lazy option sources ----
+    // ---- per-row and lazy option sources ----
 
     it("reads a per-row list off the cell, not the column", () => {
         const wrapper = mountCell(
@@ -147,8 +146,8 @@ describe("select cell", () => {
         await wrapper.findComponent(Select).vm.$emit("update:open", true);
         await settle();
 
-        // Rule 9: the REQUEST is the behaviour. The row key is substituted, and
-        // the term is the empty one the lazy mode asks for.
+        // The request is the behaviour: the row key is substituted, and the term is the empty one
+        // the lazy mode asks for.
         expect(requests).toHaveLength(1);
         expect(requests[0]!.method).toBe("GET");
         expect(requests[0]!.url).toBe("/tasks/7/owner-options?search=");
@@ -181,8 +180,8 @@ describe("select cell", () => {
                 optionsPerRecord: true,
                 optionsUrl: "/tasks/{key}/owner-options",
             },
-            // No selectedOptions: the server could not name this value, so the
-            // raw value shows until the list can (ADR-0031 D5's honest omission).
+            // No selectedOptions: the server could not name this value, so the raw value shows
+            // until the list can.
             { value: 4 },
         );
 
@@ -234,10 +233,9 @@ describe("select cell", () => {
     });
 
     it("takes the row's new option set from the answering cell", async () => {
-        // The defect the live pass found: the server answers a committed edit with
-        // the options the row offers NOW, and the cell used to keep rendering the
-        // set it was first painted with. A status that has just become active
-        // offers a different transition set, and no client can derive that.
+        // The server answers a committed edit with the options the row offers now, and the cell
+        // must render that set rather than the one it was first painted with: a status that has
+        // just become active offers a different transition set, which no client can derive.
         const wrapper = mountCell(
             {
                 type: "select",
@@ -383,9 +381,8 @@ describe("failure messages", () => {
     });
 
     it("says the session expired on a 401 too, the read-shaped expiry", async () => {
-        // ADR-0035 Part B widened the treatment from 419 to the shared expired
-        // classification, so an auth middleware answering 401 says the same thing
-        // rather than falling through to the generic failure message.
+        // The expired treatment covers the whole expired classification, so an auth middleware
+        // answering 401 says the same as a 419 rather than falling through to the generic message.
         const error = vi.spyOn(toast, "error").mockImplementation(() => "");
 
         const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
@@ -441,10 +438,8 @@ describe("tolerance", () => {
 });
 
 /**
- * ADR-0094, executing ADR-0083 D3. What distinguishes this from the toggle is
- * ONLY the drawn control, so the assertions are the two things the refusal
- * argument turned on: the announced role, and the native input a `name` brings
- * with it — which neither primitive emits without one.
+ * What distinguishes this from the toggle is only the drawn control, so the assertions are the
+ * announced role and the native input a `name` brings, which neither primitive emits without one.
  */
 describe("checkbox cell", () => {
     it("commits the same payload the toggle does", async () => {
@@ -469,13 +464,10 @@ describe("checkbox cell", () => {
         expect(checkbox.get('[data-slot="table-edit-checkbox"]').attributes("aria-label")).toBe("Field for Apollo");
     });
 
-    // THE GATE IS reka's AND IT IS NOT THE NAME ALONE, which a live check found
-    // and this test would otherwise have got right for the wrong reason.
-    // `useFormControl` resolves to `Boolean(el.closest("form"))`, so a named
-    // control still emits nothing outside a form — which is correct, a control
-    // with nowhere to post has nothing to contribute. Both halves are asserted
-    // with the element really attached, because an unattached ref makes reka's
-    // own computed default to true and the assertion pass on nothing.
+    // The gate is reka's, and not the name alone: `useFormControl` resolves to
+    // `Boolean(el.closest("form"))`, so a named control emits nothing outside a form, correctly,
+    // since it has nowhere to post. Both halves are asserted with the element attached, because an
+    // unattached ref makes reka's computed default to true and the assertion pass on nothing.
     it("emits a native input on BOTH boolean controls inside a form, once a name is given", () => {
         const inForm = (type: string, editable: Record<string, unknown>) =>
             mount(
@@ -607,10 +599,8 @@ describe("searchable select cell (v5's searchableOptions)", () => {
         requests[0]!.respond(200, [{ value: 3, label: "Ada Lovelace" }]);
         await settle();
 
-        // Rule 9: the term is something the CLIENT does, so the REQUEST is the
-        // assertion. A DOM-only check would pass on a combobox that filtered
-        // locally and never asked the server at all, which is the whole
-        // difference between this member and a cosmetic input.
+        // The term is something the client does, so the request is the assertion; a DOM-only check
+        // would pass on a combobox that filtered locally and never asked the server.
         await wrapper.get('[data-slot="table-edit-select-search"]').setValue("grace");
         await debounced();
 
@@ -676,10 +666,9 @@ describe("searchable select cell (v5's searchableOptions)", () => {
 });
 
 it("lets a row with nothing to offer still be cleared", async () => {
-    // The clear affordance is not a search result. A row that offers no
-    // candidate can still be emptied, which is what the listbox mode beside this
-    // one has always done, and gating the placeholder on the list state would
-    // have made "no candidates" quietly mean "cannot be cleared".
+    // The clear affordance is not a search result: a row offering no candidate can still be
+    // emptied, as the listbox mode allows, and gating the placeholder on the list state would make
+    // "no candidates" mean "cannot be cleared".
     const wrapper = mountCell(
         {
             type: "select",
@@ -721,12 +710,10 @@ it("lets a row with nothing to offer still be cleared", async () => {
 });
 
 it("keeps naming the value after a pick, not the id behind it", async () => {
-    // The defect this pins was found in the browser and is invisible to a DOM
-    // snapshot taken before a selection: reka rewrites the input from its own
-    // resetSearchTerm on every pick and close, and with no displayValue it writes
-    // the stringified MODEL, so the cell showed a raw id the moment a reader
-    // chose something. v-model alone cannot cover that, and displayValue alone
-    // cannot cover the mount.
+    // Invisible to a DOM snapshot taken before a selection: reka rewrites the input from its own
+    // resetSearchTerm on every pick and close, and with no displayValue it writes the stringified
+    // model, so the cell would show a raw id once a reader chose something. v-model alone cannot
+    // cover that, and displayValue alone cannot cover the mount.
     const wrapper = mountCell(
         {
             type: "select",

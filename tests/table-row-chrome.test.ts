@@ -9,11 +9,9 @@ import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
 
-// ADR-0071's row chrome. What is under test is WHICH rows carry the stripe,
-// which is a rule the renderer owns entirely: the wire says only that striping
-// is on. So every assertion below reads the pattern off the rendered rows
-// rather than the prop, and each suppression ships beside the control that
-// proves the same table stripes at all.
+// The row chrome. Which rows carry the stripe is a rule the renderer owns entirely (the wire says
+// only that striping is on), so every assertion reads the pattern off the rendered rows, and each
+// suppression ships beside the control that the same table stripes.
 const STRIPE_CLASS = "bg-muted/40";
 
 function table(props: Record<string, unknown>) {
@@ -96,11 +94,11 @@ describe("striped() (ADR-0071)", () => {
     });
 });
 
-// ---- recordClasses() (ADR-0071) ----
+// ---- recordClasses() ----
 //
-// The server resolved the union and flattened the conditional array, so the
-// wire carries one string. What the renderer owns is WHERE that string lands
-// and what it composes with, which is the whole of what is asserted here.
+// The server resolved the union and flattened the conditional array, so the wire carries one
+// string. The renderer owns where that string lands and what it composes with, which is what is
+// asserted.
 describe("recordClasses() (ADR-0071)", () => {
     it("puts the resolved classes on the row that carries them, and only that row", () => {
         const wrapper = table({

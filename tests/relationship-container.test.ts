@@ -76,12 +76,10 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /**
- * ADR-0104, the renderer half: a container bound to a relation names its fields
- * under the relation (`team.name`), and Inertia's own form data nests a dotted
- * name, so they are posted as ONE nested object, the shape Laravel validates. A
- * reactive form posts only the fields it draws, and that filter must look INTO a
- * nested object: filtering its top-level keys by field name dropped every dotted
- * field, relation containers included.
+ * A container bound to a relation names its fields under the relation (`team.name`), and Inertia's
+ * form data nests a dotted name, so they post as one nested object, the shape Laravel validates. A
+ * reactive form posts only the fields it draws, and that filter must look into a nested object, or
+ * it would drop every dotted field.
  */
 function memberForm(extra: Record<string, unknown> = {}): OrielNode {
     return {

@@ -8,11 +8,9 @@ import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
 
-// The same lightweight OrielFormContext stub the other adapter suites use
-// (tests/form-field-wave.test.ts, tests/fields.test.ts, ...), duplicated
-// locally per that established convention. It puts a real reactive bag behind
-// the field, so every assertion below reads the MODEL VALUE the field would
-// actually submit, never checkbox DOM state as a proxy for it.
+// The lightweight OrielFormContext stub the other adapter suites use, duplicated locally by
+// convention. A real reactive bag sits behind the field, so every assertion reads the model value
+// the field would submit, never checkbox DOM state.
 function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });
 
@@ -56,14 +54,10 @@ async function search(wrapper: VueWrapper, query: string): Promise<void> {
     await wrapper.find('input[aria-label="Start typing to search…"]').setValue(query);
 }
 
-// *** THE HIGHEST-RISK BEHAVIOUR IN THIS ADAPTER ***. Filament v5's own
-// toggleAllCheckboxes() iterates visibleCheckboxListOptions, never the full
-// option list, so select-all and deselect-all must scope to whatever the
-// filter currently shows. A naive "toggle every option" implementation is
-// indistinguishable from the correct one until a reader searches first, and
-// only then does it submit values the reader never saw — which is why every
-// assertion below reads the array the field would actually submit, not which
-// checkboxes happen to be painted.
+// The highest-risk behaviour in this adapter. v5's toggleAllCheckboxes() iterates the visible
+// options, never the full list, so select-all and deselect-all scope to what the filter shows. A
+// naive toggle-everything is indistinguishable until a reader searches first and then submits
+// values they never saw, which is why every assertion reads the submitted array.
 describe("OrielCheckboxList bulk toggle scoping", () => {
     it("select-all with no filter active selects every enabled option", async () => {
         const { context, values } = makeContext({ interests: [] });
@@ -136,12 +130,9 @@ describe("OrielCheckboxList bulk toggle scoping", () => {
         expect(selectAll.attributes("disabled")).toBeDefined();
         expect(deselectAll.attributes("disabled")).toBeDefined();
 
-        // And even so, the model stays exactly as seeded: nothing is added by
-        // select-all, nothing is removed by deselect-all. There is no
-        // per-option disabled on the wire (CheckboxList options normalise to
-        // value/label only), so the field-level flag is the one "disabled"
-        // state a checkbox here ever carries, and both toggles refuse to act
-        // on any option while it is set.
+        // And the model stays as seeded: select-all adds nothing and deselect-all removes nothing.
+        // Options carry no per-option disabled (they normalise to value/label), so the field-level
+        // flag is the only disabled state, and both toggles refuse to act while it is set.
         await selectAll.trigger("click");
         await deselectAll.trigger("click");
 

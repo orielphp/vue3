@@ -12,10 +12,9 @@ import { installConsoleGuard } from "./console-guard";
 installConsoleGuard();
 
 /*
- * The ADR-0032 T2 contract: a form must never silently hide a validation
- * failure. This is the mechanism's own unit surface, independent of Tabs and
- * Section, because both consume it and the properties that matter (dotted child
- * keys, reveal-on-change-only) are properties of the mechanism.
+ * A form must never silently hide a validation failure. This is the mechanism's own unit surface,
+ * independent of Tabs and Section, because both consume it and the properties that matter (dotted
+ * child keys, reveal-on-change only) belong to the mechanism.
  */
 
 function field(type: string, name: string): OrielNode {
@@ -159,8 +158,8 @@ describe("useConcealedErrors", () => {
     });
 
     it("matches a dotted child key under its compound field", async () => {
-        // The ADR-0027 D2 case: skills.0 fails, and the region owning `skills`
-        // must be the one revealed. Matching exact names only would miss it.
+        // skills.0 fails, and the region owning `skills` must be the one revealed; matching exact
+        // names would miss it.
         const { revealed, errors, erroring } = mountMechanism([
             { id: "identity", nodes: [field("text-input", "email")] },
             { id: "expertise", nodes: [field("tags-input", "skills")] },

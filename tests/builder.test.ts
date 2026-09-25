@@ -7,12 +7,10 @@ import { precognitionPatterns } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
 
 /**
- * ADR-0043 B1, the Builder adapter: a Repeater whose items are TYPED blocks.
- * All the machinery (submit snapshot, N2 routing, the amendment 2 bag drop) is
- * shared with the repeater through useItemCollection and is pinned there
- * (tests/repeater.test.ts). What is unique to the builder is covered here: the
- * `{type, data}` row shape, the per-block-type template picker, and BD5
- * tolerance for a stored type the schema no longer declares.
+ * The Builder: a Repeater whose items are typed blocks. The shared machinery (submit snapshot,
+ * error routing, bag drop) lives in useItemCollection and is pinned in tests/repeater.test.ts.
+ * Covered here: the `{type, data}` row shape, the per-block-type template picker, and tolerance
+ * for a stored type the schema no longer declares.
  */
 
 type BlockRow = { type: "heading"; text?: string } | { type: "paragraph"; body?: string };
@@ -55,7 +53,7 @@ function blockItem(index: string, row: BlockRow): OrielNode {
     return row.type === "heading" ? headingItem(index, { text: row.text }) : paragraphItem(index, { body: row.body });
 }
 
-/** A stored block of a type this schema no longer declares (BD5). */
+/** A stored block of a type this schema no longer declares. */
 function unknownItem(blockType: string, itemData: Record<string, unknown>): OrielNode {
     return { type: "builder-item", props: { blockType, unknown: true, itemData } };
 }
@@ -90,12 +88,10 @@ interface StubForm extends OrielFormContext {
 }
 
 /**
- * The same stub the repeater suite proved out: flat state by key, reactive
- * errors so a computed reading them invalidates on an in-place change, and
- * before-submit callbacks that run on submit() so a snapshot only happens when
- * a test actually calls it. `clearedKeys` additionally records every
- * clearErrors() call, which section C needs to assert directly rather than
- * only inferring it from the bag's contents afterwards.
+ * The repeater suite's stub: flat state by key, reactive errors so a computed reading them
+ * invalidates on an in-place change, and before-submit callbacks that run on submit(), so a
+ * snapshot happens only when a test calls it. `clearedKeys` records every clearErrors() call, so
+ * section C can assert it directly.
  */
 function stubForm(): StubForm {
     const state: Record<string, unknown> = {};
@@ -460,26 +456,11 @@ describe("the picker", () => {
     });
 
     /**
-     * The menu is a reka DropdownMenu with PORTALLED content, which this repo's
-     * action-group and bulk-action suites also only ever drive by CLICK: grep
-     * shows neither test file fires a keydown at the trigger or the menu.
-     *
-     * Tried directly here rather than assumed, with a throwaway experiment
-     * against the same mount: a plain click reliably opens the portalled
-     * content (proven by every other test in this file). A "keydown Enter" and
-     * a "keydown Space" fired at the focused trigger, the way a real keyboard
-     * user opens a native <button>-backed menu, did NOT open it under
-     * happy-dom, and firing them before a click left the open/close state
-     * racy (a later click's content was not queryable at the point a
-     * flushPromises() had already resolved, even though focus had by then
-     * moved into an item). That is a jsdom/happy-dom-vs-real-browser gap in
-     * dispatching synthetic keyboard activation at a Reka trigger, not a
-     * defect in OrielBuilder: the same trigger opens correctly on click.
-     *
-     * Left unasserted rather than faked. The keyboard path (open via
-     * Enter/Space, move with ArrowDown/ArrowUp, choose with Enter) is exercised
-     * by the playground's Pest browser suite instead (rule 3(b) of this repo's
-     * CLAUDE.md).
+     * The menu is a reka DropdownMenu with portalled content, driven here by click only. A keydown
+     * Enter or Space at the focused trigger does not open it under happy-dom, and firing one
+     * before a click leaves the open state racy: a gap in how happy-dom dispatches synthetic
+     * keyboard activation at a reka trigger, not an OrielBuilder defect. The keyboard path is
+     * covered by the playground's Pest browser suite instead.
      */
     it.skip("keyboard: Enter/Space opens the trigger, ArrowDown/Enter selects a template (browser-layer only, see comment above)", () => {
         // Intentionally not implemented under happy-dom; see the comment above.
@@ -562,11 +543,9 @@ describe("precognitionPatterns()", () => {
 });
 
 /**
- * ADR-0062. A duplicated block shared its `data` object with the block it came
- * from, because the row copy was shallow and a builder's nested write path walks
- * INTO that object to reach `data.text`. The reader's report is the property
- * under test (rule 11): editing the COPY changed the ORIGINAL, on screen and in
- * the payload.
+ * A duplicated block must not share its `data` object with the original: a builder's nested write
+ * path walks into that object, so a shallow copy would make editing the copy change the original,
+ * on screen and in the payload. The reader's report is the property under test.
  */
 describe("a duplicated block is its own block (ADR-0062)", () => {
     function cloneableBuilder(): OrielNode {
@@ -585,7 +564,7 @@ describe("a duplicated block is its own block (ADR-0062)", () => {
         await items(wrapper)[1]!.findAll("input")[0]!.setValue("Edited copy");
         await nextTick();
 
-        // The payload, per rule 9: the DOM alone could show either block's value.
+        // The payload, since the DOM alone could show either block's value.
         expect(form.state.content).toEqual([
             { type: "heading", data: { text: "Original" } },
             { type: "heading", data: { text: "Edited copy" } },
@@ -620,13 +599,9 @@ describe("a duplicated block is its own block (ADR-0062)", () => {
 });
 
 /**
- * ADR-0063, the block chrome. The Builder's half of the shared concern, plus the
- * two picker levers that are its own.
- *
- * ADR-0062's rule-10 table listed these as `truncateItemLabel()` and
- * `itemHeaders()`, which are the REPEATER's names; v5 spells the Builder's
- * `truncateBlockLabel()` and `blockHeaders()`, so the capability is a pair of
- * setters over one wire prop rather than one setter.
+ * The block chrome: the Builder's half of the shared concern, plus its two picker levers. v5
+ * spells the Builder's setters `truncateBlockLabel()` and `blockHeaders()`, so the capability is a
+ * pair of setters over one wire prop.
  */
 describe("the block chrome (ADR-0063)", () => {
     it("draws the block header by default and removes it outright when told to", () => {
@@ -658,8 +633,8 @@ describe("the block chrome (ADR-0063)", () => {
             .find('[data-slot="oriel-builder-item-label"]').classes()).not.toContain("truncate");
     });
 
-    // ADR-0094. The two flags are a pair with a nesting between them, so the
-    // assertion that matters is the INTERACTION, not two independent booleans.
+    // The two flags nest, so the assertion that matters is their interaction, not two independent
+    // booleans.
     it("keeps the header row while dropping the words under blockLabels(false)", () => {
         const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }], { blockLabels: false }));
 
@@ -676,8 +651,7 @@ describe("the block chrome (ADR-0063)", () => {
         expect(headingOf({ blockNumbers: false })).toBe("Heading");
     });
 
-    // The position survives the number leaving, which is the whole ground the
-    // refusal this replaces rested on.
+    // The position survives the number leaving, so each block stays named in its controls.
     it("still names each block by position in its controls without the number", () => {
         const { wrapper } = mountBuilder(
             builderNode([{ type: "heading", text: "A" }], { blockNumbers: false, collapsible: true }),
@@ -700,12 +674,10 @@ describe("the block chrome (ADR-0063)", () => {
 });
 
 /**
- * ADR-0063 V2, the class half of the picker levers. The GEOMETRY (a track's
- * painted width, the panel's painted width) belongs to the browser layer: the
- * first build of these passed a track-count assertion at this layer while the
- * painted menu was ~128px wide and unusable, so nothing here claims a pixel.
- * What this layer owns is which classes ride which element, and that the label
- * is structurally OUTSIDE the entry grid so no track can ever hold it.
+ * The class half of the picker levers. Geometry (a track's painted width, the panel's) belongs to
+ * the browser layer: a track-count assertion here can pass on a painted menu about 128px wide.
+ * This layer owns which classes ride which element, and that the label sits structurally outside
+ * the entry grid so no track can hold it.
  */
 describe("the picker levers (ADR-0063 V2)", () => {
     function pickerContent(): HTMLElement | null {
@@ -767,9 +739,8 @@ describe("the picker levers (ADR-0063 V2)", () => {
         expect(entries?.className).toContain("grid-cols-2");
         expect(entries?.className).toContain("lg:grid-cols-3");
 
-        // The label sits BESIDE the wrapper, never inside it: the shed build's
-        // label became a wrapping grid cell, and structure is what rules that
-        // out rather than a span class.
+        // The label sits beside the wrapper, never inside it: structure, not a span class, keeps
+        // it from becoming a wrapping grid cell.
         const label = pickerContent()?.querySelector('[data-slot="dropdown-menu-label"]');
 
         expect(label).not.toBeNull();
@@ -820,9 +791,8 @@ describe("the picker levers (ADR-0063 V2)", () => {
 });
 
 /**
- * ADR-0096: v5's addBetweenAction(). The insert primitive was already here as
- * duplicateItem()'s splice; what this adds is a picker per gap, and the thing
- * worth pinning is WHERE a chosen block lands.
+ * v5's addBetweenAction(): a picker per gap over duplicateItem()'s splice. What matters is where a
+ * chosen block lands.
  */
 describe("the between-item pickers", () => {
     async function openBetween(wrapper: ReturnType<typeof mountBuilder>["wrapper"], index = 0): Promise<void> {
@@ -883,9 +853,9 @@ describe("the between-item pickers", () => {
             { addBetween: true },
         ));
 
-        // Where Oriel goes past v5, which gives every between-slot one shared
-        // word and leaves DOM order to disambiguate. Two triggers reading the
-        // same thing is a list a screen reader cannot navigate.
+        // Past v5, which gives every between-slot one shared word and leaves DOM order to
+        // disambiguate: two triggers reading the same thing make a list a screen reader cannot
+        // navigate.
         const names = wrapper
             .findAll('[data-slot="oriel-builder-add-between"]')
             .map((trigger) => trigger.attributes("aria-label"));

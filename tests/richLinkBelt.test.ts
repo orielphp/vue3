@@ -2,16 +2,14 @@ import { describe, expect, it } from "vitest";
 import { DISPLAY_BELT_LINK_SCHEMES, isDisplayBeltUri } from "@/lib/richLinkBelt";
 
 /**
- * The L1 belt (2026-08-17 security audit): the rich editor's Link schemes,
- * narrowed to the ones the DISPLAY belt renders, so one stored value reads the
- * same way through both parsers.
+ * The rich editor's link schemes, narrowed to the ones the display belt renders, so one stored
+ * value reads the same through both parsers.
  *
- * The belt is an INTERSECTION, and the two halves are asserted separately.
- * Tiptap's own validator is not importable, so what is tested here is the half
- * this module owns — the narrowing, and the fact that it can only ever narrow.
- * The integrated behaviour (a stored `tel:` link no longer surviving an edit
- * round trip, an `https:` one still surviving) is asserted at the browser layer
- * in the playground, where the real Tiptap schema runs.
+ * The belt is an intersection, and the halves are asserted separately. Tiptap's own validator is
+ * not importable, so this tests the half this module owns: the narrowing, and that it can only
+ * narrow. The integrated behaviour (a stored `tel:` link not surviving an edit round trip, an
+ * `https:` one surviving) is asserted in the playground browser suite, where the real Tiptap
+ * schema runs.
  */
 const allow = () => true;
 const refuse = () => false;
@@ -63,8 +61,8 @@ describe("the rich editor's link belt", () => {
     });
 
     it("refuses javascript: on its own scheme check too, not only through Tiptap", () => {
-        // Belt and braces: the audit's inert-payload proof rests on Tiptap's
-        // validator, and this asserts the narrowing would refuse it unaided.
+        // Belt and braces: the inert-payload proof rests on Tiptap's validator, and this asserts
+        // the narrowing would refuse it unaided.
         expect(isDisplayBeltUri("javascript:window.__xss = true", allow)).toBe(false);
         expect(isDisplayBeltUri("java\tscript:window.__xss = true", allow)).toBe(false);
     });

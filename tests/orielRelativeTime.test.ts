@@ -4,9 +4,9 @@ import { computed, defineComponent, h } from "vue";
 import { relativePhrase, useOrielRelativeTime } from "@/composables/orielRelativeTime";
 import { installConsoleGuard } from "./console-guard";
 
-// ADR-0049 D1: the server sends BOTH the rendered phrase and the instant. First
-// paint is the server's phrase verbatim (a v5-identical first render, and no
-// hydration mismatch); the client takes over on mount and refreshes on a tick.
+// The server sends both the rendered phrase and the instant. First paint is the server's phrase
+// verbatim (a v5-identical first render, no hydration mismatch); the client takes over on mount
+// and refreshes on a tick.
 
 const NOW = Date.parse("2026-07-31T12:00:00Z");
 

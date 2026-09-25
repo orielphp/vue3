@@ -7,9 +7,9 @@ import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
 
-// The same lightweight OrielFormContext stub the other adapter suites use,
-// duplicated locally per that convention. Every assertion below reads the MODEL
-// VALUE the field would submit rather than DOM checked-ness as a proxy for it.
+// The lightweight OrielFormContext stub the other adapter suites use, duplicated locally by
+// convention. Every assertion reads the model value the field would submit rather than DOM
+// checked-ness.
 function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });
 
@@ -137,8 +137,8 @@ describe("the per-option chrome", () => {
         expect(wrapper.get('[data-oriel-toggle-button="draft"]').find("svg").exists()).toBe(false);
     });
 
-    // hiddenButtonLabels is a VISUAL suppression, not a removal: the word still
-    // names the button, which is v5's own treatment at ToggleButtons.php:117.
+    // hiddenButtonLabels is a visual suppression, not a removal: the word still names the button,
+    // v5's own treatment.
     it("keeps the word as the accessible name when the visible label is hidden", () => {
         const { context } = makeContext();
         const wrapper = mount(OrielToggleButtons, {
@@ -151,9 +151,8 @@ describe("the per-option chrome", () => {
         expect(button.attributes("aria-label")).toBe("Published");
     });
 
-    // v5's behaviour at ToggleButtons.php:118, and it is not cosmetic: a
-    // disabled element cannot show a tooltip, so disabling one that carries an
-    // explanation makes the explanation unreachable.
+    // As in v5, and not cosmetic: a disabled element cannot show a tooltip, so disabling one that
+    // carries an explanation would make it unreachable.
     it("leaves a disabled option's control enabled when it carries a tooltip", () => {
         const { context } = makeContext();
         const wrapper = mount(OrielToggleButtons, {
