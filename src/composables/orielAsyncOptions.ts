@@ -18,7 +18,7 @@ const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
 // this is the ADR-0018 D3 containment applied to options.
 export interface AsyncOptionsDeps {
     url: () => string | undefined;
-    query: Ref<string>;
+    query: Readonly<Ref<string>>;
     debounceMs: () => number;
     // The wire's `lazyOptions` (ADR-0061 D1): this field has no embedded option
     // list, so the endpoint owns the unsearched first page too, not only the
