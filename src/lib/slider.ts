@@ -62,29 +62,26 @@ function paddingEnd(config: SliderConfig): number {
 }
 
 /**
- * Where noUiSlider draws a value: inside the padded track, and on a step counted
- * from the minimum, the nearest one that lands inside. A non-linear track steps
- * per section, so it is only kept inside.
+ * Where noUiSlider draws a value, as 15.8.1 computes it (`checkHandlePosition()`
+ * then `getStep()`): kept inside the padding, then rounded to the NEAREST step
+ * counted from the minimum, ties up, even when that lands past the padding, and
+ * kept on the track. The maximum itself is reached only with no end padding. A
+ * non-linear track steps per section, so it is only kept inside.
  */
 function landing(value: number, config: SliderConfig): number {
     const min = config.minValue ?? MIN;
-    const low = min + paddingStart(config);
-    const high = (config.maxValue ?? MAX) - paddingEnd(config);
+    const max = config.maxValue ?? MAX;
+    const end = paddingEnd(config);
+    const kept = Math.min(Math.max(value, min + paddingStart(config)), max - end);
     const step = config.step;
-    let landed = value;
 
-    if (step !== undefined && step > 0 && config.nonLinearPoints === undefined) {
-        const first = Math.ceil((low - min) / step);
-        const last = Math.floor((high - min) / step);
-
-        if (first <= last) {
-            const nearest = Math.min(Math.max(Math.round((value - min) / step), first), last);
-
-            landed = Number((min + nearest * step).toPrecision(12));
-        }
+    if (step === undefined || step <= 0 || config.nonLinearPoints !== undefined || (end === 0 && kept >= max)) {
+        return kept;
     }
 
-    return Math.min(Math.max(landed, low), high);
+    const stepped = Number((min + Math.floor((kept - min) / step + 0.5) * step).toPrecision(12));
+
+    return Math.min(Math.max(stepped, min), max);
 }
 
 /**

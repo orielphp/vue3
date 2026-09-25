@@ -387,6 +387,13 @@ describe("a slider under review", () => {
         ["a default off the step", { step: 10, default: 15 }, 20],
         ["a default past the maximum", { default: 150 }, 100],
         ["a default below the padded minimum", { rangePadding: 5, default: 2 }, 5],
+        // Measured against noUiSlider 15.8.1: a padded end rounds to its NEAREST
+        // step, even past the padding, and an off-step maximum is reached only
+        // with no end padding.
+        ["a padding that rounds down past itself", { step: 10, rangePadding: 12 }, 10],
+        ["a padding smaller than half a step", { step: 5, rangePadding: 2 }, 0],
+        ["an end padding before an off-step maximum", { maxValue: 95, step: 10, rangePadding: [0, 3], default: 95 }, 90],
+        ["an off-step maximum with no end padding", { maxValue: 95, step: 10, default: 95 }, 95],
     ])("posts what the handle shows for %s", async (_label, field, shown) => {
         const sent = bodies();
         const wrapper = await mounted(sliderForm(field));
