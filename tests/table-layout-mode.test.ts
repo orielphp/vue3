@@ -268,6 +268,34 @@ describe("editable children and tolerance", () => {
         expect(isInteractiveDescendant(wrapper.get('[data-oriel-col-key="title"]').element)).toBe(false);
     });
 
+    it("excludes an editable column that sits directly in the row, outside any container", () => {
+        const wrapper = mount(OrielTable, {
+            props: layoutProps({
+                columns: [{ key: "title" }, { key: "pinned", type: "toggle", editable: { url: "/pin/{key}" } }],
+                rows: [{ _key: "1", _url: "/inbox/1", title: "Backup finished", pinned: true }],
+            }),
+        });
+
+        expect(isInteractiveDescendant(wrapper.get('[data-oriel-col-key="pinned"]').element)).toBe(true);
+        expect(isInteractiveDescendant(wrapper.get('[data-oriel-col-key="title"]').element)).toBe(false);
+    });
+
+    it("excludes a headed table's editable cell whole, padding included", () => {
+        const wrapper = mount(OrielTable, {
+            props: {
+                id: "plain",
+                columns: [{ key: "title" }, { key: "pinned", type: "toggle", editable: { url: "/pin/{key}" } }],
+                rows: [{ _key: "1", _url: "/inbox/1", title: "Backup finished", pinned: true }],
+                pagination: layoutProps().pagination,
+            },
+        });
+        const cells = wrapper.findAll('[data-slot="table-body"] td');
+
+        expect(cells).toHaveLength(2);
+        expect(isInteractiveDescendant(cells[1]!.element)).toBe(true);
+        expect(isInteractiveDescendant(cells[0]!.element)).toBe(false);
+    });
+
     it("renders an editable column from inside a container", () => {
         const wrapper = mount(OrielTable, {
             props: layoutProps({
