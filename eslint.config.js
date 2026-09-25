@@ -4,11 +4,9 @@ import eslintPluginVue from "eslint-plugin-vue";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-// Import-convention rule (see CLAUDE.md): every cross-directory import in
-// src/** and tests/** must use the "@/" alias (mapped to src/ in
-// vite.config.ts and tsconfig.json). A bare "./Name" is reserved for a
-// same-directory sibling. Parent-relative ("../") imports are forbidden.
-// The vendored src/components/ui/** tree is exempt and excluded below.
+// The import convention (see CLAUDE.md): every cross-directory import in src/** and tests/** uses
+// the "@/" alias. A bare "./Name" is for a same-directory sibling only, and parent-relative
+// ("../") imports are forbidden. The vendored src/components/ui/** tree is excluded below.
 const noParentRelativeImports = {
     "no-restricted-imports": [
         "error",
@@ -48,31 +46,21 @@ export default tseslint.config(
         rules: {
             ...noParentRelativeImports,
 
-            // This codebase predates ESLint and has no Prettier/formatter config; its
-            // established template style (4-space indent, dense multi-attribute lines)
-            // predates and conflicts with these purely-cosmetic vue/flat/recommended
-            // rules. Reformatting ~800 pre-existing locations to match them is out of
-            // scope for a behavior-frozen import-convention sweep, so the formatting
-            // layer is left to the project's existing convention.
+            // Purely cosmetic rules that conflict with the codebase's established template style
+            // (4-space indent, dense multi-attribute lines), which has no formatter behind it.
             "vue/html-indent": "off",
             "vue/max-attributes-per-line": "off",
             "vue/singleline-html-element-content-newline": "off",
 
-            // vue/require-default-prop targets the Options-API object-form prop
-            // declaration; it does not understand the type-based `defineProps<T>()` +
-            // `withDefaults()` pattern used everywhere in this codebase, where an
-            // optional prop with no entry in withDefaults() is intentionally undefined
-            // when absent. False positive on every optional typed prop without a
-            // withDefaults() entry.
+            // Targets Options-API object props and misreads the `defineProps<T>()` plus
+            // `withDefaults()` pattern used here, where an optional prop with no default is
+            // intentionally undefined.
             "vue/require-default-prop": "off",
 
-            // Idiomatic ternary-for-side-effect branching (e.g. `cond ? a() : b()`),
-            // used in src/composables/orielSelection.ts. Documented rule option, not a
-            // behavior change.
+            // Allows ternary-for-side-effect branching (`cond ? a() : b()`).
             "@typescript-eslint/no-unused-expressions": ["error", { allowTernary: true }],
 
-            // Leading-underscore convention for intentionally-unused parameters (e.g.
-            // a spied stub's ignored argument in tests).
+            // Leading underscore marks an intentionally unused parameter.
             "@typescript-eslint/no-unused-vars": [
                 "error",
                 { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
@@ -80,9 +68,7 @@ export default tseslint.config(
         },
     },
     {
-        // vue/one-component-per-file targets `Vue.component(...)`/SFC-per-file
-        // hygiene; it does not fit test specs that intentionally mount several small
-        // inline `defineComponent(...)` harnesses in one spec file.
+        // Test specs mount several small inline `defineComponent(...)` harnesses in one file.
         files: ["tests/**/*.ts"],
         rules: {
             "vue/one-component-per-file": "off",

@@ -1,24 +1,15 @@
 import { isDev } from "@/protocol";
 
 /**
- * The client half of the option-result channel (ADR-0046, extended by ADR-0053 D2).
- * A select mints a token when it opens a create or edit modal, the token rides the
- * request, and the route echoes it in the flashed pair; this module routes each
- * arriving pair to the ONE select still holding that token.
+ * The client half of the option-result channel. A select mints a token when it opens a create or
+ * edit modal, the token rides the request, and the route echoes it in the flashed pair; this
+ * module routes each arriving pair to the one select holding that token. A plain registry rather
+ * than a mounted host, because the payload is field-scoped and nothing above the field needs it.
  *
- * It is a plain registry rather than a mounted host, and deliberately so: the
- * payload is field-scoped, so nothing above the field ever needs to see it. The
- * effects host exists because effects are page-global; this is the opposite
- * shape, and giving it a host would have made a field's private result look like
- * page state.
- *
- * TWO MESSAGE TYPES, AND THE KEY DECIDES WHICH. A pair on `createdOptions` means
- * APPEND-and-select; a pair on `updatedOptions` means REPLACE-the-label-in-place.
- * A select registers a handler for each when it opens a modal, so the SERVER's
- * declaration decides what happens rather than which modal the reader opened. That
- * is the difference that makes the two keys load bearing: a route that creates a
- * record when the reader opened an edit modal has genuinely created one, and the
- * field should append it.
+ * The share key decides the instruction: a pair on `createdOptions` means append and select, one
+ * on `updatedOptions` means replace the label in place. The server's declaration decides, not
+ * which modal the reader opened, so a route that creates a record from an edit modal gets an
+ * append.
  */
 /**
  * The request field the token rides. Underscore prefixed like Laravel's own
@@ -43,11 +34,8 @@ export interface OptionResultHandlers {
 
 const handlers = new Map<string, OptionResultHandlers>();
 
-// Tokens already routed (or already refused). Module-level, so the arrival is
-// processed exactly once no matter how many selects are watching the shared
-// prop, and a repeated flash of the same token is a no-op rather than a second
-// append. This is the same exactly-once discipline the effects host runs on
-// effect ids, kept here because the payload has no host.
+// Tokens already routed or refused. Module-level, so an arrival is processed once however many
+// selects watch the shared prop, and a repeated flash is a no-op.
 const seen = new Set<string>();
 
 /** A token the server's guard will accept: A-Z, a-z, 0-9, hyphen, underscore, 8 to 64 characters. */
@@ -58,14 +46,10 @@ export function mintCreatedOptionToken(): string {
         return uuid;
     }
 
-    // A token of the same alphabet and length class, since the server guards
-    // the shape rather than the source, and the token authorizes nothing (the
-    // 2026-08-17 security audit's L2, decided 2026-09-07).
-    //
-    // This fallback is NOT for happy-dom, which supplies crypto.randomUUID.
-    // It is for a SECURE-CONTEXT miss: randomUUID is unavailable over plain
-    // HTTP on a non-localhost host, so without this a consumer deploying that
-    // way would mint no token at all and every create-option flow would throw.
+    // A token of the same alphabet and length class: the server guards the shape, not the source,
+    // and the token authorizes nothing. This covers a non-secure context (plain HTTP on a
+    // non-localhost host), where randomUUID is unavailable and every create-option flow would
+    // otherwise throw.
     return `t-${Math.floor(Math.random() * 1e16).toString(36)}-${Math.floor(Math.random() * 1e16).toString(36)}`;
 }
 
@@ -92,14 +76,9 @@ function isPair(value: unknown): value is CreatedOptionPair {
 }
 
 /**
- * Routes every pair on the shared prop that has not been routed already, with
- * `kind` naming the instruction: the caller passes the key the arrivals rode.
- *
- * An unmatched token is TOLERATED, not thrown: the select that asked may have
- * been unmounted between the submit and the response (a route change mid-create
- * is the real case). It warns in development and drops, extending the ADR-0002
- * tolerance doctrine, and it is marked seen either way so the warning fires once
- * rather than on every subsequent render.
+ * Routes every pair on the shared prop not yet routed, with `kind` naming the instruction by the
+ * key the arrivals rode. An unmatched token is tolerated: the asking select may have unmounted
+ * mid-create. It warns in development and drops, and is marked seen so the warning fires once.
  */
 export function consumeOptionResults(arrivals: unknown, kind: OptionResultKind): void {
     if (!Array.isArray(arrivals)) {

@@ -1,15 +1,10 @@
 import { type DateValue, parseDate } from "@internationalized/date";
 
 /**
- * The STORAGE half of the ADR-0049 temporal fields, shared by OrielTimePicker
- * and OrielDateTimePicker (and by the internal OrielTimeFields they both
- * render). The display half lives in `temporalDisplay.ts`, and keeping the two
- * apart is the whole point of ADR-0066: what a field STORES and what it SHOWS
- * are different contracts that had been quietly conflated.
- *
- * Three things live here because both fields need them identically: the native
- * input's `step` attribute, the storage shape a field resolves off the wire, and
- * the normalisation of a control's output into that shape.
+ * The storage half of the temporal fields, shared by OrielTimePicker, OrielDateTimePicker and the
+ * internal OrielTimeFields they render; the display half lives in `temporalDisplay.ts`. Both
+ * fields need these identically: the native input's `step`, the storage shape resolved off the
+ * wire, and the normalisation of a control's output into that shape.
  */
 
 /** The wire's time tuners. Absent values read as their v5 defaults (seconds shown, a 1-unit step). */
@@ -21,17 +16,11 @@ export interface TimeTuners {
 }
 
 /**
- * The native `<input type="time">` / `<input type="datetime-local">` `step`
- * attribute, in SECONDS, or undefined when no step is set (the browser default
- * of 60, which is also what hides the native seconds spinner).
- *
- * This mirrors Filament v5's own `DateTimePicker::getStep()`, re-read at v5.7.5
- * rather than inherited: the largest configured unit wins, expressed in seconds,
- * and only an all-default field falls through to the seconds rule. That last
- * rule is the one that matters and is easy to get wrong: with every step at its
- * default, `step="1"` is what makes the browser paint a seconds spinner at all,
- * and omitting the attribute is what hides it. v5's own `step()` escape hatch
- * has no Oriel equivalent (no wire prop sets it), so it has no branch here.
+ * The native time or datetime-local `step` attribute, in seconds, or undefined when no step is set
+ * (the browser default of 60, which hides the native seconds spinner). Mirrors v5's
+ * `DateTimePicker::getStep()`: the largest configured unit wins, in seconds, and only an
+ * all-default field falls through to the seconds rule, where `step="1"` is what makes the browser
+ * paint a seconds spinner. v5's `step()` escape hatch has no wire prop, so it has no branch.
  */
 export function nativeTimeStep(tuners: TimeTuners): number | undefined {
     const secondsStep = tuners.secondsStep ?? 1;
@@ -58,10 +47,8 @@ export function nativeTimeStep(tuners: TimeTuners): number | undefined {
 }
 
 /**
- * The shape of the string a field stores, decomposed from the PHP format on the
- * wire. Two bits is all the bounded vocabulary of ADR-0066 can express, which is
- * why this is a shape rather than a format string: nothing here has to format or
- * parse a general PHP date token.
+ * The shape of the string a field stores, decomposed from the PHP format on the wire. Two bits
+ * cover the bounded vocabulary, so nothing here formats or parses a general PHP date token.
  */
 export interface StorageShape {
     /** Whether the stored string carries a seconds component. */
@@ -74,19 +61,14 @@ export interface StorageShape {
 const ESCAPED_T = "\\T";
 
 /**
- * The storage shape a field resolves, from the optional `format` prop and the
- * `seconds` flag.
+ * The storage shape a field resolves from the optional `format` prop and the `seconds` flag. An
+ * absent format is the common case: the core omits the prop when it equals the derivation, so v5's
+ * derivation (space-separated, precision from `seconds`, as in `DateTimePicker::getFormat()`) is
+ * reproduced here, and the fixtures pin it against the core's.
  *
- * An ABSENT format is the common case and is not a missing value: core omits the
- * prop whenever the format equals its own derivation (ADR-0002 canonical form),
- * so the derivation is reproduced here — v5's, which is space-separated and
- * takes its precision from `seconds` (`DateTimePicker::getFormat()`, monorepo
- * filamentphp/filament at v5.7.6 `e220b31`). The pair is pinned against core's
- * own serialization by the fixtures, so the two derivations cannot drift.
- *
- * When a format IS present it is authoritative for BOTH bits, which is what
- * carries the one legal disagreement core permits: `seconds(false)` beside
- * `format('H:i:s')` hides the seconds input while still storing `:00`.
+ * A present format is authoritative for both bits, which carries the one disagreement the core
+ * permits: `seconds(false)` beside `format('H:i:s')` hides the seconds input while still storing
+ * `:00`.
  */
 export function storageShape(format: string | undefined, seconds: boolean): StorageShape {
     if (format === undefined) {
@@ -97,12 +79,9 @@ export function storageShape(format: string | undefined, seconds: boolean): Stor
 }
 
 /**
- * Where the date half ends, tolerant of BOTH separators.
- *
- * Reading has to be tolerant where writing is exact: a native `datetime-local`
- * hands its value back `T`-separated whatever it was given (measured, not
- * assumed — a `value` attribute of `2026-08-14 10:00:00` reads back as
- * `2026-08-14T10:00`), and a stored value may legitimately use either.
+ * Where the date half ends, tolerant of both separators. Reading is tolerant where writing is
+ * exact: a native `datetime-local` hands its value back `T`-separated whatever it was given
+ * (`2026-08-14 10:00:00` reads back as `2026-08-14T10:00`), and a stored value may use either.
  */
 function separatorIndex(value: string): number {
     const t = value.indexOf("T");
@@ -111,13 +90,9 @@ function separatorIndex(value: string): number {
 }
 
 /**
- * A stored `YYYY-MM-DD` string as a calendar value, or undefined when it is
- * absent or unparseable.
- *
- * Both pickers wrapped `parseDate` in this same try/catch, one accepting
- * `string | undefined` and one `string`; the wider signature serves both. The
- * catch is the point: a reader's stored value can be anything the column holds,
- * and a throw here would take the whole field's render with it.
+ * A stored `YYYY-MM-DD` string as a calendar value, or undefined when it is absent or unparseable.
+ * The catch is the point: a stored value can be anything the column holds, and a throw would take
+ * the whole field's render with it.
  */
 export function toDateValue(value: string | undefined): DateValue | undefined {
     if (value === undefined || value === "") {
@@ -192,12 +167,9 @@ export function composeStorage(date: string, time: string, shape: StorageShape):
 }
 
 /**
- * A stored date-time rendered as the native `datetime-local` control's own value
- * format, which the HTML5 microsyntax fixes at `T`-separated.
- *
- * This is a one-way projection for the input's `value` only. Writes travel the
- * other way through `toStorage()`, so a stored string the control cannot show is
- * never rewritten by the act of showing it (ADR-0066 D3).
+ * A stored date-time as the native `datetime-local` control's value, which the HTML microsyntax
+ * fixes at `T`-separated. A one-way projection for the input's `value`: writes go through
+ * `toStorage()`, so showing a stored string never rewrites it.
  */
 export function toNativeDateTime(value: string): string {
     const separator = separatorIndex(value);

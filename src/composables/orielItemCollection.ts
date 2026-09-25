@@ -4,62 +4,47 @@ import { deepCloneRow, expandedItems, orphanedErrorKeys, submittedKeyFor } from 
 import type { OrielNode } from "@/protocol";
 
 /**
- * The reserved name a submitted row carries its record key under (ADR-0067 D1).
- *
- * It must match `Repeater::RECORD_KEY` in the core package. It is a fixed
- * reserved name rather than the relation's own key name so an author's field
- * called `id` can never be mistaken for the identity, and so the server strips
- * it with one unconditional unset before the row reaches the write.
+ * The reserved name a submitted row carries its record key under, matching `Repeater::RECORD_KEY`
+ * in core. Fixed rather than the relation's key name, so an author's field called `id` is never
+ * mistaken for the identity and the server strips it with one unconditional unset.
  */
 export const RECORD_KEY = "__key";
 
 /**
- * The machinery behind a field that owns an ordered collection of item subtrees
- * (ADR-0043 B1).
+ * The machinery behind a field owning an ordered collection of item subtrees. A Builder is a
+ * Repeater whose items are typed; what they share is here: one form key holding the ordered array,
+ * a stable client-minted id per item, the submit-time id-to-index snapshot that routes an
+ * index-keyed error, the nested form context a child resolves against, add, remove, duplicate and
+ * reorder, and dropping keys on removal.
  *
- * Extracted from the repeater when the Builder arrived, on the reading that a
- * Builder is a Repeater whose items are TYPED. Everything here is what the two
- * genuinely share: one form key holding the whole ordered array, a stable
- * client-minted id per item, the submit-time id-to-index snapshot that makes an
- * index-keyed error routable, the nested form context a child field resolves
- * against without knowing it is inside anything, the add/remove/duplicate/reorder
- * operations, and the drop-keys-on-removal contract from amendment 2.
+ * Display is not here: headings, chrome, markup, the drag binding's selectors and the picker
+ * belong to each adapter.
  *
- * What is NOT here is display: headings, chrome vocabulary, markup, the drag
- * binding's selectors and the picker. Those differ per field and belong to each
- * adapter, which is the ADR-0036 display-concerns split applied again.
+ * The two differ in three places, each a hook:
  *
- * The two fields differ in exactly three places, and each is a hook rather than a
- * branch:
- *
- * - WHICH TEMPLATE. A repeater has one; a builder has one per block type. So
- *   `addItem()` is handed the template to instantiate rather than finding it.
- * - WHAT AN ITEM IS. `describe()` reads a wire node into an item descriptor, which
- *   is where a builder picks up its `blockType`.
- * - WHAT A ROW IS. `newRow()` builds a fresh row. A builder's row is already the
- *   stored `{type, data}` shape, because its field names say so
- *   (`content.0.data.text`), so no serialisation step was needed on either side:
- *   the row an author stores and the row this holds are the same object.
+ * - Which template: a repeater has one, a builder one per block type, so `addItem()` is handed the
+ * template.
+ * - What an item is: `describe()` reads a wire node into a descriptor, where a builder picks up
+ * its `blockType`.
+ * - What a row is: `newRow()` builds a fresh row. A builder's row is already the stored `{type,
+ * data}` shape, as its field names say (`content.0.data.text`), so the row stored and the row held
+ * are the same object.
  */
 export interface CollectionItem {
-    /** Client-minted and stable for the item's whole life. Never on the wire. */
+    /** Client-minted and stable for the item's life; never on the wire. */
     readonly id: number;
-    /** The item's field subtrees, names still carrying whatever index they arrived with. */
+    /** The item's field subtrees, names still carrying the index they arrived with. */
     readonly nodes: readonly OrielNode[];
     /** The server-resolved heading, when the field supplied one. */
     readonly label?: string;
     /** The block type, for a field whose items are typed. Absent for a repeater. */
     readonly blockType?: string;
     /**
-     * The related record this item IS, when the field is relationship-backed
-     * (ADR-0067 D1). Server-sourced, unlike `id` above, and it DOES go back on
-     * the wire — under the reserved row key, so the server can tell which row of
-     * the relation a submitted item claims.
-     *
-     * Absent means "no claim", which is exactly what a newly added row and a
-     * clone both are. Nothing here addresses by it: reads and writes still go
-     * through `addressOf()`'s positional index, and a reorder still goes through
-     * the client-minted `id`.
+     * The related record this item is, for a relationship-backed field. Server-sourced, unlike
+     * `id`, and it goes back on the wire under the reserved row key so the server can tell which
+     * relation row an item claims. Absent means no claim, which a new row and a clone both are.
+     * Nothing addresses by it: reads and writes go through `addressOf()`'s index, and a reorder
+     * through the client id.
      */
     readonly recordKey?: string | number;
     collapsed: boolean;
@@ -86,11 +71,9 @@ export interface ItemCollectionOptions<TRow = Record<string, unknown>> {
     /** The row an expanded wire item arrived holding. */
     seedRow: (node: OrielNode) => TRow;
     /**
-     * The item descriptor for a row that arrived from OUTSIDE the wire subtree,
-     * which is a prefilled modal or a reset (ADR-0018 A2, ADR-0005). There is no
-     * expanded node to describe in that case, so the descriptor comes from a
-     * template instead, and a TYPED field has to pick the template the row's own
-     * type names. Returning undefined means the row cannot be shown.
+     * The descriptor for a row arriving from outside the wire subtree (a prefilled modal or a
+     * reset). There is no expanded node to describe, so it comes from a template, and a typed
+     * field picks the template the row's own type names. Undefined means the row cannot be shown.
      */
     describeForRow: (row: TRow) => ItemDescriptor | undefined;
     /** The field-level notice for an error whose item is gone. */
@@ -111,15 +94,14 @@ export interface ItemCollection<TRow = Record<string, unknown>> {
     removeItem: (position: number) => void;
     move: (from: number, to: number) => void;
     applyOrder: (sequence: readonly number[]) => void;
-    /** The submit-time snapshot, registered on the parent form by this composable. */
+    /** The submit-time snapshot, registered on the parent form here. */
     snapshot: () => void;
 }
 
 /**
- * Generic over the ROW (ADR-0064): a repeater's row is a keyed object, a
- * builder's is the stored `{type, data}` shape, and a simple() repeater's is
- * the bare value itself — which is why nothing in here may assume a row is an
- * object except the two path walkers, which guard for it.
+ * Generic over the row: a repeater's row is a keyed object, a builder's the stored `{type, data}`
+ * shape, and a simple() repeater's the bare value, so nothing here may assume a row is an object
+ * except the two path walkers, which guard for it.
  */
 export function useItemCollection<TRow = Record<string, unknown>>(
     options: ItemCollectionOptions<TRow>,
@@ -137,18 +119,15 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     const rows = ref([]) as Ref<TRow[]>;
 
     /**
-     * The submit-time snapshot, and the whole of what makes an index-keyed error
-     * routable (ADR-0043 N2). It is the item ids in the order the request carried
-     * them, so it must be taken when the request LEAVES, not when the array last
-     * changed: a reorder after a failed submit changes the array and must NOT
-     * change the reading of errors already in the bag.
+     * The submit-time snapshot, what makes an index-keyed error routable: item ids in the order
+     * the request carried them, taken when the request leaves, since a reorder after a failed
+     * submit must not change how errors already in the bag are read.
      */
     const submittedOrder = ref<number[]>([]);
 
     /**
-     * The notices for items that are gone (ADR-0043 amendment 2), each captured at
-     * the moment its item left rather than read back out of the bag, because
-     * removal DROPS those keys and a dropped key has no message to read.
+     * The notices for items that are gone, each captured when its item left rather than read back
+     * from the bag, because removal drops those keys and a dropped key has no message.
      */
     const removedNotices = ref<string[]>([]);
 
@@ -156,7 +135,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         return { id: nextItemId++, ...options.describe(node), collapsed };
     }
 
-    /** An item for a row that has no wire node of its own, or undefined when none can be built. */
+    /** An item for a row with no wire node of its own, or undefined when none can be built. */
     function describedItem(row: TRow): CollectionItem | undefined {
         const descriptor = options.describeForRow(row);
 
@@ -164,16 +143,13 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     }
 
     function commit(): void {
-        // Deep for the same reason duplicateItem() is: a shallow copy hands the
-        // form a payload still pointing at this field's own nested objects, so a
-        // later in-place write reaches into state that has already been handed
-        // over, including state a request may be carrying (ADR-0062).
+        // Deep, as for duplicateItem(): a shallow copy would hand the form a payload still
+        // pointing at this field's nested objects, so a later in-place write would reach state
+        // already handed over, including state a request carries.
         //
-        // Identity is merged in HERE rather than held in the row, so nothing
-        // below this line can edit it: a row is the author's field values and
-        // stays that, and the reserved key is attached at the moment the payload
-        // leaves. An item with no key contributes none, which is the create
-        // marker (ADR-0067 D1).
+        // Identity is merged in here rather than held in the row, so nothing below can edit it: a
+        // row is the author's field values, and the reserved key attaches as the payload leaves.
+        // An item with no key contributes none, the create marker.
         model.value = rows.value.map((row, position) => {
             const clone = deepCloneRow(row);
             const recordKey = items.value[position]?.recordKey;
@@ -188,21 +164,15 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
     function snapshot(): void {
         submittedOrder.value = items.value.map((item) => item.id);
-        // The notices name items that are gone, so the next response cannot speak
-        // for them and nothing carries them over. Only a disappearance, never a
-        // marking, which is why this one belongs at submit time and the retired
-        // verdicts of amendment 4 do not: a key restored here would re-paint a
-        // corrected field for the whole round trip.
+        // The notices name items that are gone, so the next response cannot speak for them and
+        // nothing carries them over; clearing them belongs at submit time.
         removedNotices.value = [];
     }
 
     /**
-     * Takes over every error the next array leaves without a visible owner:
-     * captures its message as a notice, then drops the key.
-     *
-     * The question is amendment D1's own: not "was an item removed" but "is there
-     * an error that can no longer be placed". Removing an item that never failed
-     * orphans nothing and says nothing.
+     * Takes over every error the next array leaves without a visible owner: captures its message
+     * as a notice, then drops the key. The question is whether an error can no longer be placed,
+     * not whether an item was removed: removing an item that never failed orphans nothing.
      */
     function claimOrphans(next: readonly CollectionItem[]): void {
         const orphans = orphanedErrorKeys(
@@ -225,45 +195,38 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     }
 
     /**
-     * Takes an externally supplied array of rows as the truth, growing or shrinking
-     * the items to match. Items are kept by position, so an adopt that only changes
-     * values leaves every id (and therefore every routed error) where it was.
+     * Takes an externally supplied array of rows as the truth, growing or shrinking the items to
+     * match. Items are kept by position, so an adopt that only changes values leaves every id, and
+     * every routed error, where it was.
      */
     function adopt(next: readonly TRow[]): void {
-        // An adopt that GROWS has no expanded wire node for the new items, so each
-        // one is described from a TEMPLATE instead. This is the prefilled-modal
-        // path, and it is load bearing: a modal's subtree is expanded with no
-        // record behind it, so the field mounts holding zero items and every row
-        // the prefill delivers is a growth. Deriving these from the existing items
-        // instead left such a modal showing an empty form over saved data.
+        // An adopt that grows has no expanded node for the new items, so each is described from a
+        // template. This is the prefilled-modal path: a modal's subtree is expanded with no
+        // record, so the field mounts with zero items and every prefilled row is a growth.
         const nextItems = next
             .map((row, index) => items.value[index] ?? describedItem(row))
             .filter((item): item is CollectionItem => item !== undefined);
 
         claimOrphans(nextItems);
-        // Deep rather than the shallow spread this used to be (ADR-0064): a
-        // simple() row is not spreadable at all, and a shallow copy of a keyed
-        // row left its nested objects shared with the adopted source — the
-        // ADR-0062 aliasing family, one hand-off further out.
+        // Deep: a simple() row cannot be spread at all, and a shallow copy of a keyed row would
+        // share its nested objects with the adopted source.
         rows.value = next.map((row) => deepCloneRow(row));
         items.value = nextItems;
     }
 
-    // The server-expanded items seed both halves at once: the nodes give the
-    // shape, their own resolved defaults give the values. Nothing is fetched and
-    // nothing is re-derived, which is why a FileUpload inside an item arrives
-    // already holding a retained token rather than a storage path.
+    // The server-expanded items seed both halves at once: the nodes give the shape, their resolved
+    // defaults the values. Nothing is fetched or re-derived, which is why a FileUpload inside an
+    // item arrives holding a retained token rather than a storage path.
     function seedFromWire(): void {
         const seeded = expandedItems(options.node(), options.itemType);
 
         items.value = seeded.map((item) => itemFrom(item, options.collapsedByDefault()));
         rows.value = seeded.map((item) => options.seedRow(item));
 
-        // A prefilled modal (ADR-0018 A2) fills the form from the RECORD, and the
-        // prefill channel carries values rather than a schema, so the wire subtree
-        // this mounted against was expanded with no record behind it. The form
-        // already holds the real rows, and this would otherwise overwrite them with
-        // its own blank default on the way up.
+        // A prefilled modal fills the form from the record, and the prefill channel carries
+        // values, not a schema, so the subtree this mounted against was expanded with no record.
+        // The form already holds the real rows, which this would otherwise overwrite with its
+        // blank default.
         const existing = parent?.value(field.value);
 
         if (Array.isArray(existing) && existing.length > 0) {
@@ -278,28 +241,16 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     seedFromWire();
 
     /**
-     * Re-reads each item's SHAPE from the wire when the wire changes, which is what
-     * makes a per-row conditional field render (ADR-0053 D4, closing the ADR-0048
-     * deferral).
+     * Re-reads each item's shape from the wire when it changes, which is what makes a per-row
+     * conditional field render. A per-row conditional flips on a reactive round trip, which
+     * arrives as an `only: ['envelope']` patch of exactly this wire.
      *
-     * The correction that shaped it: the deferral said "the renderer describes every
-     * row from the one blank template", and that was only ever true of rows with no
-     * expanded node of their own. `seedFromWire()` already describes each SEEDED row
-     * from its own node, so two rows of differing shape render correctly on a first
-     * load. What was missing is this: after the first render nothing re-read the
-     * wire, and a per-row conditional flips on a REACTIVE round trip, which arrives
-     * as an `only: ['envelope']` patch of exactly that wire (ADR-0048 D1).
+     * Shapes only, never values: the client's rows stay the truth, since the reader may have typed
+     * since the request left, and a `$set` has its own channel (`reactiveWrites`). Each item keeps
+     * its id, collapsed state and row, taking only the nodes and server-resolved label.
      *
-     * Shapes only, never values. The client's rows stay the truth, because the reader
-     * may have typed since the request left, and a `$set` write has its own channel
-     * (`reactiveWrites`) rather than riding a re-seed. So each item keeps its id, its
-     * collapsed state and its row, and takes only the nodes and the server-resolved
-     * label from the response.
-     *
-     * A row the response does not describe keeps the shape it has. That is the
-     * client-added case, and it is why the template path stays: a row added with no
-     * round trip has no expanded node until the first one happens, which is exactly
-     * the reading ADR-0048's close-out recorded.
+     * A row the response does not describe keeps its shape: a row added with no round trip has no
+     * expanded node until the first one happens, which is why the template path stays.
      */
     watch(
         () => options.node(),
@@ -320,10 +271,8 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
     parent?.onBeforeSubmit?.(snapshot);
 
-    // A reset (ADR-0005 resetOnSuccess) replaces the whole value, and the items
-    // have to follow it back. Compared by CONTENT, not by length: a length guard
-    // ignored a prefill that happened to deliver as many rows as the schema had
-    // expanded, so an edit modal over a one-row record kept the blank row.
+    // A reset replaces the whole value, and the items follow it. Compared by content, not length:
+    // a prefill delivering as many rows as the schema expanded would otherwise keep the blank row.
     watch(
         () => model.value,
         (value) => {
@@ -360,13 +309,9 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     }
 
     /**
-     * The same add, landing AFTER `position` rather than at the end (v5's
-     * `addBetweenAction()`). It is `addItem`'s body over `duplicateItem`'s splice:
-     * both already existed, and the only thing missing was the pair of them.
-     *
-     * A position outside the list is a no-op rather than an append, because a
-     * caller that has lost track of where it is asking to insert has a bug, and
-     * silently putting the block somewhere else hides it.
+     * The same add, landing after `position` rather than at the end, v5's `addBetweenAction()`. A
+     * position outside the list is a no-op rather than an append, since a caller that lost track
+     * of where it inserts has a bug, and silently inserting elsewhere would hide it.
      */
     function addItemAt(position: number, template: OrielNode | undefined, row?: TRow): void {
         if (atMax.value || options.disabled() || template === undefined) {
@@ -398,14 +343,10 @@ export function useItemCollection<TRow = Record<string, unknown>>(
             return;
         }
 
-        // The clone takes a fresh client id AND drops any record key: a copy of a
-        // row is a NEW record, never a second claim on the one it came from
-        // (ADR-0067 D4b). Keeping it would make two submitted rows claim one
-        // record, and the second would overwrite the first. v5 lands the same way
-        // by accident — its clone mints a fresh uuid, so the copy misses the
-        // existing-records map — but it copies the source's whole attribute set
-        // INCLUDING the primary key into the new row's data, which a
-        // mass-assignable model then fills.
+        // The clone takes a fresh client id and drops any record key: a copy is a new record,
+        // never a second claim on the one it came from, or two submitted rows would claim one
+        // record and the second would overwrite the first. v5 mints a fresh uuid but copies the
+        // source's primary key into the new row's data, which a mass-assignable model then fills.
         const { recordKey: _cloned, ...identityless } = source;
 
         items.value = [
@@ -413,9 +354,8 @@ export function useItemCollection<TRow = Record<string, unknown>>(
             { ...identityless, id: nextItemId++ },
             ...items.value.slice(position + 1),
         ];
-        // Deep, not shallow. A shallow copy left a duplicated Builder block
-        // sharing its `data` object with the block it came from, so editing the
-        // copy rewrote the original (ADR-0062); see deepCloneRow.
+        // Deep, not shallow: a shallow copy would leave a duplicated Builder block sharing its
+        // `data` object with the original, so editing the copy rewrote it (see deepCloneRow).
         rows.value = [...rows.value.slice(0, position + 1), deepCloneRow(row), ...rows.value.slice(position + 1)];
         commit();
     }
@@ -427,8 +367,8 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
         const nextItems = items.value.filter((_, index) => index !== position);
 
-        // Before the state changes, so the bag drop and the item's disappearance
-        // land in the same render and no matcher ever sees the key without its row.
+        // Before the state changes, so the bag drop and the item's disappearance land in one
+        // render and no matcher sees the key without its row.
         claimOrphans(nextItems);
         items.value = nextItems;
         rows.value = rows.value.filter((_, index) => index !== position);
@@ -473,30 +413,21 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     }
 
     /**
-     * The bag key a child field at its CURRENT name should read, or undefined when
-     * the item was added after the submit, so no key in the bag can belong to it.
-     *
-     * There is no second reason any more. Answering an error used to be a
-     * suppression held here over a bag that kept the key (amendment 1, D1); it is
-     * now a retirement of the key itself, in the one place every field's writes
-     * pass through (amendment 4). Reading the bag is therefore only ever reading
-     * verdicts that still stand.
+     * The bag key a child field at its current name should read, or undefined when the item was
+     * added after the submit, so no key can belong to it. Answering an error is a retirement of
+     * the key itself where every field's writes pass, so reading the bag only reads verdicts that
+     * still stand.
      */
     function liveKeyFor(name: string): string | undefined {
         return submittedKeyFor(name, field.value, submittedOrder.value, items.value);
     }
 
     /**
-     * Resolves a child's absolute name to the row index holding its value and
-     * the path within that row.
-     *
-     * The path may be several segments deep, which is the whole of what a Builder
-     * needed: a repeater's child is `items.0.title` and addresses `title`, while a
-     * builder's is `content.0.data.text` and addresses `data.text`. A simple()
-     * repeater's child is the BARE `items.0` (ADR-0064 D1), whose path is EMPTY:
-     * the row itself is the value, so a read returns it and a write replaces it
-     * at the index — which is why the address carries the index rather than the
-     * row object.
+     * Resolves a child's absolute name to the row index holding its value and the path within that
+     * row. The path may be several segments deep: a repeater's `items.0.title` addresses `title`,
+     * a builder's `content.0.data.text` addresses `data.text`. A simple() repeater's bare
+     * `items.0` has an empty path: the row is the value, so a read returns it and a write replaces
+     * it at the index, which is why the address carries the index rather than the row object.
      */
     function addressOf(name: string): { index: number; path: string[] } | undefined {
         if (!name.startsWith(`${field.value}.`)) {
@@ -550,12 +481,9 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     }
 
     /**
-     * The nested form context every field inside an item resolves against.
-     *
-     * Reads and writes address this field's own array by position, so reordering
-     * the array is all a reorder has to do: a child's name is derived from where
-     * its item sits, never stored, so there is no name migration and no state to
-     * move.
+     * The nested form context every field inside an item resolves against. Reads and writes
+     * address this field's array by position, so reordering the array is all a reorder does: a
+     * child's name is derived from where its item sits, never stored.
      */
     const nestedContext: OrielFormContext = {
         value: (name) => {
@@ -583,8 +511,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
             }
 
             if (address.path.length === 0) {
-                // A bare write REPLACES the row (ADR-0064 D1): a simple() row is
-                // the value itself, so there is nothing inside it to walk into.
+                // A bare write replaces the row: a simple() row is the value itself.
                 rows.value[address.index] = value as TRow;
             } else {
                 const row = rows.value[address.index];
@@ -596,22 +523,15 @@ export function useItemCollection<TRow = Record<string, unknown>>(
                 writePath(row as Record<string, unknown>, address.path, value);
             }
 
-            // The edited field's own key is retired by useOrielField before
-            // this is ever called. What is left is the removed-item block,
-            // which names items no longer on screen: no edit can be aimed at
-            // it directly, so any edit inside the field answers it, and
-            // otherwise it would never clear (amendment 1, D1).
+            // The edited field's own key is retired by useOrielField before this runs. What
+            // remains is the removed-item block, naming items no longer on screen: no edit can
+            // target it, so any edit inside the field answers it, or it would never clear.
             removedNotices.value = [];
             commit();
-            // The live() signal for THIS field, by its own name, and AFTER the
-            // commit above rather than before it. Both halves were found the hard
-            // way (ADR-0053 D4): without the signal a live() field inside an item
-            // did no round trip at all, because a repeater's child writes into
-            // its row and the collection commits the ARRAY, so the only name the
-            // form ever saw was the array's and no repeater is itself live. And
-            // with the signal in the wrong place the round trip posted the state
-            // as it was BEFORE the change, so the server evaluated the condition
-            // against the old value and revealed nothing.
+            // The live() signal for this field, by its own name, after the commit above. Without
+            // the signal a live() field inside an item would do no round trip, since the
+            // collection commits the array and no repeater is itself live; sent before the commit,
+            // the round trip would post the old value.
             parent?.liveChanged?.(name);
         },
         errorFor: (name) => {
@@ -629,17 +549,14 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
             return key === undefined ? [] : (parent?.errorKeysFor(key) ?? []);
         },
-        // Forwarded untranslated: the only keys a caller can hold are ones this
-        // context's own errorKeysFor() handed out, already qualified in the
-        // parent's namespace.
+        // Forwarded untranslated: the only keys a caller can hold are ones this context's
+        // errorKeysFor() handed out, already qualified in the parent's namespace.
         clearErrors: (keys) => parent?.clearErrors(keys),
-        // Per-item live validation is deliberately the array's own check, the same
-        // contract ADR-0027 D2 set for every compound field.
+        // Per-item live validation is the array's own check, the contract every compound field
+        // follows.
         validate: () => validate(),
-        // Forwarded with the child's ABSOLUTE name, exactly as liveChanged is and
-        // for the same reason: the form's trigger maps are keyed by the name the
-        // wire emitted, and a child inside a row is only reachable under that key
-        // or its template's wildcard (ADR-0068 D4).
+        // Forwarded with the child's absolute name, as liveChanged is: the form's trigger maps are
+        // keyed by the name the wire emitted or its template's wildcard.
         blurred: (name) => {
             const key = liveKeyFor(name);
 

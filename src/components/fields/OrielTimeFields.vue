@@ -1,22 +1,15 @@
 <script setup lang="ts">
 /**
- * The vendored (non-native) time control shared by OrielTimePicker and
- * OrielDateTimePicker: an hour, a minute, and (when the field shows seconds) a
- * second input over one wire `H:i:s` value.
+ * The vendored (non-native) time control shared by OrielTimePicker and OrielDateTimePicker: an
+ * hour, a minute and, when shown, a second input over one wire value. Internal, never registered
+ * or exported.
  *
- * Internal per ADR-0016: never registered, never exported, extracted only
- * because both temporal fields render exactly this region and both would
- * otherwise carry their own copy of the unit parsing.
+ * It holds no state: every input reads its unit from the value it was given and writes the whole
+ * recomposed value back, so nothing needs resyncing when the value changes underneath (a prefill,
+ * a reactive patch, a reset).
  *
- * It holds no state of its own. Every input reads its unit out of the value it
- * was given and writes the whole recomposed value back, so there is nothing to
- * resync when the value changes underneath it (a form prefill, a reactive
- * patch, a reset).
- *
- * Each input carries its own accessible name composed from the FIELD's label
- * ("Appointment hour"), the ADR-0027 precedent the DatePicker's trigger set: a
- * bare "Hour" would leave a screen reader user with three unnamed numbers when a
- * form holds more than one temporal field, and the field label alone cannot name
+ * Each input's accessible name is composed from the field's label ("Appointment hour"): a bare
+ * "Hour" would leave three unnamed numbers per temporal field, and one field label cannot name
  * three controls.
  */
 import { computed } from "vue";
@@ -26,19 +19,16 @@ import { composeTime, splitTime } from "@/lib/temporalFields";
 
 const props = defineProps<{
     /**
-     * The stored time, `H:i:s` or `H:i`, or "" for no value. Optional because a field's
-     * value is undefined until the enclosing form has seeded it, and a control
-     * that warned about that would warn on every standalone mount.
+     * The stored time, `H:i:s` or `H:i`, or "" for none. Optional because a field's value is
+     * undefined until the form seeds it, and a warning would fire on every standalone mount.
      */
     modelValue?: string;
-    /** Whether the seconds input renders. The wire's flag is already resolved by the parent field. */
+    /** Whether the seconds input renders, already resolved by the parent field. */
     seconds: boolean;
     /**
-     * Whether the composed value carries a seconds component (ADR-0066).
-     * Deliberately separate from `seconds`: core permits a field to hide the unit
-     * and still store it, which is what a MySQL `TIME` column wants from a
-     * control that edits to the minute, so two boxes may still owe three
-     * components.
+     * Whether the composed value carries seconds, separate from `seconds`: core lets a field hide
+     * the unit and still store it (what a MySQL `TIME` column wants from a control editing to the
+     * minute), so two boxes may owe three components.
      */
     storeSeconds: boolean;
     hoursStep?: number;

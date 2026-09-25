@@ -2,42 +2,23 @@ import type { InlineBag } from "@/lib/inlineBag";
 import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
 
 /**
- * The ADR-0068 non-navigating form save: Oriel's THIRD non-visit mutating
- * request, after the ADR-0033 cell edit and the ADR-0055 record reorder, and the
- * first one that is not about a table.
+ * The non-navigating form save. It copies the cell edit's shape: the author declares the endpoint
+ * with a `*Using(url)` setter, this module owns the transport and response contract, and the
+ * composable owns the optimism and rollback.
  *
- * It copies their shape on purpose, down to the module layout: the author
- * declares the endpoint with a `*Using(url)` setter, this module owns the
- * transport and the response contract, and the composable above it owns the
- * optimism and the rollback. A reader who has read `cellEdit.ts` has read this.
+ * What it sends is what a submit sends: `form.data()` after the same transform, so the selection
+ * envelope, the opener's extras and the rendered-field filter all apply, and one FormRequest
+ * validates both transports.
  *
- * WHAT IT SENDS IS WHAT A SUBMIT SENDS. That is the whole of D1 and the reason
- * this composes with `Form`'s posted state instead of competing with it: the body
- * is `form.data()` after the SAME transform the submit applies, so the selection
- * envelope, the opener's extras and the ADR-0048 rendered-field filter all apply
- * unchanged and one FormRequest validates both transports. There is no second
- * state model to keep in step, because there is no second state.
+ * The endpoint answers 200 with `{ state?, oriel? }`, 403 with `{ message?, oriel? }` when
+ * per-record authorization refuses, or 422 with `{ message, errors, oriel? }`, the Laravel
+ * validation bag. `state` holds values the server decided (an `updated_at`, a recomputed total)
+ * and is a patch of named values, not a re-render, so keystrokes typed while the request was in
+ * flight survive.
  *
- * The endpoint is expected to answer:
- *   200 `{ state?, oriel? }`  — `state` is values the SERVER decided, written back
- *                               into the form (an `updated_at`, a recomputed total)
- *   403 `{ message?, oriel? }` — the per-record authorization check refused
- *   422 `{ message, errors, oriel? }` — the standard Laravel validation bag
- *
- * `state` is the apply-button shape the audit's fourth consumer needs, where one
- * field is posted and the server answers a value into the page. It is deliberately
- * a PATCH of named values rather than a whole re-render: the client already holds
- * every other value, and a reader may have typed into another field while the
- * request was in flight, so re-asserting the whole state would discard those
- * keystrokes. That is the same reasoning, and the same resolution, as ADR-0048's
- * `reactiveWrites`.
- *
- * NOT NAVIGATING IS NOT THE SAME AS NOT BEING INERTIA. This goes through
- * `sendJson`, so through Inertia's own HTTP client, so it carries the XSRF-TOKEN
- * cookie as `X-XSRF-TOKEN` exactly as a visit does. The ADR-0033 amendment paid
- * for that lesson: a bespoke fetch reading a `csrf-token` meta tag 419'd on every
- * real click while both Pest layers passed, because Laravel's CSRF middleware
- * short-circuits under the testing environment.
+ * It goes through `sendJson`, so through Inertia's HTTP client, and carries the XSRF-TOKEN cookie
+ * as `X-XSRF-TOKEN` as a visit does. Neither Pest layer can prove that, since CSRF is skipped in
+ * the testing environment.
  */
 
 export interface OrielFormSaveResponse {
@@ -46,7 +27,7 @@ export interface OrielFormSaveResponse {
     state?: Record<string, unknown>;
     /** The validation bag, when the save was rejected with a 422. */
     errors?: Record<string, string>;
-    /** The inline notifications/effects bag (ADR-0033 D4). */
+    /** The inline notifications/effects bag. */
     oriel?: InlineBag;
     /** True when nothing the caller can say to the reader applies (a 500, a dead network). */
     fatal?: boolean;
@@ -55,9 +36,8 @@ export interface OrielFormSaveResponse {
     /** True on a 429: refused for asking too often. */
     throttled?: boolean;
     /**
-     * True on a 403: the per-record authorization check refused (ADR-0068 D3).
-     * Distinguished from `fatal` because a refusal is an expected outcome of a
-     * working feature and the reader is owed a reason, where a 500 is not.
+     * True on a 403: the per-record authorization check refused. Apart from `fatal` because a
+     * refusal is an expected outcome and the reader is owed a reason.
      */
     forbidden?: boolean;
     /** Retry-After in milliseconds, when the server sent one with a 429. */
@@ -150,10 +130,9 @@ export async function postFormSave(
         ok: false,
         errors: errorsOf(failure.body),
         oriel: bagOf(failure.body),
-        // Everything that is not a validation failure leaves the form's own error
-        // surface empty, so the caller speaks through the shared ADR-0035 Part B
-        // message instead. `forbidden` is carried separately from `fatal` for
-        // exactly that reason: it HAS a message, and fatal is the silent one.
+        // Everything but a validation failure leaves the form's error surface empty, so the caller
+        // speaks through the shared failure message. `forbidden` is apart from `fatal` because it
+        // has a message; fatal is the silent one.
         fatal: failure.kind === "fatal",
         expired: failure.kind === "expired",
         throttled: failure.kind === "throttled",

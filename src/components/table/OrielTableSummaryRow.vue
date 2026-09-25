@@ -2,8 +2,8 @@
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { TableSummaryEntry, TableSummaryRow } from "@/composables/orielTableState";
 
-// One summary row, shared by the footer (ADR-0034) and the per-group rows the
-// body draws where a group ends (ADR-0097 D3), so both line up the same way.
+// One summary row, shared by the footer and the per-group rows where a group ends, so both line up
+// the same way.
 
 /** The subset of a column definition a summary row reads. */
 interface SummaryColumn {
@@ -14,33 +14,25 @@ interface SummaryColumn {
 
 const props = defineProps<{
     row: TableSummaryRow;
-    /** The CURRENT visible order, so hide and reorder move a summary for free. */
+    /** The current visible order, so hiding and reordering move a summary for free. */
     columns: SummaryColumn[];
     hasSelection: boolean;
     hasRecordActions: boolean;
     actionsBeforeCells: boolean;
     actionsBeforeColumns: boolean;
     /**
-     * A groupsOnly() report's row (ADR-0098), where the heading IS the row's
-     * identity: it becomes the row's own header, as v5's `<th scope="row">`
-     * is, and reads as content rather than as a muted label.
+     * A groupsOnly() report's row, where the heading is the row's identity: it becomes the row's
+     * own header, as v5's `<th scope="row">` is, reading as content rather than a muted label.
      */
     headingIsRowHeader?: boolean;
 }>();
 
 /**
- * The heading cell's colspan (ADR-0034 S4b, the verified v5 geometry): the
- * heading owns the leading run of columns that carry no summary value, so a
- * three-column table summarized only on its last column reads
- * "Total ...................... 143,900" rather than leaving two empty cells
- * between the label and the number.
- *
- * Resolved here rather than on the server because it depends on the CURRENT
- * visible order. The server's construction guard (S4b) can only see the declared
- * order, and the ADR-0025 manager lets a reader hide columns or drag a
- * summarized column into first position without the server ever learning.
- *
- * At least 1: a summarized first column still needs its own cell to sit in.
+ * The heading cell's colspan, v5's geometry: the heading owns the leading run of columns carrying
+ * no summary value, so a table summarized only on its last column reads "Total ...... 143,900"
+ * rather than leaving empty cells between label and number. Resolved here because it depends on
+ * the current visible order, which the reader can change without the server knowing. At least 1: a
+ * summarized first column still needs its own cell.
  */
 function headingSpan(): number {
     let span = 0;
@@ -57,20 +49,18 @@ function headingSpan(): number {
 }
 
 /**
- * The columns that render their own summary cell: everything after the heading's
- * span. A column in that tail with no value renders an empty cell, which is what
- * absence on the wire means (ADR-0002 minimisation).
+ * The columns that render their own summary cell: everything after the heading's span. One with no
+ * value renders an empty cell, which is what absence on the wire means.
  */
 function tailColumns(): SummaryColumn[] {
     return props.columns.slice(headingSpan());
 }
 
 /**
- * Whether the heading cell also has to carry a value. Only reachable when the
- * first VISIBLE column carries a summary, which the construction guard forbids
- * in the declared order and only a hide or a reorder can produce. Dropping the
- * author's value to protect a layout rule would be the wrong trade, so the cell
- * carries both: heading above, value below.
+ * Whether the heading cell also carries a value: only when the first visible column carries a
+ * summary, which the construction guard forbids in declared order and only a hide or reorder can
+ * produce. Dropping the author's value to protect a layout rule would be the wrong trade, so the
+ * cell carries both.
  */
 function sharedEntries(): TableSummaryEntry[] {
     const first = props.columns[0];
@@ -78,7 +68,7 @@ function sharedEntries(): TableSummaryEntry[] {
     return first === undefined || props.row.values[first.key] === undefined ? [] : entriesFor(first.key);
 }
 
-/** Normalises the ADR-0024 scalar-or-list cell into a list for rendering. */
+/** Normalises the scalar-or-list cell into a list for rendering. */
 function entriesFor(key: string): TableSummaryEntry[] {
     const value = props.row.values[key];
 
@@ -100,10 +90,10 @@ function alignClass(column: SummaryColumn): string[] {
 
 <template>
     <TableRow>
-        <!-- The selection and row-action cells mirror the body's, so the row's
-             cell count matches a body row's and the columns line up. Empty
-             rather than absent: a missing cell would shift every summary one
-             column to the left. -->
+        <!--
+          The selection and row-action cells mirror the body's so the columns line up. Empty
+          rather than absent: a missing cell would shift every summary one column left.
+        -->
         <TableCell v-if="actionsBeforeCells" class="w-0" />
         <TableCell v-if="hasSelection" class="w-10" />
         <TableCell v-if="actionsBeforeColumns" class="w-0" />

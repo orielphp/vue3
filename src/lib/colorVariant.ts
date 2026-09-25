@@ -1,16 +1,14 @@
 import { isDev } from "@/protocol";
 
 /**
- * The vendored button and badge cva variant names this maps onto. `link` is not
- * a colour: it is the rendered treatment an action can be given explicitly
- * (ADR-0035 N3c), and it rides the same field because it is what the vendored
- * cva calls its variant.
+ * The vendored button and badge cva variant names. `link` is not a colour but a treatment an
+ * action can be given; it rides this field because the vendored cva calls it a variant.
  */
 type SurfaceVariant = "default" | "destructive" | "secondary" | "link" | "outline";
 
 /**
- * The ADR-0008 rendered subset of the shared Filament vocabulary, mapped onto
- * the vendored button and badge cva variants, which share these variant names.
+ * The rendered subset of the Filament colour vocabulary, mapped onto the vendored button and badge
+ * cva variants.
  */
 const SURFACE_VARIANT: Record<string, SurfaceVariant> = {
     primary: "default",
@@ -19,11 +17,9 @@ const SURFACE_VARIANT: Record<string, SurfaceVariant> = {
 };
 
 /**
- * The ADR-0010 extended surfaces. These are not cva variants, so they render
- * as solid overrides applied through the vendored component's own `cn()` merge
- * on top of the default variant, leaving the vendored cva untouched. The class
- * literals are spelled out in full so the host's Tailwind scanner finds them in
- * the built `dist` output (the packaged `@source` scan depends on it).
+ * The extended surfaces. They are not cva variants, so they render as solid overrides through the
+ * vendored component's `cn()` merge on the default variant. The literals are spelled in full so
+ * the host's Tailwind scan finds them in `dist`.
  */
 const SURFACE_CLASS: Record<string, string> = {
     success: "bg-success text-success-foreground",
@@ -32,9 +28,8 @@ const SURFACE_CLASS: Record<string, string> = {
 };
 
 /**
- * The ADR-0010 text-context mapping: a color name to a foreground utility. An
- * unset color and `primary` inherit (a badge label takes the badge variant's
- * foreground with no plumbing); the rest map to a semantic text token.
+ * A colour name to a foreground utility. An unset color and `primary` inherit (a badge label takes
+ * the variant's foreground); the rest map to a semantic text token.
  */
 const TEXT_CLASS: Record<string, string> = {
     gray: "text-muted-foreground",
@@ -55,11 +50,10 @@ export interface SurfaceColor {
 }
 
 /**
- * Resolves a wire color for a badge or an action surface. An unset color is the
- * `primary` default and renders the default variant. A rendered subset name
- * maps to its cva variant; an extended surface maps to a solid override class on
- * the default variant. An unknown string falls back to the default variant with
- * a dev-mode warning, per the ADR-0002 tolerant runtime.
+ * Resolves a wire color for a badge or an action surface. An unset color is `primary` and renders
+ * the default variant; a rendered subset name maps to its cva variant; an extended surface maps to
+ * a solid override on the default variant. An unknown string falls back to the default variant
+ * with a dev-mode warning.
  */
 export function surfaceColor(color: string | undefined, context: string): SurfaceColor {
     if (color === undefined) {
@@ -86,15 +80,10 @@ export function surfaceColor(color: string | undefined, context: string): Surfac
 }
 
 /**
- * The outlined treatment (ADR-0082), applied over a resolved surface.
- *
- * v5's outlined button keeps its COLOUR: the ring and the text stay the
- * action's colour and only the fill goes. This design system's `outline`
- * variant is colour neutral, so a straight swap would silently turn a danger
- * action grey, which is the opposite of what an author asking for an outline
- * wants. The colour is therefore reapplied as a foreground class on top, using
- * the same text mapping a badge label already uses, and `primary` inherits
- * because the outline variant's own foreground already is it.
+ * The outlined treatment, applied over a resolved surface. v5's outlined button keeps its colour
+ * and only the fill goes. This design system's `outline` variant is colour-neutral, so the colour
+ * is reapplied as a foreground class, or a danger action would turn grey. `primary` inherits,
+ * since the outline variant's foreground already is it.
  */
 export function outlinedSurface(color: string | undefined, resolved: SurfaceColor): SurfaceColor {
     // A link is not a surface to outline, and v5 tolerates the pairing rather
@@ -107,9 +96,8 @@ export function outlinedSurface(color: string | undefined, resolved: SurfaceColo
 }
 
 /**
- * Resolves a wire color for text to a foreground utility. An unset color and
- * `primary` inherit (return no class). An unknown string inherits with a
- * dev-mode warning, per the ADR-0002 tolerant runtime.
+ * Resolves a wire color for text to a foreground utility. An unset color and `primary` inherit (no
+ * class). An unknown string inherits with a dev-mode warning.
  */
 export function textColor(color: string | undefined, context: string): string {
     if (color === undefined || color === "primary") {
@@ -130,26 +118,16 @@ export function textColor(color: string | undefined, context: string): string {
 }
 
 /**
- * The ADR-0086 CALLOUT surfaces: a tinted fill and a matching ring, rather
- * than the solid fill a badge or an action takes. They are spelled out in full
- * for the same reason SURFACE_CLASS is — the host's Tailwind scan reads the
- * built `dist`, so a composed class name would never be generated.
+ * The callout surfaces: a tinted fill and a matching ring rather than a solid fill. Spelled in
+ * full for the host's Tailwind scan, as SURFACE_CLASS is.
  *
- * THE TEXT IS NOT TINTED, AND THAT IS A MEASURED DIVERGENCE FROM v5 RATHER
- * THAN AN OVERSIGHT. v5 colours a callout's heading with a numeric ramp
- * (`text-{color}-600 dark:text-{color}-400`), which clears contrast because
- * the ramp has a step chosen for text on a pale fill. Oriel's palette is
- * semantic rather than numeric (ADR-0010): there is one `--warning`, tuned for
- * white text ON a solid warning fill at oklch lightness 0.80, and putting it
- * on a 10% tint over the page background fails WCAG AA outright — axe's
- * colour-contrast rule raised it as `serious` the first time this page ran.
- * So the surface and the icon carry the status, the words take the ordinary
- * foreground, and a contrast-safe text ramp is a palette question rather than
- * a callout one.
+ * The text is not tinted, a measured divergence from v5. v5 colours a callout heading from a
+ * numeric ramp; Oriel's palette is semantic, and `--warning` is tuned for white text on a solid
+ * fill, so on a 10% tint it fails WCAG AA (axe raises it as serious). The surface and the icon
+ * carry the status, and the words take the ordinary foreground.
  *
- * `gray` is the DEFAULT here, not `primary`, because v5's callout defaults to
- * it (`Callout::toEmbeddedHtml()` reads `getColor() ?? 'gray'`), and it maps
- * onto the vendored alert's own untinted variant.
+ * `gray` is the default, not `primary`, because v5's callout defaults to it; it maps onto the
+ * vendored alert's untinted variant.
  */
 const CALLOUT_CLASS: Record<string, string> = {
     primary: "bg-primary/10 ring-primary/20",
@@ -160,11 +138,9 @@ const CALLOUT_CLASS: Record<string, string> = {
 };
 
 /**
- * Resolves a wire colour for a callout's surface. `gray` and an unset colour
- * take the vendored alert's own card surface; a known name takes its tint. An
- * unknown name — which `status()` can produce, since it accepts any string —
- * falls back to the untinted surface with a dev-mode warning, the ADR-0002
- * tolerant runtime rather than a refusal.
+ * Resolves a wire colour for a callout's surface. `gray` and an unset colour take the vendored
+ * alert's card surface; a known name takes its tint. An unknown name, which `status()` can produce
+ * since it accepts any string, falls back to the untinted surface with a dev-mode warning.
  */
 export function calloutSurface(color: string | undefined): string {
     if (color === undefined || color === "gray") {
@@ -185,19 +161,12 @@ export function calloutSurface(color: string | undefined): string {
 }
 
 /**
- * A tag chip's surface (ADR-0089). A chip is not a Badge and cannot take the
- * vendored cva variant `surfaceColor()` returns, so the same vocabulary is
- * spelled here as flat classes — including the three ADR-0010 extended
- * surfaces, so one colour name means one thing across both surfaces.
+ * A tag chip's surface. A chip is not a Badge and cannot take the cva variant `surfaceColor()`
+ * returns, so the same vocabulary, extended surfaces included, is spelled here as flat classes, in
+ * full for the host's Tailwind scan.
  *
- * The literals are written out in full for the same reason SURFACE_CLASS's
- * are: the host's Tailwind scanner reads the built `dist`, and a computed
- * class name is not there to be found.
- *
- * An unset colour keeps `secondary`, which is what Oriel's chips have always
- * drawn. v5 defaults tags to `primary` instead; matching it would repaint
- * every tags input already shipped, so the DEFAULT diverges and the SETTER
- * does not — `color('primary')` gets v5's look.
+ * An unset colour keeps `secondary`, where v5 defaults tags to `primary`; matching it would
+ * repaint every shipped tags input, so the default diverges and `color('primary')` gets v5's look.
  */
 const TAG_SURFACE_CLASS: Record<string, string> = {
     primary: "bg-primary text-primary-foreground",

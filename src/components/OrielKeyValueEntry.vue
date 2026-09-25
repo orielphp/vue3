@@ -12,21 +12,21 @@ interface KeyValueRow {
 }
 
 const props = defineProps<{
-    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    /** The raw wire node, for its extra-content slots. */
     node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
-    // An ordered Array<{ key, value }>, already resolved server-side; distinct
-    // from OrielKeyValue's editable object-keyed form field (ADR-0027 D8).
+    // An ordered Array<{ key, value }>, resolved server side; distinct from OrielKeyValue's
+    // object-keyed form field.
     value: unknown;
     placeholder?: string;
     align?: string;
     wrap?: boolean;
-    // ADR-0036 E1: url()/action() ship on every entry, unconditionally.
+    // url() and action() ship on every entry.
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
-    /** ADR-0085, forwarded to `OrielEntryFrame`'s own `<dl>`; see its doc comment. */
+    /** Forwarded to `OrielEntryFrame`'s `<dl>`; see its doc comment. */
     extraEntryWrapperAttributes?: Record<string, unknown>;
     keyLabel?: string;
     valueLabel?: string;
@@ -60,9 +60,9 @@ const rows = computed<KeyValueRow[]>(() => (Array.isArray(props.value) ? (props.
             <span>{{ valueLabel }}</span>
         </div>
         <!--
-            A nested <dl>: the outer entry's <dt> names the whole set (e.g.
-            "Metadata") and this inner list pairs each row's own key with its
-            own value, the same term/description relationship one level deeper.
+          A nested <dl>: the outer entry's <dt> names the whole set ("Metadata"), and this inner
+          list pairs each row's key with its value, the same term and description relationship one
+          level deeper.
         -->
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1" data-slot="key-value-entry-list">
             <template v-for="(row, index) in rows" :key="index">

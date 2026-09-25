@@ -4,28 +4,17 @@ import { pushInlineBag } from "@/lib/inlineBag";
 import type { TableTr } from "@/lib/tableTranslations";
 
 /**
- * Record reordering (ADR-0055 D4/D5/D6), the client half.
+ * Record reordering, the client half. The pointer drag, the keyboard grab-and-move and the move up
+ * and move down buttons all end at `moveWithin()`, so there is one definition of a move. The
+ * buttons are the single-pointer path WCAG 2.2 SC 2.5.7 asks for.
  *
- * THREE INPUT PATHS, ONE MOVE. The pointer drag, the keyboard grab-and-move, and
- * the move up / move down buttons all end at `moveWithin()`, so there is exactly
- * one definition of what a move means and the three cannot drift. That is not
- * tidiness: the buttons exist because WCAG 2.2 SC 2.5.7 asks for a single-pointer
- * path with no dragging, and a second implementation of "one step up" would be a
- * second thing to get wrong on the surface a reader depends on most.
+ * The keyboard model (space or enter to lift, arrows to move, space or enter to drop, escape to
+ * cancel) is convention, not a standard: the WAI-ARIA APG has no reordering pattern, and
+ * `aria-grabbed` was deprecated without ever being implemented. It matches dnd-kit, GitHub Primer
+ * and this renderer's column reorder.
  *
- * The keyboard model (space or enter to lift, arrows to move, space or enter to
- * drop, escape to cancel) is DE FACTO CONVENTION rather than a standard, and the
- * distinction is recorded rather than glossed. The WAI-ARIA APG has no
- * drag-and-drop or reordering pattern at all, and `aria-grabbed` /
- * `aria-dropeffect` were deprecated in ARIA 1.1 having never been implemented by
- * any assistive technology. What the model matches is the convergent practice of
- * dnd-kit, react-beautiful-dnd and GitHub Primer, and, closer to home, the
- * ADR-0025 keyboard reorder this renderer already ships for COLUMNS.
- *
- * Optimistic with rollback, and ticketed, exactly as the ADR-0033 cell edit is:
- * the rows move the instant the reader acts, a non-navigating request goes out,
- * and a failure puts the order back where it was while a toast says why. Two fast
- * moves settle on the second, never on whichever response happened to land last.
+ * Optimistic with rollback, and ticketed: the rows move at once, a failure restores the order with
+ * a toast, and two fast moves settle on the second.
  */
 
 export interface RecordReorderEndpoint {
@@ -34,10 +23,8 @@ export interface RecordReorderEndpoint {
     /** True when the reader has the mode switched on (the wire's `active`). */
     active?: boolean;
     /**
-     * The mode toggle's icon per state, from `reorderRecordsTriggerAction()`
-     * (ADR-0071 D2). Absent unless an author replaced one: the toolbar draws
-     * v5's own default pair otherwise, so an unconditional key would say what
-     * the renderer already knows.
+     * The mode toggle's icon per state, from `reorderRecordsTriggerAction()`. Absent unless an
+     * author replaced one; the toolbar draws v5's default pair otherwise.
      */
     icon?: string;
     activeIcon?: string;
@@ -76,8 +63,7 @@ export interface UseRecordReorder {
 }
 
 /**
- * The English tolerance copies, matching the server lang defaults (ADR-0014).
- * The resolver is handed these as fallbacks, so interpolation runs against the
+ * English fallbacks matching the server lang defaults. The resolver interpolates against the
  * active locale's copy when the wire carried one.
  */
 const ANNOUNCEMENT_FALLBACK = {
@@ -166,9 +152,8 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
     }
 
     /**
-     * THE ONE MOVE. Every input path lands here: the drag reads a whole sequence
-     * out of the DOM and calls applyOrder(), the arrow keys and the two buttons
-     * call step(), and both end up splicing this one array.
+     * The one move every input path lands on: the drag calls applyOrder() with a sequence read
+     * from the DOM, and the arrow keys and the buttons call step().
      */
     function moveWithin(key: string, toIndex: number): boolean {
         const from = order.value.indexOf(key);
@@ -201,9 +186,8 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
         void postRecordReorder(endpoint.url, endpoint.method ?? "post", { keys: claimed }).then((response) => {
             inFlight.value -= 1;
 
-            // A stale response never touches the order, but its notifications
-            // still speak: the server did do something, and silence about it
-            // would be a lie of a different kind (the ADR-0033 precedent).
+            // A stale response never touches the order, but its notifications still speak: the
+            // server did act.
             pushInlineBag(response.oriel);
 
             if (ticket <= applied) {
@@ -294,9 +278,7 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
         orderAtGrab = null;
         announce("reorderRecordDropped", key);
 
-        // A lift that put the row back where it started is not a write. Saying
-        // "Order saved" over a request that changed nothing would be noise, and
-        // the server would refuse nothing either way.
+        // A lift that put the row back where it started is not a write.
         if (moved) {
             commit();
         }
@@ -335,8 +317,8 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
             return;
         }
 
-        // Rows run top to bottom, so the axis is ArrowUp/ArrowDown, where the
-        // ADR-0025 column reorder uses ArrowLeft/ArrowRight along its own.
+        // Rows run top to bottom, so the axis is ArrowUp/ArrowDown; the column reorder uses
+        // ArrowLeft/ArrowRight.
         if (event.key === "ArrowUp") {
             event.preventDefault();
             step(key, -1);

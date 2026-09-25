@@ -1,11 +1,9 @@
 import { computed, type ComputedRef, type Ref } from "vue";
 import { useOptionsCombobox } from "@/composables/orielOptionsCombobox";
 
-// The tags-specific face of the combobox decision logic (ADR-0027 D7 listbox
-// amendment, generalized by ADR-0031 D4): string suggestions and the
-// free-text commit stay here, while the rove tracking, list visibility, and
-// filtering live in the shared useOptionsCombobox. The .vue owns the reka
-// composition and forwards keyboard intent here.
+// The tags face of the combobox logic: string suggestions and the free-text commit live here,
+// while rove tracking, list visibility and filtering live in the shared useOptionsCombobox. The
+// .vue owns the reka composition and forwards keyboard intent here.
 export interface TagsComboboxDeps {
     // The configured suggestion candidates.
     suggestions: () => readonly string[];
@@ -41,9 +39,8 @@ export function useTagsCombobox(deps: TagsComboboxDeps): TagsCombobox {
 
     const filteredOptions = computed<string[]>(() => combo.filteredOptions.value.map((option) => String(option.value)));
 
-    // Free text is a tags behaviour (the elected Filament entry model), not a
-    // combobox one: a plain Enter commits the typed text as a tag and clears
-    // the query. The select's suggestion-only mode never calls this.
+    // Free text is a tags behaviour, not a combobox one: a plain Enter commits the typed text as a
+    // tag and clears the query. The select's suggestion-only mode never calls this.
     function commitFreeText(): void {
         const value = deps.query.value.trim();
 

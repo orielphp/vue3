@@ -5,19 +5,11 @@ import type { TableSortState } from "@/composables/orielTableState";
 import type { TableTr } from "@/lib/tableTranslations";
 
 /**
- * The columns-layout sort control (ADR-0034 L1, as-built amendment).
- *
- * Columns-layout mode deletes the header, and with it the click-to-sort
- * affordance. ADR-0034 recorded that v5 therefore offers no sort UI at all in
- * this mode. Reading the source proved otherwise: v5 renders exactly this pair
- * of selects in its content header, gated on there being a sortable column, and
- * entangled to the very same sort state a header click would write. So this is
- * PARITY rather than an Oriel addition, and the ADR's verified-behaviour
- * section is corrected rather than diverged from.
- *
- * Both selects drive the existing URL sort state through the table's own
- * toggleSort/setSort handlers, so a sort chosen here is bookmarkable, survives
- * a reload, and is governed by the same ADR-0011 whitelist as any other.
+ * The columns-layout sort control. That mode has no header, so no click-to-sort; v5 renders this
+ * same pair of selects in its content header, gated on a sortable column existing and bound to the
+ * same sort state a header click writes, so this is parity. Both selects drive the URL sort state
+ * through the table's toggleSort and setSort, so a sort chosen here is bookmarkable, survives a
+ * reload and passes the same whitelist.
  */
 interface SortableColumn {
     key: string;
@@ -35,9 +27,8 @@ const byLabel = computed(() => props.tr("sortBy", "Sort by"));
 const noneLabel = computed(() => props.tr("sortNone", "Default order"));
 const directionLabel = computed(() => props.tr("sortDirection", "Direction"));
 
-// The empty option needs a non-empty value: a Select item with an empty string
-// value is unselectable in reka, and the sentinel never reaches the URL because
-// it is mapped back to undefined here.
+// The empty option needs a non-empty value, since a reka Select item with an empty string is
+// unselectable; the sentinel maps back to undefined and never reaches the URL.
 const NONE = "__none__";
 
 const activeColumn = computed(() => props.sort?.column ?? NONE);
@@ -76,10 +67,9 @@ function onDirection(value: unknown): void {
         </label>
 
         <!--
-          The direction select appears only once a column is chosen, matching
-          v5's x-show="column": a direction with nothing to order by is a
-          control that cannot do anything, and hiding it is better than
-          disabling it because there is no state to explain.
+          The direction select appears only once a column is chosen, as v5's x-show="column": a
+          direction with nothing to order by does nothing, and hiding beats disabling since there
+          is no state to explain.
         -->
         <label v-if="sort?.column !== undefined" class="flex items-center gap-2 text-sm text-muted-foreground">
             <span class="sr-only">{{ directionLabel }}</span>

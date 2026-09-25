@@ -1,22 +1,10 @@
 /**
- * The prop sets an adapter shares with its siblings, declared once.
+ * The prop sets an adapter shares with its siblings, declared once, so a shared field concern is
+ * one edit. Types only: Vue generates the same runtime prop declarations the inline literals did.
+ * Each adapter still declares its own props.
  *
- * Every field adapter maps the same handful of wire keys — the name it binds to,
- * its label and helper text, and the three flags the core emits only when true.
- * Seventeen adapters declared those seven lines independently, and the six affix
- * keys were declared seven more times on top of the child component that owns
- * their shape, so adding one shared field concern to the protocol meant editing
- * seventeen files by hand and remembering all of them.
- *
- * These are TYPES ONLY, erased at compile time: Vue reads them to generate the
- * same runtime prop declarations the inline literals generated, so no rendered
- * output changes. Each adapter still spells out the props that are ITS OWN
- * (a default's type differs per field, and so do its tuners), which is where the
- * per-adapter reading value actually is.
- *
- * An adapter that declares only SOME of a set keeps its literal rather than
- * joining: adding a prop an adapter never declared would take that key out of
- * attribute fall-through, which is a behaviour change and not a cleanup.
+ * An adapter that declares only some of a set keeps its literal: declaring a prop it never had
+ * would take that key out of attribute fall-through.
  */
 export interface OrielFieldProps {
     name?: string;
@@ -27,21 +15,19 @@ export interface OrielFieldProps {
     live?: boolean;
     hiddenLabel?: boolean;
     /**
-     * The hint family (ADR-0081). Drawn by `OrielFieldFrame` at the trailing
-     * edge of the label row, so no adapter reads these itself — they are here
-     * because Vue must DECLARE them for the node renderer to pass them through
-     * instead of dropping them as unknown wire props (ADR-0002).
+     * The hint family, drawn by `OrielFieldFrame` at the trailing edge of the label row. Declared
+     * here so the node renderer passes them through instead of dropping them as unknown wire
+     * props.
      */
     hint?: string;
     hintIcon?: string;
     hintIconTooltip?: string;
     hintColor?: string;
     /**
-     * Author-supplied attributes on the field's WRAPPER element (ADR-0085),
-     * v5's `extraFieldWrapperAttributes()`. RAW per ADR-0083 D1: no filtering,
-     * escaping or allow-listing — an `onclick` here reaches the DOM exactly as
-     * the author wrote it. Drawn by `OrielFieldFrame`, same reason as `hint`:
-     * declared here so the node renderer stops dropping it as unknown.
+     * Author-supplied attributes on the field's wrapper element, v5's
+     * `extraFieldWrapperAttributes()`. Raw: no filtering, escaping or allow-listing, so an
+     * `onclick` reaches the DOM as written. Drawn by `OrielFieldFrame` and declared here for the
+     * same reason as `hint`.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
 }

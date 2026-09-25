@@ -1,13 +1,9 @@
 import type { WrappableColumn } from "@/lib/cellWrapper";
 
 /**
- * Columns-layout mode (ADR-0034 L1): the table's second rendering mode.
- *
- * A container is told from a column by the presence of `children`, not by its
- * `type`. That ordering matters for tolerance: an UNKNOWN container type still
- * reads as a container, so it can be warned about and skipped whole, rather
- * than falling through and being mistaken for a column with a strange type
- * (which would render an empty cell and look like missing data).
+ * Columns-layout mode, the table's second rendering mode. A container is told from a column by
+ * `children`, not by `type`, so an unknown container type is still a container, warned about and
+ * skipped whole, rather than mistaken for a column and drawn as an empty cell.
  */
 
 /** The container types this renderer knows how to draw. */
@@ -48,9 +44,7 @@ export function isKnownContainer(container: LayoutContainer): boolean {
     return (LAYOUT_CONTAINER_TYPES as readonly (string | undefined)[]).includes(container.type);
 }
 
-// One warning per unknown type per session rather than one per row: a table of
-// fifty rows carrying an unknown container would otherwise emit fifty identical
-// lines and bury whatever else the console had to say.
+// One warning per unknown type per session rather than one per row.
 const warned = new Set<string>();
 
 export function warnUnknownContainer(type: string | undefined): void {
@@ -62,7 +56,7 @@ export function warnUnknownContainer(type: string | undefined): void {
 
     warned.add(label);
 
-    // ADR-0002 tolerant runtime: skip what we cannot draw, say so, keep going.
+    // Skip what cannot be drawn, say so, keep going.
     console.warn(`[oriel] Skipping an unknown table layout container type: ${label}`);
 }
 
@@ -72,13 +66,9 @@ export function resetUnknownContainerWarnings(): void {
 }
 
 /**
- * Every drawable column in the tree, in document order (ADR-0034 L2, mirroring
- * v5's `Component::getColumns()` recursion).
- *
- * An unknown container's children are deliberately NOT included. They are not
- * going to be rendered, and a flattened list that disagrees with what is on
- * screen is worse than a short one: it is exactly what would hand the row
- * anchor to a cell that does not exist.
+ * Every drawable column in the tree, in document order, mirroring v5's `Component::getColumns()`
+ * recursion. An unknown container's children are excluded: they are not rendered, and a list that
+ * disagreed with the screen could hand the row anchor to a cell that does not exist.
  */
 export function flattenLayoutColumns(nodes: readonly LayoutNode[]): LayoutLeaf[] {
     const columns: LayoutLeaf[] = [];
@@ -103,10 +93,8 @@ export function flattenLayoutColumns(nodes: readonly LayoutNode[]): LayoutLeaf[]
 }
 
 /**
- * The one collapsible container in the tree, if any. The server refuses a
- * second, so `find` rather than a filter is the honest shape: there is at most
- * one, and a wire that carried two would be a server bug rather than something
- * to reconcile here.
+ * The one collapsible container in the tree, if any. The server refuses a second, so `find` is the
+ * honest shape.
  */
 export function findCollapsibleContainer(nodes: readonly LayoutNode[]): LayoutContainer | undefined {
     for (const node of nodes) {

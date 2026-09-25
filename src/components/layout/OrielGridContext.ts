@@ -5,11 +5,10 @@ import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import type { OrielNode } from "@/protocol";
 
 /**
- * The shared grid region of the ADR-0028 containers (grid, section content,
- * fieldset content). Internal only: never registered, never exported. It
- * renders the container's child nodes itself, wrapping each in a div carrying
- * that node's columnSpan classes, because the span belongs to the grid item
- * and only the raw wire node knows its own span.
+ * The shared grid region of the grid, section content and fieldset content containers. Internal,
+ * never registered or exported. It renders the container's children itself, wrapping each in a div
+ * carrying that node's columnSpan classes, because the span belongs to the grid item and only the
+ * raw node knows it.
  */
 export default defineComponent({
     name: "OrielGridContext",
@@ -18,9 +17,8 @@ export default defineComponent({
         columns: { type: [Number, Object] as PropType<number | Record<string, unknown>>, default: undefined },
         defaultColumns: { type: Number, required: true },
         /**
-         * Rules between the items instead of gaps (ADR-0086). The gap goes to
-         * zero and each item takes the padding, which is what makes a divider
-         * run the container's full width rather than stopping at a gap.
+         * Rules between the items instead of gaps: the gap goes to zero and each item takes the
+         * padding, so a divider runs the container's full width.
          */
         divided: { type: Boolean, default: false },
     },
@@ -35,18 +33,14 @@ export default defineComponent({
                     ],
                 },
                 props.nodes.map((child) => {
-                    // A child that renders no box (a hidden field, ADR-0049) is
-                    // rendered without an item wrapper: the wrapper WOULD be a
-                    // grid item, so it would take a track and add a gap around
-                    // nothing. Placement classes are moot on it for the same
-                    // reason there is no box to place.
+                    // A child that renders no box (a hidden field) gets no item wrapper, which
+                    // would itself be a grid item taking a track and a gap around nothing.
                     if (rendersNoBox(child.type)) {
                         return h(OrielNodeRenderer, { node: child, key: child.key });
                     }
 
-                    // Span, start, and order all belong to the grid item rather
-                    // than to the child's own root, which is why the wrapper
-                    // exists at all (ADR-0028 L2, extended by ADR-0032 F2).
+                    // Span, start and order belong to the grid item rather than the child's root,
+                    // which is why the wrapper exists.
                     const item = [
                         ...(props.divided ? ["py-4 first:pt-0 last:pb-0"] : []),
                         ...columnSpanClasses(child.props?.columnSpan),

@@ -2,30 +2,23 @@
 import { computed } from "vue";
 
 /**
- * The chart's long description (ADR-0059 D6): the same numbers as a real table.
- *
- * An INTERNAL child of OrielChart per the ADR-0016 decomposition rule — never
- * registered, never exported, so it adds no public surface. It was extracted
- * when the 2026-08-11 amendment gave the table three postures, because the
- * screen-reader posture and the visible disclosure need the same markup under
- * different wrappers, and the row and head derivation moves here with it rather
- * than staying behind in a parent that no longer reads it.
+ * The chart's long description: the same numbers as a real table. Internal to OrielChart, never
+ * registered or exported. Separate because the screen-reader and visible postures need the same
+ * markup under different wrappers.
  */
 const props = defineProps<{
     labels?: string[];
     datasets: Array<{ label?: string; data?: Array<number | null | { x: number; y: number; r?: number }> }>;
     plotsPoints: boolean;
     caption: string;
-    // Server-resolved chrome (ADR-0061 Part 0b). Required rather than optional:
-    // the parent always has it, defaults and all, so an optional prop here would
-    // be a second place for English to live.
+    // Server-resolved chrome, required: the parent always has it, defaults included, so an
+    // optional prop would be a second place for English to live.
     chrome: Record<"data_table" | "label" | "point" | "value" | "no_data" | "series", string>;
 }>();
 
 /**
- * For a label-based chart that is one row per label with a cell per series; for
- * a point chart it is one row per point, which is the only honest tabulation of
- * an (x, y) pair.
+ * A label-based chart is one row per label with a cell per series; a point chart one row per
+ * point, the only honest tabulation of an (x, y) pair.
  */
 const tableRows = computed<Array<{ head: string; cells: string[] }>>(() => {
     if (props.plotsPoints) {
@@ -51,8 +44,8 @@ const tableHeads = computed(() =>
 
 function formatValue(value: number | null | { x: number; y: number; r?: number } | undefined): string {
     if (value === null || value === undefined) {
-        // A gap is expressed as null on the wire, and an empty cell would read
-        // as a zero to anyone hearing the table read out.
+        // A gap is null on the wire, and an empty cell would read as a zero to anyone hearing the
+        // table read out.
         return props.chrome.no_data;
     }
 
@@ -73,11 +66,11 @@ function formatPoint(point: number | null | { x: number; y: number; r?: number }
 </script>
 
 <template>
-    <!-- No scroll container here. The visible posture wraps this in one; the
-    screen-reader posture must not, because axe's scrollable-region-focusable
-    rule fires on an `overflow-x-auto` box whose content is not keyboard
-    reachable, and inside `sr-only` there is nothing to reach. The rule is
-    right: a scroll region nobody can scroll is a defect either way. -->
+    <!--
+      No scroll container here. The visible posture wraps this in one; the screen-reader posture
+      must not, because axe's scrollable-region-focusable rule fires on an `overflow-x-auto` box
+      with nothing keyboard-reachable inside, and inside `sr-only` there is nothing to reach.
+    -->
     <table class="w-full text-sm">
         <caption class="sr-only">{{ caption }}</caption>
         <thead>

@@ -4,14 +4,10 @@ import { Button } from "@/components/ui/button";
 import type { SelectionMode } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
 
-// The selection summary strip directly above the table (ADR-0020, ADR-0022): the
-// live count on the left, and on the right the "Select all :total" offer plus the
-// clear control. The parent mounts it only once a selection exists, so count is
-// always at least one. In all mode the count reads "All :total selected" with an
-// empty exclude set, the clear control reads "Clear selection", and the offer
-// shows whenever not every matching record is selected (Filament eager). Templates are
-// interpolated client side, the ADR-0019 D6 :count and ADR-0022 D6 :total
-// precedents.
+// The selection summary strip above the table: the live count on the left, and on the right the
+// "Select all :total" offer plus the clear control. Mounted only once a selection exists. In all
+// mode the count reads "All :total selected" with an empty exclude set, and the offer shows
+// whenever not every matching record is selected. Templates are interpolated client side.
 const props = defineProps<{
     count: number;
     total: number;
@@ -33,9 +29,8 @@ const selectAllLabel = computed(() =>
     props.tr("selectAllMatching", "Select all :total").replaceAll(":total", String(props.total)),
 );
 
-// The clear control always reads "Clear selection", in both explicit and all
-// mode. One label for the one clear, so the wording never shifts as the selection
-// grows (maintainer preference over Filament's mode-specific copy).
+// The clear control always reads "Clear selection", in both modes, so the wording never shifts as
+// the selection grows; v5 uses mode-specific copy.
 const clearLabel = computed(() => props.tr("clearSelection", "Clear selection"));
 </script>
 

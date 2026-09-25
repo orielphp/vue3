@@ -7,8 +7,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useOrielField } from "@/composables/orielForm";
 import type { OrielNode } from "@/protocol";
 
-// A single-choice radio group (ADR-0027 D5). The value is a scalar; boolean
-// option values (from the builder's boolean() sugar) are preserved.
+// A single-choice radio group whose value is a scalar; boolean option values (from boolean()
+// sugar) are preserved.
 interface RadioOption {
     value: string | number;
     label: string;
@@ -52,15 +52,12 @@ function describe(value: string | number): string | undefined {
         :label-for="false"
         :slots="node?.slots"
     >
-        <!-- A radio group has no single labelable control, so the frame is
-        told not to point the label's `for` at anything (labelFor false) and
-        the group names itself with `aria-labelledby` against the label the
-        frame draws, which is what this adapter did before the frame existed.
-        The frame hands that id out as `labelledBy` precisely so a composite
-        control keeps the programmatic link to its visible label rather than
-        falling back to an `aria-label` copy of the same string. describedBy
-        (helper text / error) goes on the group container for the same
-        reason: there is no single control to carry it. -->
+        <!--
+          A radio group has no single labelable control, so the frame points the label's `for` at
+          nothing (labelFor false) and the group names itself with `aria-labelledby` against the
+          frame's label, which the frame hands out as `labelledBy`. describedBy goes on the group
+          container for the same reason.
+        -->
         <template #control="{ describedBy, labelledBy }">
             <RadioGroup
                 v-model="model"

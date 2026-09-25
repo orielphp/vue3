@@ -1,36 +1,23 @@
 <script setup lang="ts">
 /**
- * ADR-0075: previous and next record, inside the table's own filtered, ordered
- * set, with the reader's position in it.
+ * Previous and next record inside the table's filtered, ordered set, with the reader's position in
+ * it. Every decision is taken server side: the neighbours arrive as two resolved urls and the
+ * position as two numbers, since an order is SQL and cannot travel.
  *
- * Every decision here is already taken server side. The neighbours arrive as
- * two resolved urls and the position as two numbers, because an ORDER is SQL and
- * cannot travel, so this adapter draws a descriptor rather than computing one.
+ * An edge is an absent url, and the control is disabled rather than removed. Oriel does not wrap
+ * from first to last, because this chrome shows the position, and "Next" from "340 of 340" landing
+ * on "1 of 340" would contradict the number. A disabled control keeps the boundary legible and the
+ * chrome's width stable.
  *
- * AN EDGE IS AN ABSENT URL, and the control is DISABLED rather than removed.
- * The consumer this capability comes from wraps instead — previous from the
- * first record goes to the last — and Oriel deliberately does not, because this
- * chrome also shows the position: "Next" from "340 of 340" landing on "1 of 340"
- * would contradict the number beside it. A disabled control keeps the boundary
- * legible and the chrome's width stable between records.
+ * An enabled side is a real `<a href>`, so modifier and middle clicks work natively and only a
+ * plain click becomes an Inertia visit, as a table's row link does. A disabled side is a real
+ * `<button disabled>`, since a disabled anchor is still followable by keyboard and middle click.
  *
- * An enabled side is a real `<a href>`, so modifier and middle clicks keep
- * working natively and only the plain click is intercepted for an Inertia visit,
- * which is exactly what a table's row link does. A disabled side is a real
- * `<button disabled>` rather than an anchor carrying `aria-disabled`, because a
- * disabled anchor is still followable by keyboard and middle click.
+ * The test hooks are `data-record-nav`: the vendored Button sets its own `data-slot="button"`, and
+ * a second one on the same element would leave the surviving value to attribute-merge order.
  *
- * The test hooks are `data-record-nav` rather than `data-slot`: the vendored
- * Button sets its own `data-slot="button"`, and adding a second one to the same
- * element leaves which value survives up to attribute-merge order rather than to
- * this file.
- *
- * `disabled` is passed as `true` or `undefined`, never `false`. The vendored
- * Button forwards it through reka's `Primitive` as an ordinary attribute, and on
- * the `<a>` branch a literal `false` stringifies into `disabled="false"` — a
- * meaningless attribute on an anchor whose mere presence is the sort of thing a
- * stylesheet or an assistive technology can read as the opposite of what it
- * says. Caught by the edge fixture's own rendering test.
+ * `disabled` is `true` or `undefined`, never `false`: the vendored Button forwards it as an
+ * ordinary attribute, and on the `<a>` branch `false` stringifies into `disabled="false"`.
  */
 import { router } from "@inertiajs/vue3";
 import { ChevronLeftIcon, ChevronRightIcon } from "@lucide/vue";
@@ -61,15 +48,12 @@ const nextLabel = computed(() => props.labels?.next ?? "Next record");
 const staleLabel = computed(() => props.labels?.stale ?? "This record is no longer in the list you came from.");
 
 /**
- * The position readout, interpolated client side from the template the server
- * sent. That split is the house pattern for every chrome string carrying
- * replacements (the pagination summary is the worked example): the package
- * translation owns the wording and the order of the numbers, the renderer owns
- * the substitution.
+ * The position readout, interpolated client side from the server's template, the pattern for every
+ * chrome string with replacements (the pagination summary is the worked example): the translation
+ * owns the wording and number order, the renderer the substitution.
  *
- * No live region. A navigation here is a full document visit, so the readout is
- * simply read on arrival; announcing it would either duplicate that or fire on a
- * change the reader did not make.
+ * No live region: a navigation here is a full document visit, so the readout is read on arrival,
+ * and announcing it would duplicate that.
  */
 const positionLabel = computed(() => {
     if (props.position === undefined || props.total === undefined) {

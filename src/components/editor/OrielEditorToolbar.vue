@@ -4,54 +4,42 @@ import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
 
 /**
- * The toolbar BOTH editor fields render (ADR-0056 D4, generalised by ADR-0057).
+ * The toolbar both editor fields render. Everything in it is about toolbars rather than a
+ * particular editor (grouping, roving tabindex, target size, server-resolved labels); each editor
+ * passes its own icon map. v5 shares this surface on the PHP side (`InteractsWithToolbarButtons`)
+ * but not on the client, where its two editors have separate toolbar markup.
  *
- * WHY IT MOVED. ADR-0056 wrote this for the markdown editor, and everything in it
- * except one map turned out to be about toolbars rather than about markdown: the
- * grouping, the roving-tabindex keyboard model, the target size, and the
- * server-resolved labels. The one coupled part was a hardcoded icon map, so that
- * became a prop and the component became shared. Filament v5 factors the same
- * surface out on the PHP side (`InteractsWithToolbarButtons`) and NOT on the
- * client side, where its two editors have entirely separate toolbar markup.
+ * Oriel renders this rather than the library's: EasyMDE's toolbar emits FontAwesome classes, which
+ * this renderer does not ship, and Tiptap has no toolbar. Owning the markup puts the axe gate and
+ * target-size measurement on our side.
  *
- * ORIEL RENDERS THIS RATHER THAN THE LIBRARY'S OWN, and the reason is concrete
- * rather than stylistic: EasyMDE's toolbar emits FontAwesome icon classes and this
- * renderer ships no FontAwesome, while Tiptap ships no toolbar at all. Owning the
- * markup puts the axe gate and the target-size measurement on our side of the
- * line, which is also what standing rule 2 asks for.
+ * The keyboard model is the ARIA toolbar pattern, the widest divergence from v5: v5's rich editor
+ * gives every toolbar button `tabindex="-1"` with no roving tabindex or arrow-key handler, so its
+ * toolbar cannot be reached by Tab at all. Here it is one tab stop and the arrow keys rove within
+ * it, so `role="toolbar"` is accurate.
  *
- * THE KEYBOARD MODEL IS THE ARIA TOOLBAR PATTERN, and here the divergence from v5
- * is at its widest. v5's rich editor gives every toolbar button a hard-coded
- * `tabindex="-1"` with no roving tabindex and no arrow-key handler anywhere in its
- * JS (verified at v5.7.6: `RichEditorTool.php:219`, and grepping the component for
- * `keydown|ArrowRight|roving` finds only the comment explaining why `role=toolbar`
- * is withheld). The net effect there is not "many tab stops" but ZERO: the toolbar
- * cannot be reached by Tab at all. Here it is one tab stop and the arrow keys rove
- * within it, so `role="toolbar"` is accurate rather than aspirational.
- *
- * TARGET SIZE is `size-7` (28px), above the 24x24 CSS px floor WCAG 2.2 SC 2.5.8
- * sets. axe does not check target size at all, so it is measured in the visual
- * pass rather than assumed from the class name.
+ * Target size is `size-7` (28px), above WCAG 2.2 SC 2.5.8's 24px floor. axe does not check target
+ * size, so it is measured in the visual pass.
  */
 const props = defineProps<{
-    /** Grouped exactly as the wire carries them; the grouping draws the separators. */
+    /** Grouped as the wire carries them; the grouping draws the separators. */
     groups: string[][];
-    /** One icon per button name. Each editor owns its own vocabulary, so each owns its own map. */
+    /** One icon per button name; each editor owns its vocabulary and its map. */
     icons: Record<string, Component>;
     labels: Record<string, string>;
     toolbarLabel: string;
     disabled?: boolean;
     /**
-     * Which buttons are currently ON, for editors that have a selection state.
-     * The markdown editor passes nothing (a textarea has no "the cursor is inside
-     * bold text"); the rich editor passes Tiptap's `isActive` per button.
+     * Which buttons are on, for editors with a selection state. The markdown editor passes nothing
+     * (a textarea has no inside-bold state); the rich editor passes Tiptap's `isActive` per
+     * button.
      */
     active?: Record<string, boolean>;
 }>();
 
 const emit = defineEmits<{ (event: "action", button: string): void }>();
 
-/** The flat order the arrow keys walk, which crosses group boundaries as one row. */
+/** The flat order the arrow keys walk, crossing group boundaries as one row. */
 const flat = computed(() => props.groups.flat());
 
 const activeIndex = ref(0);
@@ -63,7 +51,7 @@ function setRef(button: string) {
     };
 }
 
-/** Roving tabindex: exactly one button is reachable by Tab, and it is the last one used. */
+/** Roving tabindex: exactly one button is reachable by Tab, the last one used. */
 function tabIndexFor(button: string): number {
     return flat.value[activeIndex.value] === button ? 0 : -1;
 }
@@ -75,7 +63,7 @@ function focusAt(index: number) {
         return;
     }
 
-    // Wraps, which is what the ARIA toolbar pattern specifies for a single-row toolbar.
+    // Wraps, as the ARIA toolbar pattern specifies for a single-row toolbar.
     activeIndex.value = (index + total) % total;
 
     const name = flat.value[activeIndex.value];
@@ -112,13 +100,10 @@ function onKeydown(event: KeyboardEvent, button: string) {
 }
 
 /**
- * `mousedown.prevent` on every button, and it is a correctness fix rather than a
- * flourish. A pointer press moves focus out of the editing surface BEFORE the
- * click handler runs, and a WYSIWYG command applies to the selection that press
- * has just destroyed: selecting a word and clicking Bold left the word unbolded.
- * The browser layer is what caught it, because nothing below that layer has a
- * real selection to lose. Preventing the default keeps focus and selection where
- * they were; keyboard focus is unaffected, so the roving tabindex still works.
+ * `mousedown.prevent` on every button, a correctness fix: a pointer press moves focus out of the
+ * editing surface before the click handler runs, and a WYSIWYG command applies to the selection
+ * that press destroyed, so a selected word clicked Bold stayed unbolded. Preventing the default
+ * keeps focus and selection; keyboard focus is unaffected.
  */
 function onActivate(button: string) {
     activeIndex.value = Math.max(0, flat.value.indexOf(button));
@@ -126,10 +111,9 @@ function onActivate(button: string) {
 }
 
 /**
- * `aria-pressed` only for buttons whose editor reports a toggle state. A button
- * that cannot be "on" (undo, attachFiles, a table insert) must not carry the
- * attribute at all, because `aria-pressed="false"` announces a toggle that is off
- * rather than a command.
+ * `aria-pressed` only for buttons whose editor reports a toggle state. A button that cannot be on
+ * (undo, attachFiles, a table insert) must not carry it, since `aria-pressed="false"` announces a
+ * toggle that is off rather than a command.
  */
 function pressedFor(button: string): boolean | undefined {
     return props.active === undefined ? undefined : (props.active[button] ?? undefined);

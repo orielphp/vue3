@@ -11,9 +11,8 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
-// Tabs walks its own wire subtree twice over: once to read each tab's props off
-// the raw nodes, and once for the T2 error match, which needs the field names
-// underneath each tab. Both need the node, not rendered children.
+// Tabs walks its own wire subtree twice: once for each tab's props, and once for the
+// concealed-error match, which needs the field names under each tab.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 interface TabBadge {
@@ -22,10 +21,8 @@ interface TabBadge {
     icon?: string;
 }
 
-// contained and scrollable both default to TRUE on the wire, so they are
-// minimised off it when the author leaves them alone. Vue coerces an absent
-// Boolean prop to false, which would invert both defaults, so the wire
-// defaults are restated here rather than inferred from undefined.
+// contained and scrollable default to true and are minimised off the wire. Vue coerces an absent
+// boolean prop to false, which would invert both, so withDefaults restates them.
 const props = withDefaults(
     defineProps<{
         label?: string;
@@ -45,9 +42,8 @@ const registry = () => injectedRegistry?.value ?? defaultRegistry();
 
 const instance = useId();
 
-// A tab's identity is its node key (ADR-0032 T1). The builder derives one from
-// the label, so a keyless tab means a label-less tab; fall back to its position
-// so the widget still functions rather than collapsing every panel onto "".
+// A tab's identity is its node key, derived by the builder from the label, so a keyless tab is a
+// label-less one; it falls back to its position rather than collapsing every panel onto "".
 const tabs = computed(() =>
     (props.node.children ?? []).map((child, index) => {
         const badge = child.props?.badge;
@@ -60,8 +56,8 @@ const tabs = computed(() =>
             badge: (typeof badge === "object" && badge !== null ? badge : undefined) as TabBadge | undefined,
             columns: child.props?.columns as number | Record<string, unknown> | undefined,
             nodes: child.children ?? [],
-            // ADR-0099: the panel's content follows on view. A hidden panel
-            // never intersects, so it loads when its tab is chosen.
+            // The panel's content follows on view; a hidden panel never intersects, so it loads
+            // when its tab is chosen.
             node: child,
             withheld: child.props?.withheld !== undefined,
         };
@@ -69,8 +65,8 @@ const tabs = computed(() =>
 );
 
 /**
- * The URL is only read for a tab the wire actually declares, so a stale or
- * hand-edited parameter falls back to activeTab rather than opening nothing.
+ * The URL is read only for a tab the wire declares, so a stale or hand-edited parameter falls back
+ * to activeTab.
  */
 function tabFromUrl(): string | undefined {
     if (props.tabQueryStringKey === undefined || typeof window === "undefined") {
@@ -83,7 +79,7 @@ function tabFromUrl(): string | undefined {
 }
 
 function initialTab(): string {
-    // activeTab is Filament's 1-indexed position, defaulting to the first tab.
+    // activeTab is v5's 1-indexed position, defaulting to the first tab.
     const position = (props.activeTab ?? 1) - 1;
 
     return tabFromUrl() ?? tabs.value[position]?.id ?? tabs.value[0]?.id ?? "";
@@ -91,9 +87,8 @@ function initialTab(): string {
 
 const active = ref(initialTab());
 
-// Persistence is a replaceState, not a visit: which tab you are on is
-// navigational state the URL should reproduce (ADR-0032 T3), but changing tabs
-// is not a navigation and must not push a history entry per click.
+// Persisted with replaceState, not a visit: the URL should reproduce which tab is open, but
+// changing tabs is not a navigation and must not push a history entry per click.
 watch(active, (value) => {
     if (props.tabQueryStringKey === undefined || typeof window === "undefined") {
         return;
@@ -104,12 +99,10 @@ watch(active, (value) => {
     window.history.replaceState(null, "", url.toString());
 });
 
-// The list clips rather than wraps, and its scrollbar chrome is off, so nothing
-// tells a keyboard user that the tab they just arrowed onto sits outside the
-// box. The browser does not scroll it in on focus here, which leaves the
-// focused trigger obscured (WCAG 2.4.11), so the adapter does it: `nearest` on
-// both axes, which is a no-op for a trigger already in view and never moves the
-// page for one that is.
+// The list clips rather than wraps and hides its scrollbar, so nothing tells a keyboard user that
+// the focused tab sits outside the box, and the browser does not scroll it in (WCAG 2.4.11). The
+// adapter scrolls it with `nearest` on both axes, a no-op for a trigger already in view that never
+// moves the page.
 const listRef = ref<{ $el?: HTMLElement } | null>(null);
 
 watch(active, (value) => {
@@ -136,20 +129,18 @@ const { hasErrors } = useConcealedErrors(regions, registry, (id) => {
     active.value = id;
 });
 
-// The error marker's icon is Oriel's own chrome, so it is imported directly
-// rather than resolved through the author-facing curated registry, the same way
-// the section's collapse chevron is: a host's registerIcons() must not be able
-// to change or remove what marks a failing tab.
+// The error marker's icon is Oriel's own chrome, imported directly rather than through the
+// author-facing registry, as the section's chevron is: a host's registerIcons() must not change
+// what marks a failing tab.
 const errorText = computed(() => props.translations?.hasErrors ?? "Contains errors");
 const describedById = (id: string) => `${instance}-${id}-errors`;
 </script>
 
 <template>
     <!--
-        unmountOnHide is off deliberately (ADR-0032 T1): reka unmounts an
-        inactive panel by default, which would drop each field adapter's local
-        state on every tab switch and leave an erroring field with no rendered
-        error at all. Filament renders every panel and hides it, and so do we.
+      unmountOnHide is off: reka unmounts an inactive panel by default, which would drop each
+      field's local state on every switch and leave an erroring field with no rendered error. v5
+      renders every panel and hides it, and so does this.
     -->
     <Tabs
         v-model="active"
@@ -158,31 +149,22 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
         :class="contained ? 'rounded-xl border bg-card p-4 text-card-foreground' : undefined"
     >
         <!--
-            Three rules, all of them about the scroll container `scrollable`
-            opens, and all of them adapter-layer overrides of vendored geometry
-            rather than edits to it.
+          Three adapter-level overrides of vendored geometry for the scroll container `scrollable`
+          opens.
 
-            The underline first. The vendored trigger carries a line-variant
-            underline at `after:bottom-[-5px]`, which hangs a pixel outside the
-            h-8 list. It is dead weight under `variant="default"`, the only
-            variant Oriel renders, where it is permanently `opacity-0`; but it
-            is real scrollable overflow, and it was the entire reason a list
-            that fits still drew a scrollbar. Exposing a line variant later
-            means revisiting this together with the list's height.
+          The underline: the vendored trigger carries a line-variant underline at
+          `after:bottom-[-5px]`, a pixel outside the h-8 list. It is always `opacity-0` under
+          `variant="default"`, the only variant Oriel renders, but it is real overflow and drew a
+          scrollbar on a list that fits. Exposing a line variant later means revisiting this with
+          the list's height.
 
-            Then the axis. CSS Overflow §3 promotes an untouched `visible` axis
-            to `auto` the moment the other one scrolls, so `overflow-x` alone
-            silently made the y axis scrollable too. Pinning y says out loud
-            that only x may ever scroll, and keeps a future overflowing
-            descendant from bringing the bar back.
+          The axis: CSS promotes an untouched `visible` axis to `auto` once the other scrolls, so
+          `overflow-x` alone made y scrollable too. Pinning y keeps only x scrollable.
 
-            Then the chrome. The list is a fixed h-8 strip, so a classic 15px
-            scrollbar takes half of it and crushes the triggers to 10px;
-            scrolling stays available through the wheel, the trackpad, and the
-            arrow keys. `scrollbar-width` is not a core utility on every
-            Tailwind v4 minor, so it is written as an arbitrary property rather
-            than raising the host's floor, and the webkit pseudo-element covers
-            the Safari versions that predate `scrollbar-width` support.
+          The chrome: the list is an h-8 strip, so a classic 15px scrollbar would crush the
+          triggers; scrolling stays available by wheel, trackpad and arrow keys. `scrollbar-width`
+          is written as an arbitrary property, since it is not a core utility on every Tailwind v4
+          minor, and the webkit pseudo-element covers older Safari.
         -->
         <TabsList
             ref="listRef"
@@ -209,11 +191,9 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                 </OrielBadge>
                 <component :is="tab.icon" v-if="tab.icon && tab.iconAfter" aria-hidden="true" />
                 <!--
-                    The error marker: a non-colour visual (the icon) plus text,
-                    because WCAG 1.4.1 forbids colour alone and ARIA 1.2
-                    deprecates aria-invalid on role="tab", so the text reaches
-                    assistive technology through aria-describedby rather than
-                    through an invalid state (ADR-0032 T2).
+                  The error marker: an icon plus text, because WCAG 1.4.1 forbids colour alone,
+                  and ARIA 1.2 deprecates aria-invalid on role="tab", so the text reaches
+                  assistive technology through aria-describedby.
                 -->
                 <template v-if="hasErrors(tab.id)">
                     <TriangleAlert class="size-4 shrink-0 text-destructive" aria-hidden="true" data-oriel-tab-error />

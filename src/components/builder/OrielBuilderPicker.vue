@@ -12,25 +12,19 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 
 /**
- * The builder's block picker (ADR-0043), extracted so the bottom add control and
- * the between-item controls are ONE menu rather than two that drift.
+ * The builder's block picker, shared so the bottom add control and the between-item controls are
+ * one menu. Its logic lives here: the per-entry cap, the picker's width and grid, the label and
+ * the icon resolution. Internal, never registered or exported.
  *
- * It is extracted rather than duplicated because its logic moved with it: the
- * per-entry cap, the picker's own width and grid, the label, and the icon
- * resolution are all decisions the menu makes and neither caller should repeat.
- * It is internal, so it is never registered and never exported, and it adds no
- * public surface (ADR-0016).
- *
- * WHAT IT DOES NOT OWN is which position a chosen block lands at. The caller
- * passes a handler, which is what lets the same menu append at the end for one
- * caller and splice after item N for another.
+ * It does not own where a chosen block lands: the caller passes a handler, so the same menu
+ * appends at the end for one caller and splices after item N for another.
  */
 defineProps<{
     entries: ReadonlyArray<{
         template: OrielNode;
         blockType: string;
         label: string;
-        /** The icon's NAME; resolved here, where the menu actually paints. */
+        /** The icon's name, resolved here where the menu paints. */
         icon: string | null;
         maxItems?: number;
     }>;
@@ -43,12 +37,9 @@ defineProps<{
     /** The trigger's visible word, when it shows one. */
     triggerLabel?: string;
     /**
-     * The trigger's accessible name. It is separate from the visible word because
-     * the between-item triggers show no word at all and still need naming, and
-     * because N triggers reading "Add block" is a list a screen reader cannot
-     * navigate. This is where Oriel goes past v5, which gives every between-slot
-     * one shared label from a single translation key and leaves DOM order to do
-     * the disambiguating.
+     * The trigger's accessible name, separate from the visible word because the between-item
+     * triggers show no word and still need naming, and N triggers reading "Add block" are a list a
+     * screen reader cannot navigate. v5 gives every between-slot one shared label.
      */
     triggerAriaLabel?: string;
     /** Icon-only, for the between-item slots, which have no room for a word. */
@@ -62,10 +53,11 @@ const emit = defineEmits<{ choose: [template: OrielNode] }>();
 </script>
 
 <template>
-    <!-- Non-modal, the ADR-0015 finding: reka's modal path calls useHideOthers,
-    which aria-hides the focusable page behind the menu and fails axe's
-    aria-hidden-focus. On a form page that means the whole form. DismissableLayer
-    still handles Escape and outside click, so dismissal is unchanged. -->
+    <!--
+      Non-modal: reka's modal path calls useHideOthers, which aria-hides the focusable page behind
+      the menu, on a form page the whole form, and fails axe's aria-hidden-focus. DismissableLayer
+      still handles Escape and outside click.
+    -->
     <DropdownMenu :modal="false">
         <DropdownMenuTrigger as-child>
             <Button
@@ -83,11 +75,9 @@ const emit = defineEmits<{ choose: [template: OrielNode] }>();
         </DropdownMenuTrigger>
 
         <!--
-            The width classes ride the CONTENT (the panel that paints), and the
-            entry grid rides a wrapper that holds only the entries, so the label
-            above it spans the menu whatever the track count. Both are inert until
-            the wire declares them: an undeclared picker keeps the vendored
-            trigger-width menu it has always had.
+          The width classes ride the content, the panel that paints, and the entry grid rides a
+          wrapper holding only the entries, so the label above spans the menu whatever the track
+          count. Both are inert until declared, keeping the vendored trigger-width menu otherwise.
         -->
         <DropdownMenuContent align="start" data-slot="oriel-builder-picker" :class="widthClass">
             <DropdownMenuLabel>{{ menuLabel }}</DropdownMenuLabel>

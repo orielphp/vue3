@@ -7,14 +7,13 @@ import { orielFormKey } from "@/composables/orielForm";
 import { isDev, type OrielNode } from "@/protocol";
 
 /**
- * What a withheld container draws in place of its content (ADR-0099 member 10):
- * the deferred region's own skeleton, announced the same way, asking for the
- * content once it enters the viewport, as v5.8.0's schema deferral does.
+ * What a withheld container draws in place of its content: the deferred region's skeleton,
+ * announced the same way, asking for the content once it enters the viewport, as v5's schema
+ * deferral does.
  *
- * Its OWN IntersectionObserver rather than Inertia's WhenVisible, because
- * WhenVisible disconnects in `onFinish` even when the request failed (ADR-0070
- * D4a). This one keeps observing, so leaving the viewport and coming back
- * retries, which is v5's rule (`schemas/resources/js/index.js:129-131`).
+ * Its own IntersectionObserver rather than Inertia's WhenVisible, which disconnects in `onFinish`
+ * even when the request failed. This one keeps observing, so leaving the viewport and returning
+ * retries, v5's rule.
  */
 const props = defineProps<{
     /** The withheld container's own node: its key names it, and a new object means a new response. */
@@ -23,13 +22,12 @@ const props = defineProps<{
 
 const registry = useOrielDeferredRegistry();
 const scope = useOrielReloadScope();
-// Inside a form, the form decides how the content is fetched (ADR-0103).
+// Inside a form, the form decides how the content is fetched.
 const form = inject(orielFormKey, undefined);
 const page = usePage();
 const skeleton = ref<InstanceType<typeof OrielRegionSkeleton> | null>(null);
 
-// The region skeleton's own shared chrome, so the two placeholders say the same
-// thing in every locale (ADR-0070 D3).
+// The region skeleton's shared chrome, so the two placeholders say the same thing in every locale.
 const label = computed<string>(() => {
     const shared = page.props.oriel as { regions?: { loading?: string } } | undefined;
 
@@ -71,10 +69,9 @@ onMounted(() => {
     observer.observe(element);
 });
 
-// A newer response that still withholds this container while it is on screen.
-// The observer does not fire again for a box that never left the viewport, so
-// the ask is renewed here, and a follow-up sent from the older page state is
-// replaced rather than left to land after it.
+// A newer response that still withholds this container while it is on screen: the observer does
+// not fire again for a box that never left the viewport, so the ask is renewed here, replacing a
+// follow-up sent from the older page state.
 watch(
     () => props.node,
     () => {
@@ -84,8 +81,8 @@ watch(
     },
 );
 
-// A follow-up Inertia cancelled while this was on screen is asked for again at
-// the next response; off screen, the observer asks when it comes back.
+// A follow-up Inertia cancelled while on screen is asked for again at the next response; off
+// screen, the observer asks when it returns.
 watch(
     () => registry?.responses.value,
     () => {

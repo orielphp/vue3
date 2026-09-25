@@ -25,24 +25,19 @@ import { gridColumnsClasses } from "@/lib/gridClasses";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { TableTr } from "@/lib/tableTranslations";
 
-// The A1-right-slot column manager (ADR-0025): visibility checkboxes for the
-// toggleable columns and a reset. Reordering is a header interaction (the grip
-// handle), not part of this dropdown, matching the ADR-0025 D2 divergence from
-// Filament's in-dropdown reorder. Non-modal so the trigger stays in the tab
-// order and the overlay does not aria-hidden the toolbar (the axe pattern the
-// bulk-actions menu already follows).
-//
-// ADR-0082 adds the chrome around it: a staged mode behind an Apply control
-// (the DEFAULT since that record, matching v5 and breaking what shipped
-// before), a modal layout beside the dropdown, the reset's position, the
-// list's own column count, and the trigger's icon.
+// The column manager: visibility checkboxes for the toggleable columns and a reset. Reordering is
+// a header interaction (the grip), not part of this dropdown, a divergence from v5's in-dropdown
+// reorder. Non-modal so the trigger stays in the tab order and the overlay does not aria-hide the
+// toolbar. Its chrome: a staged mode behind an Apply control (the default, as in v5), a modal
+// layout beside the dropdown, the reset's position, the list's column count, and the trigger's
+// icon.
 const props = defineProps<{
     columns: { key: string; label?: string }[];
     isHidden: (key: string) => boolean;
     toggle: (key: string) => void;
     reset: () => void;
     tr: TableTr;
-    /** ADR-0082's manager chrome, absent entirely on a table that set none. */
+    /** The manager chrome, absent on a table that set none. */
     chrome?: {
         deferred?: boolean;
         layout?: string;
@@ -54,26 +49,23 @@ const props = defineProps<{
 
 const chrome = computed(() => props.chrome ?? {});
 
-// Deferred is the DEFAULT since ADR-0082, so the wire carries only the opt-out
-// and an absent key means staged. That polarity is the server's canonical form
-// rather than a convenience: `deferred: false` is the departure.
+// Staged is the default, so the wire carries only the opt-out, `deferred: false`, and an absent
+// key means staged.
 const deferred = computed(() => chrome.value.deferred !== false);
 const asModal = computed(() => chrome.value.layout === "modal");
-// Header is the default, v5's, since the ADR-0082 amendment of 2026-09-23, so
-// the wire carries only the footer opt-in and an absent key means header.
+// Header is the default, v5's, so the wire carries only the footer opt-in.
 const resetInFooter = computed(() => chrome.value.resetPosition === "footer");
 const triggerIcon = computed(() => (chrome.value.triggerIcon === undefined ? null : resolveIcon(chrome.value.triggerIcon)));
 
-// The manager's own list grid, meaningful in the modal layout alone (the server
-// refuses the pair otherwise), over the shared ADR-0028 grid vocabulary.
+// The manager's list grid, meaningful in the modal layout alone (the server refuses it otherwise),
+// over the shared grid vocabulary.
 const listClasses = computed(() => (chrome.value.columns === undefined ? [] : gridColumnsClasses(chrome.value.columns, 1)));
 
 /**
- * The STAGED set, which is what makes this deferred rather than instant: while
- * the surface is open the reader's clicks land here, and Apply replays them
- * onto the real state in one go. Keyed by column, holding the hidden-ness the
- * reader asked for, and seeded from the live state each time the surface opens
- * so a dismissal discards rather than half-applies.
+ * The staged set, which makes this deferred rather than instant: while the surface is open the
+ * reader's clicks land here, and Apply replays them onto the real state at once. Keyed by column,
+ * holding the requested hidden-ness, and seeded from live state each time the surface opens so a
+ * dismissal discards rather than half-applies.
  */
 const staged = ref(new Map<string, boolean>());
 const open = ref(false);
@@ -104,9 +96,8 @@ function onToggle(key: string): void {
     staged.value = next;
 }
 
-// Apply walks the staged set and toggles only what actually differs, so the one
-// real state change is the reader's whole intent rather than a replay of every
-// column they happened to click twice.
+// Apply toggles only what differs, so the one real state change is the reader's whole intent
+// rather than a replay of every column clicked twice.
 function apply(): void {
     for (const [key, hidden] of staged.value) {
         if (hidden !== props.isHidden(key)) {
@@ -135,9 +126,10 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
 </script>
 
 <template>
-    <!-- The MODAL layout (ADR-0082). The body is the same list of toggles the
-    dropdown draws; what the modal buys is room, which is why the list's own
-    column count is refused outside it. -->
+    <!--
+      The modal layout. The body is the dropdown's list of toggles; what the modal buys is room,
+      which is why the list's column count is refused outside it.
+    -->
     <Dialog v-if="asModal" v-model:open="open">
         <DialogTrigger as-child>
             <Button variant="outline" size="icon" data-slot="table-column-manager-trigger" :aria-label="managerLabel" :title="managerLabel">
@@ -167,11 +159,11 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
                 </label>
             </div>
 
-            <!-- Apply, then Reset: v5's footer order on both controls
-            (column-manager/index.blade.php:59-75), and the filter form's. The
-            MODAL always puts its reset here, whatever the position says, which
-            is v5's own modal (HasColumnManager.php:257-264); the server refuses
-            a position on this layout (ADR-0097). -->
+            <!--
+              Apply, then Reset: v5's footer order, and the filter form's. The modal always puts
+              its reset here whatever the position says, as v5's modal does; the server refuses a
+              position on this layout.
+            -->
             <DialogFooter>
                 <Button v-if="deferred" size="sm" data-slot="table-column-manager-apply" @click="apply">
                     {{ applyLabel }}

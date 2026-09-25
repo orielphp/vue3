@@ -7,11 +7,10 @@ import type { OrielRegistry } from "@/registry";
 import { defaultRegistry, registryKey } from "@/registry";
 
 /**
- * Props the resolved component declares, or null when it declares none
- * (functional or attrs-based components). With a declaration, wire props
- * outside it are dropped per ADR-0002 (renderers MUST ignore unknown
- * props) so they never fall through as DOM attributes; without one,
- * "unknown" is undecidable and all wire props pass through.
+ * Props the resolved component declares, or null when it declares none (functional or attrs-based
+ * components). With a declaration, wire props outside it are dropped (renderers must ignore
+ * unknown props), so they never fall through as DOM attributes; without one, all wire props pass
+ * through.
  */
 function declaredPropNames(component: Component): string[] | null {
     const props = (component as { props?: unknown }).props;
@@ -32,19 +31,11 @@ function declaredPropNames(component: Component): string[] | null {
 }
 
 /**
- * The production notice's copy and surface (ADR-0077 D4).
- *
- * HARD-CODED ENGLISH, unlike its sibling in the ADR-0074 family, and the
- * asymmetry is forced rather than chosen. The orphan notice's copy rides
- * `translations.orphanErrors` because a Form node is always on the wire to
- * carry it; this notice fires precisely when a node's TYPE is unknown, so
- * there is no component to have carried a translated string and no wire key
- * that could hold one without the server predicting its own renderer's gaps.
- * D4 scoped this member protocol-free for that reason. A consumer needing it
- * localised registers its own component for the type, which is the fix anyway.
- *
- * The classes are the orphan notice's own, minus the flex column it needs for
- * a list: one message, so one paragraph's worth of box.
+ * The production notice's copy and surface. Hard-coded English, unlike the orphan-errors notice,
+ * whose copy rides `translations.orphanErrors` on the always-present Form node: this notice fires
+ * precisely when a node's type is unknown, so no component carried a translated string. A consumer
+ * needing it localised registers a component for the type, which is the fix anyway. The classes
+ * are the orphan notice's, minus its list's flex column.
  */
 const UNRENDERABLE_MESSAGE = "Part of this page could not be displayed.";
 
@@ -71,9 +62,8 @@ const OrielNodeRenderer = defineComponent({
         const shown = shallowRef<OrielNode | null>(null);
         let decide: ((next: OrielNode, previous: OrielNode) => boolean) | null = null;
 
-        // Sync, so the choice is made before the new node draws: a later flush
-        // would paint the rebuilt node for a frame, which is the flash the hold
-        // exists to prevent.
+        // Sync, so the choice is made before the new node draws; a later flush would paint the
+        // rebuilt node for a frame, the flash the hold prevents.
         watch(
             () => props.node,
             (next, previous) => {
@@ -84,9 +74,8 @@ const OrielNodeRenderer = defineComponent({
             { flush: "sync" },
         );
 
-        // Provided by every position; only the component drawn directly here
-        // reads it, because the nearest provider of each component is its own
-        // position's renderer.
+        // Provided by every position; only the component drawn directly here reads it, since each
+        // component's nearest provider is its own position's renderer.
         provide(orielNodeHoldKey, {
             drawn: () => shown.value ?? props.node,
             show: (node) => {
@@ -97,8 +86,7 @@ const OrielNodeRenderer = defineComponent({
             },
         });
 
-        // .value is read inside the render function so a swapped registry
-        // re-renders the tree.
+        // .value is read inside the render function so a swapped registry re-renders the tree.
         return () => renderNode(shown.value ?? props.node, injected?.value ?? defaultRegistry());
     },
 });
@@ -113,26 +101,16 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
     const component = registry.resolve(node.type);
 
     if (component === undefined) {
-        // ADR-0002 gave development a visible fallback and production a log.
-        // ADR-0077 D4 closed the other half of that: a log is invisible to a
-        // READER, so an unregistered or misspelled type made the node
-        // DISAPPEAR in production, which is ADR-0074's own motivating shape —
-        // "the page drew nothing" — reached by a different route. ADR-0074's
-        // instrument cannot see it, because that notice is scoped to
-        // validation error keys against rendered field names.
-        //
-        // Children are still never rendered: they may be slot fragments that
-        // are meaningless without the type's semantics.
+        // Development shows a visible fallback and production logs; production also shows a
+        // notice, because a log is invisible to a reader and an unknown or misspelled type would
+        // otherwise make the node disappear. Children are never rendered: they may be slot
+        // fragments meaningless without the type's semantics.
         console.warn(`[oriel] Unknown component type "${node.type}".`);
 
-        // WHAT EACH MODE SAYS, and the split is the existing isDev() one
-        // rather than a new switch. Development keeps naming the type, which
-        // is what it has always done and what a developer needs. Production
-        // says something true to a reader and names nothing: a wire type is a
-        // developer's identifier, often an application's own namespace, and
-        // it belongs in a reader's page no more than a stack trace does. The
-        // console.warn above carries it in BOTH modes, so nothing is lost for
-        // whoever is debugging the incident.
+        // Development names the type, which a developer needs. Production says something true and
+        // names nothing: a wire type is a developer's identifier, often an application's own
+        // namespace, and belongs in a reader's page no more than a stack trace. The console.warn
+        // above carries it in both modes.
         return isDev()
             ? h(
                 "div",
@@ -142,10 +120,8 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
             : h(
                 "div",
                 {
-                    // role=alert, as ADR-0074 D6 chose for the orphan notice:
-                    // this is the same class of failure said to the same
-                    // reader, and it must announce wherever it lands in the
-                    // tree, since a node can be anywhere.
+                    // role=alert, as for the orphan-errors notice: the same class of failure said
+                    // to the same reader, announced wherever it lands.
                     role: "alert",
                     class: UNRENDERABLE_CLASS,
                     "data-slot": "oriel-unrenderable-node",
@@ -167,9 +143,9 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
         }
     }
 
-    // Structural components (e.g. OrielForm) that must read their own wire
-    // subtree opt in with a static `orielReceivesNode` and receive the raw
-    // node. It is not a wire prop, so it is injected after prop filtering.
+    // Structural components (OrielForm) that must read their own wire subtree opt in with a static
+    // `orielReceivesNode` and receive the raw node. It is not a wire prop, so it is injected after
+    // prop filtering.
     if ((component as { orielReceivesNode?: boolean }).orielReceivesNode === true) {
         componentProps.node = node;
     }
@@ -194,9 +170,8 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
     }
 
     for (const [name, children] of Object.entries(node.slots ?? {})) {
-        // "default" is forbidden in the slots map (default content is
-        // always children); tolerant runtime skips it rather than letting
-        // hostile input clobber the default slot.
+        // "default" is forbidden in the slots map (default content is always children); the
+        // tolerant runtime skips it rather than let hostile input clobber the default slot.
         if (name === "default" || !Array.isArray(children) || children.length === 0) {
             continue;
         }

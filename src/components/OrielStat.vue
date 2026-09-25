@@ -10,13 +10,9 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 
 /**
- * ADR-0059: one tile of a stats overview.
- *
- * There is no widget container above this, which is the composition finding
- * rather than an omission: v5's `StatsOverviewWidget` is a Section with a
- * computed column count and `contained(false)`, so the grouping is an ordinary
- * ADR-0028 Grid and the card belongs to the tile. `ui/card` is the same
- * vendored primitive `OrielSection` builds on.
+ * One tile of a stats overview. There is no widget container above it: v5's `StatsOverviewWidget`
+ * is a Section with a computed column count and `contained(false)`, so the grouping is an ordinary
+ * Grid and the card belongs to the tile. `ui/card` is the primitive OrielSection builds on.
  */
 const props = defineProps<{
     label?: string;
@@ -46,8 +42,8 @@ useOrielPoll(
     computed(() => props.pollingInterval),
 );
 
-// Guarded rather than resolving an empty name: resolveIcon() warns on an
-// unknown one, and "no icon declared" is not an unknown icon.
+// Guarded rather than resolving an empty name: resolveIcon() warns on an unknown one, and no icon
+// is not an unknown icon.
 const iconComponent = computed(() => (props.icon === undefined ? null : resolveIcon(props.icon)));
 const descriptionIconComponent = computed(() => (props.descriptionIcon === undefined ? null : resolveIcon(props.descriptionIcon)));
 
@@ -80,23 +76,20 @@ const SIZES: Record<string, string> = {
 
 const descriptionBefore = computed(() => props.descriptionIconPosition === "before");
 
-// ---- the sparkline ----
+// The sparkline.
 
 const canvas = useTemplateRef<HTMLCanvasElement>("canvas");
 const container = useTemplateRef<HTMLElement>("container");
 
-// shallowRef and never a deep ref: Chart.js keeps internal identity across
-// updates, and a reactive Proxy around the instance breaks it, the same trap
-// ADR-0057 recorded for the Tiptap editor.
+// shallowRef, never a deep ref: a reactive Proxy around the Chart.js instance breaks its internal
+// identity, as with the Tiptap editor.
 const sparkline = shallowRef<ChartLike | undefined>();
 const failed = ref(false);
 
 /**
- * v5 marks this canvas `aria-hidden="true"` and comments it decorative, on the
- * reasoning that the label and value already carry the information. That is
- * right, and it is reproduced verbatim: unlike the chart node, whose numbers
- * exist nowhere else on the page, a sparkline is a restatement of a trend the
- * description usually names in words.
+ * v5 marks this canvas `aria-hidden="true"` as decorative, since the label and value carry the
+ * information, and so does this: unlike a chart node, whose numbers exist nowhere else, a
+ * sparkline restates a trend the description usually names.
  */
 async function draw(values: number[]): Promise<void> {
     const element = canvas.value;
@@ -107,11 +100,8 @@ async function draw(values: number[]): Promise<void> {
     }
 
     try {
-        // The WHOLE body is guarded, not only the import: a throw inside an
-        // async draw() is an unhandled rejection that surfaces nowhere, which
-        // is how a getComputedStyle() call against a component instance rather
-        // than an element left this canvas silently blank while every test in
-        // the suite stayed green.
+        // The whole body is guarded, not only the import: a throw inside an async draw() is an
+        // unhandled rejection that surfaces nowhere and leaves the canvas silently blank.
         const Chart = await loadChart();
 
         sparkline.value?.destroy();
@@ -143,16 +133,14 @@ async function draw(values: number[]): Promise<void> {
             },
         });
     } catch {
-        // chart.js is an OPTIONAL peer, so a consumer who renders a sparkline
-        // without installing it gets a tile with no trend rather than a broken
-        // page. The label and value, which are what the tile is for, are
-        // untouched.
+        // chart.js is an optional peer, so without it the tile shows no trend and the label and
+        // value are untouched.
         failed.value = true;
     }
 }
 
-// onMounted for the first draw, never an immediate watcher: an immediate one
-// runs before the template ref exists and leaves a permanently blank canvas.
+// onMounted for the first draw, never an immediate watcher, which runs before the template ref
+// exists and leaves the canvas blank.
 let unsubscribeTheme: (() => void) | undefined;
 
 onMounted(() => {
@@ -160,8 +148,7 @@ onMounted(() => {
         void draw(props.chart ?? []);
     }
 
-    // Same reason as the chart: the stroke is a resolved literal, so a theme
-    // flip repaints rather than recolours.
+    // As for the chart: the stroke is a resolved literal, so a theme flip repaints.
     unsubscribeTheme = onOrielThemeChange(() => {
         if ((props.chart?.length ?? 0) > 0) {
             void draw(props.chart ?? []);
@@ -192,17 +179,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <!-- h-full so tiles in one grid row share a height: a sparkline on one
-    tile would otherwise make its whole row ragged. -->
+    <!--
+      h-full so tiles in one grid row share a height; a sparkline on one tile would otherwise make
+      the row ragged.
+    -->
     <Card data-slot="stat" class="h-full gap-0 py-4">
         <CardContent class="px-4">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p data-slot="stat-label" class="text-muted-foreground truncate text-sm font-medium">{{ label }}</p>
 
-                    <!-- The value is the tile's content, so a url wraps IT and
-                    not the card: an anchor around a box that also holds an
-                    action would nest two interactive controls. -->
+                    <!--
+                      The value is the tile's content, so a url wraps it and not the card: an
+                      anchor around a box that also holds an action would nest two controls.
+                    -->
                     <component
                         :is="url === undefined ? 'p' : 'a'"
                         data-slot="stat-value"
@@ -251,8 +241,7 @@ onUnmounted(() => {
                 />
             </div>
 
-            <!-- Decorative, exactly as v5 marks its own: the label and value
-            above already carry what the trend says. -->
+            <!-- Decorative, as v5 marks it: the label and value carry what the trend says. -->
             <div v-if="(props.chart?.length ?? 0) > 0 && !failed" ref="container" data-slot="stat-chart" class="mt-3 h-10">
                 <canvas ref="canvas" aria-hidden="true" />
             </div>

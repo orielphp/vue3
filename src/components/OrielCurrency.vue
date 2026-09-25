@@ -7,40 +7,27 @@ import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 
 /**
- * The monetary amount field (ADR-0076).
+ * The monetary amount field.
  *
- * THE VALUE IS A DECIMAL STRING IN MAJOR UNITS and the library speaks NUMBERS,
- * so this component owns the boundary between them. That boundary is the whole
- * point of the field: Filament v5's documented way to capture money is
- * `->mask(RawJs::make('$money($input)'))`, and its own docs admit "Alpine.js
- * will send the entire masked value to the server", with `stripCharacters()` a
- * separate call the author must remember. A field that submits `"$1,234.50"`
- * where it promised `"1234.50"` is the defect this design exists to refuse, so
- * the formatted string is never what leaves here.
+ * The value is a decimal string in major units and the library speaks numbers, so this component
+ * owns the boundary. v5's documented approach is `->mask(RawJs::make('$money($input)'))`, whose
+ * docs admit the entire masked value is sent to the server; a field submitting `"$1,234.50"` where
+ * it promised `"1234.50"` is the defect refused here, so the formatted string never leaves.
  *
- * VERBATIM IS PRESERVED WHERE NOTHING CHANGED. A stored `"1234.50"` round-trips
- * through the library's number as `1234.5`, and writing that back would edit a
- * value the reader never touched — a trailing zero is not a difference worth
- * rewriting someone's data for. So the model is written only when the NUMERIC
- * value actually moves; an untouched field submits exactly the string it was
- * given, which is what ADR-0066's "Oriel converts nothing on the way in" means
- * on a field whose control happens to think in floats.
+ * Verbatim is preserved where nothing changed: a stored `"1234.50"` round-trips through the
+ * library as `1234.5`, so the model is written only when the numeric value moves, and an untouched
+ * field submits the string it was given.
  *
- * THE LIBRARY IS OPTIONAL AND SO IS ITS CHUNK. `vue-currency-input` is the
- * fourth standing-rule-2 exception, an optional peer dependency reached only
- * through the async component below. A consumer who never renders a currency
- * field downloads none of it, and one who has not installed it at all still
- * gets a working field: the fallback is the same vendored `Input` bound
- * directly to the decimal string, which loses the grouping and the caret
- * arithmetic the exception was granted for and loses nothing else. The value
- * contract is identical on both paths, which is what makes the fallback a
- * degradation rather than a second behaviour.
+ * The library is optional, and so is its chunk: `vue-currency-input` is an optional peer
+ * dependency reached only through the async component below. Without it, the fallback is the
+ * vendored `Input` bound to the decimal string, losing grouping and caret arithmetic and nothing
+ * else; the value contract is identical on both paths.
  */
 defineOptions({ orielReceivesNode: true });
 
 const props = defineProps<OrielFieldProps & {
     default?: string;
-    /** ISO 4217, absent at USD per the wire's canonical form. */
+    /** ISO 4217, absent at USD. */
     currency?: string;
     locale?: string;
     decimalPlaces?: number;
@@ -54,9 +41,8 @@ const { model, error, errors, validate, blurred } = useOrielField<string>(() => 
 const currency = computed(() => props.currency ?? "USD");
 
 /**
- * The fraction digits, read off `Intl` rather than sent. JPY resolves to 0, USD
- * to 2 and BHD to 3 with no table on either side of the wire, which is why
- * `decimalPlaces()` is an override in core rather than the channel.
+ * The fraction digits, read off `Intl` rather than sent: JPY resolves to 0, USD to 2 and BHD to 3,
+ * which is why `decimalPlaces()` is an override in core rather than the channel.
  */
 const places = computed(() => {
     if (props.decimalPlaces !== undefined) {
@@ -67,9 +53,9 @@ const places = computed(() => {
         return new Intl.NumberFormat(props.locale, { style: "currency", currency: currency.value })
             .resolvedOptions().minimumFractionDigits ?? 2;
     } catch {
-        // An engine that does not know the code: V8 ships 162 currencies where
-        // the server's ICU holds far more, so a code valid on one side can be
-        // unknown on the other. Two decimals is the majority shape.
+        // An engine that does not know the code: V8 ships fewer currencies than the server's ICU,
+        // so a code valid on one side can be unknown on the other. Two decimals is the majority
+        // shape.
         return 2;
     }
 });
@@ -118,10 +104,9 @@ function onBlur(): void {
 }
 
 /**
- * The optional peer dependency, loaded on first render of a currency field.
- * `errorComponent` is deliberately absent: a consumer without the package
- * should get the working fallback below, not an error slot, so the failure is
- * tracked here and the template chooses.
+ * The optional peer dependency, loaded on first render. `errorComponent` is absent so a consumer
+ * without the package gets the working fallback, not an error slot; the failure is tracked here
+ * and the template chooses.
  */
 const unavailable = shallowRef(false);
 

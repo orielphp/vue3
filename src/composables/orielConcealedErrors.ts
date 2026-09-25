@@ -5,33 +5,22 @@ import type { OrielRegistry } from "@/registry";
 import type { OrielNode } from "@/protocol";
 
 /**
- * The ADR-0032 T2 mechanism: a container that can conceal part of a form must
- * never let a validation failure hide inside it.
+ * A container that can conceal part of a form must never let a validation failure hide inside it.
  *
- * A concealing container (a Tabs, a collapsed Section) walks its own wire
- * subtree collecting the field names underneath each concealable region, matches
- * them against the enclosing form's error bag, and reveals the first region
- * carrying an error. Filament v5 solves the same problem with one generic
- * mechanism shared by Tabs, Wizard steps, and collapsible Sections (a DOM walk
- * dispatching an `expand` event off the first `[data-validation-error]`); this
- * is that idea expressed in the renderer's own terms, where the error bag is
- * already reactive data rather than something to be read back out of the DOM.
+ * A concealing container (Tabs, a collapsed Section) walks its own subtree collecting the field
+ * names under each concealable region, matches them against the form's error bag, and reveals the
+ * first region carrying an error. v5 shares one mechanism across Tabs, Wizard steps and
+ * collapsible Sections (a DOM walk dispatching `expand` from the first `[data-validation-error]`);
+ * here the error bag is already reactive data.
  *
- * Two properties matter and are unit-tested:
- *
- *   - Dotted child keys count. A compound field's failure arrives keyed
- *     `skills.0` or `metadata.apiKey` (ADR-0027 D2), so matching only exact
- *     field names would miss exactly the errors a compound field aggregates.
- *     The form context's errorsFor() already folds children under their field,
- *     so asking it per collected name is enough.
- *   - Revealing fires on a CHANGE of the erroring set, not on every render.
- *     Re-revealing on each reactive tick would fight a user who deliberately
- *     switched away from the erroring region to look at something else, so a
- *     manual switch after a failed submit is never yanked back; a fresh submit
- *     that changes which regions are failing reveals again.
+ * Two properties are unit-tested. Dotted child keys count: a compound field's failure arrives
+ * keyed `skills.0` or `metadata.apiKey`, and errorsFor() folds children under their field, so
+ * asking it per collected name is enough. And revealing fires on a change of the erroring set, not
+ * every render, so a reader who switched away from the erroring region is never yanked back; a
+ * fresh submit that changes which regions fail reveals again.
  */
 export interface ConcealableRegion {
-    /** Stable identity: a tab's node key, or the section's own storage key. */
+    /** Stable identity: a tab's node key, or the section's storage key. */
     readonly id: string;
     /** The region's wire subtree, walked for field names. */
     readonly nodes: readonly OrielNode[];
@@ -45,10 +34,8 @@ export interface ConcealedErrors {
 }
 
 /**
- * Collects every field name in a wire subtree, gated on the registry knowing the
- * node type as a field. Gating on the registry rather than on "has a name prop"
- * keeps a non-field node that happens to carry a name (a table, for instance)
- * out of the match set.
+ * Collects every field name in a subtree, gated on the registry knowing the node type as a field,
+ * so a non-field node carrying a name (a table) stays out of the match set.
  */
 export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRegistry, into: string[] = []): string[] {
     for (const node of nodes) {
@@ -58,9 +45,8 @@ export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRe
             into.push(name);
         }
 
-        // A create-option form (ADR-0046) rides its select's children but belongs
-        // to a different request, so its field names are not this form's and must
-        // not join a step's validation scope or an error-reveal match set.
+        // A create-option form rides its select's children but belongs to another request, so its
+        // names join neither a step's validation scope nor an error-reveal match.
         if (node.props?.createOption === undefined) {
             collectFieldNames(node.children ?? [], registry, into);
 
@@ -74,28 +60,17 @@ export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRe
 }
 
 /**
- * Collects the field names an enclosing form can DRAW A MESSAGE ON, which is a
- * different question from collectFieldNames() above and answers it with a
- * different walk (ADR-0074).
+ * Collects the field names an enclosing form can draw a message on, a different question from
+ * collectFieldNames() above. This walk stops at a field rather than descending: a field's name
+ * already covers every key beneath it, since the form context folds dotted child keys under their
+ * field, so `lines` answers for `lines.4.hours`.
  *
- * The difference is one line: this walk STOPS AT A FIELD rather than descending
- * through it. A field's own name already covers every key beneath it, because
- * the form context folds dotted child keys under their field (errorsFor(),
- * ADR-0027 D2), so `lines` answers for `lines.4.hours` and descending adds
- * nothing.
- *
- * WHERE IT STOPS MATTERING, measured rather than assumed. A repeater's expanded
- * rows and its template both carry QUALIFIED names on the wire
- * (`items.0.title`, `items.*.title` — see fixtures/nodes/repeater.json), so
- * descending through a repeater could not mask a top-level key even if it
- * happened. The case that is real is a Select's create-option schema, which
- * rides in a `create-option` SLOT and carries BARE names
- * (fixtures/nodes/select-create-option.json emits a field called `name` under a
- * select called `team_id`). Those keys belong to a different request and a
- * different form (ADR-0046), so collecting them would let this form report a
- * top-level `name` failure as drawable when nothing on the page draws it, which
- * is exactly the state the notice exists to catch. Stopping at the field
- * subsumes the explicit createOption guard the sibling walk needs.
+ * A repeater's rows and template carry qualified names (`items.0.title`, `items.*.title`), so
+ * descending there could not mask a top-level key. A Select's create-option schema, though, rides
+ * a `create-option` slot with bare names (a `name` field under a select `team_id`); those belong
+ * to another request, and collecting them would let this form report a top-level `name` failure as
+ * drawable when nothing draws it. Stopping at the field covers that without the sibling walk's
+ * explicit guard.
  */
 export function collectPlaceableNames(
     nodes: readonly OrielNode[],
@@ -112,9 +87,8 @@ export function collectPlaceableNames(
             continue;
         }
 
-        // A NESTED form is its own error surface with its own notice, so its
-        // fields are not this form's to draw on. Descending would let the outer
-        // form claim a key only the inner one can place.
+        // A nested form is its own error surface with its own notice, so its fields are not this
+        // form's to draw on.
         if (node.type === "form") {
             continue;
         }
@@ -130,23 +104,18 @@ export function collectPlaceableNames(
 }
 
 /**
- * Whether `key` is one the field named `name` answers for: its own key, or one
- * of the dotted descendants errorKeysFor() folds under it (ADR-0027 D2). This is
- * the same fold the form context applies, spelled once so the notice and the bag
- * cannot drift apart on what "drawable" means.
+ * Whether `key` is one the field `name` answers for: its own key or a dotted descendant
+ * errorKeysFor() folds under it. The form context's fold, spelled once so the notice and the bag
+ * agree on what drawable means.
  */
 export function answersFor(name: string, key: string): boolean {
     return key === name || key.startsWith(`${name}.`);
 }
 
 /**
- * Wires a concealing container to its enclosing form's error bag. Outside a form
- * there is nothing to conceal a failure from, so the composable is inert: no
- * form context means no erroring regions and no reveal.
- *
- * `reveal` is called with the id of the FIRST region carrying an error, in the
- * regions' own declaration order, whenever the erroring set changes to a
- * non-empty one.
+ * Wires a concealing container to its enclosing form's error bag; outside a form the composable is
+ * inert. `reveal` is called with the first erroring region's id, in declaration order, whenever
+ * the erroring set changes to a non-empty one.
  */
 export function useConcealedErrors(
     regions: () => readonly ConcealableRegion[],
@@ -170,12 +139,9 @@ export function useConcealedErrors(
         (now, before) => {
             const first = now[0];
 
-            // Only a region that has NEWLY started erroring reveals anything.
-            // Retire-on-edit (ADR-0043 amendment 4) makes the erroring set SHRINK
-            // as the reader types, and a shrink used to count as a change: fixing
-            // the last failure in one tab while another still failed would have
-            // yanked the reader into that other tab mid-keystroke. It could not
-            // happen before, because an edit left the bag exactly as it was.
+            // Only a region that newly started erroring reveals anything. Retiring a verdict on
+            // edit makes the erroring set shrink as the reader types, and fixing one tab's failure
+            // must not yank the reader into another tab that still fails.
             if (first === undefined || !gained(now, before ?? [])) {
                 return;
             }
@@ -191,7 +157,7 @@ export function useConcealedErrors(
     };
 }
 
-/** Whether `now` carries a region `before` did not, which is the only reason to reveal. */
+/** Whether `now` carries a region `before` did not, the only reason to reveal. */
 function gained(now: readonly string[], before: readonly string[]): boolean {
     return now.some((id) => !before.includes(id));
 }

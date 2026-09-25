@@ -7,42 +7,21 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 
 /**
- * The shared field frame: one place that draws a field's label, hint, helper
- * text, error message and the ten extra-content positions around them.
+ * The shared field frame: one place drawing a field's label, hint, helper text, error message and
+ * the ten extra-content positions around them. `useOrielField` owns the value half of a field's
+ * job; this owns the chrome half, over the vendored `ui/field/**` primitives.
  *
- * WHY THIS EXISTS, and it is an EXTRACTION rather than new markup. Twenty-one
- * adapters each composed `<Field>/<FieldLabel>/<FieldDescription>/<FieldError>`
- * in the same order, over the same vendored `ui/field/**` primitives, with the
- * same `v-if="label"` and `v-if="helperText"` gates written out by hand.
- * `useOrielField` owns the VALUE half of a field's shared job and always did;
- * this is the CHROME half, which had no owner.
+ * It makes each extra-content position one insertion point. v5 declares ten position constants on
+ * `Field` and eight on `Entry`, and its `FusedGroup` gets them by duplicating the field wrapper;
+ * its fused-group child suppression swaps that one wrapper, possible only because there is one.
  *
- * IT IS ALSO WHAT MAKES THE EXTRA-CONTENT POSITIONS ONE INSERTION POINT EACH.
- * Filament v5 declares ten position constants on `Field` and eight on `Entry`,
- * and its own `FusedGroup` gets them by DUPLICATING the field wrapper — its
- * `toEmbeddedHtml()` says so in a comment ("same as `Field::wrapEmbeddedHtml()`
- * but with custom errors"). v5's fused-group child suppression is a swap of that
- * one wrapper (`fieldWrapperView('filament-forms::plain-field-wrapper')`), which
- * is only expressible because there IS one wrapper to swap. There was none here.
- *
- * THE ACCESSIBILITY FIX THE EXTRACTION BUYS, and it is not cosmetic. Before this
- * component no field adapter associated its helper text or its error message
- * with its control: `aria-describedby` appeared eight times across the renderer
- * and not once on a field's input, against a positive control of thirty-five
- * `aria-invalid` sites. A screen reader announced the control and its name and
- * stopped. axe does not catch this — a missing description association is not a
- * violation rule — which is how it survived a suite that gates accessibility on
- * every page in both modes. The frame mints the ids and hands the control one
- * `describedBy` through its scoped slot, so the association is made once rather
- * than twenty-one times or never.
+ * It associates helper text and error message with the control: the frame mints the ids and hands
+ * the control one `describedBy` through its scoped slot. axe does not catch a missing description
+ * association, since it is not a violation rule.
  */
-// `labelFor` DEFAULTS TO TRUE through withDefaults, and that is load-bearing
-// rather than tidy. Vue coerces an ABSENT boolean prop to `false`, never to
-// `undefined`, so a plain `labelFor?: boolean` made every adapter that does not
-// mention it look like one that had opted out, and the label lost its `for` on
-// all twenty-one fields at once. axe caught it as `label` (critical) the moment
-// the browser suite ran, which is the same coercion the checkbox's `inline` and
-// the date picker's `native` already carry a withDefaults for.
+// `labelFor` defaults to true through withDefaults: Vue coerces an absent boolean prop to `false`,
+// so a plain `labelFor?: boolean` would make every adapter that omits it look opted out, and every
+// label would lose its `for`.
 const props = withDefaults(defineProps<{
     /** The visible label. An adapter with no label passes nothing. */
     label?: string;
@@ -59,60 +38,45 @@ const props = withDefaults(defineProps<{
     /** Truthy when the field is invalid; drives `data-invalid` on the wrapper. */
     error?: string;
     /**
-     * The control's own id. The frame never generates it: the adapter owns its
-     * control and therefore its id, and `for` has to agree with what the adapter
-     * actually rendered.
+     * The control's own id. The frame never generates it: the adapter owns its control and its id,
+     * and `for` must agree with what the adapter rendered.
      */
     controlId?: string;
     /**
-     * Whether to point the label's `for` at the control. A composite control (a
-     * calendar popover, a radio group) has no single labelable element, and a
-     * `for` aimed at a non-labelable id is worse than none.
+     * Whether to point the label's `for` at the control. A composite control (a calendar popover,
+     * a radio group) has no single labelable element, and a `for` aimed at a non-labelable id is
+     * worse than none.
      */
     labelFor?: boolean;
     /**
-     * Checkbox and toggle draw the control BEFORE the label and group the label,
-     * description and error inside a `FieldContent`. That is the one structural
-     * divergence among the twenty-one, and it is the vendored primitives' own
-     * pattern rather than a special case invented here.
+     * Checkbox and toggle draw the control before the label and group the label, description and
+     * error in a `FieldContent`, the vendored primitives' own pattern and the one structural
+     * divergence among the adapters.
      */
     controlFirst?: boolean;
     orientation?: "horizontal" | "vertical";
     /** The wire node's named slots, carrying the ten extra-content positions. */
     slots?: Record<string, OrielNode[]>;
     /**
-     * ADR-0085. RAW per ADR-0083 D1, bound onto the wrapper below.
+     * Raw, bound onto the wrapper below.
      *
-     * THE COLLISION RULE, one for all five landing points: on a name collision
-     * THE AUTHOR'S KEY WINS, and `class` is the exception that concatenates
-     * (Vue merges class bindings rather than picking a winner, so an author's
-     * class adds to this component's own).
+     * The collision rule for every landing point: on a name collision the author's key wins, and
+     * `class` concatenates (Vue merges class bindings).
      *
-     * It is not faithfulness — v5 has no single rule to be faithful to.
-     * `Toggle.php:55-63` builds the framework's attributes first and merges the
-     * bag in as defaults, so the framework wins there; `Textarea.php:87` starts
-     * FROM the bag and merges the framework's in, so the author wins on `id`
-     * and `disabled`. Oriel picks one rule and picks this one because it is the
-     * only one reachable everywhere. Measured on this file: the wrapper is
-     * shadcn's `<Field>` COMPONENT, and Vue gives a parent-supplied attribute
-     * precedence over that component's own internal `role` and `data-slot`
-     * whatever the template order is, so "the frame wins" could only be had by
-     * stripping those names out of the bag — a name filter, which is the one
-     * thing the RAW verdict forbids.
+     * v5 has no single rule: `Toggle.php` merges the bag in as defaults, so the framework wins,
+     * while `Textarea.php` starts from the bag, so the author wins on `id` and `disabled`. Oriel
+     * picks the one rule reachable everywhere: the wrapper is shadcn's `<Field>` component, and
+     * Vue gives a parent-supplied attribute precedence over its internal `role` and `data-slot`
+     * whatever the template order, so "the frame wins" would need a name filter, which the raw
+     * design forbids.
      *
-     * The cost is real and is recorded rather than hidden: an author's bag can
-     * replace a `role` or a `data-slot`, and the axe gate is the only thing
-     * that would notice the first. That is the same trust the channel already
-     * asks for, and `docs/22-extra-attributes.md` says so.
+     * The cost: an author's bag can replace a `role` or a `data-slot`, and only the axe gate would
+     * notice the first; `docs/22-extra-attributes.md` says so.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
 }>(), { labelFor: true });
 
-/**
- * A fragment, so the chrome block is written ONCE and only its wrapper varies.
- * Duplicating the block under a `v-if`/`v-else` would put the frame's whole
- * point — one composition — back into two places.
- */
+/** A fragment, so the chrome block is written once and only its wrapper varies. */
 const Passthrough = defineComponent({
     name: "OrielFieldChrome",
     setup: (_, { slots }) => () => slots.default?.(),
@@ -125,28 +89,20 @@ const descriptionId = computed(() => `${uid}-description`);
 const errorId = computed(() => `${uid}-error`);
 
 /**
- * The label's own id, handed out through the scoped slot as `labelledBy`.
- *
- * A `for` names a LABELABLE element, and several controls here are not one: a
- * radio group is a `role="radiogroup"` container, and the file upload's real
- * input is an sr-only sibling of a drop zone. Both named themselves with
- * `aria-labelledby` pointing at an id the adapter put on its own FieldLabel,
- * and when the frame took the label over that id had nowhere to come from.
- * Handing it back is what keeps those two as well named as they were —
- * substituting `aria-label` would have dropped the programmatic link between
- * the visible label and the control, which is a real loss for voice control
- * and for label-in-name, and their own tests caught exactly that.
+ * The label's own id, handed out through the scoped slot as `labelledBy`. A `for` names a
+ * labelable element, and several controls are not one: a radio group is a `role="radiogroup"`
+ * container, and the file upload's real input is an sr-only sibling of a drop zone. Both name
+ * themselves with `aria-labelledby` against this id; an `aria-label` copy would drop the
+ * programmatic link to the visible label, a loss for voice control and label-in-name.
  */
 const labelId = computed(() => `${uid}-label`);
 
 const hasErrors = computed(() => (props.errors?.length ?? 0) > 0);
 
 /**
- * The one value the whole association rests on. Description first, then errors,
- * because that is the order they are painted and the order a reader benefits
- * from hearing: what the field wants, then what is wrong with it. Undefined
- * rather than an empty string when there is nothing to point at, so the
- * attribute is absent rather than present and empty.
+ * The value the whole association rests on. Description first, then errors, the order they are
+ * painted and the order that helps a reader: what the field wants, then what is wrong. Undefined
+ * rather than an empty string with nothing to point at, so the attribute is absent.
  */
 const describedBy = computed<string | undefined>(() => {
     const ids = [props.helperText ? descriptionId.value : null, hasErrors.value ? errorId.value : null].filter(
@@ -162,7 +118,7 @@ const hintColorClass = computed(() => textColor(props.hintColor, "field hint"));
 
 const hasHintRow = computed(() => props.hint !== undefined || props.hintIcon !== undefined);
 
-/** A position's nodes, or an empty list. Absent slots minimise away on the wire. */
+/** A position's nodes, or an empty list; absent slots are minimised off the wire. */
 function at(position: string): OrielNode[] {
     return props.slots?.[position] ?? [];
 }
@@ -202,13 +158,10 @@ const hasLabelRow = computed(
                 </div>
 
                 <!--
-                    The hint sits at the trailing edge, which is v5's placement.
-                    The icon carries its tooltip text as a visually hidden name
-                    rather than relying on `title` alone, because v5's own Icon
-                    records that an icon SVG is `aria-hidden` and an unnamed icon
-                    tells a screen reader nothing. With no tooltip the icon is
-                    decorative and is hidden outright rather than announced as an
-                    unnamed graphic.
+                  The hint sits at the trailing edge, v5's placement. The icon carries its tooltip
+                  text as a visually hidden name rather than relying on `title`, since an icon SVG
+                  is `aria-hidden` and an unnamed icon tells a screen reader nothing. With no
+                  tooltip the icon is decorative and hidden outright.
                 -->
                 <span
                     v-if="hasHintRow"

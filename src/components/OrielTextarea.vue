@@ -20,18 +20,11 @@ const props = defineProps<OrielFieldProps & {
 const id = useId();
 const { model, error, errors, blurred } = useOrielField<string | number>(() => props.name, props.default ?? "");
 
-// autosize grows the box to fit its content via the CSS `field-sizing`
-// property (Filament's own mechanism, not a ResizeObserver or a JS height
-// calculation), which also makes `rows` behave as a MINIMUM rather than a
-// fixed size. The vendored Textarea already ships `field-sizing-content`
-// unconditionally, so the false branch (the wire's own default) has to
-// override it back to `fixed` explicitly, or every textarea would auto-grow
-// regardless of this prop. `field-sizing-fixed`/`field-sizing-content` are
-// literal Tailwind v4.1 utilities (not arbitrary syntax) that tailwind-merge
-// already recognises as one conflict group, so passing the class here
-// cleanly replaces the vendored default rather than stacking beside it.
-// Filament also drops the manual resize grabber while autosize is on, since
-// a box that already tracks its content has nothing for a drag handle to do.
+// autosize grows the box to its content through CSS `field-sizing` (v5's mechanism), making `rows`
+// a minimum rather than a fixed size. The vendored Textarea ships `field-sizing-content`
+// unconditionally, so the false branch must set `fixed` explicitly or every textarea would grow.
+// Both are Tailwind utilities tailwind-merge treats as one conflict group, so the class replaces
+// the vendored default. The resize grabber goes while autosize is on, as in v5.
 const textareaClass = computed(() => (props.autosize ? "field-sizing-content resize-none" : "field-sizing-fixed"));
 </script>
 

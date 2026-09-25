@@ -1,13 +1,10 @@
 import { isDev } from "@/protocol";
 
 /*
- * The ADR-0049 display tuners' literal class tables. Same rule the ADR-0028
- * grid tables record and for the same reason: Tailwind does not run at build
- * time here, the host compiles its stylesheet by scanning this package's built
- * `dist` through oriel.css's `@source "../dist"`, so every class the renderer
- * can emit is written out as an authoring-time constant. A class assembled by
- * interpolation (`font-${weight}`) survives into dist as a fragment the scanner
- * cannot see, and the feature then does nothing at all in the consumer's app.
+ * The display tuners' literal class tables. Tailwind does not run at build time: the host compiles
+ * its stylesheet by scanning the built `dist` through oriel.css's `@source "../dist"`, so every
+ * class the renderer can emit is an authoring-time constant. An interpolated class
+ * (`font-${weight}`) reaches dist as a fragment the scanner cannot see.
  */
 
 /** The nine Tailwind font weights, which are also v5's `weight()` vocabulary. */
@@ -24,14 +21,8 @@ const WEIGHT_CLASS: Record<string, string> = {
 };
 
 /**
- * The four DISPLAY sizes (`Schema\Enums\TextSize`). `md` is deliberately
- * `text-base`, not `text-md`: there is no `text-md` utility in Tailwind, so the
- * obvious mechanical mapping would emit a class that never resolves and
- * silently render at the inherited size.
- *
- * Four, not five, and that is parity rather than a shortfall: v5's own
- * `TextSize` carries four cases. The fifth step belongs to the ACTION
- * vocabulary below, which is a different enum in v5 too.
+ * The four display sizes (`Schema\Enums\TextSize`), matching v5's `TextSize`. `md` is `text-base`:
+ * Tailwind has no `text-md`, so the mechanical mapping would emit a class that never resolves.
  */
 const SIZE_CLASS: Record<string, string> = {
     xs: "text-xs",
@@ -41,16 +32,9 @@ const SIZE_CLASS: Record<string, string> = {
 };
 
 /**
- * The five ACTION sizes (`Schema\Enums\Size`), the second size vocabulary,
- * which is v5's own factoring: `Filament\Support\Enums\Size` carries five
- * cases and types `size` and `badgeSize`, where `TextSize` carries four and
- * drives the display surfaces (verified at v5.8.1, `2a8d99a`).
- *
- * It is a SEPARATE table rather than a fifth entry in the one above, and that
- * is the whole point of the tenth election's verdict 1: widening the display
- * table would let a display surface emit a size v5's display vocabulary does
- * not have, which is the divergence the verdict refused. The four shared steps
- * map identically, so the tables agree wherever both are defined.
+ * The five action sizes (`Schema\Enums\Size`), v5's second size vocabulary: `Size` types `size`
+ * and `badgeSize`, where `TextSize` drives display surfaces. A separate table, so a display
+ * surface cannot emit a size v5's display vocabulary lacks. The shared steps map identically.
  */
 const ACTION_SIZE_CLASS: Record<string, string> = {
     xs: "text-xs",
@@ -61,32 +45,9 @@ const ACTION_SIZE_CLASS: Record<string, string> = {
 };
 
 /**
- * The icon sizes, and they are WIDTH utilities rather than font sizes because
- * an icon is not text.
- *
- * Found inert by the rule 3(b) visual pass on 2026-09-13: a global search
- * result action's icon was painting 24x24 beside 14px text, because
- * `OrielGlobalSearch.vue` was the one place in this renderer applying
- * `actionSizeClass()` to an `<svg>`. A lucide icon carries `width="24"
- * height="24"` attributes, so a `text-*` class sets a font size the element
- * never consults and the declared `iconSize` reached the class binding and
- * changed no pixel. Every other icon in this package sizes with `size-*`
- * (`OrielDatePicker.vue:151`, `OrielRecordNavigation.vue:115`,
- * `OrielWizard.vue:275`, and more), which is the positive control that named
- * the bug.
- *
- * This is the same shape ADR-0078 recorded for `surfaceColor()` on this very
- * component — a prop declared, serialized, parsed, bound and applied to
- * nothing — and it is the second time that shape has been found here by the
- * visual pass rather than by an assertion.
- *
- * SIX KEYS SINCE 2026-09-16, and this table is now the whole of v5's `IconSize`
- * (`xs` through `2xl`) rather than a five-key mirror of the action vocabulary.
- * The note that used to stand here was right about where the sixth case
- * belonged — "with the four OTHER Oriel surfaces whose icon size is still typed
- * on no vocabulary at all" — and those four are exactly what arrived with it:
- * `IconColumn` and `IconEntry` now type on `Schema\Enums\IconSize`, and both
- * were drawing a hard-coded `size-4` while their declared size reached nothing.
+ * The icon sizes, v5's whole `IconSize` (`xs` through `2xl`). Width utilities rather than font
+ * sizes: a lucide icon carries `width="24" height="24"` attributes, so a `text-*` class changes no
+ * pixel.
  */
 const ICON_SIZE_CLASS: Record<string, string> = {
     xs: "size-3",
@@ -110,10 +71,8 @@ const OVERLAP_CLASS: Record<number, string> = {
 };
 
 /**
- * The stacked-image ring widths (wire 0|1|2|4). The colour is always
- * `ring-background`: the ring exists to separate one avatar from the one it
- * overlaps, so it has to read as the surface behind the stack, which is the one
- * token that follows the host's light and dark themes (ADR-0010).
+ * The stacked-image ring widths (wire 0|1|2|4). The colour is always `ring-background`, so the
+ * ring reads as the surface behind the stack in both themes.
  */
 const RING_CLASS: Record<number, string> = {
     0: "ring-0",
@@ -123,9 +82,8 @@ const RING_CLASS: Record<number, string> = {
 };
 
 function warnIgnored(prop: string, value: unknown): void {
-    // ADR-0002 tolerant runtime: an out-of-vocabulary wire value warns in
-    // development and is ignored, rather than throwing or emitting a class the
-    // host cannot generate.
+    // An out-of-vocabulary wire value warns in development and is ignored, rather than throwing or
+    // emitting a class the host cannot generate.
     if (isDev()) {
         console.warn(`[oriel] Ignoring an out-of-vocabulary ${prop} value:`, value);
     }
@@ -165,10 +123,7 @@ export function actionSizeClass(size: unknown): string {
     return lookup(ACTION_SIZE_CLASS, size, "size");
 }
 
-/**
- * The wire `iconSize` as a painted box. See ICON_SIZE_CLASS for why this is not
- * `actionSizeClass` and what it cost to find out.
- */
+/** The wire `iconSize` as a painted box. See ICON_SIZE_CLASS for why this is not `actionSizeClass`. */
 export function iconSizeClass(size: unknown): string {
     return lookup(ICON_SIZE_CLASS, size, "iconSize");
 }
@@ -200,10 +155,9 @@ export function ringClass(ring: unknown): string {
 }
 
 /**
- * Truncates to N words in the RENDERER, the same division `limit()` already
- * uses for characters (ADR-0024 D4): the full value stays on the wire, so the
- * tooltip, the copy button, and sorting all still see it. The core forbids
- * `limit()` and `words()` together, so the two never compose here.
+ * Truncates to N words in the renderer, as `limit()` does for characters: the full value stays on
+ * the wire for the tooltip, the copy button and sorting. The core forbids `limit()` with
+ * `words()`, so the two never compose here.
  */
 export function limitWords(value: string, words: unknown): string {
     if (typeof words !== "number" || words <= 0) {
@@ -220,29 +174,18 @@ export function limitWords(value: string, words: unknown): string {
 }
 
 /**
- * The v5 defaults for an image whose author set no size
- * (`tables/src/Columns/ImageColumn.php:498`): `2rem` stacked, `2.5rem`
- * otherwise. They are LENGTHS rather than classes because the wire now carries a
- * CSS length, which is v5's own shape and which no class table could express.
+ * v5's defaults for an image with no author size: `2rem` stacked, `2.5rem` otherwise. Lengths
+ * rather than classes, because the wire carries a CSS length as v5 does.
  */
 const IMAGE_LENGTH_DEFAULT = "2.5rem";
 
 const IMAGE_LENGTH_DEFAULT_STACKED = "2rem";
 
 /**
- * An image cell's width and height as an inline style.
- *
- * A STYLE rather than a class, and that is the point of the port rather than a
- * shortcut. Tailwind does not run at build time here, so every class this
- * package can emit is an authoring-time literal (see the note at the top of this
- * file); an author-supplied length has no literal, so it can only travel as a
- * style. That is also why the three tokens this replaced were the shape they
- * were: `sm` drew `size-6`, `lg` drew `size-12`, and every other value silently
- * drew `size-9` with no warning at either end.
- *
- * The server now refuses anything that is not a CSS length, so an unusable value
- * never reaches here; this still falls back rather than emitting a broken style,
- * because a renderer reads a wire it does not control.
+ * An image cell's width and height as an inline style. An author-supplied length has no
+ * authoring-time class literal (see the note at the top of this file), so it travels as a style.
+ * The server refuses anything that is not a CSS length; this still falls back rather than emitting
+ * a broken style, since the renderer does not control the wire.
  */
 export function imageLengthStyle(size: unknown, stacked = false): Record<string, string> {
     const fallback = stacked ? IMAGE_LENGTH_DEFAULT_STACKED : IMAGE_LENGTH_DEFAULT;

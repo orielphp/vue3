@@ -5,21 +5,16 @@ import { sizeClass } from "@/lib/displayTuners";
 import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
 
-// The list renders its own children so each one lands inside its own <li>.
+// The list renders its own children so each lands in its own <li>.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 /**
- * A bulleted list of components (ADR-0086). The list SEMANTICS are the point:
- * a screen reader announces how many items there are and which one it is on,
- * which a stack of text nodes never conveys.
+ * A bulleted list of components. The list semantics are the point: a screen reader announces how
+ * many items there are and which one it is on.
  *
- * MULTI-COLUMN RATHER THAN A GRID, which is v5's own mechanism and not a
- * shortcut. `UnorderedList::setUp()` sets `columns(['sm' => 2])` and renders
- * it with `GridDirection::Column`, which its CSS resolves to `columns-(--cols)`
- * — CSS multi-column. That is what gives a list column-MAJOR flow (items one
- * and two above each other in the first column) without anyone having to know
- * the row count, which a `grid-flow-col` would need and could not compose into
- * a class the host's Tailwind scan would generate.
+ * CSS multi-column rather than a grid, v5's mechanism (`columns(['sm' => 2])` rendered with
+ * `GridDirection::Column`). That gives column-major flow without knowing the row count, which a
+ * `grid-flow-col` would need and could not compose into a class the host's scan would generate.
  */
 const props = defineProps<{
     size?: string;
@@ -30,9 +25,8 @@ const props = defineProps<{
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 
 /**
- * Spelled out per breakpoint and count, for the reason every class table in
- * this renderer is: the host scans the built `dist`, so a composed name is
- * never generated. Four columns is where v5's own examples stop.
+ * Spelled out per breakpoint and count, since the host scans the built `dist` and a composed name
+ * is never generated. Four columns is where v5's examples stop.
  */
 const COLUMN_CLASS: Record<string, Record<number, string>> = {
     default: { 1: "columns-1", 2: "columns-2", 3: "columns-3", 4: "columns-4" },
@@ -43,7 +37,7 @@ const COLUMN_CLASS: Record<string, Record<number, string>> = {
 };
 
 const columnClasses = computed<string[]>(() => {
-    // v5's own default for this component, from its setUp().
+    // v5's default for this component.
     const declared = props.columns ?? { sm: 2 };
     const perBreakpoint = typeof declared === "number" ? { default: declared } : declared;
 

@@ -15,25 +15,17 @@ import {
 } from "@/lib/ruleTree";
 
 /**
- * The rule-tree editor (ADR-0054): the client half of the query builder.
+ * The rule-tree editor: the client half of the query builder.
  *
- * IT EDITS A DRAFT AND PUBLISHES A WIRE TREE. The reader's tree can hold a rule
- * that is still being written; the tree this field's value holds cannot, because
- * the server refuses an incomplete rule and refuses it WHOLE (ADR-0054 D2/D4b).
- * So the draft is local, `serializeTree` is the one gate between it and the
- * field's value, and the reader is TOLD when the two differ rather than left to
- * infer it from a result set — silent exclusion is the client-side twin of the
- * silent skip the boundary exists to refuse, and v5 does exactly that (its
- * `ruleSchemaPassesValidation()` drops an incomplete rule at compile time with
- * no message, no badge, and no disabled Apply, verified at v5.7.6).
+ * It edits a draft and publishes a wire tree. The reader's tree can hold a rule still being
+ * written; the field's value cannot, because the server refuses an incomplete rule and refuses the
+ * tree whole. So the draft is local, `serializeTree` is the one gate to the field's value, and the
+ * reader is told when the two differ. v5 silently drops an incomplete rule at compile time with no
+ * message, badge or disabled Apply.
  *
- * IT IS NOT A FORM FIELD IN THE ADR-0043 SENSE. It carries no error bag, is
- * never submitted through Precognition, and owns no `OwnsSubtreeState` guard,
- * because a rule tree is FILTER state: it travels in the query string and comes
- * back as an applied value. That is why it does not ride the Builder machinery
- * even though it looks like it should, and the server-side record says the same
- * from the other side (the Builder's nesting guard exists to refuse exactly the
- * shape v5's own RuleBuilder nests with).
+ * It is not a form field in the repeater sense: it carries no error bag, is never submitted
+ * through Precognition, and owns no `OwnsSubtreeState` guard, because a rule tree is filter state
+ * that travels in the query string. That is why it does not ride the Builder machinery.
  */
 defineOptions({ inheritAttrs: false });
 
@@ -70,9 +62,8 @@ const props = defineProps<{
 
 const field = computed(() => props.name ?? "");
 
-// The published tree: the field's value, and exactly what the query string will
-// carry. `ownsSubtreeState` marks it as the whole-array owner so a write is not
-// mistaken for a scalar edit.
+// The published tree: the field's value and what the query string carries. `ownsSubtreeState`
+// marks it as the whole-array owner so a write is not mistaken for a scalar edit.
 const { model } = useOrielField<WireNode[]>(() => field.value, [], { ownsSubtreeState: true });
 
 const constraints = computed<WireConstraint[]>(() => props.constraints ?? []);
@@ -112,24 +103,18 @@ const draft = ref<DraftNode[]>(hydrateTree(model.value, constraints.value));
 const published = computed<WireNode[]>(() => serializeTree(draft.value, constraints.value));
 
 /**
- * Republishes on every edit. Deferred filters are the default (ADR-0030 D5), so
- * this writes into the toolbar's PENDING buffer and fires no request; under
- * `liveFilters` it navigates, exactly as every other filter's control does.
+ * Republishes on every edit. Filters are deferred by default, so this writes the toolbar's pending
+ * buffer with no request; under `liveFilters` it navigates, as every filter control does.
  */
 watch(published, (next) => {
     model.value = next;
 }, { deep: true });
 
 /**
- * Reseeds the draft when the APPLIED value changes underneath it — an Apply, a
- * chip removal, a reset, a back button.
- *
- * The guard is a comparison of the flattened forms rather than a flag, because
- * this watcher and the one above are each other's echo: publishing writes the
- * model, which wakes this one. Comparing what the two actually say settles in
- * one pass, and it uses the SAME flattening the URL writer and the selection
- * signature use, so "these two trees are the same tree" means one thing across
- * the client rather than three.
+ * Reseeds the draft when the applied value changes underneath it: an Apply, a chip removal, a
+ * reset, a back button. The guard compares flattened forms rather than a flag, because this
+ * watcher and the one above echo each other; it uses the same flattening as the URL writer and the
+ * selection signature, so "the same tree" means one thing across the client.
  */
 watch(model, (next) => {
     if (flattenSignature("rules", next as never) === flattenSignature("rules", published.value as never)) {
@@ -140,9 +125,8 @@ watch(model, (next) => {
 });
 
 /**
- * The one writer of the draft. Every level of the tree reaches this through an
- * applier narrowed to its own slice, so the adapter stays the single owner and
- * no component edits a structure it was handed as a prop.
+ * The one writer of the draft. Every level reaches it through an applier narrowed to its slice, so
+ * the adapter stays the single owner and no component edits a structure it was handed as a prop.
  */
 function mutateDraft(apply: (nodes: DraftNode[]) => void): void {
     apply(draft.value);
@@ -157,15 +141,10 @@ const maxRulesNotice = computed(() =>
 );
 
 /**
- * The count of rules the reader can see but the server will not receive
- * (ADR-0054 D2, 2026-08-08).
- *
- * It sits at the END of this field, which puts it immediately above the filter
- * form's Apply row in every one of the nine ADR-0051 placements — so the reader
- * meets it in the same glance as the button that would submit the shrunken
- * tree. The per-row marker alone was not enough: in a tree deep enough to
- * scroll, every marker can be off screen while Apply is not, which is exactly
- * when the count matters.
+ * The count of rules the reader sees but the server will not receive. It sits at the end of this
+ * field, right above the filter form's Apply row in every layout, so the reader meets it beside
+ * the button that would submit the shrunken tree; per-row markers can all be scrolled off screen
+ * while Apply is not.
  */
 const incompleteCount = computed(() => incompleteRules(draft.value, constraints.value).length);
 </script>

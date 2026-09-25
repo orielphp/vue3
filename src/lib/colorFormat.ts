@@ -1,11 +1,8 @@
 /**
- * The colour string shapes an ADR-0049 `color-picker` reads and writes.
- *
- * The field's wire value is a colour string in whichever `format()` the field
- * declares (hex, hsl, rgb, or rgba: there is no hsla, matching v5's own
- * surface). The platform's `<input type="color">` speaks 6-digit hex and nothing
- * else, so the swatch's picked colour has to be translated back into the
- * declared format before it is written, which is what this module is for.
+ * The colour string shapes a `color-picker` reads and writes. The wire value is in the field's
+ * declared `format()` (hex, hsl, rgb or rgba; no hsla, as in v5). The platform's `<input
+ * type="color">` speaks only 6-digit hex, so a picked colour is translated back into the declared
+ * format before it is written.
  */
 
 /** The declared wire formats. */
@@ -192,13 +189,9 @@ function alphaString(alpha: number): string {
 }
 
 /**
- * Writes the colour back out in the field's declared format.
- *
- * Alpha survives wherever the declared format can express it: `rgba()` carries
- * it, and hex widens to its 8-digit form rather than dropping it silently. `rgb`
- * and `hsl` have no alpha slot in Oriel's format list (v5 exposes no `hsla`), so
- * a translucent colour written into either loses its alpha, which is a property
- * of the format the author chose rather than of the swatch.
+ * Writes the colour back out in the field's declared format. `rgba()` carries alpha and hex widens
+ * to its 8-digit form; `rgb` and `hsl` have no alpha slot (v5 exposes no `hsla`), so a translucent
+ * colour loses its alpha there.
  */
 export function formatColor(color: Rgba, format: ColorFormat): string {
     const r = clampChannel(color.r);

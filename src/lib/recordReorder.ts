@@ -2,53 +2,39 @@ import type { InlineBag } from "@/lib/inlineBag";
 import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
 
 /**
- * The ADR-0055 D4 reorder claim: Oriel's SECOND non-navigating mutating request,
- * after the ADR-0033 cell edit whose shape it copies exactly.
+ * The non-navigating reorder claim, shaped like the cell edit. A visit would re-run the table
+ * query to hand back rows the reader already sees in the order they just set, so the claim posts
+ * on its own, the server answers with its inline bag only, and the client keeps its optimistic
+ * order.
  *
- * WHY IT DOES NOT NAVIGATE. A reorder that visited would re-run the table query,
- * re-serialize every row, and hand the reader back rows they can already see in
- * the order they just put them in. The claim posts on its own, the server answers
- * with nothing but its inline bag, and the client keeps the order it optimistically
- * applied.
+ * The payload is the full ordered list of the keys the reader saw: a stateless server cannot
+ * interpret "moved X to position N" without the order that gave N its meaning, and only a list can
+ * express a multi-row move. v5 also sends a `$draggedRecordKey` its server never reads; that is
+ * not reproduced.
  *
- * THE PAYLOAD IS THE FEATURE: the FULL ordered list of the keys the reader saw.
- * It is the only shape a stateless server can accept, because there is no
- * component holding what the reader was looking at, so "moved key X to position
- * N" would need the server to reconstruct the order that gave N its meaning. It
- * is also the only shape that can express a multi-row move. v5 sends this list
- * too, plus a `$draggedRecordKey` its own server never reads; that second
- * argument is not reproduced.
- *
- * It rides the shared seam (lib/nonVisit) like every other non-visit call, so it
- * carries the credentials a visit carries. That matters more here than anywhere:
- * the cell edit shipped green while 419ing on every real click because it read a
- * meta tag Laravel never checks, and neither Pest layer could see it, since both
- * run inside the CSRF middleware's testing exemption.
- *
- * The request URL keeps whatever query string the caller passed. That is
- * deliberate and load bearing: the table's own filter, search and namespace state
- * lives there, and `Table::validateReorder()` resolves the scope a claim is
- * checked against out of exactly those parameters. Strip them and every filtered
- * reorder becomes an out-of-scope refusal.
+ * It rides the shared non-visit seam, so it carries a visit's credentials. The request URL keeps
+ * the caller's query string: `Table::validateReorder()` resolves the claim's scope from the
+ * filter, search and namespace parameters there, so stripping them would refuse every filtered
+ * reorder.
  */
 
 export interface OrielRecordReorderResponse {
     ok: boolean;
     /** The first validation message, when the claim was refused with a 422. */
     error?: string;
-    /** The inline notifications/effects bag (ADR-0033 D4). */
+    /** The inline notifications/effects bag. */
     oriel?: InlineBag;
     /** True when the request itself failed (network, 500), as opposed to a 422. */
     fatal?: boolean;
     /** True on a 401 or 419: the claim never reached the application. */
     expired?: boolean;
-    /** True on a 429: refused for asking too often (ADR-0035 Part B). */
+    /** True on a 429: refused for asking too often. */
     throttled?: boolean;
     /** Retry-After in milliseconds, when the server sent one with a 429. */
     retryAfter?: number;
 }
 
-/** The ADR-0055 D4 request body, and the whole of it. */
+/** The request body, and the whole of it. */
 export interface OrielRecordReorderPayload {
     keys: string[];
 }

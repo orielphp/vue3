@@ -10,9 +10,8 @@ import { iconSizeClass, imageLengthStyle, limitWords, overlapClass, ringClass } 
 import { resolveIcon } from "@/lib/iconRegistry";
 import { isDev } from "@/protocol";
 
-// The subset of a column definition a cell reads: the display type and the
-// column-wide static decoration (ADR-0024 D2). Per-record decoration arrives on
-// the structured cell value instead and takes precedence over the column.
+// The subset of a column a cell reads: the display type and the column-wide static decoration.
+// Per-record decoration arrives on the structured cell value and takes precedence.
 interface CellColumn {
     key: string;
     label?: string;
@@ -25,19 +24,18 @@ interface CellColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
-    // ADR-0034 C1b: click-to-copy on a colour swatch, generalised to a text
-    // cell by ADR-0049.
+    // Click to copy, on a colour swatch or a text cell.
     copyable?: boolean;
     copyMessage?: string;
-    // The ADR-0049 text tuners. All column-wide statics; `icon` and `iconColor`
-    // are the two a structured cell can also carry per record.
+    // The text tuners, all column-wide statics; `icon` and `iconColor` can also arrive per record
+    // on a structured cell.
     weight?: string;
     icon?: string;
     iconPosition?: string;
     iconColor?: string;
     words?: number;
-    // The ADR-0049 stacked-image statics. `stacked` only says the server WILL
-    // send an image list; the overlap and ring are what the renderer draws.
+    // The stacked-image statics. `stacked` says the server will send an image list; overlap and
+    // ring are what the renderer draws.
     stacked?: boolean;
     overlap?: number;
     ring?: number;
@@ -46,9 +44,8 @@ interface CellColumn {
 const props = defineProps<{
     column: CellColumn;
     value: unknown;
-    // The clipboard chrome, threaded from the table's one string resolver. Absent
-    // on every table that declares no copyable column, so the fallbacks below are
-    // the ADR-0002 tolerance path rather than a normal one.
+    // The clipboard chrome, from the table's string resolver. Absent on a table with no copyable
+    // column, so the fallbacks below are the tolerance path.
     copyLabel?: string;
     copyFailedLabel?: string;
 }>();
@@ -64,11 +61,11 @@ function asString(value: unknown): string | undefined {
     return typeof value === "string" ? value : undefined;
 }
 
-// A structured cell is an object (ADR-0024 D2); a scalar cell is anything else.
+// A structured cell is an object; a scalar cell is anything else.
 const structured = computed<Record<string, unknown> | null>(() => (isRecord(props.value) ? props.value : null));
 
-// The column type drives the renderer; an unknown type falls back to text with a
-// development warning (ADR-0024 D6, extending the ADR-0002 tolerant runtime).
+// The column type drives the renderer; an unknown type falls back to text with a development
+// warning.
 const kind = computed<"text" | "icon" | "image" | "color">(() => {
     const type = props.column.type ?? "text";
 
@@ -83,21 +80,17 @@ const kind = computed<"text" | "icon" | "image" | "color">(() => {
     return "text";
 });
 
-// ---- rich content (ADR-0057 D5) ----
+// Rich content.
 
 /**
- * The SECOND markup prop in the protocol, after ADR-0053's code entry, and the
- * only other place this renderer uses `v-html`.
+ * The second markup prop, after the code entry's, and the only other `v-html` here. What arrives
+ * has been through `RichContentRenderer`, whose allow-list drops every script, iframe and event
+ * handler and whose class filter leaves only the four alignment tokens. The client adds no
+ * sanitisation and must not be relied on for any, which is why this is the one call site and the
+ * cell carries no other key.
  *
- * The trust statement is the server's: what arrives here has already been through
- * `RichContentRenderer`, whose allow-list drops every script, iframe and event
- * handler, and whose class filter leaves only the four alignment tokens. The
- * client adds no sanitisation of its own and must not be relied on for any, which
- * is why this branch is the one call site and why the cell carries no other key.
- *
- * Distinguished from a code entry's `{code, html}` pair by the absence of `code`:
- * that one renders through its own component, and conflating them here would let
- * a future code column take this branch.
+ * Distinguished from a code entry's `{code, html}` pair by the absence of `code`, which renders
+ * through its own component.
  */
 const richHtml = computed<string | undefined>(() => {
     const cell = structured.value;
@@ -109,7 +102,7 @@ const richHtml = computed<string | undefined>(() => {
     return cell.html;
 });
 
-// ---- text ----
+// Text.
 
 const rawText = computed<string>(() => {
     const source = structured.value ? structured.value.value : props.value;
@@ -118,15 +111,13 @@ const rawText = computed<string>(() => {
 });
 
 /**
- * ADR-0049 D1: the server's phrase on first paint, a live client phrase from
- * mount onward. Absent `since` (every ordinary cell) this is rawText and no
- * timer is installed at all.
+ * The server's phrase on first paint, a live client phrase from mount onward. Without `since`
+ * (every ordinary cell) this is rawText and no timer is installed.
  */
 const phrase = useOrielRelativeTime(() => asString(structured.value?.since), () => rawText.value);
 
-// limit() truncates in the renderer (ADR-0024 D4) so the full value stays on the
-// wire for the tooltip and honest sorting; words() is the same division applied
-// to whole words (ADR-0049), and the core forbids declaring both.
+// limit() truncates in the renderer so the full value stays on the wire for the tooltip and
+// sorting; words() applies the same to whole words, and core forbids declaring both.
 const text = computed<string>(() => {
     const limit = props.column.limit;
     const value = limitWords(phrase.value, props.column.words);
@@ -138,22 +129,21 @@ const text = computed<string>(() => {
     return value;
 });
 
-// A per-record decoration on the structured cell overrides the column-wide one.
+// A per-record decoration overrides the column-wide one.
 const color = computed<string | undefined>(() => asString(structured.value?.color) ?? props.column.color);
 const isBadge = computed<boolean>(() => structured.value?.badge === true || props.column.badge === true);
 const tooltip = computed<string | undefined>(() => asString(structured.value?.tooltip) ?? props.column.tooltip);
 const textClass = computed<string>(() => textColor(color.value, "column"));
 
-// The affix icon follows the same per-record-beats-column precedence `color`
-// has, and its colour resolves INDEPENDENTLY of the text colour: a gray mail
-// glyph beside default-coloured text is the commonest case there is.
+// The affix icon follows color's per-record-over-column precedence, its colour independent of the
+// text's: a gray mail glyph beside default-coloured text is the common case.
 const affixIcon = computed<string | undefined>(() => asString(structured.value?.icon) ?? props.column.icon);
 const affixIconColor = computed<string | undefined>(
     () => asString(structured.value?.iconColor) ?? props.column.iconColor,
 );
 const affixIconClass = computed<string>(() => textColor(affixIconColor.value, "icon"));
 
-// ---- copy ----
+// Copy.
 
 const copyable = computed<boolean>(() => props.column.copyable === true);
 
@@ -161,17 +151,15 @@ const copyLabelTemplate = computed<string>(() => props.copyLabel ?? "Copy :label
 const copyFailedText = computed<string>(() => props.copyFailedLabel ?? "Could not copy to the clipboard.");
 
 /**
- * The trigger's accessible name, composed the same way the colour cell composes
- * its own: the cell's visible text is often truncated (and, with words(), is by
- * design), so the COLUMN names what gets copied.
+ * The trigger's accessible name, composed as the colour cell's is: the visible text is often
+ * truncated, so the column names what gets copied.
  */
 const copyTriggerLabel = computed<string>(() =>
     copyLabelTemplate.value.replace(":label", props.column.label ?? props.column.key),
 );
 
-// The RAW value, never `text`: renderer-side truncation exists so the full
-// value stays available, and a copy button that copied the ellipsis would give
-// that away for nothing.
+// The raw value, never `text`: a copy button that copied the ellipsis would lose what truncation
+// keeps available.
 const clipboard = useOrielClipboard({
     value: () => rawText.value,
     message: () => props.column.copyMessage,
@@ -179,10 +167,8 @@ const clipboard = useOrielClipboard({
 });
 
 /**
- * A copy button can sit inside a row anchor (ADR-0033 keeps the anchor and the
- * cell content in one element tree), so the click has to be stopped AND
- * defaulted: stopping propagation alone still lets the browser follow the
- * enclosing href.
+ * A copy button can sit inside a row anchor, so the click is stopped and defaulted: stopping
+ * propagation alone still lets the browser follow the enclosing href.
  */
 async function onCopy(event: MouseEvent): Promise<void> {
     event.preventDefault();
@@ -203,21 +189,18 @@ const bodyProps = computed(() => ({
     iconClass: affixIconClass.value,
 }));
 
-// ---- icon ----
+// Icon.
 
 const iconComponent = computed(() => (structured.value ? resolveIcon(asString(structured.value.icon) ?? "") : null));
 const iconColorClass = computed<string>(() => textColor(asString(structured.value?.color), "icon column"));
 const iconLabel = computed<string>(() => (structured.value ? String(structured.value.label ?? "") : ""));
 
-// ---- image ----
+// Image.
 
 const imageSrc = computed<string | undefined>(() => asString(structured.value?.value));
 const imageAlt = computed<string>(() => (structured.value ? String(structured.value.alt ?? "") : ""));
-// The size is a CSS LENGTH on a STYLE rather than one of three class tokens.
-// The ternary this replaces honoured `sm` and `lg` and drew `size-9` for every
-// other value, including v5's own `xs` and `2xl`, with no warning at either end
-// — the image half of the five-surface size repair (2026-09-16). The class list
-// keeps only the shape concerns.
+// The size is a CSS length on a style rather than a class token, so every size v5 allows draws as
+// declared. The class list keeps only shape concerns.
 const imageClass = computed<string[]>(() => [
     "object-cover",
     props.column.circular ? "rounded-full" : "rounded-md",
@@ -225,7 +208,7 @@ const imageClass = computed<string[]>(() => [
 
 const imageStyle = computed(() => imageLengthStyle(props.column.size, props.column.stacked === true));
 
-/** One stacked image (ADR-0049): its own src and its own, always-present, alt. */
+/** One stacked image: its own src and its own always-present alt. */
 interface StackedImage {
     src: string;
     alt: string;
@@ -255,39 +238,34 @@ const overflow = computed<number>(() => {
 const stackClass = computed<string[]>(() => ["flex items-center", overlapClass(props.column.overlap)]);
 
 /**
- * The ring rides each image AND the overflow pill, because the pill is the last
- * sibling inside the same overlapping row: it has to be separated from the
- * avatar it covers by the same surface-coloured ring the avatars use.
+ * The ring rides each image and the overflow pill, which is the last sibling in the same
+ * overlapping row and must be separated from the avatar it covers the same way.
  */
 const stackImageClass = computed<string[]>(() => [...imageClass.value, ringClass(props.column.ring)]);
 
 const overflowClass = computed<string[]>(() => [
     ...imageClass.value.filter((entry) => entry !== "object-cover"),
     ringClass(props.column.ring),
-    // `text-foreground` rather than `text-muted-foreground`, and it is a FIX
-    // rather than a preference (ADR-0082's rule-3 pass). The muted pair is
-    // #737373 on #f5f5f5, which is 4.34:1 and fails the 4.5 threshold the axe
-    // gate enforces. Nothing caught it because the pill only appears once a
-    // stack OVERFLOWS, and no seed in the browser suite had more collaborators
-    // than the column's own limit until this record's manager test.
+    // `text-foreground` rather than `text-muted-foreground`: the muted pair is #737373 on #f5f5f5,
+    // 4.34:1, which fails the 4.5 threshold the axe gate enforces.
     "inline-flex items-center justify-center bg-muted text-xs font-medium text-foreground",
 ]);
 
-// The icon's own size, which until 2026-09-16 was the literal `size-4` below and
-// read the declared prop nowhere at all.
+// The icon's own declared size.
 const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"));
 </script>
 
 <template>
-    <!-- Icon cell: the icon is decorative and the label is announced via an
-         sr-only span, so a screen reader hears the state and the axe gate stays
-         green regardless of the icon library's own aria defaults (ADR-0024 D5). -->
+    <!--
+      Icon cell: the icon is decorative and the label is announced through an sr-only span, so a
+      screen reader hears the state whatever the icon library's aria defaults.
+    -->
     <template v-if="kind === 'icon'">
         <component :is="iconComponent" v-if="iconComponent" :class="['inline-block align-middle', iconSizeClasses, iconColorClass]" aria-hidden="true" />
         <span class="sr-only">{{ iconLabel }}</span>
     </template>
 
-    <!-- Colour cell: the swatch, its ring, and its accessible name (ADR-0034 C1). -->
+    <!-- Colour cell: the swatch, its ring and its accessible name. -->
     <OrielTableColorCell
         v-else-if="kind === 'color'"
         :cell="value"
@@ -297,10 +275,11 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
         :copy-failed-label="copyFailedText"
     />
 
-    <!-- Stacked images (ADR-0049): later images paint over earlier ones by DOM
-         order alone, with no z-index and no reversal, which is what v5 draws.
-         The overflow pill is the LAST sibling in the same flex row, so it
-         inherits the overlap and the ring rather than restating them. -->
+    <!--
+      Stacked images: later images paint over earlier ones by DOM order alone, no z-index or
+      reversal, as v5 draws. The overflow pill is the last sibling in the same row, so it inherits
+      the overlap and the ring.
+    -->
     <div v-else-if="kind === 'image' && stackedImages.length > 0" :class="stackClass" data-slot="table-image-stack">
         <img
             v-for="(image, index) in stackedImages"
@@ -313,34 +292,29 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
         <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
     </div>
 
-    <!-- Image cell: a plain img with a required, always-present alt (ADR-0024 D5). -->
+    <!-- Image cell: a plain img with a required, always-present alt. -->
     <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle">
 
     <!--
-      Rich content (ADR-0057 D5). Sanitised on the SERVER; see richHtml above for
-      the trust statement. It renders before the tooltip and copy branches
-      deliberately, because a document is not a scalar: the core emits no
-      decoration alongside `html` for the same reason.
+      Rich content, sanitised on the server (see richHtml above). It renders before the tooltip
+      and copy branches because a document is not a scalar; core emits no decoration beside
+      `html`.
     -->
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div v-else-if="richHtml !== undefined" class="oriel-prose" v-html="richHtml" />
 
     <!--
-      Text cell. The tooltip is a real reka tooltip rather than the native
-      `title` it replaced (ADR-0049): `title` is invisible to the keyboard and
-      announced inconsistently, while this trigger is focusable and the content
-      is wired to it by aria-describedby.
+      Text cell. The tooltip is a real reka tooltip rather than the native `title`, which is
+      invisible to the keyboard and inconsistently announced; this trigger is focusable and wired
+      by aria-describedby.
 
-      The trigger is a span, never a button, because a cell's text can already
-      sit inside a row anchor and a button inside an <a> is invalid. When the
-      cell is ALSO copyable the trigger becomes that button instead of nesting
-      one inside it, so the cell keeps exactly one focus stop either way.
+      The trigger is a span, never a button, because a cell's text may sit inside a row anchor and
+      a button inside an <a> is invalid. When the cell is also copyable, the trigger becomes that
+      button instead of nesting one, so the cell keeps one focus stop.
 
-      TooltipProvider sits here, at the cell, rather than at the table root: the
-      same cell renders in the headed table, in columns-layout mode, and inside
-      an infolist entry, and only a provider it carries itself is present in all
-      three. It is context only, delayDuration 0 from the vendored default, so
-      one per tooltipped cell costs nothing but nesting.
+      TooltipProvider sits at the cell rather than the table root: the same cell renders in the
+      headed table, in columns-layout mode and inside an infolist entry, and only a provider it
+      carries is present in all three.
     -->
     <TooltipProvider v-else-if="tooltip !== undefined">
         <Tooltip>
@@ -362,8 +336,10 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
         </Tooltip>
     </TooltipProvider>
 
-    <!-- A real <button>: focusability and Enter/Space activation come from the
-         platform, which is the ADR-0049 correction to v5's div-with-a-handler. -->
+    <!--
+      A real <button>: focusability and Enter and Space activation come from the platform, where
+      v5 uses a div with a handler.
+    -->
     <button
         v-else-if="copyable"
         type="button"

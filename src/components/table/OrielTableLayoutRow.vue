@@ -18,24 +18,16 @@ import OrielTableContainer from "@/components/table/OrielTableContainer.vue";
 import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
 
 /**
- * One record in columns-layout mode (ADR-0034 L1).
+ * One record in columns-layout mode, mirroring v5's `fi-ta-record`: the selection checkbox is a
+ * sibling before the content, the record actions a sibling after it, and the collapse chevron sits
+ * with them. Nothing interactive is nested inside the content region.
  *
- * The shape mirrors v5's `fi-ta-record` exactly, and the chrome placement is
- * the substance of that: the selection checkbox is a SIBLING before the
- * content, the record actions are a SIBLING after it, and the collapse chevron
- * sits with them. Nothing interactive is nested inside the content region.
+ * There is no <table>, <tr> or <td>, so no cell count to assert: geometry assertions target the
+ * row's internal layout (a Split's painted axis, a Stack's gap).
  *
- * There is no <table>, no <tr>, and no <td> here, so there is no cell count to
- * assert: v5 leaves the table element entirely in this mode, and a card list is
- * not tabular data. Geometry assertions therefore target the row's INTERNAL
- * layout (a Split's painted axis, a Stack's resolved gap) rather than any
- * relationship to a header that does not exist.
- *
- * Where Oriel diverges: v5 wraps the whole layout tree in one <a> when
- * recordUrl is set, which puts every url()-bearing cell inside a second anchor
- * and produces the nested <a> HTML5 forbids. Oriel keeps ADR-0033's rule
- * instead, DESCENDING to the first eligible text child and anchoring only that
- * cell, so the nesting stays unrepresentable at any depth.
+ * A divergence: v5 wraps the whole layout tree in one <a> when recordUrl is set, putting every
+ * url()-bearing cell inside a second anchor. Oriel descends to the first eligible text child and
+ * anchors only that cell, so nested anchors stay unrepresentable at any depth.
  */
 const props = defineProps<{
     nodes: LayoutNode[];
@@ -44,12 +36,9 @@ const props = defineProps<{
     identityKey?: string;
     openInNewTab?: boolean;
     hasSelection?: boolean;
-    // ADR-0071's RecordActionsPosition, narrowed to the ONE case that means
-    // anything in this mode. v5's default here is `after-content`, which is what
-    // this row already did; `before-columns` is the case its own view still
-    // honours, as an ordering class on the actions block
-    // (`index.blade.php:1349`, v5.7.6). The two cell positions are refused at
-    // construction, so they cannot arrive.
+    // Where row actions sit, narrowed to the one case meaningful in this mode: v5's default here
+    // is `after-content`, and `before-columns` is the case its view still honours, as an ordering
+    // class. The two cell positions are refused at construction.
     actionsBeforeColumns?: boolean;
     isSelected?: boolean;
     recordActions?: RowActionNode[];
@@ -63,8 +52,8 @@ const props = defineProps<{
 
 const collapsible = computed(() => findCollapsibleContainer(props.nodes));
 
-// The content region is everything except the disclosed container, which
-// renders below the row's chrome instead of inline with it.
+// The content region is everything but the disclosed container, which renders below the row's
+// chrome.
 const contentNodes = computed(() => props.nodes.filter((node) => node !== collapsible.value));
 
 const expanded = ref(collapsible.value?.collapsed !== true);
@@ -102,8 +91,8 @@ function columnOf(node: LayoutNode) {
     >
         <div class="flex items-start gap-3">
             <!--
-              Sibling, not nested: a checkbox inside the content region would sit
-              inside whatever anchor the descent chose. v5 places it here too.
+              A sibling, not nested: inside the content region a checkbox would sit in whatever
+              anchor the descent chose. v5 places it here too.
             -->
             <Checkbox
                 v-if="hasSelection"
@@ -168,10 +157,9 @@ function columnOf(node: LayoutNode) {
                     :hidden-actions="row._hiddenActions"
                 />
                 <!--
-                  text-foreground, not text-muted-foreground: this is a control,
-                  and the muted token measures 4.34:1 against the muted surface a
-                  row sits on, which axe fails at 14px. The row-action buttons
-                  beside it already resolve to the same full-contrast foreground.
+                  text-foreground, not text-muted-foreground: this is a control, and the muted
+                  token measures 4.34:1 on the muted surface a row sits on, which axe fails at
+                  14px.
                 -->
                 <button
                     v-if="collapsible"
@@ -189,9 +177,9 @@ function columnOf(node: LayoutNode) {
         </div>
 
         <!--
-          v-show rather than v-if: the region has to exist in the DOM for
-          aria-controls to resolve to it, and a disclosure whose target appears
-          only once opened announces nothing on the frame it is opened.
+          v-show rather than v-if: the region must exist for aria-controls to resolve, and a
+          disclosure whose target appears only once opened announces nothing on the frame it
+          opens.
         -->
         <OrielTableContainer
             v-if="collapsible"

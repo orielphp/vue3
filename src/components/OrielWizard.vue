@@ -12,9 +12,8 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
-// Like Tabs, the wizard walks its own wire subtree twice: once for each step's
-// props, and once to collect the field names underneath a step, which is both
-// what the concealed-error match needs and what the step gate sends.
+// Like Tabs, the wizard walks its own subtree twice: once for each step's props, and once to
+// collect each step's field names, which the concealed-error match and the step gate both need.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 interface FooterControl {
@@ -29,14 +28,12 @@ const props = defineProps<{
     stepQueryStringKey?: string;
     nextAction?: FooterControl;
     previousAction?: FooterControl;
-    // The wizard's own word for the last step's submit, which SHADOWS the
-    // enclosing form's or modal's when set (ADR-0087), and its own word for a
-    // first-step cancel, which only a modal has anywhere to draw.
+    // The wizard's own word for the last step's submit, overriding the enclosing form's or modal's
+    // when set, and its own word for a first-step cancel, which only a modal has anywhere to draw.
     submitLabel?: string;
     cancelLabel?: string;
-    // Suppresses the step strip entirely (ADR-0090). The panel's accessible
-    // name moves to its own label when it does, because the button that
-    // otherwise names it leaves with the strip.
+    // Suppresses the step strip. The panel's accessible name then moves to its own label, since
+    // the button that otherwise names it leaves with the strip.
     hiddenHeader?: boolean;
     translations?: Record<string, string>;
     node: OrielNode;
@@ -45,12 +42,11 @@ const props = defineProps<{
 const injectedRegistry = inject(registryKey, undefined);
 const registry = () => injectedRegistry?.value ?? defaultRegistry();
 
-// The enclosing form, when there is one. Absent means a read-only stepper
-// (ADR-0041 W3): nothing to validate, so every step advances freely.
+// The enclosing form, when there is one. Absent means a read-only stepper: nothing to validate, so
+// every step advances freely.
 const form = inject(orielFormKey, undefined);
 const host = inject(orielWizardHostKey, undefined);
-// Present only inside an action modal, which is the one context with a dismiss
-// for a cancel control to mean. A page form injects nothing here.
+// Present only inside an action modal, the one context where a cancel means dismiss.
 const modal = inject(orielModalKey, null);
 
 const instance = useId();
@@ -69,9 +65,8 @@ const steps = computed(() =>
 );
 
 /**
- * The URL is read only for a step the wire actually declares, so a stale or
- * hand-edited parameter falls back to startOnStep rather than opening nothing.
- * Lifted from Tabs unchanged (ADR-0032 T3).
+ * The URL is read only for a step the wire declares, so a stale or hand-edited parameter falls
+ * back to startOnStep, as in Tabs.
  */
 function stepFromUrl(): string | undefined {
     if (props.stepQueryStringKey === undefined || typeof window === "undefined") {
@@ -84,7 +79,7 @@ function stepFromUrl(): string | undefined {
 }
 
 function initialStep(): string {
-    // startOnStep is Filament's 1-indexed position, defaulting to the first step.
+    // startOnStep is v5's 1-indexed position, defaulting to the first step.
     const position = (props.startOnStep ?? 1) - 1;
 
     return stepFromUrl() ?? steps.value[position]?.id ?? steps.value[0]?.id ?? "";
@@ -93,11 +88,9 @@ function initialStep(): string {
 const active = ref(initialStep());
 const activeIndex = computed(() => Math.max(0, steps.value.findIndex((step) => step.id === active.value)));
 
-// How far the reader has got. A step at or before this is reachable by clicking
-// its marker, which is v5's isStepAccessible rule (backwards always, forwards
-// only when skippable) expressed as the furthest point reached rather than
-// recomputed from the current index, so stepping back does not lock the way
-// forward again.
+// How far the reader has got. A step at or before this is reachable by its marker, v5's
+// isStepAccessible rule (backwards always, forwards only when skippable) kept as the furthest
+// point reached, so stepping back does not lock the way forward.
 const furthest = ref(activeIndex.value);
 
 watch(activeIndex, (index) => {
@@ -106,9 +99,8 @@ watch(activeIndex, (index) => {
     }
 });
 
-// Persistence is a replaceState, not a visit: which step you are on is
-// navigational state the URL should reproduce, but moving between steps is not a
-// navigation and must not push a history entry per click (ADR-0032 T3).
+// Persisted with replaceState, not a visit: the URL should reproduce the step, but moving between
+// steps must not push a history entry per click.
 watch(active, (value) => {
     if (props.stepQueryStringKey === undefined || typeof window === "undefined") {
         return;
@@ -119,28 +111,26 @@ watch(active, (value) => {
     window.history.replaceState(null, "", url.toString());
 });
 
-// The form hands ownership over only when this wizard is its whole body (S1).
+// The form hands over ownership only when this wizard is its whole body.
 const ownsSubmit = computed(() => host?.ownsSubmit.value === true);
 
 const isFirst = computed(() => activeIndex.value === 0);
 const isLast = computed(() => activeIndex.value >= steps.value.length - 1);
 
-// The gate exists only where there is something to validate: no enclosing form,
-// or skippable(true), and every step advances freely. v5 spells the second one
-// the same way, wrapping its whole validation block in `if (! isSkippable())`.
+// The gate exists only where there is something to validate: with no enclosing form, or
+// skippable(true), every step advances freely, as v5 wraps its validation in `if (!
+// isSkippable())`.
 const gated = computed(() => form !== undefined && props.skippable !== true);
 
 const validating = ref(false);
 const unavailable = ref(false);
 
 /**
- * The validate-only patterns for one step (ADR-0041 W2). Each field contributes
- * BOTH its name and its `name.*` wildcard, because the server matches a pattern
- * against each RULE KEY with an anchored regex: `invites` matches the rule key
- * `invites` and never `invites.*`, and `invites.*` matches `invites.0` and never
- * `invites`. Sending only the names would let a compound field's child rule slip
- * past the gate and fail at the final submit instead, which is the one failure
- * the reveal contract then has to clean up after.
+ * The validate-only patterns for one step. Each field contributes both its name and `name.*`,
+ * because the server matches each pattern against each rule key with an anchored regex: `invites`
+ * matches rule key `invites` but never `invites.*`, and `invites.*` matches `invites.0` but never
+ * `invites`. Names alone would let a compound field's child rule slip past the gate and fail only
+ * at the final submit.
  */
 function patternsFor(index: number): string[] {
     const names = collectFieldNames(steps.value[index]?.nodes ?? [], registry());
@@ -173,11 +163,9 @@ function previous(): void {
 }
 
 /**
- * The gate. Three outcomes, deliberately distinct (ADR-0041 S1): a 204 advances,
- * a 422 stays put with the errors the client has already merged under this
- * step's patterns, and anything else (a 419, a 429, a dropped connection) is a
- * transport failure that must NOT read as "this step is invalid". The last case
- * is why the reader is told rather than simply left on a button that did nothing.
+ * The gate has three outcomes: a 204 advances; a 422 stays put with the errors already merged
+ * under this step's patterns; and anything else (a 419, a 429, a dropped connection) is a
+ * transport failure that must not read as "this step is invalid", so the reader is told.
  */
 function next(): void {
     if (!gated.value || form === undefined) {
@@ -206,37 +194,29 @@ function next(): void {
 
 const regions = (): ConcealableRegion[] => steps.value.map((step) => ({ id: step.id, nodes: step.nodes }));
 
-// The ADR-0032 T2 composable, reused rather than forked. What the wizard extends
-// is only what "reveal" means: a step cannot be marked and left for the reader to
-// find, because a forced-order widget shows one step at a time, so revealing
-// NAVIGATES and the reader's position moves with it. Revealing forward is
-// unreachable by construction, since the submit only exists on the last step and
-// every earlier step was gated to get there.
+// The concealed-errors composable, reused. The wizard extends only what reveal means: a
+// forced-order widget shows one step at a time, so revealing navigates. Revealing forward is
+// unreachable, since the submit exists only on the last step and every earlier step was gated to
+// get there.
 const { hasErrors } = useConcealedErrors(regions, registry, (id) => {
     goTo(id);
 });
 
-// Oriel's own chrome, imported directly rather than resolved through the
-// author-facing curated registry, exactly as the tab error marker and the
-// section chevron are: a host's registerIcons() must not be able to change what
-// marks a failing step or what marks a completed one.
+// Oriel's own chrome, imported directly rather than through the author-facing registry, as the tab
+// marker and section chevron are, so registerIcons() cannot change what marks a failing or
+// completed step.
 const errorText = computed(() => props.translations?.hasErrors ?? "Contains errors");
 const nextLabel = computed(() => props.nextAction?.label ?? props.translations?.next ?? "Next");
 const previousLabel = computed(() => props.previousAction?.label ?? props.translations?.previous ?? "Back");
 const nextSurface = computed(() => surfaceColor(props.nextAction?.color, "wizard control"));
-// The wizard's word wins over the enclosure's. Falling back rather than
-// replacing is what keeps every wizard that never set one drawing the form's
-// or the modal's word exactly as before.
+// The wizard's word wins over the enclosure's, falling back to the form's or modal's word when
+// unset.
 const submitLabel = computed(() => props.submitLabel ?? host?.submitLabel.value);
-// Drawn wherever there is something to dismiss, which is a modal and nowhere
-// else. ADR-0090 flipped this from opt in: v5's modal wizard always carries a
-// cancel, and requiring an Oriel author to name the word to get the control was
-// a divergence with nothing behind it but the order the two shipped in. Outside
-// a modal there is no control to draw, so the word stays inert there.
+// Drawn wherever there is something to dismiss, which is a modal, as v5's modal wizard always
+// carries a cancel. Outside a modal there is no control, so the word is inert.
 const showCancel = computed(() => modal !== null);
-// The wizard's own word shadows the default, the same fallback shape the submit
-// uses one line up. The default rides `translations` because the control is now
-// drawn whether or not anyone named it.
+// The wizard's word shadows the default, as for the submit; the default rides `translations`
+// because the control is drawn whether or not anyone named it.
 const cancelLabel = computed(() => props.cancelLabel ?? props.translations?.cancel ?? "Cancel");
 const previousSurface = computed(() =>
     props.previousAction?.color === undefined ? { variant: "outline" as const, class: "" } : surfaceColor(props.previousAction.color, "wizard control"),
@@ -255,26 +235,20 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
 <template>
     <div class="flex flex-col gap-6" data-slot="wizard">
         <!--
-            An ordered list of buttons carrying aria-current="step", which is what
-            v5 renders and what the step-indicator pattern actually calls for. It
-            is deliberately NOT a tablist: APG tabs are freely navigable, and a
-            gated wizard's forward markers are disabled, so roving arrow-key focus
-            would advertise navigation the widget refuses.
+          An ordered list of buttons with aria-current="step", which is what v5 renders and the
+          step-indicator pattern calls for. Not a tablist: APG tabs are freely navigable, and a
+          gated wizard's forward markers are disabled, so roving arrow-key focus would advertise
+          navigation the widget refuses.
 
-            The DIVERGENCE from v5, recorded (ADR-0041 W1): v5 puts
-            role="tabpanel" on each step's panel while nothing carries role="tab"
-            and no tablist exists, which is an orphan tabpanel rather than a
-            pattern. The panel here is a plain group named by its own step button.
+          A divergence from v5, which puts role="tabpanel" on each step's panel with no tab or
+          tablist, an orphan tabpanel. The panel here is a plain group named by its own step
+          button.
         -->
         <!--
-            One column stacked, or ONE row of equal tracks from `sm` up. Never a
-            wrap, and that is the whole point (rule 3c). Each step's top border is
-            its share of a segmented progress bar, so a partially filled last row
-            leaves the bar ragged: a wrapping flex row put three steps in an `lg`
-            modal as two-then-one, with the second row's border covering half the
-            width, and an auto-fit grid only moved the same defect to 390 where two
-            fit per row. `grid-flow-col` with `auto-cols-fr` cannot produce a
-            partial row at all, because there is only ever one row.
+          One stacked column, or one row of equal tracks from `sm` up, never a wrap: each step's
+          top border is its share of a segmented progress bar, and a partial last row would leave
+          the bar ragged. `grid-flow-col` with `auto-cols-fr` cannot produce a partial row,
+          because there is only ever one row.
         -->
         <ol
             v-if="!hiddenHeader"
@@ -306,21 +280,18 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                             <template v-else>{{ index + 1 }}</template>
                         </span>
                         <!--
-                            hiddenLabel hides the WORD, never the name (ADR-0094).
-                            v5 does the same at `Wizard.php:484`: the text stays in
-                            the button and only its span goes sr-only, so the button
-                            keeps its accessible name and the panel's
-                            aria-labelledby still resolves to something readable.
+                          hiddenLabel hides the word, never the name, as v5 does: the text stays
+                          in the button with only its span sr-only, so the button keeps its
+                          accessible name and the panel's aria-labelledby still resolves.
                         -->
                         <span :class="step.hiddenLabel ? 'sr-only' : 'min-w-0 truncate text-sm font-medium'">{{ step.label }}</span>
                         <TriangleAlert v-if="hasErrors(step.id)" class="size-4 shrink-0 text-destructive" aria-hidden="true" data-oriel-wizard-step-error />
                     </span>
                     <span v-if="step.description" class="text-xs text-muted-foreground">{{ step.description }}</span>
                     <!--
-                        The marker's meaning reaches assistive technology as text
-                        rather than as colour or an icon (WCAG 1.4.1), the same
-                        treatment the failing tab gets. The position is announced
-                        too, because the visual ordinal is aria-hidden.
+                      The marker's meaning reaches assistive technology as text rather than colour
+                      or icon (WCAG 1.4.1), as for a failing tab. The position is announced too,
+                      because the visual ordinal is aria-hidden.
                     -->
                     <span class="sr-only">{{ progressLabel(index) }}</span>
                     <span v-if="hasErrors(step.id)" :id="describedById(step.id)" class="sr-only">{{ errorText }}</span>
@@ -329,21 +300,15 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
         </ol>
 
         <!--
-            Every step is RENDERED and concealed rather than mounted per step
-            (ADR-0041 W2), which is the ADR-0032 T1 decision for the same reason:
-            unmounting would drop each field adapter's local state on every move
-            and would leave a revealed erroring step with no rendered error at
-            all. display:none also takes a concealed step's fields out of the tab
-            order, so the reader cannot land inside a step they cannot see.
+          Every step is rendered and concealed rather than mounted per step, as Tabs does:
+          unmounting would drop each field's local state on every move and leave a revealed
+          erroring step with no rendered error. display:none also takes a concealed step's fields
+          out of the tab order.
 
-            THE NAME SOURCE SWAPS WITH THE STRIP (ADR-0090). The panel is named
-            by its own step button, which lives inside the <ol> above, so under
-            hiddenHeader the idref would point at nothing and the panel would
-            lose its name — the aria-valid-attr-value/noId class the axe gate
-            catches. v5 answers it the same way, at Wizard/Step.php:166,177-178:
-            gate the reference, fall back to the step's own label. One fewer
-            branch here than upstream, because Step::make() already refuses an
-            empty label so there is always a word.
+          The panel's name source swaps with the strip: the panel is named by its step button
+          inside the <ol> above, so under hiddenHeader the idref would point at nothing and the
+          panel lose its name. As in v5, the reference is gated and falls back to the step's own
+          label, which Step::make() guarantees is non-empty.
         -->
         <div
             v-for="step in steps"
@@ -381,33 +346,26 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                 {{ nextLabel }}
             </Button>
             <!--
-                The submit is the enclosing form's, drawn here only on the last
-                step and only when this wizard is that form's whole body. A wizard
-                sitting beside other content injects no host and leaves the form's
-                own submit where it was.
+              The submit is the enclosing form's, drawn here only on the last step and only when
+              this wizard is that form's whole body. A wizard beside other content leaves the
+              form's own submit where it was.
             -->
             <Button v-if="isLast && ownsSubmit" type="submit" :disabled="host?.processing.value" data-slot="wizard-submit" @click="host?.submit">
                 {{ submitLabel }}
             </Button>
             <!--
-                v5 puts the cancel on the first step and nowhere else
-                (Wizard.php:523-526, x-show="isFirstStep()"), because past the
-                first step Back is the way out. It dismisses the modal rather
-                than submitting, so it is type="button": a bare <button> inside
-                a form defaults to type="submit" and would post the half-filled
-                wizard on click.
-
-                Drawn in every modal now, not only where an author named the
-                word (ADR-0090, BREAKING). The word is the wizard's own when it
-                set one and the node's own chrome otherwise.
+              v5 puts the cancel on the first step only, since past it Back is the way out. It
+              dismisses the modal rather than submitting, so it is type="button": a bare <button>
+              in a form defaults to submit and would post the half-filled wizard. Drawn in every
+              modal; the word is the wizard's own when set, else the node's chrome.
             -->
             <Button v-if="isFirst && showCancel" type="button" variant="outline" data-slot="wizard-cancel" @click="modal?.close()">
                 {{ cancelLabel }}
             </Button>
             <!--
-                The third outcome, said out loud. A 419, a 429, or a dropped
-                connection is not a validation failure, and a button that silently
-                did nothing is the failure mode this whole gate exists to avoid.
+              The third outcome, said out loud: a 419, a 429 or a dropped connection is not a
+              validation failure, and a button that silently did nothing is what this gate exists
+              to avoid.
             -->
             <p v-if="unavailable" role="status" class="text-sm text-destructive" data-slot="wizard-unavailable">
                 {{ translations?.unavailable ?? "That could not be checked just now. Try again." }}

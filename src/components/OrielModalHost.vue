@@ -11,16 +11,16 @@ import { inlineEffects } from "@/lib/inlineBag";
 import { closeNotification } from "@/lib/notifications";
 import OrielModal from "./OrielModal.vue";
 
-// A flashed client transition (ADR-0018 D1). Effects are one-shot; the host
-// owns the open modal stack so a server closeModal reaches the right one.
+// A flashed client transition. Effects are one-shot; the host owns the modal stack so a server
+// closeModal reaches the right one.
 interface OrielEffect {
     id: string;
     type: string;
     node?: OrielNode;
     target?: string;
     region?: string;
-    // ADR-0065 D2: the window event's name and its optional payload. `payload` is
-    // absent rather than empty when the event carries no data, per canonical form.
+    // The window event's name and optional payload; `payload` is absent rather than empty when
+    // there is no data.
     name?: string;
     payload?: Record<string, unknown>;
 }
@@ -35,9 +35,8 @@ interface OrielModalsChrome {
 const page = usePage();
 const { stack, open, beginClose, beginCloseAll, close } = useOrielModals();
 
-// Effects from a non-navigating request (ADR-0033 D1/D4) arrive inline rather
-// than on the shared prop; concatenating keeps the seen-id dedupe and the
-// unknown-type tolerance below as the single handling path.
+// Effects from a non-navigating request arrive inline rather than on the shared prop;
+// concatenating keeps the seen-id dedupe and unknown-type tolerance as one path.
 const inline = inlineEffects();
 
 const effects = computed<OrielEffect[]>(() => {
@@ -46,8 +45,8 @@ const effects = computed<OrielEffect[]>(() => {
     return [...(shared?.effects ?? []), ...inline.value];
 });
 
-// Host chrome strings, resolved server-side per locale (ADR-0018 D7) and shared
-// under oriel.modals; the English literals are the tolerance fallback.
+// Host chrome strings, resolved server side per locale and shared under oriel.modals; the English
+// literals are the fallback.
 const chrome = computed(() => {
     const shared = page.props.oriel as { modals?: OrielModalsChrome } | undefined;
     const modals = shared?.modals ?? {};
@@ -61,32 +60,17 @@ const chrome = computed(() => {
 });
 
 /**
- * The ADR-0039 R5 refresh effect: reload one region and nothing else.
+ * The refresh effect: reload one region and nothing else.
  *
- * It lives in this host because the host is where effects are CONSUMED, and
- * keeping one switch is what preserves the seen-id dedupe and the unknown-type
- * tolerance for every effect whatever transport carried it.
+ * It lives in this host because effects are consumed here, and one switch keeps the seen-id dedupe
+ * and unknown-type tolerance for every effect whatever carried it. A separate effects host would
+ * need its own seen set over the same list, and two seen sets are how every effect gets consumed
+ * twice; consumption must happen exactly once, so there is one consumer. This component is the
+ * effects host that also owns the modal stack.
  *
- * THE THIRD NON-MODAL EFFECT HAS NOW ARRIVED, which is the threshold this note
- * used to set for extracting a separate effects host, and the extraction is
- * REFUSED on inspection rather than deferred again (ADR-0065). A second host
- * would mount beside this one and read the same effects list, so it would need
- * its own seen set, and two seen sets over one list is how every effect comes to
- * be consumed twice: the modal host would fire the event effects it does not
- * handle straight past its `default` branch while the effects host fired them
- * too. Consumption has to happen exactly once, which means exactly one consumer.
- *
- * So the debt is paid by naming rather than by splitting. This component is the
- * effects host that also owns the modal stack; the stack is what could be
- * extracted, not the switch.
- *
- * `router.reload` is an ordinary Inertia visit, so it is outside the non-visit
- * seam by construction: no fetch, no client of our own, and the same partial
- * mechanism a table's state change already uses.
- *
- * An unknown region name warns in development and does nothing, deliberately
- * NOT throwing (the server refuses a misspelled placement, and an effect may
- * legitimately outlive the page shape that raised it).
+ * `router.reload` is an ordinary Inertia visit, outside the non-visit seam, the partial mechanism
+ * a table's state change uses. An unknown region name warns in development and does nothing, since
+ * an effect may outlive the page shape that raised it.
  */
 function refreshRegion(region: string | undefined): void {
     if (region === undefined) {
@@ -114,22 +98,16 @@ function refreshRegion(region: string | undefined): void {
 }
 
 /**
- * The ADR-0065 D2 window event: fire a DOM CustomEvent so the host application's
- * own JavaScript learns that something happened.
+ * The window event: fire a DOM CustomEvent so the host application's JavaScript learns something
+ * happened. This effect's whole job is to leave Oriel: nothing interprets the name or payload, and
+ * nothing executes, since `detail` is data for listeners the host registered. The server already
+ * checked the name cannot shadow a native DOM event.
  *
- * This is the one effect whose whole job is to leave Oriel. Nothing here
- * interprets the name or the payload, and nothing executes: `detail` is data
- * handed to listeners the HOST registered, so what reaches them is whatever the
- * server said and what they do with it is theirs. The name was already checked
- * server-side for a shape that cannot shadow a native DOM event.
+ * `bubbles` stays false: the event is dispatched on window, where a `.window`-style listener sits,
+ * and bubbling from the top reaches nothing further.
  *
- * `bubbles` is left at its default of false. The event is dispatched ON window,
- * which is where a `.window`-style listener already sits, and bubbling from the
- * top of the tree reaches nothing further anyway.
- *
- * An effect carrying no name is ignored with a development warning, the same
- * tolerance `refresh` gives a nameless region: an effect is one-shot and may
- * legitimately outlive the page shape that raised it.
+ * An effect with no name is ignored with a development warning, as `refresh` treats a nameless
+ * region.
  */
 function fireEvent(name: string | undefined, payload: Record<string, unknown> | undefined): void {
     if (name === undefined || name === "") {
@@ -143,9 +121,8 @@ function fireEvent(name: string | undefined, payload: Record<string, unknown> | 
     window.dispatchEvent(new CustomEvent(name, { detail: payload ?? {} }));
 }
 
-// Each effect is acted on once, guarded by its server id. The record lives in
-// `lib/effects` rather than here, so the guarantee is "once" rather than "once
-// per host lifetime"; see that module for why the distinction started mattering.
+// Each effect is acted on once, guarded by its server id. The record lives in `lib/effects`, so
+// the guarantee is once rather than once per host lifetime; see that module.
 function consume(list: OrielEffect[]): void {
     for (const effect of list) {
         if (! shouldConsumeEffect(effect.id)) {
@@ -154,11 +131,9 @@ function consume(list: OrielEffect[]): void {
 
         switch (effect.type) {
             case "open-modal":
-                // Prefill is opt in (ADR-0018 amendment A2), derived the same
-                // way as a clicked modal: a chained modal carries its data
-                // inline as field defaults and declares none, so it fetches
-                // nothing; a server-opened modal that does declare prefill honors
-                // it through the shared resolver.
+                // Prefill is opt-in, derived as for a clicked modal: a chained modal carries its
+                // data inline as field defaults and fetches nothing, while a server-opened modal
+                // that declares prefill honours it through the shared resolver.
                 if (effect.node !== undefined) {
                     open(effect.node, resolvePrefillUrl(effect.node));
                 }
@@ -181,18 +156,16 @@ function consume(list: OrielEffect[]): void {
 
                 break;
             case "close-notification":
-                // Silent on an id that is not on screen (ADR-0065 D3): a toast
-                // that dismissed itself before the handler ran is the ordinary
-                // case, not an author error, so unlike an unknown region this
-                // warns about nothing.
+                // Silent on an id not on screen: a toast that dismissed itself before the handler
+                // ran is ordinary, not an author error.
                 if (effect.target !== undefined) {
                     closeNotification(effect.target);
                 }
 
                 break;
             default:
-                // ADR-0002 tolerance, extended to effects: warn once in
-                // development and ignore an unrecognized type.
+                // Tolerance extended to effects: warn once in development and ignore an
+                // unrecognised type.
                 if (isDev()) {
                     console.warn(`[oriel] Ignoring an unknown effect type "${effect.type}".`);
                 }
@@ -200,10 +173,9 @@ function consume(list: OrielEffect[]): void {
     }
 }
 
-// onMounted first, then watch: an effect present at first render (the flash
-// then redirect then remount path every Oriel effect takes) is processed once
-// the host has mounted, then reactive arrivals are covered by the watch. The
-// same flush discipline OrielToaster follows.
+// onMounted first, then watch: an effect present at first render (the flash, redirect and remount
+// path every effect takes) is processed once the host mounts, and later arrivals by the watch, as
+// OrielToaster does.
 onMounted(() => consume(effects.value));
 watch(effects, consume);
 </script>

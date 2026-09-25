@@ -7,48 +7,37 @@ import type { TableFilterState, TableSearchState } from "./orielTableState";
 interface SelectionProps {
     search?: TableSearchState;
     filters?: TableFilterState[];
-    // The applied per-column search terms (ADR-0051 D3). A column search is
-    // query state exactly as the global term is, so it belongs in the signature
-    // below; v5 clears the selection on one too
-    // (`packages/tables/src/Concerns/CanSearchRecords.php:43-65`, verified at
-    // v5.7.5, where updatedTableColumnSearches deselects and resets the page for
-    // the same reasons updatedTableSearch does).
+    // The applied per-column search terms. A column search is query state like the global term, so
+    // it belongs in the signature below; v5 clears the selection on one too.
     columnSearches?: Record<string, string>;
     pagination?: { total?: number };
-    // The rendered rows, read ONLY to answer "how many records match" on a
-    // table that carries no pagination block (ADR-0071 amendment). See the
-    // `total` computed below for why that is the correct answer rather than a
-    // fallback.
+    // The rendered rows, read only to count matching records on a table that carries no pagination
+    // block (see `total` below).
     rows?: unknown[];
-    // ADR-0040 T2: the table declined the cross-page offer, so the banner never
-    // offers "Select all :total" and the selection stays what the reader sees.
+    // The table declined the cross-page offer, so the banner never offers "Select all :total".
     selectCurrentPageOnly?: boolean;
-    // ADR-0071's maxSelectableRecords(). The CLIENT half of a cap the server
-    // enforces twice as well; absent on every table that declared none.
+    // maxSelectableRecords(): the client half of a cap the server also enforces. Absent unless
+    // declared.
     maxSelectableRecords?: number;
-    // The ADR-0040 amendment: deselectAllRecordsWhenFiltered(false) on the core
-    // side. Positive on the wire rather than a false-valued mirror of the setter,
-    // because Vue coerces an ABSENT boolean defineProps prop to false, so a
-    // negative flag would read as an opt-out on every table that never asked.
+    // deselectAllRecordsWhenFiltered(false). Positive on the wire because Vue coerces an absent
+    // boolean prop to false, so a negative flag would read as an opt-out on every table.
     keepSelectionWhenFiltered?: boolean;
-    // The survivors the server computed for the selection a bulk action just
-    // submitted (ADR-0026 D4). Absent on every ordinary render, which is what
-    // "leave the selection alone" looks like.
+    // The survivors the server computed for the selection a bulk action just submitted. Absent on
+    // an ordinary render, which leaves the selection alone.
     reconciledSelection?: SelectionPayload;
 }
 
 /**
- * Whether a LOADED row may be selected at all (ADR-0040 S2). A key the current
- * page does not carry answers true, which is correct rather than lax: the client
- * only knows the rows it has, and the server applies the same predicate again
- * when it resolves a mode=all selection, so the wire can never widen the set.
+ * Whether a loaded row may be selected. A key the current page does not carry answers true: the
+ * client only knows its own rows, and the server applies the same predicate when it resolves a
+ * mode=all selection.
  */
 type RowSelectablePredicate = (key: string) => boolean;
 
 export type SelectionMode = "explicit" | "all";
 
-// The mode-aware descriptor a bulk action submits (ADR-0022 D5): explicit sends
-// the literal keys, all sends the exclude list and rides the query string.
+// The mode-aware descriptor a bulk action submits: explicit sends the literal keys, all sends the
+// exclude list and rides the query string.
 export type SelectionPayload =
     | { mode: "explicit"; records: string[] }
     | { mode: "all"; deselected: string[] };
@@ -61,13 +50,12 @@ export interface OrielSelection {
     deselectedKeys: ComputedRef<string[]>;
     allSelected: ComputedRef<boolean>;
     canSelectAll: ComputedRef<boolean>;
-    /** ADR-0071: the declared cap, or null on a table that set none. */
+    /** The declared cap, or null on a table that set none. */
     cap: ComputedRef<number | null>;
     /**
-     * ADR-0071: whether ticking these keys would stay within the cap. v5's own
-     * `areRecordsToggleable()` (`resources/js/components/table.js:269-289`),
-     * including its two early trues: no cap, and a cap of one, which is v5's
-     * radio mode where the checkbox column is suppressed outright.
+     * Whether ticking these keys would stay within the cap. Mirrors v5's `areRecordsToggleable()`,
+     * including its early trues for no cap and for a cap of one (v5's radio mode, where the
+     * checkbox column is suppressed).
      */
     canToggle: (keys: string[]) => boolean;
     isSelected: (key: string) => boolean;
@@ -81,19 +69,14 @@ export interface OrielSelection {
 }
 
 /**
- * The table's row selection (ADR-0019 D2, ADR-0022 D3). Explicit mode holds a set
- * of reserved `_key` values. All mode means every record matching the current
- * search and filters across every page, tracked as the whole set minus an
- * exclude list the reader builds by unticking rows, mirroring Filament's tracking
- * model: in all mode a row reads selected unless it is in the exclude set, and
- * the effective count is the grand total minus that set.
+ * The table's row selection. Explicit mode holds a set of reserved `_key` values. All mode means
+ * every record matching the current search and filters across every page, tracked as the whole set
+ * minus an exclude list, as Filament does.
  *
- * The selection is component-local state, so the preserveState navigation the
- * table already uses keeps it (and the mode, and the exclude set) across a page
- * or sort change by construction, and a bulk action's own preserveState visit
- * keeps it across the redirect back. It clears in either mode on a search or
- * filter change, matching the verified Filament default and keeping the client
- * exclude set from surviving a query it no longer describes.
+ * The selection is component-local, so preserveState navigation keeps it (with its mode and
+ * exclude set) across page and sort changes and across a bulk action's redirect back. It clears on
+ * a search or filter change, the Filament default, so an exclude set never outlives the query it
+ * describes.
  */
 export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSelectablePredicate = () => true): OrielSelection {
     const mode = ref<SelectionMode>("explicit");
@@ -101,22 +84,11 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     const deselected = ref<Set<string>>(new Set());
 
     /**
-     * The query-state signature this selection watches. A filter's applied value
-     * is a FIELD MAP since ADR-0051 D1, so it has to be flattened rather than
-     * interpolated: every object stringifies to the same `[object Object]`, which
-     * would have left the signature constant and the selection alive across a
-     * filter change that no longer describes it. Field order is normalised so a
-     * re-serialisation that happens to emit the same fields in a different order
-     * does not read as a change.
-     *
-     * ADR-0054 makes the flattening STRUCTURAL rather than one level deep. The
-     * fix above flattened a field map whose values were scalars and lists of
-     * scalars; a rule tree is a list of OBJECTS, so `[...value].join(",")` would
-     * have produced "[object Object],[object Object]" and reinstated the exact
-     * defect at one more level of nesting — two different queries with the same
-     * rule count reading as the same query. The walk it now shares with the URL
-     * writer descends to the leaves, so a value shape neither one has seen
-     * before is never new to only one of them.
+     * The query-state signature this selection watches. A filter's value is a field map, and a
+     * query builder's is a rule tree, so values are flattened to their leaves rather than
+     * interpolated: every object stringifies to `[object Object]`, which would keep the signature
+     * constant across a real change. Field order is normalised. The walk is shared with the URL
+     * writer, so a new value shape is never new to only one of them.
      */
     function querySignature(): string {
         const parts = [props.search?.value ?? ""];
@@ -135,11 +107,9 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     watch(
         querySignature,
         () => {
-            // The opt-out keeps the mode too, exclude set and all, which is what
-            // v5 does and what an author asking for it wants: a tracking-mode
-            // selection then means "everything matching the NEW query, minus the
-            // rows I unticked", because the server re-resolves the matching set
-            // from the query string that rides along at submit time.
+            // The opt-out keeps the mode and exclude set too, as v5 does: a tracking selection
+            // then means everything matching the new query minus the unticked rows, since the
+            // server re-resolves the set from the query string at submit.
             if (props.keepSelectionWhenFiltered) {
                 return;
             }
@@ -154,13 +124,9 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // the internal ref is the source the transitions below write.
     const modeView = computed<SelectionMode>(() => mode.value);
 
-    // The number of records the current query MATCHES, which is not the same
-    // question as how many are on screen — except on a table that does not
-    // paginate, where it is exactly the same question. `paginated(false)` omits
-    // the pagination block (ADR-0071 D2), so the row count IS the matching total
-    // there, and reading `?? 0` instead would zero the all-mode count, hide the
-    // select-all-matching offer and paint "All 0 selected". ADR-0071 D2 measured
-    // this cell as unaffected, which was true of v5 and false here.
+    // The number of records the current query matches. A `paginated(false)` table has no
+    // pagination block, so there the row count is the matching total; `?? 0` would zero the
+    // all-mode count, hide the select-all offer and paint "All 0 selected".
     const total = computed(() => props.pagination?.total ?? props.rows?.length ?? 0);
 
     const count = computed(() =>
@@ -174,8 +140,7 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // is the "All :total selected" banner state and hides the select-all offer.
     const allSelected = computed(() => mode.value === "all" && deselected.value.size === 0);
 
-    // ADR-0071's cap. Null rather than Infinity, so "no cap" is a distinguishable
-    // state a template can read rather than a sentinel it has to compare against.
+    // Null rather than Infinity, so "no cap" is a state a template can read.
     const cap = computed(() => props.maxSelectableRecords ?? null);
 
     function canToggle(keys: string[]): boolean {
@@ -185,10 +150,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
             return true;
         }
 
-        // v5's own early true for a cap of one, and it is not a courtesy: that
-        // is its radio mode, where every checkbox site is gated on
-        // `$maxSelectableRecords !== 1` and no checkbox renders at all
-        // (`resources/views/index.blade.php:772`, v5.7.6).
+        // v5's early true for a cap of one: that is its radio mode, where no checkbox renders at
+        // all.
         if (limit === 1) {
             return true;
         }
@@ -204,13 +167,9 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         return count.value + (keys.length - already.length) <= limit;
     }
 
-    // The Filament-eager offer (ADR-0022 D3): shown whenever a selection exists
-    // and not every matching record is already selected, so after a single row.
-    //
-    // ADR-0071 adds the cap: v5 hides the cross-page offer outright once the
-    // matching set is larger than the cap rather than offering a truncated one
-    // (`table.js:207-235`), which is the right call — a "Select all 400" that
-    // selects 50 would be a lie in the label.
+    // Filament's eager offer: shown whenever a selection exists and not every matching record is
+    // selected. Hidden outright once the matching set exceeds the cap, as v5 does, since a "Select
+    // all 400" that selects 50 would lie.
     const canSelectAll = computed(
         () =>
             props.selectCurrentPageOnly !== true &&
@@ -219,9 +178,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
             (cap.value === null || total.value <= cap.value),
     );
 
-    // A row the predicate refuses never reads selected, which matters most in
-    // all mode, where the default answer is "selected unless excluded"
-    // (ADR-0040 S2).
+    // A row the predicate refuses never reads selected, which matters most in all mode, where the
+    // default is selected unless excluded.
     function isSelected(key: string): boolean {
         if (!isRowSelectable(key)) {
             return false;
@@ -233,16 +191,14 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // In all mode a click on a row toggles its exclude membership (unticking adds
     // it, re-ticking removes it); in explicit mode it toggles the selection set.
     function toggle(key: string): void {
-        // The row renders no checkbox, and it cannot be selected programmatically
-        // either: the guard lives here rather than only in the template, so the
-        // two answers cannot drift (ADR-0040 S2).
+        // The guard lives here, not only in the template, so a programmatic toggle cannot select a
+        // row that renders no checkbox.
         if (!isRowSelectable(key)) {
             return;
         }
 
-        // The cap, checked HERE as well as on the disabled attribute, for the
-        // same reason the predicate above is: the two answers cannot be allowed
-        // to drift, and a programmatic toggle bypasses the template entirely.
+        // The cap, checked here as well as on the disabled attribute, because a programmatic
+        // toggle bypasses the template.
         if (!canToggle([key])) {
             return;
         }
@@ -266,9 +222,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // mode it moves them in and out of the selection set. Rows on other pages are
     // untouched.
     function togglePage(keys: string[]): void {
-        // Header select-all skips the rows it cannot tick, matching v5, whose
-        // header checkbox scans rendered checkboxes and therefore never sees a
-        // non-selectable row (ADR-0040 S2).
+        // Header select-all skips rows it cannot tick, as v5's header checkbox never sees a
+        // non-selectable row.
         const pageKeys = keys.filter((key) => isRowSelectable(key));
         const allOnPageSelected = pageKeys.length > 0 && pageKeys.every((key) => isSelected(key));
 
@@ -321,16 +276,10 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     }
 
     /**
-     * REPLACES the selection with what the server stood behind, never merges
-     * with it (ADR-0026 D4). A merge would be the defect rather than a fix: the
-     * survivors are the answer to "which of the keys you sent still count", so
-     * anything the client keeps beside them is exactly the phantom the
-     * reconciliation exists to drop.
-     *
-     * Replacing also carries the MODE, which is why this is not two setters. An
-     * all-mode selection comes back as all mode with a pruned exclude list, and
-     * writing only the list would leave a client in explicit mode holding an
-     * exclude set it never reads.
+     * Replaces the selection with what the server stood behind, never merges: the survivors answer
+     * which of the sent keys still count, so anything kept beside them is the phantom the
+     * reconciliation drops. The mode is replaced too, so an all-mode selection comes back as all
+     * mode with a pruned exclude list.
      */
     function replaceWith(payload: SelectionPayload): void {
         if (payload.mode === "all") {
@@ -347,15 +296,10 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     }
 
     /**
-     * The arrival. A render carrying no survivors changes nothing, which is the
-     * ordinary case and also the deselectRecordsAfterCompletion case: the
-     * handler for such an action does not reconcile, so there is nothing to
-     * apply, and the client's own clear on the success branch runs after this
-     * watcher either way.
-     *
-     * Tolerant per ADR-0002: a payload whose mode is neither of the two known
-     * values is ignored rather than applied as a guess, since applying it wrong
-     * would silently mis-report the count.
+     * A render carrying no survivors changes nothing: the ordinary case, and the
+     * deselectRecordsAfterCompletion case, whose handler does not reconcile. A payload whose mode
+     * is neither known value is ignored rather than guessed, since a wrong guess would mis-report
+     * the count.
      */
     watch(
         () => props.reconciledSelection,
@@ -364,10 +308,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
                 return;
             }
 
-            // The mode is checked against BOTH known values rather than
-            // branching on "all" and treating everything else as explicit: an
-            // unrecognised mode carrying a `records` array would otherwise be
-            // applied as an explicit selection, which is the guess this refuses.
+            // Checked against both known modes, so an unrecognised mode carrying `records` is not
+            // applied as explicit.
             const known =
                 (reconciled.mode === "all" && Array.isArray(reconciled.deselected)) ||
                 (reconciled.mode === "explicit" && Array.isArray(reconciled.records));
@@ -379,10 +321,9 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         { immediate: true },
     );
 
-    // The header checkbox reflects the current page only (ADR-0019 D2): checked
-    // when every rendered row is selected, indeterminate when some are, unchecked
-    // otherwise. isSelected() folds the mode in, so an all-mode page with one
-    // unticked row reads indeterminate.
+    // The header checkbox reflects the current page only: checked when every rendered row is
+    // selected, indeterminate when some are. isSelected() folds the mode in, so an all-mode page
+    // with one unticked row reads indeterminate.
     function pageState(keys: string[]): boolean | "indeterminate" {
         const pageKeys = keys.filter((key) => isRowSelectable(key));
 
@@ -399,8 +340,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         return selectedOnPage === pageKeys.length ? true : "indeterminate";
     }
 
-    // The submission descriptor (ADR-0022 D5): explicit carries the literal keys,
-    // all carries the exclude list (the search and filter state rides the URL).
+    // The submission descriptor: explicit carries the literal keys, all carries the exclude list
+    // (search and filter state rides the URL).
     function payload(): SelectionPayload {
         return mode.value === "all"
             ? { mode: "all", deselected: [...deselected.value] }

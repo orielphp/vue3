@@ -3,8 +3,8 @@ import { computed } from "vue";
 
 const props = defineProps<{ level?: number; content?: string }>();
 
-// Literal class strings per level; never constructed, so the consumer's
-// Tailwind scanner can see them in the built output.
+// Literal class strings per level, never constructed, so the consumer's Tailwind scanner sees them
+// in the built output.
 const HEADING_CLASSES: Record<number, string> = {
     1: "text-3xl font-bold",
     2: "text-2xl font-semibold",

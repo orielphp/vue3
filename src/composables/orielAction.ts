@@ -8,10 +8,9 @@ import type { SelectionPayload } from "./orielSelection";
 export type OrielActionMethod = "get" | "post" | "put" | "patch" | "delete";
 
 /**
- * Modal chrome, unified across a confirmation and a form modal (ADR-0018 D8):
- * it travels in one `modal` prop, and the separate `confirm` marker selects the
- * confirmation treatment. Submit and cancel labels are the confirmation's two
- * buttons; a form modal uses the form's own submit.
+ * Modal chrome, one `modal` prop shared by a confirmation and a form modal; the `confirm` marker
+ * selects the confirmation treatment. Submit and cancel labels are the confirmation's two buttons;
+ * a form modal uses the form's own submit.
  */
 export interface OrielActionModal {
     heading?: string;
@@ -19,33 +18,29 @@ export interface OrielActionModal {
     submitLabel?: string;
     cancelLabel?: string;
     width?: string;
-    // ADR-0018 amendment A2/A4: prefill is a fetch marker (true fetches the
-    // action's own url, a string fetches a custom one) and keepOpen holds a form
-    // modal open after a successful submit. Both are absent by default.
+    // prefill is a fetch marker (true fetches the action's own url, a string a custom one), and
+    // keepOpen holds a form modal open after a successful submit. Both absent by default.
     prefill?: boolean | string;
     keepOpen?: boolean;
-    // ADR-0093: the word for a SECOND submit that keeps this modal open for the
-    // next entry, a per-SUBMIT sibling of the all-or-nothing keepOpen above.
-    // Only a multiple() select's create-option modal carries it.
+    // The label for a second submit that keeps this modal open for the next entry, the per-submit
+    // sibling of keepOpen. Only a multiple() select's create-option modal carries it.
     createAnotherLabel?: string;
-    // ADR-0040 M1: an edge-anchored panel rather than a centred dialog, and the
-    // two dismissal opt-outs. Both dismissal keys are absent unless the author
-    // turned one off, so the omitted state reads as dismissable.
+    // An edge-anchored panel rather than a centred dialog, and the two dismissal opt-outs; the
+    // dismissal keys are absent unless turned off, so omitted reads as dismissable.
     slideOver?: boolean;
     closeByClickingAway?: boolean;
     closeByEscaping?: boolean;
-    // ADR-0040 M1: a successful submit closes this modal AND its ancestors.
+    // A successful submit closes this modal and its ancestors.
     cancelParentActions?: boolean;
-    // ADR-0082's chrome tail. Every one is absent at its default, so the
-    // omitted state is the behaviour every modal had before that record.
+    // Each absent at its default.
     stickyHeader?: boolean;
     stickyFooter?: boolean;
     closeButton?: boolean;
     autofocus?: boolean;
     hidden?: boolean;
     /**
-     * Leave the page behind the modal usable (v5's `modalClickThrough()`).
-     * Closing by clicking away goes with it, which is v5's own behaviour.
+     * Leaves the page behind the modal usable, v5's `modalClickThrough()`, which also disables
+     * closing by clicking away, as in v5.
      */
     clickThrough?: boolean;
     submitAction?: boolean;
@@ -69,8 +64,8 @@ export interface OrielActionModal {
 }
 
 /**
- * The wire-facing props an action node carries (ADR-0008, ADR-0018), shared by
- * the standalone button and a dropdown menu item so both fire the same way.
+ * The wire props an action node carries, shared by the standalone button and a dropdown menu item
+ * so both fire the same way.
  */
 export interface OrielActionProps {
     label?: string;
@@ -83,46 +78,40 @@ export interface OrielActionProps {
     modal?: OrielActionModal;
     confirm?: boolean;
     /**
-     * The rendered treatment (ADR-0035 N3c), Filament's button()/link(). Absent
-     * on every action that shipped before it, which keeps the solid button as the
-     * default everywhere; a notification stamps "link" server-side, matching
-     * where v5 applies its own LINK default.
+     * The rendered treatment, v5's button() and link(). Absent means the solid button; a
+     * notification stamps "link" server side, where v5 applies its LINK default.
      */
     variant?: "button" | "link";
     /**
-     * ADR-0082's trigger chrome. `outlined` is a TREATMENT over the resolved
-     * colour rather than a third variant, so it composes with `variant` instead
-     * of replacing it; the badge pair is the ADR-0078 vocabulary, reused.
+     * Trigger chrome. `outlined` is a treatment over the resolved colour rather than a third
+     * variant, so it composes with `variant`; the badge pair is the global-search result action's
+     * vocabulary.
      */
     outlined?: boolean;
     badge?: string | number;
     badgeColor?: string;
-    /** Mousetrap-spelled shortcuts that fire this action (ADR-0082). */
+    /** Mousetrap-spelled shortcuts that fire this action. */
     keyBindings?: string[];
     /**
-     * The action commits its enclosing form's non-navigating save (ADR-0068 D4).
-     * It carries no url of its own, so it never reaches fireOrielAction: the
-     * endpoint belongs to the form, and OrielAction routes the click there.
+     * The action commits its enclosing form's non-navigating save. It has no url of its own, so it
+     * never reaches fireOrielAction: the endpoint is the form's, and OrielAction routes the click
+     * there.
      */
     savesForm?: boolean;
     /**
-     * ADR-0085. RAW per ADR-0083 D1: passing e.g. `onclick` through unfiltered
-     * is the channel working as designed. The collision rule (author's key
-     * wins, `class` concatenates) is documented once, on
-     * `fields/OrielFieldFrame.vue`'s `extraFieldWrapperAttributes`.
+     * Raw: passing `onclick` through unfiltered is the channel working as designed. The collision
+     * rule is documented on `fields/OrielFieldFrame.vue`'s `extraFieldWrapperAttributes`.
      */
     extraAttributes?: Record<string, unknown>;
 }
 
 /**
- * Fires an action through the Inertia router (ADR-0008): exactly one of action
- * or url carries the behaviour, and if both are set action wins and url is
- * ignored. An action() posts and tracks the pending flag through the router
- * callbacks; a url() navigates, or opens a new tab when requested. Pending is
- * client state and never reaches the wire. This is the shared primitive so the
- * standalone action and a group's menu items run one path, and so a group can
- * fire a confirmed item against its own pending flag after the menu has closed.
- * A form modal is opened rather than fired, so it never reaches here.
+ * Fires an action through the Inertia router: one of action or url carries the behaviour, action
+ * winning if both are set. An action() posts and tracks the pending flag through the router
+ * callbacks; a url() navigates, or opens a new tab when asked. Pending is client state and never
+ * reaches the wire. Shared so the standalone action and a group's menu items run one path, and a
+ * group can fire a confirmed item against its own pending flag after the menu closed. A form modal
+ * is opened rather than fired, so it never reaches here.
  */
 export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>): void {
     if (props.action !== undefined) {
@@ -154,20 +143,15 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
 }
 
 /**
- * Fires a bulk action (ADR-0019 D3, ADR-0022 D1/D5): a POST Inertia visit
- * carrying the mode-discriminated selection body, either `{ records, mode:
- * 'explicit' }` with the literal keys or `{ mode: 'all', deselected }` with the
- * exclude list. The table page's current query string rides along on the URL so
- * the server can re-resolve the matching set, in BOTH modes: `selectedKeys()`
- * holds an explicit list to the same search, filters and selectability gate the
- * all-mode branch uses (ADR-0050 D1), so a bulk POST that loses the state
- * resolves an explicit selection against the wrong set just as surely. The visit preserves state so the selection survives the redirect back
- * (ADR-0019 D2 persist). Only keys travel, never row data (ADR-0019 D7).
+ * Fires a bulk action: a POST visit carrying the mode-discriminated selection body, `{ records,
+ * mode: 'explicit' }` with literal keys or `{ mode: 'all', deselected }` with the exclude list.
+ * The page's query string rides on the URL in both modes, because `selectedKeys()` holds an
+ * explicit list to the same search, filters and selectability gate the all branch uses. The visit
+ * preserves state so the selection survives the redirect back. Only keys travel, never row data.
  *
- * onSuccess is how deselectRecordsAfterCompletion() reaches the selection
- * (ADR-0040 T2). It runs on Inertia's success branch only, not in a finally, so
- * a validation failure or a 500 leaves the reader's selection to retry with;
- * that is the recorded divergence from v5, which deselects either way.
+ * onSuccess is how deselectRecordsAfterCompletion() reaches the selection, on Inertia's success
+ * branch only, so a validation failure or a 500 leaves the selection to retry with, where v5
+ * deselects either way.
  */
 export function fireOrielBulkAction(
     props: OrielActionProps,
@@ -197,10 +181,8 @@ export function fireOrielBulkAction(
 }
 
 /**
- * Owns a single action's fire and pending state (ADR-0015 D4). The standalone
- * OrielAction is a button presentation over this; a dropdown menu item is a
- * second presentation. Both call fire() to run the same behaviour and disable
- * their trigger while processing is true.
+ * Owns a single action's fire and pending state. OrielAction is a button presentation over this
+ * and a dropdown menu item a second; both call fire() and disable their trigger while processing.
  */
 export function useOrielAction(props: OrielActionProps): { processing: Ref<boolean>; fire: () => void } {
     const processing = ref(false);

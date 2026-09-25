@@ -31,39 +31,26 @@ import OrielTableGroupControl from "./OrielTableGroupControl.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 import OrielTableFilters from "./OrielTableFilters.vue";
 
-// The search and filter wire state, the active-filter count, the composable
-// mutators the toolbar drives, the parent's string resolver, and the toolbar
-// actions plus the live selection the bulk menu acts on (ADR-0019, ADR-0020).
+// The search and filter wire state, the active-filter count, the mutators the toolbar drives, the
+// parent's string resolver, and the toolbar actions and live selection the bulk menu acts on.
 //
-// `filters` arrives ALREADY filtered to the types this host tolerates
-// (OrielTable.vue's own KNOWN_FILTER_TYPES pass): which filter types a mounter
-// supports is a decision every mounter shares, not something the shared
-// OrielTableFilters body owns (its own doc comment), and OrielTable.vue is now
-// the one place that decision is made, since it is also the one place that
-// mounts a form outside this toolbar entirely (the seven block placements,
-// ADR-0051 D2).
+// `filters` arrives already filtered to the types this host tolerates (OrielTable.vue's
+// KNOWN_FILTER_TYPES pass), the decision OrielTable makes once for every mounter.
 //
-// The pending-filters buffer (`pendingFilters`/`setPendingFilter`) and the
-// open/closed toggle (`filtersOpen`/`setFiltersOpen`) are OWNED by
-// OrielTable.vue rather than this toolbar, for the same reason: three of the
-// nine placements read and write that buffer from OUTSIDE this component's
-// template entirely, so the buffer cannot live only where the dropdown's
-// popover used to keep it.
+// The pending-filters buffer and the open state are owned by OrielTable.vue, because several
+// placements read and write them from outside this toolbar's template.
 const props = defineProps<{
     search?: TableSearchState;
     filters: TableFilterState[];
     activeFilterCount: number;
-    // Applied filters, which gate the form's reset; the badge above counts
-    // chips the v5 way (ADR-0097 D2), and the two differ on a chipless filter.
+    // Applied filters, which gate the form's reset; the badge counts chips as v5 does, and the two
+    // differ on a chipless filter.
     appliedFilterCount: number;
-    // Filters buffer in the popover/modal/block and apply on the Apply button
-    // by default (ADR-0030 D5); liveFilters (deferFilters(false)) restores
-    // per-change navigation and drops the Apply button.
+    // Filters buffer in the popover, modal or block and apply on Apply by default; liveFilters
+    // (deferFilters(false)) navigates per change and drops the Apply button.
     liveFilters: boolean;
-    // The resolved layout (ADR-0051 D2); never undefined by the time it
-    // reaches here — OrielTable.vue resolves the wire's optional
-    // filtersLayout to a concrete FiltersLayout, dropdown included, before
-    // passing it down.
+    // The resolved layout, never undefined here: OrielTable.vue resolves the wire's optional
+    // filtersLayout, dropdown included.
     filtersLayout: FiltersLayout;
     filtersOpen: boolean;
     setFiltersOpen: (open: boolean) => void;
@@ -74,27 +61,23 @@ const props = defineProps<{
     filtersFormColumns: number | Record<string, number>;
     filtersFormWidth?: string;
     setSearch: (term: string) => void;
-    /** ADR-0082's column manager chrome, absent on a table that set none. */
+    /** The column manager chrome, absent on a table that set none. */
     columnManagerChrome?: Record<string, unknown>;
     commitSearch: (term: string) => void;
     tr: TableTr;
     toolbarActions: OrielNode[];
     selectionCount: number;
     selectionPayload: () => SelectionPayload;
-    // ADR-0040 T2: clears the selection after an action that asked to
-    // (deselectRecordsAfterCompletion), owned by OrielTable's composable.
+    // Clears the selection after an action that asked to, owned by OrielTable's composable.
     clearSelection: () => void;
-    // The column manager (ADR-0025), owned by OrielTable and threaded through to
-    // the A1 right slot. Always supplied by the sole consumer (OrielTable).
-    // Record reordering (ADR-0055 D5). `reorderable` is the endpoint's presence,
-    // so the toggle exists exactly where the author declared one; `reorderActive`
-    // is the reader's mode, which hides every selection-carrying control while it
-    // is on, because a reorder is not a bulk operation on the selection.
+    // The column manager, owned by OrielTable and threaded to the toolbar's right slot. Record
+    // reordering: `reorderable` is the endpoint's presence, so the toggle exists exactly where
+    // declared; `reorderActive` is the reader's mode, which hides every selection-carrying
+    // control, since a reorder is not a bulk operation on the selection.
     reorderable: boolean;
     reorderActive: boolean;
     onToggleReorder: () => void;
-    // The toggle's icon per state (ADR-0071 D2's amendment). Absent unless an
-    // author replaced one, so the defaults below are the renderer's own.
+    // The toggle's icon per state, absent unless an author replaced one.
     reorderIcon?: string;
     filtersTriggerIcon?: string;
     filtersResetPosition?: string;
@@ -104,29 +87,24 @@ const props = defineProps<{
     isColumnHidden: (key: string) => boolean;
     toggleColumn: (key: string) => void;
     resetColumns: () => void;
-    // Saved views (ADR-0069). Absent on every table that declared none, which is
-    // what keeps the toolbar byte identical for them.
+    // Saved views, absent on a table that declared none.
     savedViews?: TableSavedViews;
     savedViewsCanPersistColumns: boolean;
     savedViewsColumnState: () => { order: string[]; hidden: string[] };
     applyView: (key: string) => void;
     clearView: () => void;
-    // Record grouping (ADR-0058 D4). The toolbar renders the control and owns
-    // none of its state, exactly as it does for the column manager.
+    // Record grouping. The toolbar renders the control and owns none of its state, as for the
+    // column manager.
     groupOptions?: TableGroupOption[];
     groupDirectionHidden?: boolean;
     group?: TableGroupState;
     setGroup: (key: string | undefined, direction: "asc" | "desc") => void;
 }>();
 
-// The toggle's icon, and the DEFAULT PAIR IS A SWAP (ADR-0071 D2's amendment).
-// Oriel drew one arrow in both states, where v5 swaps to a check while
-// reordering (`Heroicon::ArrowsUpDown` / `Heroicon::Check`,
-// `Table/Concerns/CanReorderRecords.php:76`, v5.7.6). The wire overrides either
-// state independently, so a table that renamed only the idle icon keeps the
-// default for the other.
-// The filters trigger's default glyph, minimized against server-side so the
-// wire carries the name only when the author moved it (ADR-0094).
+// The toggle's default icons swap per state, as v5's does (`ArrowsUpDown` idle, `Check` while
+// reordering). The wire overrides either state independently, so renaming only the idle icon keeps
+// the other default. Below, the filters trigger's default glyph; the wire carries a name only when
+// the author moved it.
 const FILTERS_TRIGGER_ICON = "list-filter";
 
 const filtersIconComponent = computed(() => resolveIcon(props.filtersTriggerIcon ?? FILTERS_TRIGGER_ICON));
@@ -142,8 +120,8 @@ const reorderIconComponent = computed(() =>
     ),
 );
 
-// The search box is seeded from the server-rendered value and resynced when the
-// server returns a new one; user input navigates through the debounced setter.
+// The search box is seeded from the server-rendered value and resynced when the server returns a
+// new one; input navigates through the debounced setter.
 const searchTerm = ref(props.search?.value ?? "");
 watch(
     () => props.search?.value,
@@ -152,17 +130,14 @@ watch(
     },
 );
 
-// Plain actions render always (ADR-0019 D4); bulk actions collect behind the
-// "Bulk actions" menu, which the template mounts only once a selection exists
-// (ADR-0020). A flat bulk action and an action group that holds bulk actions
-// both feed that menu (the group renders as a labelled section, ADR-0015); an
-// unknown type is tolerated rather than rendered.
-// ADR-0040 S1 splits the plain actions in two. One carries the selection
-// envelope (accessesSelectedRecords) and dispatches through the same path a
-// bulk action does; the other is the always-visible button ADR-0019 D4 shipped.
-// Both stay mounted at all times, which is what distinguishes a selection-
-// carrying ACTION from a BULK ACTION: the bulk one is revealed by a selection,
-// this one is merely disabled without it.
+// Plain actions always render; bulk actions collect behind the "Bulk actions" menu, mounted only
+// once a selection exists. A flat bulk action and an action group holding bulk actions both feed
+// that menu; an unknown type is tolerated rather than rendered.
+//
+// Plain actions split in two: one carries the selection envelope (accessesSelectedRecords) and
+// dispatches through the bulk path, the other is an always-visible button. Both stay mounted,
+// which distinguishes a selection-carrying action from a bulk action: the bulk one is revealed by
+// a selection, this one only disabled without it.
 const carriesSelection = (node: OrielNode): boolean =>
     node.type === "action" && node.props?.accessesSelectedRecords === true;
 
@@ -172,19 +147,15 @@ const bulkActions = computed(() => props.toolbarActions.filter(nodeHasBulkAction
 
 const filtersLabel = computed(() => props.tr("filters", "Filters"));
 
-// The four families that render a toolbar trigger at all (dropdown, modal,
-// and both before/after-content variants), and the subset of those where a
-// plain click TOGGLES the block elsewhere in OrielTable.vue's template rather
-// than opening a popover or dialog owned by this component (ADR-0051 D2).
+// The four layout families that render a toolbar trigger at all (dropdown, modal, and both before
+// and after-content variants), and the subset where a click toggles a block in OrielTable.vue's
+// template rather than opening an overlay owned here.
 const hasFiltersTrigger = computed(() => props.filters.length > 0 && filtersHasTrigger(props.filtersLayout));
 const triggerTogglesBlock = computed(() => filtersTriggerTogglesBlock(props.filtersLayout));
 const modalWidthClass = computed(() => filtersModalWidthClass(props.filtersFormWidth));
 
-// The props every OrielTableFilters mount here shares (dropdown's popover and
-// modal's dialog); `columns` rides along even for these two so there is one
-// code path rather than a special case, and resolves to grid-cols-1 (a plain
-// vertical stack) for both today, since neither is in the grid-default family
-// (ADR-0051 D2).
+// The props the dropdown's popover and the modal's dialog share; `columns` rides along for one
+// code path, resolving to one column for both.
 const filtersFormProps = computed(() => ({
     filters: props.filters,
     pending: props.pendingFilters,
@@ -217,19 +188,16 @@ function onSearchInput(value: string | number): void {
     props.setSearch(String(value));
 }
 
-// searchOnBlur() (ADR-0082): the term commits when the input loses focus. The
-// keystroke path above is already a no-op under that flag, so this is the only
-// writer, and it navigates immediately rather than after a wait nobody is
-// typing through. Enter commits too, because a reader who types a term and
-// presses Enter has finished with the box whether or not focus moved.
+// searchOnBlur(): the term commits when the input loses focus. The keystroke path is a no-op under
+// that flag, so this is the only writer, and it navigates immediately. Enter commits too, since a
+// reader who presses Enter has finished with the box.
 function onSearchCommit(): void {
     props.commitSearch(searchTerm.value);
 }
 
-// The plain trigger button (before-content*/after-content* families): a
-// toggle for the two collapsible variants, and a named, otherwise-inert
-// affordance for the two non-collapsible ones, matching v5's own
-// hasFiltersTrigger formula, which does not distinguish the two.
+// The plain trigger (before and after-content families): a toggle for the collapsible variants,
+// and a named, otherwise inert affordance for the others, as v5's hasFiltersTrigger does not
+// distinguish them.
 function onTriggerClick(): void {
     props.setFiltersOpen(!props.filtersOpen);
 }
@@ -237,8 +205,10 @@ function onTriggerClick(): void {
 
 <template>
     <div class="flex flex-wrap items-center gap-2 pb-4">
-        <!-- Bulk actions collect behind one trigger, pinned to the leading edge,
-        surfacing only once a selection exists (ADR-0020, Filament placement). -->
+        <!--
+          Bulk actions collect behind one trigger at the leading edge, surfacing only once a
+          selection exists, as in v5.
+        -->
         <OrielTableBulkActionsMenu
             v-if="props.selectionCount > 0 && bulkActions.length > 0 && !props.reorderActive"
             :nodes="bulkActions"
@@ -248,15 +218,13 @@ function onTriggerClick(): void {
             :on-completed="props.clearSelection"
         />
 
-        <!-- The trailing group: any plain actions, then the search box, then the
-        icon-only filter trigger (ADR-0012 A1 home, restyled to Filament).
-        `min-w-0` plus `flex-wrap` because a flex item defaults to
-        `min-width: auto`, so without them this group holds its max-content
-        width and pushes the document past the viewport: the projects toolbar
-        measured a 495px scroll extent at 390px, handing that page a horizontal
-        scrollbar (fixed 2026-08-10, pinned by the scroll-extent tests in
-        OrielProjectsTest). `justify-end` keeps it trailing once it wraps, which
-        `ml-auto` alone no longer guarantees for the wrapped rows. -->
+        <!--
+          The trailing group: plain actions, the search box, then the icon-only filter trigger.
+          `min-w-0` and `flex-wrap` because a flex item defaults to `min-width: auto`, so the
+          group would hold its max-content width and push the document past a narrow viewport (the
+          projects page's scroll-extent tests pin this). `justify-end` keeps wrapped rows
+          trailing.
+        -->
         <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="table-toolbar-actions">
             <OrielAction
                 v-for="(node, index) in plainActions"
@@ -264,9 +232,10 @@ function onTriggerClick(): void {
                 :node="node"
             />
 
-            <!-- ADR-0040 S1: a plain action that carries the selection. Always
-            visible, disabled while nothing is selected, and dispatched through
-            the same fireOrielBulkAction path a bulk action uses. -->
+            <!--
+              A plain action carrying the selection: always visible, disabled while nothing is
+              selected, dispatched through fireOrielBulkAction as a bulk action is.
+            -->
             <OrielBulkAction
                 v-for="(node, index) in props.reorderActive ? [] : selectionActions"
                 :key="node.key ?? `selection-${index}`"
@@ -290,13 +259,12 @@ function onTriggerClick(): void {
                 />
             </div>
 
-            <!-- The trigger family (ADR-0051 D2): dropdown's popover and
-            modal's dialog share one trigger button and open an overlay;
-            before-content*/after-content* share the SAME button markup but
-            toggle a block that OrielTable.vue renders elsewhere (or, for the
-            two non-collapsible variants, toggle nothing at all — the button
-            still renders and still names the affordance, matching v5's own
-            hasFiltersTrigger formula, which does not distinguish the two). -->
+            <!--
+              The trigger family: the dropdown's popover and the modal's dialog share one trigger
+              and open an overlay; the before and after-content families use the same button to
+              toggle a block OrielTable.vue renders elsewhere, or for the non-collapsible variants
+              toggle nothing while still naming the affordance, as in v5.
+            -->
             <template v-if="hasFiltersTrigger">
                 <Popover v-if="props.filtersLayout === 'dropdown'" :open="props.filtersOpen" @update:open="props.setFiltersOpen">
                     <PopoverTrigger as-child>
@@ -318,13 +286,13 @@ function onTriggerClick(): void {
                             </span>
                         </Button>
                     </PopoverTrigger>
-                    <!-- BOUNDED, and it has to be (found by measuring, ADR-0061 V5).
-                    The panel grows with the number of declared filters and had
-                    `max-height: none` with `overflow-y: visible`, so a fifth filter
-                    pushed the panel 69px past a 900px viewport: the last option rows
-                    were painted, focusable, and unreachable, because a fixed popover
-                    cannot be scrolled into view by the page. reka publishes the space
-                    it actually has, so the panel takes that and scrolls inside it. -->
+                    <!--
+                      Bounded: the panel grows with the filter count, and with `max-height: none`
+                      a fifth filter pushed it past a 900px viewport, leaving the last option rows
+                      painted, focusable and unreachable, since a fixed popover cannot be scrolled
+                      into view. reka publishes the space available, so the panel takes that and
+                      scrolls inside it.
+                    -->
                     <PopoverContent
                         class="max-h-[var(--reka-popover-content-available-height)] w-72 overflow-y-auto"
                         data-slot="table-filters"
@@ -359,10 +327,11 @@ function onTriggerClick(): void {
                             <DialogTitle>{{ filtersLabel }}</DialogTitle>
                             <DialogDescription class="sr-only">{{ filtersLabel }}</DialogDescription>
                         </DialogHeader>
-                        <!-- v5's modal draws the form bare with Reset after
-                        Apply in its footer, whatever the position says
-                        (HasFilters.php:263-270); the server refuses a
-                        position on this layout (ADR-0097). -->
+                        <!--
+                          v5's modal draws the form bare with Reset after Apply in its footer
+                          whatever the position says; the server refuses a position on this
+                          layout.
+                        -->
                         <OrielTableFilters v-bind="filtersFormProps" reset-position="footer" />
                     </DialogContent>
                 </Dialog>
@@ -390,12 +359,12 @@ function onTriggerClick(): void {
                 </Button>
             </template>
 
-            <!-- The reorder-mode toggle (ADR-0055 D5), beside the column
-            manager because both are table-chrome switches rather than actions on
-            the data. A real toggle button carrying aria-pressed, so the state is
-            announced by the control rather than by a label that flips: v5's own
-            trigger is an ordinary button whose label swaps, which says the state
-            twice and disagrees with itself on the frame between. -->
+            <!--
+              The reorder-mode toggle, beside the column manager as table chrome rather than an
+              action on the data. A toggle button with aria-pressed, so the control announces the
+              state; v5's trigger swaps its label, saying the state twice and disagreeing with
+              itself mid-swap.
+            -->
             <Button
                 v-if="props.reorderable"
                 type="button"
@@ -409,13 +378,11 @@ function onTriggerClick(): void {
                 {{ props.reorderActive ? props.tr('reorderRecordsDone', 'Done reordering') : props.tr('reorderRecords', 'Reorder rows') }}
             </Button>
 
-            <!-- The grouping selector (ADR-0058 D4), before the column manager
-            because both are table-chrome switches and this one changes what the
-            reader sees far more than a column toggle does. Hidden entirely while
-            reordering, which is v5's own rule: its own
-            $areGroupingSettingsVisible carries a (! $isReordering) term, and the
-            server has already stopped resolving a grouping by then, so leaving
-            the control up would offer a choice with no effect. -->
+            <!--
+              The grouping selector, before the column manager: both are table chrome, and this
+              one changes what the reader sees far more. Hidden while reordering, as v5 hides it,
+              since the server stops resolving a grouping then and the control would do nothing.
+            -->
             <OrielTableGroupControl
                 v-if="props.groupOptions !== undefined && props.groupOptions.length > 0 && !props.reorderActive"
                 :options="props.groupOptions"
@@ -425,9 +392,10 @@ function onTriggerClick(): void {
                 :tr="props.tr"
             />
 
-            <!-- The saved views picker (ADR-0069) sits ahead of the column
-            manager: it names WHAT the reader is looking at, where the manager
-            adjusts how it is drawn, so the wider-scoped control reads first. -->
+            <!--
+              The saved views picker sits ahead of the column manager: it names what the reader is
+              looking at, where the manager adjusts how it is drawn.
+            -->
             <OrielTableSavedViews
                 v-if="props.savedViews !== undefined && !props.reorderActive"
                 :saved-views="props.savedViews"
@@ -438,8 +406,7 @@ function onTriggerClick(): void {
                 :tr="props.tr"
             />
 
-            <!-- The column manager (ADR-0025) sits at the tail of the A1 right
-            slot, after search and filters. -->
+            <!-- The column manager sits at the tail of the right slot, after search and filters. -->
             <OrielColumnManager
                 v-if="props.columnManagerActive"
                 :columns="props.columnManagerColumns"

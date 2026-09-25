@@ -1,20 +1,17 @@
 import { onBeforeUnmount, onMounted, toValue, type MaybeRefOrGetter } from "vue";
 
 /**
- * Keyboard shortcuts for an action trigger (ADR-0082).
+ * Keyboard shortcuts for an action trigger.
  *
- * WHY THIS EXISTS RATHER THAN A DEPENDENCY. v5 binds a shortcut through
- * Alpine's `x-mousetrap.global.{binding}` directive, which is a library plus a
- * directive this renderer has neither of. What the directive actually does is
- * compare four modifier booleans and a key name, then click the element; that
- * is the whole of the code below, and it is smaller than the adapter a library
- * would need. The SPELLING stays Mousetrap's, because it is what v5's authors
- * write and what the server validates (`Schema\Support\KeyBinding`).
+ * No dependency: v5 binds through Alpine's `x-mousetrap.global.{binding}`, a library and a
+ * directive this renderer lacks. The directive compares four modifier booleans and a key name,
+ * then clicks the element, which is all the code below, smaller than a library adapter. The
+ * spelling stays Mousetrap's, what v5 authors write and the server validates
+ * (`Schema\Support\KeyBinding`).
  *
- * ONE LISTENER PER MOUNTED TRIGGER, on the document, because a shortcut is
- * global by definition: the point of `mod+s` on a Save action is that it works
- * while the reader's focus is anywhere on the page. It is removed on unmount,
- * so a modal's action stops answering the moment the modal closes.
+ * One document listener per mounted trigger, since a shortcut is global: `mod+s` on Save works
+ * wherever focus is. It is removed on unmount, so a modal's action stops answering when the modal
+ * closes.
  */
 type Binding = {
     key: string;
@@ -27,9 +24,8 @@ type Binding = {
 };
 
 /**
- * The named keys the server's vocabulary admits, mapped onto what
- * `KeyboardEvent.key` reports. Everything else is a single character and
- * compares directly, lower-cased so `S` and `s` are one binding.
+ * The named keys the server admits, mapped onto what `KeyboardEvent.key` reports. Everything else
+ * is a single character, compared lower-cased so `S` and `s` are one binding.
  */
 const NAMED_KEYS: Record<string, string> = {
     enter: "enter",
@@ -68,11 +64,9 @@ function parse(binding: string): Binding {
 }
 
 /**
- * Whether the reader is typing. Mousetrap ignores its own bindings inside a
- * field for the obvious reason, and so does this: a bare `n` shortcut that
- * fired while someone was writing a name would be unusable. A binding WITH a
- * modifier still fires, because `mod+s` inside a textarea is exactly the case
- * a save shortcut exists for.
+ * Whether the reader is typing. Like Mousetrap, bindings are ignored inside a field, since a bare
+ * `n` shortcut firing while someone types a name would be unusable. A binding with a modifier
+ * still fires: `mod+s` in a textarea is exactly what a save shortcut is for.
  */
 function isTyping(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) {
@@ -94,10 +88,8 @@ function matches(binding: Binding, event: KeyboardEvent): boolean {
         return false;
     }
 
-    // `mod` is Command on a Mac and Control elsewhere, and only the browser
-    // knows which this is. It is resolved by accepting whichever the platform
-    // uses rather than by sniffing the user agent, which is both shorter and
-    // correct on a machine whose platform string lies.
+    // `mod` is Command on a Mac and Control elsewhere; accepting whichever the platform uses is
+    // shorter than sniffing the user agent and correct when the platform string lies.
     const modHeld = binding.mod ? event.metaKey || event.ctrlKey : true;
     const ctrlHeld = binding.mod ? true : event.ctrlKey === binding.ctrl;
     const metaHeld = binding.mod ? true : event.metaKey === binding.meta;
@@ -105,7 +97,7 @@ function matches(binding: Binding, event: KeyboardEvent): boolean {
     return modHeld && ctrlHeld && metaHeld && event.altKey === binding.alt && event.shiftKey === binding.shift;
 }
 
-/** True when the binding carries any modifier, which is what lets it fire while typing. */
+/** True when the binding has any modifier, which lets it fire while typing. */
 function isModified(binding: Binding): boolean {
     return binding.ctrl || binding.meta || binding.alt || binding.mod;
 }
@@ -133,10 +125,9 @@ export function useOrielHotkeys(
                 return;
             }
 
-            // preventDefault before the invoke, because the commonest useful
-            // binding (`mod+s`) is one the browser already owns, and letting
-            // the save dialog open beside the action would be worse than not
-            // binding it at all.
+            // preventDefault before invoking, because the most useful binding (`mod+s`) is one the
+            // browser owns, and opening its save dialog beside the action would be worse than no
+            // binding.
             event.preventDefault();
             invoke();
 

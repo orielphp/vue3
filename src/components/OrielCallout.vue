@@ -7,19 +7,17 @@ import { calloutSurface } from "@/lib/colorVariant";
 import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
 
-// The callout renders its own footer and control regions from the wire node's
-// slots, so it takes the node rather than only its props.
+// The callout renders its footer and control regions from the node's slots, so it takes the node.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
     heading?: string;
     description?: string;
-    /** Free-form: `status()` accepts any string (ADR-0086). */
+    /** Free-form: `status()` accepts any string. */
     status?: string;
     /**
-     * Resolved server-side, and present only for the four statuses v5
-     * translates. It is the whole of what a screen reader gets from a status,
-     * since the colour and the icon reach nobody else.
+     * Resolved server side, present only for the four statuses v5 translates. It is all a screen
+     * reader gets from a status, since the colour and icon reach nobody else.
      */
     statusLabel?: string;
     color?: string;
@@ -33,10 +31,9 @@ const footer = computed<OrielNode[]>(() => props.node.slots?.footer ?? []);
 const controls = computed<OrielNode[]>(() => props.node.slots?.controls ?? []);
 
 /**
- * The tint rides the vendored alert's own `cn()` merge, and the ring comes
- * with it: the vendored variant draws a neutral `border`, which the tint's
- * `ring-*` sits beside rather than fights, so `ring-1` is added here and the
- * vendored cva stays untouched (ADR-0010's packaging rule).
+ * The tint rides the vendored alert's cn() merge with its ring: the vendored variant draws a
+ * neutral `border` that the tint's `ring-*` sits beside, so `ring-1` is added here and the
+ * vendored cva stays untouched.
  */
 const surface = computed(() => {
     const tint = calloutSurface(props.color);
@@ -44,19 +41,16 @@ const surface = computed(() => {
     return tint === "" ? "" : cn(tint, "border-transparent ring-1");
 });
 
-/** v5 falls the icon's colour back to the callout's own, not to `gray`. */
+/** v5 falls the icon's colour back to the callout's, not to `gray`. */
 const resolvedIconColor = computed(() => props.iconColor ?? props.color);
 </script>
 
 <template>
     <!--
-        role="note" rather than the vendored alert's own role="alert"
-        (ADR-0086). A callout is static page content; `alert` is a live region,
-        so every callout on a page would announce itself on arrival and
-        interrupt whatever was being read. v5's callout carries no role at all,
-        and `note` is the passive role for exactly this content — ancillary to
-        what sits beside it. A fallthrough attribute replaces the vendored
-        template's own, so this needs no vendored edit.
+      role="note" rather than the vendored alert's role="alert": a callout is static content, and
+      `alert` is a live region, so every callout would announce itself on arrival and interrupt
+      the reader. v5's callout has no role; `note` is the passive role for ancillary content. A
+      fallthrough attribute replaces the vendored one, so no vendored edit is needed.
     -->
     <Alert role="note" :class="surface">
         <OrielContainerIcon :icon="icon" :color="resolvedIconColor" :size="iconSize" />
@@ -64,26 +58,21 @@ const resolvedIconColor = computed(() => props.iconColor ?? props.color);
             <span v-if="statusLabel" class="sr-only">{{ `${statusLabel} ` }}</span>{{ heading }}
         </AlertTitle>
         <!--
-            A tinted callout takes the ordinary foreground for its description
-            rather than the vendored alert's muted one. Muted text is tuned for
-            contrast against the page background, and the tint sits between the
-            two: axe's colour-contrast rule raised `serious` on exactly this
-            element before the override, at the same time as the heading tint
-            came out for the same reason.
+          A tinted callout uses the ordinary foreground for its description rather than the
+          vendored muted one: muted text is tuned for contrast against the page background, and
+          against the tint it fails axe's colour-contrast rule.
         -->
         <AlertDescription v-if="description" :class="surface ? 'text-foreground' : ''">
             <!--
-                The status announcement rides the description only when there
-                is no heading to carry it, which is v5's own rule: two copies
-                would announce the status twice.
+              The status announcement rides the description only when there is no heading to carry
+              it, v5's rule, so it is never announced twice.
             -->
             <span v-if="statusLabel && !heading" class="sr-only">{{ `${statusLabel} ` }}</span>{{ description }}
         </AlertDescription>
         <!--
-            A grid rather than a flex row, so a single child spans the region.
-            The footer's documented use is an aligned `Flex` around the
-            actions, and `align('end')` has nothing to push against if the
-            region shrink-wraps its child.
+          A grid rather than a flex row, so a single child spans the region: the footer's
+          documented use is an aligned `Flex` around the actions, and `align('end')` has nothing
+          to push against if the region shrink-wraps its child.
         -->
         <div v-if="footer.length > 0" class="col-start-2 mt-2 grid gap-2" data-oriel-callout-footer>
             <OrielNodeRenderer v-for="child in footer" :key="child.key" :node="child" />

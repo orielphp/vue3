@@ -1,27 +1,18 @@
 import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef } from "vue";
 
 /**
- * The `since()` client (ADR-0049 D1), and the one genuinely new client
- * behaviour in the display tuners: everything else the tuners add is a class or
- * a wrapper the server could have described, but a phrase that stays true as
- * time passes cannot be.
- *
- * The contract is two-part, and the server holds up its half: it sends BOTH the
- * rendered phrase (the cell's `value`, in Carbon's exact wording) and the
- * instant (`since`, ISO-8601). First paint uses the server phrase verbatim, so
- * the first render is byte-identical to v5's and no hydration mismatch is
- * possible. Only after mount does the client take over with its own computed
- * phrase, refreshed on a tick.
+ * The `since()` client. The server sends both the rendered phrase (the cell's `value`, in Carbon's
+ * wording) and the instant (`since`, ISO-8601). First paint uses the server phrase verbatim, so it
+ * matches v5 and cannot cause a hydration mismatch; after mount the client computes its own phrase
+ * on a tick.
  */
 
 /** The refresh cadence. Fine enough that "1 minute ago" appears on time. */
 const TICK_MS = 30_000;
 
 /**
- * ONE interval for every relative-time cell on the page, not one per cell: a
- * table of fifty rows would otherwise install fifty timers that all wake at the
- * same moment to compute the same `Date.now()`. The shared `now` is a ref, so a
- * cell re-renders on the tick purely by having read it.
+ * One interval for every relative-time cell on the page rather than one per cell. The shared `now`
+ * is a ref, so a cell re-renders on the tick by having read it.
  */
 const now = ref(Date.now());
 
@@ -67,23 +58,20 @@ const UNITS: RelativeUnit[] = [
     { limit: 60, span: 1, unit: "second" },
     { limit: 3_600, span: 60, unit: "minute" },
     { limit: 86_400, span: 3_600, unit: "hour" },
-    // 31 days, not 30: the month span below is the MEAN month, so a 30-day gap
-    // divided by it truncates to zero and numeric:"auto" would announce a month
-    // -old record as "this month". Handing the boundary day to the day unit
-    // keeps every phrase non-zero.
+    // 31 days, not 30: the month span is the mean month, so a 30-day gap would truncate to zero
+    // months and numeric:"auto" would say "this month". The boundary day goes to the day unit.
     { limit: 2_678_400, span: 86_400, unit: "day" },
     { limit: 31_536_000, span: 2_629_800, unit: "month" },
     YEARS,
 ];
 
 /**
- * The phrase for an instant, relative to `at`. Truncates rather than rounds
- * (90 seconds is "1 minute ago", not "2 minutes ago") to agree with Carbon's
- * own diffForHumans, which produced the server phrase this replaces: rounding
- * would make the switch at mount visibly change the wording for no reason.
+ * The phrase for an instant, relative to `at`. Truncates rather than rounds (90 seconds is "1
+ * minute ago") to agree with Carbon's diffForHumans, so the switch at mount does not change the
+ * wording.
  *
- * Returns undefined for a value that is not a parseable instant, which is the
- * caller's signal to keep the server phrase (ADR-0002 tolerant runtime).
+ * Returns undefined for a value that is not a parseable instant, the caller's signal to keep the
+ * server phrase.
  */
 export function relativePhrase(since: string, at: number, locales?: string | string[]): string | undefined {
     const instant = Date.parse(since);
@@ -103,12 +91,9 @@ export function relativePhrase(since: string, at: number, locales?: string | str
 }
 
 /**
- * Resolves the phrase a cell displays. Returns the server phrase until the
- * component has mounted, and the client-computed phrase from then on, refreshed
- * every 30 seconds while at least one cell carrying a `since` is alive.
- *
- * The interval is subscribed to only while `since` is actually present, so a
- * page of ordinary text cells installs no timer at all.
+ * Resolves the phrase a cell displays: the server phrase until mount, then the client-computed
+ * phrase, refreshed while at least one cell carrying a `since` is alive. A page with no `since`
+ * installs no timer.
  */
 export function useOrielRelativeTime(
     since: () => string | undefined,

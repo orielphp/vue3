@@ -7,12 +7,12 @@ import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import { isBlank } from "@/lib/entryDisplay";
 import type { OrielNode } from "@/protocol";
 
-// inheritAttrs off so any undeclared wire prop never leaks onto the DOM; the
-// value renders entirely through OrielEntryFrame and OrielTableCell.
+// inheritAttrs off so an undeclared wire prop never leaks onto the DOM; the value renders through
+// OrielEntryFrame and OrielTableCell.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<OrielAffixProps & {
-    /** The raw wire node, for its extra-content slots (ADR-0081). */
+    /** The raw wire node, for its extra-content slots. */
     node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
@@ -21,18 +21,17 @@ const props = defineProps<OrielAffixProps & {
     align?: string;
     wrap?: boolean;
     tooltip?: string;
-    // ADR-0036 E1: url()/action() ship on every entry, unconditionally.
+    // url() and action() ship on every entry.
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
-    /** ADR-0085, forwarded to `OrielEntryFrame`'s own `<dl>`; see its doc comment. */
+    /** Forwarded to `OrielEntryFrame`'s `<dl>`; see its doc comment. */
     extraEntryWrapperAttributes?: Record<string, unknown>;
     badge?: boolean;
     color?: string;
     limit?: number;
-    // The ADR-0049 display tuners. An entry declares the same statics a text
-    // COLUMN does and renders them through the same cell, so the two surfaces
-    // cannot drift; only the wire shape differs (entry props, not a column).
+    // The display tuners. An entry declares the same statics a text column does and renders them
+    // through the same cell, so the two cannot drift.
     weight?: string;
     size?: string;
     icon?: string;
@@ -48,10 +47,8 @@ const props = defineProps<OrielAffixProps & {
 
 const blank = computed(() => isBlank(props.value));
 
-// An array only renders as a list when the author opted into one of the two
-// list treatments; without either, it falls through to OrielTableCell, which
-// stringifies it exactly like any other non-list scalar (ADR-0002 tolerance
-// rather than a bespoke default).
+// An array renders as a list only under one of the two list treatments; otherwise OrielTableCell
+// stringifies it like any other scalar.
 const asList = computed(
     () => Array.isArray(props.value) && (props.listWithLineBreaks === true || props.bulleted === true),
 );
@@ -64,8 +61,8 @@ const visibleCount = computed(() =>
     typeof props.limitList === "number" && props.limitList > 0 ? props.limitList : items.value.length,
 );
 
-// The count hidden at the COLLAPSED cut, kept stable across the toggle so the
-// "N more" figure does not change once the button is showing "Show less".
+// The count hidden at the collapsed cut, stable across the toggle so the "N more" figure does not
+// change once the button reads "Show less".
 const hiddenCount = computed(() => Math.max(items.value.length - visibleCount.value, 0));
 
 const visibleItems = computed(() => (expanded.value ? items.value : items.value.slice(0, visibleCount.value)));
@@ -108,11 +105,9 @@ function toggle(): void {
                     <span v-for="(item, index) in visibleItems" :key="index">{{ item }}</span>
                 </div>
                 <!--
-                    A real <button>, not a link styled to look like one: it toggles
-                    local state rather than navigating, so it needs button
-                    semantics and keyboard activation, not anchor ones. The visible
-                    text IS the accessible name, so "Show :n more" already answers
-                    how many more there are without a separate aria-label.
+                  A real <button>, not a styled link: it toggles local state rather than
+                  navigating. Its visible text is its accessible name, so "Show :n more" already
+                  says how many.
                 -->
                 <button
                     v-if="showToggle"
@@ -125,8 +120,10 @@ function toggle(): void {
                     {{ expanded ? "Show less" : `Show ${hiddenCount} more` }}
                 </button>
             </template>
-            <!-- The label doubles as the cell's key, which is what names a copy
-                 trigger ("Copy Email"): an entry has no column key of its own. -->
+            <!--
+              The label doubles as the cell's key, which names a copy trigger ("Copy Email"),
+              since an entry has no column key.
+            -->
             <OrielTableCell
                 v-else
                 :column="{

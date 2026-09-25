@@ -15,24 +15,21 @@ interface SummaryColumn {
 
 const props = defineProps<{
     rows: TableSummaryRow[];
-    /** The CURRENT visible order, so hide and reorder move a summary for free. */
+    /** The current visible order, so hiding and reordering move a summary for free. */
     columns: SummaryColumn[];
     hasSelection: boolean;
     hasRecordActions: boolean;
-    // ADR-0071's RecordActionsPosition, as two booleans rather than the enum:
-    // the footer only ever needs to know WHICH SIDE the actions spacer goes,
-    // and the parent has already resolved the mode default.
+    // Two booleans rather than the enum: the footer needs only which side the actions spacer goes,
+    // and the parent resolved the mode default.
     actionsBeforeCells: boolean;
     actionsBeforeColumns: boolean;
     tr: TableTr;
 }>();
 
 /**
- * The dev warning for a summarized first visible column (see the row's
- * sharedEntries()), raised from an effect here rather than from the row.
- * Warning inside a function the template calls would fire once per row per
- * render pass, so a two-row footer would spam the console on every reactive
- * update; this fires once per change of the condition.
+ * The dev warning for a summarized first visible column (see the row's sharedEntries()), raised
+ * from an effect here rather than a function the template calls, which would fire per row per
+ * render.
  */
 watchEffect(() => {
     const first = props.columns[0];

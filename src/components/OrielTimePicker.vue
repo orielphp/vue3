@@ -9,36 +9,28 @@ import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 import { nativeTimeStep, storageShape, toStorage } from "@/lib/temporalFields";
 
-// The stored value carries no date and no timezone, and its shape is the ADR-0066
-// storage contract: `H:i:s` by default, shortened to `H:i` by seconds(false)
-// exactly as v5 shortens it. A native `<input type="time">` drops the seconds
-// component from its own value whenever the seconds spinner is hidden, so every
-// write is normalised back into the declared shape through toStorage().
+// The stored value carries no date and no timezone: `H:i:s` by default, shortened to `H:i` by
+// seconds(false) as in v5. A native `<input type="time">` drops seconds whenever the seconds
+// spinner is hidden, so every write is normalised through toStorage().
 //
-// This field carries NO date props at all (no min/max date, no display format,
-// no caption layout): none of them mean anything without a date component, and
-// core does not emit them here either.
+// This field carries no date props (min or max date, display format, caption layout): none mean
+// anything without a date.
 //
-// native and seconds BOTH default to true: the wire omits each at its true
-// default and emits false only for the vendored control / the hidden seconds.
-// Vue coerces an ABSENT boolean prop to false rather than undefined, so a `??
-// true` fallback would read an absent flag as false; withDefaults is what makes
-// an absent flag read TRUE. v5's own default for this field is the native
-// `<input type="time">`, so getting that wrong would replace the default
-// rendering rather than an edge case.
+// native and seconds both default to true and are emitted only as false. Vue coerces an absent
+// boolean prop to false, so withDefaults restores the defaults; v5's default here is the native
+// time input.
 defineOptions({ orielReceivesNode: true });
 
 const props = withDefaults(
     defineProps<OrielFieldProps & OrielAffixProps & {
-        // Rendered by the native control only: the vendored unit inputs carry
-        // their own HH/MM/SS placeholders, since a single hint cannot sit in
-        // three boxes.
+        // Rendered by the native control only: the vendored unit inputs carry their own HH, MM and
+        // SS placeholders.
         placeholder?: string;
         default?: string;
         native?: boolean;
         seconds?: boolean;
-        // The declared storage format, absent whenever it equals the derivation
-        // this component performs off `seconds` (ADR-0002 canonical form).
+        // The declared storage format, absent whenever it equals what this component derives from
+        // `seconds`.
         format?: string;
         hoursStep?: number;
         minutesStep?: number;
@@ -53,12 +45,12 @@ const { model, error, errors, validate, blurred } = useOrielField<string>(() => 
 
 const useUnitInputs = computed(() => props.native === false);
 
-// Whether the STORED string carries seconds, which is not the same question as
-// whether the seconds input renders (ADR-0066).
+// Whether the stored string carries seconds, a different question from whether the seconds input
+// renders.
 const shape = computed(() => storageShape(props.format, props.seconds));
 
-// In seconds, and the reason the native control shows or hides its own seconds
-// spinner (v5's DateTimePicker::getStep(), re-read at v5.7.5).
+// In seconds, and what makes the native control show or hide its seconds spinner (v5's
+// DateTimePicker::getStep()).
 const step = computed(() =>
     nativeTimeStep({
         seconds: props.seconds,
@@ -107,9 +99,10 @@ function onUnits(value: string): void {
                 :prefix-icon-color="prefixIconColor"
                 :suffix-icon-color="suffixIconColor"
             >
-                <!-- component-scoped color-scheme (ADR-0027 date amendment): the native
-                     time control's chrome follows the app's light/dark theme with no host
-                     CSS, since color-scheme is scoped to the element it is set on. -->
+                <!--
+                  Component-scoped color-scheme: the native time control's chrome follows the
+                  app's theme with no host CSS.
+                -->
                 <Input
                     v-if="!useUnitInputs"
                     :id="id"
@@ -126,16 +119,13 @@ function onUnits(value: string): void {
                     @blur="blurred()"
                 />
 
-                <!-- No calendar and no popover: a time-only field has no second half to
-                     coordinate, so the unit inputs sit inline where the native control
-                     would be. Each carries its own accessible name composed from this
-                     field's label, which is why the label element addresses none of them
-                     (the ADR-0027 precedent: the name a screen reader reads is the
-                     composed one). No aria-describedby here: OrielTimeFields renders
-                     three plain unit inputs behind a data-slot div with no role="group",
-                     so there is neither a single primary control nor an existing
-                     group-role container to carry the association, and OrielTimeFields.vue
-                     is outside this migration's scope to change. -->
+                <!--
+                  No calendar and no popover: a time-only field has no second half, so the unit
+                  inputs sit inline where the native control would. Each carries its own name
+                  composed from the field's label, so the label element addresses none of them. No
+                  aria-describedby: OrielTimeFields renders three plain unit inputs with no
+                  group-role container to carry it.
+                -->
                 <OrielTimeFields
                     v-else
                     :model-value="model"

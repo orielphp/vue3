@@ -2,22 +2,14 @@ import { ref } from "vue";
 import type { Ref } from "vue";
 
 /**
- * The client side of the ADR-0033 D4 inline oriel bag.
+ * The client side of the inline oriel bag. Notifications normally ride the session flash as the
+ * Inertia prop `oriel.notifications`, but a non-navigating request produces no Inertia response,
+ * and a flashed notification would surface later on an unrelated page. So the endpoint returns its
+ * bag in the response body and this module holds it.
  *
- * ADR-0007 delivers a notification through Laravel's session flash, shared as
- * the Inertia prop `oriel.notifications`. That works because every mutation
- * before this record was a visit, and a visit produces a response for the
- * shared prop to ride on. An ADR-0033 D1(b) cell edit does not navigate, so a
- * flashed notification would sit in the session and surface later on some
- * unrelated page, which is worse than not sending it.
- *
- * So the edit endpoint returns its bag inline in the response body, and this
- * module holds it. OrielToaster and OrielModalHost each concatenate this store
- * onto the shared prop they already read, which means the delivery path stays
- * single: the same computed, the same seen-id dedupe (ADR-0007), the same
- * unknown-type tolerance for effects (ADR-0018 D1). Nothing here re-implements
- * toasting or effect handling; it only gives a fetch somewhere to put a payload
- * that a visit would have put in the shared prop.
+ * OrielToaster and OrielModalHost concatenate this store onto the shared prop they read, so
+ * delivery stays single: the same computed, the same seen-id dedupe, the same tolerance for
+ * unknown effect types.
  */
 
 export interface InlineNotification {
@@ -54,10 +46,9 @@ export function inlineEffects(): Ref<InlineEffect[]> {
 }
 
 /**
- * Appends a bag returned by a non-navigating request. Appends rather than
- * replaces, matching the server-side flash discipline (ADR-0007), so two edits
- * failing in quick succession both speak. A new array identity is published so
- * the consumers' computeds re-evaluate; the seen-id sets stop a re-toast.
+ * Appends a bag returned by a non-navigating request. Appends rather than replaces, as the
+ * server-side flash does, so two quick failures both speak. A new array identity makes the
+ * consumers' computeds re-evaluate; the seen-id sets stop a re-toast.
  */
 export function pushInlineBag(bag: InlineBag | undefined): void {
     if (bag?.notifications?.length) {

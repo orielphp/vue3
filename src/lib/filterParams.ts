@@ -1,36 +1,20 @@
 /**
- * A filter field's value as bracket parameters (ADR-0051 D1/D4a, extended by
- * ADR-0054 D4a for the rule tree).
- *
- * ONE WALK, TWO READERS. The table's URL writer and `useOrielSelection`'s query
- * signature both need to reduce a filter's applied value to something flat, and
- * before ADR-0054 each did it its own way: the writer handled a scalar or a
- * list of scalars, and the signature interpolated the value into a template
- * literal. A rule tree breaks both. The writer would have written `[object
- * Object]` into the URL, and the signature would have collapsed EVERY tree to
- * the identical string, which is the precise defect ADR-0051 already shipped
- * once and had to fix in `querySignature` (a filter's value became an object
- * and every filter stringified alike, with the type checker satisfied and no
- * test asserting it). Both now read this walk, so a value shape that is new to
- * one is never new to only one.
+ * A filter field's value as bracket parameters. The table's URL writer and `useOrielSelection`'s
+ * query signature both reduce an applied value to something flat, and a rule tree breaks either
+ * one done its own way (`[object Object]` in the URL, or every tree collapsing to one signature).
+ * Both read this walk, so a new value shape is never new to only one of them.
  */
 
 export type FilterParamValue = string | number | boolean | null | undefined | FilterParamValue[] | { [key: string]: FilterParamValue };
 
 /**
- * Flattens a nested value into bracketed leaf parameters under `prefix`.
+ * Flattens a nested value into bracketed leaf parameters under `prefix`. A list of objects is
+ * indexed explicitly (`rules[0][type]`), since a repeated bare `rules[]` cannot say which member a
+ * nested key belongs to. A list of scalars is indexed too; PHP reads either as a list. The table's
+ * own writer keeps `[]` for a top-level string array.
  *
- * A list of OBJECTS is indexed explicitly (`rules[0][type]`) because a
- * repeated bare `rules[]` cannot express which member a nested key belongs to.
- * A list of SCALARS is indexed too rather than repeated as `values[]`: PHP
- * reads a contiguous integer-keyed array as a list either way, and one rule
- * beats two. The caller that predates this walk keeps its own `[]` spelling for
- * a top-level string array, so no existing filter's URL changes shape.
- *
- * A null or empty-string leaf is DROPPED rather than written as an empty
- * parameter: an empty setting belongs to a rule the client is not submitting at
- * all (ADR-0054 D4b), so writing one would put a half-rule on the wire that the
- * boundary would then refuse the whole tree for.
+ * A null or empty-string leaf is dropped: it belongs to a rule the client is not submitting, and a
+ * half-rule would make the boundary refuse the whole tree.
  */
 export function flattenParams(prefix: string, value: FilterParamValue): Record<string, string> {
     if (value === null || value === undefined) {

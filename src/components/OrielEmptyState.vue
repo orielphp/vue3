@@ -9,8 +9,7 @@ import type { OrielNode } from "@/protocol";
 // The footer region comes off the wire node's slots.
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
-// `contained` defaults to true, the same shape Section uses and for the same
-// reason: Vue casts an absent boolean prop to false.
+// `contained` defaults to true, as on Section, because Vue casts an absent boolean prop to false.
 const props = withDefaults(defineProps<{
     heading: string;
     description?: string;
@@ -25,10 +24,9 @@ const props = withDefaults(defineProps<{
 const footer = computed<OrielNode[]>(() => props.node.slots?.footer ?? []);
 
 /**
- * Compact turns the block on its side: the icon moves beside the text instead
- * of above it and everything aligns to the start, which is what v5's own
- * `fi-compact` rules do. It is a different LAYOUT rather than tighter padding,
- * unlike compact on a section.
+ * Compact turns the block on its side: the icon moves beside the text and everything aligns to the
+ * start, as v5's `fi-compact` rules do. A different layout rather than tighter padding, unlike
+ * compact on a section.
  */
 const layout = computed(() =>
     props.compact
@@ -47,10 +45,8 @@ const layout = computed(() =>
     >
         <div :class="layout">
             <!--
-                The icon sits in a tinted disc, which is v5's own treatment and
-                the reason it is drawn here rather than left bare: an empty
-                state's icon is the largest thing on it, and an untinted glyph
-                floating over a card reads as a broken image.
+              The icon sits in a tinted disc, v5's treatment: an empty state's icon is its largest
+              element, and an untinted glyph floating over a card reads as a broken image.
             -->
             <div
                 v-if="icon"

@@ -7,24 +7,17 @@ import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
 
 /**
- * A table's empty state, in both rendering modes (ADR-0082).
+ * A table's empty state, in both rendering modes, shared so the icon and actions are written once.
  *
- * Extracted at its second consumer rather than its first: the headed table and
- * the ADR-0034 columns-layout mode each carried a byte-identical copy of this
- * block, and the icon and the actions would have been written twice. That is
- * the ADR-0016 rule for an internal child component, and the two copies are
- * exactly the drift it exists to stop.
- *
- * The FILTERED state is deliberately not the author's. When a search or a
- * filter is what emptied the table, the reader needs the way back rather than
- * the table's "nothing here yet" copy, so that branch keeps its own words and
- * its reset control and ignores every author-set member below.
+ * The filtered state is not the author's: when a search or filter emptied the table, the reader
+ * needs the way back rather than the table's "nothing here yet" copy, so that branch keeps its own
+ * words and reset control and ignores the author-set members.
  */
 const props = defineProps<{
     isFiltered: boolean;
     heading?: string;
     description?: string;
-    /** A curated-registry icon name (ADR-0024 D3), drawn above the heading. */
+    /** A curated-registry icon name, drawn above the heading. */
     icon?: string;
     /** Ordinary Action nodes, drawn under the description. */
     actions?: OrielNode[];
@@ -32,9 +25,7 @@ const props = defineProps<{
     onReset: () => void;
 }>();
 
-// The icon is decorative: the heading beneath it carries the meaning, so a
-// screen reader that announced both would say the same thing twice. This is
-// the ADR-0024 IconColumn treatment, unchanged.
+// Decorative: the heading beneath carries the meaning, and announcing both would say it twice.
 const icon = computed(() => (props.icon === undefined ? null : resolveIcon(props.icon)));
 
 const actions = computed<OrielNode[]>(() => props.actions ?? []);
