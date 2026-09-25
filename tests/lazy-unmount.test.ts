@@ -17,7 +17,7 @@ const hoisted = vi.hoisted(() => {
         return proxy;
     }
 
-    const created = { chart: 0, easymde: 0, tiptap: 0 };
+    const created = { chart: 0, easymde: 0, tiptap: 0, slider: 0 };
 
     return {
         anything,
@@ -38,6 +38,15 @@ vi.mock("@/lib/chart", async (importOriginal) => ({
     loadChart: () => Promise.resolve(hoisted.Instance("chart")),
 }));
 vi.mock("easymde", () => ({ default: hoisted.Instance("easymde") }));
+vi.mock("nouislider", () => ({
+    default: {
+        create: () => {
+            hoisted.created.slider += 1;
+
+            return hoisted.anything();
+        },
+    },
+}));
 vi.mock("@tiptap/core", () => ({ Editor: hoisted.Instance("tiptap", "false") }));
 vi.mock("@tiptap/starter-kit", () => ({ StarterKit: hoisted.anything() }));
 vi.mock("@tiptap/extension-subscript", () => ({ Subscript: hoisted.anything() }));
@@ -54,10 +63,11 @@ afterEach(() => {
     hoisted.created.chart = 0;
     hoisted.created.easymde = 0;
     hoisted.created.tiptap = 0;
+    hoisted.created.slider = 0;
 });
 
 /**
- * The three adapters that load their library lazily each built it after an
+ * The adapters that load their library lazily each built it after an
  * await, and none checked it was still mounted: unmounted while the chunk loaded
  * (a page left mid-load, a modal closed, a reactive answer that dropped the
  * field), each built an instance on a detached element that its own unmount
@@ -69,6 +79,7 @@ describe.each([
     ["a chart", "nodes/chart.json", "chart"],
     ["a markdown editor", "nodes/markdown-editor.json", "easymde"],
     ["a rich editor", "nodes/rich-editor.json", "tiptap"],
+    ["a slider", "nodes/slider-range.json", "slider"],
 ] as const)("%s loaded lazily", (_label, fixture, kind) => {
     it("builds nothing when it unmounts before its library has loaded", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>(fixture) }, attachTo: document.body });
