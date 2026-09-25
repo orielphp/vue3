@@ -311,6 +311,7 @@ interface EditorLike {
  * browser layer is what surfaced it; nothing below it drives a real transaction.
  */
 const editor = shallowRef<EditorLike | null>(null);
+let unmounted = false;
 const inTable = ref(false);
 const activeButtons = ref<Record<string, boolean>>({});
 const attaching = ref(false);
@@ -369,6 +370,11 @@ onMounted(async () => {
         import("@tiptap/extension-image"),
         import("@tiptap/extension-table"),
     ]);
+
+    // Unmounted while Tiptap loaded, so there is nothing left to attach to.
+    if (unmounted) {
+        return;
+    }
 
     /**
      * TextAlign, re-declared to render a CLASS rather than an inline style. The
@@ -456,6 +462,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+    unmounted = true;
     editor.value?.destroy();
     editor.value = null;
 });

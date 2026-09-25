@@ -171,6 +171,12 @@ async function draw(): Promise<void> {
         return;
     }
 
+    // Unmounted while chart.js loaded: a chart built now sits on a detached
+    // canvas that the unmount hook, already run, never destroys.
+    if (unmounted) {
+        return;
+    }
+
     chart.value?.destroy();
 
     const chrome = chartChromeColors(box);
@@ -218,6 +224,7 @@ async function draw(): Promise<void> {
 // triggered it again. Presence, axe and the data table all passed on that,
 // which is rule 3(c) one level deeper than a layout flag.
 let unsubscribeTheme: (() => void) | undefined;
+let unmounted = false;
 
 onMounted(() => {
     void draw();
@@ -234,6 +241,7 @@ watch(
 );
 
 onUnmounted(() => {
+    unmounted = true;
     unsubscribeTheme?.();
     chart.value?.destroy();
     chart.value = undefined;
