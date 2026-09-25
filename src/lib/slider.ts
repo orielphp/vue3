@@ -55,15 +55,49 @@ function paddingStart(config: SliderConfig): number {
     return Array.isArray(padding) ? padding[0] : (padding ?? 0);
 }
 
+function paddingEnd(config: SliderConfig): number {
+    const padding = config.rangePadding;
+
+    return Array.isArray(padding) ? padding[1] : (padding ?? 0);
+}
+
 /**
- * What an unset slider seeds: v5 seeds its minimum (`Slider.php:87`), which a
- * range padding puts out of reach, so the handle drew at the padded minimum
- * while the state kept the minimum and the field refused its own default on
- * submit (`min:{padded}`). Seeding the padded minimum keeps the two together
- * (ADR-0105 D4).
+ * Where noUiSlider draws a value: inside the padded track, and on a step counted
+ * from the minimum, the nearest one that lands inside. A non-linear track steps
+ * per section, so it is only kept inside.
+ */
+function landing(value: number, config: SliderConfig): number {
+    const min = config.minValue ?? MIN;
+    const low = min + paddingStart(config);
+    const high = (config.maxValue ?? MAX) - paddingEnd(config);
+    const step = config.step;
+    let landed = value;
+
+    if (step !== undefined && step > 0 && config.nonLinearPoints === undefined) {
+        const first = Math.ceil((low - min) / step);
+        const last = Math.floor((high - min) / step);
+
+        if (first <= last) {
+            const nearest = Math.min(Math.max(Math.round((value - min) / step), first), last);
+
+            landed = Number((min + nearest * step).toPrecision(12));
+        }
+    }
+
+    return Math.min(Math.max(landed, low), high);
+}
+
+/**
+ * What a slider seeds: its default, else v5's minimum, each moved to where the
+ * handle is drawn (ADR-0105 D4). v5 seeds the minimum (`Slider.php:87`), which a
+ * range padding puts out of reach, and noUiSlider snaps a value off the step or
+ * off the track, so the handle drew one value while the state held another,
+ * which an untouched submit then posted and the field's own rules could refuse.
  */
 export function sliderSeed(config: SliderConfig): SliderValue {
-    return config.default ?? (config.minValue ?? MIN) + paddingStart(config);
+    const seed = config.default ?? config.minValue ?? MIN;
+
+    return Array.isArray(seed) ? seed.map((value) => landing(value, config)) : landing(seed, config);
 }
 
 /**

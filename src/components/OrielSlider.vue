@@ -25,6 +25,7 @@ const props = withDefaults(
     defineProps<
         OrielFieldProps &
             SliderConfig & {
+                liveOnBlur?: boolean;
                 translations?: { handle?: string };
                 node?: OrielNode;
             }
@@ -34,10 +35,12 @@ const props = withDefaults(
 
 const { model, error, errors, validate, blurred } = useOrielField<SliderValue>(() => props.name, sliderSeed(props));
 
+// A live(onBlur) slider validates, and so re-evaluates, when focus leaves it;
+// validating on the change as well sent the same round trip twice.
 function changed(value: SliderValue): void {
     model.value = value;
 
-    if (props.live === true) {
+    if (props.live === true && props.liveOnBlur !== true) {
         validate();
     }
 }
@@ -65,7 +68,7 @@ function changed(value: SliderValue): void {
                 :model-value="model"
                 :labelled-by="labelledBy"
                 :described-by="describedBy"
-                :invalid="error !== undefined"
+                :invalid="errors.length > 0"
                 :disabled="disabled"
                 :handle-label="translations?.handle"
                 @update:model-value="changed"

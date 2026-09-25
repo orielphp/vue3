@@ -6,8 +6,8 @@ import { sameSliderValue, sliderOptions, sliderState, type SliderConfig, type Sl
  * The driven surface of the ADR-0105 slider, and the ONLY module in this package
  * that loads noUiSlider.
  *
- * THE WRAP CONTRACT (ADR-0105 D1). noUiSlider is the third standing-rule-2
- * exception, after EasyMDE and Tiptap, and it is bounded the same way: an
+ * THE WRAP CONTRACT (ADR-0105 D1). noUiSlider is the fifth standing-rule-2
+ * exception, after EasyMDE, Tiptap, chart.js and vue-currency-input, bounded the same way: an
  * optional peer dependency pinned at 15.8.1, externalised, and imported here
  * lazily so a page with no slider never fetches it. Nothing outside this file
  * names it, and what this file uses of it is enumerated in `NoUiSliderApi`
@@ -132,9 +132,17 @@ async function create(): Promise<void> {
         return;
     }
 
-    const noUiSlider = (await import("nouislider")).default as unknown as {
-        create(target: HTMLElement, options: object): NoUiSliderApi;
-    };
+    let noUiSlider: { create(target: HTMLElement, options: object): NoUiSliderApi };
+
+    try {
+        noUiSlider = (await import("nouislider")).default as unknown as typeof noUiSlider;
+    } catch (error) {
+        // An OPTIONAL peer dependency, so a host may render a slider without it:
+        // say what is missing rather than leave an unhandled rejection behind.
+        console.error("[oriel] A slider needs noUiSlider, an optional peer dependency of @oriel/vue3: npm install nouislider@15.8.1", error);
+
+        return;
+    }
 
     // Unmounted, or rebuilt, while the chunk loaded.
     if (disposed || slider !== null) {
@@ -160,16 +168,22 @@ onBeforeUnmount(() => {
     destroy();
 });
 
-// A rebuilt node (a reactive answer, a new record) may change an option
-// noUiSlider cannot update in place, such as the orientation or the handle
-// count, so any option change rebuilds it from the current state.
-watch(
-    () => [JSON.stringify(props.config), handleCount.value],
-    () => {
-        destroy();
-        void create();
-    },
+/**
+ * The options noUiSlider was built from, as one string. A rebuilt node (a
+ * reactive answer, a new record) may change one noUiSlider cannot update in
+ * place, such as the orientation or the handle count, so a change here rebuilds
+ * it from the current state. A string, and only the options, because the
+ * config is the adapter's whole props: comparing an array rebuilt on every run
+ * rebuilt the slider on every re-render and dropped the reader's focus.
+ */
+const optionsKey = computed(() =>
+    JSON.stringify([sliderOptions(props.config, 0, false), props.config.decimalPlaces, props.config.rtl, handleCount.value]),
 );
+
+watch(optionsKey, () => {
+    destroy();
+    void create();
+});
 
 // A reset or a server-side `$set` rewrites the state underneath the slider.
 watch(
