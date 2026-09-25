@@ -197,9 +197,18 @@ const availableOptions = computed<SelectOption[]>(() => {
     ].map(withEditedLabel);
 });
 
+// The listbox open state is controlled so it opens on focus and click for the
+// browse-all case, mirroring the tags composition's proven native-listener
+// pattern; reka's own open/close decisions are mirrored through @update:open.
+const isOpen = ref(false);
+
+// reka writes the selected label into the input at mount and after every pick or
+// close, so only an open list's text is a search.
+const searchTerm = computed(() => (isOpen.value ? query.value : ""));
+
 const async = useAsyncOptions({
     url: () => props.optionsUrl,
-    query,
+    query: searchTerm,
     debounceMs: () => props.searchDebounce ?? 1000,
     lazy: () => props.lazyOptions ?? false,
 });
@@ -500,11 +509,6 @@ function onKeydown(event: KeyboardEvent): void {
         }
     }
 }
-
-// The listbox open state is controlled so it opens on focus and click for the
-// browse-all case, mirroring the tags composition's proven native-listener
-// pattern; reka's own open/close decisions are mirrored through @update:open.
-const isOpen = ref(false);
 
 // The input is held by a template REF rather than looked up in the document.
 // `useId()` is unique per APP INSTANCE, so two Oriel apps on one page mint the

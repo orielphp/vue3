@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { nextTick, reactive } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The ADR-0031 select breadth: the combobox modes (searchable single, chips
@@ -172,6 +172,60 @@ describe("the edit-value guarantee (ADR-0031 D5)", () => {
         await nextTick();
 
         expect((wrapper.find("input").element as HTMLInputElement).value).toBe("Amara Okafor");
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+    });
+
+    // reka writes the label into the input at mount, so without a gate the debounce
+    // searched for it a second later.
+    it("never searches for the label it was prefilled with, and still searches what is typed", async () => {
+        vi.useFakeTimers();
+        const { context } = makeContext({ owner: 7 });
+        const wrapper = mount(OrielSelect, {
+            props: {
+                name: "owner",
+                options,
+                default: 7,
+                searchable: true,
+                optionsUrl: "/opts",
+                selectedOptions: [{ value: 7, label: "Amara Okafor" }],
+                translations: chrome,
+            },
+            ...withForm(context),
+        });
+
+        await nextTick();
+        expect((wrapper.find("input").element as HTMLInputElement).value).toBe("Amara Okafor");
+
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        await openCombobox(wrapper);
+        await wrapper.find("input").setValue("okaf");
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenCalledWith("/opts?search=okaf");
+    });
+
+    it("never searches for the label a pick writes back", async () => {
+        vi.useFakeTimers();
+        const values = reactive<Record<string, unknown>>({});
+        const { context } = makeContext();
+        context.value = (name) => values[name];
+        context.setValue = (name, value) => {
+            values[name] = value;
+        };
+        const wrapper = mount(OrielSelect, {
+            props: { name: "country", options, optionsUrl: "/opts", translations: chrome },
+            ...withForm(context),
+        });
+
+        await openCombobox(wrapper);
+        await wrapper.find('[data-oriel-select-option="gb"]').trigger("click");
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(values.country).toBe("gb");
+        expect((wrapper.find("input").element as HTMLInputElement).value).toBe("United Kingdom");
         expect(hoisted.httpGet).not.toHaveBeenCalled();
     });
 
