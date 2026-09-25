@@ -419,7 +419,9 @@ if (props.selection !== undefined || props.submitExtras !== undefined || shouldF
 
 // The one live-validation debounce for the whole form; a live field just
 // asks the form to validate on blur or change and Inertia handles timing.
-form.setValidationTimeout(600);
+const VALIDATION_TIMEOUT = 600;
+
+form.setValidationTimeout(VALIDATION_TIMEOUT);
 
 // The shared ADR-0035 Part B messages, resolved once in setup because
 // orielErrorMessages() reads the page props and cannot run from a callback.
@@ -1245,7 +1247,12 @@ const context: OrielFormContext = {
     // this floating; ADR-0035 Part B is what it now speaks.
     validate: (name) => {
         runBeforeSubmit();
-        form.validate(name, precognitionGuard(reportPrecognitionFailure) as Parameters<typeof form.validate>[1]);
+
+        // Beside a submit in flight a validate is a request that can finish after
+        // it (see afterValidation), and the submit's own answer validates all.
+        if (!form.processing) {
+            form.validate(name, precognitionGuard(reportPrecognitionFailure) as Parameters<typeof form.validate>[1]);
+        }
 
         // The blur half of ADR-0048 D3. An adapter calls this on blur when the
         // field is live, so this is exactly where `live(onBlur: true)` belongs;
@@ -1781,7 +1788,39 @@ function submitAfterRoundTrips(): void {
     });
 }
 
+/**
+ * A Precognition validate is a request too, and one finishing on the server
+ * after the submit saved the session over the refusal the submit had flashed,
+ * as a re-evaluation did (ADR-0048 D8). So the submit waits for the validate in
+ * flight, and drops the one still waiting out the validator's debounce, which
+ * would otherwise leave after it. Resetting the timeout is the one public door
+ * to the validator's cancel.
+ */
+function afterValidation(send: () => void): void {
+    form.setValidationTimeout(VALIDATION_TIMEOUT);
+
+    if (!form.validating) {
+        send();
+
+        return;
+    }
+
+    const stop = watch(
+        () => form.validating,
+        (validating) => {
+            if (!validating) {
+                stop();
+                afterValidation(send);
+            }
+        },
+    );
+}
+
 function submitNow(done: () => void = () => {}): void {
+    afterValidation(() => sendSubmit(done));
+}
+
+function sendSubmit(done: () => void): void {
     runBeforeSubmit();
 
     // A fresh submit retires the previous one's verdict (ADR-0074). Left set, a
