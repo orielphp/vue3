@@ -174,4 +174,88 @@ describe("a submit beside a Precognition validate", () => {
 
         wrapper.unmount();
     });
+
+    // The second pass's F8: the validator aborts a validate in flight when the
+    // debounced one leaves (same fingerprint), and the aborted request's own
+    // `finally` cleared `validating` while the new one was still in flight, so
+    // the submit left beside it.
+    it("waits for the validate that replaced an aborted one", async () => {
+        const events: string[] = [];
+        const answers: Array<() => void> = [];
+
+        vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+            const index = events.filter((event) => event.startsWith("validate:sent")).length + 1;
+
+            events.push(`validate:sent#${index}`);
+
+            return new Promise<Response>((resolve, reject) => {
+                init.signal?.addEventListener("abort", () => {
+                    events.push(`validate:aborted#${index}`);
+                    reject(new DOMException("Aborted", "AbortError"));
+                });
+                answers.push(() => {
+                    events.push(`validate:answered#${index}`);
+                    resolve(new Response(null, { status: 204, headers: { precognition: "true", "precognition-success": "true" } }));
+                });
+            });
+        });
+        vi.spyOn(router, "post").mockImplementation((_url, _data, options) => {
+            events.push("submit:sent");
+            options?.onStart?.({} as never);
+            options?.onFinish?.({} as never);
+        });
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        await leaveWith(wrapper, "Ada");
+        await leaveWith(wrapper, "Ada L.");
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(events).toEqual(["validate:sent#1", "validate:aborted#1", "validate:sent#2"]);
+
+        answers[1]!();
+        await flushPromises();
+
+        expect(events.slice(-2)).toEqual(["validate:answered#2", "submit:sent"]);
+
+        wrapper.unmount();
+    });
+
+    // The second pass's F9: a wizard's own submit said nothing while it waited.
+    it("disables a wizard's own submit while it waits", async () => {
+        const { answers } = harness();
+        const wizard: OrielNode = {
+            type: "form",
+            props: { action: "/members", submitLabel: "Save" },
+            children: [{ type: "wizard", props: { label: "Join" }, children: [{ type: "step", key: "one", props: { label: "One" }, children: [node.children![0]!] }] }],
+        };
+        const wrapper = mount(OrielNodeRenderer, { props: { node: wizard }, attachTo: document.body });
+
+        await leaveWith(wrapper, "Ada");
+        await wrapper.find('[data-slot="wizard-submit"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[data-slot="wizard-submit"]').attributes("disabled")).toBeDefined();
+
+        answers.shift()!();
+        wrapper.unmount();
+    });
+
+    // A submit waiting on a validate when its form goes away is dropped: sent
+    // later it would post from a page the reader has left.
+    it("sends nothing when its form unmounts while it waits", async () => {
+        const { events, answers } = harness();
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        await leaveWith(wrapper, "Ada");
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+        wrapper.unmount();
+        answers.shift()!();
+        await flushPromises();
+
+        expect(events).toEqual(["validate:sent", "validate:answered"]);
+    });
 });

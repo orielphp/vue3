@@ -423,6 +423,29 @@ const VALIDATION_TIMEOUT = 600;
 
 form.setValidationTimeout(VALIDATION_TIMEOUT);
 
+/**
+ * This form's Precognition validates on the server, counted off each request's
+ * own start and finish. `form.validating` cannot be trusted for it: the validator
+ * aborts a validate in flight when the debounced one leaves, and the aborted
+ * request's `finally` clears `validating` while the new one is still in flight.
+ */
+const validatesInFlight = ref(0);
+
+function countedGuard(): { onStart: () => void; onFinish: () => void } {
+    const guard = precognitionGuard(reportPrecognitionFailure);
+
+    return {
+        onStart: () => {
+            guard.onStart();
+            validatesInFlight.value += 1;
+        },
+        onFinish: () => {
+            guard.onFinish();
+            validatesInFlight.value = Math.max(0, validatesInFlight.value - 1);
+        },
+    };
+}
+
 // The shared ADR-0035 Part B messages, resolved once in setup because
 // orielErrorMessages() reads the page props and cannot run from a callback.
 const failureMessages = orielErrorMessages();
@@ -1251,7 +1274,7 @@ const context: OrielFormContext = {
         // Beside a submit in flight a validate is a request that can finish after
         // it (see afterValidation), and the submit's own answer validates all.
         if (!form.processing) {
-            form.validate(name, precognitionGuard(reportPrecognitionFailure) as Parameters<typeof form.validate>[1]);
+            form.validate(name, countedGuard() as Parameters<typeof form.validate>[1]);
         }
 
         // The blur half of ADR-0048 D3. An adapter calls this on blur when the
@@ -1297,7 +1320,7 @@ const context: OrielFormContext = {
     },
     validateOnly: (patterns, outcome) => {
         let settled = false;
-        const guard = precognitionGuard(reportPrecognitionFailure);
+        const guard = countedGuard();
 
         runBeforeSubmit();
 
@@ -1570,7 +1593,7 @@ const wizardOwnsSubmit = computed(
 provide(orielWizardHostKey, {
     ownsSubmit: wizardOwnsSubmit,
     submitLabel: computed(() => props.submitLabel),
-    processing: computed(() => form.processing),
+    processing: computed(() => form.processing || waitingToSubmit.value || holding.value),
     submit: () => {
         onSubmit();
     },
@@ -1801,25 +1824,37 @@ function submitAfterRoundTrips(): void {
  * would otherwise leave after it. Resetting the timeout is the one public door
  * to the validator's cancel.
  */
-function afterValidation(send: () => void): void {
+function afterValidation(send: () => void, drop: () => void): void {
     form.setValidationTimeout(VALIDATION_TIMEOUT);
 
-    if (!form.validating) {
+    if (validatesInFlight.value === 0) {
+        dropWaiting = null;
         send();
 
         return;
     }
 
-    const stop = watch(
-        () => form.validating,
-        (validating) => {
-            if (!validating) {
-                stop();
-                afterValidation(send);
-            }
-        },
-    );
+    const stop = watch(validatesInFlight, (count) => {
+        if (count === 0) {
+            stop();
+            afterValidation(send, drop);
+        }
+    });
+
+    dropWaiting = () => {
+        stop();
+        drop();
+    };
 }
+
+// A submit waiting on a validate when its form goes away is dropped: sent
+// later it would post from a page the reader has left.
+let dropWaiting: (() => void) | null = null;
+
+onBeforeUnmount(() => {
+    dropWaiting?.();
+    dropWaiting = null;
+});
 
 /**
  * A submit waiting on a validate is already on its way, with the values it will
@@ -1834,10 +1869,16 @@ function submitNow(done: () => void = () => {}): void {
 
     waitingToSubmit.value = true;
 
-    afterValidation(() => {
-        waitingToSubmit.value = false;
-        sendSubmit(done);
-    });
+    afterValidation(
+        () => {
+            waitingToSubmit.value = false;
+            sendSubmit(done);
+        },
+        () => {
+            waitingToSubmit.value = false;
+            done();
+        },
+    );
 }
 
 function sendSubmit(done: () => void): void {
