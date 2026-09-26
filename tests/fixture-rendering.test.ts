@@ -2683,6 +2683,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/import-action.json": () => {
+        const node = loadFixture<OrielNode>("nodes/import-action.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // An import is the ordinary modal-form action too: its trigger renders, and the upload and
+        // the example link stay in the children and the content slot until the host opens it.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Import parity members");
+        expect(wrapper.find("form").exists()).toBe(false);
+        expect(wrapper.find("input[type=file]").exists()).toBe(false);
+    },
+
     "nodes/attach-action.json": () => {
         const node = loadFixture<OrielNode>("nodes/attach-action.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
