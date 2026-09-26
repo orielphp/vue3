@@ -145,4 +145,91 @@ describe("the modal table select", () => {
         expect(mountPicker(disabled).find("[data-oriel-table-select-trigger]").exists()).toBe(false);
         expect(mountPicker(filled()).find("[data-oriel-table-select-trigger]").exists()).toBe(true);
     });
+
+    it("keeps its parameters across a close and reopen, as the table it redraws still shows them", async () => {
+        const wrapper = mountPicker(filled((table) => {
+            (table.columns as Array<Record<string, unknown>>)[0]!.sortable = true;
+        }));
+
+        await open(wrapper);
+        document.body.querySelector<HTMLElement>('[data-slot="table-sort-column"]')!.click();
+        await nextTick();
+        document.body.querySelector<HTMLElement>("[data-oriel-table-select-cancel]")!.click();
+        await flushPromises();
+        await open(wrapper);
+
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+        try {
+            await new DOMWrapper(document.body.querySelector<HTMLInputElement>('[data-slot="table-search"] input')!).setValue("gem");
+            vi.advanceTimersByTime(400);
+        } finally {
+            vi.useRealTimers();
+        }
+
+        const url = decodeURIComponent(hoisted.get.mock.calls.at(-1)![0] as string);
+
+        expect(url).toContain("project_id_table_select[sort]=name");
+        expect(url).toContain("project_id_table_select[search]=gem");
+    });
+
+    it("sends each of its parameters once when the address bar already carries them", async () => {
+        window.history.replaceState({}, "", "/tasks/1/edit?project_id_table_select[sort]=name");
+        const wrapper = mountPicker(filled((table) => {
+            (table.columns as Array<Record<string, unknown>>)[0]!.sortable = true;
+        }));
+
+        await open(wrapper);
+
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+        try {
+            for (const term of ["g", "ge", "gem"]) {
+                await new DOMWrapper(document.body.querySelector<HTMLInputElement>('[data-slot="table-search"] input')!).setValue(term);
+                vi.advanceTimersByTime(400);
+            }
+        } finally {
+            vi.useRealTimers();
+        }
+
+        expect(hoisted.get.mock.calls).toHaveLength(3);
+
+        const url = new URL(hoisted.get.mock.calls.at(-1)![0] as string, "https://example.test");
+
+        expect(url.searchParams.getAll("project_id_table_select[sort]")).toHaveLength(1);
+    });
+
+    it("forgets its parameters when the page redraws it for anything but its own visit, beside its own visit that keeps them", async () => {
+        const node = filled((table) => {
+            (table.columns as Array<Record<string, unknown>>)[0]!.sortable = true;
+        });
+        const wrapper = mountPicker(node);
+        const search = async (term: string) => {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+            try {
+                await new DOMWrapper(document.body.querySelector<HTMLInputElement>('[data-slot="table-search"] input')!).setValue(term);
+                vi.advanceTimersByTime(400);
+            } finally {
+                vi.useRealTimers();
+            }
+
+            return decodeURIComponent(hoisted.get.mock.calls.at(-1)![0] as string);
+        };
+
+        await open(wrapper);
+        document.body.querySelector<HTMLElement>('[data-slot="table-sort-column"]')!.click();
+        await nextTick();
+
+        // Its own visit's response redraws it while the visit is in flight: kept.
+        await wrapper.setProps({ node: JSON.parse(JSON.stringify(node)) });
+        hoisted.get.mock.calls[0]![2].onFinish();
+        expect(await search("a")).toContain("project_id_table_select[sort]=name");
+        hoisted.get.mock.calls.at(-1)![2].onFinish();
+
+        // Any other redraw: forgotten, as the server drew the table from the address bar.
+        await wrapper.setProps({ node: JSON.parse(JSON.stringify(node)) });
+        expect(await search("b")).not.toContain("project_id_table_select[sort]");
+    });
 });
+

@@ -274,9 +274,9 @@ export function useOrielTableState(props: TableStateProps) {
     // The page's deferred-loading memory, absent outside OrielPage.
     const deferred = useOrielDeferredRegistry();
 
-    // A ModalTableSelect's table keeps its own parameters and never writes the address bar.
-    const detached = getCurrentInstance() ? inject(orielTableSelectKey, null) !== null : false;
-    let detachedParams: Array<[string, string]> = [];
+    // A ModalTableSelect's table keeps its own parameters on the field and never writes the
+    // address bar.
+    const tableSelect = getCurrentInstance() ? inject(orielTableSelectKey, null) : null;
 
     /**
      * What this table's state visit fetches: inside a region, just that region's prop, so no
@@ -322,9 +322,18 @@ export function useOrielTableState(props: TableStateProps) {
      */
     function navigate(params: Record<string, string | string[] | null>, dropPrefixes: string[] = []): void {
         const url = new URL(window.location.href);
+        const own = `${props.queryStringIdentifier ?? ""}[`;
 
-        for (const [key, value] of detachedParams) {
-            url.searchParams.append(key, value);
+        // Until the table has visited, the address bar's own parameters are what the server drew
+        // it with; after, the field's, which replace them rather than repeat them.
+        if (tableSelect !== null && tableSelect.visits.params.length > 0) {
+            for (const key of [...url.searchParams.keys()].filter((name) => name.startsWith(own))) {
+                url.searchParams.delete(key);
+            }
+
+            for (const [key, value] of tableSelect.visits.params) {
+                url.searchParams.append(key, value);
+            }
         }
 
         if (dropPrefixes.length > 0) {
@@ -351,10 +360,9 @@ export function useOrielTableState(props: TableStateProps) {
             }
         }
 
-        if (detached) {
-            const own = `${props.queryStringIdentifier ?? ""}[`;
-
-            detachedParams = [...url.searchParams].filter(([key]) => key.startsWith(own));
+        if (tableSelect !== null) {
+            tableSelect.visits.params = [...url.searchParams].filter(([key]) => key.startsWith(own));
+            tableSelect.visits.inFlight = true;
         }
 
         const only = scopedProps();
@@ -372,7 +380,7 @@ export function useOrielTableState(props: TableStateProps) {
             ...orielLoadedHeaders(deferred),
             preserveState: true,
             preserveScroll: true,
-            ...(detached ? { preserveUrl: true, replace: true } : {}),
+            ...(tableSelect !== null ? { preserveUrl: true, replace: true } : {}),
             // Laravel's `errors` bag is shared through Inertia::always(), so it rides this partial
             // too, resolved from a session whose flashed bag the failing submit already consumed.
             // Without this the empty bag overwrites the live errors, and sorting a table clears
@@ -384,6 +392,10 @@ export function useOrielTableState(props: TableStateProps) {
             onFinish: () => {
                 loading.value = false;
                 releasePolls();
+
+                if (tableSelect !== null) {
+                    tableSelect.visits.inFlight = false;
+                }
             },
         });
     }

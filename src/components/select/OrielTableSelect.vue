@@ -2,7 +2,7 @@
 // A ModalTableSelect's collapsed field and its slide-over: v5's value text or badge, its "Select"
 // link or pencil button, and a modal drawn from the select action's own chrome around the table
 // the action carries. Internal to OrielSelect, never registered.
-import { computed, provide, ref } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import { SquarePen, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
 import OrielBadge from "@/components/OrielBadge.vue";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
-import { orielTableSelectKey } from "@/composables/orielTableSelect";
+import { type OrielTableSelectContext, orielTableSelectKey } from "@/composables/orielTableSelect";
 import { modalWidthClass } from "@/lib/modalWidth";
 import type { OrielNode } from "@/protocol";
 
@@ -48,7 +48,21 @@ const open = ref(false);
 const pending = ref<string | null>(null);
 const pendingLabel = ref<string | undefined>(undefined);
 
+// A redraw that is not the table's own visit (a save, another table, a follow-up) shows the table's
+// default state again, so its remembered parameters go with it.
+const visits: OrielTableSelectContext["visits"] = { params: [], inFlight: false };
+
+watch(
+    () => props.action,
+    () => {
+        if (!visits.inFlight) {
+            visits.params = [];
+        }
+    },
+);
+
 provide(orielTableSelectKey, {
+    visits,
     initialKeys: () => (props.value === undefined ? [] : [String(props.value)]),
     changed: (keys, labels) => {
         const key = keys[0] ?? null;

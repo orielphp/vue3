@@ -8,6 +8,9 @@ import type { InjectionKey } from "vue";
 export interface OrielTableSelectContext {
     initialKeys: () => string[];
     changed: (keys: string[], labels: Map<string, string>) => void;
+    // The table's own query parameters, kept by the field so they outlive the slide-over's
+    // content, and whether one of its visits is in flight.
+    visits: { params: Array<[string, string]>; inFlight: boolean };
 }
 
 export const orielTableSelectKey: InjectionKey<OrielTableSelectContext> = Symbol("oriel-table-select");
