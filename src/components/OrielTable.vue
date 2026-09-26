@@ -1312,7 +1312,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         />
 
         <OrielTableSelectionBanner
-            v-if="hasSelection && !isWithheld && selection.count.value > 0"
+            v-if="hasSelection && !isWithheld && selection.count.value > 0 && selection.cap.value !== 1"
             :count="selection.count.value"
             :total="selection.total.value"
             :mode="selection.mode.value"

@@ -155,6 +155,17 @@ describe("a cap of one (v5's radio mode)", () => {
         expect(wrapper.findAll("tbody tr")[0]!.attributes("data-state")).toBeUndefined();
     });
 
+    it("draws no selection banner, as v5 draws no indicator there, beside a cap of two that draws it", async () => {
+        const one = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 1 }) } });
+        const two = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 2 }) } });
+
+        await one.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await two.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+
+        expect(one.find('[data-slot="table-clear-selection"]').exists()).toBe(false);
+        expect(two.find('[data-slot="table-clear-selection"]').exists()).toBe(true);
+    });
+
     it("draws no select-page checkbox, beside a cap of two that draws it", () => {
         const one = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 1 }) } });
         const two = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 2 }) } });
