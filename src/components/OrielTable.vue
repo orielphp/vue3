@@ -550,7 +550,10 @@ const hasSelection = computed(() => !isGroupsOnly.value && (props.selectable ===
 // selectGroupsOnly() removes the two controls that select across groups in one click, the page
 // checkbox and the "Select all" offer, keeping the row and group checkboxes, as v5 does. A
 // withheld table has no rows, so no page checkbox either.
-const hasPageCheckbox = computed(() => hasSelection.value && props.selectGroupsOnly !== true && !isWithheld.value);
+// None at a cap of one, as v5 draws none: ticking a page there would exceed the cap.
+const hasPageCheckbox = computed(
+    () => hasSelection.value && props.selectGroupsOnly !== true && !isWithheld.value && props.maxSelectableRecords !== 1,
+);
 
 // The reserved row key read back as a predicate: only a row the server refused carries it.
 const unselectableKeys = computed(
