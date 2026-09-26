@@ -16,6 +16,7 @@ import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey, resolvePrefillData } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
+import { modalWidthClass } from "@/lib/modalWidth";
 import { getJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
@@ -198,47 +199,7 @@ const footerActions = computed<OrielNode[]>(() => slotNodes.value?.["modal-foote
 // close control alone.
 const hasForm = computed(() => fields.value.length > 0 || record.value !== undefined);
 
-// The width tokens map to the dialog's max-width, overriding the vendored default through
-// tailwind-merge. Absent falls back to a roomy modal.
-const WIDTHS: Record<string, string> = {
-    xs: "sm:max-w-xs",
-    sm: "sm:max-w-sm",
-    md: "sm:max-w-md",
-    lg: "sm:max-w-lg",
-    xl: "sm:max-w-xl",
-    "2xl": "sm:max-w-2xl",
-    "3xl": "sm:max-w-3xl",
-    "4xl": "sm:max-w-4xl",
-    "5xl": "sm:max-w-5xl",
-    "6xl": "sm:max-w-6xl",
-    "7xl": "sm:max-w-7xl",
-    screen: "sm:max-w-[calc(100vw-2rem)]",
-};
-// The vendored SheetContent pins its width behind a data-[side] variant, so a plain sm:max-w-*
-// never wins the merge. These are the same tokens at that variant's specificity, as literals
-// because the host's Tailwind scan cannot follow a constructed class name.
-const SHEET_WIDTHS: Record<string, string> = {
-    xs: "data-[side=right]:sm:max-w-xs",
-    sm: "data-[side=right]:sm:max-w-sm",
-    md: "data-[side=right]:sm:max-w-md",
-    lg: "data-[side=right]:sm:max-w-lg",
-    xl: "data-[side=right]:sm:max-w-xl",
-    "2xl": "data-[side=right]:sm:max-w-2xl",
-    "3xl": "data-[side=right]:sm:max-w-3xl",
-    "4xl": "data-[side=right]:sm:max-w-4xl",
-    "5xl": "data-[side=right]:sm:max-w-5xl",
-    "6xl": "data-[side=right]:sm:max-w-6xl",
-    "7xl": "data-[side=right]:sm:max-w-7xl",
-    screen: "data-[side=right]:sm:max-w-[calc(100vw-2rem)]",
-};
-
-const widthClass = computed(() => {
-    if (slideOver.value) {
-        return (modal.value.width ? SHEET_WIDTHS[modal.value.width] : undefined) ?? "data-[side=right]:sm:max-w-md";
-    }
-
-    return (modal.value.width ? WIDTHS[modal.value.width] : undefined) ?? "sm:max-w-lg";
-});
+const widthClass = computed(() => modalWidthClass(modal.value.width, slideOver.value));
 
 // The synthesized form node the fields hang off, so OrielForm walks them for their registry
 // defaults as for a page form.
