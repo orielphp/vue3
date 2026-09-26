@@ -1,0 +1,47 @@
+/**
+ * The width tokens map to the dialog's max-width, overriding the vendored default through
+ * tailwind-merge. Absent falls back to a roomy modal.
+ */
+const WIDTHS: Record<string, string> = {
+    xs: "sm:max-w-xs",
+    sm: "sm:max-w-sm",
+    md: "sm:max-w-md",
+    lg: "sm:max-w-lg",
+    xl: "sm:max-w-xl",
+    "2xl": "sm:max-w-2xl",
+    "3xl": "sm:max-w-3xl",
+    "4xl": "sm:max-w-4xl",
+    "5xl": "sm:max-w-5xl",
+    "6xl": "sm:max-w-6xl",
+    "7xl": "sm:max-w-7xl",
+    screen: "sm:max-w-[calc(100vw-2rem)]",
+};
+
+/**
+ * The vendored SheetContent pins its width behind a data-[side] variant, so a plain sm:max-w-*
+ * never wins the merge. These are the same tokens at that variant's specificity, as literals
+ * because the host's Tailwind scan cannot follow a constructed class name.
+ */
+const SHEET_WIDTHS: Record<string, string> = {
+    xs: "data-[side=right]:sm:max-w-xs",
+    sm: "data-[side=right]:sm:max-w-sm",
+    md: "data-[side=right]:sm:max-w-md",
+    lg: "data-[side=right]:sm:max-w-lg",
+    xl: "data-[side=right]:sm:max-w-xl",
+    "2xl": "data-[side=right]:sm:max-w-2xl",
+    "3xl": "data-[side=right]:sm:max-w-3xl",
+    "4xl": "data-[side=right]:sm:max-w-4xl",
+    "5xl": "data-[side=right]:sm:max-w-5xl",
+    "6xl": "data-[side=right]:sm:max-w-6xl",
+    "7xl": "data-[side=right]:sm:max-w-7xl",
+    screen: "data-[side=right]:sm:max-w-[calc(100vw-2rem)]",
+};
+
+/** A modal's max-width class for an Action's `modal.width` token, shared by every modal surface. */
+export function modalWidthClass(width: string | undefined, slideOver: boolean): string {
+    if (slideOver) {
+        return (width ? SHEET_WIDTHS[width] : undefined) ?? "data-[side=right]:sm:max-w-md";
+    }
+
+    return (width ? WIDTHS[width] : undefined) ?? "sm:max-w-lg";
+}

@@ -1431,6 +1431,38 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="input"]').exists()).toBe(false);
     },
 
+    "nodes/select-modal-table.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-modal-table.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const group = wrapper.get('[data-oriel-table-select="project_id"]');
+        const trigger = wrapper.get("[data-oriel-table-select-trigger]");
+
+        // No list of its own: the value is picked in the table the select action opens.
+        expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(false);
+        expect(wrapper.find('[data-slot="select-trigger"]').exists()).toBe(false);
+        expect(wrapper.get("[data-oriel-table-select-placeholder]").text()).toBe("No project");
+        // A link while empty, labelled by its text.
+        expect(trigger.text()).toBe("Select");
+        expect(trigger.attributes("aria-label")).toBeUndefined();
+        // The group takes its name from the visible label, which points at no control.
+        const label = wrapper.get('[data-slot="field-label"]');
+        expect(group.attributes("aria-labelledby")).toBe(label.attributes("id"));
+        expect(label.attributes("for")).toBeUndefined();
+    },
+
+    "nodes/select-modal-table-filled.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-modal-table-filled.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const trigger = wrapper.get("[data-oriel-table-select-trigger]");
+
+        // The value's label from selectedOptions, in a badge, and a pencil button named for the action.
+        expect(wrapper.get("[data-oriel-table-select-value]").text()).toBe("Gemini");
+        expect(wrapper.find('[data-oriel-table-select-value] [data-slot="badge"]').exists()).toBe(true);
+        expect(trigger.text()).toBe("");
+        expect(trigger.attributes("aria-label")).toBe("Select");
+        expect(wrapper.find("[data-oriel-table-select-placeholder]").exists()).toBe(false);
+    },
+
     "nodes/code-entry.json": () => {
         const node = loadFixture<OrielNode>("nodes/code-entry.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

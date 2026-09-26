@@ -47,6 +47,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import OrielTableSelect from "@/components/select/OrielTableSelect.vue";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
@@ -86,10 +87,16 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     // `edit-option` slots, which is why this adapter takes the raw node.
     createOption?: OptionModalChrome;
     editOption?: OptionModalChrome;
+    // A ModalTableSelect's value badge, drawn in its collapsed state.
+    badge?: boolean;
+    badgeColor?: string;
     node?: OrielNode;}>();
 
 const id = useId();
 const combobox = computed(() => (props.multiple ?? false) || (props.searchable ?? false) || props.optionsUrl !== undefined);
+
+// A ModalTableSelect: the select action in its slot opens a table, and the field draws no list.
+const selectAction = computed<OrielNode | undefined>(() => props.node?.slots?.["select-action"]?.[0]);
 
 const fallback = props.multiple ? (Array.isArray(props.default) ? props.default : []) : (props.default ?? "");
 const { model, error, errors, validate } = useOrielField<unknown>(() => props.name, fallback);
@@ -224,6 +231,16 @@ watch(() => props.selectedOptions, learn);
 
 function labelFor(value: string | number): string {
     return knownLabels.value.get(value) ?? String(value);
+}
+
+// A table pick carries the row's key as a string; the value keeps its original type when the
+// same record is picked again.
+function onTablePick(key: string | null, label: string | undefined): void {
+    if (key !== null && label !== undefined) {
+        learn([{ value: key, label }]);
+    }
+
+    commitModel(key === null ? "" : String(model.value) === key ? model.value : key);
 }
 
 function removeLabelFor(value: string | number): string {
@@ -535,9 +552,10 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         :error="hasError ? (error ?? 'true') : undefined"
         :errors="errors"
         :control-id="id"
+        :label-for="selectAction === undefined"
         :slots="node?.slots"
     >
-        <template #control="{ describedBy }">
+        <template #control="{ describedBy, labelledBy }">
         <!--
           One flex row holds the control and, when the field declares a create form, the
           affordance beside it. The row is always present, so without a create button the control
@@ -551,7 +569,21 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             :prefix-icon-color="prefixIconColor"
             :suffix-icon-color="suffixIconColor"
         >
-        <div class="flex items-start gap-2">
+        <OrielTableSelect
+            v-if="selectAction"
+            :action="selectAction"
+            :value="values[0]"
+            :value-label="values[0] === undefined ? undefined : labelFor(values[0])"
+            :placeholder="placeholder"
+            :badge="badge"
+            :badge-color="badgeColor"
+            :disabled="disabled"
+            :labelled-by="labelledBy"
+            :described-by="describedBy"
+            :name="name"
+            @pick="onTablePick"
+        />
+        <div v-else class="flex items-start gap-2">
         <!--
           The combobox modes (searchable single, chips multiple, async) share one reka
           composition.

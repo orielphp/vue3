@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, Grip
 import { unrefElement } from "@vueuse/core";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, ref, watch } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -28,6 +28,7 @@ import {
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
+import { orielTableSelectKey } from "@/composables/orielTableSelect";
 import { useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { resolveIcon } from "@/lib/iconRegistry";
@@ -158,6 +159,8 @@ type TableRowData = Record<string, unknown> & {
      * too, so the renderer never decides whether a dropdown would open onto nothing.
      */
     _hiddenActions?: string[];
+    /** A ModalTableSelect's table only: the label a pick writes into its field. */
+    _label?: string;
 };
 
 // The table node's wire props. OrielNodeRenderer filters incoming props to exactly these, so an
@@ -562,6 +565,26 @@ const unselectableKeys = computed(
 const isRowSelectable = (key: string): boolean => !unselectableKeys.value.has(key);
 
 const selection = useOrielSelection(props, isRowSelectable);
+
+// Inside a ModalTableSelect's slide-over: the field's value is ticked on open, and every change
+// reports its keys with the labels of the rows it can see.
+const tableSelect = inject(orielTableSelectKey, null);
+
+if (tableSelect !== null) {
+    selection.replaceWith({ mode: "explicit", records: tableSelect.initialKeys() });
+
+    watch(selection.keys, (keys) => {
+        const labels = new Map<string, string>();
+
+        for (const row of displayRows.value) {
+            if (keys.includes(row._key) && typeof row._label === "string") {
+                labels.set(row._key, row._label);
+            }
+        }
+
+        tableSelect.changed(keys, labels);
+    });
+}
 const pageKeys = computed(() => displayRows.value.map((row) => row._key));
 
 // The cap message, where Oriel exceeds v5: at the cap v5 shows a bare disabled checkbox with no

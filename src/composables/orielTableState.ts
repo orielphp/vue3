@@ -1,6 +1,7 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
 import { getCurrentInstance, inject, ref } from "vue";
+import { orielTableSelectKey } from "./orielTableSelect";
 import { type FilterParamValue, flattenParams } from "@/lib/filterParams";
 import { countWireRules, type WireNode } from "@/lib/ruleTree";
 import type { OrielNode } from "@/protocol";
@@ -273,6 +274,10 @@ export function useOrielTableState(props: TableStateProps) {
     // The page's deferred-loading memory, absent outside OrielPage.
     const deferred = useOrielDeferredRegistry();
 
+    // A ModalTableSelect's table keeps its own parameters and never writes the address bar.
+    const detached = getCurrentInstance() ? inject(orielTableSelectKey, null) !== null : false;
+    let detachedParams: Array<[string, string]> = [];
+
     /**
      * What this table's state visit fetches: inside a region, just that region's prop, so no
      * other region is touched; inside an OrielPage with no region, the envelope; otherwise an
@@ -318,6 +323,10 @@ export function useOrielTableState(props: TableStateProps) {
     function navigate(params: Record<string, string | string[] | null>, dropPrefixes: string[] = []): void {
         const url = new URL(window.location.href);
 
+        for (const [key, value] of detachedParams) {
+            url.searchParams.append(key, value);
+        }
+
         if (dropPrefixes.length > 0) {
             for (const existingKey of new Set(url.searchParams.keys())) {
                 if (dropPrefixes.some((prefix) => existingKey.startsWith(prefix))) {
@@ -342,6 +351,12 @@ export function useOrielTableState(props: TableStateProps) {
             }
         }
 
+        if (detached) {
+            const own = `${props.queryStringIdentifier ?? ""}[`;
+
+            detachedParams = [...url.searchParams].filter(([key]) => key.startsWith(own));
+        }
+
         const only = scopedProps();
 
         // A state visit names what is loaded in its scope, so nothing loaded is withheld again and
@@ -357,6 +372,7 @@ export function useOrielTableState(props: TableStateProps) {
             ...orielLoadedHeaders(deferred),
             preserveState: true,
             preserveScroll: true,
+            ...(detached ? { preserveUrl: true, replace: true } : {}),
             // Laravel's `errors` bag is shared through Inertia::always(), so it rides this partial
             // too, resolved from a session whose flashed bag the failing submit already consumed.
             // Without this the empty bag overwrites the live errors, and sorting a table clears
