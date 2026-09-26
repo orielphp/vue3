@@ -74,11 +74,27 @@ const reactive = computed(() => (typeof props.node.props?.reactive === "string" 
 const reactiveAction = computed(() => (reactive.value !== undefined ? props.node.key : undefined));
 const answeredFields = ref<OrielNode[] | undefined>(undefined);
 const answeredWrites = ref<string[] | undefined>(undefined);
+// A row's modal whose fields read its record opens with none: its first round trip names the row
+// and is answered with the fields drawn against that record.
+const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
+const awaitingRecord = computed(() => record.value !== undefined && answeredFields.value === undefined);
+const recordFailed = ref(false);
+// Remounts the form, whose mount sends the round trip again.
+const formMount = ref(0);
+
+function retryRecord(): void {
+    recordFailed.value = false;
+    formMount.value++;
+}
 
 function onReevaluated(answer: OrielNode | null): void {
     // An answer for another action, or none (no visible action carries this key), leaves the modal
-    // as it was.
+    // as it was; a modal still waiting for its row's fields has nothing to show instead.
     if (answer === null || answer.key !== props.node.key) {
+        if (awaitingRecord.value) {
+            recordFailed.value = true;
+        }
+
         return;
     }
 
@@ -169,7 +185,7 @@ const footerActions = computed<OrielNode[]>(() => props.node.slots?.["modal-foot
 
 // A modal with no fields is a read-only body: nothing to submit, so it renders its content and the
 // close control alone.
-const hasForm = computed(() => fields.value.length > 0);
+const hasForm = computed(() => fields.value.length > 0 || record.value !== undefined);
 
 // The width tokens map to the dialog's max-width, overriding the vendored default through
 // tailwind-merge. Absent falls back to a roomy modal.
@@ -266,13 +282,14 @@ function focusFirstField(): void {
 }
 
 // Focus the first field once the form renders. immediate covers a modal that opens ready (a
-// chained modal with no prefill); a prefetching modal focuses on the loading-to-ready transition.
+// chained modal with no prefill); a prefetching modal focuses on the loading-to-ready transition,
+// and a row's modal when its fields arrive.
 watch(
-    status,
-    (next) => {
+    () => status.value === "ready" && !awaitingRecord.value,
+    (drawn) => {
         // modalAutofocus(false) leaves focus where the reader put it. The dialog still traps
         // focus, so a tab reaches the modal.
-        if (next === "ready" && autofocus.value) {
+        if (drawn && autofocus.value) {
             focusFirstField();
         }
     },
@@ -424,8 +441,19 @@ onMounted(load);
                     <OrielNodeRenderer v-for="(contentNode, index) in modalContent" :key="contentNode.key ?? index" :node="contentNode" />
                 </div>
 
-                <div v-if="hasForm" ref="formArea">
+                <div v-if="awaitingRecord && !recordFailed" class="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
+                    <LoaderCircle class="size-4 animate-spin" />
+                    {{ chrome.loading }}
+                </div>
+
+                <div v-else-if="awaitingRecord" class="flex flex-col items-start gap-3 py-6">
+                    <p class="text-destructive text-sm">{{ chrome.fetchError }}</p>
+                    <Button variant="outline" size="sm" @click="retryRecord">{{ chrome.fetchRetry }}</Button>
+                </div>
+
+                <div v-if="hasForm" v-show="!awaitingRecord" ref="formArea">
                     <OrielForm
+                        :key="formMount"
                         :node="formNode"
                         :action="submitUrl"
                         :method="method"
@@ -441,6 +469,7 @@ onMounted(load);
                         :reactive-writes="answeredWrites"
                         :reactive-action="reactiveAction"
                         :reactive-region="region"
+                        :reactive-record="record"
                         @reevaluated="onReevaluated"
                         @reset="onReset"
                     >
