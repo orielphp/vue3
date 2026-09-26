@@ -152,3 +152,33 @@ it("opens a modal for an action with no fields yet, rather than visiting", async
     expect(spies.post).not.toHaveBeenCalled();
     expect(spies.visit).not.toHaveBeenCalled();
 });
+
+it("draws the content and footer actions the page answers with the fields", async () => {
+    await open(renameNode());
+
+    respond({
+        ...answer(),
+        slots: {
+            "modal-content": [{ type: "text", props: { content: "Renaming Apollo" } }],
+            "modal-footer-actions": [{ type: "action", props: { label: "Peek at Apollo", url: "/peek" } }],
+        },
+    });
+    await nextTick();
+    await flushPromises();
+
+    expect(document.body.querySelector('[data-slot="modal-content"]')?.textContent).toContain("Renaming Apollo");
+    expect([...document.body.querySelectorAll("a, button")].some((element) => element.textContent?.trim() === "Peek at Apollo")).toBe(true);
+});
+
+it("offers no submit while its fields are loading, so an empty body never reaches the row's action", async () => {
+    await open(renameNode());
+
+    expect([...document.body.querySelectorAll('button[type="submit"]')]).toHaveLength(0);
+
+    respond(answer());
+    await nextTick();
+    await flushPromises();
+
+    // The positive control: once the fields are in, the submit is.
+    expect([...document.body.querySelectorAll('button[type="submit"]')]).toHaveLength(1);
+});

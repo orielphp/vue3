@@ -74,6 +74,8 @@ const reactive = computed(() => (typeof props.node.props?.reactive === "string" 
 const reactiveAction = computed(() => (reactive.value !== undefined ? props.node.key : undefined));
 const answeredFields = ref<OrielNode[] | undefined>(undefined);
 const answeredWrites = ref<string[] | undefined>(undefined);
+// A row's record modal is withheld whole, so its content and footer actions arrive with its fields.
+const answeredSlots = ref<OrielNode["slots"]>(undefined);
 // A row's modal whose fields read its record opens with none: its first round trip names the row
 // and is answered with the fields drawn against that record.
 const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
@@ -100,6 +102,10 @@ function onReevaluated(answer: OrielNode | null): void {
 
     answeredFields.value = answer.children ?? [];
     answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;
+
+    if (record.value !== undefined) {
+        answeredSlots.value = answer.slots;
+    }
 }
 
 // A reset for the next entry returns the form to its opening values, so the schema returns to its
@@ -107,6 +113,7 @@ function onReevaluated(answer: OrielNode | null): void {
 function onReset(): void {
     answeredFields.value = undefined;
     answeredWrites.value = undefined;
+    answeredSlots.value = undefined;
 }
 
 const fields = computed<OrielNode[]>(() => answeredFields.value ?? props.node.children ?? []);
@@ -182,9 +189,10 @@ const overlayAttributes = computed(() => modal.value.overlayAttributes);
 
 // Arbitrary schema above and below the form in v5's order, and the extra footer actions beside the
 // form's submit.
-const modalContent = computed<OrielNode[]>(() => props.node.slots?.["modal-content"] ?? []);
-const modalContentFooter = computed<OrielNode[]>(() => props.node.slots?.["modal-content-footer"] ?? []);
-const footerActions = computed<OrielNode[]>(() => props.node.slots?.["modal-footer-actions"] ?? []);
+const slotNodes = computed(() => answeredSlots.value ?? props.node.slots);
+const modalContent = computed<OrielNode[]>(() => slotNodes.value?.["modal-content"] ?? []);
+const modalContentFooter = computed<OrielNode[]>(() => slotNodes.value?.["modal-content-footer"] ?? []);
+const footerActions = computed<OrielNode[]>(() => slotNodes.value?.["modal-footer-actions"] ?? []);
 
 // A modal with no fields is a read-only body: nothing to submit, so it renders its content and the
 // close control alone.
@@ -466,7 +474,7 @@ onMounted(load);
                         :submit-label="submitLabel"
                         :reset-on-success="keepOpen"
                         :create-another-label="createAnotherLabel"
-                        :hide-submit-action="!hasSubmitAction"
+                        :hide-submit-action="!hasSubmitAction || awaitingRecord"
                         :sticky-footer="stickyFooter"
                         :reactive="reactive"
                         :reactive-writes="answeredWrites"
