@@ -2670,6 +2670,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/export-action.json": () => {
+        const node = loadFixture<OrielNode>("nodes/export-action.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // An export is the ordinary modal-form action: its trigger renders, the column map stays in
+        // the children until the host opens the modal, and the table-state flag is consumed there.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Export parity members");
+        expect(button.attributes("carriestablestate")).toBeUndefined();
+        expect(wrapper.find("form").exists()).toBe(false);
+    },
+
     "nodes/attach-action.json": () => {
         const node = loadFixture<OrielNode>("nodes/attach-action.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

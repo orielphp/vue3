@@ -114,9 +114,12 @@ const submitUrl = computed(() => {
     const action = props.node.props?.action as string | undefined;
 
     // A bulk form rides the current query string so the server re-resolves the selection against
-    // what the reader sees, in both modes, as fireOrielBulkAction does. Merged, never spliced, so
-    // an endpoint that already carries a parameter does not gain a second "?" (see withPageQuery).
-    if (action === undefined || props.selection === undefined || typeof window === "undefined") {
+    // what the reader sees, in both modes, as fireOrielBulkAction does; an export does, to export
+    // the rows as searched, filtered and sorted. Merged, never spliced, so an endpoint that
+    // already carries a parameter does not gain a second "?" (see withPageQuery).
+    const carriesTableState = props.selection !== undefined || props.node.props?.carriesTableState === true;
+
+    if (action === undefined || !carriesTableState || typeof window === "undefined") {
         return action;
     }
 
