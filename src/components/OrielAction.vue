@@ -50,8 +50,9 @@ const disabled = computed(() => Boolean(actionProps.value.disabled));
 // `confirm` is a bare marker; the chrome lives in `modal`.
 const confirm = computed(() => actionProps.value.confirm === true);
 const modal = computed(() => actionProps.value.modal);
-// A form modal is an action with field children (its inline schema).
-const hasForm = computed(() => (props.node.children?.length ?? 0) > 0);
+// A form modal is an action with field children (its inline schema), or a row's modal whose fields
+// arrive once it names its row.
+const hasForm = computed(() => (props.node.children?.length ?? 0) > 0 || typeof props.node.props?.record === "string");
 
 // Modal content opens a modal too, so an action with a body and no schema is a legal read-only
 // modal; otherwise the click would fall through to the visit below.

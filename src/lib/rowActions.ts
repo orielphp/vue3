@@ -25,8 +25,8 @@ function hasStringPrefill(modal: unknown): modal is { prefill: string } {
 }
 
 /**
- * Returns a copy of the record action with the {key} placeholder in its url, action and modal
- * prefill replaced by the row's key, URL-encoded so a key with reserved characters stays one path
+ * Returns a copy of the record action with the {key} placeholder in its url, action, modal
+ * prefill and record replaced by the row's key, URL-encoded so a key with reserved characters stays one path
  * segment ("a/b" becomes "a%2Fb"). A group has no url, action or modal of its own, so the
  * substitution recurses into its children. The original node is never mutated.
  */
@@ -44,6 +44,11 @@ export function substituteRowActionKey(action: RowActionNode, key: string): RowA
 
     if (hasStringPrefill(props.modal)) {
         props.modal = { ...props.modal, prefill: props.modal.prefill.replaceAll(KEY_PLACEHOLDER, encoded) };
+    }
+
+    // Not a url: the raw key, which the modal names its row by.
+    if (props.record === KEY_PLACEHOLDER) {
+        props.record = key;
     }
 
     const result: RowActionNode = { ...action, props };

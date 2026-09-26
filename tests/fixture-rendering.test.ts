@@ -2657,6 +2657,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-modal-record.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-record.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The row's modal carries no fields until it names its row, and still opens a modal: the
+        // trigger is an ordinary button and the record placeholder never reaches the DOM.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Rename");
+        expect(button.attributes("record")).toBeUndefined();
+        expect(wrapper.find("form").exists()).toBe(false);
+    },
+
     "nodes/attach-action.json": () => {
         const node = loadFixture<OrielNode>("nodes/attach-action.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

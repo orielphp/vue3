@@ -50,6 +50,13 @@ export const REACTIVE_ACTION = "action";
 export const REACTIVE_REGION = "region";
 
 /**
+ * The payload member naming the row a row action's modal was opened from, matching
+ * `Oriel\Oriel\Page::REACTIVE_RECORD_KEY`. The server draws that modal against the row's record,
+ * so a modal holding a `record` prop sends it on every round trip.
+ */
+export const REACTIVE_RECORD = "record";
+
+/**
  * The payload member naming the page form a re-evaluation answers, matching
  * `Oriel\Oriel\Page::REACTIVE_FORM_KEY`: the form's key, or its action when it has none. The
  * server hands the posted state to that form alone.

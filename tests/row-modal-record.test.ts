@@ -1,0 +1,154 @@
+import { router } from "@inertiajs/core";
+import { flushPromises, mount } from "@vue/test-utils";
+import { nextTick } from "vue";
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
+
+// Inertia's REAL useForm: a field that arrives with the page's answer is registered through
+// form.defaults(), which a stub form cannot model, so the later round trip's body is only
+// observable on the real one. The visits are answered by spies on core's router.
+vi.mock("@inertiajs/vue3", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
+
+    return {
+        ...actual,
+        usePage: () => ({ props: {} }),
+        http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "{}", headers: {} }) }) },
+    };
+});
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer, useOrielModals } from "@/index";
+import OrielModal from "@/components/OrielModal.vue";
+import { substituteRowActionKey } from "@/lib/rowActions";
+import { ACTION_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_RECORD } from "@/protocol";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+const chrome = { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" };
+
+/** A row's modal whose fields read its record, as the table hands it over once its key is in. */
+function renameNode(): OrielNode {
+    return {
+        type: "action",
+        key: "rename",
+        props: { label: "Rename", action: "/projects/7/rename", reactive: "/projects/_oriel/reactive", record: "7" },
+    };
+}
+
+/** What the page answers: the fields drawn against row 7's record. */
+function answer(): OrielNode {
+    return {
+        type: "action",
+        key: "rename",
+        props: { label: "Rename", action: "/projects/{key}/rename", reactive: "/projects/_oriel/reactive" },
+        children: [{ type: "text-input", props: { name: "name", label: "Name", default: "Apollo", live: true } }],
+    };
+}
+
+const mounted: Array<ReturnType<typeof mount>> = [];
+
+const spies = {} as { post: MockInstance<typeof router.post>; visit: MockInstance<typeof router.visit> };
+
+beforeEach(() => {
+    spies.post = vi.spyOn(router, "post").mockImplementation(() => {});
+    spies.visit = vi.spyOn(router, "visit").mockImplementation(() => {});
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+
+    for (const wrapper of mounted.splice(0)) {
+        wrapper.unmount();
+    }
+
+    useOrielModals().stack.value.splice(0);
+    document.body.innerHTML = "";
+});
+
+async function open(node: OrielNode): Promise<ReturnType<typeof mount>> {
+    const wrapper = mount(OrielModal, { props: { node, chrome }, attachTo: document.body });
+    mounted.push(wrapper);
+    await flushPromises();
+
+    return wrapper;
+}
+
+function inputs(): HTMLInputElement[] {
+    return [...document.body.querySelectorAll<HTMLInputElement>('[data-slot="input"]')];
+}
+
+function respond(node: OrielNode | null, call = 0): void {
+    const options = spies.post.mock.calls[call]![2] as { onSuccess: (page: { props: Record<string, unknown> }) => void };
+
+    options.onSuccess({ props: { [ACTION_SCOPE_PROP]: node } });
+}
+
+it("opens on its loading state and asks for its fields, naming its row", async () => {
+    await open(renameNode());
+
+    expect(document.body.textContent).toContain("Loading");
+    expect(inputs()).toHaveLength(0);
+    expect(spies.post).toHaveBeenCalledTimes(1);
+
+    const [url, body, options] = spies.post.mock.calls[0]!;
+
+    expect(url).toBe("/projects/_oriel/reactive" + window.location.search);
+    expect(body).toEqual({ [REACTIVE_KEY]: { state: {}, updated: null, [REACTIVE_ACTION]: "rename", [REACTIVE_RECORD]: "7" } });
+    expect(options).toMatchObject({ only: [ACTION_SCOPE_PROP] });
+});
+
+it("draws the fields the page answers, focuses the first, and names the row on every later round trip", async () => {
+    await open(renameNode());
+
+    respond(answer());
+    await nextTick();
+    await flushPromises();
+
+    expect(document.body.textContent).not.toContain("Loading");
+    expect(inputs()).toHaveLength(1);
+    expect(inputs()[0]!.value).toBe("Apollo");
+    await vi.waitFor(() => expect(document.activeElement).toBe(inputs()[0]));
+
+    inputs()[0]!.value = "Apollo 11";
+    inputs()[0]!.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect(spies.post).toHaveBeenCalledTimes(2));
+
+    expect(spies.post.mock.calls[1]![1]).toEqual({ [REACTIVE_KEY]: { state: { name: "Apollo 11" }, updated: "name", [REACTIVE_ACTION]: "rename", [REACTIVE_RECORD]: "7" } });
+});
+
+it("shows the fetch error when the page answers nothing, and asks again on retry", async () => {
+    await open(renameNode());
+
+    respond(null);
+    await nextTick();
+
+    expect(document.body.textContent).toContain("Could not load.");
+    expect(inputs()).toHaveLength(0);
+
+    const retry = [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Try again"))!;
+
+    retry.click();
+    await flushPromises();
+
+    expect(spies.post).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain("Loading");
+});
+
+it("substitutes the row's raw key into the record, where a url takes it encoded", () => {
+    const node = substituteRowActionKey({ type: "action", props: { action: "/p/{key}", record: "{key}" } }, "a/b");
+
+    expect(node.props.record).toBe("a/b");
+    expect(node.props.action).toBe("/p/a%2Fb");
+});
+
+it("opens a modal for an action with no fields yet, rather than visiting", async () => {
+    const wrapper = mount(OrielNodeRenderer, { props: { node: renameNode() } });
+    mounted.push(wrapper);
+
+    await wrapper.get("button").trigger("click");
+
+    expect(useOrielModals().stack.value).toHaveLength(1);
+    expect(spies.post).not.toHaveBeenCalled();
+    expect(spies.visit).not.toHaveBeenCalled();
+});

@@ -26,7 +26,7 @@ import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -75,6 +75,8 @@ const props = withDefaults(
         reactiveAction?: string;
         // The region that action was opened from, so the server builds that scope alone.
         reactiveRegion?: string;
+        /** The row a row action's modal was opened from, named on every round trip. */
+        reactiveRecord?: string;
         // URL and verb for a non-navigating commit (the same pair `editable` carries
         // on a column); absent on every form that has no non-navigating save.
         save?: { url: string; method?: string };
@@ -710,6 +712,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
             updated: name,
             [REACTIVE_ACTION]: action,
             ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
+            ...(props.reactiveRecord === undefined ? {} : { [REACTIVE_RECORD]: props.reactiveRecord }),
         },
     } as unknown as Parameters<typeof router.post>[1];
 
@@ -735,11 +738,11 @@ function reevaluateModal(url: string, name: string | null, action: string): void
 
 // A modal that opens holding values it did not render with (a fetched or a
 // literal prefill) re-evaluates once as it mounts, so its conditions read those
-// values rather than the literal defaults its first paint was built from. A
-// page form never needs this: an edit screen's values are filled server side
-// before it serializes.
+// values rather than the literal defaults its first paint was built from, and a
+// row's modal does so to receive its fields at all. A page form never needs
+// this: an edit screen's values are filled server side before it serializes.
 function reevaluateHeldValues(): void {
-    if (props.reactiveAction !== undefined && Object.keys(props.prefill ?? {}).length > 0) {
+    if (props.reactiveAction !== undefined && (props.reactiveRecord !== undefined || Object.keys(props.prefill ?? {}).length > 0)) {
         reevaluate(null);
     }
 }
