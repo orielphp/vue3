@@ -132,6 +132,38 @@ describe("the selected row's fill (v5's fi-selected)", () => {
     });
 });
 
+describe("a cap of one (v5's radio mode)", () => {
+    it("unticks the first row when a second is ticked, so one row is ever selected", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 1 }) } });
+        const boxes = wrapper.findAll('[data-slot="table-select-row"]');
+
+        await boxes[0]!.trigger("click");
+        await boxes[1]!.trigger("click");
+
+        const rows = wrapper.findAll("tbody tr");
+        expect(rows[0]!.attributes("data-state")).toBeUndefined();
+        expect(rows[2]!.attributes("data-state")).toBe("selected");
+    });
+
+    it("unticks the one selected row when it is clicked again", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 1 }) } });
+        const box = wrapper.findAll('[data-slot="table-select-row"]')[0]!;
+
+        await box.trigger("click");
+        await box.trigger("click");
+
+        expect(wrapper.findAll("tbody tr")[0]!.attributes("data-state")).toBeUndefined();
+    });
+
+    it("draws no select-page checkbox, beside a cap of two that draws it", () => {
+        const one = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 1 }) } });
+        const two = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 2 }) } });
+
+        expect(one.find('[data-slot="table-select-page"]').exists()).toBe(false);
+        expect(two.find('[data-slot="table-select-page"]').exists()).toBe(true);
+    });
+});
+
 describe("per-row selectability (ADR-0040 S2)", () => {
     it("renders no checkbox on the refused row and one on each of the others", () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode() } });

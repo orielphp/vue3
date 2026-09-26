@@ -54,8 +54,8 @@ export interface OrielSelection {
     cap: ComputedRef<number | null>;
     /**
      * Whether ticking these keys would stay within the cap. Mirrors v5's `areRecordsToggleable()`,
-     * including its early trues for no cap and for a cap of one (v5's radio mode, where the
-     * checkbox column is suppressed).
+     * including its early trues for no cap and for a cap of one (v5's radio mode, where a tick
+     * replaces the selection).
      */
     canToggle: (keys: string[]) => boolean;
     isSelected: (key: string) => boolean;
@@ -150,8 +150,7 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
             return true;
         }
 
-        // v5's early true for a cap of one: that is its radio mode, where no checkbox renders at
-        // all.
+        // v5's early true for a cap of one, its radio mode: toggle() replaces rather than adds.
         if (limit === 1) {
             return true;
         }
@@ -207,6 +206,12 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
             const next = new Set(deselected.value);
             next.has(key) ? next.delete(key) : next.add(key);
             deselected.value = next;
+
+            return;
+        }
+
+        if (cap.value === 1) {
+            selected.value = selected.value.has(key) ? new Set() : new Set([key]);
 
             return;
         }
