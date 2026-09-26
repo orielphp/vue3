@@ -89,7 +89,8 @@ function alignClass(column: SummaryColumn): string[] {
 </script>
 
 <template>
-    <TableRow>
+    <!-- Not interactive, so no hover tint: on the footer's muted background it fails contrast. -->
+    <TableRow class="hover:bg-transparent">
         <!--
           The selection and row-action cells mirror the body's so the columns line up. Empty
           rather than absent: a missing cell would shift every summary one column left.
