@@ -743,8 +743,15 @@ function reevaluateModal(url: string, name: string | null, action: string): void
         onFinish: () => {
             roundTripsInFlight.value--;
         },
-        onSuccess: (page) => {
-            const scope = (page.props as Record<string, unknown>)[ACTION_SCOPE_PROP];
+        // Read as the page updates rather than on success, as a page form's answer is: under
+        // preserveErrors Inertia keeps errors an earlier visit left and then calls onError, not
+        // onSuccess, so after any failed visit every answer was dropped.
+        onBeforeUpdate: (page) => {
+            if (unmounted) {
+                return;
+            }
+
+            const scope = (page?.props as Record<string, unknown> | undefined)?.[ACTION_SCOPE_PROP];
 
             emit("reevaluated", typeof scope === "object" && scope !== null ? (scope as OrielNode) : null);
         },

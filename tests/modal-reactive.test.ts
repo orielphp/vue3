@@ -8,7 +8,7 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 // A modal's re-evaluation is a router.post, so the request is under test: which endpoint, which
-// payload, which prop it asks the page for. The answer comes back through the post's onSuccess,
+// payload, which prop it asks the page for. The answer comes back through the post's onBeforeUpdate,
 // which the tests invoke with a page as Inertia would.
 vi.mock("@inertiajs/vue3", async () => {
     const { makeStubForm } = await import("./oriel-form-stub");
@@ -105,9 +105,14 @@ async function typeReason(value: string): Promise<void> {
 }
 
 function respond(node: OrielNode | null, call = 0): void {
-    const options = hoisted.post.mock.calls[call]![2] as { onSuccess: (page: { props: Record<string, unknown> }) => void };
+    const options = hoisted.post.mock.calls[call]![2] as {
+        onBeforeUpdate: (page: { props: Record<string, unknown> }) => void;
+        onSuccess?: (page: { props: Record<string, unknown> }) => void;
+    };
 
-    options.onSuccess({ props: { [ACTION_SCOPE_PROP]: node } });
+    // As Inertia does: onBeforeUpdate as the page updates, then onSuccess.
+    options.onBeforeUpdate({ props: { [ACTION_SCOPE_PROP]: node } });
+    options.onSuccess?.({ props: { [ACTION_SCOPE_PROP]: node } });
 }
 
 it("posts the modal's own state to the page's endpoint, naming its action, and asks for the action scope alone", async () => {
