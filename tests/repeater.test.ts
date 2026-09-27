@@ -1691,6 +1691,22 @@ describe("the item-container flags", () => {
         expect(titles(enabled.form)).toEqual(["B", "C", "A"]);
     });
 
+    it("draws no remove control in simple mode under deletable: false, and one per row by default", () => {
+        const simpleNode = (props: Record<string, unknown>) => {
+            const node = flagged({ simple: true, ...props });
+            node.children = ["x", "y"].map((value, index) => ({
+                type: "repeater-item",
+                children: [{ type: "text-input", props: { name: `items.${index}`, label: "Tag", default: value } }],
+            }));
+            node.slots = { template: [{ type: "repeater-item", children: [{ type: "text-input", props: { name: "items.*", label: "Tag" } }] }] };
+
+            return node;
+        };
+
+        expect(mountRepeater(simpleNode({})).wrapper.findAll('[aria-label^="Remove item"]')).toHaveLength(2);
+        expect(mountRepeater(simpleNode({ deletable: false })).wrapper.findAll('[aria-label^="Remove item"]')).toHaveLength(0);
+    });
+
     it("places the pair inline in simple mode", () => {
         const node = flagged({ reorderableWithButtons: true, simple: true });
         node.children = ["x", "y"].map((value, index) => ({
