@@ -1014,3 +1014,77 @@ describe("the picker search", () => {
         }
     });
 });
+
+describe("the item-container flags", () => {
+    const rows: BlockRow[] = [{ type: "heading", text: "One" }, { type: "paragraph", body: "Two" }];
+
+    it("draws the grip by default and none under reorderable: false", () => {
+        expect(mountBuilder(builderNode(rows)).wrapper.findAll("[data-oriel-builder-grip]")).toHaveLength(2);
+        expect(mountBuilder(builderNode(rows, { reorderable: false })).wrapper.findAll("[data-oriel-builder-grip]"))
+            .toHaveLength(0);
+    });
+
+    it("moves a block with the pair and keeps the grip unless drag and drop is off", async () => {
+        const { form, wrapper } = mountBuilder(builderNode(rows, { reorderableWithButtons: true }));
+
+        expect(wrapper.findAll("[data-oriel-builder-grip]")).toHaveLength(2);
+
+        await items(wrapper)[0]!.find("[data-oriel-builder-move=down]").trigger("click");
+        await nextTick();
+
+        expect((form.state.content as Array<{ type: string }>).map((row) => row.type)).toEqual(["paragraph", "heading"]);
+
+        const buttonsOnly = mountBuilder(
+            builderNode(rows, { reorderableWithButtons: true, reorderableWithDragAndDrop: false }),
+        ).wrapper;
+
+        expect(buttonsOnly.findAll("[data-oriel-builder-grip]")).toHaveLength(0);
+        expect(buttonsOnly.findAll("[data-oriel-builder-move]")).toHaveLength(4);
+    });
+
+    it("draws no picker at all under addable: false, add-between included", () => {
+        const on = mountBuilder(builderNode(rows, { addBetween: true })).wrapper;
+        const off = mountBuilder(builderNode(rows, { addBetween: true, addable: false })).wrapper;
+
+        expect(on.find('[data-slot="oriel-builder-add"]').exists()).toBe(true);
+        expect(on.findAll('[data-slot="oriel-builder-add-between"]')).toHaveLength(1);
+        expect(off.find('[data-slot="oriel-builder-add"]').exists()).toBe(false);
+        expect(off.findAll('[data-slot="oriel-builder-add-between"]')).toHaveLength(0);
+    });
+
+    it("hides the remove controls under deletable: false", () => {
+        expect(mountBuilder(builderNode(rows)).wrapper.findAll('[aria-label^="Remove block"]')).toHaveLength(2);
+        expect(mountBuilder(builderNode(rows, { deletable: false })).wrapper.findAll('[aria-label^="Remove block"]'))
+            .toHaveLength(0);
+    });
+
+    it("draws a block's icon in its header under blockIcons, and only then", () => {
+        const withIcon = (props: Record<string, unknown>) => {
+            const node = builderNode(rows, props);
+            node.children![0]!.props = { ...node.children![0]!.props, icon: "type" };
+            node.slots!.template![0]!.props = { ...node.slots!.template![0]!.props, icon: "type" };
+
+            return mountBuilder(node).wrapper;
+        };
+
+        const shown = withIcon({ blockIcons: true });
+
+        expect(items(shown)[0]!.find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(true);
+        expect(items(shown)[0]!.find('[data-slot="oriel-builder-item-icon"]').attributes("aria-hidden")).toBe("true");
+        // The paragraph block declares no icon, so it draws none.
+        expect(items(shown)[1]!.find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(false);
+        expect(withIcon({}).find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(false);
+    });
+
+    it("drops a header left with nothing in it, and its padding, as v5 does", () => {
+        const empty = mountBuilder(builderNode(rows, { reorderable: false, deletable: false, blockLabels: false })).wrapper;
+
+        expect(empty.find('[data-slot="oriel-builder-item-header"]').exists()).toBe(false);
+        expect(items(empty)[0]!.find(".pt-4").exists()).toBe(false);
+
+        // Positive control: one control back is enough to keep it.
+        const kept = mountBuilder(builderNode(rows, { reorderable: false, blockLabels: false })).wrapper;
+
+        expect(kept.findAll('[data-slot="oriel-builder-item-header"]')).toHaveLength(2);
+    });
+});

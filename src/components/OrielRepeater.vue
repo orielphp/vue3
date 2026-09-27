@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, X } from "@lucide/vue";
+import { ChevronDown, ChevronUp, Copy, Plus, X } from "@lucide/vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
-import { computed, inject, nextTick, provide, ref, useId } from "vue";
+import { computed, inject, provide, ref, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
+import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
@@ -35,6 +36,8 @@ interface Translations {
     item_position: string;
     removed_item: string;
     reorder?: string;
+    move_up?: string;
+    move_down?: string;
     clone?: string;
     collapse?: string;
     expand?: string;
@@ -52,14 +55,18 @@ interface RepeaterTableColumn {
     hiddenHeaderLabel?: boolean;
 }
 
-// `itemHeaders` and `truncateLabel` default to true and reach the wire only when off. Vue coerces
-// an absent boolean prop to `false`, so withDefaults restores the true default.
+// The true-by-default flags reach the wire only when off. Vue coerces an absent boolean prop to
+// `false`, so withDefaults restores the true default.
 const props = withDefaults(
     defineProps<OrielFieldProps & {
         node: OrielNode;
         minItems?: number;
         maxItems?: number;
         reorderable?: boolean;
+        reorderableWithButtons?: boolean;
+        reorderableWithDragAndDrop?: boolean;
+        addable?: boolean;
+        deletable?: boolean;
         collapsible?: boolean;
         collapsed?: boolean;
         cloneable?: boolean;
@@ -71,7 +78,14 @@ const props = withDefaults(
         tableColumns?: RepeaterTableColumn[];
         translations?: Partial<Translations>;
     }>(),
-    { itemHeaders: true, truncateLabel: true },
+    {
+        itemHeaders: true,
+        truncateLabel: true,
+        reorderable: true,
+        reorderableWithDragAndDrop: true,
+        addable: true,
+        deletable: true,
+    },
 );
 
 /**
@@ -99,6 +113,8 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
         item_position: "Item :position",
         removed_item: "Row :position was removed after it failed validation.",
         reorder: "Reorder item :position",
+        move_up: "Move item :position up",
+        move_down: "Move item :position down",
         clone: "Duplicate item :position",
         collapse: "Collapse item :position",
         expand: "Expand item :position",
@@ -183,23 +199,11 @@ function addItem(): void {
     collection.addItem(template.value);
 }
 
-function onReorderKeydown(event: KeyboardEvent, position: number): void {
-    const id = items.value[position]?.id;
-
-    if (event.key === "ArrowUp") {
-        event.preventDefault();
-        move(position, position - 1);
-    } else if (event.key === "ArrowDown") {
-        event.preventDefault();
-        move(position, position + 1);
-    } else {
-        return;
-    }
-
-    if (id !== undefined) {
-        void focusGrip(id);
-    }
-}
+/** Core folds addable() into cloneable(), and drops reorderable when neither control would draw. */
+const showGrip = computed(() => props.reorderable && props.reorderableWithDragAndDrop);
+const showMoveButtons = computed(() => props.reorderable && props.reorderableWithButtons === true);
+const hasReorder = computed(() => showGrip.value || showMoveButtons.value);
+const hasActionsColumn = computed(() => props.cloneable === true || props.deletable);
 
 provide(orielFormKey, collection.nestedContext);
 
@@ -337,7 +341,7 @@ const list = ref<HTMLElement | null>(null);
 let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
 useSortable(
-    () => (props.reorderable === true ? list.value : null),
+    () => (showGrip.value && props.disabled !== true ? list.value : null),
     [],
     {
         // Not the default: without it useSortable binds only once, at mount.
@@ -366,16 +370,6 @@ useSortable(
     },
 );
 
-/**
- * Focus follows the grip. Moving a keyed item relocates its DOM node, which blurs whatever inside
- * it held focus, so each arrow press would otherwise drop the reader onto the body. Keyed by item
- * id so focus rides the moved row.
- */
-async function focusGrip(id: number): Promise<void> {
-    await nextTick();
-
-    list.value?.querySelector<HTMLElement>(`[data-item-id="${id}"] [data-oriel-repeater-grip]`)?.focus();
-}
 </script>
 
 <template>
@@ -418,11 +412,10 @@ async function focusGrip(id: number): Promise<void> {
                   half-rendered row.
                 -->
                 <!--
-                  itemHeaders(false) removes this row outright, as v5 does, taking the grip,
-                  collapse toggle, clone and remove control with it. Core refuses the flag beside
-                  reorderable(), collapsible() or cloneable(), which v5 permits and leaves
-                  undrawable. Removal goes quietly, there being no deletable(); see
-                  docs/05-forms/14-repeater.md.
+                  itemHeaders(false) removes this row outright, as v5 does, taking every control
+                  with it. Core refuses the flag beside a declared reorder, collapsible() or
+                  cloneable(), which v5 permits and leaves undrawable; the default reorder and
+                  removal go quietly. See docs/05-forms/14-repeater.md.
                 -->
                 <div
                     v-if="itemHeaders"
@@ -430,16 +423,20 @@ async function focusGrip(id: number): Promise<void> {
                     :class="collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2'"
                     data-slot="oriel-repeater-item-header"
                 >
-                    <button
-                        v-if="reorderable"
-                        type="button"
-                        class="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring -ml-1 inline-flex cursor-grab items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2"
-                        data-oriel-repeater-grip
-                        :aria-label="tr('reorder', { position: String(entry.position + 1) })"
-                        @keydown="onReorderKeydown($event, entry.position)"
-                    >
-                        <GripVertical class="size-4" aria-hidden="true" />
-                    </button>
+                    <OrielItemReorder
+                        v-if="hasReorder"
+                        kind="repeater"
+                        class="-ml-1"
+                        :position="entry.position"
+                        :count="renderedItems.length"
+                        :grip="showGrip"
+                        :buttons="showMoveButtons"
+                        :disabled="disabled === true"
+                        :reorder-label="tr('reorder', { position: String(entry.position + 1) })"
+                        :move-up-label="tr('move_up', { position: String(entry.position + 1) })"
+                        :move-down-label="tr('move_down', { position: String(entry.position + 1) })"
+                        @move="(to: number) => move(entry.position, to)"
+                    />
 
                     <p
                         class="min-w-0 flex-1 text-sm font-medium"
@@ -476,6 +473,7 @@ async function focusGrip(id: number): Promise<void> {
                         </Button>
 
                         <Button
+                            v-if="deletable"
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -524,16 +522,20 @@ async function focusGrip(id: number): Promise<void> {
                 data-slot="oriel-repeater-item"
                 :data-item-id="entry.item.id"
             >
-                <button
-                    v-if="reorderable"
-                    type="button"
-                    class="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring mt-1.5 inline-flex cursor-grab items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2"
-                    data-oriel-repeater-grip
-                    :aria-label="tr('reorder', { position: String(entry.position + 1) })"
-                    @keydown="onReorderKeydown($event, entry.position)"
-                >
-                    <GripVertical class="size-4" aria-hidden="true" />
-                </button>
+                <OrielItemReorder
+                    v-if="hasReorder"
+                    kind="repeater"
+                    class="mt-1.5"
+                    :position="entry.position"
+                    :count="renderedItems.length"
+                    :grip="showGrip"
+                    :buttons="showMoveButtons"
+                    :disabled="disabled === true"
+                    :reorder-label="tr('reorder', { position: String(entry.position + 1) })"
+                    :move-up-label="tr('move_up', { position: String(entry.position + 1) })"
+                    :move-down-label="tr('move_down', { position: String(entry.position + 1) })"
+                    @move="(to: number) => move(entry.position, to)"
+                />
 
                 <div class="min-w-0 flex-1" data-slot="oriel-repeater-item-content">
                     <OrielNodeRenderer
@@ -556,6 +558,7 @@ async function focusGrip(id: number): Promise<void> {
                 </Button>
 
                 <Button
+                    v-if="deletable"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -593,7 +596,7 @@ async function focusGrip(id: number): Promise<void> {
             <table class="w-full min-w-max text-sm" data-slot="oriel-repeater-table">
                 <thead>
                     <tr class="border-input border-b">
-                        <th v-if="reorderable" scope="col" class="w-10 p-2">
+                        <th v-if="hasReorder" scope="col" class="w-10 p-2">
                             <span class="sr-only">{{ tr("reorder_column") }}</span>
                         </th>
                         <th
@@ -606,7 +609,7 @@ async function focusGrip(id: number): Promise<void> {
                         >
                             <span :class="column.hiddenHeaderLabel ? 'sr-only' : undefined">{{ column.label }}</span><span v-if="columnRequired(columnIndex)" aria-hidden="true" class="text-destructive"> *</span>
                         </th>
-                        <th scope="col" class="w-20 p-2">
+                        <th v-if="hasActionsColumn" scope="col" class="w-20 p-2">
                             <span class="sr-only">{{ tr("actions_column") }}</span>
                         </th>
                     </tr>
@@ -619,16 +622,19 @@ async function focusGrip(id: number): Promise<void> {
                         data-slot="oriel-repeater-item"
                         :data-item-id="entry.item.id"
                     >
-                        <td v-if="reorderable" class="p-2 pt-3 align-top">
-                            <button
-                                type="button"
-                                class="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring inline-flex cursor-grab items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2"
-                                data-oriel-repeater-grip
-                                :aria-label="tr('reorder', { position: String(entry.position + 1) })"
-                                @keydown="onReorderKeydown($event, entry.position)"
-                            >
-                                <GripVertical class="size-4" aria-hidden="true" />
-                            </button>
+                        <td v-if="hasReorder" class="p-2 pt-3 align-top">
+                            <OrielItemReorder
+                                kind="repeater"
+                                :position="entry.position"
+                                :count="renderedItems.length"
+                                :grip="showGrip"
+                                :buttons="showMoveButtons"
+                                :disabled="disabled === true"
+                                :reorder-label="tr('reorder', { position: String(entry.position + 1) })"
+                                :move-up-label="tr('move_up', { position: String(entry.position + 1) })"
+                                :move-down-label="tr('move_down', { position: String(entry.position + 1) })"
+                                @move="(to: number) => move(entry.position, to)"
+                            />
                         </td>
                         <!--
                           A cell can be empty while its header stays: a per-row hidden field is
@@ -646,8 +652,16 @@ async function focusGrip(id: number): Promise<void> {
                             data-slot="oriel-repeater-cell"
                         >
                             <OrielNodeRenderer v-if="cell" :node="cell" />
+                            <!-- With no actions column, the row's Hidden values ride its last cell. -->
+                            <template v-if="!hasActionsColumn && columnIndex === tableColumns.length - 1">
+                                <OrielNodeRenderer
+                                    v-for="(hiddenNode, hiddenIndex) in hiddenNodesFor(entry)"
+                                    :key="hiddenNode.key ?? `hidden-${hiddenIndex}`"
+                                    :node="hiddenNode"
+                                />
+                            </template>
                         </td>
-                        <td class="p-2 pt-2.5 align-top">
+                        <td v-if="hasActionsColumn" class="p-2 pt-2.5 align-top">
                             <div class="flex justify-end gap-1">
                                 <OrielNodeRenderer
                                     v-for="(hiddenNode, hiddenIndex) in hiddenNodesFor(entry)"
@@ -666,6 +680,7 @@ async function focusGrip(id: number): Promise<void> {
                                     <Copy class="size-4" aria-hidden="true" />
                                 </Button>
                                 <Button
+                                    v-if="deletable"
                                     type="button"
                                     variant="ghost"
                                     size="icon"
@@ -693,7 +708,7 @@ async function focusGrip(id: number): Promise<void> {
           whole field and read as a primary action. One level of nesting moves `> *` onto this
           div, and the button sizes to its label.
         -->
-        <div class="flex" :class="addAlignmentClass">
+        <div v-if="addable" class="flex" :class="addAlignmentClass">
             <Button
                 v-if="!atMax"
                 type="button"

@@ -3278,6 +3278,23 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(node.props?.constraintPickerWidth).toBe("md");
     },
 
+    "nodes/builder-flags.json": () => {
+        const node = loadFixture<OrielNode>("nodes/builder-flags.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Each block's own icon in its header, hidden from assistive technology beside the heading.
+        const items = wrapper.findAll('[data-slot="oriel-builder-item"]');
+        expect(items).toHaveLength(2);
+        expect(items.every((item) => item.find('[data-slot="oriel-builder-item-icon"]').exists())).toBe(true);
+        expect(items[0]!.find('[data-slot="oriel-builder-item-icon"]').attributes("aria-hidden")).toBe("true");
+
+        // The grip and the pair both, no remove control, and no picker anywhere.
+        expect(wrapper.findAll("[data-oriel-builder-grip]")).toHaveLength(2);
+        expect(wrapper.findAll("[data-oriel-builder-move]")).toHaveLength(4);
+        expect(wrapper.find('[aria-label^="Remove block"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="oriel-builder-add"]').exists()).toBe(false);
+    },
+
     "nodes/builder.json": () => {
         const node = loadFixture<OrielNode>("nodes/builder.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -3384,6 +3401,22 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // The template is a blueprint, not content: it must not render as a
         // third item, or the reader would see an empty row nobody added.
         expect(wrapper.find('[data-slot="oriel-repeater-add"]').exists()).toBe(true);
+    },
+
+    "nodes/repeater-flags.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeater-flags.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A fixed list moved with the buttons alone: the pair on every row, named from the
+        // translations bag, and no grip, remove control or add control.
+        const items = wrapper.findAll('[data-slot="oriel-repeater-item"]');
+        expect(items).toHaveLength(2);
+        expect(items[0]!.find("[data-oriel-repeater-move=up]").attributes("aria-label")).toBe("Move item 1 up");
+        expect(items[1]!.find("[data-oriel-repeater-move=down]").attributes("aria-label")).toBe("Move item 2 down");
+        expect(wrapper.findAll("[data-oriel-repeater-move]")).toHaveLength(4);
+        expect(wrapper.find("[data-oriel-repeater-grip]").exists()).toBe(false);
+        expect(wrapper.find('[aria-label^="Remove item"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="oriel-repeater-add"]').exists()).toBe(false);
     },
 
     "nodes/repeater-chrome.json": () => {

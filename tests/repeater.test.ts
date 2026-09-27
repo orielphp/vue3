@@ -1284,6 +1284,8 @@ describe("table mode (ADR-0064 D2)", () => {
                 name: "lines",
                 label: "Budget lines",
                 tableColumns: columns,
+                // What core emits for a table with no reorder, now that reorder is on by default.
+                reorderable: false,
                 addActionLabel: "Add item",
                 translations: {
                     remove: "Remove item :position",
@@ -1370,6 +1372,33 @@ describe("table mode (ADR-0064 D2)", () => {
         // out.
         expect(wrapper.findAll("tbody tr")[0]!.findAll('[data-slot="oriel-repeater-cell"]')).toHaveLength(2);
         expect(form.state["lines"]).toEqual([{ item: "Venue", amount: "1200", kind: "line" }]);
+    });
+
+    it("drops the actions column when no row has a control for it, keeping the Hidden value in the row", () => {
+        const node = tableNode([{ item: "Venue", amount: "1200" }], { hidden: true });
+        node.props!.deletable = false;
+
+        const { form, wrapper } = mountRepeater(node);
+
+        expect(wrapper.findAll("th")).toHaveLength(2);
+        expect(wrapper.findAll("tbody tr")[0]!.findAll("td")).toHaveLength(2);
+        expect(wrapper.find('tbody input[type="hidden"]').exists()).toBe(true);
+        expect(form.state["lines"]).toEqual([{ item: "Venue", amount: "1200", kind: "line" }]);
+
+        // Positive control: the default table keeps it.
+        expect(mountRepeater(tableNode([{ item: "Venue", amount: "1200" }])).wrapper.findAll("th")).toHaveLength(3);
+    });
+
+    it("draws the reorder column by default and carries the pair in it", () => {
+        const node = tableNode([{ item: "Venue", amount: "1200" }, { item: "Food", amount: "300" }]);
+        delete node.props!.reorderable;
+        node.props!.reorderableWithButtons = true;
+
+        const { wrapper } = mountRepeater(node);
+
+        expect(wrapper.findAll("th")).toHaveLength(4);
+        expect(wrapper.findAll("tbody tr")[0]!.findAll("td")[0]!.find("[data-oriel-repeater-move=down]").exists())
+            .toBe(true);
     });
 
     // One vertical-align class per cell, and exactly one: `align-top` and `align-middle` have
@@ -1508,3 +1537,137 @@ describe("repeater relationship identity", () => {
         expect((form.state["items"] as Array<Record<string, unknown>>).map((row) => row["__key"])).toEqual([12]);
     });
 });
+
+describe("the item-container flags", () => {
+    const flagged = (props: Record<string, unknown>, rows: Array<Record<string, string>> = [{ title: "A" }, { title: "B" }, { title: "C" }]) => {
+        const node = repeaterNode(rows);
+        delete node.props!.reorderable;
+        node.props = { ...node.props, ...props };
+        node.props.translations = {
+            ...(node.props.translations as Record<string, string>),
+            move_up: "Move item :position up",
+            move_down: "Move item :position down",
+        };
+
+        return node;
+    };
+
+    const titles = (form: StubForm) => (form.state.items as Array<{ title: string }>).map((row) => row.title);
+
+    it("draws the grip when the wire says nothing, reorder being on by default, and none under reorderable: false", () => {
+        const on = mountRepeater(flagged({})).wrapper;
+        const off = mountRepeater(flagged({ reorderable: false })).wrapper;
+
+        expect(on.findAll("[data-oriel-repeater-grip]")).toHaveLength(3);
+        expect(off.findAll("[data-oriel-repeater-grip]")).toHaveLength(0);
+        expect(off.find('[data-slot="oriel-item-reorder"]').exists()).toBe(false);
+    });
+
+    it("adds an up and a down button per item under reorderableWithButtons, the ends disabled", () => {
+        const { wrapper } = mountRepeater(flagged({ reorderableWithButtons: true }));
+
+        const up = wrapper.findAll("[data-oriel-repeater-move=up]");
+        const down = wrapper.findAll("[data-oriel-repeater-move=down]");
+
+        expect(up.map((button) => button.attributes("aria-label"))).toEqual([
+            "Move item 1 up",
+            "Move item 2 up",
+            "Move item 3 up",
+        ]);
+        expect(up.map((button) => button.attributes("disabled") !== undefined)).toEqual([true, false, false]);
+        expect(down.map((button) => button.attributes("disabled") !== undefined)).toEqual([false, false, true]);
+        // The grip stays: the pair adds to drag and drop rather than replacing it.
+        expect(wrapper.findAll("[data-oriel-repeater-grip]")).toHaveLength(3);
+    });
+
+    it("moves an item with the buttons, keeping focus on the pressed button and handing it over at the end", async () => {
+        const { form, wrapper } = mountRepeater(flagged({ reorderableWithButtons: true }), stubForm(), {
+            attachTo: document.body,
+        });
+
+        const downOf = (position: number) => items(wrapper)[position]!.find("[data-oriel-repeater-move=down]");
+        const upOf = (position: number) => items(wrapper)[position]!.find("[data-oriel-repeater-move=up]");
+
+        (downOf(0).element as HTMLElement).focus();
+        await downOf(0).trigger("click");
+        await flushAll();
+
+        expect(titles(form)).toEqual(["B", "A", "C"]);
+        expect(document.activeElement).toBe(downOf(1).element);
+
+        await downOf(1).trigger("click");
+        await flushAll();
+
+        expect(titles(form)).toEqual(["B", "C", "A"]);
+        // Down is now disabled on the last item, so focus goes to its partner rather than the body.
+        expect(document.activeElement).toBe(upOf(2).element);
+
+        wrapper.unmount();
+    });
+
+    it("keeps a keyboard path with drag and drop off: the buttons, and no grip", async () => {
+        const { form, wrapper } = mountRepeater(
+            flagged({ reorderableWithButtons: true, reorderableWithDragAndDrop: false }),
+        );
+
+        expect(wrapper.findAll("[data-oriel-repeater-grip]")).toHaveLength(0);
+        expect(wrapper.findAll("[data-oriel-repeater-move=up]")).toHaveLength(3);
+
+        await items(wrapper)[2]!.find("[data-oriel-repeater-move=up]").trigger("click");
+        await nextTick();
+
+        expect(titles(form)).toEqual(["A", "C", "B"]);
+    });
+
+    it("hides the add control under addable: false and draws it by default", () => {
+        expect(mountRepeater(flagged({})).wrapper.find('[data-slot="oriel-repeater-add"]').exists()).toBe(true);
+        expect(mountRepeater(flagged({ addable: false })).wrapper.find('[data-slot="oriel-repeater-add"]').exists())
+            .toBe(false);
+    });
+
+    it("hides every remove control under deletable: false and draws them by default", () => {
+        expect(mountRepeater(flagged({})).wrapper.findAll('[aria-label^="Remove item"]')).toHaveLength(3);
+        expect(mountRepeater(flagged({ deletable: false })).wrapper.findAll('[aria-label^="Remove item"]'))
+            .toHaveLength(0);
+    });
+
+    it("locks every reorder path on a disabled field, where it used to stay live", async () => {
+        const { form, wrapper } = mountRepeater(flagged({ reorderableWithButtons: true, disabled: true }));
+
+        const grip = items(wrapper)[1]!.find("[data-oriel-repeater-grip]");
+
+        expect(grip.attributes("disabled")).toBeDefined();
+        expect(wrapper.findAll("[data-oriel-repeater-move]").every((button) => button.attributes("disabled") !== undefined))
+            .toBe(true);
+
+        await grip.trigger("keydown", { key: "ArrowUp" });
+        await nextTick();
+
+        expect(form.state.items).toEqual([
+            { title: "A", email: "" },
+            { title: "B", email: "" },
+            { title: "C", email: "" },
+        ]);
+    });
+
+    it("places the pair inline in simple mode", () => {
+        const node = flagged({ reorderableWithButtons: true, simple: true });
+        node.children = ["x", "y"].map((value, index) => ({
+            type: "repeater-item",
+            children: [{ type: "text-input", props: { name: `items.${index}`, label: "Tag", default: value } }],
+        }));
+        node.slots = { template: [{ type: "repeater-item", children: [{ type: "text-input", props: { name: "items.*", label: "Tag" } }] }] };
+
+        const { wrapper } = mountRepeater(node);
+
+        const first = items(wrapper)[0]!;
+
+        expect(first.find("[data-oriel-repeater-move=up]").exists()).toBe(true);
+        expect(first.find('[data-slot="oriel-repeater-item-header"]').exists()).toBe(false);
+    });
+});
+
+async function flushAll(): Promise<void> {
+    await nextTick();
+    await nextTick();
+}
