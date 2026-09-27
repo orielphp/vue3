@@ -3,6 +3,7 @@ import { getCurrentInstance, inject, ref } from "vue";
 import { withPageQuery } from "@/lib/bulkActions";
 import type { OrielNode } from "@/protocol";
 import { orielRegionNameKey } from "./orielPage";
+import type { OrielParentLink } from "./orielParents";
 import type { SelectionPayload } from "./orielSelection";
 
 /**
@@ -33,6 +34,8 @@ export interface OrielModalInstance {
     // The region the opener sits in, if any, so a reactive modal's re-evaluation names its
     // action's scope.
     region?: string;
+    // The modal the opener is drawn inside, whose chain this modal's requests carry (ADR-0113).
+    parent?: OrielParentLink;
 }
 
 // A single client-side stack, shared by every OrielModalHost and the actions that open modals, the
@@ -55,6 +58,7 @@ export interface OrielModals {
         prefillUrl?: string,
         bulk?: BulkModalContext,
         submitExtras?: Record<string, unknown>,
+        parent?: OrielParentLink,
     ) => string;
     beginClose: (id?: string) => void;
     beginCloseAll: () => void;
@@ -75,7 +79,12 @@ export interface OrielModalContext {
     // Called on a successful submit before the close decision, so it runs under keepOpen too;
     // cancelParentActions rides this seam.
     succeeded?: () => void;
+    // The form lends the modal its values, errors and fill, so an action nested inside can read
+    // them as a parent (ADR-0113).
+    lend?: (form: OrielParentForm) => void;
 }
+
+export type OrielParentForm = Pick<OrielParentLink, "state" | "setErrors" | "fill">;
 
 export const orielModalKey: InjectionKey<OrielModalContext> = Symbol("oriel-modal");
 
@@ -172,6 +181,7 @@ export function useOrielModals(): OrielModals {
         prefillUrl?: string,
         bulk?: BulkModalContext,
         submitExtras?: Record<string, unknown>,
+        parent?: OrielParentLink,
     ): string {
         const id = `oriel-modal-${(counter += 1)}`;
 
@@ -186,6 +196,7 @@ export function useOrielModals(): OrielModals {
                 completed: bulk?.completed,
                 submitExtras,
                 region,
+                parent,
             },
         ];
 

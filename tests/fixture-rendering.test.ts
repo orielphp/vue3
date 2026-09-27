@@ -2744,6 +2744,20 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-modal-reads-parent.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-reads-parent.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // readsParent is consumed by the modal it opens (a re-evaluation as it opens, carrying the
+        // chain), never drawn: the trigger is an ordinary button that submits no form.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Generate reference");
+        expect(button.attributes("type")).toBe("button");
+        expect(button.attributes("readsparent")).toBeUndefined();
+        expect(wrapper.find("form").exists()).toBe(false);
+    },
+
     "nodes/action-modal-record.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-modal-record.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

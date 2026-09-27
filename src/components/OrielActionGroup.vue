@@ -10,7 +10,7 @@ export default {
 
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, inject, onMounted, ref } from "vue";
 import { EllipsisVertical, LoaderCircle } from "@lucide/vue";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
 import { useOrielModals } from "@/composables/orielModals";
+import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import { surfaceColor } from "@/lib/colorVariant";
@@ -141,6 +142,8 @@ const dialogOpen = ref(false);
 const activeConfirm = ref<OrielNode | null>(null);
 
 const { open: openModal } = useOrielModals();
+// The modal this group is drawn inside, carried by what its items fire or open (ADR-0113).
+const parent = inject(orielParentKey, undefined);
 
 function actionProps(node: OrielNode): OrielActionProps {
     return (node.props ?? {}) as OrielActionProps;
@@ -155,7 +158,7 @@ function onSelect(node: OrielNode): void {
     // A form modal item opens the host modal, seeded from its own route. The menu closes on
     // select, so the modal opens outside its portal, the hoisting the confirm dialog relies on.
     if ((node.children?.length ?? 0) > 0) {
-        openModal(node, target.action);
+        openModal(node, target.action, undefined, undefined, parent);
 
         return;
     }
@@ -167,14 +170,14 @@ function onSelect(node: OrielNode): void {
         return;
     }
 
-    fireOrielAction(target, processing);
+    fireOrielAction(target, processing, parent);
 }
 
 function confirmActive(): void {
     dialogOpen.value = false;
 
     if (activeConfirm.value !== null) {
-        fireOrielAction(actionProps(activeConfirm.value), processing);
+        fireOrielAction(actionProps(activeConfirm.value), processing, parent);
     }
 }
 

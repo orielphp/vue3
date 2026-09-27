@@ -4,6 +4,7 @@ import { computed, onMounted, watch } from "vue";
 import { isDev } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { fillOpenModal } from "@/composables/orielParents";
 import { activeOrielDeferredRegistry, orielLoadedHeaders } from "@/composables/orielDeferred";
 import { orielRegionPropPath } from "@/composables/orielPage";
 import { shouldConsumeEffect } from "@/lib/effects";
@@ -23,6 +24,8 @@ interface OrielEffect {
     // there is no data.
     name?: string;
     payload?: Record<string, unknown>;
+    // The fill-modal effect's values, by field name (ADR-0113).
+    values?: Record<string, unknown>;
 }
 
 interface OrielModalsChrome {
@@ -155,6 +158,14 @@ function consume(list: OrielEffect[]): void {
                 fireEvent(effect.name, effect.payload);
 
                 break;
+            case "fill-modal":
+                // The target is a parent modal's action key. An effect can outlive the modal it
+                // names, so a miss warns in development and does nothing.
+                if (!fillOpenModal(effect.target, effect.values) && isDev()) {
+                    console.warn(`[oriel] Ignoring a fill-modal effect for "${effect.target}", which names no open modal.`);
+                }
+
+                break;
             case "close-notification":
                 // Silent on an id not on screen: a toast that dismissed itself before the handler
                 // ran is ordinary, not an author error.
@@ -191,6 +202,7 @@ watch(effects, consume);
         :completed="modal.completed"
         :submit-extras="modal.submitExtras"
         :region="modal.region"
+        :parent="modal.parent"
         :chrome="chrome"
         :closing="modal.closing"
         @close="close(modal.id)"

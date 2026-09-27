@@ -64,6 +64,13 @@ export const REACTIVE_RECORD = "record";
 export const REACTIVE_FORM = "form";
 
 /**
+ * The payload member carrying a nested modal's chain, nearest first, matching
+ * `Oriel\Oriel\Page::REACTIVE_PARENTS_KEY`. Only state rides it; the server resolves the parents
+ * from its own walk (ADR-0113).
+ */
+export const REACTIVE_PARENTS = "parents";
+
+/**
  * The page prop a page form's re-evaluation is answered under, matching
  * `Oriel\Oriel\Page::FORM_SCOPE_PROP`: the one form the request named, built
  * against its posted state, beside an envelope the server leaves unbuilt.
