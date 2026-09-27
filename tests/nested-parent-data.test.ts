@@ -228,6 +228,30 @@ describe("the scope path", () => {
         expect(body[REACTIVE_KEY]).toMatchObject({ action: "generate-reference", parents: [{ key: "invoice", state: { title: "April", reference: "" } }] });
     });
 
+    // Pre-existing (ADR-0102): the answer was read in onSuccess, and Inertia calls onError instead
+    // when the page already holds errors under preserveErrors, so after any failed visit every
+    // modal answer was dropped. Inertia calls onBeforeUpdate either way.
+    it("applies a modal's answer when the visit reports the page's earlier errors", async () => {
+        await host(invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true })]));
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        const options = spies.post.mock.calls.at(-1)![2] as {
+            onBeforeUpdate?: (page: { props: Record<string, unknown> }) => void;
+            onError?: (errors: Record<string, string>) => void;
+        };
+        const answer = { ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true }), children: [textInput("prefix", { default: "APR" })] };
+        const answered = { ...answer, props: { ...answer.props, reactiveWrites: ["prefix"] } };
+
+        options.onBeforeUpdate?.({ props: { actionScope: answered, errors: { title: "The title field is required." } } });
+        options.onError?.({ title: "The title field is required." });
+        await settle();
+
+        expect([...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!.value).toBe("APR");
+    });
+
     it("does not re-evaluate on open a reactive modal that reads no parent, the positive control's pair", async () => {
         await host(invoice([generate({ reactive: "/invoices/_oriel/reactive" })]));
         spies.post.mockClear();

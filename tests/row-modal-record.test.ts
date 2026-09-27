@@ -79,9 +79,14 @@ function inputs(): HTMLInputElement[] {
 }
 
 function respond(node: OrielNode | null, call = 0): void {
-    const options = spies.post.mock.calls[call]![2] as { onSuccess: (page: { props: Record<string, unknown> }) => void };
+    const options = spies.post.mock.calls[call]![2] as {
+        onBeforeUpdate: (page: { props: Record<string, unknown> }) => void;
+        onSuccess?: (page: { props: Record<string, unknown> }) => void;
+    };
 
-    options.onSuccess({ props: { [ACTION_SCOPE_PROP]: node } });
+    // As Inertia does: onBeforeUpdate as the page updates, then onSuccess.
+    options.onBeforeUpdate({ props: { [ACTION_SCOPE_PROP]: node } });
+    options.onSuccess?.({ props: { [ACTION_SCOPE_PROP]: node } });
 }
 
 it("opens on its loading state and asks for its fields, naming its row", async () => {
