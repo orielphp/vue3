@@ -122,9 +122,7 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
         // a query string is logged.
         const links = method === "get" ? [] : keyedLinks(parent);
 
-        if (links.length > 0) {
-            noteDispatch(links);
-        }
+        noteDispatch(links);
 
         router.visit(props.action, {
             method,

@@ -298,6 +298,57 @@ describe("the review's findings", () => {
     });
 });
 
+describe("the second round's findings", () => {
+    it("fills a nested modal after its own form validated, which used to re-note a shorter chain", async () => {
+        const suggest: OrielNode = { type: "action", props: { label: "Suggest", action: "/suggest" } };
+        const nested: OrielNode = { ...generate(), children: [textInput("prefix", { default: "INV", live: true })], slots: { "modal-footer-actions": [suggest] } };
+
+        await host(invoice([nested]));
+        button("Generate reference").click();
+        await settle();
+
+        button("Suggest").click();
+        await settle();
+
+        // A live field's blur validates, and Inertia's validate() runs the form's transform.
+        const prefix = [...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!;
+        prefix.dispatchEvent(new Event("focus"));
+        prefix.dispatchEvent(new Event("blur"));
+        prefix.dispatchEvent(new FocusEvent("focusout"));
+        await settle();
+
+        shared.page.props.oriel.effects = [{ id: "fill-5", type: "fill-modal", target: "generate-reference", values: { prefix: "SUGG" } }];
+        await settle();
+
+        expect([...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!.value).toBe("SUGG");
+    });
+
+    it("applies a later pass's write to a prefilled field when the open pass never answered", async () => {
+        const nested: OrielNode = {
+            ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true, modal: { prefill: { prefix: "PRE" } } }),
+            children: [textInput("prefix", { default: "INV" }), textInput("note", { live: true })],
+        };
+
+        await host(invoice([nested]));
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        const note = [...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!;
+        note.value = "typed";
+        note.dispatchEvent(new Event("input"));
+        await vi.waitFor(() => expect(spies.post.mock.calls.length).toBeGreaterThan(1));
+
+        const options = spies.post.mock.calls.at(-1)![2] as { onBeforeUpdate: (page: { props: Record<string, unknown> }) => void };
+
+        options.onBeforeUpdate({ props: { actionScope: { ...nested, props: { ...nested.props, reactiveWrites: ["prefix"] }, children: [textInput("prefix", { default: "SET" }), textInput("note", { live: true })] } } });
+        await settle();
+
+        expect([...document.body.querySelectorAll<HTMLInputElement>("input")].at(-2)!.value).toBe("SET");
+    });
+});
+
 describe("the scope path", () => {
     it("re-evaluates a modal reading its parent as it opens, carrying the chain", async () => {
         await host(invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true })]));
