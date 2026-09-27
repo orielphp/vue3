@@ -194,6 +194,8 @@ describe("the request path", () => {
 describe("the fill-modal effect", () => {
     it("fills the open parent's drawn fields, and only those", async () => {
         await host(invoice([draft]));
+        button("Save draft").click();
+        await settle();
 
         shared.page.props.oriel.effects = [{ id: "fill-1", type: "fill-modal", target: "invoice", values: { reference: "INV-42", ghost: "x" } }];
         await settle();
@@ -204,6 +206,8 @@ describe("the fill-modal effect", () => {
 
     it("warns and does nothing when no open modal carries the key", async () => {
         await host(invoice([draft]));
+        button("Save draft").click();
+        await settle();
 
         shared.page.props.oriel.effects = [{ id: "fill-2", type: "fill-modal", target: "elsewhere", values: { reference: "X" } }];
         await settle();
@@ -211,6 +215,86 @@ describe("the fill-modal effect", () => {
         expect(input("reference").value).toBe("");
         expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('"elsewhere", which names no open modal'));
         consoleSpies.warn.mockClear();
+    });
+});
+
+describe("the review's findings", () => {
+    it("fills only the modal in the requesting action's chain, not another carrying the same key", async () => {
+        // The second is opened beside the first, from the page, with the same key: a row action
+        // opened for two rows through click-through modals shares one.
+        await host(invoice([draft]), invoice([]));
+
+        [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.trim() === "Save draft")!.click();
+        await settle();
+
+        shared.page.props.oriel.effects = [{ id: "fill-3", type: "fill-modal", target: "invoice", values: { reference: "INV-7" } }];
+        await settle();
+
+        const references = [...document.body.querySelectorAll("form")].map((form) => (form.querySelectorAll<HTMLInputElement>("input")[1] as HTMLInputElement).value);
+
+        expect(references).toEqual(["INV-7", ""]);
+    });
+
+    it("fills the parent after its nested modal's own submit, the path a handler's fill answers", async () => {
+        await host(invoice([generate()]));
+
+        button("Generate reference").click();
+        await settle();
+
+        document.body.querySelectorAll("form")[1]!.dispatchEvent(new Event("submit"));
+        await settle();
+
+        shared.page.props.oriel.effects = [{ id: "fill-4", type: "fill-modal", target: "invoice", values: { reference: "INV-9" } }];
+        await settle();
+
+        expect((document.body.querySelectorAll("form")[0]!.querySelectorAll<HTMLInputElement>("input")[1] as HTMLInputElement).value).toBe("INV-9");
+    });
+
+    it("sends no parent state on a nested modal submitted as a GET", async () => {
+        await host(invoice([generate({ method: "get" })]));
+
+        button("Generate reference").click();
+        await settle();
+
+        document.body.querySelectorAll("form")[1]!.dispatchEvent(new Event("submit"));
+        await settle();
+
+        const calls = [...spies.visit.mock.calls, ...spies.post.mock.calls];
+        const bodies = calls.map((call) => JSON.stringify(call));
+
+        expect(bodies.some((body) => body.includes("/invoices/reference"))).toBe(true);
+        expect(bodies.some((body) => body.includes("_oriel_parents"))).toBe(false);
+    });
+
+    it("keeps a nested modal in its parent's region, so its re-evaluation names that scope", async () => {
+        mounted.push(mount(OrielModalHost, { attachTo: document.body }));
+        useOrielModals().stack.value.push({ id: "side-1", node: invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true })]), region: "side" });
+        await settle();
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        const [, body] = spies.post.mock.calls.at(-1)! as [string, Record<string, Record<string, unknown>>];
+
+        expect(useOrielModals().stack.value.map((modal) => modal.region)).toEqual(["side", "side"]);
+        expect(body[REACTIVE_KEY]!.region).toBe("side");
+    });
+
+    it("keeps a prefilled value on the open pass, where a first-paint default takes the parent's", async () => {
+        await host(invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true, modal: { prefill: { prefix: "PRE" } } })]));
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        const options = spies.post.mock.calls.at(-1)![2] as { onBeforeUpdate: (page: { props: Record<string, unknown> }) => void };
+        const answer = { ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true, reactiveWrites: ["prefix"] }), children: [textInput("prefix", { default: "APR" })] };
+
+        options.onBeforeUpdate({ props: { actionScope: answer } });
+        await settle();
+
+        expect([...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!.value).toBe("PRE");
     });
 });
 

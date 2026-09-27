@@ -9,7 +9,7 @@ export default {
 
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -17,7 +17,7 @@ import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedE
 import { orielFormKey, orielFormSaveKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
-import { keyedLinks, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
+import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
 import { orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
@@ -332,10 +332,16 @@ function fieldBody(data: Record<string, unknown>): Record<string, unknown> {
 }
 
 // The keyed modals this form's modal was opened from, nearest first (ADR-0113). Fixed for the
-// form's life: a modal's opener does not change.
-const parentLinks = keyedLinks(props.parents);
+// form's life: a modal's opener does not change. A GET submit carries none, since a query string
+// is logged; the re-evaluation is always a POST.
+const scopeLinks = keyedLinks(props.parents);
+const parentLinks = props.method === "get" ? [] : scopeLinks;
 
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
+    if (parentLinks.length > 0) {
+        noteDispatch(parentLinks);
+    }
+
     return {
         ...fieldBody(data),
         ...(props.selection?.() ?? {}),
@@ -727,7 +733,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
             [REACTIVE_ACTION]: action,
             ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
             ...(props.reactiveRecord === undefined ? {} : { [REACTIVE_RECORD]: props.reactiveRecord }),
-            ...(parentLinks.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(parentLinks) } : {}),
+            ...(scopeLinks.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(scopeLinks) } : {}),
         },
     } as unknown as Parameters<typeof router.post>[1];
 
@@ -754,6 +760,11 @@ function reevaluateModal(url: string, name: string | null, action: string): void
             const scope = (page?.props as Record<string, unknown> | undefined)?.[ACTION_SCOPE_PROP];
 
             emit("reevaluated", typeof scope === "object" && scope !== null ? (scope as OrielNode) : null);
+
+            // Applied by the node watcher before this runs; a later answer is not an open pass.
+            void nextTick(() => {
+                openPassKeeps = undefined;
+            });
         },
     });
 }
@@ -763,8 +774,13 @@ function reevaluateModal(url: string, name: string | null, action: string): void
 // values rather than the literal defaults its first paint was built from, and a
 // row's modal does so to receive its fields at all. A page form never needs
 // this: an edit screen's values are filled server side before it serializes.
+// A prefill is data: the open pass of a modal reading its parents writes a parent-drawn value only
+// over a default.
+let openPassKeeps: ReadonlySet<string> | undefined;
+
 function reevaluateHeldValues(): void {
     if (props.reactiveAction !== undefined && (props.reactiveRecord !== undefined || props.readsParent === true || Object.keys(props.prefill ?? {}).length > 0)) {
+        openPassKeeps = props.readsParent === true ? new Set(Object.keys(props.prefill ?? {})) : undefined;
         reevaluate(null);
     }
 }
@@ -1337,7 +1353,7 @@ watch(
         // that value. Everything else is left alone so a keystroke that raced the
         // request survives it.
         for (const path of props.reactiveWrites ?? []) {
-            if (Object.prototype.hasOwnProperty.call(revealed, path)) {
+            if (Object.prototype.hasOwnProperty.call(revealed, path) && !openPassKeeps?.has(path)) {
                 fields[path] = revealed[path] as FieldValue;
             }
         }

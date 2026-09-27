@@ -195,7 +195,7 @@ export function useOrielModals(): OrielModals {
                 count: bulk?.count,
                 completed: bulk?.completed,
                 submitExtras,
-                region,
+                region: region ?? parent?.region,
                 parent,
             },
         ];
