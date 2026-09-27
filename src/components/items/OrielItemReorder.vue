@@ -36,7 +36,7 @@ function control(selector: string): HTMLElement | null {
 }
 
 async function moveTo(to: number, refocus: () => HTMLElement | null): Promise<void> {
-    if (props.disabled || to < 0 || to >= props.count) {
+    if (to < 0 || to >= props.count) {
         return;
     }
 

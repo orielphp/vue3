@@ -525,7 +525,7 @@ useSortable(
                 <OrielItemReorder
                     v-if="hasReorder"
                     kind="repeater"
-                    class="mt-1.5"
+                    class="mt-2.5 h-7"
                     :position="entry.position"
                     :count="renderedItems.length"
                     :grip="showGrip"
@@ -550,6 +550,7 @@ useSortable(
                     type="button"
                     variant="ghost"
                     size="icon"
+                    class="mt-2"
                     :disabled="disabled === true || atMax"
                     :aria-label="tr('clone', { position: String(entry.position + 1) })"
                     @click="duplicateItem(entry.position)"
@@ -562,6 +563,7 @@ useSortable(
                     type="button"
                     variant="ghost"
                     size="icon"
+                    class="mt-2"
                     :disabled="disabled === true || atMin"
                     :aria-label="tr('remove', { position: String(entry.position + 1) })"
                     @click="removeItem(entry.position)"
@@ -622,9 +624,15 @@ useSortable(
                         data-slot="oriel-repeater-item"
                         :data-item-id="entry.item.id"
                     >
-                        <td v-if="hasReorder" class="p-2 pt-3 align-top">
+                        <!--
+                          The two control cells are padded to centre on the cell inputs, which sit
+                          below their visually hidden label's row: 12px of cell padding plus an 8px
+                          gap above a 32px input.
+                        -->
+                        <td v-if="hasReorder" class="px-2 pt-5.5 pb-2 align-top">
                             <OrielItemReorder
                                 kind="repeater"
+                                class="h-7"
                                 :position="entry.position"
                                 :count="renderedItems.length"
                                 :grip="showGrip"
@@ -661,7 +669,7 @@ useSortable(
                                 />
                             </template>
                         </td>
-                        <td v-if="hasActionsColumn" class="p-2 pt-2.5 align-top">
+                        <td v-if="hasActionsColumn" class="px-2 pt-5 pb-2 align-top">
                             <div class="flex justify-end gap-1">
                                 <OrielNodeRenderer
                                     v-for="(hiddenNode, hiddenIndex) in hiddenNodesFor(entry)"
