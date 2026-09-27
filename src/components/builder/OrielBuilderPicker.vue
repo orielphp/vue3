@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -7,6 +8,7 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Plus } from "@lucide/vue";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
@@ -19,7 +21,7 @@ import type { OrielNode } from "@/protocol";
  * It does not own where a chosen block lands: the caller passes a handler, so the same menu
  * appends at the end for one caller and splices after item N for another.
  */
-defineProps<{
+const props = defineProps<{
     entries: ReadonlyArray<{
         template: OrielNode;
         blockType: string;
@@ -47,9 +49,78 @@ defineProps<{
     widthClass?: string;
     gridClass?: string | string[];
     triggerSlot: string;
+    /** v5's searchable(): filters the entries by label, client side, as v5's Alpine filter does. */
+    searchable?: boolean;
+    searchPrompt?: string;
+    noSearchResults?: string;
+    searchDebounce?: number;
 }>();
 
 const emit = defineEmits<{ choose: [template: OrielNode] }>();
+
+const draft = ref("");
+const query = ref("");
+const searchInput = ref<InstanceType<typeof Input> | null>(null);
+let debounce: ReturnType<typeof setTimeout> | undefined;
+
+watch(draft, (value) => {
+    clearTimeout(debounce);
+
+    if ((props.searchDebounce ?? 0) <= 0) {
+        query.value = value;
+
+        return;
+    }
+
+    debounce = setTimeout(() => (query.value = value), props.searchDebounce);
+});
+
+onBeforeUnmount(() => clearTimeout(debounce));
+
+/** v5's match: the label, lowercased, as a substring, untrimmed. */
+const visibleEntries = computed(() => {
+    if (props.searchable !== true || query.value === "") {
+        return props.entries;
+    }
+
+    const needle = query.value.toLowerCase();
+
+    return props.entries.filter((entry) => entry.label.toLowerCase().includes(needle));
+});
+
+const noResults = computed(() => props.searchable === true && query.value !== "" && visibleEntries.value.length === 0);
+
+function clearSearch(): void {
+    clearTimeout(debounce);
+    draft.value = "";
+    query.value = "";
+}
+
+/** Every open starts unfiltered, as v5 clears on each open. */
+function onOpenChange(open: boolean): void {
+    if (open) {
+        clearSearch();
+    }
+}
+
+function focusSearch(event: Event): void {
+    if (props.searchable !== true) {
+        return;
+    }
+
+    event.preventDefault();
+    (searchInput.value?.$el as HTMLInputElement | undefined)?.focus();
+}
+
+/** v5's handleEscape: a first Escape clears a search, the next one closes. */
+function onEscape(event: KeyboardEvent): void {
+    if (draft.value === "") {
+        return;
+    }
+
+    event.preventDefault();
+    clearSearch();
+}
 </script>
 
 <template>
@@ -58,7 +129,7 @@ const emit = defineEmits<{ choose: [template: OrielNode] }>();
       the menu, on a form page the whole form, and fails axe's aria-hidden-focus. DismissableLayer
       still handles Escape and outside click.
     -->
-    <DropdownMenu :modal="false">
+    <DropdownMenu :modal="false" @update:open="onOpenChange">
         <DropdownMenuTrigger as-child>
             <Button
                 type="button"
@@ -79,12 +150,36 @@ const emit = defineEmits<{ choose: [template: OrielNode] }>();
           wrapper holding only the entries, so the label above spans the menu whatever the track
           count. Both are inert until declared, keeping the vendored trigger-width menu otherwise.
         -->
-        <DropdownMenuContent align="start" data-slot="oriel-builder-picker" :class="widthClass">
+        <DropdownMenuContent
+            align="start"
+            data-slot="oriel-builder-picker"
+            :class="widthClass"
+            @open-auto-focus="focusSearch"
+            @escape-key-down="onEscape"
+        >
             <DropdownMenuLabel>{{ menuLabel }}</DropdownMenuLabel>
+
+            <!--
+              Home and End stay the caret's: reka's menu would otherwise move focus to an entry.
+              Hidden entries are removed rather than hidden, so the arrow keys skip them.
+            -->
+            <div v-if="searchable" class="px-1 pb-1">
+                <Input
+                    ref="searchInput"
+                    v-model="draft"
+                    type="search"
+                    :placeholder="searchPrompt"
+                    :aria-label="searchPrompt"
+                    data-slot="oriel-builder-picker-search"
+                    @keydown.enter.prevent
+                    @keydown.home.stop
+                    @keydown.end.stop
+                />
+            </div>
 
             <div :class="gridClass" data-slot="oriel-builder-picker-entries">
                 <DropdownMenuItem
-                    v-for="entry in entries"
+                    v-for="entry in visibleEntries"
                     :key="entry.blockType"
                     :disabled="entryDisabled(entry)"
                     :data-block-type="entry.blockType"
@@ -93,6 +188,17 @@ const emit = defineEmits<{ choose: [template: OrielNode] }>();
                     <component :is="resolveIcon(entry.icon)" v-if="entry.icon" class="size-4" aria-hidden="true" />
                     {{ entry.label }}
                 </DropdownMenuItem>
+            </div>
+
+            <!-- Always mounted, so the announcement is a change to a region that already exists. -->
+            <div
+                v-if="searchable"
+                role="status"
+                aria-live="polite"
+                :class="noResults ? 'px-2 py-1.5 text-sm text-muted-foreground' : ''"
+                data-slot="oriel-builder-picker-no-results"
+            >
+                <template v-if="noResults">{{ noSearchResults }}</template>
             </div>
         </DropdownMenuContent>
     </DropdownMenu>

@@ -878,3 +878,116 @@ describe("the between-item pickers", () => {
         wrapper.unmount();
     });
 });
+
+/**
+ * The picker's search, v5's searchable(). Focus, the arrow keys and Escape run through reka's
+ * layers, which happy-dom only partly reproduces, so the browser suite owns them; this layer owns
+ * the filter, the reset on open and the live region.
+ */
+describe("the picker search", () => {
+    function searchInput(): HTMLInputElement | null {
+        return document.body.querySelector('[data-slot="oriel-builder-picker-search"]');
+    }
+
+    function status(): HTMLElement | null {
+        return document.body.querySelector('[data-slot="oriel-builder-picker-no-results"]');
+    }
+
+    async function type(value: string): Promise<void> {
+        const input = searchInput()!;
+        input.value = value;
+        input.dispatchEvent(new Event("input"));
+        await flushPromises();
+    }
+
+    it("draws no search box unless the builder asked for one (positive control below)", async () => {
+        const { wrapper } = mountBuilder(builderNode([]), stubForm(), { attachTo: document.body });
+
+        await openPicker(wrapper);
+
+        expect(searchInput()).toBeNull();
+        expect(status()).toBeNull();
+        expect(pickerItems()).toHaveLength(2);
+
+        wrapper.unmount();
+    });
+
+    it("filters the entries by label, case-insensitively, as a substring", async () => {
+        const node = builderNode([], { searchable: true, translations: { search_prompt: "Find a block", no_search_results: "Nothing here" } });
+        const { wrapper } = mountBuilder(node, stubForm(), { attachTo: document.body });
+
+        await openPicker(wrapper);
+
+        expect(searchInput()?.getAttribute("aria-label")).toBe("Find a block");
+        expect(searchInput()?.getAttribute("placeholder")).toBe("Find a block");
+
+        await type("RAG");
+        expect(pickerItems().map((item) => item.textContent?.trim())).toEqual(["Paragraph"]);
+        expect(status()?.textContent?.trim()).toBe("");
+
+        await type("zzz");
+        expect(pickerItems()).toHaveLength(0);
+        expect(status()?.getAttribute("role")).toBe("status");
+        expect(status()?.getAttribute("aria-live")).toBe("polite");
+        expect(status()?.textContent?.trim()).toBe("Nothing here");
+
+        await type("");
+        expect(pickerItems()).toHaveLength(2);
+
+        wrapper.unmount();
+    });
+
+    it("matches the label, not the block's type key", async () => {
+        const node = builderNode([], { searchable: true });
+        node.slots!.template![1]!.props = { ...node.slots!.template![1]!.props, label: "Body copy" };
+        const { wrapper } = mountBuilder(node, stubForm(), { attachTo: document.body });
+
+        await openPicker(wrapper);
+        await type("paragraph");
+
+        expect(pickerItems()).toHaveLength(0);
+
+        await type("body");
+        expect(pickerItems().map((item) => item.textContent?.trim())).toEqual(["Body copy"]);
+
+        wrapper.unmount();
+    });
+
+    it("opens unfiltered every time, whatever the last search left behind", async () => {
+        const { wrapper } = mountBuilder(builderNode([], { searchable: true }), stubForm(), { attachTo: document.body });
+
+        await openPicker(wrapper);
+        await type("head");
+        expect(pickerItems()).toHaveLength(1);
+
+        await openPicker(wrapper);
+        await openPicker(wrapper);
+
+        expect(searchInput()?.value).toBe("");
+        expect(pickerItems()).toHaveLength(2);
+
+        wrapper.unmount();
+    });
+
+    it("waits out a declared debounce before filtering", async () => {
+        vi.useFakeTimers();
+
+        try {
+            const { wrapper } = mountBuilder(builderNode([], { searchable: true, searchDebounce: 300 }), stubForm(), { attachTo: document.body });
+
+            await openPicker(wrapper);
+            await type("head");
+
+            expect(pickerItems()).toHaveLength(2);
+
+            vi.advanceTimersByTime(300);
+            await flushPromises();
+
+            expect(pickerItems().map((item) => item.textContent?.trim())).toEqual(["Heading"]);
+
+            wrapper.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
