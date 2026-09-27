@@ -1463,6 +1463,15 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("[data-oriel-table-select-placeholder]").exists()).toBe(false);
     },
 
+    "nodes/select-modal-table-multiple.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-modal-table-multiple.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Every value's label from selectedOptions as its own badge, and the trigger a link while filled.
+        expect(wrapper.findAll('[data-oriel-table-select-value] [data-slot="badge"]').map((badge) => badge.text())).toEqual(["Gemini", "Mercury"]);
+        expect(wrapper.get("[data-oriel-table-select-trigger]").text()).toBe("Select");
+    },
+
     "nodes/code-entry.json": () => {
         const node = loadFixture<OrielNode>("nodes/code-entry.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -3062,6 +3071,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
     // searchable() and bulkToggleable() land together because toggleAllCheckboxes() works over the
     // filtered view the reader sees.
+    "nodes/checkbox-list-relationship.json": () => {
+        const node = loadFixture<OrielNode>("nodes/checkbox-list-relationship.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const group = wrapper.get('[role="group"][aria-labelledby]');
+        const options = wrapper.findAll('[data-slot="checkbox-list-option"]');
+
+        // Across rows, as the fixture asks, each option described and ticked from the relation.
+        expect(group.attributes("style")).toContain("grid-template-columns: repeat(2");
+        expect(options.map((option) => option.get('[data-slot="field-description"]').text())).toEqual(["Project #1", "Project #2", "Project #3"]);
+        expect(options[1]!.get('[role="checkbox"]').attributes("data-state")).toBe("checked");
+        expect(options[0]!.get('[role="checkbox"]').attributes("data-state")).toBe("unchecked");
+    },
+
     "nodes/checkbox-list-searchable.json": async () => {
         const node = loadFixture<OrielNode>("nodes/checkbox-list-searchable.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

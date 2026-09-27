@@ -233,3 +233,85 @@ describe("the modal table select", () => {
     });
 });
 
+
+describe("the multiple modal table select", () => {
+    const multiple = () => loadFixture<OrielNode>("nodes/select-modal-table-multiple.json");
+    const values = (wrapper: ReturnType<typeof mountPicker>) =>
+        wrapper.findAll("[data-oriel-table-select-value] [data-slot=badge]").map((badge) => badge.text());
+
+    it("draws every value as a badge, and a link trigger while filled, where a single one draws a pencil", () => {
+        const wrapper = mountPicker(multiple());
+
+        expect(values(wrapper)).toEqual(["Gemini", "Mercury"]);
+        expect(wrapper.get("[data-oriel-table-select-trigger]").text()).toBe("Select");
+        expect(mountPicker(filled()).get("[data-oriel-table-select-trigger]").text()).toBe("");
+    });
+
+    it("opens with every value ticked and writes the whole ticked set on Select", async () => {
+        const wrapper = mountPicker(multiple());
+
+        await open(wrapper);
+
+        expect(rowBox("Gemini")?.getAttribute("data-state")).toBe("checked");
+        expect(rowBox("Mercury")?.getAttribute("data-state")).toBe("checked");
+
+        rowBox("Gemini")!.click();
+        await nextTick();
+        rowBox("Apollo")!.click();
+        await nextTick();
+        document.body.querySelector<HTMLElement>("[data-oriel-table-select-submit]")!.click();
+        await flushPromises();
+
+        expect(values(wrapper)).toEqual(["Mercury", "Apollo"]);
+    });
+
+    it("refuses a tick past maxItems(), as the table's own cap", async () => {
+        const wrapper = mountPicker(multiple());
+
+        await open(wrapper);
+        rowBox("Apollo")!.click();
+        await nextTick();
+        document.body.querySelector<HTMLElement>("[data-oriel-table-select-submit]")!.click();
+        await flushPromises();
+
+        expect(values(wrapper)).toEqual(["Gemini", "Mercury"]);
+    });
+
+    it("offers no select-all-matching inside the picker, beside the same table outside it that does", async () => {
+        // Uncapped, so the offer is one the table would make: two of three ticked.
+        const uncapped = () => {
+            const node = multiple();
+            delete node.slots!["select-action"]![0]!.slots!["modal-content"]![0]!.props!.maxSelectableRecords;
+
+            return node;
+        };
+        const wrapper = mountPicker(uncapped());
+
+        await open(wrapper);
+
+        expect(document.body.querySelector('[data-slot="table-selection-count"]')?.textContent).toContain("2");
+        expect(document.body.querySelector('[data-slot="table-select-all-matching"]')).toBeNull();
+
+        wrapper.unmount();
+
+        const table = uncapped().slots!["select-action"]![0]!.slots!["modal-content"]![0]!;
+        const outside = mount(OrielNodeRenderer, { props: { node: table }, attachTo: document.body });
+
+        await outside.findAll('[data-slot="table-select-row"]')[1]!.trigger("click");
+        await nextTick();
+
+        expect(document.body.querySelector('[data-slot="table-select-all-matching"]')).not.toBeNull();
+    });
+
+    it("keeps the values it was given on Cancel", async () => {
+        const wrapper = mountPicker(multiple());
+
+        await open(wrapper);
+        rowBox("Gemini")!.click();
+        await nextTick();
+        document.body.querySelector<HTMLElement>("[data-oriel-table-select-cancel]")!.click();
+        await flushPromises();
+
+        expect(values(wrapper)).toEqual(["Gemini", "Mercury"]);
+    });
+});

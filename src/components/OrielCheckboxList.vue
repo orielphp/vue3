@@ -10,7 +10,9 @@ import { useOrielField } from "@/composables/orielForm";
 // A multi-choice checkbox list; the value is an array of the selected option values. searchable()
 // and bulkToggleable() operate over the same filtered view: the filter narrows the rendered
 // options purely client side (they are already on the wire), and select-all and deselect-all scope
-// to that filtered subset, as v5's toggleAllCheckboxes() iterates the visible options.
+// to that filtered subset, as v5's toggleAllCheckboxes() iterates the visible options. columns()
+// flow down each column by default (CSS multi-column, v5's GridDirection::Column), across each row
+// under gridDirection 'row'.
 type OptionValue = string | number | boolean;
 
 interface CheckboxOption {
@@ -28,6 +30,8 @@ interface CheckboxListTranslations {
 const props = defineProps<OrielFieldProps & {
     options?: CheckboxOption[];
     columns?: number;
+    gridDirection?: "row" | "column";
+    descriptions?: Record<string, string>;
     default?: OptionValue[];
     searchable?: boolean;
     bulkToggleable?: boolean;
@@ -42,9 +46,26 @@ const { model, errors, validate } = useOrielField<OptionValue[]>(() => props.nam
 const displayErrors = computed(() => (errors.value.length > 0 ? errors.value : undefined));
 const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 
-const gridStyle = computed(() =>
-    props.columns && props.columns > 1 ? { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` } : undefined,
-);
+const multiColumn = computed(() => (props.columns ?? 1) > 1);
+const flowsDown = computed(() => multiColumn.value && props.gridDirection !== "row");
+
+const groupStyle = computed(() => {
+    if (!multiColumn.value) {
+        return undefined;
+    }
+
+    return flowsDown.value
+        ? { columnCount: props.columns, columnGap: "0.5rem" }
+        : { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` };
+});
+
+function describe(value: OptionValue): string | undefined {
+    return props.descriptions?.[String(value)];
+}
+
+function descriptionId(value: OptionValue): string {
+    return `${optionId(value)}-description`;
+}
 
 function isChecked(value: OptionValue): boolean {
     return Array.isArray(model.value) && model.value.includes(value);
@@ -173,8 +194,8 @@ function deselectAll(): void {
             role="group"
             :aria-labelledby="labelId"
             :aria-invalid="invalid"
-            class="text-foreground grid gap-2"
-            :style="gridStyle"
+            :class="['text-foreground', flowsDown ? 'block' : 'grid gap-2']"
+            :style="groupStyle"
         >
             <p
                 v-if="searchable && filteredOptions.length === 0"
@@ -183,19 +204,26 @@ function deselectAll(): void {
             >
                 {{ noResultsLabel }}
             </p>
+            <!-- A column-flowing option is kept whole and spaced by its own margin, as columns have no row gap. -->
             <div
                 v-for="option in filteredOptions"
                 :key="String(option.value)"
                 data-slot="checkbox-list-option"
-                class="flex items-center gap-2"
+                :class="['flex gap-2', describe(option.value) ? 'items-start' : 'items-center', flowsDown ? 'mb-2 break-inside-avoid' : '']"
             >
                 <Checkbox
                     :id="optionId(option.value)"
                     :model-value="isChecked(option.value)"
                     :disabled="disabled"
+                    :aria-describedby="describe(option.value) ? descriptionId(option.value) : undefined"
+                    :class="describe(option.value) ? 'mt-0.5' : undefined"
                     @update:model-value="(checked) => toggle(option.value, checked)"
                 />
-                <FieldLabel :for="optionId(option.value)" class="font-normal">{{ option.label }}</FieldLabel>
+                <div v-if="describe(option.value)" class="grid gap-0.5">
+                    <FieldLabel :for="optionId(option.value)" class="font-normal">{{ option.label }}</FieldLabel>
+                    <FieldDescription :id="descriptionId(option.value)">{{ describe(option.value) }}</FieldDescription>
+                </div>
+                <FieldLabel v-else :for="optionId(option.value)" class="font-normal">{{ option.label }}</FieldLabel>
             </div>
         </div>
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
