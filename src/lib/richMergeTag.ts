@@ -99,8 +99,6 @@ export function createMergeTag(
 
     return Node.create({
         name: MERGE_TAG,
-        // v5's priority: above the core keymap, whose Backspace would otherwise select the tag first.
-        priority: 101,
         group: "inline",
         inline: true,
         atom: true,
