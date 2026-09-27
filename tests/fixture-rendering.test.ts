@@ -2632,7 +2632,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const search = document.body.querySelector('[data-slot="oriel-builder-picker-search"]');
         expect(search?.getAttribute("aria-label")).toBe("Find a block");
         expect(document.body.querySelector('[data-slot="oriel-builder-picker-no-results"]')?.getAttribute("role")).toBe("status");
-        expect(document.body.querySelectorAll('[data-slot="dropdown-menu-item"]')).toHaveLength(2);
+        // A popover over a listbox, since a menu cannot own a text field.
+        expect(document.body.querySelector('[data-slot="oriel-builder-picker"]')?.getAttribute("role")).toBe("dialog");
+        expect(document.body.querySelectorAll('[data-slot="oriel-builder-picker-entries"] [role="option"]')).toHaveLength(2);
 
         wrapper.unmount();
     },
