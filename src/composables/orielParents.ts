@@ -84,7 +84,7 @@ export function routeParentErrors(errors: Record<string, string | undefined>, li
 const open = new Set<OrielParentLink>();
 let dispatched: OrielParentLink[] = [];
 
-/** Called as a request leaves carrying a chain, whose answer may fill one of its modals. */
+/** Called as a request leaves, with the chain it carries (none included): its answer may fill one. */
 export function noteDispatch(links: OrielParentLink[]): void {
     dispatched = links;
 }

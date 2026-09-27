@@ -338,10 +338,6 @@ const scopeLinks = keyedLinks(props.parents);
 const parentLinks = props.method === "get" ? [] : scopeLinks;
 
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
-    if (parentLinks.length > 0) {
-        noteDispatch(parentLinks);
-    }
-
     return {
         ...fieldBody(data),
         ...(props.selection?.() ?? {}),
@@ -726,6 +722,11 @@ function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
  * only for the action keeps the envelope exactly as it was.
  */
 function reevaluateModal(url: string, name: string | null, action: string): void {
+    // A pass naming a field is not the open pass, whether or not the open pass ever answered.
+    if (name !== null) {
+        openPassKeeps = undefined;
+    }
+
     const body = {
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,
@@ -906,6 +907,9 @@ async function sendSave(target: { url: string; method?: string }): Promise<void>
     runBeforeSubmit();
 
     const body = bodyFrom(form.data() as Record<string, unknown>);
+
+    // Noted where a request leaves, not in bodyFrom(), which a Precognition validate runs too.
+    noteDispatch(parentLinks);
     const sent = fieldsIn(body);
 
     try {
@@ -1754,6 +1758,8 @@ function sendSubmit(done: () => void): void {
     answeredOwnSubmit.value = false;
 
     let started = false;
+
+    noteDispatch(parentLinks);
 
     form.submit({
         preserveScroll: true,
