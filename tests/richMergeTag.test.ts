@@ -58,6 +58,7 @@ describe("the mergeTag node", () => {
         const chips = [...instance.view.dom.querySelectorAll("span[data-type=\"mergeTag\"]")];
 
         expect(chips.map((chip) => chip.textContent)).toEqual(["{{ Full name }}", "{{ gone }}"]);
+        expect(chips.map((chip) => chip.getAttribute("data-id"))).toEqual(["name", "gone"]);
         expect(chips[0]?.getAttribute("contenteditable")).toBe("false");
         expect(chips[0]?.querySelectorAll("[aria-hidden=\"true\"]")).toHaveLength(2);
     });
