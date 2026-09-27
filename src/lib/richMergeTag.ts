@@ -99,6 +99,8 @@ export function createMergeTag(
 
     return Node.create({
         name: MERGE_TAG,
+        // v5's priority: above the core keymap, whose Backspace would otherwise select the tag first.
+        priority: 101,
         group: "inline",
         inline: true,
         atom: true,
@@ -130,6 +132,7 @@ export function createMergeTag(
             return ({ node }: { node: PmNodeLike }) => {
                 const dom = document.createElement("span");
                 dom.setAttribute("data-type", MERGE_TAG);
+                dom.setAttribute("data-id", typeof node.attrs.id === "string" ? node.attrs.id : "");
                 dom.setAttribute("contenteditable", "false");
                 dom.className = chipClass;
 
