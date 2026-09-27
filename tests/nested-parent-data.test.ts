@@ -1,0 +1,256 @@
+import { router } from "@inertiajs/core";
+import { flushPromises, mount } from "@vue/test-utils";
+import { nextTick } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+
+// ADR-0113 in the renderer. Inertia's REAL useForm, so a nested modal's submit body is the one it
+// would send; the visits are answered by spies on core's router, and the page's shared bag is a
+// reactive object the tests push effects into.
+const shared = vi.hoisted(() => ({ page: undefined as unknown as { props: { oriel: { effects: Array<Record<string, unknown>> } } } }));
+
+vi.mock("@inertiajs/vue3", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
+    const { reactive } = await import("vue");
+
+    shared.page = reactive({ props: { oriel: { effects: [] } } });
+
+    return { ...actual, usePage: () => shared.page };
+});
+
+import type { OrielNode } from "@/index";
+import { OrielModalHost, useOrielModals } from "@/index";
+import { resetEffectBookkeeping } from "@/lib/effects";
+import { REACTIVE_KEY } from "@/protocol";
+import { installConsoleGuard } from "./console-guard";
+
+const consoleSpies = installConsoleGuard();
+
+type Spy = MockInstance<(url: unknown, data?: unknown, options?: Record<string, unknown>) => void>;
+
+const spies = {} as { post: Spy; visit: Spy; put: Spy };
+const mounted: Array<ReturnType<typeof mount>> = [];
+
+beforeEach(() => {
+    resetEffectBookkeeping();
+    spies.post = vi.spyOn(router, "post").mockImplementation(() => {}) as unknown as Spy;
+    spies.visit = vi.spyOn(router, "visit").mockImplementation(() => {}) as unknown as Spy;
+    spies.put = vi.spyOn(router, "put").mockImplementation(() => {}) as unknown as Spy;
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+
+    for (const wrapper of mounted.splice(0)) {
+        wrapper.unmount();
+    }
+
+    useOrielModals().stack.value.splice(0);
+    shared.page.props.oriel.effects = [];
+    document.body.innerHTML = "";
+});
+
+function textInput(name: string, extra: Record<string, unknown> = {}): OrielNode {
+    return { type: "text-input", props: { name, label: name, ...extra } };
+}
+
+function invoice(footer: OrielNode[], key: string | null = "invoice"): OrielNode {
+    return {
+        type: "action",
+        ...(key === null ? {} : { key }),
+        props: { label: "Create invoice", action: "/invoices" },
+        children: [textInput("title", { default: "March" }), textInput("reference")],
+        slots: { "modal-footer-actions": footer },
+    };
+}
+
+const draft: OrielNode = { type: "action", props: { label: "Save draft", action: "/drafts" } };
+
+function generate(extra: Record<string, unknown> = {}): OrielNode {
+    return {
+        type: "action",
+        key: "generate-reference",
+        props: { label: "Generate reference", action: "/invoices/reference", ...extra },
+        children: [textInput("prefix", { default: "INV" })],
+    };
+}
+
+async function settle(): Promise<void> {
+    await nextTick();
+    await flushPromises();
+    await nextTick();
+}
+
+async function host(...open: OrielNode[]): Promise<void> {
+    mounted.push(mount(OrielModalHost, { attachTo: document.body }));
+
+    for (const node of open) {
+        useOrielModals().open(node);
+    }
+
+    await settle();
+}
+
+function button(label: string): HTMLButtonElement {
+    const found = [...document.body.querySelectorAll<HTMLButtonElement>("button")].filter((element) => element.textContent?.trim() === label);
+
+    return found.at(-1)!;
+}
+
+// Labelled by field name in these fixtures, and the first match is the outermost modal's.
+function input(name: string): HTMLInputElement {
+    const label = [...document.body.querySelectorAll("label")].find((element) => element.textContent?.trim() === name);
+
+    return (label === undefined ? null : document.getElementById(label.htmlFor)) as HTMLInputElement;
+}
+
+async function type(name: string, value: string): Promise<void> {
+    const element = input(name);
+    element.value = value;
+    element.dispatchEvent(new Event("input"));
+    await settle();
+}
+
+describe("a footer action inside a form modal", () => {
+    // Pre-existing: the footer renders inside the parent's <form>, and a <button> with no type is a
+    // submit button, so the click also submitted the parent form, whose visit cancelled the action's.
+    it("fires its own visit and does not submit the parent form", async () => {
+        await host(invoice([draft]));
+
+        button("Save draft").click();
+        await settle();
+
+        expect(spies.visit.mock.calls.map((call) => call[0])).toEqual(["/drafts"]);
+        expect(spies.post).not.toHaveBeenCalled();
+    });
+
+    it("leaves the parent's own submit submitting, the positive control", async () => {
+        await host(invoice([draft]));
+
+        button("Submit").click();
+        await settle();
+
+        expect(spies.post.mock.calls.map((call) => call[0])).toEqual(["/invoices"]);
+    });
+});
+
+describe("the request path", () => {
+    it("posts the open parent's current values, keyed, with a footer action's click", async () => {
+        await host(invoice([draft]));
+        await type("title", "April");
+
+        button("Save draft").click();
+        await settle();
+
+        const [url, options] = spies.visit.mock.calls.at(-1)! as [string, { data?: Record<string, unknown>; method: string }];
+
+        expect(url).toBe("/drafts");
+        expect(options.method).toBe("post");
+        expect(options.data).toEqual({ _oriel_parents: [{ key: "invoice", state: { title: "April", reference: "" } }] });
+    });
+
+    it("sends nothing from a page-level action, a GET, or under a parent with no key", async () => {
+        const getDraft: OrielNode = { type: "action", props: { label: "Preview", action: "/drafts/preview", method: "get" } };
+
+        await host(invoice([getDraft]), invoice([draft], null));
+
+        button("Save draft").click();
+        button("Preview").click();
+        await settle();
+
+        const bodies = spies.visit.mock.calls.map((call) => (call[1] as { data?: unknown }).data);
+
+        expect(spies.visit.mock.calls.map((call) => call[0])).toEqual(["/drafts", "/drafts/preview"]);
+        expect(bodies).toEqual([undefined, undefined]);
+    });
+
+    it("carries the chain on a nested modal's submit, and paints the parent's failures on the parent", async () => {
+        await host(invoice([generate()]));
+        await type("title", "");
+
+        button("Generate reference").click();
+        await settle();
+
+        expect(useOrielModals().stack.value).toHaveLength(2);
+
+        document.body.querySelectorAll("form")[1]!.dispatchEvent(new Event("submit"));
+        await settle();
+
+        const [url, body, options] = spies.post.mock.calls.at(-1)! as [string, Record<string, unknown>, { onError: (errors: Record<string, string>) => void }];
+
+        expect(url).toBe("/invoices/reference");
+        expect(body).toEqual({ prefix: "INV", _oriel_parents: [{ key: "invoice", state: { title: "", reference: "" } }] });
+
+        options.onError({ "_oriel_parents.0.title": "The title field is required.", _oriel_parents: "The form behind this one needs attention." });
+        await settle();
+
+        const [parentForm, nestedForm] = [...document.body.querySelectorAll("form")];
+
+        expect(parentForm!.textContent).toContain("The title field is required.");
+        expect(nestedForm!.textContent).toContain("The form behind this one needs attention.");
+        expect(nestedForm!.textContent).not.toContain("The title field is required.");
+    });
+});
+
+describe("the fill-modal effect", () => {
+    it("fills the open parent's drawn fields, and only those", async () => {
+        await host(invoice([draft]));
+
+        shared.page.props.oriel.effects = [{ id: "fill-1", type: "fill-modal", target: "invoice", values: { reference: "INV-42", ghost: "x" } }];
+        await settle();
+
+        expect(input("reference").value).toBe("INV-42");
+        expect(input("ghost")).toBeNull();
+    });
+
+    it("warns and does nothing when no open modal carries the key", async () => {
+        await host(invoice([draft]));
+
+        shared.page.props.oriel.effects = [{ id: "fill-2", type: "fill-modal", target: "elsewhere", values: { reference: "X" } }];
+        await settle();
+
+        expect(input("reference").value).toBe("");
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('"elsewhere", which names no open modal'));
+        consoleSpies.warn.mockClear();
+    });
+});
+
+describe("the scope path", () => {
+    it("re-evaluates a modal reading its parent as it opens, carrying the chain", async () => {
+        await host(invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true })]));
+        await type("title", "April");
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        const [, body] = spies.post.mock.calls.at(-1)! as [string, Record<string, Record<string, unknown>>];
+
+        expect(body[REACTIVE_KEY]).toMatchObject({ action: "generate-reference", parents: [{ key: "invoice", state: { title: "April", reference: "" } }] });
+    });
+
+    it("does not re-evaluate on open a reactive modal that reads no parent, the positive control's pair", async () => {
+        await host(invoice([generate({ reactive: "/invoices/_oriel/reactive" })]));
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        expect(spies.post).not.toHaveBeenCalled();
+    });
+});
+
+describe("the chain follows the opener, not the stack", () => {
+    it("leaves a modal opened beside the parent out of its chain", async () => {
+        // Both are opened from the page, as a click-through modal lets a reader do: the second is
+        // on top of the stack but was not opened from inside the first.
+        await host(invoice([]), { type: "action", key: "beside", props: { label: "Beside", action: "/beside" }, slots: { "modal-footer-actions": [draft] }, children: [textInput("note")] });
+
+        button("Save draft").click();
+        await settle();
+
+        const options = spies.visit.mock.calls.at(-1)![1] as { data?: Record<string, unknown> };
+
+        expect(options.data).toEqual({ _oriel_parents: [{ key: "beside", state: { note: "" } }] });
+    });
+});
+

@@ -17,6 +17,8 @@ import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedE
 import { orielFormKey, orielFormSaveKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
+import { keyedLinks, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
+import type { OrielParentLink } from "@/composables/orielParents";
 import { orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { postFormSave } from "@/lib/formSave";
@@ -26,7 +28,7 @@ import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -77,6 +79,10 @@ const props = withDefaults(
         reactiveRegion?: string;
         /** The row a row action's modal was opened from, named on every round trip. */
         reactiveRecord?: string;
+        /** The modal this form's modal was opened from, whose chain its requests carry (ADR-0113). */
+        parents?: OrielParentLink;
+        /** A modal whose fields read its parents re-evaluates as it opens. */
+        readsParent?: boolean;
         // URL and verb for a non-navigating commit (the same pair `editable` carries
         // on a column); absent on every form that has no non-navigating save.
         save?: { url: string; method?: string };
@@ -320,17 +326,25 @@ function pickRendered(data: Record<string, unknown>, rendered: Set<string>, pref
     return picked;
 }
 
-function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
-    let body = data;
-
-    if (shouldFilterToRenderedFields) {
-        body = pickRendered(body, collectFieldNames(props.node));
-    }
-
-    return { ...body, ...(props.selection?.() ?? {}), ...(props.submitExtras ?? {}) };
+/** The fields' own part of the body: what this form posts as its values, and lends as a parent. */
+function fieldBody(data: Record<string, unknown>): Record<string, unknown> {
+    return shouldFilterToRenderedFields ? pickRendered(data, collectFieldNames(props.node)) : data;
 }
 
-if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields) {
+// The keyed modals this form's modal was opened from, nearest first (ADR-0113). Fixed for the
+// form's life: a modal's opener does not change.
+const parentLinks = keyedLinks(props.parents);
+
+function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
+    return {
+        ...fieldBody(data),
+        ...(props.selection?.() ?? {}),
+        ...(props.submitExtras ?? {}),
+        ...(parentLinks.length > 0 ? { [PARENTS_KEY]: parentPayload(parentLinks) } : {}),
+    };
+}
+
+if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields || parentLinks.length > 0) {
     form.transform((data) => bodyFrom(data as Record<string, unknown>));
 }
 
@@ -713,6 +727,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
             [REACTIVE_ACTION]: action,
             ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
             ...(props.reactiveRecord === undefined ? {} : { [REACTIVE_RECORD]: props.reactiveRecord }),
+            ...(parentLinks.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(parentLinks) } : {}),
         },
     } as unknown as Parameters<typeof router.post>[1];
 
@@ -742,7 +757,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
 // row's modal does so to receive its fields at all. A page form never needs
 // this: an edit screen's values are filled server side before it serializes.
 function reevaluateHeldValues(): void {
-    if (props.reactiveAction !== undefined && (props.reactiveRecord !== undefined || Object.keys(props.prefill ?? {}).length > 0)) {
+    if (props.reactiveAction !== undefined && (props.reactiveRecord !== undefined || props.readsParent === true || Object.keys(props.prefill ?? {}).length > 0)) {
         reevaluate(null);
     }
 }
@@ -1435,6 +1450,24 @@ if (modal) {
     watchEffect(() => {
         modal.processing.value = form.processing || waitingToSubmit.value;
     });
+
+    // What an action nested inside this modal reads of it (ADR-0113). A fill writes only fields
+    // this form draws, as a reader typing them, so a live one reacts.
+    modal.lend?.({
+        state: () => fieldBody(form.data() as Record<string, unknown>),
+        setErrors: (errors) => {
+            (form.setError as (errors: Record<string, string>) => unknown)(errors);
+        },
+        fill: (values) => {
+            const drawn = collectFieldNames(props.node);
+
+            for (const [name, value] of Object.entries(values)) {
+                if (drawn.has(name)) {
+                    context.setValue(name, value);
+                }
+            }
+        },
+    });
 }
 
 const reloadScope = useOrielReloadScope();
@@ -1707,9 +1740,16 @@ function sendSubmit(done: () => void): void {
         onFinish: () => {
             done();
         },
-        onError: () => {
+        onError: (errors) => {
             answeredOwnSubmit.value = true;
             keepOpenThisSubmit.value = false;
+
+            // A parent's failures belong on the parent's fields; the summary stays here.
+            const routed = parentLinks.length > 0 ? routeParentErrors(errors ?? {}, parentLinks) : [];
+
+            if (routed.length > 0) {
+                form.clearErrors(...(routed as Parameters<typeof form.clearErrors>));
+            }
         },
         onSuccess: () => {
             answeredOwnSubmit.value = false;

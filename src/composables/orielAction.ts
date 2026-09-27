@@ -1,8 +1,10 @@
 import type { Ref } from "vue";
-import { ref } from "vue";
+import { inject, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
+import { keyedLinks, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
+import type { OrielParentLink } from "./orielParents";
 import type { SelectionPayload } from "./orielSelection";
 
 export type OrielActionMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -113,16 +115,28 @@ export interface OrielActionProps {
  * group can fire a confirmed item against its own pending flag after the menu closed. A form modal
  * is opened rather than fired, so it never reaches here.
  */
-export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>): void {
+export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>, parent?: OrielParentLink): void {
     if (props.action !== undefined) {
+        const method = props.method ?? "post";
+        // An action drawn inside a modal carries its chain (ADR-0113); a GET carries nothing, since
+        // a query string is logged.
+        const links = method === "get" ? [] : keyedLinks(parent);
+
         router.visit(props.action, {
-            method: props.method ?? "post",
+            method,
+            ...(links.length > 0 ? { data: { [PARENTS_KEY]: parentPayload(links) } as unknown as Record<string, string> } : {}),
             preserveScroll: true,
             onStart: () => {
                 processing.value = true;
             },
             onFinish: () => {
                 processing.value = false;
+            },
+            // A parent's failed validation is painted on the parent's own fields.
+            onError: (errors) => {
+                if (links.length > 0) {
+                    routeParentErrors(errors ?? {}, links);
+                }
             },
         });
 
@@ -186,9 +200,10 @@ export function fireOrielBulkAction(
  */
 export function useOrielAction(props: OrielActionProps): { processing: Ref<boolean>; fire: () => void } {
     const processing = ref(false);
+    const parent = inject(orielParentKey, undefined);
 
     function fire(): void {
-        fireOrielAction(props, processing);
+        fireOrielAction(props, processing, parent);
     }
 
     return { processing, fire };

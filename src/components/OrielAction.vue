@@ -19,6 +19,7 @@ import { type OrielActionProps, useOrielAction } from "@/composables/orielAction
 import { orielFormSaveKey } from "@/composables/orielForm";
 import { useOrielHotkeys } from "@/composables/orielHotkeys";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { outlinedSurface, surfaceColor } from "@/lib/colorVariant";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
@@ -60,6 +61,8 @@ const opensModal = computed(() => hasForm.value || (props.node.slots?.["modal-co
 
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
+// The modal this action is drawn inside, which a modal it opens points back at (ADR-0113).
+const parent = inject(orielParentKey, undefined);
 
 // An action carrying `savesForm` commits its enclosing form through that form's save endpoint
 // rather than navigating or posting a url of its own. Injected optionally, because an action
@@ -118,7 +121,7 @@ function dispatch(): void {
 // create modal opens with no request. Every other action fires its visit.
 function onClick(): void {
     if (opensModal.value) {
-        open(props.node, resolvePrefillUrl(props.node));
+        open(props.node, resolvePrefillUrl(props.node), undefined, undefined, parent);
 
         return;
     }
@@ -140,6 +143,7 @@ function onClick(): void {
     <AlertDialog v-if="confirm">
         <AlertDialogTrigger as-child>
             <Button
+                type="button"
                 :variant="surface.variant"
                 :class="cn(surface.class, props.class)"
                 :disabled="disabled || busy"
@@ -167,8 +171,14 @@ function onClick(): void {
         />
     </AlertDialog>
 
+    <!--
+      type="button": an action drawn inside a form (a modal's footer sits inside its form) is never
+      that form's submit. Without it the click also submitted the enclosing form, whose visit
+      cancelled the action's own.
+    -->
     <Button
         v-else
+        type="button"
         :variant="surface.variant"
         :class="cn(surface.class, props.class)"
         :disabled="disabled || busy"

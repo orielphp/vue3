@@ -14,6 +14,9 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import type { OrielActionModal } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey, resolvePrefillData } from "@/composables/orielModals";
+import type { OrielParentForm } from "@/composables/orielModals";
+import { orielParentKey, registerOpenLink } from "@/composables/orielParents";
+import type { OrielParentLink } from "@/composables/orielParents";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
 import { modalWidthClass } from "@/lib/modalWidth";
@@ -49,6 +52,8 @@ const props = defineProps<{
     // The region the action was opened from, named on this modal's re-evaluation so the server
     // builds that scope alone.
     region?: string;
+    // The modal the opener was drawn inside (ADR-0113).
+    parent?: OrielParentLink;
 }>();
 
 const emit = defineEmits<{ close: []; closeAll: [] }>();
@@ -350,7 +355,32 @@ function guardCloseAutoFocus(event: Event): void {
     }
 }
 
-provide(orielModalKey, { keepOpen: keepOpen.value, processing, close: requestClose, succeeded: onSucceeded });
+// This modal as a parent: an action drawn inside it reads the form's values through this link, and
+// a modal it opens points back at it (ADR-0113).
+let lentForm: OrielParentForm | undefined;
+const link: OrielParentLink = {
+    key: props.node.key,
+    state: () => lentForm?.state() ?? {},
+    setErrors: (errors) => lentForm?.setErrors(errors),
+    fill: (values) => lentForm?.fill(values),
+    parent: props.parent,
+};
+
+provide(orielParentKey, link);
+onBeforeUnmount(registerOpenLink(link));
+
+// A modal reading its parents re-evaluates as it opens, carrying the chain.
+const readsParent = computed(() => props.node.props?.readsParent === true);
+
+provide(orielModalKey, {
+    keepOpen: keepOpen.value,
+    processing,
+    close: requestClose,
+    succeeded: onSucceeded,
+    lend: (form) => {
+        lentForm = form;
+    },
+});
 
 // A server close effect marks this entry closing; run the same animated close as a user dismissal
 // rather than an instant unmount.
@@ -442,6 +472,8 @@ onMounted(load);
                         :reactive-action="reactiveAction"
                         :reactive-region="region"
                         :reactive-record="record"
+                        :parents="parent"
+                        :reads-parent="readsParent"
                         @reevaluated="onReevaluated"
                         @reset="onReset"
                     >
