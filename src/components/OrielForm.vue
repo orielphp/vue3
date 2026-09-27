@@ -9,7 +9,7 @@ export default {
 
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -28,7 +28,7 @@ import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -252,6 +252,10 @@ function collectFieldNames(node: OrielNode): Set<string> {
 
 const initialData: Record<string, FieldValue> = {};
 collectFieldData(props.node, initialData);
+
+// What this form seeded at first paint, before any prefill: a field still holding it is untouched.
+const seeded = JSON.stringify(initialData);
+const prefilled = new Set(Object.keys(props.prefill ?? {}));
 
 // A prefill overrides the registry defaults for the fields it names, leaving any
 // field it omits at its default. Nothing validates it against the schema on
@@ -722,11 +726,6 @@ function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
  * only for the action keeps the envelope exactly as it was.
  */
 function reevaluateModal(url: string, name: string | null, action: string): void {
-    // A pass naming a field is not the open pass, whether or not the open pass ever answered.
-    if (name !== null) {
-        openPassKeeps = undefined;
-    }
-
     const body = {
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,
@@ -735,6 +734,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
             ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
             ...(props.reactiveRecord === undefined ? {} : { [REACTIVE_RECORD]: props.reactiveRecord }),
             ...(scopeLinks.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(scopeLinks) } : {}),
+            ...(opening ? { [REACTIVE_OPENING]: untouchedFields() } : {}),
         },
     } as unknown as Parameters<typeof router.post>[1];
 
@@ -762,10 +762,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
 
             emit("reevaluated", typeof scope === "object" && scope !== null ? (scope as OrielNode) : null);
 
-            // Applied by the node watcher before this runs; a later answer is not an open pass.
-            void nextTick(() => {
-                openPassKeeps = undefined;
-            });
+            opening = false;
         },
     });
 }
@@ -775,13 +772,20 @@ function reevaluateModal(url: string, name: string | null, action: string): void
 // values rather than the literal defaults its first paint was built from, and a
 // row's modal does so to receive its fields at all. A page form never needs
 // this: an edit screen's values are filled server side before it serializes.
-// A prefill is data: the open pass of a modal reading its parents writes a parent-drawn value only
-// over a default.
-let openPassKeeps: ReadonlySet<string> | undefined;
+// A modal reading its parents is opening until an answer lands: its passes name the fields still at
+// their first-paint seed, which only this form knows (a toggle's null default is seeded false), and
+// the server writes the parent-drawn default into those. A prefill is data, so it is never named.
+let opening = false;
+
+function untouchedFields(): string[] {
+    const first = JSON.parse(seeded) as Record<string, unknown>;
+
+    return [...formKeys].filter((name) => !prefilled.has(name) && JSON.stringify(fields[name]) === JSON.stringify(first[name]));
+}
 
 function reevaluateHeldValues(): void {
     if (props.reactiveAction !== undefined && (props.reactiveRecord !== undefined || props.readsParent === true || Object.keys(props.prefill ?? {}).length > 0)) {
-        openPassKeeps = props.readsParent === true ? new Set(Object.keys(props.prefill ?? {})) : undefined;
+        opening = props.readsParent === true;
         reevaluate(null);
     }
 }
@@ -907,9 +911,6 @@ async function sendSave(target: { url: string; method?: string }): Promise<void>
     runBeforeSubmit();
 
     const body = bodyFrom(form.data() as Record<string, unknown>);
-
-    // Noted where a request leaves, not in bodyFrom(), which a Precognition validate runs too.
-    noteDispatch(parentLinks);
     const sent = fieldsIn(body);
 
     try {
@@ -1357,7 +1358,7 @@ watch(
         // that value. Everything else is left alone so a keystroke that raced the
         // request survives it.
         for (const path of props.reactiveWrites ?? []) {
-            if (Object.prototype.hasOwnProperty.call(revealed, path) && !openPassKeeps?.has(path)) {
+            if (Object.prototype.hasOwnProperty.call(revealed, path)) {
                 fields[path] = revealed[path] as FieldValue;
             }
         }
@@ -1759,6 +1760,8 @@ function sendSubmit(done: () => void): void {
 
     let started = false;
 
+    // Noted where the submit leaves, not in bodyFrom(), which a Precognition validate runs too. A
+    // page form's non-navigating save carries no chain and notes nothing.
     noteDispatch(parentLinks);
 
     form.submit({

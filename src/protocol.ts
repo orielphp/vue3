@@ -71,6 +71,13 @@ export const REACTIVE_FORM = "form";
 export const REACTIVE_PARENTS = "parents";
 
 /**
+ * The payload member naming, until a nested modal's first answer lands, the fields still holding
+ * what the renderer seeded at first paint, matching `Oriel\Oriel\Page::REACTIVE_OPENING_KEY`. A
+ * default drawn from the parents is written into exactly those.
+ */
+export const REACTIVE_OPENING = "opening";
+
+/**
  * The page prop a page form's re-evaluation is answered under, matching
  * `Oriel\Oriel\Page::FORM_SCOPE_PROP`: the one form the request named, built
  * against its posted state, beside an envelope the server leaves unbuilt.
