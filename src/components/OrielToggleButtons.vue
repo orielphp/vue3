@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants, type ButtonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOrielField } from "@/composables/orielForm";
 import { surfaceColor } from "@/lib/colorVariant";
@@ -42,6 +42,9 @@ const props = defineProps<
         grouped?: boolean;
         hiddenButtonLabels?: boolean;
         columns?: number;
+        gridDirection?: "row" | "column";
+        fullWidth?: boolean;
+        size?: string;
         default?: string | number | boolean | Array<string | number | boolean>;
         node?: OrielNode;
     }
@@ -83,32 +86,49 @@ function select(value: ToggleOption["value"], checked: boolean): void {
 }
 
 /**
+ * v5's five button sizes over the vendored four; `xl` is `lg` one step taller, as v5's `fi-size-xl`
+ * pads past `fi-size-lg`. v5 shrinks the icon at xs and sm only.
+ */
+const BUTTON_SIZES: Record<string, { variant: ButtonVariants["size"]; class?: string }> = {
+    xs: { variant: "xs" },
+    sm: { variant: "sm" },
+    md: { variant: "default" },
+    lg: { variant: "lg" },
+    xl: { variant: "lg", class: "h-10 px-3" },
+};
+
+const buttonSize = computed(() => BUTTON_SIZES[props.size ?? "md"] ?? BUTTON_SIZES.md!);
+const iconClass = computed(() => (props.size === "xs" || props.size === "sm" ? "shrink-0" : "size-4 shrink-0"));
+
+/**
  * The button treatment. An unselected option is an outline button whatever its colour, since a row
  * painted in every option's colour says nothing about which is chosen; colour is what selection
  * looks like, as in v5's `fi-btn` states.
  */
 function surfaceFor(value: ToggleOption["value"]): string {
+    const size = buttonSize.value;
+
     if (!isSelected(value)) {
-        return cn(buttonVariants({ variant: "outline" }));
+        return cn(buttonVariants({ variant: "outline", size: size.variant }), size.class);
     }
 
     const surface = surfaceColor(props.colors?.[keyOf(value)], "toggle button");
 
-    return cn(buttonVariants({ variant: surface.variant }), surface.class);
+    return cn(buttonVariants({ variant: surface.variant, size: size.variant }), size.class, surface.class);
 }
 
 const containerClass = computed(() => {
     if (props.grouped === true) {
         // One segmented bar: the buttons share edges, so only the outer corners round and inner
         // borders collapse into one.
-        return "flex w-fit flex-row items-stretch [&>*>label]:rounded-none [&>*:first-child>label]:rounded-l-md [&>*:last-child>label]:rounded-r-md [&>*:not(:first-child)>label]:-ms-px";
+        return cn("flex flex-row items-stretch [&>*>label]:rounded-none [&>*:first-child>label]:rounded-l-md [&>*:last-child>label]:rounded-r-md [&>*:not(:first-child)>label]:-ms-px", props.fullWidth ? "w-full [&>*]:grow [&>*>label]:w-full" : "w-fit");
     }
 
     if (props.inline === true) {
         return "flex flex-row flex-wrap gap-3";
     }
 
-    return "grid gap-3";
+    return flowsDown.value ? "block" : "grid gap-3";
 });
 
 /**
@@ -119,20 +139,37 @@ const containerClass = computed(() => {
  * measures the span, which is the element that overflows, with no tolerance.
  */
 const truncates = computed(() => props.grouped !== true && props.inline !== true);
-const optionWrapperClass = computed(() => (truncates.value ? "relative min-w-0" : "relative shrink-0"));
+
+/** v5 fills `columns(n)` down each column (CSS multi-column) unless told `row`; never inline or grouped. */
+const flowsDown = computed(() => truncates.value && (props.columns ?? 1) > 1 && props.gridDirection !== "row");
+
+const optionWrapperClass = computed(() => {
+    if (!truncates.value) {
+        return cn("relative shrink-0", props.inline === true && props.fullWidth ? "grow" : "");
+    }
+
+    return cn("relative min-w-0", flowsDown.value ? "mb-3 break-inside-avoid" : "");
+});
 const wordClass = computed(() => (truncates.value ? "truncate" : ""));
+
+/** A grid button is as wide as its word, as in v5, capped at its track so a long word truncates. */
 const labelClass = computed(() =>
     cn(
         "cursor-pointer peer-focus-visible:ring-ring/50 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-disabled:pointer-events-none peer-disabled:opacity-50",
-        truncates.value ? "w-full" : "",
+        truncates.value ? (props.fullWidth ? "w-full" : "max-w-full") : "",
+        props.inline === true && props.fullWidth ? "w-full" : "",
     ),
 );
 
-const gridStyle = computed(() =>
-    props.grouped !== true && props.inline !== true && props.columns !== undefined
-        ? { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` }
-        : undefined,
-);
+const gridStyle = computed(() => {
+    if (!truncates.value || props.columns === undefined) {
+        return undefined;
+    }
+
+    return flowsDown.value
+        ? { columnCount: props.columns, columnGap: "0.75rem" }
+        : { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` };
+});
 </script>
 
 <template>
@@ -199,7 +236,7 @@ const gridStyle = computed(() =>
                                     :data-oriel-toggle-button="keyOf(option.value)"
                                     :data-state="isSelected(option.value) ? 'on' : 'off'"
                                 >
-                                    <component :is="resolveIcon(icons[keyOf(option.value)]!)" v-if="icons?.[keyOf(option.value)]" class="size-4 shrink-0" aria-hidden="true" />
+                                    <component :is="resolveIcon(icons[keyOf(option.value)]!)" v-if="icons?.[keyOf(option.value)]" aria-hidden="true" :class="iconClass" />
                                     <span v-if="!hiddenButtonLabels" :class="wordClass">{{ option.label }}</span>
                                 </label>
                             </TooltipTrigger>
@@ -219,7 +256,7 @@ const gridStyle = computed(() =>
                         :data-oriel-toggle-button="keyOf(option.value)"
                         :data-state="isSelected(option.value) ? 'on' : 'off'"
                     >
-                        <component :is="resolveIcon(icons[keyOf(option.value)]!)" v-if="icons?.[keyOf(option.value)]" class="size-4 shrink-0" aria-hidden="true" />
+                        <component :is="resolveIcon(icons[keyOf(option.value)]!)" v-if="icons?.[keyOf(option.value)]" aria-hidden="true" :class="iconClass" />
                         <span v-if="!hiddenButtonLabels" :class="wordClass">{{ option.label }}</span>
                     </label>
                 </div>

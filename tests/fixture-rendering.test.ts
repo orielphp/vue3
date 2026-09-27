@@ -3102,6 +3102,16 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((wrapper.get('[data-oriel-toggle-button="email"]').element as HTMLElement).dataset.state).toBe("on");
     },
 
+    "nodes/toggle-buttons-sizing.json": () => {
+        const node = loadFixture<OrielNode>("nodes/toggle-buttons-sizing.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // Row lays the grid across; fullWidth fills each track; lg is the vendored lg height.
+        const group = wrapper.get('[data-slot="toggle-buttons"]');
+        expect(group.attributes("style")).toContain("repeat(2, minmax(0, 1fr))");
+        expect(wrapper.get('[data-oriel-toggle-button="low"]').classes()).toEqual(expect.arrayContaining(["w-full", "h-9"]));
+    },
+
     "nodes/checkbox-list.json": () => {
         const node = loadFixture<OrielNode>("nodes/checkbox-list.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
