@@ -5,6 +5,7 @@ import {
     AlignLeft,
     AlignRight,
     Bold,
+    Braces,
     Code,
     Code2,
     ArrowDownToLine,
@@ -36,16 +37,20 @@ import {
     Trash2,
     Underline,
     Undo2,
+    X,
 } from "@lucide/vue";
 import type { Component } from "vue";
-import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from "vue";
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
+import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
 import { isDisplayBeltUri } from "@/lib/richLinkBelt";
 import { sendForm } from "@/lib/nonVisit";
+import type { MergeTagDependencies, MergeTagItem, SuggestionProps } from "@/lib/richMergeTag";
+import { createMergeTag, MERGE_TAG, MERGE_TAG_DRAG_TYPE } from "@/lib/richMergeTag";
 
 /**
  * The rich text editor.
@@ -77,6 +82,9 @@ const props = defineProps<OrielFieldProps & {
     fileAttachmentsMethod?: string;
     fileAttachmentsAcceptedFileTypes?: string[];
     fileAttachmentsMaxSize?: number;
+    /** Tag id to label, as core normalizes v5's list or map. */
+    mergeTags?: Record<string, string>;
+    activePanel?: string;
     /**
      * Chrome resolved on the server. The English fallbacks let a hand-built node (a test, a
      * fixture) render named controls.
@@ -109,6 +117,7 @@ const ICONS: Record<string, Component> = {
     horizontalRule: Minus,
     table: Table,
     attachFiles: Paperclip,
+    mergeTags: Braces,
     clearFormatting: Eraser,
     undo: Undo2,
     redo: Redo2,
@@ -155,6 +164,9 @@ const FALLBACKS: Record<string, string> = {
     horizontalRule: "Divider",
     table: "Table",
     attachFiles: "Attach a file",
+    mergeTags: "Merge tags",
+    closePanel: "Close panel",
+    noMergeTagSearchResults: "No merge tag results.",
     clearFormatting: "Clear formatting",
     undo: "Undo",
     redo: "Redo",
@@ -194,6 +206,9 @@ const TABLE_TOOLS = [
 
 const hasAttachments = computed(() => typeof props.fileAttachmentsUrl === "string");
 
+const mergeTags = computed<Record<string, string>>(() => props.mergeTags ?? {});
+const hasMergeTags = computed(() => Object.keys(mergeTags.value).length > 0);
+
 /**
  * Mirrors RichEditor::defaultToolbarButtons(), including its attachFiles conditional. Absent means
  * the default; an empty array means no toolbar, a real state core serializes.
@@ -208,7 +223,7 @@ const groups = computed<string[][]>(() => {
         ["h2", "h3"],
         ["alignStart", "alignCenter", "alignEnd"],
         ["blockquote", "codeBlock", "bulletList", "orderedList"],
-        hasAttachments.value ? ["table", "attachFiles"] : ["table"],
+        ["table", ...(hasAttachments.value ? ["attachFiles"] : []), ...(hasMergeTags.value ? ["mergeTags"] : [])],
         ["undo", "redo"],
     ];
 });
@@ -254,7 +269,8 @@ interface ChainLike {
     redo(): ChainLike;
     setLink(attributes: { href: string }): ChainLike;
     unsetLink(): ChainLike;
-    setImage(attributes: { src: string; alt?: string }): ChainLike;
+    setImage(attributes: { src: string; alt?: string; id?: string }): ChainLike;
+    insertContent(content: unknown): ChainLike;
     addColumnBefore(): ChainLike;
     addColumnAfter(): ChainLike;
     deleteColumn(): ChainLike;
@@ -276,6 +292,7 @@ interface EditorLike {
     on(event: string, handler: () => void): void;
     destroy(): void;
     setEditable(editable: boolean): void;
+    view: { dom: HTMLElement };
 }
 
 /**
@@ -288,6 +305,7 @@ const editor = shallowRef<EditorLike | null>(null);
 let unmounted = false;
 const inTable = ref(false);
 const activeButtons = ref<Record<string, boolean>>({});
+const panelOpen = ref(props.activePanel === "mergeTags");
 const attaching = ref(false);
 const attachmentError = ref<string | null>(null);
 
@@ -334,7 +352,7 @@ onMounted(async () => {
         return;
     }
 
-    const [{ Editor }, { StarterKit }, subscript, superscript, textAlign, image, table] = await Promise.all([
+    const [core, { StarterKit }, subscript, superscript, textAlign, image, table] = await Promise.all([
         import("@tiptap/core"),
         import("@tiptap/starter-kit"),
         import("@tiptap/extension-subscript"),
@@ -343,6 +361,9 @@ onMounted(async () => {
         import("@tiptap/extension-image"),
         import("@tiptap/extension-table"),
     ]);
+
+    // Loaded only for a field that declares tags.
+    const mergeTagExtension = hasMergeTags.value ? await loadMergeTag(core as unknown as MergeTagDependencies) : null;
 
     // Unmounted while Tiptap loaded, so there is nothing to attach to.
     if (unmounted) {
@@ -377,7 +398,22 @@ onMounted(async () => {
         },
     }).configure({ types: ["heading", "paragraph"], alignments: ALIGNMENTS });
 
-    const instance = new Editor({
+    // `data-id` names a stored file whose URL the server re-signs on every render.
+    const ImageWithId = image.Image.extend({
+        addAttributes() {
+            return {
+                ...(this as unknown as { parent?: () => Record<string, unknown> }).parent?.(),
+                id: {
+                    default: null,
+                    parseHTML: (element: HTMLElement) => element.getAttribute("data-id"),
+                    renderHTML: (attributes: Record<string, unknown>) =>
+                        typeof attributes.id === "string" ? { "data-id": attributes.id } : {},
+                },
+            };
+        },
+    });
+
+    const instance = new core.Editor({
         element: surface.value,
         editable: props.disabled !== true,
         content: model.value ?? "",
@@ -394,8 +430,9 @@ onMounted(async () => {
             subscript.Subscript,
             superscript.Superscript,
             AlignByClass,
-            image.Image,
+            ImageWithId,
             table.TableKit.configure({ table: { resizable: false } }),
+            ...(mergeTagExtension === null ? [] : [mergeTagExtension as typeof ImageWithId]),
         ],
         editorProps: {
             attributes: {
@@ -433,6 +470,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
     unmounted = true;
+    unmountSuggestion?.();
     editor.value?.destroy();
     editor.value = null;
 });
@@ -476,6 +514,12 @@ function run(apply: (chain: ChainLike) => ChainLike) {
 }
 
 function onToolbarAction(button: string) {
+    if (button === "mergeTags") {
+        panelOpen.value = !panelOpen.value;
+
+        return;
+    }
+
     if (button === "attachFiles") {
         fileInput.value?.click();
 
@@ -600,7 +644,8 @@ async function onFileChosen(event: Event) {
         return;
     }
 
-    const returned = (result.data as { url?: unknown } | null)?.url;
+    const data = result.data as { url?: unknown; id?: unknown } | null;
+    const returned = data?.url;
 
     if (typeof returned !== "string") {
         attachmentError.value = t("attachment_failed");
@@ -610,7 +655,160 @@ async function onFileChosen(event: Event) {
 
     // The alt text is the file's name, as in the markdown editor. v5 offers an alt field
     // defaulting to empty, permitting an image with no accessible name; this never produces one.
-    run((c) => c.setImage({ src: returned, alt: file.name }));
+    const fileId = typeof data?.id === "string" && data.id !== "" ? data.id : undefined;
+    run((c) => c.setImage({ src: returned, alt: file.name, ...(fileId === undefined ? {} : { id: fileId }) }));
+}
+
+// Merge tags: v5's panel, its `{{` list and its drag.
+
+async function loadMergeTag(core: MergeTagDependencies): Promise<unknown> {
+    const [{ Suggestion }, { Plugin, PluginKey }] = await Promise.all([
+        import("@tiptap/suggestion"),
+        import("@tiptap/pm/state"),
+    ]);
+
+    return createMergeTag(
+        { Node: core.Node, mergeAttributes: core.mergeAttributes, Plugin, PluginKey, Suggestion } as unknown as MergeTagDependencies,
+        () => mergeTags.value,
+        { onStart: startSuggestion, onUpdate: updateSuggestion, onKeyDown: suggestionKeydown, onExit: endSuggestion },
+        "mx-0.5 inline-block whitespace-nowrap rounded-sm bg-muted px-1 font-medium text-foreground",
+    );
+}
+
+function insertMergeTag(tagId: string) {
+    run((c) => c.insertContent([{ type: MERGE_TAG, attrs: { id: tagId } }, { type: "text", text: " " }]));
+}
+
+function onMergeTagDragStart(event: DragEvent, tagId: string) {
+    event.dataTransfer?.setData(MERGE_TAG_DRAG_TYPE, tagId);
+    event.dataTransfer?.setData("text/plain", `{{ ${mergeTags.value[tagId] ?? tagId} }}`);
+}
+
+function closePanel() {
+    panelOpen.value = false;
+    editor.value?.chain().focus().run();
+}
+
+const panelId = `${id}-merge-tags-panel`;
+const suggestionId = `${id}-merge-tags`;
+const optionId = (index: number) => `${id}-merge-tag-${index}`;
+
+const suggestion = ref<{ items: MergeTagItem[]; selected: number } | null>(null);
+const suggestionPopup = ref<HTMLElement | null>(null);
+let chooseItem: ((item: MergeTagItem) => void) | null = null;
+let unmountSuggestion: (() => void) | null = null;
+
+/**
+ * The surface stays `role="textbox"` while the list is open, so the list is announced through the
+ * ARIA a textbox may carry (`aria-autocomplete`, `aria-controls`, `aria-activedescendant`) plus a
+ * polite live region, since not every screen reader follows an active descendant from a textbox.
+ * v5's list carries no ARIA at all.
+ */
+function describeSuggestion() {
+    const surfaceElement = editor.value?.view.dom;
+
+    if (surfaceElement === undefined) {
+        return;
+    }
+
+    const state = suggestion.value;
+
+    if (state === null) {
+        ["aria-autocomplete", "aria-controls", "aria-activedescendant"].forEach((name) => surfaceElement.removeAttribute(name));
+
+        return;
+    }
+
+    surfaceElement.setAttribute("aria-autocomplete", "list");
+    surfaceElement.setAttribute("aria-controls", suggestionId);
+
+    if (state.items.length > 0) {
+        surfaceElement.setAttribute("aria-activedescendant", optionId(state.selected));
+    } else {
+        surfaceElement.removeAttribute("aria-activedescendant");
+    }
+}
+
+const suggestionAnnouncement = computed(() => {
+    const state = suggestion.value;
+
+    if (state === null) {
+        return "";
+    }
+
+    const item = state.items[state.selected];
+
+    return item === undefined ? t("noMergeTagSearchResults") : `${item.label}, ${state.selected + 1} / ${state.items.length}`;
+});
+
+async function startSuggestion(list: SuggestionProps) {
+    suggestion.value = { items: list.items, selected: 0 };
+    chooseItem = list.command;
+    describeSuggestion();
+
+    await nextTick();
+
+    if (suggestionPopup.value !== null && suggestion.value !== null) {
+        unmountSuggestion = list.mount(suggestionPopup.value);
+    }
+}
+
+function updateSuggestion(list: SuggestionProps) {
+    const selected = suggestion.value?.selected ?? 0;
+
+    suggestion.value = { items: list.items, selected: selected < list.items.length ? selected : 0 };
+    chooseItem = list.command;
+    describeSuggestion();
+}
+
+function endSuggestion() {
+    unmountSuggestion?.();
+    unmountSuggestion = null;
+    chooseItem = null;
+    suggestion.value = null;
+    describeSuggestion();
+}
+
+function chooseSuggestion(index: number) {
+    const item = suggestion.value?.items[index];
+
+    if (item !== undefined) {
+        chooseItem?.(item);
+    }
+}
+
+function suggestionKeydown(event: KeyboardEvent): boolean {
+    const state = suggestion.value;
+
+    if (state === null) {
+        return false;
+    }
+
+    const count = state.items.length;
+
+    switch (event.key) {
+        case "ArrowDown":
+        case "ArrowUp":
+            if (count > 0) {
+                state.selected = (state.selected + (event.key === "ArrowDown" ? 1 : count - 1)) % count;
+                describeSuggestion();
+            }
+
+            return true;
+        case "Enter":
+        case "Tab":
+            if (count === 0) {
+                return false;
+            }
+
+            chooseSuggestion(state.selected);
+
+            return true;
+        case "Escape":
+            return true;
+        default:
+            return false;
+    }
 }
 </script>
 
@@ -624,16 +822,54 @@ async function onFileChosen(event: Event) {
           The field-level class distinguishes this editor's toolbar from the markdown editor's on
           one page, since both are named "Formatting".
         -->
-        <div class="oriel-rich-field flex flex-col">
+        <div class="oriel-rich-field relative flex flex-col">
             <OrielEditorToolbar
                 :groups="groups"
                 :icons="ICONS"
                 :disabled="disabled"
                 :labels="buttonLabels"
                 :active="activeButtons"
+                :expanded="hasMergeTags ? { mergeTags: panelOpen } : undefined"
                 :toolbar-label="t('toolbar')"
                 @action="onToolbarAction"
             />
+
+            <div
+                v-if="hasMergeTags && panelOpen"
+                :id="panelId"
+                role="region"
+                :aria-label="t('mergeTags')"
+                data-slot="rich-merge-tags"
+                class="border border-b-0 border-input px-3 py-2"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-medium text-foreground">{{ t("mergeTags") }}</p>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        class="size-7 text-muted-foreground hover:text-foreground"
+                        :aria-label="t('closePanel')"
+                        @click="closePanel"
+                    >
+                        <X aria-hidden="true" />
+                    </Button>
+                </div>
+                <ul class="mt-1 flex flex-wrap gap-1.5">
+                    <li v-for="(tagLabel, tagId) in mergeTags" :key="tagId">
+                        <button
+                            type="button"
+                            draggable="true"
+                            :disabled="disabled"
+                            class="rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                            @click="insertMergeTag(String(tagId))"
+                            @dragstart="onMergeTagDragStart($event, String(tagId))"
+                        >
+                            {{ tagLabel }}
+                        </button>
+                    </li>
+                </ul>
+            </div>
 
             <!--
               Docked rather than floating (see the file docblock), and rendered only while the
@@ -655,6 +891,31 @@ async function onFileChosen(event: Event) {
                 class="oriel-rich-editor rounded-b-md border border-input"
                 :data-invalid="error ? true : undefined"
             />
+
+            <div
+                v-if="suggestion"
+                :id="suggestionId"
+                ref="suggestionPopup"
+                class="z-50 min-w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+            >
+                <ul v-if="suggestion.items.length > 0" role="listbox" :aria-label="t('mergeTags')">
+                    <li
+                        v-for="(item, index) in suggestion.items"
+                        :id="optionId(index)"
+                        :key="item.id"
+                        role="option"
+                        :aria-selected="index === suggestion.selected"
+                        class="cursor-pointer rounded-sm px-2 py-1.5 text-sm"
+                        :class="index === suggestion.selected ? 'bg-accent text-accent-foreground' : undefined"
+                        @mousedown.prevent
+                        @click="chooseSuggestion(index)"
+                    >
+                        {{ item.label }}
+                    </li>
+                </ul>
+                <p v-else class="px-2 py-1.5 text-sm text-muted-foreground">{{ t("noMergeTagSearchResults") }}</p>
+            </div>
+            <span v-if="hasMergeTags" class="sr-only" aria-live="polite">{{ suggestionAnnouncement }}</span>
 
             <p v-if="attaching" class="mt-2 text-sm text-muted-foreground">
                 {{ t("attaching").replace(":name", "") }}
