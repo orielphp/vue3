@@ -123,4 +123,26 @@ describe("the mergeTag node", () => {
         expect(handlers.some((handler) => handler(instance.view, drop(MERGE_TAG_DRAG_TYPE, "undeclared")))).toBe(false);
         expect(handlers.some((handler) => handler(instance.view, drop(MERGE_TAG_DRAG_TYPE, "name")))).toBe(true);
     });
+
+    it("treats inherited keys as undeclared, for the drop and for the label", () => {
+        const instance = makeEditor("<p>Hi <span data-type=\"mergeTag\" data-id=\"constructor\"></span></p>");
+        const handlers: Array<(view: unknown, event: unknown) => boolean> = [];
+        instance.view.someProp("handleDrop", (handler) => {
+            handlers.push(handler as (view: unknown, event: unknown) => boolean);
+
+            return false;
+        });
+        const drop = (value: string) => ({
+            clientX: 0,
+            clientY: 0,
+            preventDefault: () => {},
+            dataTransfer: { getData: (asked: string) => (asked === MERGE_TAG_DRAG_TYPE ? value : "") },
+        });
+
+        for (const key of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+            expect(handlers.some((handler) => handler(instance.view, drop(key)))).toBe(false);
+        }
+
+        expect(instance.view.dom.querySelector("span[data-type=\"mergeTag\"]")?.textContent).toBe("{{ constructor }}");
+    });
 });
