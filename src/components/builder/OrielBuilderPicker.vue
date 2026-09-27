@@ -175,7 +175,6 @@ function onPick(event: Event, template: OrielNode): void {
                 <ListboxFilter
                     v-model="draft"
                     auto-focus
-                    type="search"
                     :placeholder="searchPrompt"
                     :aria-label="searchPrompt"
                     class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
