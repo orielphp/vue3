@@ -376,7 +376,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     }
 
     function move(from: number, to: number): void {
-        if (to < 0 || to >= items.value.length) {
+        if (options.disabled() || to < 0 || to >= items.value.length) {
             return;
         }
 
@@ -398,6 +398,10 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
     /** The reorder itself, driven by item id so it never reads a DOM position. */
     function applyOrder(sequence: readonly number[]): void {
+        if (options.disabled()) {
+            return;
+        }
+
         const positionOf = new Map(items.value.map((item, position) => [item.id, position]));
         const ordered = sequence
             .map((id) => positionOf.get(id))

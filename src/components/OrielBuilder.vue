@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp, Copy, GripVertical, X } from "@lucide/vue";
+import { ChevronDown, ChevronUp, Copy, X } from "@lucide/vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
-import { computed, inject, nextTick, provide, ref, useId, watchEffect } from "vue";
+import { computed, inject, provide, ref, useId, watchEffect } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import { Button } from "@/components/ui/button";
 import OrielBuilderPicker from "@/components/builder/OrielBuilderPicker.vue";
+import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
 import { gridColumnsClasses } from "@/lib/gridClasses";
+import { resolveIcon } from "@/lib/iconRegistry";
 import { precognitionPatterns, rowFromNodes, templateFor, templateItems, withIndex } from "@/lib/itemFields";
 import { pickerWidthClass as pickerWidth } from "@/lib/pickerWidth";
 import type { OrielNode } from "@/protocol";
@@ -42,6 +44,8 @@ interface Translations {
     picker_label: string;
     unknown_block: string;
     reorder?: string;
+    move_up?: string;
+    move_down?: string;
     clone?: string;
     collapse?: string;
     expand?: string;
@@ -50,14 +54,20 @@ interface Translations {
     no_search_results?: string;
 }
 
-// `itemHeaders` and `truncateLabel` default to true and reach the wire only when off. Vue coerces
-// an absent boolean prop to `false`, so withDefaults restores the true default.
+// The true-by-default flags reach the wire only when off. Vue coerces an absent boolean prop to
+// `false`, so withDefaults restores the true default.
 const props = withDefaults(
     defineProps<OrielFieldProps & {
     node: OrielNode;
     minItems?: number;
     maxItems?: number;
     reorderable?: boolean;
+    reorderableWithButtons?: boolean;
+    reorderableWithDragAndDrop?: boolean;
+    addable?: boolean;
+    deletable?: boolean;
+    /** v5's blockIcons(): each block's icon beside its heading. */
+    blockIcons?: boolean;
     collapsible?: boolean;
     collapsed?: boolean;
     cloneable?: boolean;
@@ -79,7 +89,16 @@ const props = withDefaults(
     searchDebounce?: number;
     translations?: Partial<Translations>;
     }>(),
-    { itemHeaders: true, truncateLabel: true, blockLabels: true, blockNumbers: true },
+    {
+        itemHeaders: true,
+        truncateLabel: true,
+        blockLabels: true,
+        blockNumbers: true,
+        reorderable: true,
+        reorderableWithDragAndDrop: true,
+        addable: true,
+        deletable: true,
+    },
 );
 
 const pickerWidthClass = computed(() => pickerWidth(props.blockPickerWidth, "blockPickerWidth"));
@@ -119,6 +138,8 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
         picker_label: "Choose a block type",
         unknown_block: "This block type (:type) is no longer available, and its content is kept as it was saved.",
         reorder: "Reorder block :position",
+        move_up: "Move block :position up",
+        move_down: "Move block :position down",
         clone: "Duplicate block :position",
         collapse: "Collapse block :position",
         expand: "Expand block :position",
@@ -269,22 +290,28 @@ watchEffect(() => {
     }
 });
 
-function onReorderKeydown(event: KeyboardEvent, position: number): void {
-    const id = items.value[position]?.id;
+/** Core folds addable() into cloneable(), and drops reorderable when neither control would draw. */
+const showGrip = computed(() => props.reorderable && props.reorderableWithDragAndDrop);
+const showMoveButtons = computed(() => props.reorderable && props.reorderableWithButtons === true);
+const hasReorder = computed(() => showGrip.value || showMoveButtons.value);
 
-    if (event.key === "ArrowUp") {
-        event.preventDefault();
-        move(position, position - 1);
-    } else if (event.key === "ArrowDown") {
-        event.preventDefault();
-        move(position, position + 1);
-    } else {
-        return;
-    }
+function iconOf(item: CollectionItem): string | null {
+    const icon = templateFor(props.node, item.blockType ?? "")?.props?.icon;
 
-    if (id !== undefined) {
-        void focusGrip(id);
-    }
+    return typeof icon === "string" ? icon : null;
+}
+
+/** v5 draws the header only when something is in it, so an emptied one leaves no bare rule. */
+function hasHeader(entry: { item: CollectionItem; unknown: boolean }): boolean {
+    return (
+        props.itemHeaders &&
+        (hasReorder.value ||
+            (props.blockIcons === true && iconOf(entry.item) !== null) ||
+            props.blockLabels ||
+            props.collapsible === true ||
+            (props.cloneable === true && !entry.unknown) ||
+            props.deletable)
+    );
 }
 
 provide(orielFormKey, collection.nestedContext);
@@ -328,7 +355,7 @@ const list = ref<HTMLElement | null>(null);
 let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
 useSortable(
-    () => (props.reorderable === true ? list.value : null),
+    () => (showGrip.value && props.disabled !== true ? list.value : null),
     [],
     {
         watchElement: true,
@@ -356,16 +383,11 @@ useSortable(
     },
 );
 
-/** Focus follows the grip, keyed by item id so it rides the moved block. */
-async function focusGrip(id: number): Promise<void> {
-    await nextTick();
-
-    list.value?.querySelector<HTMLElement>(`[data-item-id="${id}"] [data-oriel-builder-grip]`)?.focus();
-}
 </script>
 
 <template>
-    <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-builder">
+    <!-- data-oriel-builder carries the field name, one anchor per field, as data-oriel-repeater does. -->
+    <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-builder" :data-oriel-builder="name">
         <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
         </FieldLabel>
@@ -393,27 +415,38 @@ async function focusGrip(id: number): Promise<void> {
                 :data-unknown-block="entry.unknown ? true : undefined"
             >
                 <!--
-                  blockHeaders(false) removes this row outright, as v5's does, taking the grip,
-                  collapse toggle, clone and remove control with it. Core refuses the flag beside
-                  reorderable(), collapsible() or cloneable(), which v5 permits and leaves
-                  undrawable.
+                  blockHeaders(false) removes this row outright, as v5's does, taking every
+                  control with it. Core refuses the flag beside a declared reorder, collapsible(),
+                  cloneable() or blockIcons(), which v5 permits and leaves undrawable.
                 -->
                 <div
-                    v-if="itemHeaders"
+                    v-if="hasHeader(entry)"
                     class="flex items-center gap-2"
                     :class="collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2'"
                     data-slot="oriel-builder-item-header"
                 >
-                    <button
-                        v-if="reorderable"
-                        type="button"
-                        class="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring -ml-1 inline-flex cursor-grab items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2"
-                        data-oriel-builder-grip
-                        :aria-label="tr('reorder', { position: String(entry.position + 1) })"
-                        @keydown="onReorderKeydown($event, entry.position)"
-                    >
-                        <GripVertical class="size-4" aria-hidden="true" />
-                    </button>
+                    <OrielItemReorder
+                        v-if="hasReorder"
+                        kind="builder"
+                        class="-ml-1"
+                        :position="entry.position"
+                        :count="renderedItems.length"
+                        :grip="showGrip"
+                        :buttons="showMoveButtons"
+                        :disabled="disabled === true"
+                        :reorder-label="tr('reorder', { position: String(entry.position + 1) })"
+                        :move-up-label="tr('move_up', { position: String(entry.position + 1) })"
+                        :move-down-label="tr('move_down', { position: String(entry.position + 1) })"
+                        @move="(to: number) => move(entry.position, to)"
+                    />
+
+                    <component
+                        :is="resolveIcon(iconOf(entry.item) ?? '')"
+                        v-if="blockIcons && iconOf(entry.item) !== null"
+                        class="text-muted-foreground size-4 shrink-0"
+                        aria-hidden="true"
+                        data-slot="oriel-builder-item-icon"
+                    />
 
                     <!--
                       blockLabels(false) removes the words and keeps the row, v5's split against
@@ -458,6 +491,7 @@ async function focusGrip(id: number): Promise<void> {
                         </Button>
 
                         <Button
+                            v-if="deletable"
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -474,7 +508,7 @@ async function focusGrip(id: number): Promise<void> {
                   With no header there is nothing to clear, so the top padding goes too; otherwise
                   the card carries an empty 16px band above its first field.
                 -->
-                <div v-show="!(collapsible && entry.item.collapsed)" :class="itemHeaders ? 'pt-4' : undefined">
+                <div v-show="!(collapsible && entry.item.collapsed)" :class="hasHeader(entry) ? 'pt-4' : undefined">
                     <!--
                       A block the schema no longer declares has no fields to draw, so it says what
                       it is rather than rendering as an empty card. Its data stays in the form
@@ -504,7 +538,7 @@ async function focusGrip(id: number): Promise<void> {
                   plus half the list's `gap-3`, so its centre lands in the middle of the gap.
                 -->
                 <div
-                    v-if="addBetween && entry.position < renderedItems.length - 1"
+                    v-if="addable && addBetween && entry.position < renderedItems.length - 1"
                     class="absolute inset-x-0 -bottom-5 z-10 flex justify-center"
                     data-slot="oriel-builder-add-between-row"
                 >
@@ -536,7 +570,7 @@ async function focusGrip(id: number): Promise<void> {
           The wrapper escapes the vendored fieldVariants' `*:w-full`, which forces every direct
           child of a Field to full width and beats `w-fit` on source order.
         -->
-        <div class="flex" :class="addAlignmentClass">
+        <div v-if="addable" class="flex" :class="addAlignmentClass">
             <OrielBuilderPicker
                 :entries="blockTypes"
                 :entry-disabled="pickerEntryDisabled"
