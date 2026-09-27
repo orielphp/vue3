@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { Check, CircleX } from "@lucide/vue";
 import { computed, defineComponent, h, nextTick, type PropType } from "vue";
 import { describe, expect, it, vi } from "vitest";
@@ -2619,6 +2619,22 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.get('[data-slot="oriel-builder-add-between"]').attributes("aria-label")).toBe(
             "Add a block after block 1",
         );
+    },
+    "nodes/builder-search.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/builder-search.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        await wrapper.get('[data-slot="oriel-builder-add"]').trigger("click");
+        await flushPromises();
+
+        // The replaced prompt names the box; the untouched message sits in a live region that
+        // exists, empty, before any search.
+        const search = document.body.querySelector('[data-slot="oriel-builder-picker-search"]');
+        expect(search?.getAttribute("aria-label")).toBe("Find a block");
+        expect(document.body.querySelector('[data-slot="oriel-builder-picker-no-results"]')?.getAttribute("role")).toBe("status");
+        expect(document.body.querySelectorAll('[data-slot="dropdown-menu-item"]')).toHaveLength(2);
+
+        wrapper.unmount();
     },
     "nodes/table-editable-searchable.json": async () => {
         const node = loadFixture<OrielNode>("nodes/table-editable-searchable.json");

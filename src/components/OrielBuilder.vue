@@ -46,6 +46,8 @@ interface Translations {
     collapse?: string;
     expand?: string;
     add_between?: string;
+    search_prompt?: string;
+    no_search_results?: string;
 }
 
 // `itemHeaders` and `truncateLabel` default to true and reach the wire only when off. Vue coerces
@@ -72,6 +74,9 @@ const props = withDefaults(
     blockNumbers?: boolean;
     blockPickerColumns?: number | Record<string, number>;
     blockPickerWidth?: string;
+    /** v5's block picker search: positive only, the debounce only when non-zero. */
+    searchable?: boolean;
+    searchDebounce?: number;
     translations?: Partial<Translations>;
     }>(),
     { itemHeaders: true, truncateLabel: true, blockLabels: true, blockNumbers: true },
@@ -120,6 +125,8 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
         // Past v5: v5 gives every between-slot one shared label, so a screen reader hears the same
         // words N times with nothing to tell them apart.
         add_between: "Add a block after block :position",
+        search_prompt: "Search blocks",
+        no_search_results: "No blocks match your search.",
     };
 
     const template = props.translations?.[key] ?? fallback[key];
@@ -511,6 +518,10 @@ async function focusGrip(id: number): Promise<void> {
                         :grid-class="pickerGridClasses"
                         compact
                         trigger-slot="oriel-builder-add-between"
+                        :searchable="searchable"
+                        :search-prompt="tr('search_prompt')"
+                        :no-search-results="tr('no_search_results')"
+                        :search-debounce="searchDebounce"
                         @choose="(template: OrielNode) => addBlockAfter(entry.position, template)"
                     />
                 </div>
@@ -535,6 +546,10 @@ async function focusGrip(id: number): Promise<void> {
                 :width-class="pickerWidthClass"
                 :grid-class="pickerGridClasses"
                 trigger-slot="oriel-builder-add"
+                :searchable="searchable"
+                :search-prompt="tr('search_prompt')"
+                :no-search-results="tr('no_search_results')"
+                :search-debounce="searchDebounce"
                 @choose="addBlock"
             />
         </div>
