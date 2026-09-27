@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// A ModalTableSelect's collapsed field and its slide-over: v5's value text or badge, its "Select"
+// A ModalTableSelect's collapsed field and its slide-over: v5's value text or badges, its "Select"
 // link or pencil button, and a modal drawn from the select action's own chrome around the table
-// the action carries. Internal to OrielSelect, never registered.
+// the action carries. Under multiple() the value is a list and the trigger always a link, as in
+// v5. Internal to OrielSelect, never registered.
 import { computed, provide, ref, watch } from "vue";
 import { SquarePen, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
@@ -18,8 +19,9 @@ import type { OrielNode } from "@/protocol";
 const props = defineProps<{
     action: OrielNode;
     name?: string;
-    value?: string | number;
-    valueLabel?: string;
+    values: Array<string | number>;
+    labelFor: (value: string | number) => string;
+    multiple?: boolean;
     placeholder?: string;
     badge?: boolean;
     badgeColor?: string;
@@ -28,7 +30,7 @@ const props = defineProps<{
     describedBy?: string;
 }>();
 
-const emit = defineEmits<{ pick: [value: string | null, label: string | undefined] }>();
+const emit = defineEmits<{ pick: [keys: string[], labels: Map<string, string>] }>();
 
 const modal = computed(() => (props.action.props?.modal ?? {}) as OrielActionModal);
 const triggerLabel = computed(() => (props.action.props?.label as string | undefined) ?? "");
@@ -36,7 +38,8 @@ const heading = computed(() => modal.value.heading ?? triggerLabel.value);
 const slideOver = computed(() => modal.value.slideOver === true);
 const widthClass = computed(() => modalWidthClass(modal.value.width, slideOver.value));
 const content = computed<OrielNode[]>(() => props.action.slots?.["modal-content"] ?? []);
-const hasValue = computed(() => props.value !== undefined);
+const hasValue = computed(() => props.values.length > 0);
+const valueLabels = computed(() => props.values.map((value) => props.labelFor(value)));
 
 // The host's shared chrome, as OrielModalHost reads it; read defensively outside an Inertia page.
 const page = usePage() as { props?: { oriel?: { modals?: { close?: string } } } } | undefined;
@@ -45,8 +48,8 @@ const closeLabel = computed(() => page?.props?.oriel?.modals?.close ?? "Close");
 const open = ref(false);
 
 // The selection while the modal is open, committed only by the submit, so a cancel keeps the value.
-const pending = ref<string | null>(null);
-const pendingLabel = ref<string | undefined>(undefined);
+const pending = ref<string[]>([]);
+const pendingLabels = ref(new Map<string, string>());
 
 // A redraw that is not the table's own visit (a save, another table, a follow-up) shows the table's
 // default state again, so its remembered parameters go with it.
@@ -63,23 +66,22 @@ watch(
 
 provide(orielTableSelectKey, {
     visits,
-    initialKeys: () => (props.value === undefined ? [] : [String(props.value)]),
+    initialKeys: () => props.values.map(String),
+    // A row on another page keeps the label it was picked with; one never seen keeps the field's.
     changed: (keys, labels) => {
-        const key = keys[0] ?? null;
-
-        pending.value = key;
-        pendingLabel.value = key === null ? undefined : (labels.get(key) ?? (key === String(props.value) ? props.valueLabel : undefined));
+        pending.value = keys;
+        pendingLabels.value = new Map([...pendingLabels.value, ...labels]);
     },
 });
 
 function show(): void {
-    pending.value = props.value === undefined ? null : String(props.value);
-    pendingLabel.value = props.valueLabel;
+    pending.value = props.values.map(String);
+    pendingLabels.value = new Map(props.values.map((value) => [String(value), props.labelFor(value)]));
     open.value = true;
 }
 
 function confirm(): void {
-    emit("pick", pending.value, pendingLabel.value);
+    emit("pick", pending.value, pendingLabels.value);
     open.value = false;
 }
 
@@ -104,15 +106,18 @@ function guardClickAway(event: Event): void {
         class="flex min-h-9 flex-wrap items-center gap-2 text-sm"
         :data-oriel-table-select="name ?? ''"
     >
-        <span v-if="hasValue" data-oriel-table-select-value>
-            <OrielBadge v-if="badge" :color="badgeColor ?? 'primary'">{{ valueLabel ?? value }}</OrielBadge>
-            <template v-else>{{ valueLabel ?? value }}</template>
+        <span v-if="hasValue && multiple && badge" class="flex flex-wrap items-center gap-2" data-oriel-table-select-value>
+            <OrielBadge v-for="(valueLabel, index) in valueLabels" :key="String(values[index])" :color="badgeColor ?? 'primary'">{{ valueLabel }}</OrielBadge>
+        </span>
+        <span v-else-if="hasValue" data-oriel-table-select-value>
+            <OrielBadge v-if="badge" :color="badgeColor ?? 'primary'">{{ valueLabels[0] }}</OrielBadge>
+            <template v-else>{{ valueLabels.join(", ") }}</template>
         </span>
         <span v-else-if="placeholder" class="text-muted-foreground" data-oriel-table-select-placeholder>{{ placeholder }}</span>
 
-        <!-- v5's trigger: a link while empty, a pencil button once filled; none while disabled. -->
+        <!-- v5's trigger: a link while empty or multiple, a pencil button once filled; none while disabled. -->
         <template v-if="!disabled">
-            <Button v-if="!hasValue" type="button" variant="link" class="h-auto p-0" data-oriel-table-select-trigger @click="show">
+            <Button v-if="!hasValue || multiple" type="button" variant="link" class="h-auto p-0" data-oriel-table-select-trigger @click="show">
                 {{ triggerLabel }}
                 <SquarePen class="size-4" aria-hidden="true" />
             </Button>

@@ -261,11 +261,38 @@ describe("OrielCheckboxList adapter", () => {
         expect(validated).toEqual(["interests", "interests", "interests"]);
     });
 
-    it("applies a responsive grid when columns is set", () => {
+    it("flows columns down each column by default, as v5's GridDirection::Column, and across rows under 'row'", () => {
         const { context } = makeContext();
-        const wrapper = mount(OrielCheckboxList, { props: { name: "interests", options, columns: 2 }, ...withForm(context) });
+        const group = (props: Record<string, unknown>) =>
+            mount(OrielCheckboxList, { props: { name: "interests", options, ...props }, ...withForm(context) }).get('[role="group"][aria-labelledby]').element as HTMLElement;
 
-        expect(wrapper.html()).toContain("grid-template-columns");
+        const down = group({ columns: 2 });
+        const across = group({ columns: 2, gridDirection: "row" });
+        const single = group({});
+
+        expect(down.getAttribute("style")).toContain("column-count: 2");
+        expect(down.getAttribute("style")).not.toContain("grid-template-columns");
+        expect(down.className).not.toContain("grid");
+        expect(across.getAttribute("style")).toContain("grid-template-columns: repeat(2");
+        expect(across.getAttribute("style")).not.toContain("column-count");
+        expect(single.getAttribute("style")).toBeNull();
+        expect(single.className).toContain("grid");
+    });
+
+    it("draws each option's description under its label and names the checkbox by it", () => {
+        const { context } = makeContext();
+        const wrapper = mount(OrielCheckboxList, {
+            props: { name: "interests", options, descriptions: { offers: "Discounts and promotions" } },
+            ...withForm(context),
+        });
+        const rows = wrapper.findAll('[data-slot="checkbox-list-option"]');
+        const described = rows[1]!;
+        const description = described.get('[data-slot="field-description"]');
+
+        expect(description.text()).toBe("Discounts and promotions");
+        expect(described.get('[role="checkbox"]').attributes("aria-describedby")).toBe(description.attributes("id"));
+        expect(rows[0]!.find('[data-slot="field-description"]').exists()).toBe(false);
+        expect(rows[0]!.get('[role="checkbox"]').attributes("aria-describedby")).toBeUndefined();
     });
 
     it("aggregates a child-key error under the field (ADR-0027 D2)", () => {

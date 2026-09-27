@@ -1340,7 +1340,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :total="selection.total.value"
             :mode="selection.mode.value"
             :all-selected="selection.allSelected.value"
-            :can-select-all="selection.canSelectAll.value && props.selectGroupsOnly !== true"
+            :can-select-all="selection.canSelectAll.value && props.selectGroupsOnly !== true && tableSelect === null"
             :select-all-matching="selection.selectAllMatching"
             :clear-selection="selection.clear"
             :tr="tr"

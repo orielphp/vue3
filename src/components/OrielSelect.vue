@@ -233,14 +233,14 @@ function labelFor(value: string | number): string {
     return knownLabels.value.get(value) ?? String(value);
 }
 
-// A table pick carries the row's key as a string; the value keeps its original type when the
-// same record is picked again.
-function onTablePick(key: string | null, label: string | undefined): void {
-    if (key !== null && label !== undefined) {
-        learn([{ value: key, label }]);
-    }
+// A table pick carries each row's key as a string; a value keeps its original type when the same
+// record is picked again.
+function onTablePick(keys: string[], labels: Map<string, string>): void {
+    learn(keys.filter((key) => labels.has(key)).map((key) => ({ value: key, label: labels.get(key) ?? key })));
 
-    commitModel(key === null ? "" : String(model.value) === key ? model.value : key);
+    const typed = keys.map((key) => values.value.find((value) => String(value) === key) ?? key);
+
+    commitModel(props.multiple ? typed : (typed[0] ?? ""));
 }
 
 function removeLabelFor(value: string | number): string {
@@ -572,8 +572,9 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         <OrielTableSelect
             v-if="selectAction"
             :action="selectAction"
-            :value="values[0]"
-            :value-label="values[0] === undefined ? undefined : labelFor(values[0])"
+            :values="values"
+            :label-for="labelFor"
+            :multiple="multiple"
             :placeholder="placeholder"
             :badge="badge"
             :badge-color="badgeColor"
