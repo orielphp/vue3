@@ -35,6 +35,8 @@ const props = defineProps<{
      * button.
      */
     active?: Record<string, boolean>;
+    /** Buttons that show and hide a region, such as the rich editor's merge-tags panel. */
+    expanded?: Record<string, boolean>;
 }>();
 
 const emit = defineEmits<{ (event: "action", button: string): void }>();
@@ -147,6 +149,7 @@ function pressedFor(button: string): boolean | undefined {
                 :tabindex="tabIndexFor(button)"
                 :aria-label="labels[button] ?? button"
                 :aria-pressed="pressedFor(button)"
+                :aria-expanded="expanded?.[button]"
                 :title="labels[button] ?? button"
                 @mousedown.prevent
                 @click="onActivate(button)"

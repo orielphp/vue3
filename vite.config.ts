@@ -44,7 +44,8 @@ export default defineConfig({
                 "easymde",
                 "nouislider",
                 "vue-currency-input",
-                /^@tiptap\/(\w|-)+$/,
+                // Subpaths too: a bundled `@tiptap/pm/*` would be a second ProseMirror beside the host's.
+                /^@tiptap\/(\w|-)+(\/|$)/,
             ],
         },
     },

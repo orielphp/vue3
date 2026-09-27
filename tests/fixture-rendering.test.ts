@@ -1285,6 +1285,34 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(input.attributes("accept")).toBe("image/png,image/jpeg");
     },
 
+    "nodes/rich-editor-merge-tags.json": () => {
+        const node = loadFixture<OrielNode>("nodes/rich-editor-merge-tags.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The default toolbar carries the button, which reports the panel it shows.
+        const button = wrapper.find('[role="toolbar"] button[aria-label="Merge tags"]');
+        expect(button.attributes("aria-expanded")).toBe("true");
+
+        // activePanel opens it on arrival, listing the labels, never the stored ids.
+        const panel = wrapper.find('[data-slot="rich-merge-tags"]');
+        expect(panel.attributes("role")).toBe("region");
+        expect(panel.findAll("li button").map((chip) => chip.text())).toEqual(["Full name", "Today's date"]);
+        expect(panel.find('button[aria-label="Close panel"]').exists()).toBe(true);
+    },
+
+    // The trust statement's wire shape: the server resolved every tag before it sanitized, so the
+    // adapter receives finished markup and draws it as it draws any other.
+    "nodes/text-entry-html-merge-tags.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-entry-html-merge-tags.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const prose = wrapper.find(".oriel-prose");
+        expect(prose.text()).toBe("Dear Ann <Lee>, see profile.");
+        expect(prose.find("a").attributes("href")).toBe("/people/1");
+        expect(prose.find("script").exists()).toBe(false);
+        expect(prose.find("[data-type]").exists()).toBe(false);
+    },
+
     // The read side. The fixture's record carried a <script> the server already removed, so this
     // asserts both that the adapter renders the markup as markup and that what it was handed
     // survived sanitisation.
