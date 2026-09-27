@@ -889,6 +889,10 @@ describe("the picker search", () => {
         return document.body.querySelector('[data-slot="oriel-builder-picker-search"]');
     }
 
+    function entries(): string[] {
+        return Array.from(document.body.querySelectorAll('[data-slot="oriel-builder-picker-entry"]')).map((entry) => entry.textContent?.trim() ?? "");
+    }
+
     function status(): HTMLElement | null {
         return document.body.querySelector('[data-slot="oriel-builder-picker-no-results"]');
     }
@@ -907,7 +911,9 @@ describe("the picker search", () => {
 
         expect(searchInput()).toBeNull();
         expect(status()).toBeNull();
+        // The menu, whose items are menu items.
         expect(pickerItems()).toHaveLength(2);
+        expect(entries()).toEqual([]);
 
         wrapper.unmount();
     });
@@ -922,17 +928,17 @@ describe("the picker search", () => {
         expect(searchInput()?.getAttribute("placeholder")).toBe("Find a block");
 
         await type("RAG");
-        expect(pickerItems().map((item) => item.textContent?.trim())).toEqual(["Paragraph"]);
+        expect(entries()).toEqual(["Paragraph"]);
         expect(status()?.textContent?.trim()).toBe("");
 
         await type("zzz");
-        expect(pickerItems()).toHaveLength(0);
+        expect(entries()).toHaveLength(0);
         expect(status()?.getAttribute("role")).toBe("status");
         expect(status()?.getAttribute("aria-live")).toBe("polite");
         expect(status()?.textContent?.trim()).toBe("Nothing here");
 
         await type("");
-        expect(pickerItems()).toHaveLength(2);
+        expect(entries()).toHaveLength(2);
 
         wrapper.unmount();
     });
@@ -945,10 +951,27 @@ describe("the picker search", () => {
         await openPicker(wrapper);
         await type("paragraph");
 
-        expect(pickerItems()).toHaveLength(0);
+        expect(entries()).toHaveLength(0);
 
         await type("body");
-        expect(pickerItems().map((item) => item.textContent?.trim())).toEqual(["Body copy"]);
+        expect(entries()).toEqual(["Body copy"]);
+
+        wrapper.unmount();
+    });
+
+    it("adds the entry chosen from a search and closes, leaving nothing selected", async () => {
+        const { wrapper } = mountBuilder(builderNode([], { searchable: true }), stubForm(), { attachTo: document.body });
+
+        await openPicker(wrapper);
+        await type("par");
+        (document.body.querySelector('[data-slot="oriel-builder-picker-entry"]') as HTMLElement).click();
+        await flushPromises();
+
+        expect(items(wrapper).map((item) => item.attributes("data-block-type"))).toEqual(["paragraph"]);
+        expect(document.body.querySelector('[data-slot="oriel-builder-picker"]')).toBeNull();
+
+        await openPicker(wrapper);
+        expect(document.body.querySelectorAll('[aria-selected="true"]')).toHaveLength(0);
 
         wrapper.unmount();
     });
@@ -958,13 +981,13 @@ describe("the picker search", () => {
 
         await openPicker(wrapper);
         await type("head");
-        expect(pickerItems()).toHaveLength(1);
+        expect(entries()).toHaveLength(1);
 
         await openPicker(wrapper);
         await openPicker(wrapper);
 
         expect(searchInput()?.value).toBe("");
-        expect(pickerItems()).toHaveLength(2);
+        expect(entries()).toHaveLength(2);
 
         wrapper.unmount();
     });
@@ -978,12 +1001,12 @@ describe("the picker search", () => {
             await openPicker(wrapper);
             await type("head");
 
-            expect(pickerItems()).toHaveLength(2);
+            expect(entries()).toHaveLength(2);
 
             vi.advanceTimersByTime(300);
             await flushPromises();
 
-            expect(pickerItems().map((item) => item.textContent?.trim())).toEqual(["Heading"]);
+            expect(entries()).toEqual(["Heading"]);
 
             wrapper.unmount();
         } finally {
