@@ -176,10 +176,67 @@ describe("the layout forks", () => {
         const inline = mount(OrielToggleButtons, { props: { name: "b", options, inline: true }, ...withForm(context) });
         const grouped = mount(OrielToggleButtons, { props: { name: "c", options, grouped: true }, ...withForm(context) });
 
-        expect(grid.get('[data-slot="toggle-buttons"]').attributes("style")).toContain("repeat(3, minmax(0, 1fr))");
+        // v5's default flows down each column; only "row" lays a grid across.
+        expect(grid.get('[data-slot="toggle-buttons"]').attributes("style")).toContain("column-count: 3");
+        expect(grid.get('[data-slot="toggle-buttons"]').classes()).toContain("block");
         expect(inline.get('[data-slot="toggle-buttons"]').classes()).toContain("flex-wrap");
         expect(inline.get('[data-slot="toggle-buttons"]').attributes("style")).toBeUndefined();
         // Joined: the inner corners square off so the row reads as one bar.
         expect(grouped.get('[data-slot="toggle-buttons"]').classes().join(" ")).toContain("rounded-none");
+    });
+});
+
+describe("gridDirection, fullWidth and size", () => {
+    it("lays a grid across under row, and never forks the inline row or the joined bar", () => {
+        const { context } = makeContext();
+        const row = mount(OrielToggleButtons, { props: { name: "a", options, columns: 3, gridDirection: "row" }, ...withForm(context) });
+        const single = mount(OrielToggleButtons, { props: { name: "b", options, columns: 1 }, ...withForm(context) });
+        const inline = mount(OrielToggleButtons, { props: { name: "c", options, columns: 3, inline: true }, ...withForm(context) });
+        const grouped = mount(OrielToggleButtons, { props: { name: "d", options, columns: 3, grouped: true }, ...withForm(context) });
+
+        expect(row.get('[data-slot="toggle-buttons"]').attributes("style")).toContain("repeat(3, minmax(0, 1fr))");
+        expect(row.get('[data-slot="toggle-buttons"]').classes()).toContain("grid");
+        // One column has nothing to flow, so it stays the plain grid.
+        expect(single.get('[data-slot="toggle-buttons"]').classes()).toContain("grid");
+        expect(inline.get('[data-slot="toggle-buttons"]').attributes("style")).toBeUndefined();
+        expect(grouped.get('[data-slot="toggle-buttons"]').attributes("style")).toBeUndefined();
+    });
+
+    it("hugs the word in the grid and fills the track only under fullWidth", () => {
+        const { context } = makeContext();
+        const hugging = mount(OrielToggleButtons, { props: { name: "a", options, columns: 3 }, ...withForm(context) });
+        const filling = mount(OrielToggleButtons, { props: { name: "b", options, columns: 3, fullWidth: true }, ...withForm(context) });
+
+        expect(hugging.get('[data-oriel-toggle-button="draft"]').classes()).toContain("max-w-full");
+        expect(hugging.get('[data-oriel-toggle-button="draft"]').classes()).not.toContain("w-full");
+        expect(filling.get('[data-oriel-toggle-button="draft"]').classes()).toContain("w-full");
+    });
+
+    it("stretches the joined bar and the inline row under fullWidth", () => {
+        const { context } = makeContext();
+        const bar = mount(OrielToggleButtons, { props: { name: "a", options, grouped: true, fullWidth: true }, ...withForm(context) });
+        const narrowBar = mount(OrielToggleButtons, { props: { name: "b", options, grouped: true }, ...withForm(context) });
+        const row = mount(OrielToggleButtons, { props: { name: "c", options, inline: true, fullWidth: true }, ...withForm(context) });
+
+        expect(bar.get('[data-slot="toggle-buttons"]').classes()).toContain("w-full");
+        expect(narrowBar.get('[data-slot="toggle-buttons"]').classes()).toContain("w-fit");
+        expect(row.get('[data-oriel-toggle-button="draft"]').element.parentElement!.classList.contains("grow")).toBe(true);
+    });
+
+    it("sizes every button from the five-step vocabulary", () => {
+        const { context } = makeContext({ a: "draft" });
+        const heights = Object.fromEntries(
+            (["xs", "sm", "md", "lg", "xl"] as const).map((size) => {
+                const wrapper = mount(OrielToggleButtons, { props: { name: "a", options, size }, ...withForm(context) });
+                const classes = wrapper.findAll("[data-oriel-toggle-button]").map((button) => button.classes().find((c) => /^h-\d+$/.test(c)));
+
+                // Selected and unselected buttons share the size.
+                expect(new Set(classes).size).toBe(1);
+
+                return [size, classes[0]];
+            }),
+        );
+
+        expect(heights).toEqual({ xs: "h-6", sm: "h-7", md: "h-8", lg: "h-9", xl: "h-10" });
     });
 });
