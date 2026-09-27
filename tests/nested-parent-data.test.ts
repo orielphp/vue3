@@ -281,21 +281,54 @@ describe("the review's findings", () => {
         expect(body[REACTIVE_KEY]!.region).toBe("side");
     });
 
-    it("keeps a prefilled value on the open pass, where a first-paint default takes the parent's", async () => {
-        await host(invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true, modal: { prefill: { prefix: "PRE" } } })]));
+    it("names on the open pass the fields still at their first paint, leaving a prefilled one out", async () => {
+        const nested: OrielNode = {
+            ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true, modal: { prefill: { prefix: "PRE" } } }),
+            children: [textInput("prefix", { default: "INV" }), textInput("note", { live: true }), { type: "toggle", props: { name: "urgent", label: "urgent" } }],
+        };
+
+        await host(invoice([nested]));
         spies.post.mockClear();
 
         button("Generate reference").click();
         await settle();
 
-        const options = spies.post.mock.calls.at(-1)![2] as { onBeforeUpdate: (page: { props: Record<string, unknown> }) => void };
-        const answer = { ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true, reactiveWrites: ["prefix"] }), children: [textInput("prefix", { default: "APR" })] };
+        const [, body] = spies.post.mock.calls.at(-1)! as [string, Record<string, Record<string, unknown>>];
 
-        options.onBeforeUpdate({ props: { actionScope: answer } });
+        expect(body[REACTIVE_KEY]!.opening).toEqual(["note", "urgent"]);
+    });
+
+    it("keeps naming them on a pass that leaves before the open pass answers, and stops once one does", async () => {
+        const nested: OrielNode = {
+            ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true }),
+            children: [textInput("prefix", { default: "INV" }), textInput("note", { live: true })],
+        };
+
+        await host(invoice([nested]));
+        spies.post.mockClear();
+
+        button("Generate reference").click();
         await settle();
 
-        expect([...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!.value).toBe("PRE");
+        const note = [...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!;
+        note.value = "typed";
+        note.dispatchEvent(new Event("input"));
+        await vi.waitFor(() => expect(spies.post.mock.calls.length).toBe(2));
+
+        const named = spies.post.mock.calls[1]! as [string, Record<string, Record<string, unknown>>, { onBeforeUpdate: (page: { props: Record<string, unknown> }) => void }];
+
+        expect(named[1][REACTIVE_KEY]!.opening).toEqual(["prefix"]);
+
+        named[2].onBeforeUpdate({ props: { actionScope: nested } });
+        await settle();
+
+        note.value = "typed again";
+        note.dispatchEvent(new Event("input"));
+        await vi.waitFor(() => expect(spies.post.mock.calls.length).toBe(3));
+
+        expect((spies.post.mock.calls[2]![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).not.toHaveProperty("opening");
     });
+
 });
 
 describe("the second round's findings", () => {
