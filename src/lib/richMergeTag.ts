@@ -95,7 +95,9 @@ export function createMergeTag(
     chipClass: string,
 ): unknown {
     const { Node, mergeAttributes, Plugin, PluginKey, Suggestion } = dependencies;
-    const labelFor = (id: unknown): string => (typeof id === "string" ? (tags()[id] ?? id) : "");
+    // Own keys only: `in` and a bare lookup would take `constructor` or `__proto__` as declared.
+    const declared = (id: string): boolean => Object.hasOwn(tags(), id);
+    const labelFor = (id: unknown): string => (typeof id === "string" ? (declared(id) ? tags()[id]! : id) : "");
 
     return Node.create({
         name: MERGE_TAG,
@@ -218,11 +220,11 @@ export function createMergeTag(
                 }),
                 new Plugin({
                     props: {
-                        // Only a drag from this field's own panel, and only a declared tag.
+                        // Only Oriel's merge tag drag, and only a tag this field declares.
                         handleDrop(view: ViewLike, event: DragEvent) {
                             const id = event.dataTransfer?.getData(MERGE_TAG_DRAG_TYPE);
 
-                            if (!id || !(id in tags())) {
+                            if (!id || !declared(id)) {
                                 return false;
                             }
 
