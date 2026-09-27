@@ -294,6 +294,8 @@ watchEffect(() => {
 const showGrip = computed(() => props.reorderable && props.reorderableWithDragAndDrop);
 const showMoveButtons = computed(() => props.reorderable && props.reorderableWithButtons === true);
 const hasReorder = computed(() => showGrip.value || showMoveButtons.value);
+// A duplicate is an added item, so it goes with addable() here too.
+const canClone = computed(() => props.cloneable === true && props.addable);
 
 function iconOf(item: CollectionItem): string | null {
     const icon = templateFor(props.node, item.blockType ?? "")?.props?.icon;
@@ -309,7 +311,7 @@ function hasHeader(entry: { item: CollectionItem; unknown: boolean }): boolean {
             (props.blockIcons === true && iconOf(entry.item) !== null) ||
             props.blockLabels ||
             props.collapsible === true ||
-            (props.cloneable === true && !entry.unknown) ||
+            (canClone.value && !entry.unknown) ||
             props.deletable)
     );
 }
@@ -479,7 +481,7 @@ useSortable(
                         </Button>
 
                         <Button
-                            v-if="cloneable && !entry.unknown"
+                            v-if="canClone && !entry.unknown"
                             type="button"
                             variant="ghost"
                             size="icon"

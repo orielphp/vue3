@@ -1619,6 +1619,12 @@ describe("the item-container flags", () => {
         expect(titles(form)).toEqual(["A", "C", "B"]);
     });
 
+    it("draws no duplicate under addable: false even if the wire still says cloneable", () => {
+        expect(mountRepeater(flagged({ cloneable: true })).wrapper.findAll('[aria-label^="Duplicate item"]')).toHaveLength(3);
+        expect(mountRepeater(flagged({ cloneable: true, addable: false })).wrapper.findAll('[aria-label^="Duplicate item"]'))
+            .toHaveLength(0);
+    });
+
     it("hides the add control under addable: false and draws it by default", () => {
         expect(mountRepeater(flagged({})).wrapper.find('[data-slot="oriel-repeater-add"]').exists()).toBe(true);
         expect(mountRepeater(flagged({ addable: false })).wrapper.find('[data-slot="oriel-repeater-add"]').exists())
@@ -1640,7 +1646,9 @@ describe("the item-container flags", () => {
         expect(wrapper.findAll("[data-oriel-repeater-move]").every((button) => button.attributes("disabled") !== undefined))
             .toBe(true);
 
-        await grip.trigger("keydown", { key: "ArrowUp" });
+        // Dispatched on the element itself: Vue Test Utils' trigger() skips a disabled element, so
+        // it would never reach the handler and the assertion below would pass on anything.
+        grip.element.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
         await nextTick();
 
         expect(form.state.items).toEqual([
@@ -1648,6 +1656,15 @@ describe("the item-container flags", () => {
             { title: "B", email: "" },
             { title: "C", email: "" },
         ]);
+
+        // Positive control: the same dispatch moves the row on an enabled field.
+        const enabled = mountRepeater(flagged({}));
+
+        items(enabled.wrapper)[1]!.find("[data-oriel-repeater-grip]").element
+            .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+        await nextTick();
+
+        expect(titles(enabled.form)).toEqual(["B", "A", "C"]);
     });
 
     it("refuses a move and a drag order on a disabled field at the collection, which every path goes through", async () => {

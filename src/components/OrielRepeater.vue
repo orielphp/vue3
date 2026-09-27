@@ -203,7 +203,9 @@ function addItem(): void {
 const showGrip = computed(() => props.reorderable && props.reorderableWithDragAndDrop);
 const showMoveButtons = computed(() => props.reorderable && props.reorderableWithButtons === true);
 const hasReorder = computed(() => showGrip.value || showMoveButtons.value);
-const hasActionsColumn = computed(() => props.cloneable === true || props.deletable);
+// A duplicate is an added item, so it goes with addable() here too.
+const canClone = computed(() => props.cloneable === true && props.addable);
+const hasActionsColumn = computed(() => canClone.value || props.deletable);
 
 provide(orielFormKey, collection.nestedContext);
 
@@ -461,7 +463,7 @@ useSortable(
                         </Button>
 
                         <Button
-                            v-if="cloneable"
+                            v-if="canClone"
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -546,7 +548,7 @@ useSortable(
                 </div>
 
                 <Button
-                    v-if="cloneable"
+                    v-if="canClone"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -677,7 +679,7 @@ useSortable(
                                     :node="hiddenNode"
                                 />
                                 <Button
-                                    v-if="cloneable"
+                                    v-if="canClone"
                                     type="button"
                                     variant="ghost"
                                     size="icon"
