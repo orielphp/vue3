@@ -14,6 +14,9 @@ export interface OrielParentLink {
     setErrors: (errors: Record<string, string>) => void;
     fill: (values: Record<string, unknown>) => void;
     parent: OrielParentLink | undefined;
+    // The region the modal was opened from, which a modal it opens keeps: the host sits outside
+    // every region.
+    region?: string;
 }
 
 /** The link of the modal a component is drawn inside. */
@@ -76,8 +79,15 @@ export function routeParentErrors(errors: Record<string, string | undefined>, li
     return routed;
 }
 
-// The open modals' links, for the fill effect, which names its target by key.
+// The open modals' links, and the chain the last request carried, for the fill effect: it names
+// its target by key, and a key is not unique across modals opened beside each other.
 const open = new Set<OrielParentLink>();
+let dispatched: OrielParentLink[] = [];
+
+/** Called as a request leaves carrying a chain, whose answer may fill one of its modals. */
+export function noteDispatch(links: OrielParentLink[]): void {
+    dispatched = links;
+}
 
 export function registerOpenLink(link: OrielParentLink): () => void {
     open.add(link);
@@ -87,12 +97,12 @@ export function registerOpenLink(link: OrielParentLink): () => void {
     };
 }
 
-/** The fill-modal effect: fills every open modal carrying that key, and warns when none does. */
+/** The fill-modal effect: fills the open modal with that key in the last request's chain. */
 export function fillOpenModal(target: string | undefined, values: Record<string, unknown> | undefined): boolean {
     let filled = false;
 
-    for (const link of open) {
-        if (target !== undefined && link.key === target) {
+    for (const link of dispatched) {
+        if (target !== undefined && link.key === target && open.has(link)) {
             link.fill(values ?? {});
             filled = true;
         }

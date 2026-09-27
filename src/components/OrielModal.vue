@@ -5,7 +5,7 @@ export default { inheritAttrs: false };
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { LoaderCircle, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
@@ -358,13 +358,15 @@ function guardCloseAutoFocus(event: Event): void {
 // This modal as a parent: an action drawn inside it reads the form's values through this link, and
 // a modal it opens points back at it (ADR-0113).
 let lentForm: OrielParentForm | undefined;
-const link: OrielParentLink = {
+// Raw: the stack is deep reactive, and a proxied link would not be the one the fill effect finds.
+const link: OrielParentLink = markRaw({
     key: props.node.key,
     state: () => lentForm?.state() ?? {},
     setErrors: (errors) => lentForm?.setErrors(errors),
     fill: (values) => lentForm?.fill(values),
     parent: props.parent,
-};
+    region: props.region,
+});
 
 provide(orielParentKey, link);
 onBeforeUnmount(registerOpenLink(link));

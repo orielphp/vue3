@@ -3,7 +3,7 @@ import { inject, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
-import { keyedLinks, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
+import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
 import type { OrielParentLink } from "./orielParents";
 import type { SelectionPayload } from "./orielSelection";
 
@@ -121,6 +121,10 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
         // An action drawn inside a modal carries its chain (ADR-0113); a GET carries nothing, since
         // a query string is logged.
         const links = method === "get" ? [] : keyedLinks(parent);
+
+        if (links.length > 0) {
+            noteDispatch(links);
+        }
 
         router.visit(props.action, {
             method,
