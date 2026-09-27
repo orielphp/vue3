@@ -1650,6 +1650,30 @@ describe("the item-container flags", () => {
         ]);
     });
 
+    it("refuses a move and a drag order on a disabled field at the collection, which every path goes through", async () => {
+        const { form, wrapper } = mountRepeater(flagged({ disabled: true }));
+        const vm = wrapper.findComponent({ name: "OrielRepeater" }).vm as unknown as {
+            move: (from: number, to: number) => void;
+            applyOrder: (sequence: readonly number[]) => void;
+        };
+        const ids = items(wrapper).map((item) => Number(item.attributes("data-item-id")));
+
+        vm.move(0, 2);
+        vm.applyOrder([...ids].reverse());
+        await nextTick();
+
+        expect(titles(form)).toEqual(["A", "B", "C"]);
+
+        // Positive control: the same calls reorder an enabled field.
+        const enabled = mountRepeater(flagged({}));
+        const enabledVm = enabled.wrapper.findComponent({ name: "OrielRepeater" }).vm as unknown as typeof vm;
+
+        enabledVm.move(0, 2);
+        await nextTick();
+
+        expect(titles(enabled.form)).toEqual(["B", "C", "A"]);
+    });
+
     it("places the pair inline in simple mode", () => {
         const node = flagged({ reorderableWithButtons: true, simple: true });
         node.children = ["x", "y"].map((value, index) => ({
