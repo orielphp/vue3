@@ -382,6 +382,40 @@ describe("the second round's findings", () => {
     });
 });
 
+describe("pins the mutation pass asked for", () => {
+    it("carries the whole chain, nearest first, from an action two modals deep", async () => {
+        const deeper: OrielNode = { type: "action", props: { label: "Deeper", action: "/deeper" } };
+
+        await host(invoice([{ ...generate(), slots: { "modal-footer-actions": [deeper] } }]));
+        button("Generate reference").click();
+        await settle();
+
+        button("Deeper").click();
+        await settle();
+
+        const options = spies.visit.mock.calls.at(-1)![1] as { data: Record<string, Array<{ key: string }>> };
+
+        expect(options.data._oriel_parents!.map((entry) => entry.key)).toEqual(["generate-reference", "invoice"]);
+    });
+
+    it("leaves a prefilled field unnamed on the open pass even when it holds the seed", async () => {
+        const nested: OrielNode = {
+            ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true, modal: { prefill: { prefix: "INV" } } }),
+            children: [textInput("prefix", { default: "INV" }), textInput("note")],
+        };
+
+        await host(invoice([nested]));
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        const [, body] = spies.post.mock.calls.at(-1)! as [string, Record<string, Record<string, unknown>>];
+
+        expect(body[REACTIVE_KEY]!.opening).toEqual(["note"]);
+    });
+});
+
 describe("the scope path", () => {
     it("re-evaluates a modal reading its parent as it opens, carrying the chain", async () => {
         await host(invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true })]));
