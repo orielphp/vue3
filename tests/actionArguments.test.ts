@@ -156,6 +156,36 @@ describe("an action's own request", () => {
     });
 });
 
+// Found by the whole browser run, introduced by d159f0c: the opener's extras must reach the submit
+// as the same object, since a create-option opener re-mints its token in it between two submits.
+describe("an opener's extras beside the seal", () => {
+    it("posts the opener's extras as they stand at each submit, and the seal beside them", async () => {
+        const extras: Record<string, unknown> = { _oriel_option_token: "T1" };
+
+        mounted.push(mount(OrielModalHost, { attachTo: document.body }));
+        useOrielModals().open(create(), undefined, undefined, extras);
+        await settle();
+
+        button("Submit").click();
+        await settle();
+
+        const first = spies.post.mock.calls.at(-1)! as [string, Record<string, unknown>, { onStart: () => void; onFinish: () => void; onError: (errors: Record<string, string>) => void }];
+
+        first[2].onStart();
+        first[2].onError({ title: "Required." });
+        first[2].onFinish();
+        await settle();
+        extras._oriel_option_token = "T2";
+        button("Submit").click();
+        await settle();
+
+        expect(spies.post.mock.calls.map((call) => call[1])).toEqual([
+            { title: "", _oriel_option_token: "T1", _oriel_arguments: "SEAL-CREATE" },
+            { title: "", _oriel_option_token: "T2", _oriel_arguments: "SEAL-CREATE" },
+        ]);
+    });
+});
+
 describe("a parent's seal in the chain", () => {
     const nested: OrielNode = { type: "action", key: "suggest", props: { label: "Suggest", action: "/suggest", arguments: "SEAL-N" } };
 
