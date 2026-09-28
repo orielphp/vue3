@@ -283,8 +283,8 @@ describe("a content modal naming its row", () => {
         return {
             type: "action",
             key: "peek",
+            // Withheld whole, as core sends it: its content arrives on its mount pass.
             props: { label: "Peek", reactive: "/rows/_oriel/reactive", opensAfterMount: true, record: "7", formless: true, ...extra },
-            slots: { "modal-content": [{ type: "text", props: { content: "Peek at [{key}]" } }] },
         };
     }
 

@@ -255,6 +255,58 @@ describe("a second submit", () => {
         expect(modalCount()).toBe(0);
     });
 
+    // Review round two of the close-out, B-F3: a plain submit queued behind the modal's round trip
+    // keeps its own seal and closes, whatever is pressed while it waits.
+    it("leaves a plain submit queued behind a round trip its own, whatever is pressed while it waits", async () => {
+        type Options = { onStart?: () => void; onFinish?: () => void; onSuccess?: (page: unknown) => void };
+
+        spies.post.mockImplementation(((url: unknown, _data: unknown, options?: Options) => {
+            if (url === "/tasks") {
+                options?.onStart?.();
+            }
+        }) as never);
+        await host({ ...create([another]), props: { ...create([another]).props, reactive: "/p/_oriel/reactive", readsParent: true } });
+
+        const trip = spies.post.mock.calls.find((call) => String(call[0]).startsWith("/p/_oriel/reactive"))![2] as Options;
+        const submits = () => spies.post.mock.calls.filter((call) => call[0] === "/tasks");
+
+        trip.onStart?.();
+        await settle();
+        button("Submit").click();
+        await settle();
+
+        expect(button("Create another").disabled).toBe(true);
+
+        button("Create another").click();
+        await settle();
+        trip.onFinish?.();
+        await settle();
+
+        expect(submits()).toHaveLength(1);
+        expect(submits()[0]![1]).toEqual({ title: "", _oriel_arguments: "SEAL-CREATE" });
+
+        const options = submits()[0]![2] as Options;
+
+        options.onSuccess?.({ props: {} });
+        options.onFinish?.();
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        expect(modalCount()).toBe(0);
+    });
+
+    it("drops a second submit's seal with its body even when its visit never starts", async () => {
+        await host(create([another]));
+
+        // The spy answers nothing, as a visit an onBefore listener prevented: no onStart, no onFinish.
+        button("Create another").click();
+        await settle();
+        button("Submit").click();
+        await settle();
+
+        expect(spies.post.mock.calls.map((call) => (call[1] as Record<string, unknown>)._oriel_arguments)).toEqual(["SEAL-ANOTHER", "SEAL-CREATE"]);
+    });
+
     it("sends nothing on a second press while its submit is on the way", async () => {
         await host(create([another]));
 
