@@ -16,6 +16,7 @@ import type { OrielFormContext } from "@/composables/orielForm";
 import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedErrors";
 import { orielFormKey, orielFormSaveKey, orielFormSubmitKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
+import { argumentsPayload } from "@/composables/orielAction";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
@@ -65,6 +66,8 @@ const props = withDefaults(
         // Extra body fields the form's opener needs on submit, merged the same way as
         // selection; never a rendered field.
         submitExtras?: Record<string, unknown>;
+        // The modal action's sealed arguments, posted with its submit (ADR-0117).
+        submitArguments?: string;
         // URL this form's state POSTs to for schema re-evaluation. Absent on a form
         // that cannot re-evaluate.
         reactive?: string;
@@ -315,12 +318,16 @@ function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
         ...fieldBody(data),
         ...(props.selection?.() ?? {}),
         ...(props.submitExtras ?? {}),
+        ...argumentsPayload(props.submitArguments),
         ...pressExtras.value,
         ...(parentLinks.length > 0 ? { [PARENTS_KEY]: parentPayload(parentLinks, true) } : {}),
     };
 }
 
-if (props.selection !== undefined || props.submitExtras !== undefined || shouldFilterToRenderedFields || parentLinks.length > 0) {
+// A modal form always passes through it, since a second submit in its footer extends the body.
+const drawnInModal = inject(orielModalKey, null) !== null;
+
+if (props.selection !== undefined || props.submitExtras !== undefined || props.submitArguments !== undefined || drawnInModal || shouldFilterToRenderedFields || parentLinks.length > 0) {
     form.transform((data) => bodyFrom(data as Record<string, unknown>));
 }
 
