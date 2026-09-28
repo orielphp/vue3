@@ -203,6 +203,7 @@ watch(effects, consume);
         :submit-extras="modal.submitExtras"
         :region="modal.region"
         :parent="modal.parent"
+        :mounted="modal.mounted"
         :chrome="chrome"
         :closing="modal.closing"
         @close="close(modal.id)"

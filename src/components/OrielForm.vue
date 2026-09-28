@@ -84,6 +84,8 @@ const props = withDefaults(
         parents?: OrielParentLink;
         /** A modal whose fields read its parents re-evaluates as it opens. */
         readsParent?: boolean;
+        /** Drawn from its mount pass's answer, so the pass it would send as it opens is already answered (ADR-0114). */
+        mounted?: boolean;
         // URL and verb for a non-navigating commit (the same pair `editable` carries
         // on a column); absent on every form that has no non-navigating save.
         save?: { url: string; method?: string };
@@ -747,6 +749,10 @@ function untouchedFields(): string[] {
 }
 
 function reevaluateHeldValues(): void {
+    if (props.mounted === true) {
+        return;
+    }
+
     if (props.reactiveAction !== undefined && (props.reactiveRecord !== undefined || props.readsParent === true || Object.keys(props.prefill ?? {}).length > 0)) {
         opening = props.readsParent === true;
         reevaluate(null);
@@ -1448,6 +1454,9 @@ if (modal) {
         state: () => fieldBody(form.data() as Record<string, unknown>),
         setErrors: (errors) => {
             (form.setError as (errors: Record<string, string>) => unknown)(errors);
+        },
+        clearErrors: () => {
+            form.clearErrors();
         },
         fill: (values) => {
             for (const [name, value] of Object.entries(values)) {

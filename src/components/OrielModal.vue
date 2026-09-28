@@ -54,6 +54,8 @@ const props = defineProps<{
     region?: string;
     // The modal the opener was drawn inside (ADR-0113).
     parent?: OrielParentLink;
+    // The mount pass's answer this modal opens drawn from (ADR-0114).
+    mounted?: OrielNode;
 }>();
 
 const emit = defineEmits<{ close: []; closeAll: [] }>();
@@ -120,6 +122,11 @@ function onReset(): void {
     answeredFields.value = undefined;
     answeredWrites.value = undefined;
     answeredSlots.value = undefined;
+}
+
+// A modal opened on its mount pass's answer starts from it, as from any answer.
+if (props.mounted !== undefined) {
+    onReevaluated(props.mounted);
 }
 
 const fields = computed<OrielNode[]>(() => answeredFields.value ?? props.node.children ?? []);
@@ -363,6 +370,7 @@ const link: OrielParentLink = markRaw({
     key: props.node.key,
     state: () => lentForm?.state() ?? {},
     setErrors: (errors) => lentForm?.setErrors(errors),
+    clearErrors: () => lentForm?.clearErrors(),
     fill: (values) => lentForm?.fill(values),
     parent: props.parent,
     region: props.region,
@@ -476,6 +484,7 @@ onMounted(load);
                         :reactive-record="record"
                         :parents="parent"
                         :reads-parent="readsParent"
+                        :mounted="mounted !== undefined"
                         @reevaluated="onReevaluated"
                         @reset="onReset"
                     >

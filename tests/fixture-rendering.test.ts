@@ -2758,6 +2758,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-modal-opens-after-mount.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-opens-after-mount.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // opensAfterMount is consumed by the click (a mount pass before any modal), never drawn.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Assign owner");
+        expect(button.attributes("type")).toBe("button");
+        expect(button.attributes("opensaftermount")).toBeUndefined();
+        expect(wrapper.find("form").exists()).toBe(false);
+    },
+
     "nodes/action-modal-record.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-modal-record.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
