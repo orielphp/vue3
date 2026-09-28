@@ -19,6 +19,7 @@ import { type OrielActionProps, useOrielAction } from "@/composables/orielAction
 import { orielFormSaveKey } from "@/composables/orielForm";
 import { useOrielHotkeys } from "@/composables/orielHotkeys";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { useFocusReturn } from "@/composables/orielFocusReturn";
 import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
@@ -96,6 +97,15 @@ const badge = computed(() => {
 
 const badgeSurface = computed(() => surfaceColor(actionProps.value.badgeColor, "action badge"));
 
+// The confirmation's trigger, which focus returns to once the confirmed visit frees it.
+const confirmTrigger = ref<{ $el?: HTMLElement } | null>(null);
+const { returnFocus: returnConfirmFocus, afterDispatch } = useFocusReturn(() => confirmTrigger.value?.$el, busy);
+
+function confirmed(): void {
+    afterDispatch();
+    dispatch();
+}
+
 // Raw, v-bound last on both Buttons so the author's key wins a name collision (`class` is the
 // exception Vue always concatenates); see fields/OrielFieldFrame.vue.
 const extraAttributes = computed(() => actionProps.value.extraAttributes);
@@ -172,6 +182,7 @@ function onClick(): void {
     <AlertDialog v-if="confirm" :open="confirmOpen" @update:open="requestConfirmation">
         <AlertDialogTrigger as-child>
             <Button
+                ref="confirmTrigger"
                 type="button"
                 :variant="surface.variant"
                 :class="cn(surface.class, props.class)"
@@ -196,7 +207,8 @@ function onClick(): void {
             :cancel-label="modal?.cancelLabel"
             :hide-cancel-action="modal?.cancelAction === false"
             :surface="surface"
-            @confirm="dispatch"
+            @confirm="confirmed"
+            @close-auto-focus="returnConfirmFocus"
         />
     </AlertDialog>
 

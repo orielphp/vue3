@@ -272,45 +272,94 @@ describe("a formless action that names its row", () => {
 
         expect(confirmation()?.textContent).toContain("Archive this plan?");
     });
+});
 
-    it("opens a content modal as content, with no form to submit", async () => {
-        const peek: OrielNode = { ...preview(), key: "peek", props: { ...preview().props, label: "Peek", record: "7" } };
+// Review round two, R2-1: the shape a withheld form and a formless content modal naming its row share
+// is a withheld form, so core refuses the second (ADR-0114 amendment, filed). A row's form whose
+// fields are all hidden for that row still offers its submit, as it did before this session.
+describe("a withheld row form whose fields are all hidden for its row", () => {
+    it("still opens as a form with its submit", async () => {
+        const approve: OrielNode = { type: "action", key: "approve", props: { label: "Approve", action: "/rows/7/approve", reactive: "/rows/_oriel/reactive", record: "7" } };
 
-        await host(plan([peek]));
-        spies.post.mockClear();
+        await host(approve);
+        const options = lastPostOptions();
 
-        button("Peek").click();
-        await settle();
+        await answer(options, { ...approve, props: { ...approve.props, record: "{key}" } });
 
-        expect(mountPasses()).toEqual([expect.objectContaining({ action: "peek", record: "7" })]);
+        const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!;
 
-        await answer(lastPostOptions(), { ...peek, props: { ...peek.props, record: "{key}" }, slots: { "modal-content": [{ type: "text", props: { content: "Peek at Apollo" } }] } });
-
-        const nested = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!;
-
-        expect(useOrielModals().stack.value).toHaveLength(2);
-        expect(nested.textContent).toContain("Peek at Apollo");
-        expect(nested.querySelector("form")).toBeNull();
-        expect(nested.querySelector('button[type="submit"]')).toBeNull();
+        expect(dialog.querySelector('button[type="submit"]')).not.toBeNull();
     });
 });
 
-// Review round one, F2: a formless content modal whose content is all hidden for its row arrives with
-// no slots, the shape of a withheld form; its answer, with no fields, says it is content.
-describe("a formless modal whose content is hidden for its row", () => {
-    it("opens as content once its answer lands, with no form to submit", async () => {
-        const warn: OrielNode = { type: "action", key: "warn", props: { label: "Warn", action: "/plans/warn", ...MOUNTING, record: "7" } };
+// Review round two, R2-5, pre-existing: a confirmed action's trigger is disabled while its visit is in
+// flight, so focus returned to it as the dialog closed fell to the page body and stayed there.
+describe("focus after a confirmed confirmation", () => {
+    function inFlight(): { finish: () => void } {
+        let finish = (): void => {};
 
-        await host(plan([warn]));
-        button("Warn").click();
+        spies.visit.mockImplementation(((_url: unknown, _data?: unknown, options?: Record<string, unknown>) => {
+            const visit = (options ?? _data) as { onStart?: () => void; onFinish?: () => void };
+
+            visit.onStart?.();
+            finish = () => visit.onFinish?.();
+        }) as never);
+
+        return { finish: () => finish() };
+    }
+
+    it("returns to the button once its visit lands", async () => {
+        await host(plan([archive({})]));
+        const visit = inFlight();
+
+        button("Archive plan").click();
         await settle();
-        await answer(lastPostOptions(), { ...warn, props: { ...warn.props, record: "{key}" } });
+        button("Archive").click();
+        await settle();
 
-        const nested = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!;
+        expect(confirmation()).toBeNull();
 
-        expect(useOrielModals().stack.value).toHaveLength(2);
-        expect(nested.querySelector("form")).toBeNull();
-        expect(nested.querySelector('button[type="submit"]')).toBeNull();
+        visit.finish();
+        await settle();
+
+        expect(document.activeElement).toBe(button("Archive plan"));
+    });
+
+    it("returns to a group's trigger once the item's visit lands", async () => {
+        function group(items: OrielNode[]): OrielNode {
+            return { type: "action-group", props: { translations: { openMenu: "Open menu" } }, children: items };
+        }
+
+        await host(plan([group([archive({})])]));
+        const visit = inFlight();
+
+        document.body.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click();
+        await settle();
+        [...document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((item) => item.textContent?.trim() === "Archive plan")!.click();
+        await settle();
+        button("Archive").click();
+        await settle();
+
+        visit.finish();
+        await settle();
+
+        expect(document.activeElement).toBe(document.body.querySelector('button[aria-label="Open menu"]'));
+    });
+
+    it("leaves focus where the reader moved it while the visit was in flight", async () => {
+        await host(plan([archive({})]));
+        const visit = inFlight();
+
+        button("Archive plan").click();
+        await settle();
+        button("Archive").click();
+        await settle();
+
+        input("title").focus();
+        visit.finish();
+        await settle();
+
+        expect(document.activeElement).toBe(input("title"));
     });
 });
 
