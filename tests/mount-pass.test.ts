@@ -157,6 +157,15 @@ describe("the mount pass", () => {
         expect(useOrielModals().stack.value).toHaveLength(1);
     });
 
+    it("nests a dotted field's seed as the form's own body nests it", async () => {
+        await host(invoice([assign([textInput("team.name", { default: "Ops" }), textInput("note")])]));
+
+        const { body } = await clickAssign();
+
+        expect(body[REACTIVE_KEY]!.state).toEqual({ team: { name: "Ops" }, note: "" });
+        expect(body[REACTIVE_KEY]!.opening).toEqual(["team.name", "note"]);
+    });
+
     it("keeps the trigger busy until the answer lands", async () => {
         await host(invoice([assign()]));
 
