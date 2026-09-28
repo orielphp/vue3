@@ -22,7 +22,7 @@ import {
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
-import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
@@ -157,24 +157,35 @@ function actionProps(node: OrielNode): OrielActionProps {
 function onSelect(node: OrielNode): void {
     const target = actionProps(node);
 
-    // A form modal item opens the host modal, fetching a prefill only when it declares one, as a
-    // button does. The menu closes on select, so the modal opens outside its portal, the hoisting
-    // the confirm dialog relies on.
-    if ((node.children?.length ?? 0) > 0 && node.props?.opensAfterMount === true) {
+    // One whose page judges its parent first opens only on that answer (ADR-0114).
+    const mounts = node.props?.opensAfterMount === true;
+
+    if (target.confirm === true) {
+        const confirmItem = (): void => {
+            activeConfirm.value = node;
+            dialogOpen.value = true;
+        };
+
+        if (mounts) {
+            mount(node, processing, confirmItem);
+        } else {
+            confirmItem();
+        }
+
+        return;
+    }
+
+    // A modal item opens the host modal, fetching a prefill only when it declares one, as a button
+    // does. The menu closes on select, so the modal opens outside its portal, the hoisting the
+    // confirm dialog relies on.
+    if (opensModal(node) && mounts) {
         mount(node, processing, (answer) => openModal(node, undefined, undefined, undefined, parent, answer));
 
         return;
     }
 
-    if ((node.children?.length ?? 0) > 0) {
+    if (opensModal(node)) {
         openModal(node, resolvePrefillUrl(node), undefined, undefined, parent);
-
-        return;
-    }
-
-    if (target.confirm === true) {
-        activeConfirm.value = node;
-        dialogOpen.value = true;
 
         return;
     }
