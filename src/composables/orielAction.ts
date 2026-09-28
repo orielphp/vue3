@@ -105,6 +105,23 @@ export interface OrielActionProps {
      * rule is documented on `fields/OrielFieldFrame.vue`'s `extraFieldWrapperAttributes`.
      */
     extraAttributes?: Record<string, unknown>;
+    /**
+     * The action's arguments, sealed by the server to its key (ADR-0117). Opaque here: every POST
+     * the action makes posts it back under `_oriel_arguments`, and its handler opens it.
+     */
+    arguments?: string;
+    /** A second submit of the modal form it is drawn in (v5's `makeModalSubmitAction()`). */
+    submitsModal?: boolean;
+    /** That submit keeps the modal open for the next entry, the create-another half. */
+    keepsModalOpen?: boolean;
+}
+
+/** The request body member an action's sealed arguments ride, `SealedArguments::REQUEST_KEY`. */
+export const ARGUMENTS_KEY = "_oriel_arguments";
+
+/** The body member carrying `arguments`, or nothing. */
+export function argumentsPayload(sealed: unknown): Record<string, string> {
+    return typeof sealed === "string" ? { [ARGUMENTS_KEY]: sealed } : {};
 }
 
 /**
@@ -121,12 +138,16 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
         // An action drawn inside a modal carries its chain (ADR-0113); a GET carries nothing, since
         // a query string is logged.
         const links = method === "get" ? [] : keyedLinks(parent);
+        const data = {
+            ...(links.length > 0 ? { [PARENTS_KEY]: parentPayload(links, true) } : {}),
+            ...(method === "get" ? {} : argumentsPayload(props.arguments)),
+        };
 
         noteDispatch(links);
 
         router.visit(props.action, {
             method,
-            ...(links.length > 0 ? { data: { [PARENTS_KEY]: parentPayload(links) } as unknown as Record<string, string> } : {}),
+            ...(Object.keys(data).length > 0 ? { data: data as unknown as Record<string, string> } : {}),
             preserveScroll: true,
             onStart: () => {
                 processing.value = true;
@@ -183,7 +204,7 @@ export function fireOrielBulkAction(
 
     router.visit(url, {
         method: props.method ?? "post",
-        data: { ...selection },
+        data: { ...selection, ...argumentsPayload(props.arguments) },
         preserveScroll: true,
         preserveState: true,
         onStart: () => {

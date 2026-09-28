@@ -14,7 +14,7 @@ import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
 import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedErrors";
-import { orielFormKey, orielFormSaveKey, orielWizardHostKey } from "@/composables/orielForm";
+import { orielFormKey, orielFormSaveKey, orielFormSubmitKey, orielWizardHostKey } from "@/composables/orielForm";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
@@ -306,12 +306,17 @@ function fieldBody(data: Record<string, unknown>): Record<string, unknown> {
 const scopeLinks = keyedLinks(props.parents);
 const parentLinks = props.method === "get" ? [] : scopeLinks;
 
+// What one press of a second submit adds to the body (its sealed arguments), until that submit is
+// answered.
+const pressExtras = ref<Record<string, unknown>>({});
+
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
     return {
         ...fieldBody(data),
         ...(props.selection?.() ?? {}),
         ...(props.submitExtras ?? {}),
-        ...(parentLinks.length > 0 ? { [PARENTS_KEY]: parentPayload(parentLinks) } : {}),
+        ...pressExtras.value,
+        ...(parentLinks.length > 0 ? { [PARENTS_KEY]: parentPayload(parentLinks, true) } : {}),
     };
 }
 
@@ -1616,6 +1621,23 @@ watch(
 // never be.
 const keepOpenThisSubmit = ref(false);
 
+// A second submit in the footer (v5's `makeModalSubmitAction()`) is this form's own submit with its
+// press's extras and keep-open choice, refused while one is already on its way.
+const submitBusy = computed(() => form.processing || holding.value || waitingToSubmit.value);
+
+provide(orielFormSubmitKey, {
+    busy: submitBusy,
+    submit: (extras, keepOpen) => {
+        if (submitBusy.value) {
+            return;
+        }
+
+        pressExtras.value = extras;
+        keepOpenThisSubmit.value = keepOpen;
+        onSubmit();
+    },
+});
+
 function onSubmit(): void {
     supersedeReevaluations();
     sendWhenArrived(submitAfterRoundTrips);
@@ -1738,6 +1760,8 @@ function sendSubmit(done: () => void): void {
             started = true;
         },
         onFinish: () => {
+            // Every outcome, a cancelled visit included, so the next press starts plain.
+            pressExtras.value = {};
             done();
         },
         onError: (errors) => {
