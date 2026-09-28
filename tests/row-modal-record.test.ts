@@ -191,6 +191,24 @@ it("names the row in the footer actions the page answers with, as it does in the
     expect(spies.visit.mock.calls[0]?.[0]).toBe("/projects/7/audit");
 });
 
+// ADR-0114 review round two, N4: the answered fields' own slot actions kept the placeholder too.
+it("names the row in an action inside an answered field's slot", async () => {
+    await open(renameNode());
+
+    respond({
+        ...answer(),
+        children: [{ type: "text-input", props: { name: "name", label: "Name" }, slots: { "after-label": [{ type: "action", props: { label: "Peek", action: "/projects/{key}/peek" } }] } }],
+    });
+    await nextTick();
+    await flushPromises();
+
+    spies.visit.mockClear();
+    [...document.body.querySelectorAll("button")].find((element) => element.textContent?.trim() === "Peek")!.click();
+    await flushPromises();
+
+    expect(spies.visit.mock.calls[0]?.[0]).toBe("/projects/7/peek");
+});
+
 it("offers no submit while its fields are loading, so an empty body never reaches the row's action", async () => {
     await open(renameNode());
 
