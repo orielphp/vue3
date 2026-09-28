@@ -65,8 +65,8 @@ const parent = inject(orielParentKey, undefined);
 
 // An action carrying `savesForm` commits its enclosing form through that form's save endpoint
 // rather than navigating or posting a url of its own. Injected optionally, because an action
-// outside a form has no host to save; core refuses a savesForm action where no savable form
-// encloses it.
+// outside a form has no host to save; core refuses one drawn in a modal, which renders outside the
+// form around its opener.
 const formSave = inject(orielFormSaveKey, undefined);
 const savesForm = computed(() => actionProps.value.savesForm === true && formSave !== undefined);
 // One spinner for both paths. A save's in-flight state belongs to the form, since two buttons
