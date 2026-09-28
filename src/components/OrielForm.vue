@@ -1488,6 +1488,8 @@ const reloadScope = useOrielReloadScope();
  */
 const holding = ref(false);
 const heldSends = new Set<() => void>();
+// A submit pressed and not yet sent: held, queued behind a round trip, or on the page's lane.
+const submitQueued = ref(false);
 const askedInHold = new Set<string>();
 const unaskable = new Set<string>();
 
@@ -1515,6 +1517,10 @@ function release(send: boolean): void {
     askedInHold.clear();
     unaskable.clear();
     holding.value = false;
+
+    if (!send) {
+        submitQueued.value = false;
+    }
 
     if (send) {
         for (const run of sends) {
@@ -1622,8 +1628,9 @@ watch(
 const keepOpenThisSubmit = ref(false);
 
 // A second submit in the footer (v5's `makeModalSubmitAction()`) is this form's own submit with its
-// press's extras and keep-open choice, refused while one is already on its way.
-const submitBusy = computed(() => form.processing || holding.value || waitingToSubmit.value);
+// press's extras and keep-open choice, refused while one is already on its way, a submit still
+// queued behind a round trip included.
+const submitBusy = computed(() => form.processing || holding.value || waitingToSubmit.value || submitQueued.value);
 
 provide(orielFormSubmitKey, {
     busy: submitBusy,
@@ -1639,6 +1646,7 @@ provide(orielFormSubmitKey, {
 });
 
 function onSubmit(): void {
+    submitQueued.value = true;
     supersedeReevaluations();
     sendWhenArrived(submitAfterRoundTrips);
 }
@@ -1657,7 +1665,9 @@ function submitAfterRoundTrips(): void {
     supersedeReevaluations();
 
     if (hold !== undefined && deferred !== undefined) {
-        deferred.roundTrip(laneOwner, "submit", submitNow);
+        deferred.roundTrip(laneOwner, "submit", submitNow, () => {
+            submitQueued.value = false;
+        });
 
         return;
     }
@@ -1720,6 +1730,8 @@ onBeforeUnmount(() => {
  * read as it leaves, so another press adds nothing and is released at once.
  */
 function submitNow(done: () => void = () => {}): void {
+    submitQueued.value = false;
+
     if (waitingToSubmit.value || form.processing) {
         done();
 
@@ -1760,8 +1772,6 @@ function sendSubmit(done: () => void): void {
             started = true;
         },
         onFinish: () => {
-            // Every outcome, a cancelled visit included, so the next press starts plain.
-            pressExtras.value = {};
             done();
         },
         onError: (errors) => {
@@ -1807,6 +1817,10 @@ function sendSubmit(done: () => void): void {
             keepDefaultsFlat();
         },
     });
+
+    // The body was built as submit() ran, so a second submit's extras end with it, a visit an
+    // onBefore prevented included.
+    pressExtras.value = {};
 
     // A visit an onBefore prevented fires nothing, not even onFinish.
     if (!started) {
