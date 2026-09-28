@@ -171,11 +171,7 @@ function onClick(): void {
         />
     </AlertDialog>
 
-    <!--
-      type="button": an action drawn inside a form (a modal's footer sits inside its form) is never
-      that form's submit. Without it the click also submitted the enclosing form, whose visit
-      cancelled the action's own.
-    -->
+    <!-- type="button": a modal's footer sits inside its form, and an action is never that form's submit. -->
     <Button
         v-else
         type="button"
