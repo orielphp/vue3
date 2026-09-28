@@ -295,6 +295,27 @@ describe("a second submit", () => {
         expect(modalCount()).toBe(0);
     });
 
+    it("submits again from the second submit once its first submit is answered, create another twice", async () => {
+        await host(create([another]));
+
+        for (const round of [1, 2]) {
+            button("Create another").click();
+            await settle();
+
+            expect(spies.post).toHaveBeenCalledTimes(round);
+
+            const options = spies.post.mock.calls.at(-1)![2] as { onStart: () => void; onSuccess: (page: unknown) => void; onFinish: () => void };
+
+            options.onStart();
+            options.onSuccess({ props: {} });
+            options.onFinish();
+            await settle();
+        }
+
+        expect(spies.post.mock.calls.map((call) => (call[1] as Record<string, unknown>)._oriel_arguments)).toEqual(["SEAL-ANOTHER", "SEAL-ANOTHER"]);
+        expect(modalCount()).toBe(1);
+    });
+
     it("drops a second submit's seal with its body even when its visit never starts", async () => {
         await host(create([another]));
 
