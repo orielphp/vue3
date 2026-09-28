@@ -109,14 +109,14 @@ function onReevaluated(answer: OrielNode | null): void {
         return;
     }
 
-    answeredFields.value = answer.children ?? [];
+    // A row's modal is answered with the table's template, placeholder and all.
+    const named = record.value === undefined ? answer : (substituteRowActionKey({ ...answer, props: {} } as RowActionNode, record.value) as OrielNode);
+
+    answeredFields.value = named.children ?? [];
     answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;
 
     if (record.value !== undefined) {
-        const key = record.value;
-
-        // The page answers with the table's template, placeholder and all.
-        answeredSlots.value = answer.slots === undefined ? undefined : (substituteRowActionKey({ type: answer.type, props: {}, slots: answer.slots } as RowActionNode, key).slots as OrielNode["slots"]);
+        answeredSlots.value = named.slots;
     }
 }
 

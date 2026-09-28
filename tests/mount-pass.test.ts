@@ -271,6 +271,19 @@ describe("the mount pass", () => {
         expect(useOrielModals().stack.value.map((modal) => modal.node.key)).not.toContain("assign-owner");
     });
 
+    // Review round two, N1: a row's nested action withheld until its row is named still mounts first.
+    it("sends a withheld row action's mount pass naming its row, with nothing seeded", async () => {
+        const withheld: OrielNode = { type: "action", key: "audit", props: { label: "Audit", action: "/projects/7/audit", reactive: "/projects/_oriel/reactive", record: "7", opensAfterMount: true } };
+
+        await host(invoice([withheld]));
+        spies.post.mockClear();
+        button("Audit").click();
+        await settle();
+
+        expect(useOrielModals().stack.value).toHaveLength(1);
+        expect((spies.post.mock.calls[0]![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).toMatchObject({ action: "audit", record: "7", opening: [], mounting: true });
+    });
+
     it("leaves a nested modal without the flag opening at once, the positive control", async () => {
         const plain = { ...assign(), props: { ...assign().props, opensAfterMount: undefined } };
 
