@@ -86,9 +86,12 @@ const answeredWrites = ref<string[] | undefined>(undefined);
 // A row's record modal is withheld whole, so its content and footer actions arrive with its fields.
 const answeredSlots = ref<OrielNode["slots"]>(undefined);
 // A row's modal whose fields read its record opens with none: its first round trip names the row
-// and is answered with the fields drawn against that record.
+// and is answered with the fields drawn against that record. A content modal naming its row on its
+// mount pass says it has no form, since a record and no fields is also a withheld form's shape and
+// nothing the client holds tells the two apart (ADR-0116).
 const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
-const awaitingRecord = computed(() => record.value !== undefined && answeredFields.value === undefined);
+const withheldForm = computed(() => record.value !== undefined && props.node.props?.formless !== true);
+const awaitingRecord = computed(() => withheldForm.value && answeredFields.value === undefined);
 const recordFailed = ref(false);
 // Remounts the form, whose mount sends the round trip again.
 const formMount = ref(0);
@@ -213,7 +216,7 @@ const footerActions = computed<OrielNode[]>(() => slotNodes.value?.["modal-foote
 
 // A modal with no fields is a read-only body: nothing to submit, so it renders its content and the
 // close control alone.
-const hasForm = computed(() => fields.value.length > 0 || record.value !== undefined);
+const hasForm = computed(() => fields.value.length > 0 || withheldForm.value);
 
 const widthClass = computed(() => modalWidthClass(modal.value.width, slideOver.value));
 

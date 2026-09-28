@@ -274,9 +274,52 @@ describe("a formless action that names its row", () => {
     });
 });
 
-// Review round two, R2-1: the shape a withheld form and a formless content modal naming its row share
-// is a withheld form, so core refuses the second (ADR-0114 amendment, filed). A row's form whose
-// fields are all hidden for that row still offers its submit, as it did before this session.
+// ADR-0116: a content modal naming its row carries `formless`, since a record and no fields is also
+// a withheld form's shape. Two guesses from what the client holds were reverted (ADR-0114 amendment,
+// R2-1), one by the content the node carries and one by the fields its answer carries; each broke the
+// other shape. These pins are that negative spec: every one of the four readings below holds.
+describe("a content modal naming its row", () => {
+    function peek(extra: Record<string, unknown> = {}): OrielNode {
+        return {
+            type: "action",
+            key: "peek",
+            props: { label: "Peek", reactive: "/rows/_oriel/reactive", opensAfterMount: true, record: "7", formless: true, ...extra },
+            slots: { "modal-content": [{ type: "text", props: { content: "Peek at [{key}]" } }] },
+        };
+    }
+
+    function dialog(): Element {
+        return [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!;
+    }
+
+    it("posts a mount pass naming its row, and opens as content with no submit", async () => {
+        await host(plan([peek()]));
+        spies.post.mockClear();
+
+        button("Peek").click();
+        await settle();
+
+        expect(mountPasses()).toEqual([expect.objectContaining({ action: "peek", record: "7", mounting: true })]);
+
+        await answer(lastPostOptions(), { ...peek({ record: undefined, formless: undefined }), slots: { "modal-content": [{ type: "text", props: { content: "Peek at [Apollo]" } }] } });
+
+        expect(dialog().textContent).toContain("Peek at [Apollo]");
+        expect(dialog().querySelector("form")).toBeNull();
+        expect(dialog().querySelector('button[type="submit"]')).toBeNull();
+    });
+
+    it("opens as content with no submit when all its content is hidden for its row", async () => {
+        await host(plan([peek()]));
+        button("Peek").click();
+        await settle();
+
+        await answer(lastPostOptions(), { type: "action", key: "peek", props: { label: "Peek" } });
+
+        expect(useOrielModals().stack.value).toHaveLength(2);
+        expect(dialog().querySelector('button[type="submit"]')).toBeNull();
+    });
+});
+
 describe("a withheld row form whose fields are all hidden for its row", () => {
     it("still opens as a form with its submit", async () => {
         const approve: OrielNode = { type: "action", key: "approve", props: { label: "Approve", action: "/rows/7/approve", reactive: "/rows/_oriel/reactive", record: "7" } };
