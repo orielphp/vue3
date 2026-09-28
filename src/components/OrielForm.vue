@@ -1479,20 +1479,16 @@ if (modal) {
         modal.processing.value = form.processing || waitingToSubmit.value;
     });
 
-    // What an action nested inside this modal reads of it (ADR-0113). A fill writes only fields
-    // this form draws, as a reader typing them, so a live one reacts.
+    // What an action nested inside this modal reads of it (ADR-0113). A fill writes as a reader
+    // typing would, so a live field reacts; the server already cut it to this form's fields.
     modal.lend?.({
         state: () => fieldBody(form.data() as Record<string, unknown>),
         setErrors: (errors) => {
             (form.setError as (errors: Record<string, string>) => unknown)(errors);
         },
         fill: (values) => {
-            const drawn = collectFieldNames(props.node);
-
             for (const [name, value] of Object.entries(values)) {
-                if (drawn.has(name)) {
-                    context.setValue(name, value);
-                }
+                context.setValue(name, value);
             }
         },
     });
