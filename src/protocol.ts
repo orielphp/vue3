@@ -78,6 +78,13 @@ export const REACTIVE_PARENTS = "parents";
 export const REACTIVE_OPENING = "opening";
 
 /**
+ * The payload member, a literal true, marking a nested action's mount pass, matching
+ * `Oriel\Oriel\Page::REACTIVE_MOUNTING_KEY`: sent on its click before its modal opens, it runs the
+ * action's `mountUsing()`, whose failure declines the open (ADR-0114).
+ */
+export const REACTIVE_MOUNTING = "mounting";
+
+/**
  * The page prop a page form's re-evaluation is answered under, matching
  * `Oriel\Oriel\Page::FORM_SCOPE_PROP`: the one form the request named, built
  * against its posted state, beside an envelope the server leaves unbuilt.

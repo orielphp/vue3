@@ -12,6 +12,7 @@ export interface OrielParentLink {
     // The modal form's current values as its submit would post them, or an empty map with no form.
     state: () => Record<string, unknown>;
     setErrors: (errors: Record<string, string>) => void;
+    clearErrors: () => void;
     fill: (values: Record<string, unknown>) => void;
     parent: OrielParentLink | undefined;
     // The region the modal was opened from, which a modal it opens keeps: the host sits outside

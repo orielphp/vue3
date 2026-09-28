@@ -19,6 +19,7 @@ import { type OrielActionProps, useOrielAction } from "@/composables/orielAction
 import { orielFormSaveKey } from "@/composables/orielForm";
 import { useOrielHotkeys } from "@/composables/orielHotkeys";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { outlinedSurface, surfaceColor } from "@/lib/colorVariant";
@@ -61,6 +62,7 @@ const opensModal = computed(() => hasForm.value || (props.node.slots?.["modal-co
 
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
+const mount = useOrielMount();
 // The modal this action is drawn inside, which a modal it opens points back at (ADR-0113).
 const parent = inject(orielParentKey, undefined);
 
@@ -120,6 +122,13 @@ function dispatch(): void {
 // A form modal opens on click and fetches its prefill only when the action declares one, so a
 // create modal opens with no request. Every other action fires its visit.
 function onClick(): void {
+    // One whose page judges its parent first opens only on that answer (ADR-0114).
+    if (opensModal.value && props.node.props?.opensAfterMount === true) {
+        mount(props.node, processing, (answer) => open(props.node, undefined, undefined, undefined, parent, answer));
+
+        return;
+    }
+
     if (opensModal.value) {
         open(props.node, resolvePrefillUrl(props.node), undefined, undefined, parent);
 

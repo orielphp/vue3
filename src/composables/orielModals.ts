@@ -36,6 +36,9 @@ export interface OrielModalInstance {
     region?: string;
     // The modal the opener is drawn inside, whose chain this modal's requests carry (ADR-0113).
     parent?: OrielParentLink;
+    // The mount pass's answer the modal opens drawn from, so its form sends no open pass of its
+    // own (ADR-0114).
+    mounted?: OrielNode;
 }
 
 // A single client-side stack, shared by every OrielModalHost and the actions that open modals, the
@@ -59,6 +62,7 @@ export interface OrielModals {
         bulk?: BulkModalContext,
         submitExtras?: Record<string, unknown>,
         parent?: OrielParentLink,
+        mounted?: OrielNode,
     ) => string;
     beginClose: (id?: string) => void;
     beginCloseAll: () => void;
@@ -84,7 +88,7 @@ export interface OrielModalContext {
     lend?: (form: OrielParentForm) => void;
 }
 
-export type OrielParentForm = Pick<OrielParentLink, "state" | "setErrors" | "fill">;
+export type OrielParentForm = Pick<OrielParentLink, "state" | "setErrors" | "clearErrors" | "fill">;
 
 export const orielModalKey: InjectionKey<OrielModalContext> = Symbol("oriel-modal");
 
@@ -182,6 +186,7 @@ export function useOrielModals(): OrielModals {
         bulk?: BulkModalContext,
         submitExtras?: Record<string, unknown>,
         parent?: OrielParentLink,
+        mounted?: OrielNode,
     ): string {
         const id = `oriel-modal-${(counter += 1)}`;
 
@@ -197,6 +202,7 @@ export function useOrielModals(): OrielModals {
                 submitExtras,
                 region: region ?? parent?.region,
                 parent,
+                mounted,
             },
         ];
 

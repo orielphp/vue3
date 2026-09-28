@@ -22,7 +22,8 @@ import {
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
-import { useOrielModals } from "@/composables/orielModals";
+import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
@@ -142,6 +143,7 @@ const dialogOpen = ref(false);
 const activeConfirm = ref<OrielNode | null>(null);
 
 const { open: openModal } = useOrielModals();
+const mount = useOrielMount();
 // The modal this group is drawn inside, carried by what its items fire or open (ADR-0113).
 const parent = inject(orielParentKey, undefined);
 
@@ -155,10 +157,17 @@ function actionProps(node: OrielNode): OrielActionProps {
 function onSelect(node: OrielNode): void {
     const target = actionProps(node);
 
-    // A form modal item opens the host modal, seeded from its own route. The menu closes on
-    // select, so the modal opens outside its portal, the hoisting the confirm dialog relies on.
+    // A form modal item opens the host modal, fetching a prefill only when it declares one, as a
+    // button does. The menu closes on select, so the modal opens outside its portal, the hoisting
+    // the confirm dialog relies on.
+    if ((node.children?.length ?? 0) > 0 && node.props?.opensAfterMount === true) {
+        mount(node, processing, (answer) => openModal(node, undefined, undefined, undefined, parent, answer));
+
+        return;
+    }
+
     if ((node.children?.length ?? 0) > 0) {
-        openModal(node, target.action, undefined, undefined, parent);
+        openModal(node, resolvePrefillUrl(node), undefined, undefined, parent);
 
         return;
     }
