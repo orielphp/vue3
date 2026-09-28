@@ -372,6 +372,7 @@ const link: OrielParentLink = markRaw({
     setErrors: (errors) => lentForm?.setErrors(errors),
     clearErrors: () => lentForm?.clearErrors(),
     fill: (values) => lentForm?.fill(values),
+    isOpen: () => open.value && props.closing !== true,
     parent: props.parent,
     region: props.region,
 });
