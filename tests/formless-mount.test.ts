@@ -256,6 +256,45 @@ describe("a content modal that mounts first", () => {
     });
 });
 
+// ADR-0114 amendment, the row's record: a formless action in a row modal whose mount reads the
+// record carries the row's key, only so its mount pass can name the row.
+describe("a formless action that names its row", () => {
+    it("sends a confirmation's mount pass naming its row", async () => {
+        await host(plan([archive({ ...MOUNTING, record: "7" })]));
+        spies.post.mockClear();
+
+        button("Archive plan").click();
+        await settle();
+
+        expect(mountPasses()).toEqual([expect.objectContaining({ action: "archive", record: "7", mounting: true })]);
+
+        await answer(lastPostOptions(), archive({ ...MOUNTING, record: "{key}" }));
+
+        expect(confirmation()?.textContent).toContain("Archive this plan?");
+    });
+
+    it("opens a content modal as content, with no form to submit", async () => {
+        const peek: OrielNode = { ...preview(), key: "peek", props: { ...preview().props, label: "Peek", record: "7" } };
+
+        await host(plan([peek]));
+        spies.post.mockClear();
+
+        button("Peek").click();
+        await settle();
+
+        expect(mountPasses()).toEqual([expect.objectContaining({ action: "peek", record: "7" })]);
+
+        await answer(lastPostOptions(), { ...peek, props: { ...peek.props, record: "{key}" }, slots: { "modal-content": [{ type: "text", props: { content: "Peek at Apollo" } }] } });
+
+        const nested = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!;
+
+        expect(useOrielModals().stack.value).toHaveLength(2);
+        expect(nested.textContent).toContain("Peek at Apollo");
+        expect(nested.querySelector("form")).toBeNull();
+        expect(nested.querySelector('button[type="submit"]')).toBeNull();
+    });
+});
+
 // Found in passing, pre-existing since ADR-0015: the key binding called the click handler, which
 // had no confirmation branch, so the shortcut fired the action with no confirmation at all.
 describe("a confirming action's key binding", () => {
