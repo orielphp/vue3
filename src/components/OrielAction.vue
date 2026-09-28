@@ -15,8 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { type OrielActionProps, useOrielAction } from "@/composables/orielAction";
-import { orielFormSaveKey } from "@/composables/orielForm";
+import { argumentsPayload, type OrielActionProps, useOrielAction } from "@/composables/orielAction";
+import { orielFormSaveKey, orielFormSubmitKey } from "@/composables/orielForm";
 import { useOrielHotkeys } from "@/composables/orielHotkeys";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useFocusReturn } from "@/composables/orielFocusReturn";
@@ -69,9 +69,19 @@ const parent = inject(orielParentKey, undefined);
 // form around its opener.
 const formSave = inject(orielFormSaveKey, undefined);
 const savesForm = computed(() => actionProps.value.savesForm === true && formSave !== undefined);
-// One spinner for both paths. A save's in-flight state belongs to the form, since two buttons
-// saving the same form are one request.
-const busy = computed(() => (savesForm.value ? (formSave?.saving.value ?? false) : processing.value));
+// A second submit of the modal form it sits in (v5's `makeModalSubmitAction()`); core draws one
+// only in its modal's footer, which is inside that form.
+const formSubmit = inject(orielFormSubmitKey, undefined);
+const submitsModal = computed(() => actionProps.value.submitsModal === true && formSubmit !== undefined);
+// One spinner for every path. A save's and a submit's in-flight state belong to the form, since
+// two buttons committing the same form are one request.
+const busy = computed(() => {
+    if (submitsModal.value) {
+        return formSubmit?.busy.value ?? false;
+    }
+
+    return savesForm.value ? (formSave?.saving.value ?? false) : processing.value;
+});
 
 // The rendered treatment. `variant` is usually absent, so the default is the solid button; a toast
 // stamps `link` server side, as v5 applies its LINK default. The colour class still applies, so a
@@ -176,6 +186,13 @@ function act(): void {
     if (savesForm.value) {
         emit("dispatched");
         formSave?.save();
+
+        return;
+    }
+
+    if (submitsModal.value) {
+        emit("dispatched");
+        formSubmit?.submit(argumentsPayload(actionProps.value.arguments), actionProps.value.keepsModalOpen === true);
 
         return;
     }

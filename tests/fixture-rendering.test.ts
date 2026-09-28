@@ -3082,6 +3082,30 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(node.slots?.["modal-content-footer"]).toHaveLength(1);
     },
 
+    "nodes/action-arguments.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-arguments.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The seal is opaque here and rides the action's own request, never the DOM.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Delete post");
+        expect(button.attributes("arguments")).toBeUndefined();
+        expect(wrapper.html()).not.toContain(node.props?.arguments as string);
+    },
+
+    "nodes/action-modal-submit-action.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-submit-action.json");
+        const second = node.slots?.["modal-footer-actions"]?.[0];
+        const wrapper = mount(OrielNodeRenderer, { props: { node: second! } });
+
+        // Drawn alone, outside its modal's form, the second submit is a gray button with nothing
+        // to submit; inside the form it submits it (tests/actionArguments.test.ts).
+        expect(wrapper.get("button").text()).toBe("Create another");
+        expect(wrapper.get("button").attributes("type")).toBe("button");
+        expect(second?.props).toMatchObject({ submitsModal: true, keepsModalOpen: true });
+    },
+
     "nodes/action-modal-footer-actions.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-modal-footer-actions.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

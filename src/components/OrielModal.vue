@@ -11,7 +11,7 @@ import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import type { OrielActionModal } from "@/composables/orielAction";
+import { argumentsPayload, type OrielActionModal } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielModalKey, resolvePrefillData } from "@/composables/orielModals";
 import type { OrielParentForm } from "@/composables/orielModals";
@@ -153,6 +153,12 @@ const submitUrl = computed(() => {
     return withPageQuery(action);
 });
 const method = computed(() => (props.node.props?.method as string | undefined) ?? "post");
+// The action's sealed arguments ride its own submit, after whatever the opener adds (ADR-0117).
+// Always an object, so the form's body passes through the seam a second submit's press extends.
+const formExtras = computed<Record<string, unknown>>(() => ({
+    ...(props.submitExtras ?? {}),
+    ...(method.value === "get" ? {} : argumentsPayload(props.node.props?.arguments)),
+}));
 const submitLabel = computed(() => modal.value.submitLabel);
 // A form modal closes on a successful submit; keepOpen holds it for a create-another flow.
 const keepOpen = computed(() => modal.value.keepOpen === true);
@@ -382,6 +388,7 @@ const link: OrielParentLink = markRaw({
     isOpen: () => open.value && props.closing !== true,
     parent: props.parent,
     region: props.region,
+    arguments: typeof props.node.props?.arguments === "string" ? props.node.props.arguments : undefined,
 });
 
 provide(orielParentKey, link);
@@ -479,7 +486,7 @@ onMounted(load);
                         :method="method"
                         :prefill="prefill"
                         :selection="selection"
-                        :submit-extras="submitExtras"
+                        :submit-extras="formExtras"
                         :submit-label="submitLabel"
                         :reset-on-success="keepOpen"
                         :create-another-label="createAnotherLabel"

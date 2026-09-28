@@ -20,6 +20,8 @@ export interface OrielParentLink {
     // The region the modal was opened from, which a modal it opens keeps: the host sits outside
     // every region.
     region?: string;
+    // The action's arguments, sealed by the server; its entry carries them on the request path.
+    arguments?: string;
 }
 
 /** The link of the modal a component is drawn inside. */
@@ -31,6 +33,7 @@ export const PARENTS_KEY = "_oriel_parents";
 export interface ParentEntry {
     key: string;
     state: Record<string, unknown>;
+    arguments?: string;
 }
 
 /** Every keyed link from `link` up, nearest first: the list the server indexes its errors by. */
@@ -46,8 +49,16 @@ export function keyedLinks(link: OrielParentLink | undefined): OrielParentLink[]
     return links;
 }
 
-export function parentPayload(links: OrielParentLink[]): ParentEntry[] {
-    return links.map((link) => ({ key: link.key as string, state: link.state() }));
+/**
+ * The chain as it rides a request. Only the request path carries each parent's sealed arguments,
+ * since its handler reads them; the page resolves them from its own schema (ADR-0117).
+ */
+export function parentPayload(links: OrielParentLink[], withArguments = false): ParentEntry[] {
+    return links.map((link) => ({
+        key: link.key as string,
+        state: link.state(),
+        ...(withArguments && link.arguments !== undefined ? { arguments: link.arguments } : {}),
+    }));
 }
 
 const PARENT_ERROR = /^_oriel_parents\.(\d+)\.(.+)$/;
