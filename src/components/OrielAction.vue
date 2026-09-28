@@ -103,7 +103,7 @@ const { returnFocus: returnConfirmFocus, afterDispatch } = useFocusReturn(() => 
 
 function confirmed(): void {
     afterDispatch();
-    dispatch();
+    act();
 }
 
 // Raw, v-bound last on both Buttons so the author's key wins a name collision (`class` is the
@@ -165,6 +165,12 @@ function onClick(): void {
         return;
     }
 
+    act();
+}
+
+// What the action does once nothing is left to open, shared by the click and the confirmation so a
+// confirmed save commits as an unconfirmed one does.
+function act(): void {
     // Before dispatch(): a save is not a visit, so falling through would emit `dispatched` and
     // then do nothing.
     if (savesForm.value) {
