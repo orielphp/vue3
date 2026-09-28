@@ -1681,9 +1681,12 @@ function submitAfterRoundTrips(): void {
     const stop = watch(roundTripsInFlight, (count) => {
         if (count === 0) {
             stop();
+            dropQueued = null;
             submitNow();
         }
     });
+
+    dropQueued = stop;
 }
 
 /**
@@ -1720,9 +1723,14 @@ function afterValidation(send: () => void, drop: () => void): void {
 // later it would post from a page the reader has left.
 let dropWaiting: (() => void) | null = null;
 
+// So is a submit still queued behind a round trip.
+let dropQueued: (() => void) | null = null;
+
 onBeforeUnmount(() => {
     dropWaiting?.();
     dropWaiting = null;
+    dropQueued?.();
+    dropQueued = null;
 });
 
 /**
