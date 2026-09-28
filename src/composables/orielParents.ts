@@ -14,6 +14,8 @@ export interface OrielParentLink {
     setErrors: (errors: Record<string, string>) => void;
     clearErrors: () => void;
     fill: (values: Record<string, unknown>) => void;
+    // False from the moment the modal starts closing, through its exit transition.
+    isOpen: () => boolean;
     parent: OrielParentLink | undefined;
     // The region the modal was opened from, which a modal it opens keeps: the host sits outside
     // every region.

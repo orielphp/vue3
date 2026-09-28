@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import { inject } from "vue";
+import { getCurrentInstance, inject, onBeforeUnmount } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
@@ -23,6 +23,25 @@ export function useOrielMount(): OrielMount {
     // parent's, as useOrielModals() does.
     const region = inject(orielRegionNameKey, undefined) ?? parent?.region;
     const registry = inject(registryKey, undefined)?.value ?? defaultRegistry();
+    // An answer landing after the trigger went, or after a modal around it began closing, belongs
+    // to nothing: opening it would draw a nested modal over a parent the reader dismissed.
+    let disposed = false;
+
+    if (getCurrentInstance()) {
+        onBeforeUnmount(() => {
+            disposed = true;
+        });
+    }
+
+    const chainOpen = (): boolean => {
+        for (let link = parent; link !== undefined; link = link.parent) {
+            if (!link.isOpen()) {
+                return false;
+            }
+        }
+
+        return true;
+    };
 
     return (node, processing, open) => {
         const url = node.props?.reactive;
@@ -76,7 +95,7 @@ export function useOrielMount(): OrielMount {
             onFinish: () => {
                 processing.value = false;
 
-                if (answer === null || answer.key !== node.key) {
+                if (disposed || !chainOpen() || answer === null || answer.key !== node.key) {
                     return;
                 }
 

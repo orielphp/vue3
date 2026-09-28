@@ -239,6 +239,38 @@ describe("the mount pass", () => {
         expect(document.body.textContent).not.toContain("The title field is required.");
     });
 
+    // Review round one, F1: the answer opened an orphan modal over nothing, whose submit posted the
+    // discarded parent's state.
+    it("opens nothing once its parent has closed while the mount pass was in flight", async () => {
+        await host(invoice([assign()]));
+
+        const { options } = await clickAssign();
+
+        options.onStart();
+        useOrielModals().close(useOrielModals().stack.value[0]!.id);
+        await settle();
+        options.onBeforeUpdate({ props: { actionScope: assign() } });
+        options.onFinish();
+        await settle();
+
+        expect(useOrielModals().stack.value).toHaveLength(0);
+    });
+
+    it("opens nothing once its parent has begun closing, before its exit transition ends", async () => {
+        await host(invoice([assign()]));
+
+        const { options } = await clickAssign();
+
+        options.onStart();
+        useOrielModals().beginClose(useOrielModals().stack.value[0]!.id);
+        await nextTick();
+        options.onBeforeUpdate({ props: { actionScope: assign() } });
+        options.onFinish();
+        await settle();
+
+        expect(useOrielModals().stack.value.map((modal) => modal.node.key)).not.toContain("assign-owner");
+    });
+
     it("leaves a nested modal without the flag opening at once, the positive control", async () => {
         const plain = { ...assign(), props: { ...assign().props, opensAfterMount: undefined } };
 
