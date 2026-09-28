@@ -295,6 +295,25 @@ describe("a formless action that names its row", () => {
     });
 });
 
+// Review round one, F2: a formless content modal whose content is all hidden for its row arrives with
+// no slots, the shape of a withheld form; its answer, with no fields, says it is content.
+describe("a formless modal whose content is hidden for its row", () => {
+    it("opens as content once its answer lands, with no form to submit", async () => {
+        const warn: OrielNode = { type: "action", key: "warn", props: { label: "Warn", action: "/plans/warn", ...MOUNTING, record: "7" } };
+
+        await host(plan([warn]));
+        button("Warn").click();
+        await settle();
+        await answer(lastPostOptions(), { ...warn, props: { ...warn.props, record: "{key}" } });
+
+        const nested = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!;
+
+        expect(useOrielModals().stack.value).toHaveLength(2);
+        expect(nested.querySelector("form")).toBeNull();
+        expect(nested.querySelector('button[type="submit"]')).toBeNull();
+    });
+});
+
 // Found in passing, pre-existing since ADR-0015: the key binding called the click handler, which
 // had no confirmation branch, so the shortcut fired the action with no confirmation at all.
 describe("a confirming action's key binding", () => {
@@ -322,6 +341,21 @@ describe("an action group's item", () => {
         [...document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((item) => item.textContent?.trim() === label)!.click();
         await settle();
     }
+
+    // Review round one, F8, pre-existing since ADR-0015: the dialog is hoisted out of the menu with
+    // no trigger of its own, so closing it left focus on the page body.
+    it("returns focus to the group's trigger once its confirmation closes", async () => {
+        await host(plan([group([archive({})])]));
+
+        await select("Archive plan");
+        expect(confirmation()).not.toBeNull();
+
+        button("Keep it").click();
+        await settle();
+
+        expect(confirmation()).toBeNull();
+        expect(document.activeElement).toBe(document.body.querySelector('button[aria-label="Open menu"]'));
+    });
 
     it("sends a confirmation's mount pass, and opens it only on a clean answer", async () => {
         await host(plan([group([archive()])]));

@@ -141,6 +141,14 @@ const buttonGroupClass = computed(() => (groupProps.value.buttonGroup === true ?
 // confirm button's own close never erases which action to fire before the click handler reads it.
 const dialogOpen = ref(false);
 const activeConfirm = ref<OrielNode | null>(null);
+// The dialog has no trigger of its own, so reka has nothing to return focus to once it closes; the
+// group's trigger is where the reader was.
+const trigger = ref<{ $el?: HTMLElement } | null>(null);
+
+function returnFocus(event: Event): void {
+    event.preventDefault();
+    trigger.value?.$el?.focus();
+}
 
 const { open: openModal } = useOrielModals();
 const mount = useOrielMount();
@@ -234,6 +242,7 @@ onMounted(() => {
         <DropdownMenuTrigger as-child>
             <Button
                 v-if="label"
+                ref="trigger"
                 variant="ghost"
                 :class="cn('gap-1', buttonGroupClass, props.class)"
                 :disabled="processing"
@@ -245,6 +254,7 @@ onMounted(() => {
             </Button>
             <Button
                 v-else
+                ref="trigger"
                 variant="ghost"
                 size="icon"
                 :class="cn(buttonGroupClass, props.class)"
@@ -283,6 +293,7 @@ onMounted(() => {
             :hide-cancel-action="activeConfirmText.cancelAction === false"
             :surface="activeConfirmSurface"
             @confirm="confirmActive"
+            @close-auto-focus="returnFocus"
         />
     </AlertDialog>
 </template>
