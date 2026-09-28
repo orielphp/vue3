@@ -2794,6 +2794,20 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).not.toContain("What the plan will look like.");
     },
 
+    "nodes/action-modal-content-names-row.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-content-names-row.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The row's key and the formless bit are the modal's, read when its mount pass answers; the
+        // trigger draws alone and leaks neither.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Peek");
+        expect(button.attributes("formless")).toBeUndefined();
+        expect(button.attributes("record")).toBeUndefined();
+        expect(wrapper.text()).not.toContain("What the row holds.");
+    },
+
     "nodes/action-modal-record.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-modal-record.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
