@@ -2771,6 +2771,29 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-confirm-opens-after-mount.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-confirm-opens-after-mount.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A confirmation mounting first draws its trigger alone; the dialog waits for the answer.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Archive plan");
+        expect(button.attributes("opensaftermount")).toBeUndefined();
+        expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
+    },
+
+    "nodes/action-modal-content-opens-after-mount.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-content-opens-after-mount.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The content belongs to the modal, which the click opens after its mount pass.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Preview plan");
+        expect(wrapper.text()).not.toContain("What the plan will look like.");
+    },
+
     "nodes/action-modal-record.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-modal-record.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

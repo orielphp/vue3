@@ -9,7 +9,7 @@ export default {
 
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
-import { computed, inject } from "vue";
+import { computed, inject, ref } from "vue";
 import { LoaderCircle } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { type OrielActionProps, useOrielAction } from "@/composables/orielAction";
 import { orielFormSaveKey } from "@/composables/orielForm";
 import { useOrielHotkeys } from "@/composables/orielHotkeys";
-import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
@@ -52,13 +52,9 @@ const disabled = computed(() => Boolean(actionProps.value.disabled));
 // `confirm` is a bare marker; the chrome lives in `modal`.
 const confirm = computed(() => actionProps.value.confirm === true);
 const modal = computed(() => actionProps.value.modal);
-// A form modal is an action with field children (its inline schema), or a row's modal whose fields
-// arrive once it names its row.
-const hasForm = computed(() => (props.node.children?.length ?? 0) > 0 || typeof props.node.props?.record === "string");
-
-// Modal content opens a modal too, so an action with a body and no schema is a legal read-only
-// modal; otherwise the click would fall through to the visit below.
-const opensModal = computed(() => hasForm.value || (props.node.slots?.["modal-content"]?.length ?? 0) > 0);
+// Controlled, so the trigger's own toggle, the key binding and a mount pass's answer all open it
+// through requestConfirmation(), and none of them can skip the check.
+const confirmOpen = ref(false);
 
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
@@ -119,17 +115,41 @@ function dispatch(): void {
     fire();
 }
 
+function requestConfirmation(next: boolean): void {
+    if (!next) {
+        confirmOpen.value = false;
+
+        return;
+    }
+
+    // One whose page judges its parent first opens only on that answer (ADR-0114).
+    if (props.node.props?.opensAfterMount === true) {
+        mount(props.node, processing, () => {
+            confirmOpen.value = true;
+        });
+
+        return;
+    }
+
+    confirmOpen.value = true;
+}
+
 // A form modal opens on click and fetches its prefill only when the action declares one, so a
 // create modal opens with no request. Every other action fires its visit.
 function onClick(): void {
-    // One whose page judges its parent first opens only on that answer (ADR-0114).
-    if (opensModal.value && props.node.props?.opensAfterMount === true) {
+    if (confirm.value) {
+        requestConfirmation(true);
+
+        return;
+    }
+
+    if (opensModal(props.node) && props.node.props?.opensAfterMount === true) {
         mount(props.node, processing, (answer) => open(props.node, undefined, undefined, undefined, parent, answer));
 
         return;
     }
 
-    if (opensModal.value) {
+    if (opensModal(props.node)) {
         open(props.node, resolvePrefillUrl(props.node), undefined, undefined, parent);
 
         return;
@@ -149,7 +169,7 @@ function onClick(): void {
 </script>
 
 <template>
-    <AlertDialog v-if="confirm">
+    <AlertDialog v-if="confirm" :open="confirmOpen" @update:open="requestConfirmation">
         <AlertDialogTrigger as-child>
             <Button
                 type="button"

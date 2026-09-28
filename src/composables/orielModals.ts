@@ -93,6 +93,15 @@ export type OrielParentForm = Pick<OrielParentLink, "state" | "setErrors" | "cle
 export const orielModalKey: InjectionKey<OrielModalContext> = Symbol("oriel-modal");
 
 /**
+ * Whether clicking the action opens the modal host rather than firing it: a form, a row's form
+ * withheld until the row is named, or content with no form. A confirmation opens its own dialog,
+ * so callers ask about it first. Shared by the button and the group item.
+ */
+export function opensModal(node: OrielNode): boolean {
+    return (node.children?.length ?? 0) > 0 || typeof node.props?.record === "string" || (node.slots?.["modal-content"]?.length ?? 0) > 0;
+}
+
+/**
  * The prefill url for a modal action. Opt-in: absent, the modal opens at once on the schema's
  * defaults; the bare marker fetches the action's own url (already row-substituted by the table); a
  * string fetches that url. Shared by the clicked and effect-opened paths.
