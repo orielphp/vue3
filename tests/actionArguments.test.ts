@@ -234,6 +234,27 @@ describe("a second submit", () => {
         expect(modalCount()).toBe(0);
     });
 
+    it("leaves the modal's own submit on its way closing, whatever is pressed meanwhile", async () => {
+        await host(create([another]));
+
+        button("Submit").click();
+        await settle();
+
+        const options = spies.post.mock.calls.at(-1)![2] as { onStart: () => void; onSuccess: (page: unknown) => void; onFinish: () => void };
+
+        options.onStart();
+        await settle();
+        button("Create another").click();
+        await settle();
+        options.onSuccess({ props: {} });
+        options.onFinish();
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        expect(spies.post).toHaveBeenCalledTimes(1);
+        expect(modalCount()).toBe(0);
+    });
+
     it("sends nothing on a second press while its submit is on the way", async () => {
         await host(create([another]));
 
