@@ -147,10 +147,12 @@ const activeConfirm = ref<OrielNode | null>(null);
 // group's trigger is where the reader was.
 const trigger = ref<{ $el?: HTMLElement } | null>(null);
 // An item carrying savesForm commits the form around the group, as a button does, with no visit of
-// its own.
+// its own. A save shows on the trigger but never disables it, so it never takes focus and the
+// focus return waits on the group's own visits alone: waiting on the form's saves too let any later
+// autosave pull focus onto the trigger.
 const formSave = inject(orielFormSaveKey, undefined);
 const busy = computed(() => processing.value || (formSave?.saving.value ?? false));
-const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, busy);
+const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, processing);
 
 function act(target: OrielActionProps): void {
     if (target.savesForm === true && formSave !== undefined) {
@@ -259,10 +261,10 @@ onMounted(() => {
                 variant="ghost"
                 :class="cn('gap-1', buttonGroupClass, props.class)"
                 :disabled="processing"
-                :aria-busy="processing || undefined"
+                :aria-busy="busy || undefined"
                 :title="tooltip"
             >
-                <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+                <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 {{ label }}
             </Button>
             <Button
@@ -272,11 +274,11 @@ onMounted(() => {
                 size="icon"
                 :class="cn(buttonGroupClass, props.class)"
                 :disabled="processing"
-                :aria-busy="processing || undefined"
+                :aria-busy="busy || undefined"
                 :aria-label="openMenuLabel"
                 :title="tooltip"
             >
-                <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+                <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 <EllipsisVertical v-else class="size-4" />
             </Button>
         </DropdownMenuTrigger>
