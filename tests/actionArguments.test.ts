@@ -316,6 +316,31 @@ describe("a second submit", () => {
         expect(modalCount()).toBe(1);
     });
 
+    // Review round three of the close-out, R3-1, pre-existing: a submit queued behind the modal's round
+    // trip posted after the reader closed the modal, where a submit waiting on a validate is dropped.
+    it("sends nothing for a submit queued behind a round trip once the reader closes the modal", async () => {
+        await host({ ...create([another]), props: { ...create([another]).props, reactive: "/p/_oriel/reactive", readsParent: true } });
+
+        const trip = spies.post.mock.calls.find((call) => String(call[0]).startsWith("/p/_oriel/reactive"))![2] as { onStart?: () => void; onFinish?: () => void };
+        const submits = () => spies.post.mock.calls.filter((call) => call[0] === "/tasks");
+
+        trip.onStart?.();
+        await settle();
+        button("Submit").click();
+        await settle();
+        [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.getAttribute("aria-label")?.toLowerCase().includes("close"))!.click();
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+
+        expect(modalCount()).toBe(0);
+
+        trip.onFinish?.();
+        await settle();
+
+        expect(submits()).toHaveLength(0);
+    });
+
     it("drops a second submit's seal with its body even when its visit never starts", async () => {
         await host(create([another]));
 
