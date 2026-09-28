@@ -215,8 +215,9 @@ const modalContentFooter = computed<OrielNode[]>(() => slotNodes.value?.["modal-
 const footerActions = computed<OrielNode[]>(() => slotNodes.value?.["modal-footer-actions"] ?? []);
 
 // A modal with no fields is a read-only body: nothing to submit, so it renders its content and the
-// close control alone.
-const hasForm = computed(() => fields.value.length > 0 || withheldForm.value);
+// close control alone. A withheld one is a form only while its fields are on their way: an answer
+// with none is content, whatever its node looked like.
+const hasForm = computed(() => fields.value.length > 0 || awaitingRecord.value);
 
 const widthClass = computed(() => modalWidthClass(modal.value.width, slideOver.value));
 
