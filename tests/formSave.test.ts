@@ -204,6 +204,46 @@ describe("the non-navigating form save (ADR-0068)", () => {
         document.body.innerHTML = "";
     });
 
+    // ADR-0114 amendment, review round four, R4-1, pre-existing: a group item went through the visit
+    // path, which sends nothing for an action with no url, so a savesForm item never saved.
+    it("commits from a savesForm item in an action group, plain and once confirmed", async () => {
+        const grouped: OrielNode = {
+            ...SAVABLE,
+            children: [
+                ...(SAVABLE.children ?? []).slice(0, 3),
+                {
+                    type: "action-group",
+                    props: { label: "More", translations: { openMenu: "Open menu" } },
+                    children: [
+                        { type: "action", props: { label: "Group save", savesForm: true } },
+                        { type: "action", props: { label: "Group confirm save", savesForm: true, confirm: true, modal: { heading: "Save it?", submitLabel: "Save" } } },
+                    ],
+                },
+            ],
+        };
+        const wrapper = mount(OrielNodeRenderer, { props: { node: grouped }, attachTo: document.body });
+        const select = async (label: string): Promise<void> => {
+            wrapper.findAll("button").find((candidate) => candidate.text().includes("More"))!.element.click();
+            await settle();
+            [...document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((item) => item.textContent?.trim() === label)!.click();
+            await settle();
+        };
+
+        await select("Group save");
+        expect(hoisted.sent).toHaveLength(1);
+
+        await select("Group confirm save");
+        expect(hoisted.sent).toHaveLength(1);
+
+        [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((candidate) => candidate.textContent?.trim() === "Save")!.click();
+        await settle();
+        expect(hoisted.sent).toHaveLength(2);
+        expect(hoisted.sent.map((request) => request.url)).toEqual(["/settings/save", "/settings/save"]);
+
+        wrapper.unmount();
+        document.body.innerHTML = "";
+    });
+
     // The coalescing contract. A dropped second save is a LOST UPDATE, which is
     // why this is not the plain in-flight guard a poll uses.
     it("coalesces a trigger that fires mid-flight into one further save, carrying the newest state", async () => {

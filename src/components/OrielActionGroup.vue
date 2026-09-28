@@ -22,6 +22,7 @@ import {
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
+import { orielFormSaveKey } from "@/composables/orielForm";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useFocusReturn } from "@/composables/orielFocusReturn";
 import { useOrielMount } from "@/composables/orielMount";
@@ -145,7 +146,21 @@ const activeConfirm = ref<OrielNode | null>(null);
 // The dialog has no trigger of its own, so reka has nothing to return focus to once it closes; the
 // group's trigger is where the reader was.
 const trigger = ref<{ $el?: HTMLElement } | null>(null);
-const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, processing);
+// An item carrying savesForm commits the form around the group, as a button does, with no visit of
+// its own.
+const formSave = inject(orielFormSaveKey, undefined);
+const busy = computed(() => processing.value || (formSave?.saving.value ?? false));
+const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, busy);
+
+function act(target: OrielActionProps): void {
+    if (target.savesForm === true && formSave !== undefined) {
+        formSave.save();
+
+        return;
+    }
+
+    fireOrielAction(target, processing, parent);
+}
 
 const { open: openModal } = useOrielModals();
 const mount = useOrielMount();
@@ -195,7 +210,7 @@ function onSelect(node: OrielNode): void {
         return;
     }
 
-    fireOrielAction(target, processing, parent);
+    act(target);
 }
 
 function confirmActive(): void {
@@ -203,7 +218,7 @@ function confirmActive(): void {
 
     if (activeConfirm.value !== null) {
         afterDispatch();
-        fireOrielAction(actionProps(activeConfirm.value), processing, parent);
+        act(actionProps(activeConfirm.value));
     }
 }
 
