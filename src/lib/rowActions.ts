@@ -57,5 +57,10 @@ export function substituteRowActionKey(action: RowActionNode, key: string): RowA
         result.children = action.children.map((child) => substituteRowActionKey(child, key));
     }
 
+    // The modal's footer and content actions belong to the same row.
+    if (action.slots !== undefined) {
+        result.slots = Object.fromEntries(Object.entries(action.slots).map(([name, nodes]) => [name, nodes.map((node) => substituteRowActionKey(node, key))]));
+    }
+
     return result;
 }

@@ -33,6 +33,25 @@ describe("substituteRowActionKey", () => {
         expect(substituteRowActionKey({ type: "action", props: { url: "/docs" } }, "42").props.url).toBe("/docs");
     });
 
+    // Pre-existing, found by ADR-0114's review: a row modal's footer and content actions kept the
+    // placeholder, so a nested action posted to a literal {key}.
+    it("substitutes the key placeholder through a row modal's slots", () => {
+        const action = {
+            type: "action",
+            props: { action: "/users/{key}/rename" },
+            slots: {
+                "modal-footer-actions": [{ type: "action", props: { action: "/users/{key}/audit" } }],
+                "modal-content": [{ type: "action", props: { url: "/users/{key}" } }],
+            },
+        };
+
+        const result = substituteRowActionKey(action, "42");
+
+        expect(result.slots?.["modal-footer-actions"]?.[0]?.props?.action).toBe("/users/42/audit");
+        expect(result.slots?.["modal-content"]?.[0]?.props?.url).toBe("/users/42");
+        expect(action.slots["modal-footer-actions"][0]!.props.action).toBe("/users/{key}/audit");
+    });
+
     it("does not mutate the original action", () => {
         const action = { type: "action" as const, props: { url: "/users/{key}" } };
         substituteRowActionKey(action, "42");
