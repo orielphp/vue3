@@ -23,7 +23,8 @@ import { orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { postFormSave } from "@/lib/formSave";
 import { pushInlineBag } from "@/lib/inlineBag";
-import { bareTemplateNameFor, deepCloneRow, templateNameFor } from "@/lib/itemFields";
+import { bareTemplateNameFor, templateNameFor } from "@/lib/itemFields";
+import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
@@ -98,11 +99,6 @@ const emit = defineEmits<{
     reset: [];
 }>();
 
-// Subtree is walked because fields may sit inside layout containers (cards, stacks)
-// rather than being direct children. Each field type's initial value comes from a
-// registry resolver ("" text, false checkbox, [] tags/checkbox-list, {} key-value),
-// including a host-registered custom field's own resolver.
-type FieldValue = string | number | boolean | Array<string | number | boolean> | Record<string, string>;
 
 const injectedRegistry = inject(registryKey, undefined);
 
@@ -142,39 +138,6 @@ function reactiveNameOf(node: OrielNode): string | undefined {
 }
 const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
 
-function collectFieldData(node: OrielNode, into: Record<string, FieldValue>): void {
-    const resolveDefault = activeRegistry.fieldDefault(node.type);
-    const name = node.props?.name;
-
-    if (resolveDefault && typeof name === "string") {
-        // useForm's live state is a shallow spread of this object; an uncloned
-        // compound default would make the field's MODEL the wire node's own object.
-        into[name] = deepCloneRow(resolveDefault(node, activeRegistry)) as FieldValue;
-    }
-
-    // A repeater owns every value beneath it: its own key holds the whole ordered
-    // array, and its items/template carry names like `items.0.title` /
-    // `items.*.title` that must not be collected as flat keys alongside it.
-    // A create/edit-option modal's fields belong to a different form (they submit
-    // to their own route), so they are never collected here either.
-    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
-        return;
-    }
-
-    if (activeRegistry.ownsSubtreeState(node.type)) {
-        return;
-    }
-
-    for (const child of node.children ?? []) {
-        collectFieldData(child, into);
-    }
-
-    for (const region of Object.values(node.slots ?? {})) {
-        for (const child of region) {
-            collectFieldData(child, into);
-        }
-    }
-}
 
 /**
  * Every live field's trigger modifiers, keyed by field name, read off the same
@@ -245,13 +208,13 @@ function collectSaveTriggers(node: OrielNode, into: Map<string, { onBlur: boolea
 /** Every field name the CURRENT schema renders, for the two reactive contracts below. */
 function collectFieldNames(node: OrielNode): Set<string> {
     const names: Record<string, FieldValue> = {};
-    collectFieldData(node, names);
+    collectFieldData(node, activeRegistry, names);
 
     return new Set(Object.keys(names));
 }
 
 const initialData: Record<string, FieldValue> = {};
-collectFieldData(props.node, initialData);
+collectFieldData(props.node, activeRegistry, initialData);
 
 // What this form seeded at first paint, before any prefill: a field still holding it is untouched.
 const seeded = JSON.stringify(initialData);
@@ -1348,7 +1311,7 @@ watch(
         const parked = parkedNames.value;
 
         const revealed: Record<string, FieldValue> = {};
-        collectFieldData(node, revealed);
+        collectFieldData(node, activeRegistry, revealed);
 
         const appeared = [...next].filter((name) => !renderedFields.has(name));
         const vanished = [...renderedFields].filter((name) => !next.has(name) && !parked.has(name));
@@ -1404,7 +1367,7 @@ function divergesFrom(next: OrielNode): boolean {
 
     const seeds: Record<string, FieldValue> = {};
 
-    collectFieldData(next, seeds);
+    collectFieldData(next, activeRegistry, seeds);
 
     const parkedNow = parkedNames.value;
 
