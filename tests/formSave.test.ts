@@ -177,6 +177,33 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(hoisted.sent[0]?.url).toBe("/settings/save");
     });
 
+    // ADR-0114 amendment, review round three, R3-4, pre-existing: the confirmation dispatched through
+    // fire(), which sends nothing for an action with no url, so a confirmed save never left.
+    it("commits from a confirming savesForm action once it is confirmed, and not before", async () => {
+        const confirming: OrielNode = {
+            ...SAVABLE,
+            children: [
+                ...(SAVABLE.children ?? []).slice(0, 3),
+                { type: "action", props: { label: "Save access", savesForm: true, variant: "button", confirm: true, modal: { heading: "Save access?", submitLabel: "Save" } } },
+            ],
+        };
+        const wrapper = mount(OrielNodeRenderer, { props: { node: confirming }, attachTo: document.body });
+
+        wrapper.findAll("button").find((candidate) => candidate.text().includes("Save access"))!.element.click();
+        await settle();
+
+        expect(hoisted.sent).toHaveLength(0);
+
+        [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((candidate) => candidate.textContent?.trim() === "Save")!.click();
+        await settle();
+
+        expect(hoisted.sent).toHaveLength(1);
+        expect(hoisted.sent[0]?.url).toBe("/settings/save");
+
+        wrapper.unmount();
+        document.body.innerHTML = "";
+    });
+
     // The coalescing contract. A dropped second save is a LOST UPDATE, which is
     // why this is not the plain in-flight guard a poll uses.
     it("coalesces a trigger that fires mid-flight into one further save, carrying the newest state", async () => {
