@@ -139,6 +139,28 @@ describe("a group whose item saves its form", () => {
         expect(button("More").querySelector(".animate-spin")).toBeNull();
     });
 
+    it("shows the save on an icon-only trigger too", async () => {
+        let release!: (value: unknown) => void;
+        hoisted.gate = new Promise((resolve) => (release = resolve));
+        render(savable([{ type: "action-group", children: [{ type: "action", props: { label: "Group save", savesForm: true } }] }]));
+        const trigger = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!;
+
+        trigger().click();
+        await settle();
+        [...document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((element) => element.textContent?.trim() === "Group save")!.click();
+        await settle();
+
+        expect(hoisted.sent).toHaveLength(1);
+        expect(trigger().getAttribute("aria-busy")).toBe("true");
+        expect(trigger().querySelector(".animate-spin")).not.toBeNull();
+
+        release({ ok: true, data: {} });
+        await settle();
+
+        expect(trigger().getAttribute("aria-busy")).toBeNull();
+        expect(trigger().querySelector(".animate-spin")).toBeNull();
+    });
+
     it("leaves focus where the reader put it when a later autosave lands after a confirmed item that started nothing", async () => {
         const open = vi.spyOn(window, "open").mockImplementation(() => null);
         render(savable([{ type: "action-group", props: { label: "More" }, children: [confirmedDocs] }]));
