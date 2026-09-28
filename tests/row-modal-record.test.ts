@@ -175,6 +175,22 @@ it("draws the content and footer actions the page answers with the fields", asyn
     expect([...document.body.querySelectorAll("a, button")].some((element) => element.textContent?.trim() === "Peek at Apollo")).toBe(true);
 });
 
+// Pre-existing, found by ADR-0114's review: the answer's footer actions kept the row placeholder, so
+// a nested action in a row's modal posted to a literal {key}.
+it("names the row in the footer actions the page answers with, as it does in the modal's own", async () => {
+    await open(renameNode());
+
+    respond({ ...answer(), slots: { "modal-footer-actions": [{ type: "action", key: "audit", props: { label: "Audit", action: "/projects/{key}/audit" } }] } });
+    await nextTick();
+    await flushPromises();
+
+    spies.visit.mockClear();
+    [...document.body.querySelectorAll("button")].find((element) => element.textContent?.trim() === "Audit")!.click();
+    await flushPromises();
+
+    expect(spies.visit.mock.calls[0]?.[0]).toBe("/projects/7/audit");
+});
+
 it("offers no submit while its fields are loading, so an empty body never reaches the row's action", async () => {
     await open(renameNode());
 

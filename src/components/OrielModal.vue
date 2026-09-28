@@ -20,6 +20,7 @@ import type { OrielParentLink } from "@/composables/orielParents";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
 import { modalWidthClass } from "@/lib/modalWidth";
+import { substituteRowActionKey, type RowActionNode } from "@/lib/rowActions";
 import { getJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
@@ -112,7 +113,10 @@ function onReevaluated(answer: OrielNode | null): void {
     answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;
 
     if (record.value !== undefined) {
-        answeredSlots.value = answer.slots;
+        const key = record.value;
+
+        // The page answers with the table's template, placeholder and all.
+        answeredSlots.value = answer.slots === undefined ? undefined : (substituteRowActionKey({ type: answer.type, props: {}, slots: answer.slots } as RowActionNode, key).slots as OrielNode["slots"]);
     }
 }
 
