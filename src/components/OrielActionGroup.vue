@@ -25,6 +25,7 @@ import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@
 import { orielFormSaveKey } from "@/composables/orielForm";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useFocusReturn } from "@/composables/orielFocusReturn";
+import { useOrielHotkeysFor } from "@/composables/orielHotkeys";
 import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
@@ -214,6 +215,20 @@ function onSelect(node: OrielNode): void {
 
     act(target);
 }
+
+// Every item's key binding, submenus included, answers as selecting that item would, whether the
+// menu is open or not: v5's grouped action binds its own list item, which stays in the DOM while
+// the menu is closed. A disabled item, or the group while its visit is in flight, answers nothing.
+function leaves(nodes: OrielNode[]): OrielNode[] {
+    return nodes.flatMap((node) => (node.type === "action-group" ? leaves(node.children ?? []) : node.type === "action" ? [node] : []));
+}
+
+useOrielHotkeysFor(
+    () => leaves(children.value),
+    (node) => actionProps(node).keyBindings,
+    (node) => onSelect(node),
+    (node) => processing.value || actionProps(node).disabled === true,
+);
 
 function confirmActive(): void {
     dialogOpen.value = false;
