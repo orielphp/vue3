@@ -24,6 +24,7 @@ import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { outlinedSurface, surfaceColor } from "@/lib/colorVariant";
+import { confirmationSlots, type RowActionNode } from "@/lib/rowActions";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` overrides the trigger button so a host can make the action compact (row actions) through
@@ -56,6 +57,9 @@ const modal = computed(() => actionProps.value.modal);
 // Controlled, so the trigger's own toggle, the key binding and a mount pass's answer all open it
 // through requestConfirmation(), and none of them can skip the check.
 const confirmOpen = ref(false);
+// What the confirmation draws, off its mount pass's answer once it names its row (member 5).
+const confirmAnswer = ref<OrielNode | undefined>(undefined);
+const confirmSlots = computed(() => confirmationSlots(props.node as RowActionNode, confirmAnswer.value as RowActionNode | undefined));
 
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
@@ -144,7 +148,8 @@ function requestConfirmation(next: boolean): void {
 
     // One whose page judges its parent first opens only on that answer (ADR-0114).
     if (props.node.props?.opensAfterMount === true) {
-        mount(props.node, processing, () => {
+        mount(props.node, processing, (answer) => {
+            confirmAnswer.value = answer;
             confirmOpen.value = true;
         });
 
@@ -230,6 +235,7 @@ function act(): void {
             :cancel-label="modal?.cancelLabel"
             :hide-cancel-action="modal?.cancelAction === false"
             :surface="surface"
+            :slots="confirmSlots"
             @confirm="confirmed"
             @close-auto-focus="returnConfirmFocus"
         />

@@ -86,6 +86,7 @@ function fire(): void {
             :submit-label="modal?.submitLabel"
             :cancel-label="modal?.cancelLabel"
             :surface="surface"
+            :slots="props.node.slots"
             @confirm="fire"
         />
     </AlertDialog>
