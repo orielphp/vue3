@@ -236,6 +236,7 @@ function act(): void {
             :hide-cancel-action="modal?.cancelAction === false"
             :surface="surface"
             :slots="confirmSlots"
+            :node="props.node"
             @confirm="confirmed"
             @close-auto-focus="returnConfirmFocus"
         />

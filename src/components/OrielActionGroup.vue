@@ -220,7 +220,8 @@ function onSelect(node: OrielNode): void {
 
 // Every item's key binding, submenus included, answers as selecting that item would, whether the
 // menu is open or not: v5's grouped action binds its own list item, which stays in the DOM while
-// the menu is closed. A disabled item, or the group while its visit is in flight, answers nothing.
+// the menu is closed. A disabled item, or the group while its visit is in flight or its
+// confirmation is open, answers nothing, so a second binding cannot swap the item being confirmed.
 function leaves(nodes: OrielNode[]): OrielNode[] {
     return nodes.flatMap((node) => (node.type === "action-group" ? leaves(node.children ?? []) : node.type === "action" ? [node] : []));
 }
@@ -229,7 +230,7 @@ useOrielHotkeysFor(
     () => leaves(children.value),
     (node) => actionProps(node).keyBindings,
     (node) => onSelect(node),
-    (node) => processing.value || actionProps(node).disabled === true,
+    (node) => processing.value || dialogOpen.value || actionProps(node).disabled === true,
 );
 
 function confirmActive(): void {
@@ -328,6 +329,7 @@ onMounted(() => {
             :hide-cancel-action="activeConfirmText.cancelAction === false"
             :surface="activeConfirmSurface"
             :slots="activeConfirmSlots"
+            :node="activeConfirm ?? undefined"
             @confirm="confirmActive"
             @close-auto-focus="returnFocus"
         />
