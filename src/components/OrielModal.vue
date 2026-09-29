@@ -91,6 +91,8 @@ const answeredSlots = ref<OrielNode["slots"]>(undefined);
 // nothing the client holds tells the two apart (ADR-0116).
 const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
 const withheldForm = computed(() => record.value !== undefined && props.node.props?.formless !== true);
+// The outer row, for a row action of a table inside another table's row modal: named beside the row.
+const outerRecord = computed(() => (typeof props.node.props?.outerRecord === "string" ? props.node.props.outerRecord : undefined));
 const awaitingRecord = computed(() => withheldForm.value && answeredFields.value === undefined);
 const recordFailed = ref(false);
 // Remounts the form, whose mount sends the round trip again.
@@ -113,7 +115,7 @@ function onReevaluated(answer: OrielNode | null): void {
     }
 
     // A row's modal is answered with the table's template, placeholder and all.
-    const named = record.value === undefined ? answer : (substituteRowActionKey({ ...answer, props: {} } as RowActionNode, record.value) as OrielNode);
+    const named = record.value === undefined ? answer : (substituteRowActionKey({ ...answer, props: {} } as RowActionNode, record.value, outerRecord.value) as OrielNode);
 
     answeredFields.value = named.children ?? [];
     answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;
@@ -495,6 +497,7 @@ onMounted(load);
                         :reactive-action="reactiveAction"
                         :reactive-region="region"
                         :reactive-record="record"
+                        :reactive-outer-record="outerRecord"
                         :parents="parent"
                         :reads-parent="readsParent"
                         :mounted="mounted !== undefined"

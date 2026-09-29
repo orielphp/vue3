@@ -1,3 +1,5 @@
+import type { ComputedRef, InjectionKey } from "vue";
+
 // A record action travels as an ordinary action node whose url or action may carry the reserved
 // {key} placeholder, or as an action-group node whose children carry theirs. The table substitutes
 // the key per row, recursing through a group so a grouped action is substituted like a flat one.
@@ -10,6 +12,13 @@ export interface RowActionNode {
 }
 
 const KEY_PLACEHOLDER = "{key}";
+
+/**
+ * The outer row a table inside another table's row modal is drawn for, its node's own `record`,
+ * handed to its rows' actions. Every table provides one, undefined when it names none, so a table
+ * inside another's subtree never reads the outer one's.
+ */
+export const orielOuterRowKey: InjectionKey<ComputedRef<string | undefined>> = Symbol("oriel-outer-row");
 
 /**
  * Narrows an action's props.modal (unknown under the index signature) to an
@@ -29,8 +38,11 @@ function hasStringPrefill(modal: unknown): modal is { prefill: string } {
  * prefill and record replaced by the row's key, URL-encoded so a key with reserved characters stays one path
  * segment ("a/b" becomes "a%2Fb"). A group has no url, action or modal of its own, so the
  * substitution recurses into its children. The original node is never mutated.
+ *
+ * `outerKey` is the outer row of a table inside another table's row modal: every action naming
+ * its row names that one too.
  */
-export function substituteRowActionKey(action: RowActionNode, key: string): RowActionNode {
+export function substituteRowActionKey(action: RowActionNode, key: string, outerKey?: string): RowActionNode {
     const encoded = encodeURIComponent(key);
     const props = { ...action.props };
 
@@ -49,18 +61,24 @@ export function substituteRowActionKey(action: RowActionNode, key: string): RowA
     // Not a url: the raw key, which the modal names its row by.
     if (props.record === KEY_PLACEHOLDER) {
         props.record = key;
+
+        // A table's own `record` is the outer row it is drawn for, never a row it names itself.
+        if (outerKey !== undefined && action.type !== "table") {
+            props.outerRecord = outerKey;
+        }
     }
 
     const result: RowActionNode = { ...action, props };
 
     if (action.children !== undefined) {
-        result.children = action.children.map((child) => substituteRowActionKey(child, key));
+        result.children = action.children.map((child) => substituteRowActionKey(child, key, outerKey));
     }
 
     // The modal's footer and content actions belong to the same row.
     if (action.slots !== undefined) {
-        result.slots = Object.fromEntries(Object.entries(action.slots).map(([name, nodes]) => [name, nodes.map((node) => substituteRowActionKey(node, key))]));
+        result.slots = Object.fromEntries(Object.entries(action.slots).map(([name, nodes]) => [name, nodes.map((node) => substituteRowActionKey(node, key, outerKey))]));
     }
 
     return result;
 }
+

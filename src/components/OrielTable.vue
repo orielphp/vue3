@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, Grip
 import { unrefElement } from "@vueuse/core";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import type Sortable from "sortablejs";
-import { computed, inject, nextTick, onMounted, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, provide, ref, watch } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,7 +43,7 @@ import {
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { panelClasses } from "@/lib/gridClasses";
 import { recordLinkColumnKey } from "@/lib/recordLink";
-import type { RowActionNode } from "@/lib/rowActions";
+import { orielOuterRowKey, type RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import { isDev, type OrielNode } from "@/protocol";
@@ -179,6 +179,8 @@ const props = defineProps<{
     search?: TableSearchState;
     filters?: TableFilterState[];
     recordActions?: RowActionNode[];
+    /** The outer row, inside another table's row modal, filled by that row's substitution. */
+    record?: string;
     toolbarActions?: OrielNode[];
     // The header region: chrome above the toolbar and outside the row model, each key absent
     // unless declared.
@@ -569,6 +571,8 @@ const selection = useOrielSelection(props, isRowSelectable);
 // Inside a ModalTableSelect's slide-over: the field's value is ticked on open, and every change
 // reports its keys with the labels of the rows it can see.
 const tableSelect = inject(orielTableSelectKey, null);
+
+provide(orielOuterRowKey, computed(() => props.record));
 
 if (tableSelect !== null) {
     selection.replaceWith({ mode: "explicit", records: tableSelect.initialKeys() });

@@ -30,7 +30,7 @@ import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -83,6 +83,8 @@ const props = withDefaults(
         reactiveRegion?: string;
         /** The row a row action's modal was opened from, named on every round trip. */
         reactiveRecord?: string;
+        /** The outer row beside it, for a table inside another table's row modal. */
+        reactiveOuterRecord?: string;
         /** The modal this form's modal was opened from, whose chain its requests carry (ADR-0113). */
         parents?: OrielParentLink;
         /** A modal whose fields read its parents re-evaluates as it opens. */
@@ -710,6 +712,7 @@ function reevaluateModal(url: string, name: string | null, action: string): void
             [REACTIVE_ACTION]: action,
             ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
             ...(props.reactiveRecord === undefined ? {} : { [REACTIVE_RECORD]: props.reactiveRecord }),
+            ...(props.reactiveOuterRecord === undefined ? {} : { [REACTIVE_OUTER_RECORD]: props.reactiveOuterRecord }),
             ...(scopeLinks.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(scopeLinks) } : {}),
             ...(opening ? { [REACTIVE_OPENING]: untouchedFields() } : {}),
         },

@@ -50,6 +50,7 @@ import { createDefaultRegistry, registryKey } from "@/registry";
 import { useOrielField } from "@/index";
 import type { StubForm } from "./oriel-form-stub";
 import { activeOrielPolls } from "@/composables/orielPoll";
+import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import { installConsoleGuard } from "./console-guard";
 import { fixtureFiles, loadFixture } from "./fixtures";
 import { supportCssSupports } from "./slider-support";
@@ -2806,6 +2807,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(button.attributes("formless")).toBeUndefined();
         expect(button.attributes("record")).toBeUndefined();
         expect(wrapper.text()).not.toContain("What the row holds.");
+    },
+
+    "nodes/action-modal-table-names-row.json": () => {
+        const node = loadFixture<RowActionNode>("nodes/action-modal-table-names-row.json");
+        // The outer row's substitution fills the table's own placeholder, as it fills the row
+        // modal's actions, and hands the table nothing of its own to pass on as an outer row.
+        const table = substituteRowActionKey(node, "3").slots?.["modal-content"]?.[0];
+
+        expect(table?.props.record).toBe("3");
+        expect(table?.props).not.toHaveProperty("outerRecord");
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node: table as OrielNode } });
+
+        expect(wrapper.find("table").exists()).toBe(true);
+        expect(wrapper.html()).not.toContain('record="3"');
     },
 
     "nodes/action-modal-record.json": () => {
