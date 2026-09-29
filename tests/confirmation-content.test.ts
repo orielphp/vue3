@@ -133,3 +133,44 @@ it("draws a bulk action's confirmation content too", async () => {
 
     expectDrawn();
 });
+
+// Review round one, S-F1: what a confirmation's content and footer draw carries the confirmation
+// in its chain, as what a modal draws carries the modal, with the confirmation's sealed arguments.
+it("carries the confirmation in the chain of what its footer draws, arguments and all", async () => {
+    const node = archive({ arguments: "SEAL" });
+
+    node.slots!["modal-footer-actions"] = [{ type: "action", props: { label: "Archive instead", action: "/projects/7/archive" } }];
+
+    await render(node);
+
+    button("Delete").click();
+    await flushPromises();
+    button("Archive instead").click();
+    await flushPromises();
+
+    const call = spies.visit.mock.calls.at(-1) ?? spies.post.mock.calls.at(-1);
+
+    expect(JSON.stringify(call)).toContain('"_oriel_parents":[{"key":"delete","state":{},"arguments":"SEAL"}]');
+});
+
+it("carries each group item's own confirmation in the chain, whichever item was chosen", async () => {
+    const first = { ...archive({ arguments: "SEAL-1" }), key: "first", props: { ...archive().props, label: "First", arguments: "SEAL-1" } };
+    const second = { ...archive({ arguments: "SEAL-2" }), key: "second", props: { ...archive().props, label: "Second", arguments: "SEAL-2" } };
+
+    for (const item of [first, second]) {
+        item.slots = { "modal-footer-actions": [{ type: "action", props: { label: "Archive instead", action: "/projects/7/archive" } }] };
+    }
+
+    await render({ type: "action-group", props: { translations: { openMenu: "Open menu" } }, children: [first, second] });
+
+    document.body.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click();
+    await flushPromises();
+    [...document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((item) => item.textContent?.trim() === "Second")!.click();
+    await flushPromises();
+    button("Archive instead").click();
+    await flushPromises();
+
+    const call = spies.visit.mock.calls.at(-1) ?? spies.post.mock.calls.at(-1);
+
+    expect(JSON.stringify(call)).toContain('"_oriel_parents":[{"key":"second","state":{},"arguments":"SEAL-2"}]');
+});

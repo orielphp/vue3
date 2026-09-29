@@ -129,6 +129,7 @@ const activeConfirmSurface = computed(() =>
             :cancel-label="activeConfirmText.cancelLabel"
             :surface="activeConfirmSurface"
             :slots="activeConfirm?.slots"
+            :node="activeConfirm ?? undefined"
             @confirm="confirmActive"
         />
     </AlertDialog>

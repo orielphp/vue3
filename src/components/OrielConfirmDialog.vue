@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject, markRaw, provide } from "vue";
+import { injectDialogRootContext } from "reka-ui";
+import { orielRegionNameKey } from "@/composables/orielPage";
+import { type OrielParentLink, orielParentKey } from "@/composables/orielParents";
 import {
     AlertDialogAction,
     AlertDialogCancel,
@@ -36,7 +39,34 @@ const props = defineProps<{
      * confirmation as for any modal (`action-modal.blade.php:65-79`, footer actions at `:16`).
      */
     slots?: OrielNode["slots"];
+    /** The confirming action, whose modal an action drawn in the content or footer sits in. */
+    node?: OrielNode;
 }>();
+
+// This confirmation as a parent, as a modal is one (ADR-0113): what its content and footer draw
+// carries it in their chain, its key and its sealed arguments, with no form of its own to read or
+// fill (the residue's review round one, S-F1).
+const parent = inject(orielParentKey, undefined);
+const region = inject(orielRegionNameKey, undefined) ?? parent?.region;
+const root = injectDialogRootContext(null);
+// Read as a getter, since a group's one dialog confirms whichever item was chosen.
+const link: OrielParentLink = markRaw({
+    get key() {
+        return props.node?.key;
+    },
+    state: () => ({}),
+    setErrors: () => {},
+    clearErrors: () => {},
+    fill: () => {},
+    isOpen: () => root?.open.value === true,
+    parent,
+    region,
+    get arguments() {
+        return typeof props.node?.props?.arguments === "string" ? props.node.props.arguments : undefined;
+    },
+});
+
+provide(orielParentKey, link);
 
 const content = computed<OrielNode[]>(() => props.slots?.["modal-content"] ?? []);
 const contentFooter = computed<OrielNode[]>(() => props.slots?.["modal-content-footer"] ?? []);

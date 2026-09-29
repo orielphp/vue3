@@ -95,3 +95,22 @@ it("opens a confirming item's dialog rather than firing it unconfirmed", async (
     expect(hoisted.visit).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("Delete it?");
 });
+
+// Review round one, S-F5: a second item's binding pressed under an open confirmation swapped the
+// item being confirmed, so the confirm fired the other one.
+it("keeps the confirmation it opened when another item's binding is pressed under it", async () => {
+    await render(
+        group([
+            { type: "action", props: { label: "Delete D", action: "/d", keyBindings: ["mod+d"], confirm: true, modal: { heading: "Delete D?" } } },
+            { type: "action", props: { label: "Delete E", action: "/e", keyBindings: ["mod+e"], confirm: true, modal: { heading: "Delete E?" } } },
+        ]),
+    );
+
+    press("d", { metaKey: true });
+    await flushPromises();
+    press("e", { metaKey: true });
+    await flushPromises();
+
+    expect(document.body.textContent).toContain("Delete D?");
+    expect(document.body.textContent).not.toContain("Delete E?");
+});
