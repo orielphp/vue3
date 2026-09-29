@@ -127,16 +127,33 @@ function claims(declared: string[], event: KeyboardEvent): boolean {
     return false;
 }
 
+/**
+ * v5's `H()`: the shortcut answers only when no modal is open, or when the trigger sits inside the
+ * open one, so a binding behind a modal neither fires nor stacks a second copy of its own modal.
+ * A click-through modal leaves the page live, as v5's `aria-modal="false"` does, and a popover is
+ * not a modal.
+ */
+function blockedByModal(trigger: HTMLElement | undefined): boolean {
+    const open = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')).filter(
+        (dialog) => !dialog.hasAttribute("data-oriel-click-through") && dialog.closest("[data-reka-popper-content-wrapper]") === null,
+    );
+    const topmost = open[open.length - 1];
+
+    return topmost !== undefined && !(trigger !== undefined && topmost.contains(trigger));
+}
+
 export function useOrielHotkeys(
     bindings: MaybeRefOrGetter<string[] | undefined>,
     invoke: () => void,
     isDisabled: MaybeRefOrGetter<boolean> = false,
+    element: () => HTMLElement | undefined = () => undefined,
 ): void {
     useOrielHotkeysFor(
         () => [null],
         () => toValue(bindings),
         () => invoke(),
         () => toValue(isDisabled),
+        element,
     );
 }
 
@@ -150,8 +167,13 @@ export function useOrielHotkeysFor<T>(
     bindingsOf: (item: T) => string[] | undefined,
     invoke: (item: T) => void,
     isDisabled: (item: T) => boolean,
+    element: () => HTMLElement | undefined = () => undefined,
 ): void {
     function onKeydown(event: KeyboardEvent): void {
+        if (blockedByModal(element())) {
+            return;
+        }
+
         for (const item of toValue(items)) {
             const declared = bindingsOf(item) ?? [];
 

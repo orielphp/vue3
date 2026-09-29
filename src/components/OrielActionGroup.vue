@@ -231,6 +231,7 @@ useOrielHotkeysFor(
     (node) => actionProps(node).keyBindings,
     (node) => onSelect(node),
     (node) => processing.value || dialogOpen.value || actionProps(node).disabled === true,
+    () => trigger.value?.$el,
 );
 
 function confirmActive(): void {

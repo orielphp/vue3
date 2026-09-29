@@ -112,8 +112,8 @@ const badge = computed(() => {
 const badgeSurface = computed(() => surfaceColor(actionProps.value.badgeColor, "action badge"));
 
 // The confirmation's trigger, which focus returns to once the confirmed visit frees it.
-const confirmTrigger = ref<{ $el?: HTMLElement } | null>(null);
-const { returnFocus: returnConfirmFocus, afterDispatch } = useFocusReturn(() => confirmTrigger.value?.$el, busy);
+const trigger = ref<{ $el?: HTMLElement } | null>(null);
+const { returnFocus: returnConfirmFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, busy);
 
 function confirmed(): void {
     afterDispatch();
@@ -130,6 +130,7 @@ useOrielHotkeys(
     () => actionProps.value.keyBindings,
     () => onClick(),
     () => disabled.value === true || busy.value,
+    () => trigger.value?.$el,
 );
 
 // One dispatch path for the plain and the confirmed button, so the dispatched signal cannot be
@@ -210,7 +211,7 @@ function act(): void {
     <AlertDialog v-if="confirm" :open="confirmOpen" @update:open="requestConfirmation">
         <AlertDialogTrigger as-child>
             <Button
-                ref="confirmTrigger"
+                ref="trigger"
                 type="button"
                 :variant="surface.variant"
                 :class="cn(surface.class, props.class)"
@@ -245,6 +246,7 @@ function act(): void {
     <!-- type="button": a modal's footer sits inside its form, and an action is never that form's submit. -->
     <Button
         v-else
+        ref="trigger"
         type="button"
         :variant="surface.variant"
         :class="cn(surface.class, props.class)"
