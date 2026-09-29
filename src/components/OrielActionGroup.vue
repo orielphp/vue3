@@ -31,6 +31,7 @@ import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import { surfaceColor } from "@/lib/colorVariant";
+import { confirmationSlots, type RowActionNode } from "@/lib/rowActions";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` overrides the trigger button, so a table can make the row-action trigger compact through
@@ -184,7 +185,8 @@ function onSelect(node: OrielNode): void {
     const mounts = node.props?.opensAfterMount === true;
 
     if (target.confirm === true) {
-        const confirmItem = (): void => {
+        const confirmItem = (answer?: OrielNode): void => {
+            activeConfirmAnswer.value = answer;
             activeConfirm.value = node;
             dialogOpen.value = true;
         };
@@ -241,6 +243,9 @@ function confirmActive(): void {
 
 // The active action's modal chrome, passed raw to OrielConfirmDialog, which owns the English
 // defaults.
+const activeConfirmAnswer = ref<OrielNode | undefined>(undefined);
+const activeConfirmSlots = computed(() => (activeConfirm.value === null ? undefined : confirmationSlots(activeConfirm.value as RowActionNode, activeConfirmAnswer.value as RowActionNode | undefined)));
+
 const activeConfirmText = computed(() => (activeConfirm.value?.props?.modal ?? {}) as OrielActionModal);
 
 const activeConfirmSurface = computed(() =>
@@ -322,6 +327,7 @@ onMounted(() => {
             :cancel-label="activeConfirmText.cancelLabel"
             :hide-cancel-action="activeConfirmText.cancelAction === false"
             :surface="activeConfirmSurface"
+            :slots="activeConfirmSlots"
             @confirm="confirmActive"
             @close-auto-focus="returnFocus"
         />

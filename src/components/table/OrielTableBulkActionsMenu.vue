@@ -128,6 +128,7 @@ const activeConfirmSurface = computed(() =>
             :submit-label="activeConfirmText.submitLabel"
             :cancel-label="activeConfirmText.cancelLabel"
             :surface="activeConfirmSurface"
+            :slots="activeConfirm?.slots"
             @confirm="confirmActive"
         />
     </AlertDialog>

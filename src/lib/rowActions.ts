@@ -82,3 +82,20 @@ export function substituteRowActionKey(action: RowActionNode, key: string, outer
     return result;
 }
 
+/**
+ * What a confirmation draws besides its question: its content, content footer and footer actions,
+ * off its node, or off its mount pass's answer for one withheld until it names its row, whose
+ * answer is the table's template and so is filled with the row's key here (the actions residue,
+ * member 5).
+ */
+export function confirmationSlots(node: RowActionNode, answer?: RowActionNode): RowActionNode["slots"] {
+    const record = node.props.record;
+
+    if (answer === undefined || typeof record !== "string") {
+        return node.slots;
+    }
+
+    const outer = node.props.outerRecord;
+
+    return substituteRowActionKey({ ...answer, props: {} }, record, typeof outer === "string" ? outer : undefined).slots;
+}
