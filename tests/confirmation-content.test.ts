@@ -174,3 +174,26 @@ it("carries each group item's own confirmation in the chain, whichever item was 
 
     expect(JSON.stringify(call)).toContain('"_oriel_parents":[{"key":"second","state":{},"arguments":"SEAL-2"}]');
 });
+
+// Review round two, R2-5: a fill effect naming an open confirmation found no open modal, and the
+// modal host's warning fired, though a confirmation has nothing to fill.
+it("counts an open confirmation as an open modal for a fill effect naming it, and a closed one not", async () => {
+    const { fillOpenModal } = await import("@/composables/orielParents");
+    const node = archive();
+
+    node.slots!["modal-footer-actions"] = [{ type: "action", props: { label: "Archive instead", action: "/projects/7/archive" } }];
+
+    await render(node);
+
+    button("Delete").click();
+    await flushPromises();
+    button("Archive instead").click();
+    await flushPromises();
+
+    expect(fillOpenModal("delete", {})).toBe(true);
+
+    button("Cancel").click();
+    await flushPromises();
+
+    expect(fillOpenModal("delete", {})).toBe(false);
+});
