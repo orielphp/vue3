@@ -1,7 +1,7 @@
 import { defineComponent, h } from "vue";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { useOrielHotkeys } from "@/composables/orielHotkeys";
+import { useOrielHotkeys, useOrielHotkeysFor } from "@/composables/orielHotkeys";
 
 // The shortcut matcher. Every assertion presses a real key on the document, because the mechanism
 // is a document listener and calling the matcher directly would prove nothing about the
@@ -131,5 +131,118 @@ describe("useOrielHotkeys", () => {
         expect(invoke).not.toHaveBeenCalled();
 
         wrapper.unmount();
+    });
+
+    describe("behind an open modal (v5's H())", () => {
+        function openDialog(attrs: Record<string, string> = {}, role = "dialog"): HTMLElement {
+            const dialog = document.createElement("div");
+
+            dialog.setAttribute("role", role);
+            dialog.setAttribute("data-state", "open");
+            Object.entries(attrs).forEach(([name, value]) => dialog.setAttribute(name, value));
+            document.body.appendChild(dialog);
+
+            return dialog;
+        }
+
+        function elementHarness(trigger: () => HTMLElement | undefined) {
+            const invoke = vi.fn();
+            const wrapper = mount(
+                defineComponent({
+                    setup() {
+                        useOrielHotkeys(() => ["mod+s"], () => invoke(), false, trigger);
+
+                        return () => h("div");
+                    },
+                }),
+            );
+
+            return { invoke, wrapper };
+        }
+
+        it("does not fire, nor consume the key, while a dialog or alertdialog is open", () => {
+            for (const role of ["dialog", "alertdialog"]) {
+                const dialog = openDialog({}, role);
+                const { invoke, wrapper } = elementHarness(() => document.body);
+
+                expect(press("s", { metaKey: true })).toBe(false);
+                expect(invoke).not.toHaveBeenCalled();
+
+                dialog.remove();
+                // POSITIVE CONTROL: the same trigger and key fire once the dialog is gone.
+                press("s", { metaKey: true });
+                expect(invoke).toHaveBeenCalledTimes(1);
+
+                wrapper.unmount();
+            }
+        });
+
+        it("fires for a trigger inside the open dialog, and answers the topmost of two", () => {
+            const lower = openDialog();
+            const upper = openDialog();
+            const inLower = document.createElement("button");
+            const inUpper = document.createElement("button");
+
+            lower.appendChild(inLower);
+            upper.appendChild(inUpper);
+
+            const behind = elementHarness(() => inLower);
+            const front = elementHarness(() => inUpper);
+
+            press("s", { metaKey: true });
+            expect(behind.invoke).not.toHaveBeenCalled();
+            expect(front.invoke).toHaveBeenCalledTimes(1);
+
+            behind.wrapper.unmount();
+            front.wrapper.unmount();
+            lower.remove();
+            upper.remove();
+        });
+
+        it("ignores a closing dialog, a click-through modal and a popover", () => {
+            const closing = openDialog();
+            closing.setAttribute("data-state", "closed");
+            const clickThrough = openDialog({ "data-oriel-click-through": "" });
+            const wrapperEl = document.createElement("div");
+            wrapperEl.setAttribute("data-reka-popper-content-wrapper", "");
+            document.body.appendChild(wrapperEl);
+            const popover = document.createElement("div");
+            popover.setAttribute("role", "dialog");
+            popover.setAttribute("data-state", "open");
+            wrapperEl.appendChild(popover);
+
+            const { invoke, wrapper } = elementHarness(() => document.body);
+
+            press("s", { metaKey: true });
+            expect(invoke).toHaveBeenCalledTimes(1);
+
+            wrapper.unmount();
+            closing.remove();
+            clickThrough.remove();
+            wrapperEl.remove();
+        });
+
+        it("silences a group's item bindings the same way", () => {
+            const invoke = vi.fn();
+            const wrapper = mount(
+                defineComponent({
+                    setup() {
+                        useOrielHotkeysFor(() => ["a"], () => ["mod+s"], () => invoke(), () => false, () => document.body);
+
+                        return () => h("div");
+                    },
+                }),
+            );
+            const dialog = openDialog();
+
+            press("s", { metaKey: true });
+            expect(invoke).not.toHaveBeenCalled();
+
+            dialog.remove();
+            press("s", { metaKey: true });
+            expect(invoke).toHaveBeenCalledTimes(1);
+
+            wrapper.unmount();
+        });
     });
 });
