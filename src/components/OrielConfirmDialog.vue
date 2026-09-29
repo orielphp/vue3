@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, markRaw, provide } from "vue";
+import { computed, inject, markRaw, onBeforeUnmount, provide, watch } from "vue";
 import { injectDialogRootContext } from "reka-ui";
 import { orielRegionNameKey } from "@/composables/orielPage";
-import { type OrielParentLink, orielParentKey } from "@/composables/orielParents";
+import { type OrielParentLink, orielParentKey, registerOpenLink } from "@/composables/orielParents";
 import {
     AlertDialogAction,
     AlertDialogCancel,
@@ -67,6 +67,21 @@ const link: OrielParentLink = markRaw({
 });
 
 provide(orielParentKey, link);
+
+// Open while the dialog is, as a modal's link is while the modal is mounted, so a fill effect naming
+// it finds it (review round two, R2-5); a confirmation has no fields to fill.
+let unregister: (() => void) | undefined;
+
+watch(
+    () => root?.open.value === true,
+    (open) => {
+        unregister?.();
+        unregister = open ? registerOpenLink(link) : undefined;
+    },
+    { immediate: true },
+);
+
+onBeforeUnmount(() => unregister?.());
 
 const content = computed<OrielNode[]>(() => props.slots?.["modal-content"] ?? []);
 const contentFooter = computed<OrielNode[]>(() => props.slots?.["modal-content-footer"] ?? []);
