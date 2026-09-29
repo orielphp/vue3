@@ -68,9 +68,9 @@ const mount = useOrielMount();
 const parent = inject(orielParentKey, undefined);
 
 // An action carrying `savesForm` commits its enclosing form through that form's save endpoint
-// rather than navigating or posting a url of its own. Injected optionally, because an action
-// outside a form has no host to save; core refuses one drawn in a modal, which renders outside the
-// form around its opener.
+// rather than navigating or posting a url of its own. Injected optionally for the type's sake: core
+// refuses one with no form around it and one drawn in a modal, which renders outside the form
+// around its opener.
 const formSave = inject(orielFormSaveKey, undefined);
 const savesForm = computed(() => actionProps.value.savesForm === true && formSave !== undefined);
 // A second submit of the modal form it sits in (v5's `makeModalSubmitAction()`); core draws one
