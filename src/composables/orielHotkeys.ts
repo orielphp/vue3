@@ -102,36 +102,68 @@ function isModified(binding: Binding): boolean {
     return binding.ctrl || binding.meta || binding.alt || binding.mod;
 }
 
+/**
+ * Whether the event answers one of the declared bindings. preventDefault before the caller
+ * invokes, because the most useful binding (`mod+s`) is one the browser owns, and opening its save
+ * dialog beside the action would be worse than no binding.
+ */
+function claims(declared: string[], event: KeyboardEvent): boolean {
+    for (const spelling of declared) {
+        const binding = parse(spelling);
+
+        if (!matches(binding, event)) {
+            continue;
+        }
+
+        if (isTyping(event.target) && !isModified(binding)) {
+            return false;
+        }
+
+        event.preventDefault();
+
+        return true;
+    }
+
+    return false;
+}
+
 export function useOrielHotkeys(
     bindings: MaybeRefOrGetter<string[] | undefined>,
     invoke: () => void,
     isDisabled: MaybeRefOrGetter<boolean> = false,
 ): void {
+    useOrielHotkeysFor(
+        () => [null],
+        () => toValue(bindings),
+        () => invoke(),
+        () => toValue(isDisabled),
+    );
+}
+
+/**
+ * One listener for several triggers, each with its own bindings: an action group binds every item,
+ * as v5's grouped action binds its own list item, which stays in the DOM while the menu is closed.
+ * The first item claiming the key answers it.
+ */
+export function useOrielHotkeysFor<T>(
+    items: MaybeRefOrGetter<T[]>,
+    bindingsOf: (item: T) => string[] | undefined,
+    invoke: (item: T) => void,
+    isDisabled: (item: T) => boolean,
+): void {
     function onKeydown(event: KeyboardEvent): void {
-        const declared = toValue(bindings) ?? [];
+        for (const item of toValue(items)) {
+            const declared = bindingsOf(item) ?? [];
 
-        if (declared.length === 0 || toValue(isDisabled)) {
-            return;
-        }
-
-        for (const spelling of declared) {
-            const binding = parse(spelling);
-
-            if (!matches(binding, event)) {
+            if (declared.length === 0 || isDisabled(item)) {
                 continue;
             }
 
-            if (isTyping(event.target) && !isModified(binding)) {
+            if (claims(declared, event)) {
+                invoke(item);
+
                 return;
             }
-
-            // preventDefault before invoking, because the most useful binding (`mod+s`) is one the
-            // browser owns, and opening its save dialog beside the action would be worse than no
-            // binding.
-            event.preventDefault();
-            invoke();
-
-            return;
         }
     }
 
