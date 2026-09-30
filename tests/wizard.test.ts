@@ -627,6 +627,19 @@ describe("a deferred step (ADR-0120)", () => {
         expect(wrapper.get('[data-oriel-wizard-step="confirm"]').attributes("aria-current")).toBe("step");
     });
 
+    it("holds nothing where there is no gate, since nothing is validated to be missed", async () => {
+        const skippable = mount(OrielNodeRenderer, { props: { node: formWithWizard({ startOnStep: 2, skippable: true }, [account, billing(true), confirm]) } });
+        const bare = mount(OrielNodeRenderer, { props: { node: wizardNode({ startOnStep: 2 }, [account, billing(true), confirm]) } });
+
+        expect(skippable.get('[data-slot="wizard-next"]').attributes("disabled")).toBeUndefined();
+        expect(bare.get('[data-slot="wizard-next"]').attributes("disabled")).toBeUndefined();
+
+        await skippable.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(skippable.get('[data-oriel-wizard-step="confirm"]').attributes("aria-current")).toBe("step");
+    });
+
     it("does not hold Next for a later step that is withheld", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({}, [account, billing(true), confirm]) } });
 
