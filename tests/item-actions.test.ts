@@ -38,7 +38,7 @@ vi.mock("vue-sonner", () => ({ toast: { warning: hoisted.toastWarning, error: vi
 import OrielAction from "@/components/OrielAction.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
-import { resetInlineBag } from "@/lib/inlineBag";
+import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import type { OrielNode } from "@/protocol";
 import { installConsoleGuard } from "./console-guard";
 import { loadFixture } from "./fixtures";
@@ -399,10 +399,31 @@ describe("the answer", () => {
     it("retires the field's earlier errors before it reads a new answer against its own order", async () => {
         const form = render(repeater());
         form.errors["members.0.email"] = "from an earlier submit";
+        hoisted.hold = true;
 
         await click("Send invite", 1);
 
         expect(form.errors).toEqual({});
+        hoisted.release[0]?.({ ok: true, data: {} });
+        await flushPromises();
+    });
+
+    it("hands the answer's notifications to the inline bag", async () => {
+        render(repeater());
+        hoisted.results.push({ ok: true, data: { oriel: { notifications: [{ id: "n1", title: "Invite sent" }] } } });
+
+        await click("Send invite", 0);
+
+        expect(inlineNotifications().value.map((n) => n.title)).toEqual(["Invite sent"]);
+    });
+
+    it("drops the record key of an answer row that carries none", async () => {
+        const form = render(repeater());
+        hoisted.results.push({ ok: true, data: { state: { members: [{ email: "new@example.test" }] } } });
+
+        await click("Send invite", 0);
+
+        expect(form.state.members).toEqual([{ email: "new@example.test" }]);
     });
 
     it("clears this field's errors on success", async () => {
