@@ -308,8 +308,36 @@ describe("a click posts the field's rows and the item's position", () => {
 });
 
 describe("the answer", () => {
-    it("replaces the rows and keeps each position's collapsed state", async () => {
+    it("keeps an item by its record key wherever the answer moves it", async () => {
         const form = render(repeater({ collapsible: true }));
+
+        await wrapper.get('[aria-label="Collapse item 1"]').trigger("click");
+        hoisted.results.push({
+            ok: true,
+            data: { state: { members: [{ email: "grace@example.test", __key: 11 }, { email: "ada@example.test", __key: 10 }] } },
+        });
+        await click("Send invite", 1);
+
+        expect(inputs()).toEqual(["grace@example.test", "ada@example.test"]);
+        expect(wrapper.get('[aria-label="Collapse item 1"]').attributes("aria-expanded")).toBe("true");
+        expect(wrapper.get('[aria-label="Expand item 2"]').attributes("aria-expanded")).toBe("false");
+        expect(form.state.members).toEqual([{ email: "grace@example.test", __key: 11 }, { email: "ada@example.test", __key: 10 }]);
+    });
+
+    it("never hands a removed row's record key to the row that took its place", async () => {
+        const form = render(repeater());
+
+        hoisted.results.push({ ok: true, data: { state: { members: [{ email: "grace@example.test", __key: 11 }] } } });
+        await click("Send invite", 0);
+        await wrapper.get('input').setValue("grace edited");
+
+        expect(form.state.members).toEqual([{ email: "grace edited", __key: 11 }]);
+    });
+
+    it("treats a row with no key as a new item, and a keyless list keeps each position's collapsed state", async () => {
+        const keyless = repeater({ collapsible: true });
+        keyless.children?.forEach((child) => delete child.props?.recordKey);
+        const form = render(keyless);
 
         await wrapper.get('[aria-label="Collapse item 1"]').trigger("click");
         hoisted.results.push({ ok: true, data: { state: { members: [{ email: "new-a@example.test" }, { email: "new-b@example.test" }] } } });
@@ -318,7 +346,63 @@ describe("the answer", () => {
         expect(inputs()).toEqual(["new-a@example.test", "new-b@example.test"]);
         expect(form.state.members).toEqual([{ email: "new-a@example.test" }, { email: "new-b@example.test" }]);
         expect(wrapper.get('[aria-label="Expand item 1"]').attributes("aria-expanded")).toBe("false");
-        expect(wrapper.get('[aria-label="Collapse item 2"]').attributes("aria-expanded")).toBe("true");
+
+        hoisted.results.push({ ok: true, data: { state: { members: [{ email: "only@example.test", __key: 99 }] } } });
+        await click("Send invite", 0);
+
+        expect(form.state.members).toEqual([{ email: "only@example.test", __key: 99 }]);
+    });
+
+    it("draws a block of another type with that type's own fields after the answer moves it", async () => {
+        const typed = (type: string, name: string, label: string, value?: string): OrielNode => ({
+            type: "builder-item",
+            props: { blockType: type, label: type },
+            children: [{ type: "text-input", props: { name, label, ...(value === undefined ? {} : { default: value }) } }],
+        });
+        const node: OrielNode = {
+            type: "builder",
+            props: { name: "content", label: "Content", addActionLabel: "Add block" },
+            slots: {
+                template: [typed("note", "content.*.data.text", "Text"), typed("quote", "content.*.data.cite", "Cite")],
+                "item-actions": [ACTIONS[0] as OrielNode],
+            },
+            children: [typed("note", "content.0.data.text", "Text", "One"), typed("note", "content.1.data.text", "Text", "Two")],
+        };
+        render(node);
+
+        hoisted.results.push({
+            ok: true,
+            data: { state: { content: [{ type: "quote", data: { cite: "Ada" } }, { type: "note", data: { text: "Two" } }] } },
+        });
+        await click("Send invite", 1);
+
+        const items = wrapper.findAll('[data-slot="oriel-builder-item"]');
+
+        expect(items[0]?.text()).toContain("Cite");
+        expect(items[0]?.text()).not.toContain("Text");
+        expect(items[1]?.text()).toContain("Text");
+    });
+
+    it("does not apply an answer to a list the reader changed while it was on its way", async () => {
+        const form = render(repeater());
+        hoisted.hold = true;
+
+        await click("Send invite", 0);
+        await wrapper.get('input').setValue("typed meanwhile");
+        hoisted.release[0]?.({ ok: true, data: { state: { members: [{ email: "answer@example.test", __key: 10 }] } } });
+        await flushPromises();
+
+        expect(inputs()).toEqual(["typed meanwhile", "grace@example.test"]);
+        expect((form.state.members as unknown[]).length).toBe(2);
+    });
+
+    it("retires the field's earlier errors before it reads a new answer against its own order", async () => {
+        const form = render(repeater());
+        form.errors["members.0.email"] = "from an earlier submit";
+
+        await click("Send invite", 1);
+
+        expect(form.errors).toEqual({});
     });
 
     it("clears this field's errors on success", async () => {
