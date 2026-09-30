@@ -795,6 +795,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.get('[data-oriel-wizard-step="map-the-columns"]').find("span.sr-only").text()).not.toBe("Map the columns");
     },
 
+    // A withheld step keeps its strip entry (label, description, icon) and draws the announced
+    // skeleton in its panel where its fields will land; the step ahead of it keeps its own.
+    "nodes/wizard-step-withheld.json": () => {
+        const node = loadFixture<OrielNode>("nodes/wizard-step-withheld.json");
+        const registry = recordingDeferredRegistry();
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node },
+            global: { provide: { [orielDeferredKey as symbol]: registry, [orielEnvelopePropKey as symbol]: "envelope" } },
+        });
+
+        const strip = wrapper.get('[data-oriel-wizard-step="billing"]');
+        expect(strip.text()).toContain("Billing");
+        expect(strip.text()).toContain("Card and VAT");
+
+        const placeholder = wrapper.get('[data-oriel-wizard-panel="billing"]').get("[data-oriel-withheld]");
+        expect(placeholder.attributes("role")).toBe("status");
+        expect(placeholder.attributes("aria-busy")).toBe("true");
+        expect(wrapper.get('[data-oriel-wizard-panel="account"]').find("[data-oriel-withheld]").exists()).toBe(false);
+        expect(wrapper.get('[data-oriel-wizard-panel="account"]').find("input").exists()).toBe(true);
+    },
+
     "nodes/morph-to-select-toggle-buttons.json": () => {
         const node = loadFixture<OrielNode>("nodes/morph-to-select-toggle-buttons.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
