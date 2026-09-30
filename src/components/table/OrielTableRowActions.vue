@@ -41,9 +41,15 @@ const outerKey = computed(() => outerRow?.value);
 /**
  * The actions this row draws. Matching is by the node's own `key`, never index or label: an index
  * breaks once a group nests children, and a label is translatable and not unique. The server
- * refuses to serialize a per-record action without a unique key. An unkeyed action is never
- * hidden: it asked no per-record question.
+ * refuses to serialize a per-record action without a unique key, at any depth of a group. An
+ * unkeyed action is never hidden: it asked no per-record question.
  */
+function withoutHidden(actions: RowActionNode[], hidden: string[]): RowActionNode[] {
+    return actions
+        .filter((action) => action.key === undefined || !hidden.includes(action.key))
+        .map((action) => (action.children === undefined ? action : { ...action, children: withoutHidden(action.children, hidden) }));
+}
+
 const visibleActions = computed<RowActionNode[]>(() => {
     const hidden = props.hiddenActions;
 
@@ -51,7 +57,7 @@ const visibleActions = computed<RowActionNode[]>(() => {
         return props.actions;
     }
 
-    return props.actions.filter((action) => action.key === undefined || !hidden.includes(action.key));
+    return withoutHidden(props.actions, hidden);
 });
 
 /**

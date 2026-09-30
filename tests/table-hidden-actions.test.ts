@@ -1,5 +1,5 @@
-import { mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
@@ -147,5 +147,91 @@ describe("per-row hidden actions (ADR-0080 D1)", () => {
         remaining[0]!.trigger("click");
 
         expect(hoisted.visit).toHaveBeenCalledWith("/members/7", expect.objectContaining({ method: "delete" }));
+    });
+});
+
+describe("per-row hidden group members (ADR-0120)", () => {
+    afterEach(() => {
+        document.body.querySelectorAll('[data-slot^="dropdown-menu"]').forEach((node) => node.remove());
+    });
+
+    function menuTable(rows: Record<string, unknown>[]): OrielNode {
+        const leaf = (key: string | undefined, label: string): OrielNode => ({
+            type: "action",
+            ...(key === undefined ? {} : { key }),
+            props: { label, url: `/tickets/{key}/${label.toLowerCase()}` },
+        });
+
+        return {
+            type: "table",
+            props: {
+                id: "tickets",
+                columns: [{ key: "name", label: "Name" }],
+                recordActions: [
+                    {
+                        type: "action-group",
+                        key: "more",
+                        props: { label: "More", translations: { openMenu: "Open menu" } },
+                        children: [
+                            leaf("close", "Close"),
+                            {
+                                type: "action-group",
+                                key: "inner",
+                                props: { dropdown: false },
+                                children: [leaf("mute", "Mute"), leaf(undefined, "Peek")],
+                            },
+                            leaf(undefined, "View"),
+                        ],
+                    },
+                ],
+                rows,
+            },
+        };
+    }
+
+    async function openedItems(wrapper: ReturnType<typeof mount>, row: number): Promise<string[]> {
+        await wrapper.findAll("tbody tr")[row]!.get("button").trigger("click");
+        await flushPromises();
+
+        return Array.from(document.body.querySelectorAll('[data-slot="dropdown-menu-item"]')).map((item) => item.textContent?.trim() ?? "");
+    }
+
+    it("drops the member a row names from the menu it opens, and leaves the other rows their full menu", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            attachTo: document.body,
+            props: { node: menuTable([{ _key: "1", name: "Ada", _hiddenActions: ["close"] }, { _key: "2", name: "Grace" }]) },
+        });
+
+        const items = await openedItems(wrapper, 0);
+
+        expect(items).toEqual(expect.not.arrayContaining(["Close"]));
+        expect(items).toEqual(expect.arrayContaining(["View", "Mute", "Peek"]));
+
+        wrapper.unmount();
+    });
+
+    it("keeps a member no row names", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            attachTo: document.body,
+            props: { node: menuTable([{ _key: "2", name: "Grace" }]) },
+        });
+
+        expect(await openedItems(wrapper, 0)).toEqual(expect.arrayContaining(["Close", "View", "Mute", "Peek"]));
+
+        wrapper.unmount();
+    });
+
+    it("drops a member of a nested group", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            attachTo: document.body,
+            props: { node: menuTable([{ _key: "1", name: "Ada", _hiddenActions: ["mute"] }]) },
+        });
+
+        const items = await openedItems(wrapper, 0);
+
+        expect(items).toEqual(expect.arrayContaining(["Close", "View", "Peek"]));
+        expect(items).toEqual(expect.not.arrayContaining(["Mute"]));
+
+        wrapper.unmount();
     });
 });
