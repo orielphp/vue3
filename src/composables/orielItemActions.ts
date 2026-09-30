@@ -3,11 +3,17 @@ import { toast } from "vue-sonner";
 import { argumentsPayload, type OrielActionProps } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielFormKey } from "@/composables/orielForm";
-import type { ItemCollection } from "@/composables/orielItemCollection";
 import { postFormSave } from "@/lib/formSave";
 import { pushInlineBag } from "@/lib/inlineBag";
 
 export const ITEM_KEY = "_oriel_item";
+
+/** What an item action needs of the collection; methods, so a typed row list is accepted. */
+interface ItemActionCollection {
+    snapshot(): void;
+    committedRows(): unknown[];
+    applyAnswer(next: readonly unknown[]): void;
+}
 
 /**
  * Posts an item action to its own handler: `{ _oriel_item: {field, index, state}, _oriel_arguments }`,
@@ -17,7 +23,7 @@ export const ITEM_KEY = "_oriel_item";
 export function useItemActions(options: {
     field: () => string;
     disabled: () => boolean;
-    collection: Pick<ItemCollection<unknown>, "snapshot" | "committedRows">;
+    collection: ItemActionCollection;
 }): { fire: (props: OrielActionProps, processing: Ref<boolean>, position: number) => Promise<void> } {
     const parent = inject(orielFormKey, undefined);
     const failureMessages = orielErrorMessages();
@@ -31,12 +37,19 @@ export function useItemActions(options: {
         inFlight = true;
         processing.value = true;
 
+        const field = options.field();
+
+        // Errors already in the bag were read against the order of the submit that raised them, and
+        // taking a new snapshot would read them against this one, so this field's are retired first.
+        parent?.clearErrors(parent.errorKeysFor(field));
+
         // The order the request leaves in, so a 422 keyed by an index reaches the item that held it.
         options.collection.snapshot();
 
-        const field = options.field();
+        const sent = options.collection.committedRows();
+        const sentJson = JSON.stringify(sent);
         const body = {
-            [ITEM_KEY]: { field, index: position, state: options.collection.committedRows() },
+            [ITEM_KEY]: { field, index: position, state: sent },
             ...argumentsPayload(props.arguments),
         };
 
@@ -49,7 +62,17 @@ export function useItemActions(options: {
                 parent?.clearErrors(parent.errorKeysFor(field));
 
                 for (const [name, value] of Object.entries(response.state ?? {})) {
-                    parent?.setValue(name, value);
+                    if (name !== field) {
+                        parent?.setValue(name, value);
+
+                        continue;
+                    }
+
+                    // An answer about the list as it was sent: a list the reader changed since
+                    // (reordered, typed, added, removed) is theirs, and the answer is not applied.
+                    if (Array.isArray(value) && JSON.stringify(options.collection.committedRows()) === sentJson) {
+                        options.collection.applyAnswer(value);
+                    }
                 }
 
                 return;

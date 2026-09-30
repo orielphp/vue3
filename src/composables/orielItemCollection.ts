@@ -97,6 +97,8 @@ export interface ItemCollection<TRow = Record<string, unknown>> {
     /** The submit-time snapshot, registered on the parent form here. */
     snapshot: () => void;
     committedRows: () => TRow[];
+    /** Takes an item action's answer as the rows the list holds, matching items by record key. */
+    applyAnswer: (next: readonly TRow[]) => void;
 }
 
 /**
@@ -218,6 +220,59 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         // share its nested objects with the adopted source.
         rows.value = next.map((row) => deepCloneRow(row));
         items.value = nextItems;
+    }
+
+    /**
+     * An item action's answer. A row naming a record it holds keeps that item, wherever the answer
+     * moved it. A row with no key keeps the keyless item at its own position when that item is of
+     * the row's type, and is otherwise a new item, so an identity never follows a position and a
+     * builder never draws one block's fields over another's row. The reserved key is read off the
+     * answer and never stored in the row.
+     */
+    function applyAnswer(next: readonly TRow[]): void {
+        const held = items.value;
+        const used = new Set<number>();
+        const nextItems: CollectionItem[] = [];
+        const nextRows: TRow[] = [];
+
+        next.forEach((raw, index) => {
+            const isMap = raw !== null && typeof raw === "object" && !Array.isArray(raw);
+            const claimed = isMap ? (raw as Record<string, unknown>)[RECORD_KEY] : undefined;
+            const key = typeof claimed === "string" || typeof claimed === "number" ? claimed : undefined;
+            const row = isMap ? ((({ [RECORD_KEY]: _dropped, ...rest }) => rest)(raw as Record<string, unknown>) as TRow) : raw;
+            const type = isMap ? (row as Record<string, unknown>).type : undefined;
+
+            let item = key === undefined ? undefined : held.find((candidate) => candidate.recordKey === key && !used.has(candidate.id));
+            const positional = held[index];
+
+            if (
+                item === undefined &&
+                key === undefined &&
+                positional !== undefined &&
+                positional.recordKey === undefined &&
+                !used.has(positional.id) &&
+                (positional.blockType === undefined || positional.blockType === type)
+            ) {
+                item = positional;
+            }
+
+            const chosen = item ?? describedItem(row);
+
+            if (chosen === undefined) {
+                return;
+            }
+
+            const kept = item === undefined && key !== undefined ? { ...chosen, recordKey: key } : chosen;
+
+            used.add(kept.id);
+            nextItems.push(kept);
+            nextRows.push(deepCloneRow(row));
+        });
+
+        claimOrphans(nextItems);
+        rows.value = nextRows;
+        items.value = nextItems;
+        commit();
     }
 
     // The server-expanded items seed both halves at once: the nodes give the shape, their resolved
@@ -602,5 +657,6 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         applyOrder,
         snapshot,
         committedRows,
+        applyAnswer,
     };
 }
