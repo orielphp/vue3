@@ -3,6 +3,7 @@ import { Check, TriangleAlert } from "@lucide/vue";
 import { computed, inject, ref, useId, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import OrielGridContext from "@/components/layout/OrielGridContext";
+import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { collectFieldNames, useConcealedErrors } from "@/composables/orielConcealedErrors";
 import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
@@ -61,6 +62,10 @@ const steps = computed(() =>
         completedIcon: typeof child.props?.completedIcon === "string" ? resolveIcon(child.props.completedIcon) : null,
         columns: child.props?.columns as number | Record<string, unknown> | undefined,
         nodes: child.children ?? [],
+        // The step's fields follow on view; a step that is not the current one is hidden and never
+        // intersects, so it loads when the reader arrives at it.
+        withheld: child.props?.withheld !== undefined,
+        node: child,
     })),
 );
 
@@ -125,6 +130,10 @@ const gated = computed(() => form !== undefined && props.skippable !== true);
 const validating = ref(false);
 const unavailable = ref(false);
 
+// The gate validates the fields the reader holds, so a step whose fields have not arrived would
+// pass it empty: Next waits for the step it leaves.
+const awaitingStep = computed(() => gated.value && steps.value[activeIndex.value]?.withheld === true);
+
 /**
  * The validate-only patterns for one step. Each field contributes both its name and `name.*`,
  * because the server matches each pattern against each rule key with an anchored regex: `invites`
@@ -171,6 +180,10 @@ function next(): void {
     if (!gated.value || form === undefined) {
         advance();
 
+        return;
+    }
+
+    if (awaitingStep.value) {
         return;
     }
 
@@ -320,7 +333,8 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             :aria-label="hiddenHeader ? step.label : undefined"
             :data-oriel-wizard-panel="step.id"
         >
-            <OrielGridContext :nodes="step.nodes" :columns="step.columns" :default-columns="2" />
+            <OrielWithheldContent v-if="step.withheld" :node="step.node" />
+            <OrielGridContext v-else :nodes="step.nodes" :columns="step.columns" :default-columns="2" />
         </div>
 
         <div class="flex flex-wrap items-center gap-2" data-slot="wizard-footer">
@@ -339,7 +353,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                 type="button"
                 :variant="nextSurface.variant"
                 :class="nextSurface.class"
-                :disabled="validating"
+                :disabled="validating || awaitingStep"
                 data-slot="wizard-next"
                 @click="next"
             >
