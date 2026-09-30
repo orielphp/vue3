@@ -21,6 +21,7 @@ function makeContext(initial: Record<string, unknown> = {}) {
         },
         errorFor: () => undefined,
         errorsFor: () => [],
+        setErrors: () => {},
         errorKeysFor: () => [],
         validate: () => {},
         clearErrors: () => {},

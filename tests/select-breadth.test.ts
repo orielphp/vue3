@@ -59,6 +59,7 @@ function makeContext(seed: Record<string, unknown> = {}) {
         },
         errorFor: () => undefined,
         errorsFor: () => [],
+        setErrors: () => {},
         errorKeysFor: () => [],
         validate: (name) => {
             validated.push(name);

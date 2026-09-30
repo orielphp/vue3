@@ -1135,6 +1135,9 @@ const context: OrielFormContext = {
             (form.clearErrors as (...fields: string[]) => void)(...keys);
         }
     },
+    setErrors: (errors) => {
+        (form.setError as (errors: Record<string, string>) => unknown)(errors);
+    },
     // Every validate-only request carries the guard, so a status the
     // precognition client cannot route (419, 429, a dead network) is classified
     // and reported instead of rejecting a promise nobody holds.

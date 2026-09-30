@@ -124,6 +124,7 @@ function stubForm(): StubForm {
 
             return result;
         },
+        setErrors: () => {},
         errorKeysFor: (name) => {
             const result: string[] = [];
 

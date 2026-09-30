@@ -32,6 +32,7 @@ const context: OrielFormContext = {
     },
     errorFor: () => undefined,
     errorsFor: () => [],
+    setErrors: () => {},
     errorKeysFor: () => [],
     clearErrors: () => {},
     validate: () => {},

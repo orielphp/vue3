@@ -46,6 +46,12 @@ export interface OrielFormContext {
      * since a context answering nothing would leave the bag stale silently.
      */
     clearErrors(keys: readonly string[]): void;
+    /**
+     * Paints a validation bag onto the form, keyed as the server keyed it. A non-navigating write
+     * that is not the form's own save (an item action) answers 422 through here. Required, since
+     * a context answering nothing would drop the verdict silently.
+     */
+    setErrors(errors: Record<string, string>): void;
     validate(name: string): void;
     /**
      * A scoped Precognition validate-only round trip, what a wizard's step gate is made of.

@@ -97,6 +97,7 @@ function stubForm(): StubForm {
         // The same prefix fold as errorsFor, answering with the KEYS. Routing an
         // error back to the item that produced it needs the key: the message on
         // its own cannot say which index the server used.
+        setErrors: () => {},
         errorKeysFor: (name) => {
             const result: string[] = [];
 
