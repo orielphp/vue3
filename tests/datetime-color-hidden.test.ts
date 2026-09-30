@@ -54,6 +54,7 @@ function makeContext(initial: Record<string, unknown> = {}) {
             Object.entries(errors)
                 .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
                 .map(([, message]) => message),
+        setErrors: () => {},
         errorKeysFor: (name) =>
             Object.entries(errors)
                 .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)

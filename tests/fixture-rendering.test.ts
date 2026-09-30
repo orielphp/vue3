@@ -3565,6 +3565,28 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[aria-label^="Reorder item"]')).toHaveLength(2);
     },
 
+    "nodes/repeater-item-actions.json": () => {
+        const node = loadFixture<OrielNode>("nodes/repeater-item-actions.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const items = wrapper.findAll('[data-slot="oriel-repeater-item"]');
+
+        expect(items).toHaveLength(2);
+
+        for (const item of items) {
+            expect(item.findAll('[data-slot="oriel-item-actions"] button').map((button) => button.text())).toEqual([
+                "Send invite",
+                "Remove access",
+            ]);
+        }
+    },
+    "nodes/builder-item-actions.json": () => {
+        const node = loadFixture<OrielNode>("nodes/builder-item-actions.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(
+            wrapper.findAll('[data-slot="oriel-builder-item-header"] [data-slot="oriel-item-actions"] button').map((button) => button.text()),
+        ).toEqual(["Pin block"]);
+    },
     "nodes/repeater-simple.json": () => {
         const node = loadFixture<OrielNode>("nodes/repeater-simple.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

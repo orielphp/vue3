@@ -3,6 +3,7 @@ import { inject, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
+import { orielItemActionKey } from "./orielItemAction";
 import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
 import type { OrielParentLink } from "./orielParents";
 import type { SelectionPayload } from "./orielSelection";
@@ -224,8 +225,15 @@ export function fireOrielBulkAction(
 export function useOrielAction(props: OrielActionProps): { processing: Ref<boolean>; fire: () => void } {
     const processing = ref(false);
     const parent = inject(orielParentKey, undefined);
+    const item = inject(orielItemActionKey, undefined);
 
     function fire(): void {
+        if (item !== undefined && props.action !== undefined && (props.method ?? "post") !== "get") {
+            item.fire(props, processing);
+
+            return;
+        }
+
         fireOrielAction(props, processing, parent);
     }
 

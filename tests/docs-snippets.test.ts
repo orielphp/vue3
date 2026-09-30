@@ -136,6 +136,7 @@ describe("docs/09-extending: custom field via useOrielField", () => {
             },
             errorFor: (name) => (name === "nickname" ? "Too short." : undefined),
             errorsFor: (name) => (name === "nickname" ? ["Too short."] : []),
+            setErrors: () => {},
             errorKeysFor: (name) => (name === "nickname" ? ["nickname"] : []),
             validate: (name) => {
                 validated.push(name);
@@ -193,6 +194,7 @@ describe("docs/09-extending: custom field via the form context (escape hatch)", 
             },
             errorFor: (name) => (name === "nickname" ? "Too short." : undefined),
             errorsFor: (name) => (name === "nickname" ? ["Too short."] : []),
+            setErrors: () => {},
             errorKeysFor: (name) => (name === "nickname" ? ["nickname"] : []),
             validate: (name) => {
                 validated.push(name);

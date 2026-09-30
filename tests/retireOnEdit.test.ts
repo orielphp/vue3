@@ -42,6 +42,7 @@ function stubForm(errors: Record<string, string> = {}): StubForm {
         },
         errorFor: (name) => bag[name],
         errorsFor: (name) => keysUnder(name).map((key) => bag[key]!),
+        setErrors: () => {},
         errorKeysFor: (name) => keysUnder(name),
         clearErrors: (keys) => {
             for (const key of keys) {

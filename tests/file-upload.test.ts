@@ -42,6 +42,7 @@ function stubFormContext(initial: Record<string, unknown> = {}): StubForm {
         },
         errorFor: () => undefined,
         errorsFor: () => [],
+        setErrors: () => {},
         errorKeysFor: () => [],
         validate: (name) => validated.push(name),
         clearErrors: () => {},

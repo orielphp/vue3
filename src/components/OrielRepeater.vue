@@ -5,11 +5,13 @@ import type Sortable from "sortablejs";
 import { computed, inject, provide, ref, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
+import OrielItemActions from "@/components/items/OrielItemActions.vue";
 import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
+import { useItemActions } from "@/composables/orielItemActions";
 import { precognitionPatterns, rowFromNodes, simpleRowValue, templateItem, withIndex } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -205,7 +207,15 @@ const showMoveButtons = computed(() => props.reorderable && props.reorderableWit
 const hasReorder = computed(() => showGrip.value || showMoveButtons.value);
 // A duplicate is an added item, so it goes with addable() here too.
 const canClone = computed(() => props.cloneable === true && props.addable);
-const hasActionsColumn = computed(() => canClone.value || props.deletable);
+const itemActions = computed(() => props.node.slots?.["item-actions"] ?? []);
+const hasItemActions = computed(() => itemActions.value.length > 0);
+// An actions column with no clone or delete carries no translation from core, so tr() falls back.
+const hasActionsColumn = computed(() => canClone.value || props.deletable || hasItemActions.value);
+const { fire: fireItemAction } = useItemActions({
+    field: () => field.value,
+    disabled: () => props.disabled === true,
+    collection,
+});
 
 provide(orielFormKey, collection.nestedContext);
 
@@ -422,7 +432,7 @@ useSortable(
                 <div
                     v-if="itemHeaders"
                     class="flex items-center gap-2"
-                    :class="collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2'"
+                    :class="[hasItemActions ? 'flex-wrap' : undefined, collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2']"
                     data-slot="oriel-repeater-item-header"
                 >
                     <OrielItemReorder
@@ -442,13 +452,21 @@ useSortable(
 
                     <p
                         class="min-w-0 flex-1 text-sm font-medium"
-                        :class="truncateLabel ? 'truncate' : undefined"
+                        :class="[truncateLabel ? 'truncate' : undefined, hasItemActions ? 'basis-24' : undefined]"
                         data-slot="oriel-repeater-item-label"
                     >
                         {{ entry.heading }}
                     </p>
 
-                    <div class="flex shrink-0 items-center gap-1">
+                    <div :class="hasItemActions ? 'flex min-w-0 flex-wrap items-center justify-end gap-1' : 'flex shrink-0 items-center gap-1'">
+                        <OrielItemActions
+                            v-if="hasItemActions"
+                            :actions="itemActions"
+                            :position="entry.position"
+                            :disabled="disabled === true"
+                            :on-fire="fireItemAction"
+                        />
+
                         <Button
                             v-if="collapsible"
                             type="button"
@@ -546,6 +564,15 @@ useSortable(
                         :node="withHiddenLabel(child)"
                     />
                 </div>
+
+                <OrielItemActions
+                    v-if="hasItemActions"
+                    class="mt-2"
+                    :actions="itemActions"
+                    :position="entry.position"
+                    :disabled="disabled === true"
+                    :on-fire="fireItemAction"
+                />
 
                 <Button
                     v-if="canClone"
@@ -677,6 +704,13 @@ useSortable(
                                     v-for="(hiddenNode, hiddenIndex) in hiddenNodesFor(entry)"
                                     :key="hiddenNode.key ?? `hidden-${hiddenIndex}`"
                                     :node="hiddenNode"
+                                />
+                                <OrielItemActions
+                                    v-if="hasItemActions"
+                                    :actions="itemActions"
+                                    :position="entry.position"
+                                    :disabled="disabled === true"
+                                    :on-fire="fireItemAction"
                                 />
                                 <Button
                                     v-if="canClone"

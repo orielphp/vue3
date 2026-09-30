@@ -96,6 +96,7 @@ export interface ItemCollection<TRow = Record<string, unknown>> {
     applyOrder: (sequence: readonly number[]) => void;
     /** The submit-time snapshot, registered on the parent form here. */
     snapshot: () => void;
+    committedRows: () => TRow[];
 }
 
 /**
@@ -142,7 +143,8 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         return descriptor === undefined ? undefined : { id: nextItemId++, ...descriptor, collapsed: false };
     }
 
-    function commit(): void {
+    /** The rows as the form holds them: what commit() writes and an item action posts. */
+    function committedRows(): TRow[] {
         // Deep, as for duplicateItem(): a shallow copy would hand the form a payload still
         // pointing at this field's nested objects, so a later in-place write would reach state
         // already handed over, including state a request carries.
@@ -150,7 +152,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         // Identity is merged in here rather than held in the row, so nothing below can edit it: a
         // row is the author's field values, and the reserved key attaches as the payload leaves.
         // An item with no key contributes none, the create marker.
-        model.value = rows.value.map((row, position) => {
+        return rows.value.map((row, position) => {
             const clone = deepCloneRow(row);
             const recordKey = items.value[position]?.recordKey;
 
@@ -160,6 +162,10 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
             return { ...(clone as Record<string, unknown>), [RECORD_KEY]: recordKey } as TRow;
         });
+    }
+
+    function commit(): void {
+        model.value = committedRows();
     }
 
     function snapshot(): void {
@@ -556,6 +562,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         // Forwarded untranslated: the only keys a caller can hold are ones this context's
         // errorKeysFor() handed out, already qualified in the parent's namespace.
         clearErrors: (keys) => parent?.clearErrors(keys),
+        setErrors: (errors) => parent?.setErrors(errors),
         // Per-item live validation is the array's own check, the contract every compound field
         // follows.
         validate: () => validate(),
@@ -594,5 +601,6 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         move,
         applyOrder,
         snapshot,
+        committedRows,
     };
 }

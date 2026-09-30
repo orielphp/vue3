@@ -7,10 +7,12 @@ import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import { Button } from "@/components/ui/button";
 import OrielBuilderPicker from "@/components/builder/OrielBuilderPicker.vue";
+import OrielItemActions from "@/components/items/OrielItemActions.vue";
 import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
+import { useItemActions } from "@/composables/orielItemActions";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { precognitionPatterns, rowFromNodes, templateFor, templateItems, withIndex } from "@/lib/itemFields";
@@ -296,6 +298,13 @@ const showMoveButtons = computed(() => props.reorderable && props.reorderableWit
 const hasReorder = computed(() => showGrip.value || showMoveButtons.value);
 // A duplicate is an added item, so it goes with addable() here too.
 const canClone = computed(() => props.cloneable === true && props.addable);
+const itemActions = computed(() => props.node.slots?.["item-actions"] ?? []);
+const hasItemActions = computed(() => itemActions.value.length > 0);
+const { fire: fireItemAction } = useItemActions({
+    field: () => field.value,
+    disabled: () => props.disabled === true,
+    collection,
+});
 
 function iconOf(item: CollectionItem): string | null {
     const icon = templateFor(props.node, item.blockType ?? "")?.props?.icon;
@@ -311,6 +320,7 @@ function hasHeader(entry: { item: CollectionItem; unknown: boolean }): boolean {
             (props.blockIcons === true && iconOf(entry.item) !== null) ||
             props.blockLabels ||
             props.collapsible === true ||
+            hasItemActions.value ||
             (canClone.value && !entry.unknown) ||
             props.deletable)
     );
@@ -424,7 +434,7 @@ useSortable(
                 <div
                     v-if="hasHeader(entry)"
                     class="flex items-center gap-2"
-                    :class="collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2'"
+                    :class="[hasItemActions ? 'flex-wrap' : undefined, collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2']"
                     data-slot="oriel-builder-item-header"
                 >
                     <OrielItemReorder
@@ -459,14 +469,21 @@ useSortable(
                     <p
                         v-if="blockLabels"
                         class="min-w-0 flex-1 text-sm font-medium"
-                        :class="truncateLabel ? 'truncate' : undefined"
+                        :class="[truncateLabel ? 'truncate' : undefined, hasItemActions ? 'basis-24' : undefined]"
                         data-slot="oriel-builder-item-label"
                     >
                         {{ entry.heading }}
                     </p>
                     <span v-else class="min-w-0 flex-1" aria-hidden="true" />
 
-                    <div class="flex shrink-0 items-center gap-1">
+                    <div :class="hasItemActions ? 'flex min-w-0 flex-wrap items-center justify-end gap-1' : 'flex shrink-0 items-center gap-1'">
+                        <OrielItemActions
+                            v-if="hasItemActions"
+                            :actions="itemActions"
+                            :position="entry.position"
+                            :disabled="disabled === true"
+                            :on-fire="fireItemAction"
+                        />
                         <Button
                             v-if="collapsible"
                             type="button"
