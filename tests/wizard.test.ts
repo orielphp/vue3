@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 
 /**
@@ -17,6 +17,8 @@ const formStub = {
     processing: false,
     errors,
     transform: () => formStub,
+    // A step's fields that arrive after setup register their seeds here.
+    defaults: () => formStub,
     setValidationTimeout: () => formStub,
     validate: (config: Record<string, unknown>) => {
         validateCalls.push(config);
@@ -548,5 +550,106 @@ describe("the footer's submit ownership, in modal context", () => {
 
         expect(document.body.querySelector('[data-slot="wizard-submit"]')?.textContent?.trim()).toBe("Finish setup");
         wrapper.unmount();
+    });
+});
+
+describe("a deferred step (ADR-0120)", () => {
+    const account: OrielNode = {
+        type: "step",
+        key: "account",
+        props: { label: "Account" },
+        children: [{ type: "text-input", props: { name: "email", label: "Email" } }],
+    };
+    const billing = (withheld: boolean): OrielNode => ({
+        type: "step",
+        key: "billing",
+        props: { label: "Billing", ...(withheld ? { withheld: "visible" } : {}) },
+        ...(withheld ? {} : { children: [{ type: "text-input", props: { name: "card", label: "Card" } }] }),
+    });
+    const confirm: OrielNode = {
+        type: "step",
+        key: "confirm",
+        props: { label: "Confirm" },
+        children: [{ type: "text-input", props: { name: "note", label: "Note" } }],
+    };
+
+    beforeEach(() => {
+        vi.stubGlobal(
+            "IntersectionObserver",
+            class {
+                observe(): void {}
+                disconnect(): void {}
+            },
+        );
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    const panel = (wrapper: ReturnType<typeof mount>, id: string) => wrapper.get(`[data-oriel-wizard-panel="${id}"]`);
+
+    it("draws the placeholder in a withheld step's panel and its fields once the step arrives", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({}, [account, billing(true), confirm]) } });
+
+        expect(panel(wrapper, "billing").find("[data-oriel-withheld]").exists()).toBe(true);
+        expect(panel(wrapper, "billing").find("input").exists()).toBe(false);
+        // The positive control: a step that is not withheld draws its fields and no placeholder.
+        expect(panel(wrapper, "account").find("[data-oriel-withheld]").exists()).toBe(false);
+        expect(panel(wrapper, "account").find("input").exists()).toBe(true);
+
+        await wrapper.setProps({ node: formWithWizard({}, [account, billing(false), confirm]) });
+
+        expect(panel(wrapper, "billing").find("[data-oriel-withheld]").exists()).toBe(false);
+        expect(panel(wrapper, "billing").find("input").exists()).toBe(true);
+    });
+
+    it("holds Next while the step the reader is on is still withheld, and validates its fields once it arrives", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({ startOnStep: 2 }, [account, billing(true), confirm]) } });
+        const next = () => wrapper.get('[data-slot="wizard-next"]');
+
+        expect(wrapper.get('[data-oriel-wizard-step="billing"]').attributes("aria-current")).toBe("step");
+        expect(next().attributes("disabled")).toBeDefined();
+
+        await next().trigger("click");
+        expect(validateCalls).toHaveLength(0);
+        expect(wrapper.get('[data-oriel-wizard-step="billing"]').attributes("aria-current")).toBe("step");
+
+        await wrapper.setProps({ node: formWithWizard({ startOnStep: 2 }, [account, billing(false), confirm]) });
+
+        expect(next().attributes("disabled")).toBeUndefined();
+
+        await next().trigger("click");
+        await nextTick();
+
+        expect(validateCalls).toHaveLength(1);
+        expect(validateCalls[0]?.only).toEqual(["card", "card.*"]);
+        expect(wrapper.get('[data-oriel-wizard-step="confirm"]').attributes("aria-current")).toBe("step");
+    });
+
+    it("does not hold Next for a later step that is withheld", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({}, [account, billing(true), confirm]) } });
+
+        expect(wrapper.get('[data-slot="wizard-next"]').attributes("disabled")).toBeUndefined();
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(validateCalls[0]?.only).toEqual(["email", "email.*"]);
+        expect(wrapper.get('[data-oriel-wizard-step="billing"]').attributes("aria-current")).toBe("step");
+    });
+
+    it("reveals an error on a step that arrives already failing, and marks its step", async () => {
+        errors.card = "The card is required.";
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({ skippable: true }, [account, billing(true), confirm]) } });
+
+        expect(wrapper.get('[data-oriel-wizard-step="account"]').attributes("aria-current")).toBe("step");
+        expect(wrapper.find("[data-oriel-wizard-step-error]").exists()).toBe(false);
+
+        await wrapper.setProps({ node: formWithWizard({ skippable: true }, [account, billing(false), confirm]) });
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="billing"]').attributes("aria-current")).toBe("step");
+        expect(wrapper.get('[data-oriel-wizard-step="billing"]').find("[data-oriel-wizard-step-error]").exists()).toBe(true);
     });
 });
