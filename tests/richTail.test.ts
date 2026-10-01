@@ -109,6 +109,20 @@ describe("text colour", () => {
         expect(html).toContain('style="--color: constructor; --dark-color: constructor;"');
     });
 
+    it("reads only the palette's own keys, so a polluted prototype never reaches a style", () => {
+        // `Object.prototype.color` is what a prototype pollution elsewhere on the page would write;
+        // the palette entry for `constructor` would inherit it without an own-key check.
+        Object.defineProperty(Object.prototype, "color", { value: "#abcdef", configurable: true, writable: true });
+
+        try {
+            expect(roundTrip('<p><span class="oriel-color" data-color="constructor">x</span></p>')).not.toContain("#abcdef");
+            // POSITIVE CONTROL: the pollution is live, so a read that ignored own keys would see it.
+            expect(({} as { color?: string }).color).toBe("#abcdef");
+        } finally {
+            delete (Object.prototype as { color?: string }).color;
+        }
+    });
+
     it("sets and unsets the mark through its commands", () => {
         const editor = build("<p>hello</p>");
 
