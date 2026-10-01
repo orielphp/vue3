@@ -635,6 +635,13 @@ const laneOwner = {};
 
 /** This form's round trips outside the page's lane still on the server. */
 const roundTripsInFlight = ref(0);
+
+/**
+ * Work a field started that the form cannot see into, an upload in flight: a send waits for it,
+ * ahead of the withheld content and the round trips, since what it will have written is what the
+ * send must carry.
+ */
+const workInFlight = ref(0);
 let unmounted = false;
 
 onBeforeUnmount(() => {
@@ -1181,6 +1188,18 @@ const context: OrielFormContext = {
     onBeforeSubmit: (callback) => {
         beforeSubmit.push(callback);
     },
+    trackWork: () => {
+        workInFlight.value++;
+
+        let released = false;
+
+        return () => {
+            if (!released) {
+                released = true;
+                workInFlight.value--;
+            }
+        };
+    },
     validateOnly: (patterns, outcome) => {
         let settled = false;
         const guard = countedGuard();
@@ -1543,6 +1562,20 @@ function release(send: boolean): void {
 }
 
 function sendWhenArrived(send: () => void): void {
+    if (workInFlight.value > 0) {
+        const stop = watch(workInFlight, (count) => {
+            if (count === 0) {
+                stop();
+                dropQueued = null;
+                sendWhenArrived(send);
+            }
+        });
+
+        dropQueued = stop;
+
+        return;
+    }
+
     if (withheldKeys.value.size === 0) {
         send();
 

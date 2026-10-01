@@ -632,6 +632,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         },
         validateOnly: (patterns, outcome) => parent?.validateOnly(patterns, outcome),
         onBeforeSubmit: (callback) => parent?.onBeforeSubmit?.(callback),
+        trackWork: () => parent?.trackWork?.() ?? (() => {}),
     };
 
     /** The field's own array-level errors, never an item's. */

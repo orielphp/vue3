@@ -3390,6 +3390,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("input[type=file]").attributes("multiple")).toBeDefined();
     },
 
+    "nodes/file-upload-panel.json": () => {
+        const node = loadFixture<OrielNode>("nodes/file-upload-panel.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The grid panel the wire names, with the tile ratio from the numeric wire value, and the
+        // field's own translations for the controls it switched on.
+        expect(wrapper.find('[data-slot="oriel-file-panel"]').attributes("data-panel-layout")).toBe("grid");
+        expect(wrapper.find('[data-slot="oriel-file-list"]').exists()).toBe(false);
+        expect(wrapper.find("input[type=file]").attributes("multiple")).toBeDefined();
+    },
+
+    "nodes/file-upload-editor.json": () => {
+        const node = loadFixture<OrielNode>("nodes/file-upload-editor.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const panels = wrapper.findAll('[data-slot="oriel-file-panel"]');
+
+        // The avatar is the circle layout and the banner the default one.
+        expect(panels.map((panel) => panel.attributes("data-panel-layout"))).toEqual(["compact circle", "compact"]);
+        expect(wrapper.findAll("input[type=file]")).toHaveLength(2);
+    },
+
     "nodes/key-value.json": () => {
         const node = loadFixture<OrielNode>("nodes/key-value.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
