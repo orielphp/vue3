@@ -850,3 +850,317 @@
 .oriel-slider .noUi-marker-vertical.noUi-marker-large {
     width: 0.5rem;
 }
+
+/*
+ * ---------------------------------------------------------------------------
+ * The image editor
+ *
+ * cropperjs is an optional peer dependency whose stylesheet is not imported: the structural rules
+ * are restated below from `cropper.css` 1.6.2 and everything painted uses the host's tokens, so a
+ * consumer imports nothing beside this file. Every rule is scoped to `.oriel-image-editor`. The
+ * geometry is cropper's untouched; only its blue, white and black are replaced, and its
+ * checkerboard background (`cropper-bg`) is the muted token.
+ * ---------------------------------------------------------------------------
+ */
+
+.oriel-image-editor-stage {
+    height: min(60vh, 28rem);
+    overflow: hidden;
+}
+
+.oriel-image-editor-stage > img {
+    display: block;
+    max-width: 100%;
+}
+
+.oriel-image-editor .cropper-container {
+    direction: ltr;
+    font-size: 0;
+    line-height: 0;
+    position: relative;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.oriel-image-editor .cropper-container img {
+    backface-visibility: hidden;
+    display: block;
+    height: 100%;
+    image-orientation: 0deg;
+    max-height: none !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    width: 100%;
+}
+
+.oriel-image-editor .cropper-wrap-box,
+.oriel-image-editor .cropper-canvas,
+.oriel-image-editor .cropper-drag-box,
+.oriel-image-editor .cropper-crop-box,
+.oriel-image-editor .cropper-modal {
+    bottom: 0;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.oriel-image-editor .cropper-wrap-box,
+.oriel-image-editor .cropper-canvas {
+    overflow: hidden;
+}
+
+.oriel-image-editor .cropper-drag-box {
+    background-color: var(--background);
+    opacity: 0;
+}
+
+.oriel-image-editor .cropper-modal {
+    background-color: var(--background);
+    opacity: 0.5;
+}
+
+.oriel-image-editor .cropper-view-box {
+    display: block;
+    height: 100%;
+    outline: 1px solid var(--primary);
+    overflow: hidden;
+    width: 100%;
+}
+
+.oriel-image-editor .cropper-dashed {
+    border: 0 dashed color-mix(in oklab, var(--primary) 50%, transparent);
+    display: block;
+    opacity: 0.5;
+    position: absolute;
+}
+
+.oriel-image-editor .cropper-dashed.dashed-h {
+    border-bottom-width: 1px;
+    border-top-width: 1px;
+    height: calc(100% / 3);
+    left: 0;
+    top: calc(100% / 3);
+    width: 100%;
+}
+
+.oriel-image-editor .cropper-dashed.dashed-v {
+    border-left-width: 1px;
+    border-right-width: 1px;
+    height: 100%;
+    left: calc(100% / 3);
+    top: 0;
+    width: calc(100% / 3);
+}
+
+.oriel-image-editor .cropper-center {
+    display: block;
+    height: 0;
+    left: 50%;
+    opacity: 0.75;
+    position: absolute;
+    top: 50%;
+    width: 0;
+}
+
+.oriel-image-editor .cropper-center::before,
+.oriel-image-editor .cropper-center::after {
+    background-color: var(--primary);
+    content: " ";
+    display: block;
+    position: absolute;
+}
+
+.oriel-image-editor .cropper-center::before {
+    height: 1px;
+    left: -3px;
+    top: 0;
+    width: 7px;
+}
+
+.oriel-image-editor .cropper-center::after {
+    height: 7px;
+    left: 0;
+    top: -3px;
+    width: 1px;
+}
+
+.oriel-image-editor .cropper-face,
+.oriel-image-editor .cropper-line,
+.oriel-image-editor .cropper-point {
+    display: block;
+    height: 100%;
+    opacity: 0.1;
+    position: absolute;
+    width: 100%;
+}
+
+.oriel-image-editor .cropper-face {
+    background-color: var(--background);
+    left: 0;
+    top: 0;
+}
+
+.oriel-image-editor .cropper-line {
+    background-color: var(--primary);
+}
+
+.oriel-image-editor .cropper-line.line-e {
+    cursor: ew-resize;
+    right: -3px;
+    top: 0;
+    width: 5px;
+}
+
+.oriel-image-editor .cropper-line.line-n {
+    cursor: ns-resize;
+    height: 5px;
+    left: 0;
+    top: -3px;
+}
+
+.oriel-image-editor .cropper-line.line-w {
+    cursor: ew-resize;
+    left: -3px;
+    top: 0;
+    width: 5px;
+}
+
+.oriel-image-editor .cropper-line.line-s {
+    bottom: -3px;
+    cursor: ns-resize;
+    height: 5px;
+    left: 0;
+}
+
+.oriel-image-editor .cropper-point {
+    background-color: var(--primary);
+    height: 5px;
+    opacity: 0.75;
+    width: 5px;
+}
+
+.oriel-image-editor .cropper-point.point-e {
+    cursor: ew-resize;
+    margin-top: -3px;
+    right: -3px;
+    top: 50%;
+}
+
+.oriel-image-editor .cropper-point.point-n {
+    cursor: ns-resize;
+    left: 50%;
+    margin-left: -3px;
+    top: -3px;
+}
+
+.oriel-image-editor .cropper-point.point-w {
+    cursor: ew-resize;
+    left: -3px;
+    margin-top: -3px;
+    top: 50%;
+}
+
+.oriel-image-editor .cropper-point.point-s {
+    bottom: -3px;
+    cursor: s-resize;
+    left: 50%;
+    margin-left: -3px;
+}
+
+.oriel-image-editor .cropper-point.point-ne {
+    cursor: nesw-resize;
+    right: -3px;
+    top: -3px;
+}
+
+.oriel-image-editor .cropper-point.point-nw {
+    cursor: nwse-resize;
+    left: -3px;
+    top: -3px;
+}
+
+.oriel-image-editor .cropper-point.point-sw {
+    bottom: -3px;
+    cursor: nesw-resize;
+    left: -3px;
+}
+
+.oriel-image-editor .cropper-point.point-se {
+    bottom: -3px;
+    cursor: nwse-resize;
+    height: 20px;
+    opacity: 1;
+    right: -3px;
+    width: 20px;
+}
+
+@media (min-width: 768px) {
+    .oriel-image-editor .cropper-point.point-se {
+        height: 15px;
+        width: 15px;
+    }
+}
+
+@media (min-width: 992px) {
+    .oriel-image-editor .cropper-point.point-se {
+        height: 10px;
+        width: 10px;
+    }
+}
+
+@media (min-width: 1200px) {
+    .oriel-image-editor .cropper-point.point-se {
+        height: 5px;
+        opacity: 0.75;
+        width: 5px;
+    }
+}
+
+.oriel-image-editor .cropper-point.point-se::before {
+    background-color: var(--primary);
+    bottom: -50%;
+    content: " ";
+    display: block;
+    height: 200%;
+    opacity: 0;
+    position: absolute;
+    right: -50%;
+    width: 200%;
+}
+
+.oriel-image-editor .cropper-invisible {
+    opacity: 0;
+}
+
+.oriel-image-editor .cropper-bg {
+    background-color: var(--muted);
+}
+
+.oriel-image-editor .cropper-hide {
+    display: block;
+    height: 0;
+    position: absolute;
+    width: 0;
+}
+
+.oriel-image-editor .cropper-hidden {
+    display: none !important;
+}
+
+.oriel-image-editor .cropper-move {
+    cursor: move;
+}
+
+.oriel-image-editor .cropper-crop {
+    cursor: crosshair;
+}
+
+.oriel-image-editor .cropper-disabled .cropper-drag-box,
+.oriel-image-editor .cropper-disabled .cropper-face,
+.oriel-image-editor .cropper-disabled .cropper-line,
+.oriel-image-editor .cropper-disabled .cropper-point {
+    cursor: not-allowed;
+}
