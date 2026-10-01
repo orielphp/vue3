@@ -1,5 +1,4 @@
 import { clampAlt, colorStyle, cssColor, dimension, gridBreakpoint, gridTrack, isStorableColorName } from "@/lib/richContentBelt";
-import type { GridBreakpoint } from "@/lib/richContentBelt";
 
 /**
  * The rich editor's tail extensions: v5's small mark, lead block, text colour and grid, and the
@@ -101,10 +100,13 @@ export function createTextColor(deps: TailDependencies, palette: () => Record<st
             return ["span", deps.mergeAttributes({ class: "oriel-color" }, name === undefined ? {} : { "data-color": name }, style === undefined ? {} : { style }), 0];
         },
         addCommands: () => ({
+            // A name the belt would not carry is refused at the command, not left for the display
+            // door to drop: the panel only offers palette keys and the picker's hex, but a command
+            // is reachable from a plugin or a console.
             setTextColor:
                 ({ color }: { color: string }) =>
                 ({ commands }: CommandProps) =>
-                    commands.setMark("textColor", { "data-color": color }),
+                    isStorableColorName(color) && commands.setMark("textColor", { "data-color": color }),
             unsetTextColor:
                 () =>
                 ({ commands }: CommandProps) =>
@@ -140,14 +142,24 @@ export function createGrid(deps: TailDependencies): { grid: unknown; gridColumn:
         }),
         renderHTML: ({ HTMLAttributes }: { HTMLAttributes: Attributes }) => ["div", deps.mergeAttributes({ class: "oriel-grid" }, HTMLAttributes), 0],
         addCommands: () => ({
+            // The spans and their sum are held to the twelve tracks the stylesheet defines, and an
+            // unknown breakpoint falls back to v5's `lg`: a command is reachable without the panel.
             insertGrid:
-                ({ columns = [1, 1], fromBreakpoint = "lg" }: { columns?: number[]; fromBreakpoint?: GridBreakpoint } = {}) =>
-                ({ commands }: CommandProps) =>
-                    commands.insertContent({
+                ({ columns = [1, 1], fromBreakpoint = "lg" }: { columns?: number[]; fromBreakpoint?: string } = {}) =>
+                ({ commands }: CommandProps) => {
+                    const spans = columns.map((span) => gridTrack(span));
+                    const total = spans.reduce<number>((sum, span) => sum + (span ?? 0), 0);
+
+                    if (spans.length === 0 || spans.some((span) => span === undefined) || gridTrack(total) === undefined) {
+                        return false;
+                    }
+
+                    return commands.insertContent({
                         type: "grid",
-                        attrs: { "data-cols": columns.reduce((sum, span) => sum + span, 0), "data-from-breakpoint": fromBreakpoint },
-                        content: columns.map((span) => ({ type: "gridColumn", attrs: { "data-col-span": span }, content: [{ type: "paragraph" }] })),
-                    }),
+                        attrs: { "data-cols": total, "data-from-breakpoint": gridBreakpoint(fromBreakpoint) ?? "lg" },
+                        content: spans.map((span) => ({ type: "gridColumn", attrs: { "data-col-span": span }, content: [{ type: "paragraph" }] })),
+                    });
+                },
         }),
     });
 

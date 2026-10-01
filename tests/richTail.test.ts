@@ -62,21 +62,22 @@ type TailChain = {
 
 const chain = (editor: Editor): TailChain => editor.chain() as unknown as TailChain;
 
-const roundTrip = (content: string, palette?: Record<string, TextColorEntry>) => build(content, palette).getHTML().replace(/;"/g, '"');
+/** Tiptap's own merge writes one trailing semicolon after a style, in Chromium as here; the server's belt keeps exactly that. */
+const roundTrip = (content: string, palette?: Record<string, TextColorEntry>) => build(content, palette).getHTML();
 
 describe("text colour", () => {
     it("writes the palette name and both shades, as the server's belt keeps them", () => {
         expect(roundTrip('<p><span class="oriel-color" data-color="red">x</span></p>')).toBe(
-            '<p><span class="oriel-color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216)">x</span></p>',
+            '<p><span class="oriel-color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216);">x</span></p>',
         );
     });
 
     it("uses the one colour for both modes when the palette entry has no dark shade", () => {
-        expect(roundTrip('<p><span class="oriel-color" data-color="brand">x</span></p>')).toContain("--color: #123456; --dark-color: #123456");
+        expect(roundTrip('<p><span class="oriel-color" data-color="brand">x</span></p>')).toContain("--color: #123456; --dark-color: #123456;");
     });
 
     it("writes a colour that is its own name, which is how a custom pick is stored", () => {
-        expect(roundTrip('<p><span class="oriel-color" data-color="#0ea5e9">x</span></p>')).toContain('data-color="#0ea5e9" style="--color: #0ea5e9; --dark-color: #0ea5e9"');
+        expect(roundTrip('<p><span class="oriel-color" data-color="#0ea5e9">x</span></p>')).toContain('data-color="#0ea5e9" style="--color: #0ea5e9; --dark-color: #0ea5e9;"');
     });
 
     it("replaces a reader's own style rather than carrying it", () => {
@@ -105,7 +106,7 @@ describe("text colour", () => {
 
         // The server reads the same name as the same keyword, which paints nothing. What matters
         // is that Object.prototype.constructor never reaches a style.
-        expect(html).toContain('style="--color: constructor; --dark-color: constructor"');
+        expect(html).toContain('style="--color: constructor; --dark-color: constructor;"');
     });
 
     it("sets and unsets the mark through its commands", () => {
@@ -116,6 +117,30 @@ describe("text colour", () => {
 
         chain(editor).selectAll().unsetTextColor().run();
         expect(editor.getHTML()).toBe("<p>hello</p>");
+    });
+});
+
+describe("commands the panel does not reach", () => {
+    it("refuses a colour the belt would not carry", () => {
+        const editor = build("<p>hello</p>");
+
+        chain(editor).selectAll().setTextColor({ color: "red; x:url(y)" }).run();
+        expect(editor.getHTML()).toBe("<p>hello</p>");
+
+        chain(editor).selectAll().setTextColor({ color: "red" }).run();
+        expect(editor.getHTML()).toContain('data-color="red"');
+    });
+
+    it("refuses a grid outside the twelve tracks or with a span it cannot draw, and falls back from an unknown breakpoint", () => {
+        const editor = build("<p></p>");
+
+        chain(editor).insertGrid({ columns: [9, 9] }).run();
+        chain(editor).insertGrid({ columns: [0, 1] }).run();
+        chain(editor).insertGrid({ columns: [] }).run();
+        expect(editor.getHTML()).not.toContain("oriel-grid");
+
+        chain(editor).insertGrid({ columns: [1, 2], fromBreakpoint: "evil" }).run();
+        expect(editor.getHTML()).toContain('data-cols="3" data-from-breakpoint="lg"');
     });
 });
 
