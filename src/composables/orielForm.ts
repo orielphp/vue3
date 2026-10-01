@@ -73,6 +73,13 @@ export interface OrielFormContext {
      */
     onBeforeSubmit?(callback: () => void): void;
     /**
+     * Tells the form that work it cannot see is in flight, and returns the call that says it has
+     * settled. A file upload is the first: the submit waits for it, as it waits for a round trip,
+     * because a submit that left first would carry the token a file is about to replace. Optional
+     * so a context with nothing to wait on need not invent one; the item collection forwards it.
+     */
+    trackWork?(): () => void;
+    /**
      * How a withheld container inside this form asks for its content: the form's own reactive
      * re-evaluation, so it is built against the reader's entries. Absent on a form with nothing
      * reactive, whose content the scope reload builds identically, and on nested contexts.

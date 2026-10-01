@@ -142,6 +142,19 @@ describe("the request the client makes", () => {
         captured[1]?.respond(200, { value: "token-b", name: "b.pdf" });
         await settle();
 
+        // New files go first, as v5's FilePond does, so the second chosen file leads.
+        expect(form.state.attachments).toEqual(["token-b", "token-a"]);
+    });
+
+    it("puts new files last under appendFiles(), where the first chosen file leads", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField({ multiple: true, appendFiles: true, name: "attachments" }, stubFormContext({ attachments: [] }));
+
+        await choose(wrapper, file("a.pdf"), file("b.pdf"));
+        captured[0]?.respond(200, { value: "token-a", name: "a.pdf" });
+        captured[1]?.respond(200, { value: "token-b", name: "b.pdf" });
+        await settle();
+
         expect(form.state.attachments).toEqual(["token-a", "token-b"]);
     });
 });
@@ -193,7 +206,7 @@ describe("the stored-value guarantee", () => {
         const captured = stubXhr();
 
         const { wrapper } = mountField(
-            { files: [{ value: "retained-token", name: "face.png", url: "/storage/face.png" }] },
+            { files: [{ value: "retained-token", name: "face.png", url: "/storage/face.png" }], openable: true },
             stubFormContext({ avatar: "retained-token" }),
         );
         await settle();
@@ -201,6 +214,15 @@ describe("the stored-value guarantee", () => {
         expect(wrapper.text()).toContain("face.png");
         expect(wrapper.find("a[href='/storage/face.png']").exists()).toBe(true);
         expect(captured).toHaveLength(0);
+
+        // POSITIVE CONTROL for the link: v5 draws none unless openable(), and neither does this.
+        const { wrapper: plain } = mountField(
+            { files: [{ value: "retained-token", name: "face.png", url: "/storage/face.png" }] },
+            stubFormContext({ avatar: "retained-token" }),
+        );
+
+        expect(plain.text()).toContain("face.png");
+        expect(plain.find("a[href='/storage/face.png']").exists()).toBe(false);
     });
 
     it("keeps the retained token as the submitted value when nothing is touched", async () => {
@@ -399,6 +421,7 @@ describe("the image thumbnail", () => {
         const { wrapper } = mountField({
             files: [{ value: "tok", name: "notes.pdf", mime: "application/pdf", url: "https://cdn.test/notes.pdf" }],
             default: "tok",
+            openable: true,
         });
 
         expect(wrapper.find("[data-slot='oriel-file-thumbnail']").exists()).toBe(false);
