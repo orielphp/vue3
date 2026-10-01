@@ -422,6 +422,18 @@ const viewport = useViewport();
 const offScreenKeys = computed(() => offScreenColumnKeys(isLayoutMode.value ? layoutNodes.value : columns.value, viewport.reached));
 const drawnNodes = computed(() => drawnLayoutNodes(layoutNodes.value, viewport.reached));
 
+// A column search the viewport took the input off still narrows the rows, and no chip says so
+// (the server writes every chip, and writes none for a column search). Its input comes back above
+// the table for as long as it carries a term, so an applied filter is always visible and clearable.
+const offScreenSearches = computed(() =>
+    isLayoutMode.value
+        ? []
+        : columns.value.filter(
+              (column) =>
+                  column.individuallySearchable === true && offScreenKeys.value.has(column.key) && (props.columnSearches?.[column.key] ?? "") !== "",
+          ),
+);
+
 // stackedOnMobile(): below sm each row draws as a block of label and value pairs. It changes how
 // the columns are drawn and never which are, so it reads the viewport itself and leaves the
 // column manager's list alone. Headed mode only: the server refuses it beside layout columns,
@@ -519,7 +531,10 @@ onMounted(() => {
 // contiguous model.
 let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
+// watchElement: the header row is gone while a stacked table is below sm, and the row that comes
+// back on widening is a new element Sortable has never seen.
 useSortable(headerRowRef, [], {
+    watchElement: true,
     handle: "[data-oriel-reorder-handle]",
     draggable: "[data-oriel-reorderable]",
     animation: 150,
@@ -1411,6 +1426,21 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :class="[panelClasses(), filtersBlockWidth, 'mb-4']"
         >
             <OrielTableFilters v-bind="filtersFormProps" />
+        </div>
+
+        <div v-if="offScreenSearches.length > 0" class="flex flex-wrap items-center gap-3 pb-4" data-slot="table-offscreen-column-searches">
+            <div v-for="column in offScreenSearches" :key="column.key" class="flex items-center gap-2">
+                <span class="text-sm text-muted-foreground" aria-hidden="true">{{ tr("search", "Search") }} {{ column.label ?? column.key }}</span>
+                <div class="w-48">
+                    <OrielTableColumnSearch
+                        :column-key="column.key"
+                        :column-label="column.label ?? column.key"
+                        :term="columnSearches?.[column.key] ?? ''"
+                        :tr="tr"
+                        :set-column-search="setColumnSearch"
+                    />
+                </div>
+            </div>
         </div>
 
         <!--

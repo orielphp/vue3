@@ -284,7 +284,10 @@ export function useColumnManager<T extends ManagerColumn>(
     const reorderableColumns = computed<T[]>(() =>
         tableReorderable ? orderedColumns.value.filter((column) => isReorderableColumn(column.key)) : [],
     );
-    const hasReorderable = computed(() => reorderableColumns.value.length > 0);
+    // Whether the table has a run to reorder at all, never whether the viewport leaves one drawn:
+    // a phone that takes every reorderable column off would otherwise take the manager's trigger
+    // and a saved view's column checkbox with it.
+    const hasReorderable = computed(() => tableReorderable && columns.value.some((column) => column.fixed !== true));
     const hasToggleable = computed(() => toggleableColumns.value.length > 0);
     const isManageable = computed(() => hasReorderable.value || hasToggleable.value);
 

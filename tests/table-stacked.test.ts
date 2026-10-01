@@ -132,6 +132,13 @@ describe("below the sm breakpoint", () => {
         expect(table({ summaries, columns, stackedOnMobile: undefined }).findAll("[data-oriel-summary-row]").length).toBe(1);
     });
 
+    it("does not warn that a summarized first column shares the heading's cell, which a stacked row never does", () => {
+        stubViewport(390);
+
+        // The console guard fails a test on a warning, so reaching the assertion is the proof.
+        expect(table({ summaries: [{ heading: "Total", values: { name: "2" } }] }).findAll("[data-oriel-summary-row]").length).toBe(1);
+    });
+
     it("draws what the viewport leaves, labelled", () => {
         stubViewport(390);
         const wrapper = table({

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown } from "@lucide/vue";
-import { computed, ref, useId } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isEditableCell, type WrappableRow } from "@/lib/cellWrapper";
 import {
@@ -59,6 +59,14 @@ const collapsible = computed(() => findCollapsibleContainer(props.nodes));
 const contentNodes = computed(() => props.nodes.filter((node) => node !== collapsible.value));
 
 const expanded = ref(collapsible.value?.collapsed !== true);
+
+// A disclosure the viewport has taken off appears later with its author's default, not the open
+// state a row that never had it would have seeded.
+watch(collapsible, (current, previous) => {
+    if (previous === undefined && current !== undefined) {
+        expanded.value = current.collapsed !== true;
+    }
+});
 const regionId = `oriel-row-details-${useId()}`;
 
 const hasActions = computed(() => (props.recordActions ?? []).length > 0);

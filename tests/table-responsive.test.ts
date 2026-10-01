@@ -1,4 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import Sortable from "sortablejs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
@@ -250,6 +251,63 @@ describe("a headed table", () => {
     });
 });
 
+describe("what the viewport must not leave behind", () => {
+    it("binds the column drag to the header row that comes back when a stacked table widens", async () => {
+        const resize = stubViewport(1024);
+        const wrapper = mount(OrielTable, {
+            attachTo: document.body,
+            props: {
+                id: "members",
+                stackedOnMobile: true,
+                reorderableColumns: true,
+                columns: [{ key: "name" }, { key: "email" }],
+                rows: ROWS,
+                pagination: PAGINATION,
+            },
+        });
+
+        // useSortable imports the library on a promise, so the binding lands a few ticks after mount.
+        await flushPromises();
+
+        expect(Sortable.get(wrapper.find("thead tr").element as HTMLElement)).toBeTruthy();
+
+        resize(500);
+        await nextTick();
+        resize(1024);
+        await flushPromises();
+
+        // A new <tr> rendered; the drag must be bound to it, or the grips paint and do nothing.
+        expect(Sortable.get(wrapper.find("thead tr").element as HTMLElement)).toBeTruthy();
+    });
+
+    it("draws the input of a column search the viewport took off while it carries a term, and not while it carries none", () => {
+        const columns = [{ key: "name" }, { key: "email", label: "Email", searchable: true, individuallySearchable: true, visibleFrom: "md" }];
+
+        stubViewport(500);
+        const away = table({ columns, columnSearches: { email: "ada" } });
+        const input = away.find('[data-slot="table-offscreen-column-searches"] input');
+
+        expect(input.exists()).toBe(true);
+        expect((input.element as HTMLInputElement).value).toBe("ada");
+        expect(input.attributes("aria-label")).toBe("Search Email");
+        away.unmount();
+
+        // No term, nothing to find: the input stays off with its column.
+        const quiet = table({ columns, columnSearches: {} });
+
+        expect(quiet.find('[data-slot="table-offscreen-column-searches"]').exists()).toBe(false);
+        quiet.unmount();
+
+        // POSITIVE CONTROL: from md the column is drawn, so its own search row holds the input and
+        // the block stays away.
+        stubViewport(1024);
+        const wide = table({ columns, columnSearches: { email: "ada" } });
+
+        expect(wide.find('[data-slot="table-offscreen-column-searches"]').exists()).toBe(false);
+        expect(wide.find('[data-slot="table-column-search-row"] input').exists()).toBe(true);
+    });
+});
+
 describe("a columns-layout table", () => {
     const layout = [
         {
@@ -282,6 +340,26 @@ describe("a columns-layout table", () => {
         expect(narrow.find('[data-oriel-col-key="title"]').exists()).toBe(true);
         expect(narrow.find('[data-oriel-col-key="email"]').exists()).toBe(false);
         expect(narrow.findAll('[role="listitem"] a')[0]!.text()).toBe("Ada");
+    });
+
+    it("opens a disclosure the viewport brought back as its author declared it, not as a row that never had it would", async () => {
+        const resize = stubViewport(500);
+        const wrapper = table({
+            columnsLayout: true,
+            columns: [
+                { key: "title" },
+                { type: "panel", collapsible: true, collapsed: true, visibleFrom: "md", children: [{ key: "email" }] },
+            ],
+            rows,
+            pagination: { ...PAGINATION, total: 1 },
+        });
+
+        expect(wrapper.find('[data-slot="table-row-details-toggle"]').exists()).toBe(false);
+
+        resize(1024);
+        await nextTick();
+
+        expect(wrapper.find('[data-slot="table-row-details-toggle"]').attributes("aria-expanded")).toBe("false");
     });
 
     it("still offers a column the viewport hid as a sort target, since the data is there", () => {
@@ -337,6 +415,26 @@ describe("the column manager", () => {
         expect(manager.isOffScreen("b")).toBe(true);
         expect(manager.toggleableColumns.value.map((column) => column.key)).toEqual(["a", "b", "c", "d"]);
         expect(manager.visibleColumns.value.map((column) => column.key)).not.toContain("b");
+    });
+
+    it("keeps the manager when the viewport takes every reorderable column off, which only the viewport's width decided", () => {
+        const offScreen = ref(new Set(["b", "c", "d"]));
+        const manager = useColumnManager(
+            ref([{ key: "a", fixed: true }, { key: "b" }, { key: "c" }, { key: "d" }]),
+            (_key, fallback) => fallback,
+            { tableId: "run", reorderable: true, offScreen: (key) => offScreen.value.has(key) },
+        );
+
+        // The run is empty at this width, and the table still has one to reorder and to save.
+        expect(manager.reorderableColumns.value).toEqual([]);
+        expect(manager.hasReorderable.value).toBe(true);
+        expect(manager.isManageable.value).toBe(true);
+
+        // POSITIVE CONTROL: a table whose only column is fixed has nothing to reorder at any width.
+        const pinned = useColumnManager(ref([{ key: "a", fixed: true }]), (_key, fallback) => fallback, { tableId: "pinned", reorderable: true });
+
+        expect(pinned.hasReorderable.value).toBe(false);
+        expect(pinned.isManageable.value).toBe(false);
     });
 
     it("walks the reorder run over what is drawn, so a step never spends itself on a column that is not", () => {
