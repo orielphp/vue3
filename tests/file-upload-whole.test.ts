@@ -556,6 +556,42 @@ describe("the image rules at the pick", () => {
         expect(wrapper.find("li").exists()).toBe(false);
     });
 
+    it("holds an svg that mismatches the ratio to the editor's svg gates before the auto-open", async () => {
+        vi.stubGlobal("createImageBitmap", async () => ({ width: 1000, height: 1000, close: () => undefined }));
+        const svg = () => file("logo.svg", "image/svg+xml");
+        const options = { multiple: false, imageAspectRatio: ["16:9"], automaticallyOpenImageEditorForAspectRatio: true, imageEditor: true };
+
+        const { wrapper: disabled } = mountField({ ...options, editableSvgs: false });
+
+        await choose(disabled, svg());
+
+        expect(editorProps.current).toBeNull();
+
+        vi.stubGlobal("confirm", () => false);
+        const { wrapper: declined } = mountField({ ...options, confirmSvgEditing: true });
+
+        await choose(declined, svg());
+
+        expect(editorProps.current).toBeNull();
+
+        // POSITIVE CONTROLS: a confirmed svg opens it, and so does a raster the gates never concern.
+        vi.stubGlobal("confirm", () => true);
+        const { wrapper: confirmed } = mountField({ ...options, confirmSvgEditing: true });
+
+        await choose(confirmed, svg());
+
+        expect(editorProps.current).not.toBeNull();
+
+        editorEmit!("close");
+        await flush();
+
+        const { wrapper: raster } = mountField({ ...options, editableSvgs: false });
+
+        await choose(raster, file("square.png"));
+
+        expect(editorProps.current).not.toBeNull();
+    });
+
     it("draws no edit button for a non-image, for a disabled field or for a field without the editor, and gates svg", async () => {
         const files = [stored("a.png"), stored("doc.pdf", { mime: "application/pdf" })];
 
