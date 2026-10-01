@@ -1,0 +1,207 @@
+import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
+import OrielTable from "@/components/OrielTable.vue";
+import { installConsoleGuard } from "./console-guard";
+
+/**
+ * stackedOnMobile(): below sm each row draws as a block of label and value pairs and the header
+ * row's controls move above the body, while from sm up the table is the table it always was. The
+ * viewport is stubbed through `matchMedia`, so every test names the width it draws at.
+ */
+
+enableAutoUnmount(afterEach);
+installConsoleGuard();
+
+type Listener = () => void;
+
+const MIN_WIDTHS: Record<string, number> = { "40rem": 640, "48rem": 768, "64rem": 1024, "80rem": 1280, "96rem": 1536 };
+
+function stubViewport(initialWidth: number): (width: number) => void {
+    let width = initialWidth;
+    const all = new Set<Listener>();
+
+    vi.stubGlobal("matchMedia", (query: string) => {
+        const minWidth = MIN_WIDTHS[/min-width: ([\d.]+rem)/.exec(query)![1]!]!;
+
+        return {
+            get matches() {
+                return width >= minWidth;
+            },
+            addEventListener: (_event: string, listener: Listener) => all.add(listener),
+            removeEventListener: (_event: string, listener: Listener) => all.delete(listener),
+        };
+    });
+
+    return (next) => {
+        width = next;
+        all.forEach((listener) => listener());
+    };
+}
+
+const ROWS = [
+    { _key: "1", name: "Ada Lovelace", email: "ada@example.com", plan: "Pro", _url: "/members/1" },
+    { _key: "2", name: "Grace Hopper", email: "grace@example.com", plan: "Free", _url: "/members/2" },
+];
+
+function table(overrides: Record<string, unknown> = {}) {
+    return mount(OrielTable, {
+        props: {
+            id: "members",
+            stackedOnMobile: true,
+            columns: [{ key: "name", label: "Name", sortable: true }, { key: "email", label: "Email" }, { key: "plan", label: "Plan" }],
+            rows: ROWS,
+            pagination: { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10] },
+            ...overrides,
+        },
+    });
+}
+
+const labelsOf = (row: ReturnType<ReturnType<typeof table>["findAll"]>[number]): string[] =>
+    row.findAll('[data-slot="table-cell-label"]').map((label) => label.text());
+
+beforeEach(() => {
+    window.localStorage.clear();
+});
+
+describe("below the sm breakpoint", () => {
+    it("draws no header row and labels every cell with its column", () => {
+        stubViewport(390);
+        const wrapper = table();
+
+        expect(wrapper.findAll("th").length).toBe(0);
+
+        const bodyRows = wrapper.findAll('tbody [data-slot="table-row"]');
+
+        expect(bodyRows.length).toBe(2);
+        expect(labelsOf(bodyRows[0]!)).toEqual(["Name", "Email", "Plan"]);
+        expect(bodyRows[0]!.classes()).toContain("block");
+        expect(bodyRows[0]!.findAll("td").every((cell) => cell.classes().includes("block"))).toBe(true);
+    });
+
+    it("moves the sort choice above the body, listing every sortable column", () => {
+        stubViewport(390);
+        const wrapper = table();
+
+        expect(wrapper.find('[data-slot="table-layout-header"]').exists()).toBe(true);
+        expect(wrapper.find("table").element.previousElementSibling?.getAttribute("data-slot") ?? wrapper.find("table").element.parentElement?.previousElementSibling?.getAttribute("data-slot")).toBe(
+            "table-layout-header",
+        );
+    });
+
+    it("keeps the row link on a cell that is drawn", () => {
+        stubViewport(390);
+        const wrapper = table();
+
+        expect(wrapper.findAll("tbody a").length).toBe(2);
+        expect(wrapper.findAll("tbody a")[0]!.text()).toBe("Ada Lovelace");
+    });
+
+    it("lets a selection checkbox ride the row's corner and moves the page checkbox above the body", () => {
+        stubViewport(390);
+        const wrapper = table({ selectable: true });
+
+        expect(wrapper.find('[data-slot="table-layout-header"] [data-slot="table-select-page"]').exists()).toBe(true);
+        expect(wrapper.findAll("thead [data-slot=\"table-select-page\"]").length).toBe(0);
+
+        const rowCell = wrapper.find('tbody [data-slot="table-select-row"]').element.closest("td")!;
+
+        expect(rowCell.className).toContain("absolute");
+    });
+
+    it("labels a summary row's values and drops the columns it has no value for", () => {
+        stubViewport(390);
+        const wrapper = table({ summaries: [{ heading: "Total", values: { plan: "2" } }] });
+        const footer = wrapper.find("tfoot");
+
+        expect([...footer.findAll('[data-slot="table-cell-label"]')].map((label) => label.text())).toEqual(["Plan"]);
+        expect(footer.findAll("[data-oriel-summary-cell]").length).toBe(1);
+    });
+
+    it("draws no summary row whose every value sits in a column that is not drawn, and draws it from the width that has one", () => {
+        const summaries = [{ heading: "Total", values: { plan: "2" } }];
+        const columns = [{ key: "name", label: "Name" }, { key: "plan", label: "Plan", visibleFrom: "lg" }];
+
+        stubViewport(390);
+
+        expect(table({ summaries, columns }).findAll("[data-oriel-summary-row]").length).toBe(0);
+
+        stubViewport(1280);
+
+        // POSITIVE CONTROL: the same row is there where the column is drawn.
+        expect(table({ summaries, columns, stackedOnMobile: undefined }).findAll("[data-oriel-summary-row]").length).toBe(1);
+    });
+
+    it("draws what the viewport leaves, labelled", () => {
+        stubViewport(390);
+        const wrapper = table({
+            columns: [{ key: "name", label: "Name" }, { key: "email", label: "Email", visibleFrom: "lg" }, { key: "plan", label: "Plan" }],
+        });
+
+        expect(labelsOf(wrapper.findAll('tbody [data-slot="table-row"]')[0]!)).toEqual(["Name", "Plan"]);
+    });
+
+    it("draws the stacked search row with a label per input and no spacer cells", () => {
+        stubViewport(390);
+        const wrapper = table({
+            columns: [{ key: "name", label: "Name", searchable: true, individuallySearchable: true }, { key: "email", label: "Email" }],
+        });
+        const searchRow = wrapper.find('[data-slot="table-column-search-row"]');
+
+        expect(searchRow.findAll("td").length).toBe(1);
+        expect(searchRow.find('[data-slot="table-cell-label"]').text()).toBe("Name");
+    });
+});
+
+describe("from the sm breakpoint up", () => {
+    it("is the ordinary table: a header row, no labels, no block cells", () => {
+        stubViewport(1280);
+        const wrapper = table();
+
+        expect(wrapper.findAll("th").length).toBe(3);
+        expect(wrapper.findAll('[data-slot="table-cell-label"]').length).toBe(0);
+        expect(wrapper.find('[data-slot="table-layout-header"]').exists()).toBe(false);
+        expect(wrapper.find("tbody tr").classes()).not.toContain("block");
+    });
+
+    it("is the ordinary table at the sm boundary itself", () => {
+        stubViewport(640);
+
+        expect(table().findAll("th").length).toBe(3);
+    });
+});
+
+describe("the switch", () => {
+    it("follows the viewport across sm with no remount", async () => {
+        const resize = stubViewport(1280);
+        const wrapper = table();
+
+        expect(wrapper.findAll("th").length).toBe(3);
+
+        resize(390);
+        await nextTick();
+
+        expect(wrapper.findAll("th").length).toBe(0);
+        expect(wrapper.findAll('[data-slot="table-cell-label"]').length).toBe(6);
+
+        resize(1280);
+        await nextTick();
+
+        expect(wrapper.findAll("th").length).toBe(3);
+        expect(wrapper.findAll('[data-slot="table-cell-label"]').length).toBe(0);
+    });
+
+    it("never stacks a table that did not ask, whatever the width", () => {
+        stubViewport(390);
+
+        expect(table({ stackedOnMobile: undefined }).findAll("th").length).toBe(3);
+    });
+
+    it("never stacks a columns-layout table, which the server refuses to pair with the flag", () => {
+        stubViewport(390);
+        const wrapper = table({ columnsLayout: true, columns: [{ type: "stack", children: [{ key: "name" }, { key: "email" }] }] });
+
+        expect(wrapper.find("table").exists()).toBe(false);
+        expect(wrapper.findAll('[data-slot="table-cell-label"]').length).toBe(0);
+    });
+});

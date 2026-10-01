@@ -30,6 +30,10 @@ export interface UseColumnManagerOptions {
     // is reorderable and fixed() is inert; on, every column is reorderable unless fixed(), and the
     // fixed block pins to the logical start edge.
     reorderable?: boolean;
+    // Whether the reader's viewport takes a column off the screen (hiddenFrom, visibleFrom). The
+    // manager asks it wherever it decides what is drawn, and never stores the answer: a viewport
+    // is not the reader's preference, so it never reaches the persisted state or a saved view.
+    offScreen?: (key: string) => boolean;
 }
 
 export interface OrielColumnManager<T extends ManagerColumn> {
@@ -44,6 +48,7 @@ export interface OrielColumnManager<T extends ManagerColumn> {
     grabbedKey: Ref<string | null>;
     announcement: Ref<string>;
     isHidden: (key: string) => boolean;
+    isOffScreen: (key: string) => boolean;
     isReorderableColumn: (key: string) => boolean;
     toggle: (key: string) => void;
     reset: () => void;
@@ -99,6 +104,10 @@ export function useColumnManager<T extends ManagerColumn>(
     const storageKey = `oriel:columns:${tableId}`;
     const tableReorderable = options.reorderable === true;
 
+    function isOffScreen(key: string): boolean {
+        return options.offScreen?.(key) === true;
+    }
+
     const columnByKey = computed(() => new Map(columns.value.map((column) => [column.key, column])));
 
     // The fixed columns in declaration order, the block pinned to the start edge.
@@ -107,10 +116,11 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     // A column joins the reorder run when the table opts in, the column is not fixed, and it is
-    // visible. A hidden column keeps its stored slot and rejoins the run there when re-shown, so
-    // the run the header renders and the run the reorder math walks are the same set.
+    // drawn. A hidden column, whether the reader toggled it or the viewport took it, keeps its
+    // stored slot and rejoins the run there when shown again, so the run the header renders and
+    // the run the reorder math walks are the same set.
     function isReorderableColumn(key: string): boolean {
-        return tableReorderable && columnByKey.value.get(key)?.fixed !== true && !hidden.value.has(key);
+        return tableReorderable && columnByKey.value.get(key)?.fixed !== true && !hidden.value.has(key) && !isOffScreen(key);
     }
 
     // The default order: declaration order when not reorderable (fixed() inert), otherwise the
@@ -267,10 +277,12 @@ export function useColumnManager<T extends ManagerColumn>(
     const orderedColumns = computed<T[]>(() =>
         order.value.map((key) => columnByKey.value.get(key)).filter((column): column is T => column !== undefined),
     );
-    const visibleColumns = computed<T[]>(() => orderedColumns.value.filter((column) => !hidden.value.has(column.key)));
+    const visibleColumns = computed<T[]>(() =>
+        orderedColumns.value.filter((column) => !hidden.value.has(column.key) && !isOffScreen(column.key)),
+    );
     const toggleableColumns = computed<T[]>(() => orderedColumns.value.filter((column) => column.toggleable === true));
     const reorderableColumns = computed<T[]>(() =>
-        tableReorderable ? orderedColumns.value.filter((column) => column.fixed !== true && !hidden.value.has(column.key)) : [],
+        tableReorderable ? orderedColumns.value.filter((column) => isReorderableColumn(column.key)) : [],
     );
     const hasReorderable = computed(() => reorderableColumns.value.length > 0);
     const hasToggleable = computed(() => toggleableColumns.value.length > 0);
@@ -436,6 +448,7 @@ export function useColumnManager<T extends ManagerColumn>(
         grabbedKey,
         announcement,
         isHidden,
+        isOffScreen,
         isReorderableColumn,
         toggle,
         reset,

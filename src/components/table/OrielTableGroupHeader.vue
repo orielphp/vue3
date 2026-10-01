@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp } from "@lucide/vue";
 import { computed } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { useStacked } from "@/composables/orielStacked";
 import type { TableGroupDescriptor } from "@/composables/orielTableState";
 import type { TableTr } from "@/lib/tableTranslations";
 
@@ -43,6 +44,10 @@ const props = defineProps<{
     onSelect: (key: string) => void;
 }>();
 
+// Stacked, the header is a flex row of the group checkbox and the title: its cells no longer sit
+// under the columns they once spanned.
+const stacked = useStacked();
+
 // The title the reader sees. A run carried over from the previous page says so, where v5 re-emits
 // an identical header and leaves a continued group indistinguishable from one starting here.
 const title = computed(() =>
@@ -65,13 +70,14 @@ const selectLabel = computed(() =>
         :data-oriel-group-key="descriptor.key"
         :data-oriel-group-continued="descriptor.continued === true ? '' : undefined"
         class="bg-muted/50 hover:bg-muted/50"
+        :class="stacked ? 'flex items-center gap-2 px-4' : undefined"
     >
         <!--
           The leading cell mirrors the body rows', so every column lines up under its heading. It
           holds the group checkbox when the table has a selection, and stays empty otherwise.
         -->
-        <TableCell v-if="actionsBeforeCells" class="w-0" />
-        <TableCell v-if="hasLeadingCell" class="w-10">
+        <TableCell v-if="actionsBeforeCells && !stacked" class="w-0" />
+        <TableCell v-if="hasLeadingCell" :class="stacked ? 'p-0' : 'w-10'">
             <Checkbox
                 v-if="selectState !== null"
                 :model-value="selectState"
@@ -82,8 +88,8 @@ const selectLabel = computed(() =>
                 @update:model-value="onSelect(descriptor.key)"
             />
         </TableCell>
-        <TableCell v-if="actionsBeforeColumns" class="w-0" />
-        <TableCell :colspan="colspan">
+        <TableCell v-if="actionsBeforeColumns && !stacked" class="w-0" />
+        <TableCell :colspan="colspan" :class="stacked ? 'min-w-0 flex-1 px-0' : undefined">
             <div class="flex items-center gap-3">
                 <div class="flex min-w-0 flex-col gap-0.5">
                     <h4 data-slot="table-group-heading" class="truncate text-sm font-medium text-foreground">

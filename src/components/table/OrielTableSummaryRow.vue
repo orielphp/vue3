@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TableCell, TableRow } from "@/components/ui/table";
+import { useStacked } from "@/composables/orielStacked";
 import type { TableSummaryEntry, TableSummaryRow } from "@/composables/orielTableState";
 
 // One summary row, shared by the footer and the per-group rows where a group ends, so both line up
@@ -11,6 +12,10 @@ interface SummaryColumn {
     label?: string;
     align?: string;
 }
+
+// Stacked, a summary row is a block: the heading, then each summarized column under its own label,
+// since the cells no longer sit under the columns they total.
+const stacked = useStacked();
 
 const props = defineProps<{
     row: TableSummaryRow;
@@ -53,7 +58,9 @@ function headingSpan(): number {
  * value renders an empty cell, which is what absence on the wire means.
  */
 function tailColumns(): SummaryColumn[] {
-    return props.columns.slice(headingSpan());
+    const tail = props.columns.slice(headingSpan());
+
+    return stacked.value ? tail.filter((column) => entriesFor(column.key).length > 0) : tail;
 }
 
 /**
@@ -79,6 +86,15 @@ function entriesFor(key: string): TableSummaryEntry[] {
     return typeof value === "string" ? [{ value }] : value;
 }
 
+/**
+ * Whether any column drawn at this width carries a value for the row. A stacked row is a block of
+ * its own, so one left with only a heading would be a line of nothing; it draws nothing instead,
+ * while a table row keeps its heading over the empty cells, as before.
+ */
+function hasDrawnValue(): boolean {
+    return props.columns.some((column) => props.row.values[column.key] !== undefined);
+}
+
 function alignClass(column: SummaryColumn): string[] {
     if (column.align === "center") {
         return ["text-center"];
@@ -90,19 +106,20 @@ function alignClass(column: SummaryColumn): string[] {
 
 <template>
     <!-- Not interactive, so no hover tint: on the footer's muted background it fails contrast. -->
-    <TableRow class="hover:bg-transparent">
+    <TableRow v-if="!stacked || hasDrawnValue()" class="hover:bg-transparent" :class="stacked ? 'block px-4 py-2' : undefined">
         <!--
           The selection and row-action cells mirror the body's so the columns line up. Empty
           rather than absent: a missing cell would shift every summary one column left.
         -->
-        <TableCell v-if="actionsBeforeCells" class="w-0" />
-        <TableCell v-if="hasSelection" class="w-10" />
-        <TableCell v-if="actionsBeforeColumns" class="w-0" />
+        <TableCell v-if="actionsBeforeCells && !stacked" class="w-0" />
+        <TableCell v-if="hasSelection && !stacked" class="w-10" />
+        <TableCell v-if="actionsBeforeColumns && !stacked" class="w-0" />
         <th
             v-if="headingIsRowHeader"
             scope="row"
             :colspan="headingSpan()"
             class="p-2 text-left align-middle font-medium whitespace-nowrap"
+            :class="stacked ? 'block px-0' : undefined"
             data-slot="table-cell"
             data-oriel-summary-heading
         >
@@ -115,6 +132,7 @@ function alignClass(column: SummaryColumn): string[] {
             v-else
             :colspan="headingSpan()"
             class="text-muted-foreground font-normal"
+            :class="stacked ? 'block px-0' : undefined"
             data-oriel-summary-heading
         >
             {{ row.heading }}
@@ -125,14 +143,17 @@ function alignClass(column: SummaryColumn): string[] {
         <TableCell
             v-for="column in tailColumns()"
             :key="column.key"
-            :class="alignClass(column)"
+            :class="stacked ? 'block px-0 py-1' : alignClass(column)"
             data-oriel-summary-cell
             :data-oriel-summary-key="column.key"
         >
+            <div v-if="stacked" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
+                {{ column.label ?? column.key }}
+            </div>
             <div v-for="entry in entriesFor(column.key)" :key="entry.label ?? entry.value">
                 <span v-if="entry.label" class="text-muted-foreground mr-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </TableCell>
-        <TableCell v-if="hasRecordActions && !actionsBeforeCells && !actionsBeforeColumns" />
+        <TableCell v-if="hasRecordActions && !actionsBeforeCells && !actionsBeforeColumns && !stacked" />
     </TableRow>
 </template>

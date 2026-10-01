@@ -26,11 +26,14 @@ import {
     useOrielTableState,
 } from "@/composables/orielTableState";
 import { useColumnManager } from "@/composables/orielColumnManager";
+import { orielStackedKey } from "@/composables/orielStacked";
+import { useViewport } from "@/composables/orielViewport";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
 import { orielTableSelectKey } from "@/composables/orielTableSelect";
 import { useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import { useOrielPoll } from "@/composables/orielPoll";
+import { drawnLayoutNodes, offScreenColumnKeys } from "@/lib/breakpoints";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import { isEditableCell } from "@/lib/cellWrapper";
@@ -41,7 +44,7 @@ import {
     resolveFiltersLayout,
 } from "@/lib/filterFormClasses";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
-import { panelClasses } from "@/lib/gridClasses";
+import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
 import { recordLinkColumnKey } from "@/lib/recordLink";
 import { orielOuterRowKey, type RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
@@ -52,10 +55,10 @@ import OrielTableColumnSearch from "@/components/table/OrielTableColumnSearch.vu
 import OrielTableEmptyState from "@/components/table/OrielTableEmptyState.vue";
 import OrielTableFilters from "@/components/table/OrielTableFilters.vue";
 import OrielTablePagination from "@/components/table/OrielTablePagination.vue";
+import OrielTableContentHeader from "@/components/table/OrielTableContentHeader.vue";
 import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue";
 import OrielTableLayoutRow from "@/components/table/OrielTableLayoutRow.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
-import OrielTableSortControl from "@/components/table/OrielTableSortControl.vue";
 import OrielTableHeader from "@/components/table/OrielTableHeader.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
 import OrielTableGroupHeader from "@/components/table/OrielTableGroupHeader.vue";
@@ -124,6 +127,10 @@ interface TableColumn {
     headerTooltip?: string;
     disabledClick?: boolean;
     verticalAlignment?: string;
+    // The breakpoints that take this column off the screen, once the viewport reaches `hiddenFrom`
+    // or until it reaches `visibleFrom`. The viewport's, never the reader's: neither is stored.
+    hiddenFrom?: string;
+    visibleFrom?: string;
 }
 
 // A simple table carries no total or last page, and a cursor one no page number; the pagination
@@ -258,6 +265,11 @@ const props = defineProps<{
     // Columns-layout mode: set when any declared column is a layout container, in which case
     // `columns` is a tree and the body renders as a record list instead of a table.
     columnsLayout?: boolean;
+    // Columns-layout mode only: the records draw as cards in a responsive grid, as v5's
+    // contentGrid(). A bare count applies from lg up, as Grid's columns do.
+    contentGrid?: number | Record<string, number>;
+    // Headed mode only: under the sm breakpoint each row draws as a block of label and value pairs.
+    stackedOnMobile?: boolean;
     // The survivors of the selection a bulk action just submitted, which the selection composable
     // adopts in place of its own state. Present only on the render after a handler that
     // reconciled.
@@ -402,6 +414,24 @@ const columns = computed<TableColumn[]>(() =>
         : ((props.columns ?? []) as TableColumn[]),
 );
 
+// What the reader's viewport takes off the screen, from the declared columns or, in layout mode,
+// the container tree (a container's flags take everything under it). It is the manager's third
+// input beside the server's drop and the reader's toggle, so the anchor, the identity, the
+// footer, the colspan and the reorder run all read one answer.
+const viewport = useViewport();
+const offScreenKeys = computed(() => offScreenColumnKeys(isLayoutMode.value ? layoutNodes.value : columns.value, viewport.reached));
+const drawnNodes = computed(() => drawnLayoutNodes(layoutNodes.value, viewport.reached));
+
+// stackedOnMobile(): below sm each row draws as a block of label and value pairs. It changes how
+// the columns are drawn and never which are, so it reads the viewport itself and leaves the
+// column manager's list alone. Headed mode only: the server refuses it beside layout columns,
+// where v5 would ignore it.
+const isStacked = computed(() => props.stackedOnMobile === true && !isLayoutMode.value && !viewport.reached("sm"));
+provide(orielStackedKey, isStacked);
+const contentGridClasses = computed(() =>
+    props.contentGrid === undefined ? undefined : ["grid gap-4 py-4", ...gridColumnsClasses(props.contentGrid, 1)],
+);
+
 // The column manager is the source of truth for column order and visibility: the header, body,
 // skeleton, colspan and manager dropdown all render from its lists. Persistence rehydrates after
 // mount, so the server render and first paint use the declared defaults.
@@ -410,7 +440,11 @@ const columns = computed<TableColumn[]>(() =>
 // further than v5, which still renders a trigger wired to unseeded state: the server refuses
 // toggleable() and reorderableColumns() there, and isManageable is forced false so no manager
 // chrome can reach the toolbar even from a hand-written envelope.
-const manager = useColumnManager(columns, tr, { wireId: props.id, reorderable: props.reorderableColumns && !isLayoutMode.value });
+const manager = useColumnManager(columns, tr, {
+    wireId: props.id,
+    reorderable: props.reorderableColumns && !isLayoutMode.value,
+    offScreen: (key) => offScreenKeys.value.has(key),
+});
 const { visibleColumns, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
     manager;
 const headerRowRef = ref<HTMLElement | null>(null);
@@ -423,6 +457,12 @@ const isManageable = computed(() => !isLayoutMode.value && manager.isManageable.
 // The sortable columns the layout sort control offers, from the flattened tree, so a deeply nested
 // column is offered like a top-level one.
 const sortableColumns = computed(() => columns.value.filter((column) => column.sortable === true));
+
+// The sort choices the stacked header offers: every sortable column the reader has not toggled
+// away, drawn or not at this width, since the sort is the server's and the viewport does not gate it.
+const stackedSortableColumns = computed(() =>
+    sortableColumns.value.filter((column) => !isHidden(column.key)),
+);
 
 // The cell carrying a navigable row's real <a>: the first visible text column, not index 0, which
 // is a pinned avatar once a column is fixed(). Reactive to hide and reorder.
@@ -1125,10 +1165,18 @@ const VERTICAL_ALIGN: Record<string, string> = {
     end: "align-bottom",
 };
 
-function cellClass(column: TableColumn): string[] {
-    const classes = alignClass(column);
+// A stacked row is a block of label and value pairs, so a cell is a block of its own and the
+// column's alignment, which belongs to a track, no longer applies. The selected row's edge is the
+// row's own pseudo element, since the table's inset shadow on the first cell would stop at it.
+const DESKTOP_ROW_CLASS =
+    "data-[state=selected]:bg-muted/40 data-[state=selected]:[&>td:first-child]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:[&>td:first-child]:inset-shadow-[-2px_0_0_0_var(--primary)]";
+const STACKED_ROW_CLASS =
+    "relative block py-2 data-[state=selected]:bg-muted/40 data-[state=selected]:before:absolute data-[state=selected]:before:inset-y-0 data-[state=selected]:before:start-0 data-[state=selected]:before:w-0.5 data-[state=selected]:before:bg-primary data-[state=selected]:before:content-['']";
 
-    if (column.wrap) {
+function cellClass(column: TableColumn): string[] {
+    const classes = isStacked.value ? ["block", "px-4", "py-1", "whitespace-normal", "break-words"] : alignClass(column);
+
+    if (column.wrap && !isStacked.value) {
         classes.push("whitespace-normal", "break-words");
     }
 
@@ -1376,39 +1424,17 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
               The sort control is the whole sort affordance here, since the header that normally
               carries it does not exist, as in v5.
             -->
-            <!--
-              The content header: select-all-on-page and the sort control, which lost their home
-              with the header row. The checkbox carries a visible label, which v5's does not:
-              bare, it sits right before "Sort by" and reads as a checkbox labelled "Sort by", a
-              defect an aria-label hides from axe because the accessible name is already correct.
-              The separator keeps the two groups apart.
-            -->
-            <div
+            <OrielTableContentHeader
                 v-if="hasSelection || sortableColumns.length > 0"
-                class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3"
-                data-slot="table-layout-header"
-            >
-                <label v-if="hasPageCheckbox" class="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Checkbox
-                        :model-value="headerState"
-                        :aria-label="tr('selectPage', 'Select all on this page')"
-                        data-slot="table-select-page"
-                        @update:model-value="selection.togglePage(pageKeys)"
-                    >
-                        <Minus v-if="headerState === 'indeterminate'" class="size-3.5" />
-                        <Check v-else class="size-3.5" />
-                    </Checkbox>
-                    <span>{{ tr('selectPage', 'Select all on this page') }}</span>
-                </label>
-                <OrielTableSortControl
-                    v-if="sortableColumns.length > 0"
-                    :columns="sortableColumns"
-                    :sort="sort"
-                    :set-sort="setSort"
-                    :tr="tr"
-                    :class="hasSelection ? 'border-l border-border pl-4' : undefined"
-                />
-            </div>
+                :has-page-checkbox="hasPageCheckbox"
+                :has-selection="hasSelection"
+                :header-state="headerState"
+                :sortable-columns="sortableColumns"
+                :sort="sort"
+                :set-sort="setSort"
+                :tr="tr"
+                :on-toggle-page="() => selection.togglePage(pageKeys)"
+            />
 
             <div v-if="bodyLoading" class="flex flex-col gap-4 py-4" data-slot="table-layout-list">
                 <div v-for="n in skeletonRowCount" :key="`skeleton-${n}`" class="flex flex-col gap-2">
@@ -1427,11 +1453,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     :on-reset="resetFilters"
                 />
             </div>
-            <div v-else role="list" data-slot="table-layout-list">
+            <div v-else role="list" data-slot="table-layout-list" :class="contentGridClasses">
                 <OrielTableLayoutRow
                     v-for="row in displayRows"
                     :key="row._key"
-                    :nodes="layoutNodes"
+                    :nodes="drawnNodes"
+                    :card="props.contentGrid !== undefined"
                     :row="row"
                     :record-link-key="recordLinkKey"
                     :identity-key="identityKey"
@@ -1449,9 +1476,28 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             </div>
         </template>
 
-        <Table v-else>
-            <TableHeader>
-                <TableRow ref="headerRowRef">
+        <template v-else>
+        <!--
+          Below sm the header row is gone, so its two controls move into a block above the table:
+          the page checkbox and the sort choice, as v5's stacked header row holds them. The block
+          is out of the table because a <td> in a display:block table is a cell of nothing.
+        -->
+        <OrielTableContentHeader
+            v-if="isStacked && !isReordering && (hasSelection || stackedSortableColumns.length > 0)"
+            :has-page-checkbox="hasPageCheckbox"
+            :has-selection="hasSelection"
+            :header-state="headerState"
+            :page-label="pageSelectLabel"
+            :page-refused-title="selection.canToggle(pageKeys) ? undefined : capReachedLabel"
+            :sortable-columns="stackedSortableColumns"
+            :sort="sort"
+            :set-sort="setSort"
+            :tr="tr"
+            :on-toggle-page="() => selection.togglePage(pageKeys)"
+        />
+        <Table :class="isStacked ? 'block' : undefined">
+            <TableHeader :class="isStacked ? 'block' : undefined">
+                <TableRow v-if="!isStacked" ref="headerRowRef">
                     <!--
                       The reorder handle displaces the checkbox, so the leading cell is one cell
                       either way. The header cell is empty rather than a labelled <th>: the column
@@ -1552,11 +1598,18 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                   counts, so the row stays aligned. Columns-layout mode never reaches this
                   template.
                 -->
-                <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row">
-                    <TableCell v-if="actionsBeforeCells" class="w-0" />
-                    <TableCell v-if="hasLeadingCell" class="w-10" />
-                    <TableCell v-if="actionsBeforeColumns" class="w-0" />
-                    <TableCell v-for="column in visibleColumns" :key="`search-${column.key}`">
+                <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row" :class="isStacked ? 'block px-4 py-2' : undefined">
+                    <TableCell v-if="actionsBeforeCells && !isStacked" class="w-0" />
+                    <TableCell v-if="hasLeadingCell && !isStacked" class="w-10" />
+                    <TableCell v-if="actionsBeforeColumns && !isStacked" class="w-0" />
+                    <TableCell
+                        v-for="column in visibleColumns.filter((column) => !isStacked || column.individuallySearchable)"
+                        :key="`search-${column.key}`"
+                        :class="isStacked ? 'block p-0 pb-2' : undefined"
+                    >
+                        <div v-if="isStacked" class="pb-1 text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
+                            {{ column.label ?? column.key }}
+                        </div>
                         <OrielTableColumnSearch
                             v-if="column.individuallySearchable"
                             :column-key="column.key"
@@ -1566,25 +1619,25 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :set-column-search="setColumnSearch"
                         />
                     </TableCell>
-                    <TableCell v-if="actionsAfterColumns" />
+                    <TableCell v-if="actionsAfterColumns && !isStacked" />
                 </TableRow>
             </TableHeader>
-            <TableBody ref="bodyRef">
+            <TableBody ref="bodyRef" :class="isStacked ? 'block whitespace-normal' : undefined">
                 <template v-if="bodyLoading">
-                    <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`">
-                        <TableCell v-if="actionsBeforeCells" class="w-0">
+                    <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`" :class="isStacked ? 'block py-2' : undefined">
+                        <TableCell v-if="actionsBeforeCells && !isStacked" class="w-0">
                             <Skeleton class="h-4 w-10" />
                         </TableCell>
-                        <TableCell v-if="hasLeadingCell">
+                        <TableCell v-if="hasLeadingCell && !isStacked">
                             <Skeleton class="h-4 w-4" />
                         </TableCell>
-                        <TableCell v-if="actionsBeforeColumns" class="w-0">
+                        <TableCell v-if="actionsBeforeColumns && !isStacked" class="w-0">
                             <Skeleton class="h-4 w-10" />
                         </TableCell>
-                        <TableCell v-for="column in visibleColumns" :key="column.key">
+                        <TableCell v-for="column in visibleColumns" :key="column.key" :class="isStacked ? 'block px-4 py-1' : undefined">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
-                        <TableCell v-if="actionsAfterColumns">
+                        <TableCell v-if="actionsAfterColumns && !isStacked">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
                     </TableRow>
@@ -1652,8 +1705,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :data-oriel-reorderable-row="hasReorderHandle ? '' : undefined"
                         :data-oriel-row-grabbed="recordReorder.grabbedKey.value === row._key ? '' : undefined"
                         :data-state="hasSelection && selection.isSelected(row._key) ? 'selected' : undefined"
-                        class="data-[state=selected]:bg-muted/40 data-[state=selected]:[&>td:first-child]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:[&>td:first-child]:inset-shadow-[-2px_0_0_0_var(--primary)]"
-                        :class="rowClass(row, rowIndex)"
+                        :class="[isStacked ? STACKED_ROW_CLASS : DESKTOP_ROW_CLASS, rowClass(row, rowIndex)]"
                         @click="onRowClick($event, row)"
                     >
                         <!--
@@ -1672,7 +1724,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :row-key="row._key"
                             :hidden-actions="row._hiddenActions"
                         />
-                        <TableCell v-if="hasReorderHandle" class="w-10" @click.stop>
+                        <TableCell v-if="hasReorderHandle" :class="isStacked ? 'block px-4' : 'w-10'" @click.stop>
                             <!--
                               A row, not a stack, with 24px targets: WCAG 2.2 SC 2.5.8 (Level AA)
                               asks for 24 by 24 CSS pixels, and a vertical stack measured 20 by 12
@@ -1716,7 +1768,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 </div>
                             </div>
                         </TableCell>
-                        <TableCell v-else-if="hasSelection" class="w-10" @click.stop>
+                        <TableCell
+                            v-else-if="hasSelection"
+                            :class="isStacked ? 'absolute end-4 top-2 z-10 w-auto p-0' : 'w-10'"
+                            @click.stop
+                        >
                             <Checkbox
                                 v-if="row._selectable !== false"
                                 :model-value="selection.isSelected(row._key)"
@@ -1747,6 +1803,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :class="cellClass(column)"
                             :data-oriel-editable-cell="isEditableCell(column) ? '' : undefined"
                         >
+                            <div v-if="isStacked" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
+                                {{ column.label ?? column.key }}
+                            </div>
                             <OrielTableCellContent
                                 :column="column"
                                 :row="row"
@@ -1795,6 +1854,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 :tr="tr"
             />
         </Table>
+        </template>
 
         <OrielTablePagination
             v-if="pagination && (pagination.total ?? props.rows?.length ?? 0) > 0"
