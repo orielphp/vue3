@@ -12,23 +12,16 @@ on:
 permissions:
   contents: read
 
-# UNTESTED PATH, NAMED RATHER THAN ASSUMED (added 2026-09-07 with the gate below).
+# VERIFIED ON A REAL DEPENDABOT RUN: the Dependabot PR row below. The run on
+# Dependabot PR #6 showed the secret present, the guard and the reduced lane both
+# skipped, and the siblings checked out at main. Also verified: the expressions
+# parse and use legal contexts (actionlint, with negative controls confirming it
+# rejects `secrets` in a step-level `if:` and both `secrets` and `env` in a
+# job-level one, which is why the secret is mapped to `env` below), and the
+# reduced-lane command covers 1338 of 1482 tests.
 #
-# The session that added this gate could NOT exercise it in a Dependabot-context
-# run. Triggering one means posting `@dependabot rebase`, which is outbound
-# communication a session does not send, and `act` is not installed locally, so
-# the `if:` expressions were never evaluated by GitHub's own evaluator.
-#
-# WHAT WAS VERIFIED: the expressions parse and use legal contexts (actionlint
-# 1.7.12, clean, with negative controls confirming it rejects `secrets` in a
-# step-level `if:` and both `secrets` and `env` in a job-level one — which is why
-# the secret is mapped to `env` below); the reduced-lane command runs and covers
-# 1338 of 1482 tests; and the push lane stayed green on the commits that landed
-# with it.
-#
-# WHAT AWAITS THE NEXT DEPENDABOT EVENT: whether these conditions actually take
-# the intended branch in that context. Expected truth table, so a future reader
-# can check it against a real run rather than re-deriving it:
+# STILL UNVERIFIED: the push row with a lapsed PAT, the Dependabot row with no
+# secret set, and the fork PR row. Truth table, to check against a real run:
 #
 #   context                            token  sibling checkout  guard   tests
 #   push (secret present)              set    runs              skips   full
@@ -36,9 +29,6 @@ permissions:
 #   Dependabot PR (Dependabot secret)  set    runs              skips   full
 #   Dependabot PR (secret not set)     ''     skips             skips   reduced, green
 #   fork PR                            ''     skips             skips   reduced, green
-#
-# TRIGGER: the next Dependabot PR or scan on this repo, or a maintainer-issued
-# `@dependabot rebase` on an open one.
 
 jobs:
   build:
