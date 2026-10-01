@@ -27,7 +27,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 });
 
 const editorProps: { current: Record<string, unknown> | null } = { current: null };
-let editorEmit: ((event: "save" | "failed", payload?: File) => void) | null = null;
+let editorEmit: ((event: "save" | "failed" | "close", payload?: File) => void) | null = null;
 
 vi.mock("@/components/fields/OrielImageEditor.vue", () => ({
     default: defineComponent({
@@ -35,7 +35,7 @@ vi.mock("@/components/fields/OrielImageEditor.vue", () => ({
         emits: ["update:open", "save", "failed"],
         setup(props, { emit }) {
             editorProps.current = props as Record<string, unknown>;
-            editorEmit = (event, payload) => (event === "save" ? emit("save", payload as File) : emit("failed"));
+            editorEmit = (event, payload) => (event === "save" ? emit("save", payload as File) : event === "close" ? emit("update:open", false) : emit("failed"));
 
             return () => h("div", { "data-slot": "stub-editor" });
         },
@@ -408,6 +408,47 @@ describe("the image rules at the pick", () => {
         expect(captured).toHaveLength(1);
     });
 
+    it("applies the crop and resize props the server writes, so an avatar leaves the page as the size the field asked for", async () => {
+        stubBitmap(800, 600);
+        const sizes: Array<[number, number]> = [];
+        const real = document.createElement.bind(document);
+
+        vi.spyOn(document, "createElement").mockImplementation(((tag: string) => {
+            if (tag !== "canvas") {
+                return real(tag);
+            }
+
+            const canvas = {
+                width: 0,
+                height: 0,
+                getContext: () => ({ drawImage: () => undefined }),
+                toBlob: (done: (blob: Blob) => void, type: string) => {
+                    sizes.push([canvas.width, canvas.height]);
+                    done(new Blob(["x"], { type }));
+                },
+            };
+
+            return canvas as unknown as HTMLElement;
+        }) as typeof document.createElement);
+
+        const captured = stubXhr();
+        const { wrapper } = mountField({
+            multiple: false,
+            imageAspectRatio: ["1:1"],
+            automaticallyCropImagesToAspectRatio: true,
+            automaticallyResizeImagesMode: "cover",
+            automaticallyResizeImagesToWidth: 500,
+            automaticallyResizeImagesToHeight: 500,
+            automaticallyUpscaleImagesWhenResizing: false,
+        });
+
+        await choose(wrapper, file("wide.png"));
+
+        // 800 by 600 centre cropped to 600 square, then drawn at 500: the names are the server's.
+        expect(sizes).toEqual([[500, 500]]);
+        expect(captured).toHaveLength(1);
+    });
+
     it("hands the editor an image that is not the ratio, with the ratio fixed, and uploads what it returns through the endpoint", async () => {
         stubBitmap(1000, 1000);
         const captured = stubXhr();
@@ -480,6 +521,38 @@ describe("the image rules at the pick", () => {
         await flush();
 
         expect(wrapper.text()).toContain("That image could not be opened for editing.");
+    });
+
+    it("never opens the editor from a URL the belt refuses, and says so", async () => {
+        const files = [stored("evil.png", { url: "javascript:alert(1)" }), stored("ok.png")];
+        const { wrapper } = mountField({ files, imageEditor: true });
+
+        await wrapper.findAll("[data-slot='oriel-file-edit']")[0]!.trigger("click");
+
+        expect(editorProps.current).toBeNull();
+        expect(wrapper.text()).toContain("That image could not be opened for editing.");
+
+        // POSITIVE CONTROL: the ordinary row opens it, from its own URL.
+        await wrapper.findAll("[data-slot='oriel-file-edit']")[1]!.trigger("click");
+
+        expect(editorProps.current!.source).toBe("/storage/ok.png");
+    });
+
+    it("sends nothing when the editor opened for a ratio is closed without saving", async () => {
+        vi.stubGlobal("createImageBitmap", async () => ({ width: 1000, height: 1000, close: () => undefined }));
+        const captured = stubXhr();
+        const { wrapper } = mountField({ multiple: false, imageAspectRatio: ["16:9"], automaticallyOpenImageEditorForAspectRatio: true, imageEditor: true });
+
+        await choose(wrapper, file("square.png"));
+
+        expect(editorProps.current).not.toBeNull();
+
+        editorEmit!("close");
+        await flush();
+
+        // The original square was never the field's to upload.
+        expect(captured).toHaveLength(0);
+        expect(wrapper.find("li").exists()).toBe(false);
     });
 
     it("draws no edit button for a non-image, for a disabled field or for a field without the editor, and gates svg", async () => {
