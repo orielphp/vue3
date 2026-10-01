@@ -48,13 +48,15 @@ vi.mock("nouislider", () => ({
         },
     },
 }));
-vi.mock("@tiptap/core", () => ({ Editor: hoisted.Instance("tiptap", "false") }));
+vi.mock("@tiptap/core", () => ({ Editor: hoisted.Instance("tiptap", "false"), Node: hoisted.anything(), Mark: hoisted.anything(), mergeAttributes: hoisted.anything() }));
 vi.mock("@tiptap/starter-kit", () => ({ StarterKit: hoisted.anything() }));
 vi.mock("@tiptap/extension-subscript", () => ({ Subscript: hoisted.anything() }));
 vi.mock("@tiptap/extension-superscript", () => ({ Superscript: hoisted.anything() }));
 vi.mock("@tiptap/extension-text-align", () => ({ TextAlign: hoisted.anything() }));
 vi.mock("@tiptap/extension-image", () => ({ Image: hoisted.anything() }));
 vi.mock("@tiptap/extension-table", () => ({ TableKit: hoisted.anything() }));
+vi.mock("@tiptap/extension-highlight", () => ({ Highlight: hoisted.anything() }));
+vi.mock("@tiptap/extension-details", () => ({ Details: hoisted.anything(), DetailsSummary: hoisted.anything(), DetailsContent: hoisted.anything() }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
