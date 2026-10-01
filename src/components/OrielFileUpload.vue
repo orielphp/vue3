@@ -255,6 +255,7 @@ const accept = computed(() => {
 });
 
 const settledCount = computed(() => rows.value.filter((row) => row.state === "settled").length);
+const heldCount = computed(() => rows.value.filter((row) => row.state !== "failed").length);
 
 const atCapacity = computed(() => {
     if (props.multiple !== true) {
@@ -368,8 +369,8 @@ function schedule(task: () => Promise<void>): Promise<void> {
  * Where a new row lands. A single field holds one, so it replaces. A multiple one puts new files
  * first, as v5's FilePond does, unless appendFiles() sends them to the end.
  */
-function insertRow(pending: Row, at?: number): Row[] {
-    if (props.multiple !== true) {
+function insertRow(pending: Row, at?: number, always = false): Row[] {
+    if (props.multiple !== true && !always) {
         return rows.value;
     }
 
@@ -381,11 +382,17 @@ function insertRow(pending: Row, at?: number): Row[] {
     return [];
 }
 
-async function upload(file: File, at?: number): Promise<void> {
+interface Placement {
+    at?: number;
+    // An edit: the new row goes beside the original, which stays until the new one settles.
+    keepOriginal?: boolean;
+}
+
+async function upload(file: File, placement: Placement = {}): Promise<number | undefined> {
     const url = props.uploadUrl;
 
     if (url === undefined || props.disabled === true) {
-        return;
+        return undefined;
     }
 
     const refusal = refuse(file);
@@ -393,7 +400,7 @@ async function upload(file: File, at?: number): Promise<void> {
     if (refusal !== undefined) {
         rows.value = [...rows.value, { id: nextRowId++, name: file.name, state: "failed", message: refusal }];
 
-        return;
+        return undefined;
     }
 
     const abort = new AbortController();
@@ -408,9 +415,9 @@ async function upload(file: File, at?: number): Promise<void> {
         file: markRaw(file),
         objectUrl: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
     };
-    const replaced = props.multiple === true ? insertRow(pending, at) : rows.value;
+    const replaced = props.multiple === true || placement.keepOriginal === true ? insertRow(pending, placement.at, placement.keepOriginal) : rows.value;
 
-    if (props.multiple !== true) {
+    if (props.multiple !== true && placement.keepOriginal !== true) {
         rows.value = [pending];
     }
 
@@ -420,9 +427,14 @@ async function upload(file: File, at?: number): Promise<void> {
 
     await schedule(() => send(file, url, id, abort));
     release?.();
+
+    return id;
 }
 
 async function send(file: File, url: string, id: number, abort: AbortController): Promise<void> {
+    if (abort.signal.aborted) {
+        return;
+    }
 
     // From here the row is reached through rows.value by id: a ref deep-reactifies its contents,
     // so writing to the raw literal above updates nothing the template reads, and an identity
@@ -516,22 +528,24 @@ function transformOptions() {
  * editor when the field asked for a ratio it does not have, otherwise cropped and resized as asked
  * and uploaded. The endpoint validates what arrives either way (ADR-0127 T1).
  */
-async function prepare(file: File): Promise<void> {
+async function prepare(file: File, placement: Placement = {}): Promise<number | undefined> {
+    const edited = placement.keepOriginal === true;
+
     if (refuse(file) === undefined && (await mismatchesRatio(file))) {
-        if (props.automaticallyOpenImageEditorForAspectRatio === true) {
+        if (!edited && props.automaticallyOpenImageEditorForAspectRatio === true) {
             editing.value = { source: file, name: file.name, sourceType: file.type, pending: file };
 
-            return;
+            return undefined;
         }
 
         if (cropRatio.value === undefined) {
             rows.value = [...rows.value, { id: nextRowId++, name: file.name, state: "failed", message: tr("wrong_ratio") }];
 
-            return;
+            return undefined;
         }
     }
 
-    await upload(await transformImage(file, transformOptions()));
+    return upload(await transformImage(file, transformOptions()), placement);
 }
 
 function accepted(list: FileList | File[] | null): Promise<unknown> {
@@ -545,7 +559,7 @@ function accepted(list: FileList | File[] | null): Promise<unknown> {
 
     const incoming = [...list];
     const room = props.multiple === true && props.maxFiles !== undefined
-        ? props.maxFiles - settledCount.value
+        ? props.maxFiles - heldCount.value
         : incoming.length;
 
     if (room < incoming.length && props.maxFiles !== undefined) {
@@ -729,7 +743,7 @@ function edit(row: Row): void {
     editing.value = { source, name: row.name, sourceType: type, row };
 }
 
-function onEdited(file: File): void {
+async function onEdited(file: File): Promise<void> {
     const current = editing.value;
 
     editing.value = null;
@@ -739,16 +753,26 @@ function onEdited(file: File): void {
     }
 
     if (current.row === undefined) {
-        void upload(file);
+        await upload(file);
 
         return;
     }
 
-    // The edited file takes the original's place in a list and replaces it in a single field.
-    const at = rows.value.indexOf(current.row);
+    const original = current.row;
+    const at = rows.value.findIndex((row) => row.id === original.id);
+    const release = form?.trackWork?.();
+    const id = await prepare(file, { at: at === -1 ? undefined : at, keepOriginal: true });
 
-    remove(current.row);
-    void upload(file, at === -1 ? undefined : at);
+    release?.();
+
+    // The edited file replaces the original only once the endpoint has accepted it.
+    if (id !== undefined && rows.value.find((row) => row.id === id)?.state === "settled") {
+        const live = rows.value.find((row) => row.id === original.id);
+
+        if (live !== undefined) {
+            remove(live);
+        }
+    }
 }
 
 function onEditorFailed(): void {

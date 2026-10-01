@@ -11,7 +11,7 @@ const EXTENSIONS: Record<string, string> = {
 
 function clean(name: string): string {
     return [...name]
-        .filter((char) => !"/\\".includes(char) && char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127)
+        .filter((char) => !"/\\".includes(char) && char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127 && !/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(char))
         .join("")
         .replace(/\s+/g, " ")
         .trim()
