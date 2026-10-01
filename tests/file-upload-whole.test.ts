@@ -306,17 +306,35 @@ describe("the panel", () => {
 
         await choose(wrapper, file("a.png"), file("b.png"));
 
-        expect(form.working).toBe(2);
+        // One hold for the pick, which lasts until its last upload settles, and one per upload.
+        expect(form.working).toBe(3);
 
         (captured[0] as CapturedRequest).respond(200, { value: "t-a", name: "a.png" });
         await flush();
 
-        expect(form.working).toBe(1);
+        expect(form.working).toBe(2);
 
         await wrapper.find("button[aria-label='Cancel upload of b.png']").trigger("click");
         await flush();
 
         expect(form.working).toBe(0);
+    });
+
+    it("tells the form it has work from the pick, while the file is still being measured and cropped", async () => {
+        let release: () => void = () => {};
+
+        vi.stubGlobal("createImageBitmap", () => new Promise((resolve) => (release = () => resolve({ width: 100, height: 100, close: () => undefined }))));
+        stubXhr();
+        const form = stubFormContext();
+        const { wrapper } = mountField({ multiple: false, imageAspectRatio: ["1:1"], automaticallyCropImagesToAspectRatio: true, automaticallyResizeImagesMode: "cover", automaticallyResizeImagesToWidth: 50, automaticallyResizeImagesToHeight: 50 }, form);
+
+        await choose(wrapper, file("a.png"));
+
+        // Nothing has been sent, and the form already knows a file is on its way.
+        expect(form.working).toBe(1);
+
+        release();
+        await flush();
     });
 
     it("uploads a pasted image from inside the field, and ignores a paste under pasteable(false)", async () => {
