@@ -37,6 +37,12 @@ const props = defineProps<{
     active?: Record<string, boolean>;
     /** Buttons that show and hide a region, such as the rich editor's merge-tags panel. */
     expanded?: Record<string, boolean>;
+    /**
+     * Buttons with nothing to act on right now, such as deleting a layout from outside one. They
+     * stay focusable and say so with aria-disabled, because a disabled button leaves the tab order
+     * and the one reachable stop of a roving toolbar could land on it.
+     */
+    inactive?: Record<string, boolean>;
 }>();
 
 const emit = defineEmits<{ (event: "action", button: string): void }>();
@@ -144,7 +150,8 @@ function pressedFor(button: string): boolean | undefined {
                 variant="ghost"
                 size="icon"
                 class="size-7 text-muted-foreground hover:text-foreground"
-                :class="pressedFor(button) ? 'bg-accent text-foreground' : undefined"
+                :class="[pressedFor(button) ? 'bg-accent text-foreground' : undefined, inactive?.[button] ? 'opacity-50' : undefined]"
+                :aria-disabled="inactive?.[button] ? true : undefined"
                 :disabled="disabled"
                 :tabindex="tabIndexFor(button)"
                 :aria-label="labels[button] ?? button"

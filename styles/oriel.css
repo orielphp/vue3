@@ -461,6 +461,173 @@
 .oriel-align-end { text-align: end; }
 .oriel-align-justify { text-align: justify; }
 
+/*
+ * The tail's content classes (ADR-0128). Each is a token the server's class filter keeps on one
+ * element and nothing else, so a rule here is the only thing that gives the token meaning.
+ *
+ * The colour span carries its two shades in the only style the belt admits, two custom properties,
+ * and these rules read them: a reader's content can set a colour and nothing else.
+ */
+.oriel-color { color: var(--color); }
+.dark .oriel-color { color: var(--dark-color); }
+
+.oriel-color-swatch { background-color: var(--color); }
+.dark .oriel-color-swatch { background-color: var(--dark-color); }
+
+.oriel-lead {
+    font-size: 1.125rem;
+    line-height: 1.6;
+}
+
+/* One scheme for both modes: the highlight sets its own text colour, so it never inherits one. */
+.oriel-prose mark {
+    background-color: oklch(0.93 0.13 95);
+    color: oklch(0.2 0 0);
+    border-radius: 0.125rem;
+    padding-inline: 0.125rem;
+}
+
+.oriel-prose small { font-size: 0.8125em; }
+
+.oriel-prose h4 { font-size: 1rem; }
+.oriel-prose h5 { font-size: 0.9375rem; }
+.oriel-prose h6 { font-size: 0.875rem; }
+
+/*
+ * The grid. The column count and each span are plain data attributes, copied into custom
+ * properties by the twelve rules each, and the media queries apply them from the breakpoint the
+ * grid names; below it, and for a grid that names none the belt kept, the columns stack. A span
+ * is applied only inside the media query, because `span 3` on a one column grid would invent
+ * columns. `default` is side by side at every width.
+ */
+.oriel-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.oriel-grid-col {
+    min-width: 0;
+}
+
+.oriel-rich-editor .ProseMirror .oriel-grid-col {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.5rem;
+}
+
+.oriel-grid[data-cols="1"] { --oriel-cols: 1; }
+.oriel-grid[data-cols="2"] { --oriel-cols: 2; }
+.oriel-grid[data-cols="3"] { --oriel-cols: 3; }
+.oriel-grid[data-cols="4"] { --oriel-cols: 4; }
+.oriel-grid[data-cols="5"] { --oriel-cols: 5; }
+.oriel-grid[data-cols="6"] { --oriel-cols: 6; }
+.oriel-grid[data-cols="7"] { --oriel-cols: 7; }
+.oriel-grid[data-cols="8"] { --oriel-cols: 8; }
+.oriel-grid[data-cols="9"] { --oriel-cols: 9; }
+.oriel-grid[data-cols="10"] { --oriel-cols: 10; }
+.oriel-grid[data-cols="11"] { --oriel-cols: 11; }
+.oriel-grid[data-cols="12"] { --oriel-cols: 12; }
+.oriel-grid-col[data-col-span="1"] { --oriel-span: 1; }
+.oriel-grid-col[data-col-span="2"] { --oriel-span: 2; }
+.oriel-grid-col[data-col-span="3"] { --oriel-span: 3; }
+.oriel-grid-col[data-col-span="4"] { --oriel-span: 4; }
+.oriel-grid-col[data-col-span="5"] { --oriel-span: 5; }
+.oriel-grid-col[data-col-span="6"] { --oriel-span: 6; }
+.oriel-grid-col[data-col-span="7"] { --oriel-span: 7; }
+.oriel-grid-col[data-col-span="8"] { --oriel-span: 8; }
+.oriel-grid-col[data-col-span="9"] { --oriel-span: 9; }
+.oriel-grid-col[data-col-span="10"] { --oriel-span: 10; }
+.oriel-grid-col[data-col-span="11"] { --oriel-span: 11; }
+.oriel-grid-col[data-col-span="12"] { --oriel-span: 12; }
+
+.oriel-grid[data-from-breakpoint="default"] { grid-template-columns: repeat(var(--oriel-cols), minmax(0, 1fr)); }
+.oriel-grid[data-from-breakpoint="default"] > .oriel-grid-col { grid-column: span var(--oriel-span); }
+
+@media (min-width: 40rem) {
+    .oriel-grid[data-from-breakpoint="sm"] { grid-template-columns: repeat(var(--oriel-cols), minmax(0, 1fr)); }
+    .oriel-grid[data-from-breakpoint="sm"] > .oriel-grid-col { grid-column: span var(--oriel-span); }
+}
+
+@media (min-width: 48rem) {
+    .oriel-grid[data-from-breakpoint="md"] { grid-template-columns: repeat(var(--oriel-cols), minmax(0, 1fr)); }
+    .oriel-grid[data-from-breakpoint="md"] > .oriel-grid-col { grid-column: span var(--oriel-span); }
+}
+
+@media (min-width: 64rem) {
+    .oriel-grid[data-from-breakpoint="lg"] { grid-template-columns: repeat(var(--oriel-cols), minmax(0, 1fr)); }
+    .oriel-grid[data-from-breakpoint="lg"] > .oriel-grid-col { grid-column: span var(--oriel-span); }
+}
+
+@media (min-width: 80rem) {
+    .oriel-grid[data-from-breakpoint="xl"] { grid-template-columns: repeat(var(--oriel-cols), minmax(0, 1fr)); }
+    .oriel-grid[data-from-breakpoint="xl"] > .oriel-grid-col { grid-column: span var(--oriel-span); }
+}
+
+@media (min-width: 96rem) {
+    .oriel-grid[data-from-breakpoint="2xl"] { grid-template-columns: repeat(var(--oriel-cols), minmax(0, 1fr)); }
+    .oriel-grid[data-from-breakpoint="2xl"] > .oriel-grid-col { grid-column: span var(--oriel-span); }
+}
+
+/*
+ * Details, in the rendered content (the native element) and in the editing surface, where Tiptap's
+ * node view puts a toggle button beside the summary and the content.
+ */
+.oriel-prose details {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0.75rem;
+}
+
+.oriel-prose details > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.oriel-rich-editor .ProseMirror [data-type="details"] {
+    display: flex;
+    gap: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0.75rem;
+}
+
+.oriel-rich-editor .ProseMirror [data-type="details"] > div {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.oriel-rich-editor .ProseMirror [data-type="details"] > button {
+    align-items: center;
+    background: transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: flex;
+    flex: 0 0 auto;
+    height: 1.5rem;
+    justify-content: center;
+    width: 1.5rem;
+}
+
+.oriel-rich-editor .ProseMirror [data-type="details"] > button::before {
+    border-color: transparent transparent transparent currentcolor;
+    border-style: solid;
+    border-width: 0.3rem 0 0.3rem 0.45rem;
+    content: "";
+}
+
+.oriel-rich-editor .ProseMirror [data-type="details"].is-open > button::before {
+    transform: rotate(90deg);
+}
+
+.oriel-rich-editor .ProseMirror [data-type="details"] summary {
+    font-weight: 600;
+}
+
+.oriel-rich-editor .ProseMirror [data-type="detailsContent"] > * + * {
+    margin-top: 0.75rem;
+}
+
 .oriel-rich-editor .ProseMirror {
     min-height: 10rem;
     outline: none;

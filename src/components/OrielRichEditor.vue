@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+    ALargeSmall,
     AlignCenter,
     AlignJustify,
     AlignLeft,
@@ -12,20 +13,29 @@ import {
     ArrowLeftToLine,
     ArrowRightToLine,
     ArrowUpToLine,
+    BookOpenText,
+    Columns2,
     Eraser,
     Heading1,
     Heading2,
     Heading3,
+    Heading4,
+    Heading5,
+    Heading6,
+    Highlighter,
     Italic,
     Link,
     List,
+    ListCollapse,
     ListOrdered,
     Minus,
+    Palette,
     Paperclip,
     Pilcrow,
     Quote,
     Redo2,
     PanelTop,
+    SquareX,
     TableCellsMerge,
     TableCellsSplit,
     TableColumnsSplit,
@@ -51,6 +61,10 @@ import { isDisplayBeltUri } from "@/lib/richLinkBelt";
 import { sendForm } from "@/lib/nonVisit";
 import type { MergeTagDependencies, MergeTagItem, SuggestionProps } from "@/lib/richMergeTag";
 import { createMergeTag, MERGE_TAG, MERGE_TAG_DRAG_TYPE } from "@/lib/richMergeTag";
+import { GRID_BREAKPOINTS, MAX_ALT_LENGTH, MAX_DIMENSION, MAX_GRID_TRACKS } from "@/lib/richContentBelt";
+import type { GridBreakpoint } from "@/lib/richContentBelt";
+import { createGrid, createLead, createSmall, createTextColor, imageAttributes } from "@/lib/richTail";
+import type { TailDependencies, TextColorEntry } from "@/lib/richTail";
 
 /**
  * The rich text editor.
@@ -85,6 +99,15 @@ const props = defineProps<OrielFieldProps & {
     /** Tag id to label, as core normalizes v5's list or map. */
     mergeTags?: Record<string, string>;
     activePanel?: string;
+    /** Name to label and both shades, shipped only when the toolbar carries the colour tool. */
+    textColors?: Record<string, TextColorEntry>;
+    customTextColors?: boolean;
+    resizableImages?: boolean;
+    editableImageAlt?: boolean;
+    stickyToolbar?: boolean;
+    stickyPanels?: boolean;
+    /** A length or a bare custom property; core refuses anything else, because it reaches a style. */
+    stickyOffset?: string;
     /**
      * Chrome resolved on the server. The English fallbacks let a hand-built node (a test, a
      * fixture) render named controls.
@@ -105,7 +128,17 @@ const ICONS: Record<string, Component> = {
     h1: Heading1,
     h2: Heading2,
     h3: Heading3,
+    h4: Heading4,
+    h5: Heading5,
+    h6: Heading6,
     paragraph: Pilcrow,
+    textColor: Palette,
+    highlight: Highlighter,
+    small: ALargeSmall,
+    lead: BookOpenText,
+    details: ListCollapse,
+    grid: Columns2,
+    gridDelete: SquareX,
     alignStart: AlignLeft,
     alignCenter: AlignCenter,
     alignEnd: AlignRight,
@@ -152,7 +185,44 @@ const FALLBACKS: Record<string, string> = {
     h1: "Heading 1",
     h2: "Heading 2",
     h3: "Heading 3",
+    h4: "Heading 4",
+    h5: "Heading 5",
+    h6: "Heading 6",
     paragraph: "Paragraph",
+    textColor: "Text colour",
+    textColorRemove: "Remove colour",
+    textColorCustom: "Custom colour",
+    highlight: "Highlight",
+    small: "Small text",
+    lead: "Lead paragraph",
+    details: "Collapsible details",
+    grid: "Columns",
+    gridDelete: "Delete columns",
+    gridPreset: "Layout",
+    gridPresetPlaceholder: "Choose a layout",
+    gridFromBreakpoint: "Side by side from",
+    gridColumns: "Number of columns",
+    gridAsymmetric: "Two columns of different widths",
+    gridStartSpan: "First column width",
+    gridEndSpan: "Second column width",
+    gridInsert: "Insert columns",
+    gridPresetTwo: "Two columns",
+    gridPresetThree: "Three columns",
+    gridPresetFour: "Four columns",
+    gridPresetFive: "Five columns",
+    gridPresetTwoStartThird: "Two columns, narrow first (1:2)",
+    gridPresetTwoEndThird: "Two columns, narrow last (2:1)",
+    gridPresetTwoStartFourth: "Two columns, narrow first (1:3)",
+    gridPresetTwoEndFourth: "Two columns, narrow last (3:1)",
+    gridBreakpointDefault: "Always",
+    gridBreakpointSm: "Small screens",
+    gridBreakpointMd: "Medium screens",
+    gridBreakpointLg: "Large screens",
+    gridBreakpointXl: "Extra large screens",
+    gridBreakpoint2xl: "2x large screens",
+    imageToolbar: "Image",
+    imageAlt: "Alt text",
+    imageWidth: "Width in pixels",
     alignStart: "Align left",
     alignCenter: "Align centre",
     alignEnd: "Align right",
@@ -236,6 +306,19 @@ const buttonLabels = computed<Record<string, string>>(() =>
 
 const canReachTable = computed(() => groups.value.flat().includes("table"));
 
+/** The buttons that open a panel, which report it with aria-expanded and never aria-pressed. */
+const expandedButtons = computed<Record<string, boolean> | undefined>(() => {
+    const panels: Record<string, boolean> = {
+        ...(hasMergeTags.value ? { mergeTags: openPanel.value === "mergeTags" } : {}),
+        ...(groups.value.flat().includes("textColor") ? { textColor: openPanel.value === "textColor" } : {}),
+        ...(groups.value.flat().includes("grid") ? { grid: openPanel.value === "grid" } : {}),
+    };
+
+    return Object.keys(panels).length === 0 ? undefined : panels;
+});
+
+const hasPanel = computed(() => (hasMergeTags.value && panelOpen.value) || (hasTextColors.value && openPanel.value === "textColor") || openPanel.value === "grid" || showImagePanel.value);
+
 const surface = ref<HTMLDivElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 
@@ -255,6 +338,16 @@ interface ChainLike {
     toggleSuperscript(): ChainLike;
     toggleCode(): ChainLike;
     toggleHeading(attributes: { level: number }): ChainLike;
+    toggleHighlight(): ChainLike;
+    toggleSmall(): ChainLike;
+    toggleLead(): ChainLike;
+    setTextColor(attributes: { color: string }): ChainLike;
+    unsetTextColor(): ChainLike;
+    extendMarkRange(name: string): ChainLike;
+    insertGrid(options: { columns: number[]; fromBreakpoint: GridBreakpoint }): ChainLike;
+    deleteNode(name: string): ChainLike;
+    setDetails(): ChainLike;
+    unsetDetails(): ChainLike;
     setParagraph(): ChainLike;
     setTextAlign(alignment: string): ChainLike;
     toggleBlockquote(): ChainLike;
@@ -286,13 +379,15 @@ interface ChainLike {
 
 interface EditorLike {
     getHTML(): string;
-    commands: { setContent(content: string, options?: unknown): boolean };
+    commands: { setContent(content: string, options?: unknown): boolean; updateAttributes(name: string, attributes: Record<string, unknown>): boolean };
     chain(): ChainLike;
+    getAttributes(name: string): Record<string, unknown>;
     isActive(nameOrAttributes: string | Record<string, unknown>, attributes?: Record<string, unknown>): boolean;
     on(event: string, handler: () => void): void;
     destroy(): void;
     setEditable(editable: boolean): void;
     view: { dom: HTMLElement };
+    state: { selection: { empty: boolean } };
 }
 
 /**
@@ -304,8 +399,17 @@ interface EditorLike {
 const editor = shallowRef<EditorLike | null>(null);
 let unmounted = false;
 const inTable = ref(false);
+const inGrid = ref(false);
+const imageSelected = ref(false);
+const imageAlt = ref("");
+const imageWidth = ref<number | null>(null);
+const currentColor = ref<string | null>(null);
 const activeButtons = ref<Record<string, boolean>>({});
-const panelOpen = ref(props.activePanel === "mergeTags");
+/** One docked panel at a time, as v5 shows one: merge tags, text colour or columns. */
+type PanelName = "mergeTags" | "textColor" | "grid";
+
+const openPanel = ref<PanelName | null>(props.activePanel === "mergeTags" ? "mergeTags" : null);
+const panelOpen = computed(() => openPanel.value === "mergeTags");
 const attaching = ref(false);
 const attachmentError = ref<string | null>(null);
 
@@ -332,7 +436,14 @@ function readActiveState() {
         h1: instance.isActive("heading", { level: 1 }),
         h2: instance.isActive("heading", { level: 2 }),
         h3: instance.isActive("heading", { level: 3 }),
+        h4: instance.isActive("heading", { level: 4 }),
+        h5: instance.isActive("heading", { level: 5 }),
+        h6: instance.isActive("heading", { level: 6 }),
         paragraph: instance.isActive("paragraph"),
+        highlight: instance.isActive("highlight"),
+        small: instance.isActive("small"),
+        lead: instance.isActive("lead"),
+        details: instance.isActive("details"),
         blockquote: instance.isActive("blockquote"),
         codeBlock: instance.isActive("codeBlock"),
         bulletList: instance.isActive("bulletList"),
@@ -345,6 +456,18 @@ function readActiveState() {
 
     activeButtons.value = state;
     inTable.value = instance.isActive("table");
+    inGrid.value = instance.isActive("grid");
+
+    const colour = instance.isActive("textColor") ? instance.getAttributes("textColor")["data-color"] : null;
+    currentColor.value = typeof colour === "string" ? colour : null;
+
+    imageSelected.value = instance.isActive("image");
+
+    if (imageSelected.value) {
+        const attributes = instance.getAttributes("image");
+        imageAlt.value = typeof attributes.alt === "string" ? attributes.alt : "";
+        imageWidth.value = typeof attributes.width === "number" ? attributes.width : null;
+    }
 }
 
 onMounted(async () => {
@@ -352,7 +475,7 @@ onMounted(async () => {
         return;
     }
 
-    const [core, { StarterKit }, subscript, superscript, textAlign, image, table] = await Promise.all([
+    const [core, { StarterKit }, subscript, superscript, textAlign, image, table, highlight, details] = await Promise.all([
         import("@tiptap/core"),
         import("@tiptap/starter-kit"),
         import("@tiptap/extension-subscript"),
@@ -360,6 +483,8 @@ onMounted(async () => {
         import("@tiptap/extension-text-align"),
         import("@tiptap/extension-image"),
         import("@tiptap/extension-table"),
+        import("@tiptap/extension-highlight"),
+        import("@tiptap/extension-details"),
     ]);
 
     // Loaded only for a field that declares tags.
@@ -398,7 +523,9 @@ onMounted(async () => {
         },
     }).configure({ types: ["heading", "paragraph"], alignments: ALIGNMENTS });
 
-    // `data-id` names a stored file whose URL the server re-signs on every render.
+    // `data-id` names a stored file whose URL the server re-signs on every render. The width,
+    // height and alt are read through the belt's own table (richContentBelt.ts), and a resize
+    // writes attributes, never a style.
     const ImageWithId = image.Image.extend({
         addAttributes() {
             return {
@@ -409,9 +536,13 @@ onMounted(async () => {
                     renderHTML: (attributes: Record<string, unknown>) =>
                         typeof attributes.id === "string" ? { "data-id": attributes.id } : {},
                 },
+                ...imageAttributes(),
             };
         },
-    });
+    }).configure(props.resizableImages === true ? { resize: { enabled: true, alwaysPreserveAspectRatio: true } } : {});
+
+    const tail = core as unknown as TailDependencies;
+    const { grid, gridColumn } = createGrid(tail);
 
     const instance = new core.Editor({
         element: surface.value,
@@ -419,7 +550,7 @@ onMounted(async () => {
         content: model.value ?? "",
         extensions: [
             StarterKit.configure({
-                heading: { levels: [1, 2, 3] },
+                heading: { levels: [1, 2, 3, 4, 5, 6] },
                 // The narrowed link belt (see docs/security-audit.md), configured through
                 // StarterKit, which provides the Link extension.
                 link: {
@@ -429,6 +560,15 @@ onMounted(async () => {
             }),
             subscript.Subscript,
             superscript.Superscript,
+            highlight.Highlight,
+            details.Details,
+            details.DetailsSummary,
+            details.DetailsContent,
+            createSmall(tail) as typeof ImageWithId,
+            createLead(tail) as typeof ImageWithId,
+            createTextColor(tail, () => props.textColors ?? {}) as typeof ImageWithId,
+            grid as typeof ImageWithId,
+            gridColumn as typeof ImageWithId,
             AlignByClass,
             ImageWithId,
             table.TableKit.configure({ table: { resizable: false } }),
@@ -514,8 +654,22 @@ function run(apply: (chain: ChainLike) => ChainLike) {
 }
 
 function onToolbarAction(button: string) {
-    if (button === "mergeTags") {
-        panelOpen.value = !panelOpen.value;
+    if (button === "mergeTags" || button === "textColor" || button === "grid") {
+        openPanel.value = openPanel.value === button ? null : button;
+
+        return;
+    }
+
+    if (button === "details") {
+        run((c) => (activeButtons.value.details === true ? c.unsetDetails() : c.setDetails()));
+
+        return;
+    }
+
+    if (button === "gridDelete") {
+        if (inGrid.value) {
+            run((c) => c.deleteNode("grid"));
+        }
 
         return;
     }
@@ -550,6 +704,12 @@ const COMMANDS: Record<string, (chain: ChainLike) => ChainLike> = {
     h1: (c) => c.toggleHeading({ level: 1 }),
     h2: (c) => c.toggleHeading({ level: 2 }),
     h3: (c) => c.toggleHeading({ level: 3 }),
+    h4: (c) => c.toggleHeading({ level: 4 }),
+    h5: (c) => c.toggleHeading({ level: 5 }),
+    h6: (c) => c.toggleHeading({ level: 6 }),
+    highlight: (c) => c.toggleHighlight(),
+    small: (c) => c.toggleSmall(),
+    lead: (c) => c.toggleLead(),
     paragraph: (c) => c.setParagraph(),
     alignStart: (c) => c.setTextAlign("start"),
     alignCenter: (c) => c.setTextAlign("center"),
@@ -685,9 +845,140 @@ function onMergeTagDragStart(event: DragEvent, tagId: string) {
 }
 
 function closePanel() {
-    panelOpen.value = false;
+    openPanel.value = null;
     editor.value?.chain().focus().run();
 }
+
+// Text colour: the palette panel, a custom pick, and removal.
+
+const hasTextColors = computed(() => groups.value.flat().includes("textColor") && Object.keys(props.textColors ?? {}).length > 0);
+
+function pickColor(name: string) {
+    const instance = editor.value;
+
+    // A caret inside a coloured run recolours the run, as v5 does; a selection is never widened.
+    const widen = instance?.state.selection.empty === true && currentColor.value !== null;
+
+    run((c) => (widen ? c.extendMarkRange("textColor") : c).setTextColor({ color: name }));
+}
+
+function pickCustomColor(event: Event) {
+    pickColor((event.target as HTMLInputElement).value);
+}
+
+function removeColor() {
+    const instance = editor.value;
+    const widen = instance?.state.selection.empty === true && currentColor.value !== null;
+
+    run((c) => (widen ? c.extendMarkRange("textColor") : c).unsetTextColor());
+}
+
+/** The picker's value: the stored colour when it is a hex, else black, which `type=color` requires. */
+const customPickerValue = computed(() => (/^#[0-9a-f]{6}$/i.test(currentColor.value ?? "") ? (currentColor.value as string) : "#000000"));
+
+// Columns: v5's preset list, breakpoint, count and the asymmetric pair.
+
+const GRID_PRESETS: Record<string, { key: string; columns?: number; start?: number; end?: number }> = {
+    two: { key: "gridPresetTwo", columns: 2 },
+    three: { key: "gridPresetThree", columns: 3 },
+    four: { key: "gridPresetFour", columns: 4 },
+    five: { key: "gridPresetFive", columns: 5 },
+    two_start_third: { key: "gridPresetTwoStartThird", start: 1, end: 2 },
+    two_end_third: { key: "gridPresetTwoEndThird", start: 2, end: 1 },
+    two_start_fourth: { key: "gridPresetTwoStartFourth", start: 1, end: 3 },
+    two_end_fourth: { key: "gridPresetTwoEndFourth", start: 3, end: 1 },
+};
+
+const BREAKPOINT_LABELS: Record<GridBreakpoint, string> = {
+    default: "gridBreakpointDefault",
+    sm: "gridBreakpointSm",
+    md: "gridBreakpointMd",
+    lg: "gridBreakpointLg",
+    xl: "gridBreakpointXl",
+    "2xl": "gridBreakpoint2xl",
+};
+
+const gridPreset = ref("");
+const gridFromBreakpoint = ref<GridBreakpoint>("lg");
+const gridAsymmetric = ref(false);
+const gridColumnCount = ref(2);
+const gridStart = ref(1);
+const gridEnd = ref(1);
+
+function applyGridPreset() {
+    const preset = GRID_PRESETS[gridPreset.value];
+
+    if (preset === undefined) {
+        return;
+    }
+
+    gridAsymmetric.value = preset.columns === undefined;
+    gridColumnCount.value = preset.columns ?? gridColumnCount.value;
+    gridStart.value = preset.start ?? gridStart.value;
+    gridEnd.value = preset.end ?? gridEnd.value;
+}
+
+/** The two widths share the twelve tracks the stylesheet defines, so each is capped by the other. */
+function clampSpans(changed: "start" | "end") {
+    const clamp = (value: number, max: number) => Math.min(Math.max(Math.trunc(value) || 1, 1), max);
+
+    if (changed === "start") {
+        gridStart.value = clamp(gridStart.value, MAX_GRID_TRACKS - 1);
+        gridEnd.value = clamp(gridEnd.value, MAX_GRID_TRACKS - gridStart.value);
+    } else {
+        gridEnd.value = clamp(gridEnd.value, MAX_GRID_TRACKS - 1);
+        gridStart.value = clamp(gridStart.value, MAX_GRID_TRACKS - gridEnd.value);
+    }
+}
+
+function insertGrid() {
+    const count = Math.min(Math.max(Math.trunc(gridColumnCount.value) || 2, 2), MAX_GRID_TRACKS);
+    const columns = gridAsymmetric.value ? [gridStart.value, gridEnd.value] : Array.from({ length: count }, () => 1);
+    const fromBreakpoint = gridFromBreakpoint.value;
+
+    run((c) => c.insertGrid({ columns, fromBreakpoint }));
+    openPanel.value = null;
+}
+
+// The image panel: alt text, and a width for a reader who cannot drag a handle.
+
+const showImagePanel = computed(() => imageSelected.value && (props.editableImageAlt === true || props.resizableImages === true));
+
+function setImageAlt(event: Event) {
+    editor.value?.commands.updateAttributes("image", { alt: (event.target as HTMLInputElement).value });
+}
+
+function setImageWidth(event: Event) {
+    const raw = (event.target as HTMLInputElement).value;
+    const width = Number(raw);
+
+    // A cleared field removes both sizes; a width alone lets the browser keep the aspect ratio.
+    editor.value?.commands.updateAttributes("image", raw === "" || !(width > 0) ? { width: null, height: null } : { width, height: null });
+}
+
+// Sticky: the toolbar holds its place, and the panels sit under it when both stick.
+
+const toolbarWrap = ref<HTMLDivElement | null>(null);
+const toolbarHeight = ref(0);
+let toolbarObserver: ResizeObserver | null = null;
+
+const stickyStyle = computed<Record<string, string>>(() => ({
+    ...(props.stickyOffset === undefined ? {} : { "--oriel-rich-sticky-offset": props.stickyOffset }),
+    ...(props.stickyToolbar === true && props.stickyPanels === true ? { "--oriel-rich-toolbar-height": `${toolbarHeight.value}px` } : {}),
+}));
+
+onMounted(() => {
+    if (toolbarWrap.value === null || props.stickyToolbar !== true || props.stickyPanels !== true || typeof ResizeObserver === "undefined") {
+        return;
+    }
+
+    toolbarObserver = new ResizeObserver(([entry]) => {
+        toolbarHeight.value = Math.round(entry?.contentRect.height ?? 0);
+    });
+    toolbarObserver.observe(toolbarWrap.value);
+});
+
+onBeforeUnmount(() => toolbarObserver?.disconnect());
 
 const panelId = `${id}-merge-tags-panel`;
 const suggestionId = `${id}-merge-tags`;
@@ -822,53 +1113,218 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
           The field-level class distinguishes this editor's toolbar from the markdown editor's on
           one page, since both are named "Formatting".
         -->
-        <div class="oriel-rich-field relative flex flex-col">
-            <OrielEditorToolbar
-                :groups="groups"
-                :icons="ICONS"
-                :disabled="disabled"
-                :labels="buttonLabels"
-                :active="activeButtons"
-                :expanded="hasMergeTags ? { mergeTags: panelOpen } : undefined"
-                :toolbar-label="t('toolbar')"
-                @action="onToolbarAction"
-            />
+        <div class="oriel-rich-field relative flex flex-col" :style="stickyStyle">
+            <!--
+              The toolbar's own wrapper carries the sticky position and an opaque background: the
+              toolbar paints a translucent one, which would show the text scrolling beneath it.
+            -->
+            <div
+                ref="toolbarWrap"
+                data-slot="rich-toolbar-wrap"
+                :class="stickyToolbar ? 'sticky top-[var(--oriel-rich-sticky-offset,0px)] z-20 bg-background' : undefined"
+            >
+                <OrielEditorToolbar
+                    :groups="groups"
+                    :icons="ICONS"
+                    :disabled="disabled"
+                    :labels="buttonLabels"
+                    :active="activeButtons"
+                    :inactive="{ gridDelete: !inGrid }"
+                    :expanded="expandedButtons"
+                    :toolbar-label="t('toolbar')"
+                    @action="onToolbarAction"
+                />
+            </div>
 
             <div
-                v-if="hasMergeTags && panelOpen"
-                :id="panelId"
-                role="region"
-                :aria-label="t('mergeTags')"
-                data-slot="rich-merge-tags"
-                class="border border-b-0 border-input px-3 py-2"
+                v-if="hasPanel"
+                data-slot="rich-panels"
+                :class="stickyPanels ? 'sticky top-[calc(var(--oriel-rich-sticky-offset,0px)_+_var(--oriel-rich-toolbar-height,0px))] z-10 bg-background' : undefined"
             >
-                <div class="flex items-center justify-between gap-2">
-                    <p class="text-sm font-medium text-foreground">{{ t("mergeTags") }}</p>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        class="size-7 text-muted-foreground hover:text-foreground"
-                        :aria-label="t('closePanel')"
-                        @click="closePanel"
-                    >
-                        <X aria-hidden="true" />
-                    </Button>
-                </div>
-                <ul class="mt-1 flex flex-wrap gap-1.5">
-                    <li v-for="(tagLabel, tagId) in mergeTags" :key="tagId">
-                        <button
+                <div
+                    v-if="hasMergeTags && panelOpen"
+                    :id="panelId"
+                    role="region"
+                    :aria-label="t('mergeTags')"
+                    data-slot="rich-merge-tags"
+                    class="border border-b-0 border-input bg-background px-3 py-2"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-sm font-medium text-foreground">{{ t("mergeTags") }}</p>
+                        <Button
                             type="button"
-                            draggable="true"
-                            :disabled="disabled"
-                            class="rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-                            @click="insertMergeTag(String(tagId))"
-                            @dragstart="onMergeTagDragStart($event, String(tagId))"
+                            variant="ghost"
+                            size="icon"
+                            class="size-7 text-muted-foreground hover:text-foreground"
+                            :aria-label="t('closePanel')"
+                            @click="closePanel"
                         >
-                            {{ tagLabel }}
-                        </button>
-                    </li>
-                </ul>
+                            <X aria-hidden="true" />
+                        </Button>
+                    </div>
+                    <ul class="mt-1 flex flex-wrap gap-1.5">
+                        <li v-for="(tagLabel, tagId) in mergeTags" :key="tagId">
+                            <button
+                                type="button"
+                                draggable="true"
+                                :disabled="disabled"
+                                class="rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                                @click="insertMergeTag(String(tagId))"
+                                @dragstart="onMergeTagDragStart($event, String(tagId))"
+                            >
+                                {{ tagLabel }}
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div
+                    v-if="hasTextColors && openPanel === 'textColor'"
+                    role="region"
+                    :aria-label="t('textColor')"
+                    data-slot="rich-text-color"
+                    class="border border-b-0 border-input bg-background px-3 py-2"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-sm font-medium text-foreground">{{ t("textColor") }}</p>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            class="size-7 text-muted-foreground hover:text-foreground"
+                            :aria-label="t('closePanel')"
+                            @click="closePanel"
+                        >
+                            <X aria-hidden="true" />
+                        </Button>
+                    </div>
+                    <ul class="mt-1 flex flex-wrap gap-1.5">
+                        <li v-for="(entry, colorName) in textColors" :key="colorName">
+                            <button
+                                type="button"
+                                :disabled="disabled"
+                                :aria-label="entry.label"
+                                :aria-pressed="currentColor === String(colorName)"
+                                :title="entry.label"
+                                data-slot="rich-color-swatch"
+                                class="oriel-color-swatch size-6 rounded-md ring-1 ring-border ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-foreground"
+                                :style="{ '--color': entry.color, '--dark-color': entry.darkColor ?? entry.color }"
+                                @click="pickColor(String(colorName))"
+                            />
+                        </li>
+                    </ul>
+                    <div class="mt-2 flex flex-wrap items-center gap-3">
+                        <Button type="button" variant="outline" size="sm" :disabled="disabled || currentColor === null" @click="removeColor">
+                            {{ t("textColorRemove") }}
+                        </Button>
+                        <label v-if="customTextColors" class="flex items-center gap-2 text-sm text-foreground">
+                            {{ t("textColorCustom") }}
+                            <input
+                                type="color"
+                                data-slot="rich-custom-color"
+                                :value="customPickerValue"
+                                :disabled="disabled"
+                                class="h-7 w-9 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
+                                @change="pickCustomColor"
+                            >
+                        </label>
+                    </div>
+                </div>
+
+                <div
+                    v-if="openPanel === 'grid'"
+                    role="region"
+                    :aria-label="t('grid')"
+                    data-slot="rich-grid"
+                    class="border border-b-0 border-input bg-background px-3 py-2"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-sm font-medium text-foreground">{{ t("grid") }}</p>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            class="size-7 text-muted-foreground hover:text-foreground"
+                            :aria-label="t('closePanel')"
+                            @click="closePanel"
+                        >
+                            <X aria-hidden="true" />
+                        </Button>
+                    </div>
+                    <div class="mt-1 grid gap-3 sm:grid-cols-2">
+                        <label class="grid gap-1 text-sm text-foreground">
+                            {{ t("gridPreset") }}
+                            <select v-model="gridPreset" class="h-8 rounded-md border border-input bg-background px-2 text-sm" @change="applyGridPreset">
+                                <option value="">{{ t("gridPresetPlaceholder") }}</option>
+                                <option v-for="(preset, presetName) in GRID_PRESETS" :key="presetName" :value="presetName">{{ t(preset.key) }}</option>
+                            </select>
+                        </label>
+                        <label class="grid gap-1 text-sm text-foreground">
+                            {{ t("gridFromBreakpoint") }}
+                            <select v-model="gridFromBreakpoint" class="h-8 rounded-md border border-input bg-background px-2 text-sm">
+                                <option v-for="breakpoint in GRID_BREAKPOINTS" :key="breakpoint" :value="breakpoint">{{ t(BREAKPOINT_LABELS[breakpoint]) }}</option>
+                            </select>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-foreground sm:col-span-2">
+                            <input v-model="gridAsymmetric" type="checkbox" class="size-4">
+                            {{ t("gridAsymmetric") }}
+                        </label>
+                        <label v-if="!gridAsymmetric" class="grid gap-1 text-sm text-foreground">
+                            {{ t("gridColumns") }}
+                            <input v-model.number="gridColumnCount" type="number" min="2" :max="MAX_GRID_TRACKS" class="h-8 rounded-md border border-input bg-background px-2 text-sm">
+                        </label>
+                        <template v-else>
+                            <label class="grid gap-1 text-sm text-foreground">
+                                {{ t("gridStartSpan") }}
+                                <input v-model.number="gridStart" type="number" min="1" :max="MAX_GRID_TRACKS - 1" class="h-8 rounded-md border border-input bg-background px-2 text-sm" @change="clampSpans('start')">
+                            </label>
+                            <label class="grid gap-1 text-sm text-foreground">
+                                {{ t("gridEndSpan") }}
+                                <input v-model.number="gridEnd" type="number" min="1" :max="MAX_GRID_TRACKS - 1" class="h-8 rounded-md border border-input bg-background px-2 text-sm" @change="clampSpans('end')">
+                            </label>
+                        </template>
+                    </div>
+                    <div class="mt-2">
+                        <Button type="button" variant="outline" size="sm" :disabled="disabled" @click="insertGrid">{{ t("gridInsert") }}</Button>
+                    </div>
+                </div>
+
+                <div
+                    v-if="showImagePanel"
+                    role="region"
+                    :aria-label="t('imageToolbar')"
+                    data-slot="rich-image"
+                    class="border border-b-0 border-input bg-background px-3 py-2"
+                >
+                    <p class="text-sm font-medium text-foreground">{{ t("imageToolbar") }}</p>
+                    <div class="mt-1 flex flex-wrap items-end gap-3">
+                        <label v-if="editableImageAlt" class="grid min-w-0 flex-1 gap-1 text-sm text-foreground">
+                            {{ t("imageAlt") }}
+                            <input
+                                type="text"
+                                data-slot="rich-image-alt"
+                                :value="imageAlt"
+                                :maxlength="MAX_ALT_LENGTH"
+                                :disabled="disabled"
+                                class="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                                @input="setImageAlt"
+                            >
+                        </label>
+                        <label v-if="resizableImages" class="grid gap-1 text-sm text-foreground">
+                            {{ t("imageWidth") }}
+                            <input
+                                type="number"
+                                data-slot="rich-image-width"
+                                min="1"
+                                :max="MAX_DIMENSION"
+                                :value="imageWidth ?? ''"
+                                :disabled="disabled"
+                                class="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm"
+                                @change="setImageWidth"
+                            >
+                        </label>
+                    </div>
+                </div>
             </div>
 
             <!--

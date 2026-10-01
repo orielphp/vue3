@@ -1323,6 +1323,76 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(panel.find('button[aria-label="Close panel"]').exists()).toBe(true);
     },
 
+    // The tail's settings (ADR-0128): the new tools, the colour and columns panels, the sticky
+    // wrappers and the server's uploading line.
+    "nodes/rich-editor-tail.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/rich-editor-tail.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        for (const label of ["Text colour", "Highlight", "Small text", "Heading 4", "Lead paragraph", "Collapsible details", "Columns", "Delete columns"]) {
+            expect(wrapper.find(`[role="toolbar"] button[aria-label="${label}"]`).exists(), label).toBe(true);
+        }
+
+        // Panel openers report the panel with aria-expanded and never aria-pressed.
+        const colour = wrapper.find('[role="toolbar"] button[aria-label="Text colour"]');
+        expect(colour.attributes("aria-expanded")).toBe("false");
+        expect(colour.attributes("aria-pressed")).toBeUndefined();
+
+        // Deleting a layout from outside one stays focusable and says it has nothing to act on.
+        expect(wrapper.find('button[aria-label="Delete columns"]').attributes("aria-disabled")).toBe("true");
+
+        // The sticky wrapper holds the toolbar under the offset the server named.
+        const sticky = wrapper.find('[data-slot="rich-toolbar-wrap"]');
+        expect(sticky.classes()).toContain("sticky");
+        expect(sticky.classes()).toContain("top-[var(--oriel-rich-sticky-offset,0px)]");
+        expect(wrapper.find(".oriel-rich-field").attributes("style")).toContain("--oriel-rich-sticky-offset: 4rem");
+
+        await colour.trigger("click");
+
+        const panel = wrapper.find('[data-slot="rich-text-color"]');
+        expect(panel.attributes("role")).toBe("region");
+        expect(colour.attributes("aria-expanded")).toBe("true");
+
+        // The palette is the one the server named, each swatch named and none pressed, and the
+        // custom picker is there because the field asked for custom colours.
+        expect(panel.findAll('[data-slot="rich-color-swatch"]').map((swatch) => swatch.attributes("aria-label"))).toEqual(["Brand", "Warning"]);
+        expect(panel.findAll('[data-slot="rich-color-swatch"]').every((swatch) => swatch.attributes("aria-pressed") === "false")).toBe(true);
+        expect(panel.find('[data-slot="rich-custom-color"]').exists()).toBe(true);
+        expect(panel.findAll('[data-slot="rich-color-swatch"]')[0]?.attributes("style")).toContain("--dark-color: #38bdf8");
+
+        // Opening the columns panel closes the colour one: one panel at a time.
+        await wrapper.find('[role="toolbar"] button[aria-label="Columns"]').trigger("click");
+
+        expect(wrapper.find('[data-slot="rich-text-color"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="rich-grid"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-slot="rich-grid"] select')[0]?.findAll("option")).toHaveLength(9);
+
+        wrapper.unmount();
+    },
+
+    // The tail's belts at the wire: the server wrote the colour span's style from its name and
+    // removed the reader's own, dropped the grid's out-of-range count and the page-sized image's
+    // width, dropped a class off its element, and kept the details block whole.
+    "nodes/text-entry-html-text-colors.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-entry-html-text-colors.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const prose = wrapper.find(".oriel-prose");
+        const [brand, stray] = prose.findAll("span.oriel-color");
+
+        expect(brand?.attributes("style")).toBe("--color: #0ea5e9; --dark-color: #38bdf8");
+        expect(stray?.attributes("style")).toBeUndefined();
+        expect(prose.html()).not.toContain("position");
+
+        expect(prose.find("div.oriel-grid").attributes("data-cols")).toBeUndefined();
+        expect(prose.find("div.oriel-grid").attributes("data-from-breakpoint")).toBe("md");
+        expect(prose.find("img").attributes("width")).toBeUndefined();
+        expect(prose.find("img").attributes("height")).toBe("320");
+        expect(prose.find(".oriel-lead").exists()).toBe(false);
+        expect(prose.find("details > summary").text()).toBe("More");
+        expect(prose.find('details > div[data-type="detailsContent"]').exists()).toBe(true);
+    },
+
     // The trust statement's wire shape: the server resolved every tag before it sanitized, so the
     // adapter receives finished markup and draws it as it draws any other.
     "nodes/text-entry-html-merge-tags.json": () => {
