@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Download, ExternalLink, GripVertical, Pencil } from "@lucide/vue";
+import { ArrowDown, ArrowUp, Download, ExternalLink, GripVertical, Pencil, X } from "@lucide/vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import { computed, inject, markRaw, onBeforeUnmount, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
@@ -87,8 +87,8 @@ const props = withDefaults(defineProps<OrielFieldProps & {
     imageAspectRatio?: string[];
     automaticallyCropImagesToAspectRatio?: boolean;
     automaticallyResizeImagesMode?: "cover" | "contain" | "force";
-    automaticallyResizeImagesHeight?: number;
-    automaticallyResizeImagesWidth?: number;
+    automaticallyResizeImagesToHeight?: number;
+    automaticallyResizeImagesToWidth?: number;
     automaticallyUpscaleImagesWhenResizing?: boolean;
     orientImagesFromExif?: boolean;
     imageEditor?: boolean;
@@ -504,8 +504,8 @@ function transformOptions() {
     return {
         cropRatio: cropRatio.value,
         resizeMode: props.automaticallyResizeImagesMode,
-        width: props.automaticallyResizeImagesWidth,
-        height: props.automaticallyResizeImagesHeight,
+        width: props.automaticallyResizeImagesToWidth,
+        height: props.automaticallyResizeImagesToHeight,
         upscale: props.automaticallyUpscaleImagesWhenResizing,
         orient: props.orientImagesFromExif,
     };
@@ -539,6 +539,10 @@ function accepted(list: FileList | File[] | null): Promise<unknown> {
         return Promise.resolve();
     }
 
+    // The work starts at the pick, not at the request: a file is cropped and measured first, and a
+    // save pressed meanwhile must still wait for it.
+    const release = form?.trackWork?.();
+
     const incoming = [...list];
     const room = props.multiple === true && props.maxFiles !== undefined
         ? props.maxFiles - settledCount.value
@@ -553,7 +557,7 @@ function accepted(list: FileList | File[] | null): Promise<unknown> {
         }];
     }
 
-    return Promise.all(incoming.slice(0, Math.max(0, room)).map((file) => prepare(file)));
+    return Promise.all(incoming.slice(0, Math.max(0, room)).map((file) => prepare(file))).finally(() => release?.());
 }
 
 function onPick(event: Event): void {
@@ -688,8 +692,8 @@ const editorOptions = computed<ImageEditorOptions>(() => ({
     aspectRatios: props.imageEditorAspectRatioOptions,
     fixedRatio: editing.value?.pending !== undefined ? ratios.value[0] : undefined,
     manualInputs: props.imageEditor === true,
-    resizeWidth: props.automaticallyResizeImagesWidth,
-    resizeHeight: props.automaticallyResizeImagesHeight,
+    resizeWidth: props.automaticallyResizeImagesToWidth,
+    resizeHeight: props.automaticallyResizeImagesToHeight,
 }));
 
 const editorNotice = ref<{ id: number; message: string } | null>(null);
@@ -860,7 +864,7 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
                         :data-row-id="row.id"
                         class="text-sm"
                         :class="[
-                            isGrid ? 'border-input flex flex-col gap-2 rounded-md border p-2' : isCircle ? 'flex flex-col items-center gap-2' : isIntegrated ? 'flex items-center gap-3 px-3 py-2' : 'border-input flex items-center gap-3 rounded-md border px-3 py-2',
+                            isGrid ? 'border-input flex min-w-0 flex-col gap-2 rounded-md border p-2' : isCircle ? 'flex max-w-full flex-col items-center gap-2' : isIntegrated ? 'flex items-center gap-3 px-3 py-2' : 'border-input flex items-center gap-3 rounded-md border px-3 py-2',
                         ]"
                         :data-state="row.state"
                     >
@@ -877,7 +881,7 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
                             data-slot="oriel-file-thumbnail"
                         >
 
-                        <span class="min-w-0 truncate" :class="isGrid || isCircle ? '' : 'flex-1'">
+                        <span class="min-w-0 max-w-full truncate" :class="isGrid || isCircle ? '' : 'flex-1'">
                             <a
                                 v-if="canOpen(row)"
                                 :href="linkFor(row)"
@@ -906,11 +910,16 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
                                 :aria-label="tr('cancel', { name: row.name })"
                                 @click="remove(row)"
                             >
-                                ×
+                                <X class="size-4" aria-hidden="true" />
                             </Button>
                         </span>
 
-                        <span v-else class="flex shrink-0 items-center gap-1" data-slot="oriel-file-actions">
+                        <span
+                            v-else
+                            class="flex items-center gap-1"
+                            :class="isGrid || isCircle ? 'max-w-full flex-wrap justify-center' : 'shrink-0'"
+                            data-slot="oriel-file-actions"
+                        >
                             <span
                                 v-if="reorderable && row.state === 'settled'"
                                 class="text-muted-foreground cursor-grab"
@@ -984,7 +993,7 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
                                 :aria-label="tr('remove', { name: row.name })"
                                 @click="remove(row)"
                             >
-                                ×
+                                <X class="size-4" aria-hidden="true" />
                             </Button>
                         </span>
                     </li>
