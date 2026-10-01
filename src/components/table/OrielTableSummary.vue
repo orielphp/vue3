@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watchEffect } from "vue";
 import { TableFooter } from "@/components/ui/table";
+import { useStacked } from "@/composables/orielStacked";
 import { isDev } from "@/protocol";
 import type { TableSummaryRow } from "@/composables/orielTableState";
 import type { TableTr } from "@/lib/tableTranslations";
@@ -45,11 +46,12 @@ watchEffect(() => {
     }
 });
 
+const stacked = useStacked();
 const regionLabel = computed(() => props.tr("summary", "Summary"));
 </script>
 
 <template>
-    <TableFooter v-if="rows.length > 0" :aria-label="regionLabel" data-slot="table-summary">
+    <TableFooter v-if="rows.length > 0" :aria-label="regionLabel" :class="stacked ? 'block' : undefined" data-slot="table-summary">
         <OrielTableSummaryRow
             v-for="row in rows"
             :key="row.heading"

@@ -36,6 +36,8 @@ const props = defineProps<{
     identityKey?: string;
     openInNewTab?: boolean;
     hasSelection?: boolean;
+    // contentGrid() draws each record as a card in a grid, instead of a row in a divided list.
+    card?: boolean;
     // Where row actions sit, narrowed to the one case meaningful in this mode: v5's default here
     // is `after-content`, and `before-columns` is the case its view still honours, as an ordering
     // class. The two cell positions are refused at construction.
@@ -85,8 +87,13 @@ function columnOf(node: LayoutNode) {
         role="listitem"
         data-slot="table-layout-row"
         :data-state="hasSelection && isSelected ? 'selected' : undefined"
-        class="flex flex-col gap-3 border-b border-border px-2 py-4 last:border-b-0 data-[state=selected]:bg-muted/40 data-[state=selected]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:inset-shadow-[-2px_0_0_0_var(--primary)]"
-        :class="row._url !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined"
+        class="flex flex-col gap-3"
+        :class="[
+            card
+                ? 'rounded-xl bg-card p-4 text-card-foreground shadow-sm ring-1 ring-border data-[state=selected]:bg-muted/40 data-[state=selected]:ring-2 data-[state=selected]:ring-primary'
+                : 'border-b border-border px-2 py-4 last:border-b-0 data-[state=selected]:bg-muted/40 data-[state=selected]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:inset-shadow-[-2px_0_0_0_var(--primary)]',
+            row._url !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined,
+        ]"
         @click="onRowClick($event, row)"
     >
         <div class="flex items-start gap-3">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TableCell } from "@/components/ui/table";
+import { useStacked } from "@/composables/orielStacked";
 import type { RowActionNode } from "@/lib/rowActions";
 import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
 
@@ -21,6 +22,8 @@ import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
 // This goes past v5, which gives its actions cell `whitespace-nowrap` and no width at any position
 // while giving `w-1` to every other shrink cell (reorder handle, checkbox, selection). The default
 // alignment is derived per position rather than v5's flat end.
+const stacked = useStacked();
+
 defineProps<{
     actions: RowActionNode[];
     rowKey: string;
@@ -39,7 +42,10 @@ defineProps<{
 </script>
 
 <template>
-    <TableCell data-slot="table-row-actions" :class="align === undefined ? 'w-0 whitespace-nowrap' : undefined">
+    <TableCell
+        data-slot="table-row-actions"
+        :class="stacked ? 'block px-4 py-2' : align === undefined ? 'w-0 whitespace-nowrap' : undefined"
+    >
         <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" :hidden-actions="hiddenActions" />
     </TableCell>
 </template>
