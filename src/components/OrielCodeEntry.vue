@@ -25,6 +25,7 @@ const props = defineProps<{
     node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
+    inlineLabel?: boolean;
     /** `{ code, html }`, or null when the state is blank and the placeholder shows. */
     value?: { code?: string; html?: string } | null;
     placeholder?: string;
@@ -64,6 +65,7 @@ const clipboard = useOrielClipboard({
         :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

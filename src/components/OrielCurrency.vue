@@ -123,6 +123,7 @@ const CurrencyControl = defineAsyncComponent({
     <OrielFieldFrame
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :required="required"
         :helper-text="helperText"
         :hint="hint"

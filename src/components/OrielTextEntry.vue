@@ -16,6 +16,7 @@ const props = defineProps<OrielAffixProps & {
     node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
+    inlineLabel?: boolean;
     value: unknown;
     placeholder?: string;
     align?: string;
@@ -79,6 +80,7 @@ function toggle(): void {
         :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

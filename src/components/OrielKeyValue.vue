@@ -208,6 +208,7 @@ useSortable(
         :label-for="false"
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :required="required"
         :helper-text="helperText"
         :hint="hint"

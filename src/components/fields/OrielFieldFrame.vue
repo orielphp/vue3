@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, defineComponent, useId } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { textColor } from "@/lib/colorVariant";
-import { resolveIcon } from "@/lib/iconRegistry";
+import OrielFieldLabelRow from "@/components/fields/OrielFieldLabelRow.vue";
+import { Field, FieldContent, FieldDescription, FieldError } from "@/components/ui/field";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -55,6 +54,12 @@ const props = withDefaults(defineProps<{
      */
     controlFirst?: boolean;
     orientation?: "horizontal" | "vertical";
+    /**
+     * The server's resolved `inlineLabel` cascade: the label takes a column beside the control
+     * from the `sm` breakpoint up and stacks above it below. `controlFirst` is moot while it
+     * holds, as in v5, where an inline label cancels an inline control.
+     */
+    inlineLabel?: boolean;
     /** The wire node's named slots, carrying the ten extra-content positions. */
     slots?: Record<string, OrielNode[]>;
     /**
@@ -112,12 +117,6 @@ const describedBy = computed<string | undefined>(() => {
     return ids.length > 0 ? ids.join(" ") : undefined;
 });
 
-const hintIconComponent = computed(() => (props.hintIcon === undefined ? null : resolveIcon(props.hintIcon)));
-
-const hintColorClass = computed(() => textColor(props.hintColor, "field hint"));
-
-const hasHintRow = computed(() => props.hint !== undefined || props.hintIcon !== undefined);
-
 /** A position's nodes, or an empty list; absent slots are minimised off the wire. */
 function at(position: string): OrielNode[] {
     return props.slots?.[position] ?? [];
@@ -126,76 +125,110 @@ function at(position: string): OrielNode[] {
 const hasLabelRow = computed(
     () =>
         props.label !== undefined ||
-        hasHintRow.value ||
+        props.hint !== undefined ||
+        props.hintIcon !== undefined ||
         at("before-label").length > 0 ||
         at("after-label").length > 0,
 );
+
+const beside = computed(() => props.inlineLabel === true);
+
+// Complete literals, so Tailwind sees them and `check:classes` can grep them from the bundle.
+const BESIDE_FIELD = "sm:grid sm:grid-cols-3 sm:items-start sm:gap-x-4";
+const LABEL_COLUMN = "flex min-w-0 flex-col gap-2";
+const CONTENT_COLUMN = "flex min-w-0 flex-col gap-2 sm:col-span-2";
+// Level with a one row control: a text input, select or picker is h-9, a switch or box is shorter.
+const LABEL_ROW_TALL = "sm:min-h-9";
+const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined" :orientation="orientation" v-bind="extraFieldWrapperAttributes">
-        <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
-
-        <slot v-if="controlFirst" name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
-
-        <component :is="chromeWrapper">
-            <div
-                v-if="hasLabelRow"
-                data-slot="field-label-row"
-                class="flex w-full items-center justify-between gap-2"
-            >
-                <div class="flex min-w-0 items-center gap-1.5">
-                    <OrielNodeRenderer v-for="node in at('before-label')" :key="node.key" :node="node" />
-                    <FieldLabel
-                        v-if="label"
-                        :id="labelId"
-                        :for="labelFor ? controlId : undefined"
-                        :class="hiddenLabel ? 'sr-only' : undefined"
-                    >
-                        {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-                    </FieldLabel>
-                    <OrielNodeRenderer v-for="node in at('after-label')" :key="node.key" :node="node" />
-                </div>
-
-                <!--
-                  The hint sits at the trailing edge, v5's placement. The icon carries its tooltip
-                  text as a visually hidden name rather than relying on `title`, since an icon SVG
-                  is `aria-hidden` and an unnamed icon tells a screen reader nothing. With no
-                  tooltip the icon is decorative and hidden outright.
-                -->
-                <span
-                    v-if="hasHintRow"
-                    data-slot="field-hint"
-                    :class="['flex shrink-0 items-center gap-1 text-sm', hintColorClass || 'text-muted-foreground']"
-                >
-                    <span v-if="hint">{{ hint }}</span>
-                    <span
-                        v-if="hintIconComponent"
-                        data-slot="field-hint-icon"
-                        class="inline-flex items-center"
-                        :title="hintIconTooltip"
-                    >
-                        <component :is="hintIconComponent" aria-hidden="true" class="size-4" />
-                        <span v-if="hintIconTooltip" class="sr-only">{{ hintIconTooltip }}</span>
-                    </span>
-                </span>
+    <Field
+        :data-invalid="error ? true : undefined"
+        :data-inline-label="beside ? 'true' : undefined"
+        :orientation="beside ? 'vertical' : orientation"
+        :class="beside ? BESIDE_FIELD : undefined"
+        v-bind="extraFieldWrapperAttributes"
+    >
+        <template v-if="beside">
+            <div data-slot="field-label-col" :class="LABEL_COLUMN">
+                <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
+                <OrielFieldLabelRow
+                    v-if="hasLabelRow"
+                    :class="controlFirst ? undefined : LABEL_ROW_TALL"
+                    wrap
+                    :label="label"
+                    :label-id="labelId"
+                    :control-id="controlId"
+                    :hidden-label="hiddenLabel"
+                    :required="required"
+                    :label-for="labelFor"
+                    :hint="hint"
+                    :hint-icon="hintIcon"
+                    :hint-icon-tooltip="hintIconTooltip"
+                    :hint-color="hintColor"
+                    :before-label="at('before-label')"
+                    :after-label="at('after-label')"
+                />
+                <OrielNodeRenderer v-for="node in at('below-label')" :key="node.key" :node="node" />
             </div>
 
-            <OrielNodeRenderer v-for="node in at('below-label')" :key="node.key" :node="node" />
-
-            <template v-if="!controlFirst">
+            <div data-slot="field-content-col" :class="CONTENT_COLUMN">
                 <OrielNodeRenderer v-for="node in at('above-content')" :key="node.key" :node="node" />
                 <OrielNodeRenderer v-for="node in at('before-content')" :key="node.key" :node="node" />
-                <slot name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
+                <div v-if="controlFirst" :class="CONTROL_ROW_SHORT">
+                    <slot name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
+                </div>
+                <slot v-else name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
                 <OrielNodeRenderer v-for="node in at('after-content')" :key="node.key" :node="node" />
                 <OrielNodeRenderer v-for="node in at('below-content')" :key="node.key" :node="node" />
-            </template>
 
-            <FieldDescription v-if="helperText" :id="descriptionId">{{ helperText }}</FieldDescription>
+                <FieldDescription v-if="helperText" :id="descriptionId">{{ helperText }}</FieldDescription>
 
-            <OrielNodeRenderer v-for="node in at('above-error-message')" :key="node.key" :node="node" />
-            <FieldError :id="errorId" :errors="errors" />
-            <OrielNodeRenderer v-for="node in at('below-error-message')" :key="node.key" :node="node" />
-        </component>
+                <OrielNodeRenderer v-for="node in at('above-error-message')" :key="node.key" :node="node" />
+                <FieldError :id="errorId" :errors="errors" />
+                <OrielNodeRenderer v-for="node in at('below-error-message')" :key="node.key" :node="node" />
+            </div>
+        </template>
+
+        <template v-else>
+            <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
+
+            <slot v-if="controlFirst" name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
+
+            <component :is="chromeWrapper">
+                <OrielFieldLabelRow
+                    v-if="hasLabelRow"
+                    :label="label"
+                    :label-id="labelId"
+                    :control-id="controlId"
+                    :hidden-label="hiddenLabel"
+                    :required="required"
+                    :label-for="labelFor"
+                    :hint="hint"
+                    :hint-icon="hintIcon"
+                    :hint-icon-tooltip="hintIconTooltip"
+                    :hint-color="hintColor"
+                    :before-label="at('before-label')"
+                    :after-label="at('after-label')"
+                />
+
+                <OrielNodeRenderer v-for="node in at('below-label')" :key="node.key" :node="node" />
+
+                <template v-if="!controlFirst">
+                    <OrielNodeRenderer v-for="node in at('above-content')" :key="node.key" :node="node" />
+                    <OrielNodeRenderer v-for="node in at('before-content')" :key="node.key" :node="node" />
+                    <slot name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
+                    <OrielNodeRenderer v-for="node in at('after-content')" :key="node.key" :node="node" />
+                    <OrielNodeRenderer v-for="node in at('below-content')" :key="node.key" :node="node" />
+                </template>
+
+                <FieldDescription v-if="helperText" :id="descriptionId">{{ helperText }}</FieldDescription>
+
+                <OrielNodeRenderer v-for="node in at('above-error-message')" :key="node.key" :node="node" />
+                <FieldError :id="errorId" :errors="errors" />
+                <OrielNodeRenderer v-for="node in at('below-error-message')" :key="node.key" :node="node" />
+            </component>
+        </template>
     </Field>
 </template>

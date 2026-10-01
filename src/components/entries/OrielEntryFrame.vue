@@ -20,6 +20,9 @@ const props = defineProps<{
     // hidden (v5 emits its label with `fi-sr-only`). Dropping the term would leave a <dd>
     // describing nothing, invalid and unreadable to a screen reader.
     hiddenLabel?: boolean;
+    // The server's resolved `inlineLabel` cascade: label and value side by side from `sm` up, the
+    // value taking two thirds as a field's control does, stacked below it.
+    inlineLabel?: boolean;
     blank: boolean;
     placeholder?: string;
     align?: string;
@@ -59,7 +62,14 @@ function at(position: string): OrielNode[] {
     return props.slots?.[position] ?? [];
 }
 
-const valueClass = computed(() => alignWrapClasses(props.align, props.wrap));
+const BESIDE_ENTRY = "grid gap-y-2 sm:grid-cols-3 sm:items-start sm:gap-x-4";
+const BESIDE_VALUE = "sm:col-span-2";
+
+const valueClass = computed(() => {
+    const aligned = alignWrapClasses(props.align, props.wrap);
+
+    return props.inlineLabel === true ? [aligned, BESIDE_VALUE] : aligned;
+});
 
 /**
  * Stripped back to a link affordance so a value beside plain text does not read as a stray button
@@ -72,7 +82,12 @@ const ACTION_TRIGGER_CLASS =
 </script>
 
 <template>
-    <dl data-slot="entry" v-bind="extraEntryWrapperAttributes">
+    <dl
+        data-slot="entry"
+        :data-inline-label="inlineLabel ? 'true' : undefined"
+        :class="inlineLabel ? BESIDE_ENTRY : undefined"
+        v-bind="extraEntryWrapperAttributes"
+    >
         <dt data-slot="entry-label" :class="hiddenLabel ? 'sr-only' : undefined">
             <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
             <OrielNodeRenderer v-for="node in at('before-label')" :key="node.key" :node="node" />{{ label }}<OrielNodeRenderer
