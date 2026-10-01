@@ -610,10 +610,11 @@
 }
 
 .oriel-rich-editor .ProseMirror [data-type="details"] > button::before {
-    border-color: transparent transparent transparent currentcolor;
-    border-style: solid;
-    border-width: 0.3rem 0 0.3rem 0.45rem;
+    background-color: currentcolor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
     content: "";
+    height: 0.625rem;
+    width: 0.5rem;
 }
 
 .oriel-rich-editor .ProseMirror [data-type="details"].is-open > button::before {
