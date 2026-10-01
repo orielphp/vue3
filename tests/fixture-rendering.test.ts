@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { Check, CircleX } from "@lucide/vue";
 import { computed, defineComponent, h, nextTick, type PropType } from "vue";
 import { describe, expect, it, vi } from "vitest";
+import { resetViewport } from "@/composables/orielViewport";
 
 // The form fixtures mount OrielForm, which builds an Inertia form; stubbed so fixture rendering
 // stays hermetic. The custom-field assertion reads the form the field wrote into, so each stub is
@@ -1987,6 +1988,55 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(cells[0]!.text()).toBe("$24,000.00");
         expect(cells[1]!.text()).toContain("Avg");
         expect(cells[1]!.text()).toContain("10 - 30");
+    },
+
+    "nodes/table-responsive.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-responsive.json");
+        const MIN_WIDTH_PX: Record<string, number> = { "40rem": 640, "48rem": 768, "64rem": 1024, "80rem": 1280, "96rem": 1536 };
+
+        // The same envelope at three widths, the viewport stubbed through matchMedia: the fixture's
+        // two breakpoint keys and its stacking flag decide what each draws.
+        const drawnAt = (width: number) => {
+            resetViewport();
+            vi.stubGlobal("matchMedia", (query: string) => ({
+                matches: width >= MIN_WIDTH_PX[/min-width: ([\d.]+rem)/.exec(query)![1]!]!,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+            }));
+
+            const wrapper = mount(OrielNodeRenderer, { props: { node } });
+            const drawn = {
+                heads: wrapper.findAll("th[data-oriel-col-key]").map((th) => th.attributes("data-oriel-col-key")),
+                labels: wrapper.findAll('tbody tr:first-child [data-slot="table-cell-label"]').map((label) => label.text()),
+                link: wrapper.find("tbody a").text(),
+                footer: wrapper.findAll("[data-oriel-summary-cell]").length,
+            };
+
+            wrapper.unmount();
+
+            return drawn;
+        };
+
+        // Phone: stacked, so no header cells, and the code (hiddenFrom md) is the first text column.
+        expect(drawnAt(390)).toEqual({ heads: [], labels: ["Code", "Member"], link: "AL-01", footer: 0 });
+        // md up to lg: the code has left, the name takes the row link, and the joined date has arrived.
+        expect(drawnAt(900)).toEqual({ heads: ["name", "plan", "joined"], labels: [], link: "Ada Lovelace", footer: 0 });
+        // 2xl: the joined date has left again and the seats, with their total, have arrived.
+        expect(drawnAt(1600)).toEqual({ heads: ["name", "plan", "seats"], labels: [], link: "Ada Lovelace", footer: 1 });
+
+        vi.unstubAllGlobals();
+    },
+
+    "nodes/table-content-grid.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-content-grid.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const list = wrapper.find('[data-slot="table-layout-list"]');
+
+        // The grid map becomes the literal class table's classes, md two and xl three, and the
+        // records draw as cards rather than rows of a divided list.
+        expect(list.classes()).toEqual(expect.arrayContaining(["grid", "md:grid-cols-2", "xl:grid-cols-3"]));
+        expect(wrapper.findAll('[data-slot="table-layout-row"]').length).toBe(2);
+        expect(wrapper.find('[data-slot="table-layout-row"]').classes()).toContain("rounded-xl");
     },
 
     "nodes/table-layout-columns.json": () => {
