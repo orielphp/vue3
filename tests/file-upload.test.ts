@@ -206,7 +206,7 @@ describe("the stored-value guarantee", () => {
         const captured = stubXhr();
 
         const { wrapper } = mountField(
-            { files: [{ value: "retained-token", name: "face.png", url: "/storage/face.png" }], openable: true },
+            { files: [{ value: "retained-token", name: "face.png", mime: "image/png", url: "/storage/face.png" }], openable: true },
             stubFormContext({ avatar: "retained-token" }),
         );
         await settle();
@@ -217,7 +217,7 @@ describe("the stored-value guarantee", () => {
 
         // POSITIVE CONTROL for the link: v5 draws none unless openable(), and neither does this.
         const { wrapper: plain } = mountField(
-            { files: [{ value: "retained-token", name: "face.png", url: "/storage/face.png" }] },
+            { files: [{ value: "retained-token", name: "face.png", mime: "image/png", url: "/storage/face.png" }] },
             stubFormContext({ avatar: "retained-token" }),
         );
 

@@ -135,7 +135,7 @@ describe("the belts", () => {
             expect(isActiveContent(type)).toBe(true);
         }
 
-        for (const type of ["image/png", "application/pdf", "text/plain", undefined]) {
+        for (const type of ["image/png", "application/pdf", "text/plain"]) {
             expect(isActiveContent(type)).toBe(false);
         }
     });
@@ -477,7 +477,7 @@ describe("the image rules at the pick", () => {
         expect(wrapper.text()).toContain("larger than");
     });
 
-    it("sends an edited file to the same endpoint under the same field, and the original's token leaves the form", async () => {
+    it("sends an edited file to the same endpoint under the same field, and the original's token leaves only once it settles", async () => {
         const captured = stubXhr();
         const form = stubFormContext({ photos: ["token-a.png", "token-b.png"] });
         const { wrapper } = mountField({ files: [stored("a.png"), stored("b.png")], imageEditor: true }, form);
@@ -495,7 +495,8 @@ describe("the image rules at the pick", () => {
         expect((captured[0] as CapturedRequest).url).toBe("/upload");
         expect(((captured[0] as CapturedRequest).body as FormData).get("field")).toBe("photos");
         expect(((captured[0] as CapturedRequest).body as FormData).get("file")).toBeInstanceOf(File);
-        expect(form.state.photos).toEqual(["token-b.png"]);
+        // The original stays until the replacement has settled.
+        expect(form.state.photos).toEqual(["token-a.png", "token-b.png"]);
 
         (captured[0] as CapturedRequest).respond(200, { value: "token-a1", name: "a-v1.png" });
         await flush();
@@ -602,5 +603,90 @@ describe("a disabled field", () => {
 
         expect(captured).toHaveLength(0);
         settled(wrapper);
+    });
+});
+
+describe("review findings (ADR-0127)", () => {
+    it("never sends a file whose queued upload the reader cancelled", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField({ maxParallelUploads: 1 });
+
+        await choose(wrapper, file("a.png"), file("secret.png"));
+
+        expect(captured).toHaveLength(1);
+
+        await wrapper.find("button[aria-label='Cancel upload of secret.png']").trigger("click");
+        (captured[0] as CapturedRequest).respond(200, { value: "t-a", name: "a.png" });
+        await flush();
+
+        expect(captured).toHaveLength(1);
+    });
+
+    it("keeps the stored original when the edited file is refused, and swaps it only once the new one settles", async () => {
+        const captured = stubXhr();
+        const form = stubFormContext({ photos: ["token-a.png"] });
+        const { wrapper } = mountField({ files: [stored("a.png")], imageEditor: true, maxSize: 2 }, form);
+
+        await wrapper.find("button[aria-label='Edit a.png']").trigger("click");
+        editorEmit!("save", file("a-v1.png", "image/png", 4096));
+        await flush();
+
+        expect(form.state.photos).toEqual(["token-a.png"]);
+
+        // POSITIVE CONTROL: a small edit settles and replaces it.
+        await wrapper.find("button[aria-label='Edit a.png']").trigger("click");
+        editorEmit!("save", file("a-v2.png", "image/png", 1));
+        await flush();
+        (captured[0] as CapturedRequest).respond(200, { value: "t-new", name: "a-v2.png" });
+        await flush();
+
+        expect(form.state.photos).toEqual(["t-new"]);
+    });
+
+    it("keeps the original when the server rejects the edited file", async () => {
+        const captured = stubXhr();
+        const form = stubFormContext({ photos: ["token-a.png"] });
+        const { wrapper } = mountField({ files: [stored("a.png")], imageEditor: true }, form);
+
+        await wrapper.find("button[aria-label='Edit a.png']").trigger("click");
+        editorEmit!("save", file("a-v1.png"));
+        await flush();
+        (captured[0] as CapturedRequest).respond(422, { message: "no", errors: { file: ["no"] } });
+        await flush();
+
+        expect(form.state.photos).toEqual(["token-a.png"]);
+    });
+
+    it("holds an edited file to the field's ratio as it holds a chosen one", async () => {
+        vi.stubGlobal("createImageBitmap", async () => ({ width: 160, height: 90, close: () => undefined }));
+        const captured = stubXhr();
+        const { wrapper } = mountField({ files: [stored("a.png")], imageEditor: true, imageAspectRatio: ["1:1"] });
+
+        await wrapper.find("button[aria-label='Edit a.png']").trigger("click");
+        editorEmit!("save", file("a-v1.png"));
+        await flush();
+
+        expect(captured).toHaveLength(0);
+    });
+
+    it("counts files still uploading against maxFiles", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField({ maxFiles: 2 });
+
+        await choose(wrapper, file("a.png"));
+        await choose(wrapper, file("b.png"), file("c.png"));
+
+        expect(captured).toHaveLength(2);
+        expect(wrapper.text()).toContain("2");
+    });
+
+    it("draws no open link for a descriptor with no type or a type that is XML in disguise", () => {
+        for (const mime of ["application/rss+xml", "image/svg", "application/vnd.x+xml", "text/html"]) {
+            expect(isActiveContent(mime)).toBe(true);
+        }
+
+        expect(isActiveContent(undefined)).toBe(true);
+        expect(isActiveContent("image/png")).toBe(false);
+        expect(isActiveContent("application/pdf")).toBe(false);
     });
 });

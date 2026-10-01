@@ -236,6 +236,8 @@ async function build(element: HTMLImageElement): Promise<void> {
         aspectRatio,
         autoCropArea: 1,
         center: true,
+        checkCrossOrigin: false,
+        checkOrientation: false,
         cropBoxResizable: true,
         guides: true,
         highlight: true,
