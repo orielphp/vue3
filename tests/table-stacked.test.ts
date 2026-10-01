@@ -2,6 +2,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
+import OrielTableContentHeader from "@/components/table/OrielTableContentHeader.vue";
 import { installConsoleGuard } from "./console-guard";
 
 /**
@@ -87,6 +88,22 @@ describe("below the sm breakpoint", () => {
         expect(wrapper.find("table").element.previousElementSibling?.getAttribute("data-slot") ?? wrapper.find("table").element.parentElement?.previousElementSibling?.getAttribute("data-slot")).toBe(
             "table-layout-header",
         );
+    });
+
+    it("offers a sortable column the viewport took off as a sort choice, and not one the reader toggled away", () => {
+        stubViewport(390);
+        const wrapper = table({
+            columns: [
+                { key: "name", label: "Name", sortable: true },
+                { key: "plan", label: "Plan", sortable: true, visibleFrom: "lg" },
+                { key: "email", label: "Email", sortable: true, toggleable: true, toggledHiddenByDefault: true },
+            ],
+        });
+
+        const offered = wrapper.findComponent(OrielTableContentHeader).props("sortableColumns") as { key: string }[];
+
+        // Plan is off the screen and still orders the rows; Email was toggled away by default.
+        expect(offered.map((column) => column.key)).toEqual(["name", "plan"]);
     });
 
     it("keeps the row link on a cell that is drawn", () => {
