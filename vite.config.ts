@@ -35,7 +35,7 @@ export default defineConfig({
                 "@lucide/vue",
                 "@tanstack/vue-table",
                 "vue-sonner",
-                // The standing-rule-2 exceptions (chart.js, easymde, nouislider,
+                // The standing-rule-2 exceptions (chart.js, easymde, nouislider, cropperjs,
                 // vue-currency-input and the tiptap family). External so each adapter's dynamic
                 // `import()` stays a bare specifier the host bundler splits into its own chunk,
                 // and optional peers, so a consumer that renders none of these fields installs and
@@ -43,6 +43,7 @@ export default defineConfig({
                 "chart.js",
                 "easymde",
                 "nouislider",
+                "cropperjs",
                 "vue-currency-input",
                 // Subpaths too: a bundled `@tiptap/pm/*` would be a second ProseMirror beside the host's.
                 /^@tiptap\/(\w|-)+(\/|$)/,
