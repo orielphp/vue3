@@ -27,6 +27,8 @@ const props = defineProps<{
     tr: TableTr;
 }>();
 
+const stacked = useStacked();
+
 /**
  * The dev warning for a summarized first visible column (see the row's sharedEntries()), raised
  * from an effect here rather than a function the template calls, which would fire per row per
@@ -35,7 +37,8 @@ const props = defineProps<{
 watchEffect(() => {
     const first = props.columns[0];
 
-    if (!isDev() || first === undefined) {
+    // Stacked, the heading and a value never share a cell, so there is nothing to warn about.
+    if (!isDev() || first === undefined || stacked.value) {
         return;
     }
 
@@ -46,7 +49,6 @@ watchEffect(() => {
     }
 });
 
-const stacked = useStacked();
 const regionLabel = computed(() => props.tr("summary", "Summary"));
 </script>
 
