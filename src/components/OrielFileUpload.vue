@@ -532,7 +532,7 @@ async function prepare(file: File, placement: Placement = {}): Promise<number | 
     const edited = placement.keepOriginal === true;
 
     if (refuse(file) === undefined && (await mismatchesRatio(file))) {
-        if (!edited && props.automaticallyOpenImageEditorForAspectRatio === true) {
+        if (!edited && props.automaticallyOpenImageEditorForAspectRatio === true && svgGate(file.type) === "open") {
             editing.value = { source: file, name: file.name, sourceType: file.type, pending: file };
 
             return undefined;
@@ -712,6 +712,18 @@ const editorOptions = computed<ImageEditorOptions>(() => ({
 
 const editorNotice = ref<{ id: number; message: string } | null>(null);
 
+function svgGate(type: string | undefined): "open" | "disabled" | "declined" {
+    if (type !== "image/svg+xml") {
+        return "open";
+    }
+
+    if (props.editableSvgs === false) {
+        return "disabled";
+    }
+
+    return props.confirmSvgEditing === true && !window.confirm(tr("editor_svg_confirm")) ? "declined" : "open";
+}
+
 function edit(row: Row): void {
     if (props.disabled === true || row.state !== "settled") {
         return;
@@ -719,16 +731,16 @@ function edit(row: Row): void {
 
     const type = mimeOf(row);
 
-    if (type === "image/svg+xml") {
-        if (props.editableSvgs === false) {
-            editorNotice.value = { id: row.id, message: tr("editor_svg_disabled") };
+    const gate = svgGate(type);
 
-            return;
-        }
+    if (gate === "disabled") {
+        editorNotice.value = { id: row.id, message: tr("editor_svg_disabled") };
 
-        if (props.confirmSvgEditing === true && !window.confirm(tr("editor_svg_confirm"))) {
-            return;
-        }
+        return;
+    }
+
+    if (gate === "declined") {
+        return;
     }
 
     const source = row.file ?? linkFor(row);
