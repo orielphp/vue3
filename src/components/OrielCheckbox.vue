@@ -33,6 +33,7 @@ const { model, error, errors, validate } = useOrielField<boolean>(() => props.na
         :orientation="inline ? 'horizontal' : 'vertical'"
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :required="required"
         :helper-text="helperText"
         :hint="hint"

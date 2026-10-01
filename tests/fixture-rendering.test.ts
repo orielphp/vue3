@@ -1630,6 +1630,33 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="input"]')).toHaveLength(0);
     },
 
+    // The cascade drawn: three fields carry the label column and the one that opted out keeps its
+    // label above, each still named by its own label.
+    "nodes/inline-label.json": () => {
+        const node = loadFixture<OrielNode>("nodes/inline-label.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.findAll('[data-slot="field"]')).toHaveLength(4);
+        expect(wrapper.findAll('[data-slot="field-label-col"]')).toHaveLength(3);
+        expect(wrapper.findAll('[data-slot="field-content-col"]')).toHaveLength(3);
+        expect(wrapper.text()).toContain("Stacked");
+        expect(wrapper.find('[data-slot="field-label-col"] [data-slot="field-hint"]').text()).toBe("EU only");
+        expect(wrapper.find('[data-slot="field-content-col"] [data-slot="switch"]').exists()).toBe(true);
+    },
+
+    "nodes/inline-label-entry.json": () => {
+        const node = loadFixture<OrielNode>("nodes/inline-label-entry.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const entries = wrapper.findAll('[data-slot="entry"]');
+
+        expect(entries).toHaveLength(2);
+        expect(entries[0]?.attributes("data-inline-label")).toBe("true");
+        expect(entries[0]?.find('[data-slot="entry-value"]').classes()).toContain("sm:col-span-2");
+        expect(entries[1]?.attributes("data-inline-label")).toBeUndefined();
+        expect(entries[1]?.find('[data-slot="entry-value"]').classes()).not.toContain("sm:col-span-2");
+    },
+
     "nodes/toggle.json": () => {
         const node = loadFixture<OrielNode>("nodes/toggle.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

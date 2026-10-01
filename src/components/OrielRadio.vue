@@ -39,6 +39,7 @@ function describe(value: string | number): string | undefined {
     <OrielFieldFrame
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :required="required"
         :helper-text="helperText"
         :hint="hint"

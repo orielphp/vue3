@@ -14,6 +14,8 @@ export interface OrielFieldProps {
     required?: boolean;
     live?: boolean;
     hiddenLabel?: boolean;
+    /** The server's resolved `inlineLabel` cascade, drawn by `OrielFieldFrame`. */
+    inlineLabel?: boolean;
     /**
      * The hint family, drawn by `OrielFieldFrame` at the trailing edge of the label row. Declared
      * here so the node renderer passes them through instead of dropping them as unknown wire

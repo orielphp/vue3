@@ -12,6 +12,7 @@ const props = defineProps<{
     node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
+    inlineLabel?: boolean;
     // { icon, color?, label }, the shape a table's icon cell carries.
     value: unknown;
     placeholder?: string;
@@ -35,6 +36,7 @@ const blank = computed(() => isBlank(props.value));
         :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"

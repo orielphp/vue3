@@ -110,6 +110,7 @@ const triggerLabel = computed(() => {
     <OrielFieldFrame
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :required="required"
         :helper-text="helperText"
         :hint="hint"

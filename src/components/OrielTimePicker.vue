@@ -77,6 +77,7 @@ function onUnits(value: string): void {
     <OrielFieldFrame
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :required="required"
         :helper-text="helperText"
         :hint="hint"

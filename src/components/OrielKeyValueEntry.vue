@@ -16,6 +16,7 @@ const props = defineProps<{
     node?: OrielNode;
     label: string;
     hiddenLabel?: boolean;
+    inlineLabel?: boolean;
     // An ordered Array<{ key, value }>, resolved server side; distinct from OrielKeyValue's
     // object-keyed form field.
     value: unknown;
@@ -42,6 +43,7 @@ const rows = computed<KeyValueRow[]>(() => (Array.isArray(props.value) ? (props.
         :slots="node?.slots"
         :label="label"
         :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
         :blank="blank"
         :placeholder="placeholder"
         :align="align"
