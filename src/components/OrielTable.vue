@@ -33,7 +33,7 @@ import { type SelectionPayload, useOrielSelection } from "@/composables/orielSel
 import { orielTableSelectKey } from "@/composables/orielTableSelect";
 import { useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import { useOrielPoll } from "@/composables/orielPoll";
-import { drawnLayoutNodes, offScreenColumnKeys } from "@/lib/breakpoints";
+import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys } from "@/lib/breakpoints";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import { isEditableCell } from "@/lib/cellWrapper";
@@ -170,6 +170,18 @@ type TableRowData = Record<string, unknown> & {
     _label?: string;
 };
 
+// A heading over a contiguous run of the leaf columns, naming its members by key. `extraHeaderAttributes`
+// is the raw author bag of ADR-0085, bound onto the group's header cell verbatim.
+interface TableColumnGroup {
+    label: string;
+    columns: string[];
+    align?: string;
+    wrapHeader?: boolean;
+    hiddenFrom?: string;
+    visibleFrom?: string;
+    extraHeaderAttributes?: Record<string, unknown>;
+}
+
 // The table node's wire props. OrielNodeRenderer filters incoming props to exactly these, so an
 // unknown prop never reaches the adapter.
 const props = defineProps<{
@@ -177,6 +189,8 @@ const props = defineProps<{
     // A flat column list in headed mode and a container tree in columns-layout mode: one wire key
     // carries both and columnsLayout says which, as v5's one $columns property holds either.
     columns?: (TableColumn | LayoutContainer)[];
+    // Headed mode only: the headings over runs of `columns`, drawn in a row above theirs.
+    columnGroups?: TableColumnGroup[];
     reorderableColumns?: boolean;
     // The table's query string identity, present only when declared; its presence makes this table
     // namespace its own state instead of writing bare keys.
@@ -419,7 +433,20 @@ const columns = computed<TableColumn[]>(() =>
 // input beside the server's drop and the reader's toggle, so the anchor, the identity, the
 // footer, the colspan and the reorder run all read one answer.
 const viewport = useViewport();
-const offScreenKeys = computed(() => offScreenColumnKeys(isLayoutMode.value ? layoutNodes.value : columns.value, viewport.reached));
+const columnGroups = computed<TableColumnGroup[]>(() => (isLayoutMode.value ? [] : (props.columnGroups ?? [])));
+// A group's own flags take its members off with it, as a container's take its children: one more
+// source for the viewport input, never a fourth notion of hidden.
+const offScreenKeys = computed(() => {
+    const keys = offScreenColumnKeys(isLayoutMode.value ? layoutNodes.value : columns.value, viewport.reached);
+
+    for (const group of columnGroups.value) {
+        if (isOffScreen(group, viewport.reached)) {
+            group.columns.forEach((key) => keys.add(key));
+        }
+    }
+
+    return keys;
+});
 const drawnNodes = computed(() => drawnLayoutNodes(layoutNodes.value, viewport.reached));
 
 // A column search the viewport took the input off still narrows the rows, and no chip says so
@@ -456,6 +483,7 @@ const manager = useColumnManager(columns, tr, {
     wireId: props.id,
     reorderable: props.reorderableColumns && !isLayoutMode.value,
     offScreen: (key) => offScreenKeys.value.has(key),
+    groups: () => columnGroups.value.map((group) => group.columns),
 });
 const { visibleColumns, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
     manager;
@@ -857,6 +885,31 @@ const columnSpan = computed(
     () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasLeadingCell.value ? 1 : 0),
 );
 
+// Column groups. The header row above the leaf headings has one cell per run of the drawn columns: a
+// group's cell spans its members still on screen and an ungrouped column gets an empty data cell.
+// Read off visibleColumns, so a group with nothing on screen has no run and draws nothing.
+const groupOfKey = computed(() => new Map(columnGroups.value.flatMap((group) => group.columns.map((key) => [key, group] as const))));
+const groupHeaderCells = computed(() => {
+    const cells: { key: string; span: number; group?: TableColumnGroup }[] = [];
+
+    for (const column of visibleColumns.value) {
+        const group = groupOfKey.value.get(column.key);
+        const last = cells.at(-1);
+
+        if (group !== undefined && last?.group === group) {
+            last.span++;
+
+            continue;
+        }
+
+        cells.push({ key: column.key, span: 1, group });
+    }
+
+    return cells;
+});
+// Not on a stacked table, whose header row is gone too.
+const hasGroupHeaderRow = computed(() => !isStacked.value && groupHeaderCells.value.some((cell) => cell.group !== undefined));
+
 // Record grouping.
 
 // The server hands over finished descriptors, so the client derives no title, boundary or collapse
@@ -1161,7 +1214,7 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
 // Column-wide presentation: alignment and wrap ride the column definition and apply to every cell,
 // so they sit on the cell element rather than its content. This alignment is shared by a body cell
 // and its heading so the two cannot drift.
-function alignClass(column: TableColumn): string[] {
+function alignClass(column: Pick<TableColumn, "align">): string[] {
     if (column.align === "center") {
         return ["text-center"];
     }
@@ -1211,7 +1264,7 @@ function cellClass(column: TableColumn): string[] {
 //
 // A heading wraps on its own flag, never the cell's, and vertical alignment is a cell property
 // that never reaches the heading, both as in v5.
-function headerClass(column: TableColumn): string[] {
+function headerClass(column: Pick<TableColumn, "align" | "wrapHeader">): string[] {
     const classes = alignClass(column);
 
     if (column.wrapHeader) {
@@ -1526,7 +1579,38 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :on-toggle-page="() => selection.togglePage(pageKeys)"
         />
         <Table :class="isStacked ? 'block' : undefined">
+            <!--
+              The column groups the group row's colgroup scope applies to, per the HTML table model:
+              one for the leading cells, then one per cell of that row.
+            -->
+            <template v-if="hasGroupHeaderRow">
+                <colgroup v-if="leadingCellCount > 0" :span="leadingCellCount" />
+                <colgroup v-for="cell in groupHeaderCells" :key="`colgroup-${cell.key}`" :span="cell.span" />
+            </template>
             <TableHeader :class="isStacked ? 'block' : undefined">
+                <!--
+                  v5's groups row. The cells over ungrouped columns and the selection and actions
+                  columns are data cells rather than v5's empty <th>: they head nothing, so an empty
+                  header would have no name and no cells to be the header of.
+                -->
+                <TableRow v-if="hasGroupHeaderRow" data-slot="table-header-groups-row">
+                    <TableCell v-for="n in leadingCellCount" :key="`lead-${n}`" />
+                    <template v-for="cell in groupHeaderCells" :key="cell.key">
+                        <TableHead
+                            v-if="cell.group"
+                            scope="colgroup"
+                            :colspan="cell.span"
+                            class="border-x border-border last:border-e-0"
+                            :class="headerClass(cell.group)"
+                            data-slot="table-header-group"
+                            v-bind="cell.group.extraHeaderAttributes"
+                        >
+                            {{ cell.group.label }}
+                        </TableHead>
+                        <TableCell v-else />
+                    </template>
+                    <TableCell v-if="actionsAfterColumns" />
+                </TableRow>
                 <TableRow v-if="!isStacked" ref="headerRowRef">
                     <!--
                       The reorder handle displaces the checkbox, so the leading cell is one cell
@@ -1563,6 +1647,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <TableHead
                         v-for="column in visibleColumns"
                         :key="column.key"
+                        scope="col"
                         :aria-sort="ariaSort(column.key)"
                         :class="headerClass(column)"
                         :style="column.width ? { width: column.width } : undefined"

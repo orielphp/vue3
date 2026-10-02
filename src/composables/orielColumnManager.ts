@@ -34,6 +34,10 @@ export interface UseColumnManagerOptions {
     // manager asks it wherever it decides what is drawn, and never stores the answer: a viewport
     // is not the reader's preference, so it never reaches the persisted state or a saved view.
     offScreen?: (key: string) => boolean;
+    // The member keys of each column group. A group heads one run, so every order the manager
+    // holds keeps each group's members side by side: a move that would split one is refused, and
+    // a stored or viewed order that splits one gives way to the declared order.
+    groups?: () => readonly (readonly string[])[];
 }
 
 export interface OrielColumnManager<T extends ManagerColumn> {
@@ -152,6 +156,14 @@ export function useColumnManager<T extends ManagerColumn>(
         return [...fixed, ...keys.filter((key) => !fixedSet.has(key))];
     }
 
+    function keepsGroupsWhole(keys: readonly string[]): boolean {
+        return (options.groups?.() ?? []).every((members) => {
+            const positions = members.map((key) => keys.indexOf(key)).filter((position) => position !== -1);
+
+            return positions.length === 0 || Math.max(...positions) - Math.min(...positions) === positions.length - 1;
+        });
+    }
+
     function defaultHidden(): Set<string> {
         return new Set(columns.value.filter((column) => column.toggledHiddenByDefault).map((column) => column.key));
     }
@@ -222,6 +234,10 @@ export function useColumnManager<T extends ManagerColumn>(
         }
     }
 
+    function wholeOrDeclared(keys: string[]): string[] {
+        return keepsGroupsWhole(keys) ? keys : declarationOrder();
+    }
+
     // Applies a stored preference over the defaults, reconciled against the live column set: a
     // stored key that no longer exists is dropped, a new column is appended in declaration order
     // (hidden if hidden-by-default and the stored state predates it), and the order is sanitized
@@ -239,7 +255,7 @@ export function useColumnManager<T extends ManagerColumn>(
         const kept = persisted.order.filter((key) => present.has(key));
         const appended = declaration.filter((key) => !kept.includes(key));
 
-        order.value = sanitizeOrder([...kept, ...appended]);
+        order.value = wholeOrDeclared(sanitizeOrder([...kept, ...appended]));
 
         const known = new Set(persisted.order);
         const nextHidden = new Set(persisted.hidden.filter((key) => present.has(key)));
@@ -270,7 +286,7 @@ export function useColumnManager<T extends ManagerColumn>(
         const kept = (view.order ?? []).filter((key) => present.has(key));
         const appended = declaration.filter((key) => !kept.includes(key));
 
-        order.value = sanitizeOrder([...kept, ...appended]);
+        order.value = wholeOrDeclared(sanitizeOrder([...kept, ...appended]));
         hidden.value = new Set((view.hidden ?? []).filter((key) => present.has(key)));
     }
 
@@ -329,8 +345,17 @@ export function useColumnManager<T extends ManagerColumn>(
         sequence.splice(from, 1);
         sequence.splice(to, 0, fromKey);
 
+        weave(sequence);
+    }
+
+    // Writes a permuted run back into the reorderable positions, unless it would split a group.
+    function weave(sequence: string[]): void {
         let cursor = 0;
-        order.value = order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key));
+        const next = order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key));
+
+        if (keepsGroupsWhole(next)) {
+            order.value = next;
+        }
     }
 
     // Applies a full new order of the reorderable keys (the pointer drag result), rewoven into the
@@ -343,8 +368,7 @@ export function useColumnManager<T extends ManagerColumn>(
             return;
         }
 
-        let cursor = 0;
-        order.value = order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key));
+        weave(sequence);
     }
 
     function announce(key: keyof typeof ANNOUNCEMENT_FALLBACK, columnKey: string): void {
@@ -399,15 +423,22 @@ export function useColumnManager<T extends ManagerColumn>(
             return;
         }
 
+        const key = grabbedKey.value;
         const sequence = reorderableColumns.value.map((column) => column.key);
-        const target = sequence.indexOf(grabbedKey.value) + direction;
 
-        if (target < 0 || target >= sequence.length) {
-            return;
+        // The nearest slot that keeps every group whole, so an ungrouped column steps over a group
+        // in one press and a member stops at its group's edge.
+        for (let target = sequence.indexOf(key) + direction; target >= 0 && target < sequence.length; target += direction) {
+            const before = order.value;
+
+            move(key, sequence[target]!);
+
+            if (order.value !== before) {
+                announce("reorderMoved", key);
+
+                return;
+            }
         }
-
-        move(grabbedKey.value, sequence[target]!);
-        announce("reorderMoved", grabbedKey.value);
     }
 
     function onReorderKeydown(event: KeyboardEvent, key: string): void {
