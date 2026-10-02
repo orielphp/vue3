@@ -348,14 +348,35 @@ export function useColumnManager<T extends ManagerColumn>(
         weave(sequence);
     }
 
-    // Writes a permuted run back into the reorderable positions, unless it would split a group.
+    // Writes a permuted run back into the reorderable positions, then pulls each group whole again,
+    // its hidden members included, at its first drawn member. A hidden column keeps its slot, so a
+    // slot left inside a group is moved out rather than refusing the move; the move is refused only
+    // when regrouping changes the drawn run, which is a real split.
     function weave(sequence: string[]): void {
         let cursor = 0;
-        const next = order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key));
+        const next = regroup(order.value.map((key) => (isReorderableColumn(key) ? sequence[cursor++]! : key)));
 
-        if (keepsGroupsWhole(next)) {
+        if (arraysEqual(next.filter(isReorderableColumn), sequence)) {
             order.value = next;
         }
+    }
+
+    // A group's internal order is its previous one with the drawn members in their new order, so
+    // a hidden member keeps its place among them.
+    function regroup(keys: string[]): string[] {
+        let result = keys;
+
+        for (const members of options.groups?.() ?? []) {
+            const inGroup = new Set(members);
+            const drawn = keys.filter((key) => inGroup.has(key) && isReorderableColumn(key));
+            let cursor = 0;
+            const internal = order.value.filter((key) => inGroup.has(key)).map((key) => (isReorderableColumn(key) ? drawn[cursor++]! : key));
+            const anchor = drawn[0] ?? internal[0];
+
+            result = result.filter((key) => !inGroup.has(key) || key === anchor).flatMap((key) => (key === anchor ? internal : [key]));
+        }
+
+        return result;
     }
 
     // Applies a full new order of the reorderable keys (the pointer drag result), rewoven into the
@@ -439,6 +460,22 @@ export function useColumnManager<T extends ManagerColumn>(
                 return;
             }
         }
+
+        // At the run's edge there was no slot to try, and the announcement stands.
+        const first = sequence.indexOf(key) + direction;
+
+        if (first < 0 || first >= sequence.length) {
+            return;
+        }
+
+        // Refused by every slot: say where the column still is. Cleared first and rewritten on the next task, so a
+        // live region reads the message again even when it is the one already showing.
+        announcement.value = "";
+        setTimeout(() => {
+            if (grabbedKey.value === key) {
+                announce("reorderGrabbed", key);
+            }
+        }, 0);
     }
 
     function onReorderKeydown(event: KeyboardEvent, key: string): void {
