@@ -3351,6 +3351,22 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.get('[data-oriel-select="assignable_type"]').attributes("disabled")).toBeUndefined();
     },
 
+    "nodes/morph-to-select-async.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/morph-to-select-async.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        // A model type is chosen, so the record selector is enabled and searches the url the
+        // server wrote, discriminator included; the request itself is pinned in
+        // select-breadth.test.ts.
+        const key = wrapper.get('[data-oriel-select="assignable_id"]');
+        expect(key.attributes("disabled")).toBeUndefined();
+        expect(key.find("input").exists()).toBe(true);
+        const keyProps = node.children![0]!.children![1]!.props!;
+        expect(keyProps.optionsUrl).toBe("/tasks/options/assignable_id?type=project");
+        expect(keyProps.options).toEqual([]);
+        wrapper.unmount();
+    },
+
     "nodes/toggle-buttons.json": () => {
         const node = loadFixture<OrielNode>("nodes/toggle-buttons.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

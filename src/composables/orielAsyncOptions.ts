@@ -165,6 +165,33 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
         timer = setTimeout(() => fetchNow(search), deps.debounceMs());
     });
 
+    // A url that changes under a typed term (a polymorphic picker switching type) invalidates what
+    // was fetched for the old one and owes the term a search against the new: a term typed while
+    // there was no url never searched at all.
+    watch(
+        () => deps.url(),
+        (url) => {
+            if (timer !== undefined) {
+                clearTimeout(timer);
+                timer = undefined;
+            }
+
+            requestId += 1;
+            results.value = [];
+            primed.value = undefined;
+            openFetched = false;
+
+            if (url === undefined || term.value.length === 0) {
+                loading.value = false;
+
+                return;
+            }
+
+            loading.value = true;
+            timer = setTimeout(() => fetchNow(term.value), deps.debounceMs());
+        },
+    );
+
     function open(): void {
         if (!lazy.value || openFetched) {
             return;
