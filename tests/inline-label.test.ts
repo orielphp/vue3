@@ -1,6 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
+import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
+import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import type { OrielNode } from "@/index";
@@ -110,5 +112,97 @@ describe("a toggle and a checkbox with an inline label", () => {
 
         expect(wrapper.find('[data-slot="field-content-col"]').exists()).toBe(false);
         expect(wrapper.find(control).exists()).toBe(true);
+    });
+});
+
+describe("a checkbox list with an inline label", () => {
+    installConsoleGuard();
+
+    const props = {
+        name: "interests",
+        label: "Interests",
+        inlineLabel: true,
+        options: [
+            { value: "a", label: "Alpha" },
+            { value: "b", label: "Beta" },
+        ],
+    };
+
+    it("draws the label in its column and the group in the wide one", () => {
+        const wrapper = mount(OrielCheckboxList, { props });
+
+        const labelCol = wrapper.find('[data-slot="field-label-col"]');
+        const contentCol = wrapper.find('[data-slot="field-content-col"]');
+
+        expect(labelCol.text()).toContain("Interests");
+        expect(labelCol.find('[data-slot="checkbox-list-option"]').exists()).toBe(false);
+        expect(contentCol.find('[role="group"][aria-labelledby]').exists()).toBe(true);
+        expect(contentCol.findAll('[data-slot="checkbox-list-option"]')).toHaveLength(2);
+    });
+
+    it("names the group by the label", () => {
+        const wrapper = mount(OrielCheckboxList, { props });
+
+        const labelId = wrapper.find('[data-slot="field-label-col"] label').attributes("id");
+
+        expect(labelId).toBeTruthy();
+        expect(wrapper.get('[role="group"][aria-labelledby]').attributes("aria-labelledby")).toBe(labelId);
+    });
+
+    it("draws neither column without it, and still names the group", () => {
+        const wrapper = mount(OrielCheckboxList, { props: { ...props, inlineLabel: undefined } });
+
+        expect(wrapper.find('[data-slot="field-label-col"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="field-content-col"]').exists()).toBe(false);
+        expect(wrapper.get('[role="group"][aria-labelledby]').attributes("aria-labelledby")).toBe(wrapper.find("label").attributes("id"));
+    });
+
+    it("keeps helper text and the error with the group", () => {
+        const wrapper = mount(OrielCheckboxList, { props: { ...props, helperText: "Pick any", hint: "Optional" } });
+
+        expect(wrapper.find('[data-slot="field-content-col"]').text()).toContain("Pick any");
+        expect(wrapper.find('[data-slot="field-label-col"]').text()).toContain("Optional");
+    });
+});
+
+describe("a repeatable entry with an inline label", () => {
+    installConsoleGuard();
+
+    const props = { label: "Milestones", inlineLabel: true };
+    const slots = { default: "<div data-testid='item'>one</div>" };
+
+    it("lays the label and the items out as two columns from sm", () => {
+        const wrapper = mount(OrielRepeatableEntry, { props, slots });
+
+        const root = wrapper.find('[data-slot="repeatable-entry"]');
+
+        expect(root.attributes("data-inline-label")).toBe("true");
+        expect(root.classes()).toContain("sm:grid-cols-3");
+        expect(wrapper.find('[data-slot="repeatable-entry-items"]').classes()).toContain("sm:col-span-2");
+    });
+
+    it("names the group by the label", () => {
+        const wrapper = mount(OrielRepeatableEntry, { props, slots });
+
+        const root = wrapper.find('[data-slot="repeatable-entry"]');
+
+        expect(root.attributes("role")).toBe("group");
+        expect(root.attributes("aria-labelledby")).toBe(wrapper.find('[data-slot="repeatable-entry-label"]').attributes("id"));
+    });
+
+    it("draws the table presentation and the empty state in the wide column too", () => {
+        const table = mount(OrielRepeatableEntry, { props: { ...props, tableColumns: [{ label: "Name" }] }, slots });
+        const empty = mount(OrielRepeatableEntry, { props: { ...props, placeholder: "None" } });
+
+        expect(table.find('[data-slot="repeatable-entry-table"]').classes()).toContain("sm:col-span-2");
+        expect(empty.find('[data-slot="repeatable-entry-placeholder"]').classes()).toContain("sm:col-span-2");
+    });
+
+    it("draws no columns without it", () => {
+        const wrapper = mount(OrielRepeatableEntry, { props: { label: "Milestones" }, slots });
+
+        expect(wrapper.find('[data-slot="repeatable-entry"]').attributes("data-inline-label")).toBeUndefined();
+        expect(wrapper.find('[data-slot="repeatable-entry"]').classes()).not.toContain("sm:grid-cols-3");
+        expect(wrapper.find('[data-slot="repeatable-entry-items"]').classes()).not.toContain("sm:col-span-2");
     });
 });

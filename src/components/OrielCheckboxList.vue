@@ -3,7 +3,8 @@ import { computed, ref, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 
@@ -145,11 +146,24 @@ function deselectAll(): void {
 </script>
 
 <template>
-    <Field :data-invalid="invalid">
-        <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
-
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        :error="errors[0]"
+        :errors="displayErrors"
+        :control-id="labelId"
+        :label-for="false"
+        :short-row="!searchable && !bulkToggleable"
+    >
+        <template #control="{ describedBy, labelledBy }">
         <Input
             v-if="searchable"
             v-model="query"
@@ -192,7 +206,8 @@ function deselectAll(): void {
 
         <div
             role="group"
-            :aria-labelledby="labelId"
+            :aria-labelledby="labelledBy"
+            :aria-describedby="describedBy"
             :aria-invalid="invalid"
             :class="['text-foreground', flowsDown ? 'block' : 'grid gap-2']"
             :style="groupStyle"
@@ -226,7 +241,6 @@ function deselectAll(): void {
                 <FieldLabel v-else :for="optionId(option.value)" class="font-normal">{{ option.label }}</FieldLabel>
             </div>
         </div>
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="displayErrors" />
-    </Field>
+        </template>
+    </OrielFieldFrame>
 </template>

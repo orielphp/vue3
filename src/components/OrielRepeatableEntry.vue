@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { OrielNode } from "@/protocol";
-import { computed, useSlots } from "vue";
+import { computed, useId, useSlots } from "vue";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 
 // The server already expanded this into one `stack` child per item, so it does no per-item
@@ -27,6 +27,9 @@ const props = withDefaults(
         // Hides the group label visually, keeping it as the accessible name, as OrielEntryFrame
         // does for a leaf entry.
         hiddenLabel?: boolean;
+        // The server's resolved `inlineLabel` cascade: the label takes the one third column and
+        // the items the two thirds beside it from `sm` up, stacked below, as OrielEntryFrame draws it.
+        inlineLabel?: boolean;
         // Rendered only when the collection expanded to nothing. Read here because a repeatable
         // has no frame: it has no scalar value, so its blank is the absence of children.
         placeholder?: string;
@@ -47,6 +50,11 @@ const props = withDefaults(
 );
 
 const slots = useSlots();
+
+const labelId = useId();
+
+const BESIDE_ENTRY = "grid gap-y-2 sm:grid-cols-3 sm:items-start sm:gap-x-4";
+const BESIDE_VALUE = "sm:col-span-2 min-w-0";
 
 /**
  * An empty collection emits no `children` key, and OrielNodeRenderer installs a default slot only
@@ -70,6 +78,8 @@ const isTable = computed(() => columns.value.length > 0);
  */
 const CARD_ITEM_CLASS = "[&>*]:rounded-xl [&>*]:border [&>*]:bg-card [&>*]:p-4 [&>*]:text-card-foreground";
 
+const besideValue = computed<string[]>(() => (props.inlineLabel === true ? [BESIDE_VALUE] : []));
+
 const itemsClass = computed<string[]>(() => {
     const tracks = props.grid === undefined
         ? ["grid-cols-1"]
@@ -77,11 +87,11 @@ const itemsClass = computed<string[]>(() => {
 
     if (!props.contained) {
         return props.grid === undefined
-            ? ["mt-1 flex flex-col gap-4 divide-y divide-border"]
-            : ["mt-1 grid gap-4", ...tracks];
+            ? ["mt-1 flex flex-col gap-4 divide-y divide-border", ...besideValue.value]
+            : ["mt-1 grid gap-4", ...tracks, ...besideValue.value];
     }
 
-    return ["mt-1 grid gap-4", ...tracks, CARD_ITEM_CLASS];
+    return ["mt-1 grid gap-4", ...tracks, CARD_ITEM_CLASS, ...besideValue.value];
 });
 
 /**
@@ -116,9 +126,17 @@ function headingClass(column: RepeatableTableColumn): string[] {
 
 <template>
     <!-- v-bind after data-slot, so the author's key wins; see fields/OrielFieldFrame.vue. -->
-    <div data-slot="repeatable-entry" v-bind="extraEntryWrapperAttributes">
+    <div
+        data-slot="repeatable-entry"
+        role="group"
+        :aria-labelledby="label ? labelId : undefined"
+        :data-inline-label="inlineLabel ? 'true' : undefined"
+        :class="inlineLabel ? BESIDE_ENTRY : undefined"
+        v-bind="extraEntryWrapperAttributes"
+    >
         <div
             v-if="label"
+            :id="labelId"
             data-slot="repeatable-entry-label"
             :class="hiddenLabel ? 'sr-only' : 'text-sm font-medium text-muted-foreground'"
         >
@@ -128,7 +146,7 @@ function headingClass(column: RepeatableTableColumn): string[] {
           An empty collection with no placeholder renders nothing, as a blank leaf entry does; a
           headed table over no rows would be worse than the empty state.
         -->
-        <div v-if="isEmpty() && placeholder !== undefined" class="mt-1" data-slot="repeatable-entry-placeholder">
+        <div v-if="isEmpty() && placeholder !== undefined" :class="['mt-1', ...besideValue]" data-slot="repeatable-entry-placeholder">
             {{ placeholder }}
         </div>
 
@@ -146,7 +164,7 @@ function headingClass(column: RepeatableTableColumn): string[] {
         <div
             v-else-if="isTable && !isEmpty()"
             data-slot="repeatable-entry-table"
-            class="mt-1 overflow-hidden rounded-lg border border-border"
+            :class="['mt-1 overflow-hidden rounded-lg border border-border', ...besideValue]"
             :style="gridStyle"
         >
             <div

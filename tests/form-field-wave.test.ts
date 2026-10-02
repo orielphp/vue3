@@ -265,7 +265,7 @@ describe("OrielCheckboxList adapter", () => {
     it("flows columns down each column by default, as v5's GridDirection::Column, and across rows under 'row'", () => {
         const { context } = makeContext();
         const group = (props: Record<string, unknown>) =>
-            mount(OrielCheckboxList, { props: { name: "interests", options, ...props }, ...withForm(context) }).get('[role="group"][aria-labelledby]').element as HTMLElement;
+            mount(OrielCheckboxList, { props: { name: "interests", label: "Interests", options, ...props }, ...withForm(context) }).get('[role="group"][aria-labelledby]').element as HTMLElement;
 
         const down = group({ columns: 2 });
         const across = group({ columns: 2, gridDirection: "row" });
