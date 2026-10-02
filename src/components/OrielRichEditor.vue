@@ -57,7 +57,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
-import { isDisplayBeltUri } from "@/lib/richLinkBelt";
+import { isDisplayBeltUri, withoutLinkClass } from "@/lib/richLinkBelt";
 import { sendForm } from "@/lib/nonVisit";
 import type { MergeTagDependencies, MergeTagItem, SuggestionProps } from "@/lib/richMergeTag";
 import { createMergeTag, MERGE_TAG, MERGE_TAG_DRAG_TYPE } from "@/lib/richMergeTag";
@@ -549,15 +549,17 @@ onMounted(async () => {
         editable: props.disabled !== true,
         content: model.value ?? "",
         extensions: [
-            StarterKit.configure({
-                heading: { levels: [1, 2, 3, 4, 5, 6] },
-                // The narrowed link belt (see docs/security-audit.md), configured through
-                // StarterKit, which provides the Link extension.
-                link: {
-                    isAllowedUri: (url: string, ctx: { defaultValidate: (candidate: string) => boolean }) =>
-                        isDisplayBeltUri(url, ctx.defaultValidate),
-                },
-            }),
+            withoutLinkClass(
+                StarterKit.configure({
+                    heading: { levels: [1, 2, 3, 4, 5, 6] },
+                    // The narrowed link belt (see docs/security-audit.md), configured through
+                    // StarterKit, which provides the Link extension.
+                    link: {
+                        isAllowedUri: (url: string, ctx: { defaultValidate: (candidate: string) => boolean }) =>
+                            isDisplayBeltUri(url, ctx.defaultValidate),
+                    },
+                }),
+            ) as typeof ImageWithId,
             subscript.Subscript,
             superscript.Superscript,
             highlight.Highlight,
