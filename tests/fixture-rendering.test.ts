@@ -2839,6 +2839,25 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // open, and this is the mounted state.
         expect(wrapper.html()).not.toContain("Grace Hopper");
     },
+    "nodes/table-editable-select-tail.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/table-editable-select-tail.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        await nextTick();
+
+        // `native` draws the browser's select for priority alone; status keeps the listbox and
+        // owner the combobox, so the flag is read per column.
+        const natives = wrapper.findAll<HTMLSelectElement>('select[data-slot="native-select"]');
+        expect(natives).toHaveLength(2);
+        expect(natives.map((select) => select.attributes("aria-label"))).toEqual(["Priority for Ship the wire", "Priority for Write the guide"]);
+        expect(natives[0]!.element.value).toBe("high");
+        expect(wrapper.findAll('[data-slot="table-edit-select"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-slot="table-edit-select-search"]')).toHaveLength(2);
+
+        // The per-row list carries its disabled flag to the cell that holds it, and a row
+        // holding a value its own list does not disable still names it.
+        expect(wrapper.findAll('[data-slot="table-edit-select"]').map((trigger) => trigger.text())).toEqual(["To do", "Done"]);
+    },
     "nodes/table-cell-links.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-cell-links.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
