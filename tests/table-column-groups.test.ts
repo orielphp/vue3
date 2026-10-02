@@ -426,6 +426,19 @@ describe("a hidden column beside a group", () => {
         expect(manager.orderedColumns.value.map((column) => column.key)).toEqual(["c", "d", "a1", "a2"]);
     });
 
+    it("seats a group whose first member is hidden at its first drawn member", () => {
+        const manager = useColumnManager(ref([{ key: "h", toggleable: true }, { key: "a" }, { key: "b" }, { key: "x" }]), tr, {
+            tableId: "leading",
+            reorderable: true,
+            groups: () => [["h", "a", "b"]],
+        });
+
+        manager.toggle("h");
+        manager.applyReorderableOrder(["x", "a", "b"]);
+
+        expect(manager.orderedColumns.value.map((column) => column.key)).toEqual(["x", "h", "a", "b"]);
+    });
+
     it("still refuses carrying a column into a group with a hidden column beside it", () => {
         const manager = useColumnManager(ref([{ key: "a" }, { key: "b" }, { key: "h", toggleable: true }, { key: "x" }]), tr, {
             tableId: "into",
