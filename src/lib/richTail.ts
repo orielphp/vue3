@@ -9,6 +9,9 @@ import { clampAlt, colorStyle, cssColor, dimension, gridBreakpoint, gridTrack, i
 
 type Attributes = Record<string, unknown>;
 
+/** The class tokens the server's `AlignmentClassSanitizer::ALIASES` reads as Oriel's: v5's own names, accepted on parse only. */
+const hasClass = (element: HTMLElement, oriel: string, v5: string): boolean => element.classList.contains(oriel) || element.classList.contains(v5);
+
 export interface TailDependencies {
     Node: { create(config: Record<string, unknown>): unknown };
     Mark: { create(config: Record<string, unknown>): unknown };
@@ -56,7 +59,7 @@ export function createLead(deps: TailDependencies): unknown {
         name: "lead",
         group: "block",
         content: "block+",
-        parseHTML: () => [{ tag: "div", getAttrs: (element: HTMLElement) => (element.classList.contains("oriel-lead") ? null : false) }],
+        parseHTML: () => [{ tag: "div", getAttrs: (element: HTMLElement) => (hasClass(element, "oriel-lead", "lead") ? null : false) }],
         renderHTML: ({ HTMLAttributes }: { HTMLAttributes: Attributes }) => ["div", deps.mergeAttributes({ class: "oriel-lead" }, HTMLAttributes), 0],
         addCommands: () => ({
             toggleLead:
@@ -81,7 +84,7 @@ export function createTextColor(deps: TailDependencies, palette: () => Record<st
             {
                 tag: "span",
                 getAttrs: (element: HTMLElement) =>
-                    element.classList.contains("oriel-color") && isStorableColorName(element.getAttribute("data-color") ?? "") ? null : false,
+                    hasClass(element, "oriel-color", "color") && isStorableColorName(element.getAttribute("data-color") ?? "") ? null : false,
             },
         ],
         addAttributes: () => ({
@@ -129,7 +132,7 @@ export function createGrid(deps: TailDependencies): { grid: unknown; gridColumn:
         defining: true,
         isolating: true,
         allowGapCursor: false,
-        parseHTML: () => [{ tag: "div", getAttrs: (element: HTMLElement) => (element.classList.contains("oriel-grid") ? null : false) }],
+        parseHTML: () => [{ tag: "div", getAttrs: (element: HTMLElement) => (hasClass(element, "oriel-grid", "grid-layout") ? null : false) }],
         addAttributes: () => ({
             "data-cols": {
                 default: 2,
@@ -167,7 +170,7 @@ export function createGrid(deps: TailDependencies): { grid: unknown; gridColumn:
         name: "gridColumn",
         content: "block+",
         isolating: true,
-        parseHTML: () => [{ tag: "div", getAttrs: (element: HTMLElement) => (element.classList.contains("oriel-grid-col") ? null : false) }],
+        parseHTML: () => [{ tag: "div", getAttrs: (element: HTMLElement) => (hasClass(element, "oriel-grid-col", "grid-layout-col") ? null : false) }],
         addAttributes: () => ({
             "data-col-span": {
                 default: 1,
