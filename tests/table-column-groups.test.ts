@@ -323,7 +323,25 @@ describe("reordering inside groups", () => {
         manager.onReorderKeydown(key("ArrowRight"), "c");
 
         expect(keys(manager)).toEqual(["b", "c", "a", "d", "e"]);
-        expect(manager.announcement.value).toBe("Grabbed c. Position 2 of 5. Use arrow keys to move, space to drop, escape to cancel.");
+    });
+
+    it("re-announces where a refused press left the column, clearing first so an identical message is read again", async () => {
+        const manager = managed("refused");
+        const key = (name: string) => new KeyboardEvent("keydown", { key: name });
+
+        manager.onReorderKeydown(key(" "), "c");
+        const grabbed = "Grabbed c. Position 3 of 5. Use arrow keys to move, space to drop, escape to cancel.";
+
+        expect(manager.announcement.value).toBe(grabbed);
+
+        manager.onReorderKeydown(key("ArrowRight"), "c");
+
+        expect(keys(manager)).toEqual(["a", "b", "c", "d", "e"]);
+        expect(manager.announcement.value).toBe("");
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(manager.announcement.value).toBe(grabbed);
     });
 
     it("discards a stored or viewed order that splits a group for the declared one", () => {
@@ -343,5 +361,81 @@ describe("reordering inside groups", () => {
         manager.applyViewColumns({ order: ["d", "e", "a", "c", "b"] });
 
         expect(keys(manager)).toEqual(["d", "e", "a", "c", "b"]);
+    });
+});
+
+describe("a hidden column beside a group", () => {
+    const tr = (_key: string, fallback: string) => fallback;
+    const press = (manager: ReturnType<typeof useColumnManager>, column: string, ...names: string[]) =>
+        names.forEach((name) => manager.onReorderKeydown(new KeyboardEvent("keydown", { key: name }), column));
+    const drawn = (manager: ReturnType<typeof useColumnManager>) => manager.visibleColumns.value.map((column) => column.key);
+
+    it("lets a column step past a group a reader-toggled column sits beside", () => {
+        const manager = useColumnManager(ref([{ key: "a" }, { key: "b" }, { key: "h", toggleable: true }, { key: "x" }]), tr, {
+            tableId: "toggled",
+            reorderable: true,
+            groups: () => [["a", "b"]],
+        });
+
+        manager.toggle("h");
+        press(manager, "x", " ", "ArrowLeft");
+
+        expect(drawn(manager)).toEqual(["x", "a", "b"]);
+        expect(manager.announcement.value).toBe("Moved x to position 1 of 3.");
+        // The hidden column is never written inside the group, so showing it again keeps it whole.
+        manager.toggle("h");
+        expect(drawn(manager).join(",")).toMatch(/a,b/);
+    });
+
+    it("lets a drag carry a column past a group a viewport-hidden column sits beside", () => {
+        const manager = useColumnManager(ref([{ key: "a" }, { key: "b" }, { key: "h" }, { key: "x" }]), tr, {
+            tableId: "viewport",
+            reorderable: true,
+            offScreen: (key) => key === "h",
+            groups: () => [["a", "b"]],
+        });
+
+        manager.applyReorderableOrder(["x", "a", "b"]);
+
+        expect(drawn(manager)).toEqual(["x", "a", "b"]);
+    });
+
+    it("lets a column step past a group a hidden-by-default column sits beside", () => {
+        const manager = useColumnManager(
+            ref([{ key: "x" }, { key: "h", toggleable: true, toggledHiddenByDefault: true }, { key: "a" }, { key: "b" }]),
+            tr,
+            { tableId: "default", reorderable: true, groups: () => [["a", "b"]] },
+        );
+
+        press(manager, "x", " ", "ArrowRight");
+
+        expect(drawn(manager)).toEqual(["a", "b", "x"]);
+    });
+
+    it("moves a group's drawn member again and again with its hidden member travelling inside the group", () => {
+        const manager = useColumnManager(ref([{ key: "a1" }, { key: "a2", toggleable: true }, { key: "c" }, { key: "d" }]), tr, {
+            tableId: "member",
+            reorderable: true,
+            groups: () => [["a1", "a2"]],
+        });
+
+        manager.toggle("a2");
+        press(manager, "a1", " ", "ArrowRight", "ArrowRight");
+
+        expect(drawn(manager)).toEqual(["c", "d", "a1"]);
+        expect(manager.orderedColumns.value.map((column) => column.key)).toEqual(["c", "d", "a1", "a2"]);
+    });
+
+    it("still refuses carrying a column into a group with a hidden column beside it", () => {
+        const manager = useColumnManager(ref([{ key: "a" }, { key: "b" }, { key: "h", toggleable: true }, { key: "x" }]), tr, {
+            tableId: "into",
+            reorderable: true,
+            groups: () => [["a", "b"]],
+        });
+
+        manager.toggle("h");
+        manager.applyReorderableOrder(["a", "x", "b"]);
+
+        expect(drawn(manager)).toEqual(["a", "b", "x"]);
     });
 });
