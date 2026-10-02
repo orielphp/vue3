@@ -2124,6 +2124,39 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         vi.unstubAllGlobals();
     },
 
+    "nodes/table-column-groups.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-column-groups.json");
+        const MIN_WIDTH_PX: Record<string, number> = { "40rem": 640, "48rem": 768, "64rem": 1024, "80rem": 1280, "96rem": 1536 };
+
+        // The group row at three widths: Delivery is visibleFrom sm and its Country member
+        // visibleFrom md, so the heading narrows with its members and then leaves with its own flag.
+        const groupRowAt = (width: number) => {
+            resetViewport();
+            vi.stubGlobal("matchMedia", (query: string) => ({
+                matches: width >= MIN_WIDTH_PX[/min-width: ([\d.]+rem)/.exec(query)![1]!]!,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+            }));
+
+            const wrapper = mount(OrielNodeRenderer, { props: { node } });
+            const cells = wrapper
+                .findAll('[data-slot="table-header-groups-row"] > *')
+                .map((cell) => `${cell.element.tagName.toLowerCase()}:${cell.attributes("colspan") ?? "1"}:${cell.text()}`);
+            const amounts = wrapper.find('[data-slot="table-header-group"]');
+            const drawn = { cells, scope: amounts.attributes("scope"), bag: amounts.attributes("data-group"), align: amounts.classes("text-center") };
+
+            wrapper.unmount();
+
+            return drawn;
+        };
+
+        expect(groupRowAt(1280)).toEqual({ cells: ["td:1:", "th:2:Amounts", "th:2:Delivery"], scope: "colgroup", bag: "amounts", align: true });
+        expect(groupRowAt(700).cells).toEqual(["td:1:", "th:2:Amounts", "th:1:Delivery"]);
+        expect(groupRowAt(390).cells).toEqual(["td:1:", "th:2:Amounts"]);
+
+        vi.unstubAllGlobals();
+    },
+
     "nodes/table-content-grid.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-content-grid.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
