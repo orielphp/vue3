@@ -165,8 +165,16 @@ const displayRevision = ref(0);
 watch(
     () => (values.value.length === 0 ? null : values.value[0]),
     (next, previous) => {
-        if (!props.multiple && next === null && previous !== null && !isOpen.value) {
-            displayRevision.value += 1;
+        if (props.multiple || next !== null || previous === null || isOpen.value) {
+            return;
+        }
+
+        // Written to the element rather than remounting the control, which would drop focus from
+        // a select the reader is on while the answer lands.
+        const element = inputRef.value?.$el as HTMLInputElement | undefined;
+
+        if (element instanceof HTMLInputElement) {
+            element.value = "";
         }
     },
 );
