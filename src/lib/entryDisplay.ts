@@ -4,6 +4,10 @@
  * literals are plain strings, so they survive into `dist/index.js` for the host's Tailwind scan
  * without needing a `check:classes` entry.
  */
+/** The inline-label geometry: label one third, value two thirds from `sm` up, stacked below. */
+export const BESIDE_ENTRY = "grid gap-y-2 sm:grid-cols-3 sm:items-start sm:gap-x-4";
+export const BESIDE_VALUE = "sm:col-span-2";
+
 export function alignWrapClasses(align?: string, wrap?: boolean): string[] {
     const classes: string[] = [];
 

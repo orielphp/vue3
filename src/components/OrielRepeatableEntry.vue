@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { OrielNode } from "@/protocol";
 import { computed, useId, useSlots } from "vue";
+import { BESIDE_ENTRY, BESIDE_VALUE } from "@/lib/entryDisplay";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 
 // The server already expanded this into one `stack` child per item, so it does no per-item
@@ -28,7 +29,8 @@ const props = withDefaults(
         // does for a leaf entry.
         hiddenLabel?: boolean;
         // The server's resolved `inlineLabel` cascade: the label takes the one third column and
-        // the items the two thirds beside it from `sm` up, stacked below, as OrielEntryFrame draws it.
+        // the items the two thirds beside it from `sm` up, stacked below, through the geometry
+        // constants OrielEntryFrame draws with (lib/entryDisplay.ts).
         inlineLabel?: boolean;
         // Rendered only when the collection expanded to nothing. Read here because a repeatable
         // has no frame: it has no scalar value, so its blank is the absence of children.
@@ -53,8 +55,6 @@ const slots = useSlots();
 
 const labelId = useId();
 
-const BESIDE_ENTRY = "grid gap-y-2 sm:grid-cols-3 sm:items-start sm:gap-x-4";
-const BESIDE_VALUE = "sm:col-span-2 min-w-0";
 
 /**
  * An empty collection emits no `children` key, and OrielNodeRenderer installs a default slot only
@@ -78,7 +78,7 @@ const isTable = computed(() => columns.value.length > 0);
  */
 const CARD_ITEM_CLASS = "[&>*]:rounded-xl [&>*]:border [&>*]:bg-card [&>*]:p-4 [&>*]:text-card-foreground";
 
-const besideValue = computed<string[]>(() => (props.inlineLabel === true ? [BESIDE_VALUE] : []));
+const besideValue = computed<string[]>(() => (props.inlineLabel === true ? [BESIDE_VALUE, "min-w-0"] : []));
 
 const itemsClass = computed<string[]>(() => {
     const tracks = props.grid === undefined
