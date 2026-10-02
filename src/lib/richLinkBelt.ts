@@ -25,3 +25,29 @@ export function isDisplayBeltUri(url: string, defaultValidate: (candidate: strin
     // relative links, so it passes with the three named schemes.
     return scheme === undefined || DISPLAY_BELT_LINK_SCHEMES.includes(scheme.toLowerCase());
 }
+
+interface Extendable {
+    extend(config: Record<string, unknown>): unknown;
+}
+
+/**
+ * Links carry no class on the display belt, so a link's `class` is dropped on parse and never
+ * rendered: the client is no wider than the server's filter, and a host utility class cannot
+ * survive a re-save inside the editing surface. A global attribute cannot do this, because the
+ * link's own `class` attribute is read after it, so the Link extension inside the kit is extended.
+ */
+export function withoutLinkClass<T extends Extendable>(starterKit: T): unknown {
+    return starterKit.extend({
+        addExtensions(this: { parent?: () => Extendable[] }) {
+            return (this.parent?.() ?? []).map((extension) =>
+                (extension as unknown as { name: string }).name === "link"
+                    ? extension.extend({
+                          addAttributes(this: { parent?: () => Record<string, unknown> }) {
+                              return { ...this.parent?.(), class: { default: null, parseHTML: () => null, renderHTML: () => ({}) } };
+                          },
+                      })
+                    : extension,
+            );
+        },
+    });
+}

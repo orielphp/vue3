@@ -6,6 +6,7 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 
 import { createGrid, createLead, createSmall, createTextColor, imageAttributes } from "@/lib/richTail";
+import { withoutLinkClass } from "@/lib/richLinkBelt";
 import type { TailDependencies, TextColorEntry } from "@/lib/richTail";
 
 // Real Tiptap, real schema: what the editor reads from a stored document and what it writes back.
@@ -334,5 +335,22 @@ describe("a document v5 wrote", () => {
         expect(roundTrip('<div class="lead"><p>x</p></div>')).toContain("oriel-lead");
         expect(roundTrip('<p><span class="color" data-color="red">x</span></p>')).toContain("oriel-color");
         expect(roundTrip('<div class="grid-layout" data-cols="2"><div class="grid-layout-col"><p>x</p></div></div>')).toContain("oriel-grid-col");
+    });
+});
+
+describe("a link in the editor", () => {
+    const stored = '<p><a href="https://example.test/" class="host-utility fixed inset-0">x</a></p>';
+    const withKit = (kit: unknown) => new Editor({ content: stored, extensions: [kit] as never });
+
+    it("keeps a class it arrives with when nothing strips it (the positive control)", () => {
+        expect(withKit(StarterKit).getHTML()).toContain("host-utility");
+    });
+
+    it("drops the class and keeps the link, as the display belt would", () => {
+        const html = withKit(withoutLinkClass(StarterKit)).getHTML();
+
+        expect(html).not.toContain("host-utility");
+        expect(html).not.toContain("class=");
+        expect(html).toContain('href="https://example.test/"');
     });
 });
