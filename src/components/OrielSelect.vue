@@ -160,6 +160,17 @@ const editedLabels = ref(new Map<string | number, string>());
  */
 const displayRevision = ref(0);
 
+// reka's input re-reads its text only on a selection or a close, so a value cleared from outside
+// (a type switch clearing a record key) would leave the old label showing over an empty field.
+watch(
+    () => (values.value.length === 0 ? null : values.value[0]),
+    (next, previous) => {
+        if (!props.multiple && next === null && previous !== null && !isOpen.value) {
+            displayRevision.value += 1;
+        }
+    },
+);
+
 /** The pair as it should now read, whichever list it came from. */
 function withEditedLabel(option: SelectOption): SelectOption {
     const edited = editedLabels.value.get(option.value);

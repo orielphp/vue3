@@ -673,3 +673,92 @@ describe("two mounts on one page (the duplicate-id hazard)", () => {
         expect(hoisted.httpGet).toHaveBeenCalledWith(expect.stringContaining("/first/options"));
     });
 });
+
+// MorphToSelect's async key select (ADR-0092 filing): the server writes the type selector's
+// state into the optionsUrl as `type` and rebuilds the url on every type change. The client's
+// part is to send that url as given, with the search appended after the query it already
+// carries, and to follow it when the round trip replaces it. The props are the key select of
+// `nodes/morph-to-select-async.json`, which fixture-rendering.test.ts mounts from the file itself
+// (this file stays off the fixtures seam so the reduced CI lane keeps running it).
+describe("a discriminated optionsUrl (MorphToSelect)", () => {
+    function morphKeyProps(): Record<string, unknown> {
+        return { name: "assignable_id", label: "Project", hiddenLabel: true, options: [], searchable: true, optionsUrl: "/tasks/options/assignable_id?type=project", translations: chrome };
+    }
+
+    it("sends the server's discriminator with the search, and the new one after the url changes", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 3, label: "Apollo" }]));
+
+        const props = morphKeyProps();
+        expect(props.optionsUrl).toBe("/tasks/options/assignable_id?type=project");
+
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, { props, ...withForm(context) });
+
+        await openCombobox(wrapper);
+        await wrapper.find("input").setValue("ap");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenLastCalledWith("/tasks/options/assignable_id?type=project&search=ap");
+
+        await wrapper.find("input").setValue("");
+        await wrapper.setProps({ optionsUrl: "/tasks/options/assignable_id?type=task" });
+        await wrapper.find("input").setValue("sh");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(2);
+        expect(hoisted.httpGet).toHaveBeenLastCalledWith("/tasks/options/assignable_id?type=task&search=sh");
+    });
+
+    it("searches the term already typed once the url arrives, and again when the url changes under it", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 3, label: "Apollo" }]));
+
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, { props: { ...morphKeyProps(), optionsUrl: undefined, options: [{ value: 1, label: "Platform" }] }, ...withForm(context) });
+
+        await openCombobox(wrapper);
+        await wrapper.find("input").setValue("ap");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+
+        await wrapper.setProps({ optionsUrl: "/tasks/options/assignable_id?type=project" });
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.httpGet).toHaveBeenLastCalledWith("/tasks/options/assignable_id?type=project&search=ap");
+
+        await wrapper.setProps({ optionsUrl: "/tasks/options/assignable_id?type=task" });
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(2);
+        expect(hoisted.httpGet).toHaveBeenLastCalledWith("/tasks/options/assignable_id?type=task&search=ap");
+    });
+
+    // The suppression's control is the test above: the same select fetches once the url is back.
+    it("makes no request once the round trip drops the url for an embedded type", async () => {
+        vi.useFakeTimers();
+
+        const { context } = makeContext();
+        const wrapper = mount(OrielSelect, { props: { ...morphKeyProps(), options: [{ value: 1, label: "Platform" }] }, ...withForm(context) });
+
+        await wrapper.setProps({ optionsUrl: undefined });
+        await openCombobox(wrapper);
+        await wrapper.find("input").setValue("pla");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(hoisted.httpGet).not.toHaveBeenCalled();
+    });
+});
