@@ -159,9 +159,8 @@ describe("commands the panel does not reach", () => {
 });
 
 describe("lead, small, highlight and the heading levels", () => {
-    it("round-trips the lead block under the prefixed class, and refuses v5's bare one", () => {
+    it("round-trips the lead block under the prefixed class", () => {
         expect(roundTrip('<div class="oriel-lead"><p>x</p></div>')).toBe('<div class="oriel-lead"><p>x</p></div>');
-        expect(roundTrip('<div class="lead"><p>x</p></div>')).toBe("<p>x</p>");
     });
 
     it("toggles the lead around a paragraph", () => {
@@ -277,5 +276,63 @@ describe("image attributes", () => {
 
         editor.commands.updateAttributes("image", { width: null, height: null });
         expect(editor.getHTML()).not.toContain("width=");
+    });
+});
+
+describe("a document v5 wrote", () => {
+    // What v5's extensions write (extension-lead, -text-color, -grid, -grid-column): bare class names,
+    // and a style on the grid and its columns. Read as Oriel's, written back as Oriel's.
+    const V5_DOCUMENT =
+        '<div class="lead"><p>intro</p></div>' +
+        '<p><span class="color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216)">hot</span></p>' +
+        '<div class="grid-layout" data-cols="3" data-from-breakpoint="md" style="grid-template-columns: repeat(3, 1fr)">' +
+        '<div class="grid-layout-col" data-col-span="1" style="grid-column: span 1;"><p>a</p></div>' +
+        '<div class="grid-layout-col" data-col-span="2" style="grid-column: span 2;">' +
+        '<div class="grid-layout" data-cols="2" data-from-breakpoint="md" style="grid-template-columns: repeat(2, 1fr)">' +
+        '<div class="grid-layout-col" data-col-span="1"><p>n1</p></div><div class="grid-layout-col" data-col-span="1"><p>n2</p></div></div>' +
+        "</div></div>";
+
+    it("keeps lead, colour and a nested grid, writes only Oriel's classes, and drops v5's styles", () => {
+        const html = roundTrip(V5_DOCUMENT);
+
+        expect(html).toContain('<div class="oriel-lead"><p>intro</p></div>');
+        expect(html).toContain('<span class="oriel-color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216);">hot</span>');
+        expect(html).toContain('<div class="oriel-grid" data-cols="3" data-from-breakpoint="md">');
+        expect(html).toContain('<div class="oriel-grid-col" data-col-span="2"><div class="oriel-grid" data-cols="2" data-from-breakpoint="md">');
+        expect(html.match(/oriel-grid-col"/g)).toHaveLength(4);
+        expect(html).not.toMatch(/class="(lead|color|grid-layout|grid-layout-col)"/);
+        expect(html).not.toContain("grid-layout");
+        expect(html).not.toContain("grid-template-columns");
+    });
+
+    it("is stable on a second save", () => {
+        const once = roundTrip(V5_DOCUMENT);
+
+        expect(roundTrip(once)).toBe(once);
+    });
+
+    it("keeps the alias beside a utility class as the Oriel token alone, as the display door does", () => {
+        expect(roundTrip('<div class="lead fixed inset-0"><p>x</p></div>')).toBe('<div class="oriel-lead"><p>x</p></div>');
+    });
+
+    it.each([
+        ["lead on a paragraph", '<p class="lead">x</p>', "<p>x</p>"],
+        ["colour on a div", '<div class="color" data-color="red"><p>x</p></div>', "<p>x</p>"],
+        ["grid-layout on a span", '<p><span class="grid-layout">x</span></p>', "<p>x</p>"],
+        ["a near name, leader", '<div class="leader"><p>x</p></div>', "<p>x</p>"],
+        ["a near name, color-red", '<p><span class="color-red" data-color="red">x</span></p>', "<p>x</p>"],
+        ["a near name, grid-layoutx", '<div class="grid-layoutx" data-cols="2"><p>x</p></div>', "<p>x</p>"],
+        ["a colour whose name is not storable", '<p><span class="color" data-color="red;position:fixed">x</span></p>', "<p>x</p>"],
+    ])("rejects %s", (_label, stored, expected) => {
+        const html = roundTrip(stored);
+
+        expect(html).toBe(expected);
+        expect(html).not.toMatch(/oriel-(lead|color|grid)/);
+    });
+
+    it("POSITIVE CONTROL: the same elements with the alias on the element it belongs to are kept", () => {
+        expect(roundTrip('<div class="lead"><p>x</p></div>')).toContain("oriel-lead");
+        expect(roundTrip('<p><span class="color" data-color="red">x</span></p>')).toContain("oriel-color");
+        expect(roundTrip('<div class="grid-layout" data-cols="2"><div class="grid-layout-col"><p>x</p></div></div>')).toContain("oriel-grid-col");
     });
 });
