@@ -4,6 +4,7 @@ import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     ComboboxAnchor,
@@ -46,6 +47,8 @@ import { isDev } from "@/protocol";
 interface OptionPair {
     value: unknown;
     label: unknown;
+    /** v5's `disableOptionWhen()`: listed, not pickable. Positive-only. */
+    disabled?: boolean;
 }
 
 interface EditableColumn {
@@ -76,6 +79,19 @@ interface EditableColumn {
     placeholder?: string;
     selectablePlaceholder?: boolean;
     inputType?: string;
+    /** A native `<select>`, v5's `native()`; the server sends it only when no search box wins. */
+    native?: boolean;
+    /** The side the dropdown opens on, v5's `position()`; set, it no longer flips. */
+    position?: "top" | "bottom";
+    /** v5's `wrapOptionLabels()`; only the opt-out travels, truncating labels to the trigger. */
+    wrapOptionLabels?: boolean;
+    /** v5's `optionsLimit()`: how many options are drawn at once, when declared. */
+    optionsLimit?: number;
+    /** v5's message strings, each overriding the table's word for one state. */
+    optionsLoadingMessage?: string;
+    noOptionsMessage?: string;
+    noOptionsSearchResultsMessage?: string;
+    optionsSearchingMessage?: string;
 }
 
 /** A per-row select cell: the value, plus the option shape its mode uses. */
@@ -244,9 +260,49 @@ const selectOptions = computed<OptionPair[]>(() => {
     return merged.map((option) => {
         const label = relabelled.value.get(String(option.value));
 
-        return label === undefined ? option : { value: option.value, label };
+        return label === undefined ? option : { ...option, label };
     });
 });
+
+// The column's own words win over the table's, one state each. A search in flight says the
+// loading word unless the column names its own.
+const loadingLabel = computed<string>(() => props.column.optionsLoadingMessage ?? props.optionsLoadingLabel);
+const emptyLabel = computed<string>(() => props.column.noOptionsMessage ?? props.optionsEmptyLabel);
+const noResultsLabel = computed<string>(() => props.column.noOptionsSearchResultsMessage ?? props.optionsNoResultsLabel);
+const searchingLabel = computed<string>(() => props.column.optionsSearchingMessage ?? loadingLabel.value);
+
+// optionsLimit caps what is drawn, never what names the held value: selectedLabel reads the whole
+// list.
+function capped<T>(options: T[]): T[] {
+    const limit = props.column.optionsLimit;
+
+    return limit === undefined ? options : options.slice(0, limit);
+}
+
+const drawnOptions = computed<OptionPair[]>(() => capped(selectOptions.value));
+
+// A truncated label needs a bounded list to truncate against, so the opt-out pins the listbox to
+// the trigger's width; the combobox's list already is.
+const truncatesLabels = computed<boolean>(() => props.column.wrapOptionLabels === false);
+
+// The listbox overlays its trigger by default (reka's item-aligned); a side or a trigger-wide list
+// needs the popper placement.
+const listboxPopper = computed<boolean>(() => props.column.position !== undefined || truncatesLabels.value);
+
+const native = computed<boolean>(() => props.column.native === true && !searchable.value);
+
+// The native select has no sentinel: its empty option is the empty string.
+const nativeValue = computed<string>(() => (selectValue.value === EMPTY ? "" : selectValue.value));
+
+// A held value the list does not carry still needs an option to show as, or the native select
+// would read blank.
+const nativeHeldOutside = computed<boolean>(
+    () => selectValue.value !== EMPTY && !selectOptions.value.some((option) => String(option.value) === selectValue.value),
+);
+
+function onNativeSelect(next: unknown): void {
+    commit(next === "" || next === null || next === undefined ? null : String(next));
+}
 
 // Under the lazy mode the list is empty until asked for, which differs from a row offering
 // nothing: only the second deserves the empty message, once the fetch settles.
@@ -280,7 +336,11 @@ const { contains } = useFilter({ sensitivity: "base" });
 
 const combo = useOptionsCombobox({
     options: () =>
-        selectOptions.value.map((option) => ({ value: String(option.value), label: String(option.label) })),
+        selectOptions.value.map((option) => ({
+            value: String(option.value),
+            label: String(option.label),
+            ...(option.disabled === true ? { disabled: true } : {}),
+        })),
     // A single select keeps its chosen option listed and marked, so the selected set is consulted
     // only for that marking.
     selectedValues: () => (selectValue.value === EMPTY ? [] : [selectValue.value]),
@@ -385,9 +445,11 @@ onBeforeUnmount(() => {
     comboInputEl?.removeEventListener("focus", openCombo);
 });
 
-const comboState = computed<"loading" | "no-results" | "no-options" | "options">(() => {
+const drawnComboOptions = computed(() => capped(combo.filteredOptions.value));
+
+const comboState = computed<"loading" | "searching" | "no-results" | "no-options" | "options">(() => {
     if (asyncOptions.active.value && asyncOptions.loading.value) {
-        return "loading";
+        return optionsQuery.value.trim().length > 0 ? "searching" : "loading";
     }
 
     if (optionsPending.value && combo.filteredOptions.value.length === 0) {
@@ -664,6 +726,8 @@ const known = computed<boolean>(() => {
             -->
             <ComboboxContent
                 position="popper"
+                :side="column.position ?? 'bottom'"
+                :avoid-collisions="column.position === undefined"
                 :side-offset="4"
                 :aria-label="controlLabel"
                 tabindex="0"
@@ -688,7 +752,17 @@ const known = computed<boolean>(() => {
                     data-slot="table-edit-select-loading"
                     class="px-2 py-1.5 text-sm text-foreground/75"
                 >
-                    {{ optionsLoadingLabel }}
+                    {{ loadingLabel }}
+                </div>
+                <div
+                    v-else-if="comboState === 'searching'"
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected="false"
+                    data-slot="table-edit-select-searching"
+                    class="px-2 py-1.5 text-sm text-foreground/75"
+                >
+                    {{ searchingLabel }}
                 </div>
                 <div
                     v-else-if="comboState === 'no-results'"
@@ -698,7 +772,7 @@ const known = computed<boolean>(() => {
                     data-slot="table-edit-select-no-results"
                     class="px-2 py-1.5 text-sm text-foreground/75"
                 >
-                    {{ optionsNoResultsLabel }}
+                    {{ noResultsLabel }}
                 </div>
                 <div
                     v-else-if="comboState === 'no-options'"
@@ -708,7 +782,7 @@ const known = computed<boolean>(() => {
                     data-slot="table-edit-select-empty"
                     class="px-2 py-1.5 text-sm text-foreground/75"
                 >
-                    {{ optionsEmptyLabel }}
+                    {{ emptyLabel }}
                 </div>
 
                 <!--
@@ -730,14 +804,15 @@ const known = computed<boolean>(() => {
                     {{ column.placeholder ?? "—" }}
                 </ComboboxItem>
                 <ComboboxItem
-                    v-for="option in combo.filteredOptions.value"
+                    v-for="option in drawnComboOptions"
                     :key="String(option.value)"
                     :value="String(option.value)"
+                    :disabled="option.disabled === true"
                     :data-slot="`table-edit-select-option`"
                     :data-oriel-option="String(option.value)"
-                    class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium"
+                    class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
                 >
-                    {{ option.label }}
+                    <span :class="truncatesLabels ? 'min-w-0 truncate' : undefined" data-slot="table-edit-select-option-label">{{ option.label }}</span>
                 </ComboboxItem>
             </ComboboxContent>
         </ComboboxRoot>
@@ -750,6 +825,39 @@ const known = computed<boolean>(() => {
           upstream and applies to the form Select too; see the skipped open-select axe scan in the
           playground suite.
         -->
+        <!--
+          The native mode, v5's `native()`: the browser's own select and list. The vendored
+          wrapper binds the attrs onto the <select> itself, so the accessible name lands on the
+          control. w-auto replaces the vendored w-full, which inside the wrapper's w-fit resolves
+          to nothing and let a squeezed table column crush the select below its widest option.
+        -->
+        <NativeSelect
+            v-else-if="native"
+            :model-value="nativeValue"
+            :disabled="disabled || pending"
+            :aria-label="controlLabel"
+            :aria-busy="pending || undefined"
+            :data-oriel-pending="pending || undefined"
+            size="sm"
+            class="w-auto"
+            @update:model-value="onNativeSelect($event)"
+        >
+            <NativeSelectOption v-if="column.selectablePlaceholder !== false" value="">
+                {{ column.placeholder ?? "—" }}
+            </NativeSelectOption>
+            <NativeSelectOption v-if="nativeHeldOutside" :value="selectValue" disabled>
+                {{ selectedLabel ?? selectValue }}
+            </NativeSelectOption>
+            <NativeSelectOption
+                v-for="option in selectOptions"
+                :key="String(option.value)"
+                :value="String(option.value)"
+                :disabled="option.disabled === true"
+            >
+                {{ String(option.label) }}
+            </NativeSelectOption>
+        </NativeSelect>
+
         <Select
             v-else
             :model-value="selectValue"
@@ -768,13 +876,26 @@ const known = computed<boolean>(() => {
             >
                 <SelectValue :placeholder="column.placeholder ?? ''">{{ selectedLabel ?? column.placeholder ?? "" }}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent
+                :position="listboxPopper ? 'popper' : undefined"
+                :side="column.position"
+                :avoid-collisions="column.position === undefined"
+                :class="truncatesLabels ? 'w-(--reka-select-trigger-width)' : undefined"
+                data-slot="table-edit-select-content"
+            >
                 <!-- The empty choice exists only when the column allows clearing. -->
                 <SelectItem v-if="column.selectablePlaceholder !== false" :value="EMPTY">
                     {{ column.placeholder ?? "—" }}
                 </SelectItem>
-                <SelectItem v-for="option in selectOptions" :key="String(option.value)" :value="String(option.value)">
-                    {{ String(option.label) }}
+                <SelectItem
+                    v-for="option in drawnOptions"
+                    :key="String(option.value)"
+                    :value="String(option.value)"
+                    :disabled="option.disabled === true"
+                    :class="truncatesLabels ? '*:[span]:last:min-w-0' : undefined"
+                    :data-oriel-option="String(option.value)"
+                >
+                    <span :class="truncatesLabels ? 'min-w-0 truncate' : undefined" data-slot="table-edit-select-option-label">{{ String(option.label) }}</span>
                 </SelectItem>
                 <!--
                   Two states a table-wide list never reaches. Neither is an option, so a plain <p>
@@ -786,14 +907,14 @@ const known = computed<boolean>(() => {
                     class="text-muted-foreground px-2 py-1.5 text-sm"
                     data-slot="table-edit-select-loading"
                 >
-                    {{ optionsLoadingLabel }}
+                    {{ loadingLabel }}
                 </p>
                 <p
                     v-else-if="selectOptions.length === 0"
                     class="text-muted-foreground px-2 py-1.5 text-sm"
                     data-slot="table-edit-select-empty"
                 >
-                    {{ optionsEmptyLabel }}
+                    {{ emptyLabel }}
                 </p>
             </SelectContent>
         </Select>

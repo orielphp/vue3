@@ -154,6 +154,24 @@ describe("a headed table", () => {
         expect(wide.text()).not.toContain("ada@example.com");
     });
 
+    it("draws no editable select a viewport took off, so the cell has no control to answer with", () => {
+        const columns = [
+            { key: "name" },
+            { key: "plan", type: "select", hiddenFrom: "md", editable: { url: "/members/{key}/cell" }, options: [{ value: "Pro", label: "Pro" }, { value: "Free", label: "Free" }] },
+        ];
+
+        stubViewport(1280);
+        const wide = table({ columns });
+
+        expect(wide.find('[data-slot="table-edit-select"]').exists()).toBe(false);
+        wide.unmount();
+
+        // The positive control: below the breakpoint the same column draws its control.
+        stubViewport(390);
+
+        expect(table({ columns }).findAll('[data-slot="table-edit-select"]')).toHaveLength(2);
+    });
+
     it("draws a visibleFrom column from its breakpoint up and not below", () => {
         stubViewport(390);
         const narrow = table({ columns: [{ key: "name" }, { key: "plan", visibleFrom: "lg" }] });

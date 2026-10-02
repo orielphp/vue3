@@ -746,3 +746,205 @@ it("keeps naming the value after a pick, not the id behind it", async () => {
         (wrapper.vm as unknown as { labelForComboValue: (v: unknown) => string }).labelForComboValue(99),
     ).toBe("99");
 });
+
+describe("the SelectColumn tail", () => {
+    const TEAM = [
+        { value: "a", label: "Ada Lovelace" },
+        { value: "g", label: "Grace Hopper", disabled: true },
+        { value: "k", label: "Katherine Johnson" },
+    ];
+
+    async function openCombo(wrapper: ReturnType<typeof mountCell>): Promise<void> {
+        await wrapper.findComponent({ name: "ComboboxRoot" }).vm.$emit("update:open", true);
+        await settle();
+    }
+
+    it("draws a disabled option as listed but not pickable, and only that one", async () => {
+        const wrapper = mountCell({ type: "select", editable: { url: "/c" }, searchableOptions: true, options: TEAM }, { value: "a" });
+
+        await openCombo(wrapper);
+
+        expect(wrapper.get('[data-oriel-option="g"]').attributes("data-disabled")).toBeDefined();
+        expect(wrapper.get('[data-oriel-option="a"]').attributes("data-disabled")).toBeUndefined();
+    });
+
+    it("keeps a disabled flag the options route sends", async () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true },
+            { value: null },
+        );
+
+        await openCombo(wrapper);
+        requests[0]!.respond(200, [{ value: 1, label: "Ada" }, { value: 2, label: "Grace", disabled: true }]);
+        await settle();
+        await settle();
+
+        expect(wrapper.get('[data-oriel-option="2"]').attributes("data-disabled")).toBeDefined();
+        expect(wrapper.get('[data-oriel-option="1"]').attributes("data-disabled")).toBeUndefined();
+    });
+
+    it("draws a native select that commits the picked value and names its control", async () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, native: true, options: TEAM, placeholder: "Nobody" },
+            { value: "a" },
+        );
+
+        const select = wrapper.get<HTMLSelectElement>('select[data-slot="native-select"]');
+
+        expect(select.attributes("aria-label")).toBe("Field for Apollo");
+        expect(select.element.value).toBe("a");
+        expect(wrapper.findAll("option").map((option) => [option.text(), option.attributes("disabled") !== undefined])).toEqual([
+            ["Nobody", false],
+            ["Ada Lovelace", false],
+            ["Grace Hopper", true],
+            ["Katherine Johnson", false],
+        ]);
+        expect(wrapper.find('[data-slot="table-edit-select"]').exists()).toBe(false);
+
+        await select.setValue("k");
+        await settle();
+
+        expect(lastBody()).toEqual({ key: "7", column: "field", value: "k" });
+
+        requests[0]!.respond(200, { cell: { value: "k" } });
+        await settle();
+        await settle();
+
+        await select.setValue("");
+        await settle();
+
+        expect(requests).toHaveLength(2);
+        expect(lastBody()).toEqual({ key: "7", column: "field", value: null });
+    });
+
+    it("names a held value the native list does not carry", () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, native: true, options: TEAM.slice(0, 1) },
+            { value: "z", selectedOptions: [{ value: "z", label: "Zelda" }] },
+        );
+
+        expect(wrapper.get<HTMLSelectElement>("select").element.selectedOptions[0]!.text.trim()).toBe("Zelda");
+    });
+
+    it("keeps the listbox unless the column asks for the native select", () => {
+        const wrapper = mountCell({ type: "select", editable: { url: "/c" }, options: TEAM }, { value: "a" });
+
+        expect(wrapper.find("select").exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-edit-select"]').exists()).toBe(true);
+    });
+
+    it("opens the listbox on the declared side, without flipping", () => {
+        const placed = mountCell({ type: "select", editable: { url: "/c" }, options: TEAM, position: "top" }, { value: "a" });
+        const content = placed.findComponent({ name: "SelectContent" });
+
+        expect(content.props()).toMatchObject({ position: "popper", side: "top", avoidCollisions: false });
+
+        // The positive control: unplaced, the listbox keeps reka's own placement and flips.
+        const unplaced = mountCell({ type: "select", editable: { url: "/c" }, options: TEAM }, { value: "a" });
+
+        expect(unplaced.findComponent({ name: "SelectContent" }).props()).toMatchObject({ position: "item-aligned", avoidCollisions: true });
+    });
+
+    it("opens the combobox on the declared side, without flipping", () => {
+        const wrapper = mountCell({ type: "select", editable: { url: "/c" }, options: TEAM, searchableOptions: true, position: "top" }, { value: "a" });
+
+        expect(wrapper.findComponent({ name: "ComboboxContent" }).props()).toMatchObject({ side: "top", avoidCollisions: false });
+    });
+
+    it("truncates labels only when the column opts out of wrapping", async () => {
+        const truncated = mountCell(
+            { type: "select", editable: { url: "/c" }, options: TEAM, searchableOptions: true, wrapOptionLabels: false },
+            { value: "a" },
+        );
+
+        await openCombo(truncated);
+
+        expect(truncated.get('[data-oriel-option="a"] [data-slot="table-edit-select-option-label"]').classes()).toContain("truncate");
+
+        const wrapped = mountCell({ type: "select", editable: { url: "/c" }, options: TEAM, searchableOptions: true }, { value: "a" });
+
+        await openCombo(wrapped);
+
+        expect(wrapped.get('[data-oriel-option="a"] [data-slot="table-edit-select-option-label"]').classes()).not.toContain("truncate");
+    });
+
+    it("pins a truncating listbox to its trigger's width", () => {
+        const wrapper = mountCell({ type: "select", editable: { url: "/c" }, options: TEAM, wrapOptionLabels: false }, { value: "a" });
+
+        expect(wrapper.findComponent({ name: "SelectContent" }).props()).toMatchObject({ position: "popper", class: "w-(--reka-select-trigger-width)" });
+    });
+
+    it("draws no more options than the declared limit, and still names a value past it", async () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, options: TEAM, searchableOptions: true, optionsLimit: 2, selectablePlaceholder: false },
+            { value: "k" },
+        );
+
+        await openCombo(wrapper);
+
+        expect(wrapper.findAll('[data-slot="table-edit-select-option"]').map((option) => option.attributes("data-oriel-option"))).toEqual(["a", "g"]);
+
+        await wrapper.findComponent({ name: "ComboboxRoot" }).vm.$emit("update:open", false);
+        await settle();
+
+        expect((wrapper.get('[data-slot="table-edit-select-search"]').element as HTMLInputElement).value).toBe("Katherine Johnson");
+
+        // The positive control: undeclared, every option is drawn.
+        const unlimited = mountCell({ type: "select", editable: { url: "/c" }, options: TEAM, searchableOptions: true, selectablePlaceholder: false }, { value: "k" });
+
+        await openCombo(unlimited);
+
+        expect(unlimited.findAll('[data-slot="table-edit-select-option"]')).toHaveLength(3);
+    });
+
+    it("speaks the column's own words for each state, over the table's", async () => {
+        const words = {
+            optionsLoadingMessage: "Fetching people…",
+            noOptionsMessage: "Nobody to pick",
+            noOptionsSearchResultsMessage: "Nobody matches",
+            optionsSearchingMessage: "Looking…",
+        };
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0, ...words },
+            { value: null },
+        );
+
+        await openCombo(wrapper);
+
+        expect(wrapper.get('[data-slot="table-edit-select-loading"]').text()).toBe("Fetching people…");
+
+        requests[0]!.respond(200, []);
+        await settle();
+        await settle();
+
+        expect(wrapper.get('[data-slot="table-edit-select-empty"]').text()).toBe("Nobody to pick");
+
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("zz");
+        await debounced();
+
+        expect(wrapper.get('[data-slot="table-edit-select-searching"]').text()).toBe("Looking…");
+
+        requests[1]!.respond(200, []);
+        await settle();
+        await settle();
+
+        expect(wrapper.get('[data-slot="table-edit-select-no-results"]').text()).toBe("Nobody matches");
+    });
+
+    it("falls back to the table's words, and to the loading word while searching", async () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0 },
+            { value: null },
+        );
+
+        await openCombo(wrapper);
+        requests[0]!.respond(200, [{ value: 1, label: "Ada" }]);
+        await settle();
+        await settle();
+
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("zz");
+        await debounced();
+
+        expect(wrapper.get('[data-slot="table-edit-select-searching"]').text()).toBe("Loading…");
+    });
+});

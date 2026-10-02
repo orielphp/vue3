@@ -7,6 +7,8 @@ import { computed, ref, type ComputedRef, type Ref } from "vue";
 export interface ComboOption {
     value: string | number;
     label: string;
+    /** Listed but not pickable, v5's `disableOptionWhen()`. Positive-only. */
+    disabled?: boolean;
 }
 
 export interface OptionsComboboxDeps {

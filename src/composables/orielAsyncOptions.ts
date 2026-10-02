@@ -53,7 +53,7 @@ export function tolerantPairs(data: unknown): ComboOption[] {
         const label: unknown = (entry as { label?: unknown } | null)?.label;
 
         if ((typeof value === "string" || typeof value === "number") && (typeof label === "string" || typeof label === "number")) {
-            pairs.push({ value, label: String(label) });
+            pairs.push((entry as { disabled?: unknown }).disabled === true ? { value, label: String(label), disabled: true } : { value, label: String(label) });
 
             continue;
         }
