@@ -206,3 +206,40 @@ describe("a repeatable entry with an inline label", () => {
         expect(wrapper.find('[data-slot="repeatable-entry-items"]').classes()).not.toContain("sm:col-span-2");
     });
 });
+
+describe("a checkbox list's extra content slots", () => {
+    installConsoleGuard();
+
+    const text = (key: string): OrielNode => ({ type: "text", key, props: { content: key } });
+
+    it("renders each position through the frame, label positions with the label and content positions with the control", () => {
+        const node: OrielNode = {
+            type: "checkbox-list",
+            props: {
+                name: "interests",
+                label: "Interests",
+                inlineLabel: true,
+                options: [{ value: "a", label: "A" }],
+            },
+            slots: {
+                "above-label": [text("above-label")],
+                "after-label": [text("after-label")],
+                "above-content": [text("above-content")],
+                "below-content": [text("below-content")],
+            },
+        };
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const labelCol = wrapper.find('[data-slot="field-label-col"]');
+        const contentCol = wrapper.find('[data-slot="field-content-col"]');
+
+        for (const kept of ["above-label", "after-label"]) {
+            expect(labelCol.text()).toContain(kept);
+        }
+
+        for (const kept of ["above-content", "below-content"]) {
+            expect(contentCol.text()).toContain(kept);
+            expect(labelCol.text()).not.toContain(kept);
+        }
+    });
+});

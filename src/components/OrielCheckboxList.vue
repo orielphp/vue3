@@ -7,6 +7,7 @@ import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
+import type { OrielNode } from "@/protocol";
 
 // A multi-choice checkbox list; the value is an array of the selected option values. searchable()
 // and bulkToggleable() operate over the same filtered view: the filter narrows the rendered
@@ -28,6 +29,8 @@ interface CheckboxListTranslations {
     deselect_all?: string;
 }
 
+defineOptions({ orielReceivesNode: true });
+
 const props = defineProps<OrielFieldProps & {
     options?: CheckboxOption[];
     columns?: number;
@@ -36,7 +39,8 @@ const props = defineProps<OrielFieldProps & {
     default?: OptionValue[];
     searchable?: boolean;
     bulkToggleable?: boolean;
-    translations?: CheckboxListTranslations;}>();
+    translations?: CheckboxListTranslations;
+    node?: OrielNode;}>();
 
 const labelId = useId();
 const { model, errors, validate } = useOrielField<OptionValue[]>(() => props.name, props.default ?? []);
@@ -157,6 +161,7 @@ function deselectAll(): void {
         :hint-icon-tooltip="hintIconTooltip"
         :hint-color="hintColor"
         :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        :slots="node?.slots"
         :error="errors[0]"
         :errors="displayErrors"
         :control-id="labelId"
