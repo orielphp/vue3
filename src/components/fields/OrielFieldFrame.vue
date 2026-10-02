@@ -60,6 +60,11 @@ const props = withDefaults(defineProps<{
      * holds, as in v5, where an inline label cancels an inline control.
      */
     inlineLabel?: boolean;
+    /**
+     * The control's first row is shorter than a one line input, so an inline label sits level
+     * with it instead of reserving an input's height. Moot unless `inlineLabel` holds.
+     */
+    shortRow?: boolean;
     /** The wire node's named slots, carrying the ten extra-content positions. */
     slots?: Record<string, OrielNode[]>;
     /**
@@ -155,7 +160,7 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
                 <OrielNodeRenderer v-for="node in at('above-label')" :key="node.key" :node="node" />
                 <OrielFieldLabelRow
                     v-if="hasLabelRow"
-                    :class="controlFirst ? undefined : LABEL_ROW_TALL"
+                    :class="controlFirst || shortRow ? undefined : LABEL_ROW_TALL"
                     wrap
                     :label="label"
                     :label-id="labelId"
