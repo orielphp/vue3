@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { alignWrapClasses } from "@/lib/entryDisplay";
+import { alignWrapClasses, BESIDE_ENTRY, BESIDE_VALUE } from "@/lib/entryDisplay";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -61,9 +61,6 @@ const props = defineProps<{
 function at(position: string): OrielNode[] {
     return props.slots?.[position] ?? [];
 }
-
-const BESIDE_ENTRY = "grid gap-y-2 sm:grid-cols-3 sm:items-start sm:gap-x-4";
-const BESIDE_VALUE = "sm:col-span-2";
 
 const valueClass = computed(() => {
     const aligned = alignWrapClasses(props.align, props.wrap);
