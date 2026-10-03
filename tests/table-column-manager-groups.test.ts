@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { ref } from "vue";
+import OrielTable from "@/components/OrielTable.vue";
 import OrielColumnManager from "@/components/table/OrielColumnManager.vue";
 import type { TableTr } from "@/lib/tableTranslations";
 import { installConsoleGuard } from "./console-guard";
@@ -187,5 +188,35 @@ describe("a manager with no groups", () => {
 
         expect(surface().querySelectorAll('[data-slot="table-column-toggle"]')).toHaveLength(5);
         expect(surface().querySelector('[data-slot="table-column-group"]')).toBeNull();
+    });
+});
+
+describe("the manager as a table feeds it", () => {
+    it("counts a member that cannot be toggled, so a group with every toggleable member off still reads mixed", async () => {
+        const wrapper = mount(OrielTable, {
+            attachTo: document.body,
+            props: {
+                id: "orders",
+                columns: [
+                    { key: "customer", label: "Customer" },
+                    { key: "net", label: "Net", toggleable: true, toggledHiddenByDefault: true },
+                    { key: "tax", label: "Tax" },
+                ],
+                columnGroups: [{ label: "Amounts", columns: ["net", "tax"] }],
+                rows: [{ _key: "1", customer: "Ada", net: 1, tax: 2 }],
+                pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] },
+            },
+        });
+
+        attached.push(wrapper);
+
+        const trigger = wrapper.find('[data-slot="table-column-manager-trigger"]');
+        await trigger.trigger("pointerdown", { button: 0 });
+        await trigger.trigger("click");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(checked(group("Amounts"))).toBe("mixed");
+        // Only the toggleable member is listed, and it is off.
+        expect([...surface().querySelectorAll('[data-slot="table-column-toggle"]')].map((node) => `${node.getAttribute("data-column-key")}:${checked(node as HTMLElement)}`)).toEqual(["net:false"]);
     });
 });
