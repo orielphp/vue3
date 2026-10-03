@@ -22,7 +22,7 @@ it("says what is missing, and throws nothing, when noUiSlider is not installed",
     await flushPromises();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(error.mock.calls.flat().map(String).join(" ")).toContain("npm install nouislider@15.8.1");
+    expect(error.mock.calls.flat().map(String).join(" ")).toContain("npm install nouislider@^15.8");
     expect(wrapper.find('[role="slider"]').exists()).toBe(false);
 
     wrapper.unmount();

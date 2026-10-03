@@ -6,7 +6,7 @@ import { sameSliderValue, sliderOptions, sliderState, type SliderConfig, type Sl
 /**
  * The slider's driven surface, and the only module that loads noUiSlider.
  *
- * noUiSlider is an optional peer dependency pinned at 15.8.1, externalised and imported here
+ * noUiSlider is an optional peer dependency at ^15.8 (its behaviour was measured on 15.8.1), externalised and imported here
  * lazily, so a page with no slider never fetches it. Nothing else names it, and what this file
  * uses of it is enumerated in `NoUiSliderApi`. The adapter above owns every wire semantic; this
  * speaks numbers.
@@ -133,7 +133,7 @@ async function create(): Promise<void> {
     } catch (error) {
         // An optional peer dependency, so say what is missing rather than leave an unhandled
         // rejection.
-        console.error("[oriel] A slider could not load noUiSlider, an optional peer dependency of @oriel/vue3. If it is not installed: npm install nouislider@15.8.1", error);
+        console.error("[oriel] A slider could not load noUiSlider, an optional peer dependency of @oriel/vue3. If it is not installed: npm install nouislider@^15.8", error);
 
         return;
     }
