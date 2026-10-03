@@ -576,7 +576,7 @@ describe("a host without cropperjs", () => {
 
         expect(wrapper.emitted("update:open")).toEqual([[false]]);
         expect(spies.error).toHaveBeenCalledTimes(1);
-        expect(String(spies.error.mock.calls[0]![0])).toContain("npm install cropperjs@1.6.2");
+        expect(String(spies.error.mock.calls[0]![0])).toContain("npm install cropperjs@^1.6");
         spies.error.mockClear();
     });
 });

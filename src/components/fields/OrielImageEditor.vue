@@ -40,7 +40,7 @@ import { editedFileName } from "@/lib/editedFileName";
 /**
  * The image editor's dialog, and the only module that loads cropperjs.
  *
- * cropperjs is an optional peer dependency pinned at 1.6.2, externalised and imported here lazily,
+ * cropperjs is an optional peer dependency at ^1.6 (cropperjs 2 is a rewrite to web components and is filed), externalised and imported here lazily,
  * so a page with no editor never fetches it. Nothing else names it, and what this file uses of it
  * is enumerated in `NoCropperApi`. Its stylesheet is not imported: the structural rules are
  * restated in `styles/oriel.css`, scoped to `.oriel-image-editor` and painted on the host's tokens.
@@ -211,7 +211,7 @@ async function build(element: HTMLImageElement): Promise<void> {
     try {
         Cropper = (await import("cropperjs")).default as unknown as NoCropperConstructor;
     } catch (error) {
-        console.error("[oriel] The image editor could not load cropperjs, an optional peer dependency of @oriel/vue3. If it is not installed: npm install cropperjs@1.6.2", error);
+        console.error("[oriel] The image editor could not load cropperjs, an optional peer dependency of @oriel/vue3. If it is not installed: npm install cropperjs@^1.6", error);
 
         if (mine === generation) {
             fail();
