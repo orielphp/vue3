@@ -131,6 +131,11 @@ interface TableColumn {
     // or until it reaches `visibleFrom`. The viewport's, never the reader's: neither is stored.
     hiddenFrom?: string;
     visibleFrom?: string;
+    // The author's raw attribute bags for this column's heading cell and its body cell. Bound ahead
+    // of the renderer's own identity attributes, so a bag cannot rename the column to the reorder
+    // code or hide an editable cell from the row click.
+    extraHeaderAttributes?: Record<string, unknown>;
+    extraCellAttributes?: Record<string, unknown>;
 }
 
 // A simple table carries no total or last page, and a cursor one no page number; the pagination
@@ -1736,6 +1741,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :class="headerClass(column)"
                         :style="column.width ? { width: column.width } : undefined"
                         :title="column.headerTooltip"
+                        v-bind="column.extraHeaderAttributes"
                         data-oriel-col
                         :data-oriel-col-key="column.key"
                         :data-oriel-reorderable="isReorderableColumn(column.key) ? '' : undefined"
@@ -2000,6 +2006,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             v-for="column in visibleColumns"
                             :key="column.key"
                             :class="cellClass(column)"
+                            v-bind="column.extraCellAttributes"
                             :data-oriel-editable-cell="isEditableCell(column) ? '' : undefined"
                         >
                             <div v-if="isStacked" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
