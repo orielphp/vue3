@@ -90,6 +90,27 @@ describe("a visit to another path", () => {
     });
 });
 
+describe("two async posts to the reactive endpoint", () => {
+    it("both stay in flight and apply in arrival order, so Inertia gives no ordering and the page lane does", async () => {
+        const applied: string[] = [];
+
+        router.post("/a/reactive", { n: 1 }, { async: true, only: ["region"], onSuccess: () => void applied.push("first") });
+        router.post("/a/reactive", { n: 2 }, { async: true, only: ["region"], onSuccess: () => void applied.push("second") });
+        await sent();
+
+        expect(aimedAt("/a/reactive")).toHaveLength(2);
+        expect(cancelled).toEqual([]);
+
+        const answer = { status: 200, data: JSON.stringify(page("/a")), headers: { "x-inertia": "true" } };
+        pending[1]!.settle(answer);
+        await sent();
+        pending[0]!.settle(answer);
+        await sent();
+
+        expect(applied).toEqual(["second", "first"]);
+    });
+});
+
 describe("a cancel that arrives after the response", () => {
     it("does nothing, so an older answer lands before the visit that superseded it", async () => {
         let cancel: (() => void) | undefined;
