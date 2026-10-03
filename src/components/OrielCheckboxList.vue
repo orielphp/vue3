@@ -237,6 +237,7 @@ function deselectAll(): void {
                     :disabled="disabled"
                     :aria-describedby="describe(option.value) ? descriptionId(option.value) : undefined"
                     :class="describe(option.value) ? 'mt-0.5' : undefined"
+                    v-bind="extraInputAttributes"
                     @update:model-value="(checked) => toggle(option.value, checked)"
                 />
                 <div v-if="describe(option.value)" class="grid gap-0.5">
