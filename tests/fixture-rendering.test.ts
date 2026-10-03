@@ -2157,6 +2157,26 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         vi.unstubAllGlobals();
     },
 
+    "nodes/table-column-bags.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-column-bags.json") } });
+        const name = wrapper.find('th[data-oriel-col-key="name"]');
+        const plan = wrapper.find('th[data-oriel-col-key="plan"]');
+        const nameCells = wrapper.findAll("tbody tr").map((row) => row.findAll("td")[0]!);
+        const planCells = wrapper.findAll("tbody tr").map((row) => row.findAll("td")[1]!);
+
+        // The heading and the body cell take separate bags, a merge layered a second key onto the
+        // cell, and the sibling column draws neither.
+        expect(name.attributes("data-testid")).toBe("name-heading");
+        expect(nameCells.map((cell) => [cell.attributes("data-testid"), cell.attributes("data-analytics-id")])).toEqual([
+            ["name-cell", "people.name"],
+            ["name-cell", "people.name"],
+        ]);
+        expect(plan.attributes("data-testid")).toBeUndefined();
+        expect(planCells.map((cell) => cell.attributes("data-testid"))).toEqual([undefined, undefined]);
+
+        wrapper.unmount();
+    },
+
     "nodes/table-content-grid.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-content-grid.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
