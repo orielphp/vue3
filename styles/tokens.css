@@ -1,3 +1,4 @@
+/* A host importing this file must have tw-animate-css and shadcn-vue installed (optional peer dependencies). */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn-vue/tailwind.css";
