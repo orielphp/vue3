@@ -307,7 +307,7 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
                         :key="column.key"
                         :model-value="isChecked(column.key)"
                         :aria-label="toggleAria(column)"
-                        class="ps-6"
+                        class="pl-6"
                         data-slot="table-column-toggle"
                         :data-column-key="column.key"
                         @update:model-value="onToggle(column.key)"
