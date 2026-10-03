@@ -9,7 +9,8 @@
     ],
     "files": [
         "dist",
-        "styles"
+        "styles",
+        "NOTICES.md"
     ],
     "exports": {
         ".": {
