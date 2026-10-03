@@ -429,7 +429,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
 
         const wrapper = renderSavable({
             ...SAVABLE,
-            children: [...(SAVABLE.children ?? []), { type: "hidden", props: { name: "owner_id", default: 9007199254740993n } }],
+            // First, so a comparison that throws on it stops the rollback before the toggle.
+            children: [{ type: "hidden", props: { name: "owner_id", default: 9007199254740993n } }, ...(SAVABLE.children ?? [])],
         });
         const form = currentForm();
 
