@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from "vue";
+import { stringifyJson } from "@/lib/json";
 import { sameSliderValue, sliderOptions, sliderState, type SliderConfig, type SliderValue } from "@/lib/slider";
 
 /**
@@ -177,7 +178,7 @@ onBeforeUnmount(() => {
  * the slider on every re-render and drop the reader's focus.
  */
 const optionsKey = computed(() =>
-    JSON.stringify([sliderOptions(props.config, 0, false), props.config.decimalPlaces, props.config.rtl, handleCount.value]),
+    stringifyJson([sliderOptions(props.config, 0, false), props.config.decimalPlaces, props.config.rtl, handleCount.value]),
 );
 
 watch(optionsKey, () => {

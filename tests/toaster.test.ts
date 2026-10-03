@@ -446,3 +446,22 @@ describe("toaster placement (ADR-0071)", () => {
         expect(document.body.textContent).toContain("Placed");
     });
 });
+
+describe("a notification holding a BigInt", () => {
+    it("still raises its toast, and the ones after it", async () => {
+        state.notifications = [
+            {
+                id: "big-1",
+                title: "Saved big",
+                status: "success",
+                actions: [{ type: "action", props: { label: "View", url: "/x", extraAttributes: { "data-record": 9007199254740993n } } }],
+            },
+            { id: "after-1", title: "Saved after", status: "success" },
+        ];
+
+        mountToaster();
+        await settle();
+
+        expect(renderedToasts()).toHaveLength(2);
+    });
+});
