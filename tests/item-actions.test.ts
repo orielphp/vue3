@@ -563,3 +563,48 @@ describe("the shipped fixtures", () => {
         expect(labelled(label)).toHaveLength(count);
     });
 });
+
+/**
+ * Keys past 2^53, as Inertia revives them under the host's `preserve_big_integers`: a BigInt in the
+ * item's props and in the answer. The row must keep its exact key through the post and the answer.
+ */
+describe("record keys past 2^53", () => {
+    const first = 9007199254740993n;
+    const second = 9223372036854775806n;
+
+    function bigRepeater(): OrielNode {
+        const node = repeater({ collapsible: true });
+
+        node.children = (node.children ?? []).map((child, index) => ({ ...child, props: { recordKey: index === 0 ? first : second } }));
+
+        return node;
+    }
+
+    it("posts each row's exact key", async () => {
+        render(bigRepeater());
+
+        await click("Send invite", 1);
+
+        expect(hoisted.sent).toHaveLength(1);
+        expect((hoisted.sent[0]?.data._oriel_item as { state: unknown[] }).state).toEqual([
+            { email: "ada@example.test", __key: first },
+            { email: "grace@example.test", __key: second },
+        ]);
+    });
+
+    it("keeps an item by its exact key wherever the answer moves it", async () => {
+        const form = render(bigRepeater());
+
+        await wrapper.get('[aria-label="Collapse item 1"]').trigger("click");
+        hoisted.results.push({
+            ok: true,
+            data: { state: { members: [{ email: "grace@example.test", __key: second }, { email: "ada@example.test", __key: first }] } },
+        });
+        await click("Send invite", 1);
+
+        expect(inputs()).toEqual(["grace@example.test", "ada@example.test"]);
+        expect(wrapper.get('[aria-label="Collapse item 1"]').attributes("aria-expanded")).toBe("true");
+        expect(wrapper.get('[aria-label="Expand item 2"]').attributes("aria-expanded")).toBe("false");
+        expect(form.state.members).toEqual([{ email: "grace@example.test", __key: second }, { email: "ada@example.test", __key: first }]);
+    });
+});

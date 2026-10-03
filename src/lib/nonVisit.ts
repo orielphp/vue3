@@ -1,4 +1,5 @@
 import { http } from "@inertiajs/vue3";
+import { parseJson as parseLossless, stringifyJson } from "@/lib/json";
 
 /**
  * The one failure contract for a non-visit call: the modal prefill fetch, the async options fetch,
@@ -72,9 +73,9 @@ function responseOf(error: unknown): { status: number; data: string; headers: Re
     };
 }
 
-export function parseJson(data: string): unknown {
+function parseJson(data: string): unknown {
     try {
-        return JSON.parse(data);
+        return parseLossless(data);
     } catch {
         return undefined;
     }
@@ -157,19 +158,12 @@ function isCrossOrigin(url: string): boolean {
  * cookie, no token, no upload progress (fetch exposes none).
  */
 async function requestWithoutCredentials(config: TransportConfig): Promise<{ data: string }> {
-    const isMultipart = config.data instanceof FormData;
-    const headers = { ...config.headers } as Record<string, string>;
-
-    if (config.data !== undefined && !isMultipart) {
-        headers["Content-Type"] = "application/json";
-    }
-
     const response = await fetch(config.url, {
         method: config.method.toUpperCase(),
-        headers,
+        headers: config.headers as Record<string, string>,
         credentials: "omit",
         signal: config.signal,
-        body: config.data === undefined ? undefined : isMultipart ? (config.data as FormData) : JSON.stringify(config.data),
+        body: config.data as FormData | string | undefined,
     });
     const result = {
         status: response.status,
@@ -194,9 +188,8 @@ export type NonVisitMethod = "get" | "post" | "put" | "patch" | "delete";
 /**
  * The transport. Every non-visit request in `src/**` goes through this one function, which
  * `tests/nonVisitSeam.test.ts` enforces. It runs on Inertia's own HTTP client, so it carries the
- * credentials and configuration a visit carries: the client stringifies an object body, sets its
- * Content-Type, adds X-Requested-With and attaches the XSRF header from the cookie, and a host
- * that reconfigures the client reconfigures every call.
+ * credentials and configuration a visit carries: the client adds X-Requested-With and attaches the
+ * XSRF header from the cookie, and a host that reconfigures the client reconfigures every call.
  *
  * Never throws: a failure comes back classified.
  */
@@ -210,9 +203,11 @@ export async function sendJson(
         const response = await dispatch({
             method,
             url,
-            // Omitted rather than sent as undefined, so a GET carries no data key.
-            ...(data === undefined ? {} : { data }),
-            headers: { Accept: "application/json" },
+            // Omitted rather than sent as undefined, so a GET carries no data key. Serialized here
+            // rather than by the client, whose JSON.stringify throws on a BigInt.
+            ...(data === undefined
+                ? { headers: { Accept: "application/json" } }
+                : { data: stringifyJson(data), headers: { Accept: "application/json", "Content-Type": "application/json" } }),
             signal,
         });
 

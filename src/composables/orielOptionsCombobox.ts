@@ -5,7 +5,7 @@ import { computed, ref, type ComputedRef, type Ref } from "vue";
 // useTagsCombobox wraps it with the tags free-text commit; the select uses it suggestion-only.
 // Kept out of the .vue files so it unit-tests without driving reka's portalled listbox.
 export interface ComboOption {
-    value: string | number;
+    value: string | number | bigint;
     label: string;
     /** Listed but not pickable, v5's `disableOptionWhen()`. Positive-only. */
     disabled?: boolean;
@@ -15,7 +15,7 @@ export interface OptionsComboboxDeps {
     // The browsable candidates: static options, or the current async results.
     options: () => readonly ComboOption[];
     // The selected values (one entry for a single select).
-    selectedValues: () => ReadonlyArray<string | number>;
+    selectedValues: () => ReadonlyArray<string | number | bigint>;
     // The combobox query, shared with reka's ComboboxInput.
     query: Ref<string>;
     // Whether an empty query still shows the whole list.

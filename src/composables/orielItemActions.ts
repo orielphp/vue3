@@ -5,6 +5,7 @@ import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielFormKey } from "@/composables/orielForm";
 import { postFormSave } from "@/lib/formSave";
 import { pushInlineBag } from "@/lib/inlineBag";
+import { stringifyJson } from "@/lib/json";
 
 export const ITEM_KEY = "_oriel_item";
 
@@ -47,7 +48,7 @@ export function useItemActions(options: {
         options.collection.snapshot();
 
         const sent = options.collection.committedRows();
-        const sentJson = JSON.stringify(sent);
+        const sentJson = stringifyJson(sent);
         const body = {
             [ITEM_KEY]: { field, index: position, state: sent },
             ...argumentsPayload(props.arguments),
@@ -70,7 +71,7 @@ export function useItemActions(options: {
 
                     // An answer about the list as it was sent: a list the reader changed since
                     // (reordered, typed, added, removed) is theirs, and the answer is not applied.
-                    if (Array.isArray(value) && JSON.stringify(options.collection.committedRows()) === sentJson) {
+                    if (Array.isArray(value) && stringifyJson(options.collection.committedRows()) === sentJson) {
                         options.collection.applyAnswer(value);
                     }
                 }

@@ -1,6 +1,7 @@
 import { computed, inject, type Ref, ref, watch } from "vue";
 import { orielFormKey, type OrielFormContext, useOrielField } from "@/composables/orielForm";
 import { deepCloneRow, expandedItems, orphanedErrorKeys, submittedKeyFor } from "@/lib/itemFields";
+import { stringifyJson } from "@/lib/json";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -46,7 +47,7 @@ export interface CollectionItem {
      * Nothing addresses by it: reads and writes go through `addressOf()`'s index, and a reorder
      * through the client id.
      */
-    readonly recordKey?: string | number;
+    readonly recordKey?: string | number | bigint;
     collapsed: boolean;
 }
 
@@ -238,7 +239,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         next.forEach((raw, index) => {
             const isMap = raw !== null && typeof raw === "object" && !Array.isArray(raw);
             const claimed = isMap ? (raw as Record<string, unknown>)[RECORD_KEY] : undefined;
-            const key = typeof claimed === "string" || typeof claimed === "number" ? claimed : undefined;
+            const key = typeof claimed === "string" || typeof claimed === "number" || typeof claimed === "bigint" ? claimed : undefined;
             const row = isMap ? ((({ [RECORD_KEY]: _dropped, ...rest }) => rest)(raw as Record<string, unknown>) as TRow) : raw;
             const type = isMap ? (row as Record<string, unknown>).type : undefined;
 
@@ -339,7 +340,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         (value) => {
             const next = Array.isArray(value) ? value : [];
 
-            if (JSON.stringify(next) === JSON.stringify(rows.value)) {
+            if (stringifyJson(next) === stringifyJson(rows.value)) {
                 return;
             }
 
