@@ -49,3 +49,7 @@ The palette's fallback values clear WCAG AA (4.5:1) for normal text in both ligh
 ## Local development / linked packages
 
 This package is developed through a local link from the oriel-playground application, which consumes the built `dist` output via the npm `file:` protocol while `npm run dev` keeps rebuilding it. Consumers use the built `dist`, never `src`, so a source change is only visible after a rebuild (`npm run build`, or `npm run dev` for watch). When the package's own dependencies change, the linked host re-runs `npm install` so the `file:` link re-resolves. The playground's `vite.config.ts` dedupes the shared runtime singletons (`vue`, `reka-ui`, `@inertiajs/vue3`, `vue-sonner`) across the app and the linked renderer; a second copy of any of them breaks Inertia's page context or drops toasts.
+
+## Licence
+
+MIT, see `LICENSE`. Third party software the renderer depends on, wraps, or restates is listed in `NOTICES.md`.
