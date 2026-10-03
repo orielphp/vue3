@@ -63,7 +63,7 @@
         "@tiptap/pm": "^3.31.2",
         "@tiptap/starter-kit": "^3.31.2",
         "@tiptap/suggestion": "^3.31.2",
-        "@types/node": "^26.1.1",
+        "@types/node": "^26.6.4",
         "@types/sortablejs": "^1.15.8",
         "@vitejs/plugin-vue": "^6.0.7",
         "@vue/test-utils": "^2.4.11",
