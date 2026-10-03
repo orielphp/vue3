@@ -58,6 +58,7 @@ const textareaClass = computed(() => (props.autosize ? "field-sizing-content res
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="describedBy"
+                v-bind="extraInputAttributes"
                 @blur="blurred()"
             />
         </template>

@@ -118,6 +118,7 @@ function onSwatch(event: Event): void {
                         :aria-required="required || undefined"
                         :aria-invalid="error ? true : undefined"
                         :aria-describedby="describedBy"
+                        v-bind="extraInputAttributes"
                         @blur="blurred()"
                     />
                 </div>
