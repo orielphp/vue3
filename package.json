@@ -90,7 +90,7 @@
         "@lucide/vue": "^1.51.0",
         "@tanstack/vue-table": "^8.21.3",
         "@vueuse/core": "^14.4.0",
-        "@vueuse/integrations": "^14.3.0",
+        "@vueuse/integrations": "^14.4.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "reka-ui": "^2.10.5",
