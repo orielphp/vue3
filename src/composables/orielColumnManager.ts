@@ -473,9 +473,10 @@ export function useColumnManager<T extends ManagerColumn>(
         weave(sequence);
     }
 
-    // Applies a new order of the run's stops (the group row's drag result). Anything that is not a
-    // permutation of the current stops is ignored, so a stray drag, or an id naming a member
-    // inside a group, can never split a group or drop a column.
+    // Applies a new order of the run's stops (the group row's drag result). An id that names no stop
+    // is ignored here, and a list that repeats or leaves out a stop flattens to a sequence the run's
+    // own permutation check refuses, so a stray drag, or an id naming a member inside a group, can
+    // never split a group or drop a column.
     function applyBlockOrder(ids: string[]): void {
         releaseGrab();
         placeBlocks(ids);
@@ -485,7 +486,7 @@ export function useColumnManager<T extends ManagerColumn>(
         const current = blocks.value;
         const byId = new Map(current.map((block) => [block.id, block]));
 
-        if (ids.length !== current.length || new Set(ids).size !== ids.length || !ids.every((id) => byId.has(id))) {
+        if (!ids.every((id) => byId.has(id))) {
             return;
         }
 
