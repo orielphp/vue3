@@ -84,7 +84,7 @@ function children(node: OrielNode): OrielNode[] {
         />
 
         <DropdownMenuSub v-else-if="isGroup(node)">
-            <DropdownMenuSubTrigger class="whitespace-nowrap">
+            <DropdownMenuSubTrigger class="whitespace-nowrap" v-bind="actionProps(node).extraAttributes">
                 {{ actionProps(node).label }}
             </DropdownMenuSubTrigger>
             <DropdownMenuPortal>

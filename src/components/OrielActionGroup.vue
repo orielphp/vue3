@@ -76,6 +76,10 @@ const DROPDOWN_WIDTHS: Record<string, string> = {
 
 const groupProps = computed(() => (props.node.props ?? {}) as Record<string, unknown>);
 
+// The author's raw bag for the trigger button, bound after the renderer's own attributes so the
+// author's key wins. inheritAttrs is off, so this is the only way a key reaches the button.
+const triggerAttributes = computed(() => groupProps.value.extraAttributes as Record<string, unknown> | undefined);
+
 const dropdownSide = computed(() => {
     const side = groupProps.value.dropdownSide;
 
@@ -285,6 +289,7 @@ onMounted(() => {
                 :disabled="processing"
                 :aria-busy="busy || undefined"
                 :title="tooltip"
+                v-bind="triggerAttributes"
             >
                 <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 {{ label }}
@@ -299,6 +304,7 @@ onMounted(() => {
                 :aria-busy="busy || undefined"
                 :aria-label="openMenuLabel"
                 :title="tooltip"
+                v-bind="triggerAttributes"
             >
                 <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 <EllipsisVertical v-else class="size-4" />

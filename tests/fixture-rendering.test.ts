@@ -2202,6 +2202,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
+    "nodes/action-group-bags.json": async () => {
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node: loadFixture<OrielNode>("nodes/action-group-bags.json") } });
+        const trigger = wrapper.get("button");
+
+        // The root group's bag, merged across two calls, lands on its menu button.
+        expect(trigger.attributes("data-testid")).toBe("menu-trigger");
+        expect(trigger.attributes("data-analytics-id")).toBe("project.menu");
+
+        await trigger.trigger("click");
+        await flushPromises();
+
+        // The nested group's own bag lands on its submenu trigger, not the root's.
+        const sub = document.body.querySelector('[data-slot="dropdown-menu-sub-trigger"]')!;
+
+        expect(sub.getAttribute("data-testid")).toBe("submenu-trigger");
+        expect(sub.getAttribute("data-analytics-id")).toBeNull();
+
+        wrapper.unmount();
+        document.body.querySelectorAll('[data-slot^="dropdown-menu"]').forEach((node) => node.remove());
+    },
+
     "nodes/table-content-grid.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-content-grid.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
