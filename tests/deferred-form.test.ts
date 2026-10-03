@@ -270,13 +270,13 @@ describe("a submit pressed before a withheld section arrives", () => {
 
         // A failure: Inertia finishes the request with no update and no cancel.
         postOptions(0).onFinish?.();
-        await flushPromises();
+        await settle();
 
         expect(submitted()).toHaveLength(0);
         expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeUndefined();
 
         await wrapper.find("form").trigger("submit");
-        await flushPromises();
+        await settle();
 
         expect(hoisted.post).toHaveBeenCalledTimes(2);
         expect(submitted()).toHaveLength(0);
@@ -455,7 +455,7 @@ describe("a section withheld again by the response to a failed submit", () => {
         const gone = formNode(true);
         gone.children = gone.children!.slice(0, 1);
         await wrapper.setProps({ node: gone });
-        await flushPromises();
+        await settle();
 
         // A rebuild the form did not send drops a field the reader sees, so the
         // form keeps drawing it and asks for itself; its answer is what drops
