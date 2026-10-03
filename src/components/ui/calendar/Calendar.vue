@@ -98,7 +98,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
   </DefineYearTemplate>
 
   <!--
-    reka names the root ("Event Date, September 2026") but leaves it a roleless
+    oriel edit (ADR-0027 date amendment): role="group" on the root. reka names the root ("Event Date, September 2026") but leaves it a roleless
     div, and an accessible name on a generic element is ignored by assistive tech,
     which axe reports as a serious `aria-prohibited-attr` needs-review. The name is
     worth keeping — it is the only place the month and year context is announced as
