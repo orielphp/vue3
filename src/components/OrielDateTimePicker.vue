@@ -55,6 +55,9 @@ const props = withDefaults(
         hoursStep?: number;
         minutesStep?: number;
         secondsStep?: number;
+        // The author's raw bag for the button that opens the calendar, drawn on the vendored
+        // trigger only.
+        extraTriggerAttributes?: Record<string, unknown>;
         node?: OrielNode;
     }>(),
     { native: true, seconds: true },
@@ -254,6 +257,7 @@ const triggerLabel = computed(() => {
                             :aria-required="required || undefined"
                             :aria-invalid="error ? true : undefined"
                             :aria-describedby="describedBy"
+                            v-bind="extraTriggerAttributes"
                         >
                             <CalendarIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
                             {{ triggerLabel }}
