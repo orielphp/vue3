@@ -504,7 +504,7 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     function grab(key: string): void {
-        if (!isReorderableColumn(key) || grabbedGroup.value !== null) {
+        if (!isReorderableColumn(key)) {
             return;
         }
 
@@ -597,7 +597,7 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     function grabGroup(index: number): void {
-        if (!isReorderableGroup(index) || grabbedKey.value !== null) {
+        if (!isReorderableGroup(index)) {
             return;
         }
 
