@@ -116,6 +116,7 @@ function onUnits(value: string): void {
                     :aria-required="required || undefined"
                     :aria-invalid="error ? true : undefined"
                     :aria-describedby="describedBy"
+                    v-bind="extraInputAttributes"
                     @update:model-value="onNative"
                     @blur="blurred()"
                 />

@@ -61,6 +61,7 @@ const { model, error, errors, validate } = useOrielField<boolean>(() => props.na
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="describedBy"
+                v-bind="extraInputAttributes"
                 @update:model-value="live && validate()"
             />
         </template>

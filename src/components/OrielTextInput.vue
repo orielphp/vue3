@@ -73,6 +73,7 @@ const { model, error, errors, blurred } = useOrielField<string | number>(() => p
                     :aria-required="required || undefined"
                     :aria-invalid="error ? true : undefined"
                     :aria-describedby="describedBy"
+                    v-bind="extraInputAttributes"
                     @blur="blurred()"
                 />
             </OrielAffixes>

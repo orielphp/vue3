@@ -3468,6 +3468,25 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
+    "nodes/field-input-bags.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/field-input-bags.json") } });
+        const reach = (id: string) => wrapper.get(`[data-testid="${id}"]`);
+
+        // Each field type's bag lands on its own control, and the one wrapper bag stays on the frame.
+        expect(reach("title-control").element.tagName).toBe("INPUT");
+        expect(reach("notes-control").element.tagName).toBe("TEXTAREA");
+        expect(reach("terms-control").attributes("role")).toBe("checkbox");
+        expect(reach("brand-control").attributes("type")).not.toBe("color");
+        expect(reach("due-control").attributes("type")).toBe("date");
+        expect(reach("start-control").attributes("type")).toBe("datetime-local");
+        expect(reach("at-control").attributes("type")).toBe("time");
+        expect(reach("at-control").attributes("data-analytics-id")).toBe("form.at");
+        expect(reach("title-wrapper").attributes("data-slot")).toBe("field");
+        expect(reach("title-control").attributes("data-slot")).not.toBe("field");
+
+        wrapper.unmount();
+    },
+
     "nodes/radio.json": () => {
         const node = loadFixture<OrielNode>("nodes/radio.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

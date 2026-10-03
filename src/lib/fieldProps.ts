@@ -32,6 +32,12 @@ export interface OrielFieldProps {
      * same reason as `hint`.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
+    /**
+     * Author-supplied attributes on the field's own control, v5's `extraInputAttributes()`, sent by
+     * the field types v5 gives the setter. Raw, like the wrapper bag. Each adapter binds it on its
+     * control after its own attributes, so the author's key wins.
+     */
+    extraInputAttributes?: Record<string, unknown>;
 }
 
 /**
