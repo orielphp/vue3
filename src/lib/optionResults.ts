@@ -20,7 +20,7 @@ export const CREATED_OPTION_TOKEN_KEY = "_oriel_option_token";
 
 export interface CreatedOptionPair {
     token: string;
-    value: string | number;
+    value: string | number | bigint;
     label: string;
 }
 
@@ -70,7 +70,7 @@ function isPair(value: unknown): value is CreatedOptionPair {
 
     return (
         typeof pair.token === "string"
-        && (typeof pair.value === "string" || typeof pair.value === "number")
+        && (typeof pair.value === "string" || typeof pair.value === "number" || typeof pair.value === "bigint")
         && typeof pair.label === "string"
     );
 }

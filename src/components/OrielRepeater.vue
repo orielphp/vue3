@@ -171,7 +171,7 @@ const collection = useItemCollection<unknown>({
         // Only a relationship-backed repeater's expanded items carry one; the template never does,
         // so a row made from it is a create by construction.
         recordKey:
-            typeof node.props?.recordKey === "string" || typeof node.props?.recordKey === "number"
+            typeof node.props?.recordKey === "string" || typeof node.props?.recordKey === "number" || typeof node.props?.recordKey === "bigint"
                 ? node.props.recordKey
                 : undefined,
     }),

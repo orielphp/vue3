@@ -10,7 +10,7 @@ export default {
  * makes `vite build`'s dts pass report TS4025 while still exiting zero.
  */
 export interface SelectOption {
-    value: string | number;
+    value: string | number | bigint;
     label: string;
 }
 
@@ -76,7 +76,7 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     placeholder?: string;
     options?: SelectOption[];
     selectedOptions?: SelectOption[];
-    default?: string | number | Array<string | number>;
+    default?: string | number | bigint | Array<string | number | bigint>;
     multiple?: boolean;
     searchable?: boolean;
     optionsUrl?: string;
@@ -104,12 +104,12 @@ const hasError = computed(() => errors.value.length > 0);
 
 // The selected values, normalized: a multiple select holds a list, a single select one scalar
 // mapped to a zero-or-one list.
-const values = computed<Array<string | number>>(() => {
+const values = computed<Array<string | number | bigint>>(() => {
     if (props.multiple) {
-        return Array.isArray(model.value) ? (model.value as Array<string | number>) : [];
+        return Array.isArray(model.value) ? (model.value as Array<string | number | bigint>) : [];
     }
 
-    return model.value === "" || model.value === undefined || model.value === null ? [] : [model.value as string | number];
+    return model.value === "" || model.value === undefined || model.value === null ? [] : [model.value as string | number | bigint];
 });
 
 function commitModel(value: unknown): void {
@@ -125,8 +125,8 @@ function commitModel(value: unknown): void {
 // Reka's SelectRoot shows the placeholder only with no value, but form state uses "" for no
 // selection, so "" maps to undefined for the control and back to "" for the form, keeping a
 // required, unselected field empty.
-const selected = computed<string | number | undefined>({
-    get: () => (model.value === "" || model.value === undefined || model.value === null ? undefined : (model.value as string | number)),
+const selected = computed<string | number | bigint | undefined>({
+    get: () => (model.value === "" || model.value === undefined || model.value === null ? undefined : (model.value as string | number | bigint)),
     set: (value) => {
         model.value = value ?? "";
     },
@@ -146,7 +146,7 @@ const created = ref<SelectOption[]>([]);
 // edited option is usually the wire's own and props are not ours to mutate, so the new label rides
 // an overrides map applied where the lists are composed, covering wire, created and async options
 // alike.
-const editedLabels = ref(new Map<string | number, string>());
+const editedLabels = ref(new Map<string | number | bigint, string>());
 
 /**
  * Bumped when an edit changes a label, and used to key the control so it remounts. The narrowest
@@ -226,7 +226,7 @@ const combo = useOptionsCombobox({
 
 // Every pair ever seen (static options, selectedOptions, async results), so a chip or the single
 // input can label any current value without a fetch. The raw value is the fallback.
-const knownLabels = ref(new Map<string | number, string>());
+const knownLabels = ref(new Map<string | number | bigint, string>());
 
 function learn(options: readonly ComboOption[] | undefined): void {
     if (!options?.length) {
@@ -248,7 +248,7 @@ watch(async.results, learn);
 watch(() => props.options, learn);
 watch(() => props.selectedOptions, learn);
 
-function labelFor(value: string | number): string {
+function labelFor(value: string | number | bigint): string {
     return knownLabels.value.get(value) ?? String(value);
 }
 
@@ -262,7 +262,7 @@ function onTablePick(keys: string[], labels: Map<string, string>): void {
     commitModel(props.multiple ? typed : (typed[0] ?? ""));
 }
 
-function removeLabelFor(value: string | number): string {
+function removeLabelFor(value: string | number | bigint): string {
     return (props.translations?.remove ?? "Remove :label").replaceAll(":label", labelFor(value));
 }
 
@@ -470,7 +470,7 @@ const comboModel = computed<unknown>({
     },
 });
 
-function removeValue(value: string | number): void {
+function removeValue(value: string | number | bigint): void {
     commitModel(values.value.filter((candidate) => candidate !== value));
 }
 
@@ -658,7 +658,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     :id="id"
                     ref="inputRef"
                     v-model="query"
-                    :display-value="multiple ? () => '' : (value: unknown) => (value === null || value === undefined || value === '' ? '' : labelFor(value as string | number))"
+                    :display-value="multiple ? () => '' : (value: unknown) => (value === null || value === undefined || value === '' ? '' : labelFor(value as string | number | bigint))"
                     :placeholder="values.length === 0 ? placeholder : undefined"
                     :disabled="disabled"
                     :aria-required="required || undefined"

@@ -25,6 +25,7 @@ import type { SelectionPayload } from "@/composables/orielSelection";
 import { postFormSave } from "@/lib/formSave";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { bareTemplateNameFor, templateNameFor } from "@/lib/itemFields";
+import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { precognitionGuard } from "@/lib/precognition";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
@@ -224,7 +225,7 @@ const initialData: Record<string, FieldValue> = {};
 collectFieldData(props.node, activeRegistry, initialData);
 
 // What this form seeded at first paint, before any prefill: a field still holding it is untouched.
-const seeded = JSON.stringify(initialData);
+const seeded = stringifyJson(initialData);
 const prefilled = new Set(Object.keys(props.prefill ?? {}));
 
 // A prefill overrides the registry defaults for the fields it names, leaving any
@@ -765,9 +766,9 @@ function reevaluateModal(url: string, name: string | null, action: string): void
 let opening = false;
 
 function untouchedFields(): string[] {
-    const first = JSON.parse(seeded) as Record<string, unknown>;
+    const first = parseJson(seeded) as Record<string, unknown>;
 
-    return [...formKeys].filter((name) => !prefilled.has(name) && JSON.stringify(fields[name]) === JSON.stringify(first[name]));
+    return [...formKeys].filter((name) => !prefilled.has(name) && stringifyJson(fields[name]) === stringifyJson(first[name]));
 }
 
 function reevaluateHeldValues(): void {
@@ -986,7 +987,7 @@ function rollBack(sent: Record<string, unknown>): void {
             continue;
         }
 
-        if (JSON.stringify(fields[name]) === JSON.stringify(value)) {
+        if (stringifyJson(fields[name]) === stringifyJson(value)) {
             fields[name] = committed[name];
         }
     }
@@ -1422,7 +1423,7 @@ function divergesFrom(next: OrielNode): boolean {
             !parkedNow.has(name) &&
             Object.prototype.hasOwnProperty.call(seeds, name) &&
             Object.prototype.hasOwnProperty.call(fields, name) &&
-            JSON.stringify(fields[name]) !== JSON.stringify(seeds[name]),
+            stringifyJson(fields[name]) !== stringifyJson(seeds[name]),
     );
 }
 

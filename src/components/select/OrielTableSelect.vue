@@ -19,8 +19,8 @@ import type { OrielNode } from "@/protocol";
 const props = defineProps<{
     action: OrielNode;
     name?: string;
-    values: Array<string | number>;
-    labelFor: (value: string | number) => string;
+    values: Array<string | number | bigint>;
+    labelFor: (value: string | number | bigint) => string;
     multiple?: boolean;
     placeholder?: string;
     badge?: boolean;
