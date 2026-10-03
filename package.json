@@ -65,7 +65,7 @@
         "@tiptap/suggestion": "^3.31.2",
         "@types/node": "^26.6.4",
         "@types/sortablejs": "^1.15.8",
-        "@vitejs/plugin-vue": "^6.0.7",
+        "@vitejs/plugin-vue": "^6.0.9",
         "@vue/test-utils": "^2.4.11",
         "chart.js": "^4.5.1",
         "cropperjs": "^1.6.2",
