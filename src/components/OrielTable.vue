@@ -1673,8 +1673,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             class="border-x border-border last:border-e-0"
                             :class="headerClass(cell.group)"
                             data-slot="table-header-group"
-                            :data-oriel-top-id="isReorderableGroup(cell.groupIndex) ? `group:${cell.groupIndex}` : undefined"
                             v-bind="cell.group.extraHeaderAttributes"
+                            :data-oriel-top-id="isReorderableGroup(cell.groupIndex) ? `group:${cell.groupIndex}` : undefined"
                         >
                             <span class="inline-flex items-center gap-1">
                                 <button
