@@ -24,6 +24,9 @@ interface CellColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
+    // The author's raw bag for each <img>, bound after the renderer's own attributes so the author's
+    // key wins, as the bag rule has it.
+    extraImgAttributes?: Record<string, unknown>;
     // Click to copy, on a colour swatch or a text cell.
     copyable?: boolean;
     copyMessage?: string;
@@ -288,12 +291,13 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
             :alt="image.alt"
             :class="stackImageClass"
             :style="imageStyle"
+            v-bind="column.extraImgAttributes"
         >
         <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
     </div>
 
     <!-- Image cell: a plain img with a required, always-present alt. -->
-    <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle">
+    <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" v-bind="column.extraImgAttributes">
 
     <!--
       Rich content, sanitised on the server (see richHtml above). It renders before the tooltip

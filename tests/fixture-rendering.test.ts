@@ -2177,6 +2177,31 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
+    "nodes/table-image-bags.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-image-bags.json") } });
+        const img = wrapper.find("img");
+        const cell = wrapper.find('td[data-testid="avatar-cell"]');
+
+        // The image bag lands on the <img>, the cell bag on the <td> around it, and neither leaks.
+        expect(img.attributes("data-testid")).toBe("avatar-img");
+        expect(img.attributes("loading")).toBe("lazy");
+        expect(cell.exists()).toBe(true);
+        expect(cell.find("img").exists()).toBe(true);
+        expect(cell.attributes("loading")).toBeUndefined();
+
+        wrapper.unmount();
+    },
+
+    "nodes/infolist-image-bags.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/infolist-image-bags.json") } });
+
+        expect(wrapper.find("img").attributes("data-testid")).toBe("avatar-img");
+        expect(wrapper.find("img").attributes("loading")).toBe("lazy");
+        expect(wrapper.find('[data-slot="entry"]').attributes("data-testid")).toBe("avatar-wrapper");
+
+        wrapper.unmount();
+    },
+
     "nodes/table-content-grid.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-content-grid.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
