@@ -63,6 +63,7 @@ describe("a cross-origin non-visit call", () => {
             expect(init.credentials).toBe("omit");
             expect(headerNames(init)).not.toContain("x-xsrf-token");
             expect(headerNames(init)).not.toContain("x-csrf-token");
+            expect(headerNames(init)).not.toContain("x-requested-with");
             expect(init.body).toBe(JSON.stringify({ a: 1 }));
         },
     );
@@ -93,6 +94,7 @@ describe("a cross-origin non-visit call", () => {
         expect(init.credentials).toBe("omit");
         expect(headerNames(init)).not.toContain("content-type");
         expect(headerNames(init)).not.toContain("x-xsrf-token");
+        expect(headerNames(init)).not.toContain("x-requested-with");
     });
 
     it("classifies a failure exactly as the shared contract does", async () => {
