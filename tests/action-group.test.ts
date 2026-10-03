@@ -357,3 +357,54 @@ describe("OrielActionGroup confirmation", () => {
         wrapper.unmount();
     });
 });
+
+describe("the author's trigger bag", () => {
+    const item = (label: string): OrielNode => ({ type: "action", props: { label, action: "/x" } });
+
+    it("reaches a labelled trigger as written, the class layered on the renderer's own", () => {
+        const wrapper = mountGroup(
+            groupNode([item("Archive")], { label: "Manage", extraAttributes: { "data-testid": "menu-trigger", onclick: "void 0", class: "author-class" } }),
+        );
+        const trigger = wrapper.get("button");
+
+        expect(trigger.attributes("data-testid")).toBe("menu-trigger");
+        expect(trigger.attributes("onclick")).toBe("void 0");
+        expect(trigger.classes()).toContain("author-class");
+        expect(trigger.classes()).toContain("gap-1");
+    });
+
+    it("reaches the icon trigger of a group with no label, and a plain group draws none of it", () => {
+        const bagged = mountGroup(groupNode([item("Archive")], { extraAttributes: { "data-testid": "icon-trigger" } }));
+        const plain = mountGroup(groupNode([item("Archive")]));
+
+        expect(bagged.get("button").attributes("data-testid")).toBe("icon-trigger");
+        expect(bagged.get("button").attributes("aria-label")).toBe("Open menu");
+        expect(plain.get("button").attributes("data-testid")).toBeUndefined();
+    });
+
+    it("lets the author's key beat the renderer's own on the trigger", () => {
+        const wrapper = mountGroup(groupNode([item("Archive")], { extraAttributes: { "aria-label": "Row menu" } }));
+
+        expect(wrapper.get("button").attributes("aria-label")).toBe("Row menu");
+    });
+
+    it("reaches a nested group's submenu trigger and not its parent's trigger or its items", async () => {
+        const wrapper = mountGroup(
+            groupNode(
+                [
+                    { type: "action-group", props: { label: "More", extraAttributes: { "data-testid": "submenu-trigger" } }, children: [item("Inner")] },
+                    item("Outer"),
+                ],
+                { label: "Manage" },
+            ),
+        );
+
+        await openMenu(wrapper);
+
+        const sub = document.body.querySelector('[data-slot="dropdown-menu-sub-trigger"]')!;
+
+        expect(sub.getAttribute("data-testid")).toBe("submenu-trigger");
+        expect(wrapper.get("button").attributes("data-testid")).toBeUndefined();
+        expect(menuItem("Outer").getAttribute("data-testid")).toBeNull();
+    });
+});
