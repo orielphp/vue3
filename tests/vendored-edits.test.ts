@@ -17,7 +17,7 @@ const REGISTRY = [
     file: "src/components/ui/calendar/Calendar.vue",
     marker: "oriel edit (ADR-0027 date amendment)",
     ground: "accessibility",
-    proof: ['aria-label="Month"', 'aria-label="Year"'],
+    proof: ['aria-label="Month"', 'aria-label="Year"', 'role="group"'],
   },
   {
     file: "src/components/ui/dialog/DialogContent.vue",
