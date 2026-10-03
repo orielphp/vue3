@@ -27,6 +27,8 @@ const props = defineProps<{
     extraEntryWrapperAttributes?: Record<string, unknown>;
     circular?: boolean;
     size?: string;
+    /** Forwarded to the <img> through the cell; the author's raw bag. */
+    extraImgAttributes?: Record<string, unknown>;
 }>();
 
 const blank = computed(() => isBlank(props.value));
@@ -47,6 +49,6 @@ const blank = computed(() => isBlank(props.value));
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
-        <OrielTableCell :column="{ key: label, type: 'image', circular, size, tooltip }" :value="value" />
+        <OrielTableCell :column="{ key: label, type: 'image', circular, size, tooltip, extraImgAttributes }" :value="value" />
     </OrielEntryFrame>
 </template>
