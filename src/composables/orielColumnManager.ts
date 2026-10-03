@@ -191,6 +191,14 @@ export function useColumnManager<T extends ManagerColumn>(
 
     let orderAtGrab: string[] | null = null;
 
+    // A change made while something is grabbed (a reset, a drag, a view, the grabbed control leaving
+    // the run) ends the grab without restoring, so Escape can never undo what came after it.
+    function releaseGrab(): void {
+        grabbedKey.value = null;
+        grabbedGroup.value = null;
+        orderAtGrab = null;
+    }
+
     // Persist only a genuine customisation: the default state clears the key rather than writing
     // it, so reset() removes it and an untouched table stores nothing. Synchronous so a reload
     // sees the write.
@@ -254,6 +262,25 @@ export function useColumnManager<T extends ManagerColumn>(
         return keepsGroupsWhole(keys) ? keys : declarationOrder();
     }
 
+    // A stored or viewed order read against the live columns: a key that no longer exists or repeats
+    // is dropped, and a column the order leaves out is seated after the last present member of its
+    // own group, so a view that predates a new member keeps its group, and any other goes to the
+    // tail in declaration order.
+    function reconcileOrder(stored: readonly string[]): string[] {
+        const present = new Set(declarationOrder());
+        const result = [...new Set(stored.filter((key) => present.has(key)))];
+        const groups = options.groups?.() ?? [];
+
+        for (const key of declarationOrder().filter((candidate) => !result.includes(candidate))) {
+            const members = groups.find((group) => group.includes(key)) ?? [];
+            const anchor = result.reduce((last, candidate, index) => (members.includes(candidate) ? index : last), -1);
+
+            result.splice(anchor === -1 ? result.length : anchor + 1, 0, key);
+        }
+
+        return wholeOrDeclared(sanitizeOrder(result));
+    }
+
     // Applies a stored preference over the defaults, reconciled against the live column set: a
     // stored key that no longer exists is dropped, a new column is appended in declaration order
     // (hidden if hidden-by-default and the stored state predates it), and the order is sanitized
@@ -266,12 +293,9 @@ export function useColumnManager<T extends ManagerColumn>(
             return;
         }
 
-        const declaration = declarationOrder();
-        const present = new Set(declaration);
-        const kept = persisted.order.filter((key) => present.has(key));
-        const appended = declaration.filter((key) => !kept.includes(key));
+        const present = new Set(declarationOrder());
 
-        order.value = wholeOrDeclared(sanitizeOrder([...kept, ...appended]));
+        order.value = reconcileOrder(persisted.order);
 
         const known = new Set(persisted.order);
         const nextHidden = new Set(persisted.hidden.filter((key) => present.has(key)));
@@ -297,12 +321,10 @@ export function useColumnManager<T extends ManagerColumn>(
      * layout, so it resets, which is why the caller passes the payload rather than two lists.
      */
     function applyViewColumns(view: { order?: string[]; hidden?: string[] }): void {
-        const declaration = declarationOrder();
-        const present = new Set(declaration);
-        const kept = (view.order ?? []).filter((key) => present.has(key));
-        const appended = declaration.filter((key) => !kept.includes(key));
+        const present = new Set(declarationOrder());
 
-        order.value = wholeOrDeclared(sanitizeOrder([...kept, ...appended]));
+        releaseGrab();
+        order.value = reconcileOrder(view.order ?? []);
         hidden.value = new Set((view.hidden ?? []).filter((key) => present.has(key)));
     }
 
@@ -350,6 +372,16 @@ export function useColumnManager<T extends ManagerColumn>(
         return blocks.value.some((block) => block.id === `group:${index}`);
     }
 
+    watch(
+        [blocks, reorderableColumns],
+        () => {
+            if ((grabbedGroup.value !== null && !isReorderableGroup(grabbedGroup.value)) || (grabbedKey.value !== null && !isReorderableColumn(grabbedKey.value))) {
+                releaseGrab();
+            }
+        },
+        { flush: "sync" },
+    );
+
     function isHidden(key: string): boolean {
         return hidden.value.has(key);
     }
@@ -365,6 +397,7 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     function reset(): void {
+        releaseGrab();
         order.value = declarationOrder();
         hidden.value = defaultHidden();
     }
@@ -426,6 +459,11 @@ export function useColumnManager<T extends ManagerColumn>(
     // pinned positions. Anything that is not a permutation of the current run is ignored, so a
     // stray drag can never drop or duplicate a column.
     function applyReorderableOrder(sequence: string[]): void {
+        releaseGrab();
+        placeRun(sequence);
+    }
+
+    function placeRun(sequence: string[]): void {
         const current = reorderableColumns.value.map((column) => column.key);
 
         if (sequence.length !== current.length || !current.every((key) => sequence.includes(key))) {
@@ -439,6 +477,11 @@ export function useColumnManager<T extends ManagerColumn>(
     // permutation of the current stops is ignored, so a stray drag, or an id naming a member
     // inside a group, can never split a group or drop a column.
     function applyBlockOrder(ids: string[]): void {
+        releaseGrab();
+        placeBlocks(ids);
+    }
+
+    function placeBlocks(ids: string[]): void {
         const current = blocks.value;
         const byId = new Map(current.map((block) => [block.id, block]));
 
@@ -446,7 +489,7 @@ export function useColumnManager<T extends ManagerColumn>(
             return;
         }
 
-        applyReorderableOrder(ids.flatMap((id) => byId.get(id)!.keys));
+        placeRun(ids.flatMap((id) => byId.get(id)!.keys));
     }
 
     function announce(key: keyof typeof ANNOUNCEMENT_FALLBACK, columnKey: string): void {
@@ -535,6 +578,15 @@ export function useColumnManager<T extends ManagerColumn>(
         }, 0);
     }
 
+    // Another grip was pressed while a grab is held: say where the held one is rather than nothing.
+    function reannounceGrab(): void {
+        if (grabbedGroup.value !== null) {
+            announceGroup("reorderGrabbed", grabbedGroup.value);
+        } else if (grabbedKey.value !== null) {
+            announce("reorderGrabbed", grabbedKey.value);
+        }
+    }
+
     function announceGroup(key: keyof typeof ANNOUNCEMENT_FALLBACK, index: number): void {
         const ids = blocks.value.map((block) => block.id);
 
@@ -600,7 +652,7 @@ export function useColumnManager<T extends ManagerColumn>(
         const [moved] = ids.splice(at, 1);
 
         ids.splice(target, 0, moved!);
-        applyBlockOrder(ids);
+        placeBlocks(ids);
         announceGroup("reorderMoved", index);
     }
 
@@ -618,6 +670,8 @@ export function useColumnManager<T extends ManagerColumn>(
                 actions.drop();
             } else if (state.free) {
                 actions.grab();
+            } else {
+                reannounceGrab();
             }
 
             return;

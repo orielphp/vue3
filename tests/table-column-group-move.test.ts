@@ -173,6 +173,102 @@ describe("moving a group from the keyboard", () => {
     });
 });
 
+describe("what the review of the group move found", () => {
+    it("draws no column twice and splits no group when a stored or viewed order repeats a key", () => {
+        window.localStorage.setItem("oriel:columns:repeat", JSON.stringify({ order: ["b", "c", "a", "d", "e", "b"], hidden: [] }));
+        const manager = managed("repeat");
+
+        manager.hydrate();
+
+        expect(keys(manager)).toEqual(["b", "c", "a", "d", "e"]);
+
+        manager.applyViewColumns({ order: ["a", "d", "e", "b", "c", "a"] });
+
+        expect(keys(manager)).toEqual(["a", "d", "e", "b", "c"]);
+        expect(manager.blocks.value.map((block) => block.id)).toEqual(["column:a", "group:1", "group:0"]);
+    });
+
+    it("keeps a view's group order when it leaves out one member, seating the member beside its group", () => {
+        const manager = managed("missing");
+
+        manager.applyViewColumns({ order: ["d", "e", "b", "a"] });
+
+        expect(keys(manager)).toEqual(["d", "e", "b", "c", "a"]);
+
+        // POSITIVE CONTROL: a member of an absent group goes to the tail, in declaration order.
+        manager.applyViewColumns({ order: ["a"] });
+
+        expect(keys(manager)).toEqual(["a", "b", "c", "d", "e"]);
+
+        window.localStorage.setItem("oriel:columns:missing-stored", JSON.stringify({ order: ["e", "d", "c", "a"], hidden: [] }));
+        const stored = managed("missing-stored");
+
+        stored.hydrate();
+
+        expect(keys(stored)).toEqual(["e", "d", "c", "b", "a"]);
+    });
+
+    it("lets go of a group grab when the group leaves the run, so the other grips still work", () => {
+        const manager = managed("lost", {}, [{ key: "a" }, { key: "b", toggleable: true }, { key: "c", toggleable: true }, { key: "d" }, { key: "e" }]);
+
+        press(manager, 0, " ");
+        manager.toggle("b");
+        manager.toggle("c");
+
+        expect(manager.grabbedGroup.value).toBeNull();
+
+        press(manager, 1, " ");
+
+        expect(manager.grabbedGroup.value).toBe(1);
+    });
+
+    it("lets go of a column grab when the column is hidden", () => {
+        const manager = managed("lost-column", {}, [{ key: "a", toggleable: true }, { key: "b" }, { key: "c" }, { key: "d" }, { key: "e" }]);
+
+        manager.onReorderKeydown(new KeyboardEvent("keydown", { key: " " }), "a");
+        manager.toggle("a");
+
+        expect(manager.grabbedKey.value).toBeNull();
+    });
+
+    it("drops the grab when a reset, a drag or a view changes the order under it, so Escape cannot undo that change", () => {
+        const reset = managed("reset");
+
+        reset.applyBlockOrder(["group:1", "column:a", "group:0"]);
+        press(reset, 0, " ");
+        reset.reset();
+        press(reset, 0, "Escape");
+
+        expect(keys(reset)).toEqual(["a", "b", "c", "d", "e"]);
+
+        const dragged = managed("dragged");
+
+        press(dragged, 1, " ");
+        dragged.applyReorderableOrder(["b", "c", "a", "d", "e"]);
+        press(dragged, 1, "Escape");
+
+        expect(keys(dragged)).toEqual(["b", "c", "a", "d", "e"]);
+
+        const viewed = managed("viewed");
+
+        press(viewed, 0, " ");
+        viewed.applyViewColumns({ order: ["d", "e", "a", "b", "c"] });
+        press(viewed, 0, "Escape");
+
+        expect(keys(viewed)).toEqual(["d", "e", "a", "b", "c"]);
+    });
+
+    it("says where the held grab is when another grip is pressed meanwhile", () => {
+        const manager = managed("refused-grab");
+
+        press(manager, 0, " ");
+        manager.announcement.value = "";
+        manager.onReorderKeydown(new KeyboardEvent("keydown", { key: " " }), "a");
+
+        expect(manager.announcement.value).toBe("Grabbed Two. Position 2 of 3. Use arrow keys to move, space to drop, escape to cancel.");
+    });
+});
+
 describe("applying a new order of the stops", () => {
     it("moves each group whole to where it was dropped", () => {
         const manager = managed("apply");
@@ -298,6 +394,12 @@ describe("the group row of a mounted table", () => {
         });
 
         expect(grips(wrapper).map((grip) => grip.attributes("aria-label"))).toEqual(["Reorder Delivery"]);
+    });
+
+    it("keeps the group's drag id when the author's header bag names the same attribute", () => {
+        const wrapper = table({ columnGroups: [{ ...GROUPS[0], extraHeaderAttributes: { "data-oriel-top-id": "mine" } }, GROUPS[1]] });
+
+        expect(wrapper.findAll("[data-oriel-top-id]").map((cell) => cell.attributes("data-oriel-top-id"))).toEqual(["column:customer", "group:0", "group:1"]);
     });
 
     it("saves a moved group's order in the view's column state, the same list as any reorder", async () => {
