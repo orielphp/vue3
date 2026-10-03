@@ -25,7 +25,7 @@ const ROWS = [
 
 const PAGINATION = { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10] };
 
-function table(columns: Array<Record<string, unknown>>, overrides: Record<string, unknown> = {}) {
+function table(columns: Array<{ key: string } & Record<string, unknown>>, overrides: Record<string, unknown> = {}) {
     return mount(OrielTable, {
         attachTo: document.body,
         props: { id: "people", columns, rows: ROWS, pagination: PAGINATION, ...overrides },
