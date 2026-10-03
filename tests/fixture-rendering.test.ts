@@ -3436,6 +3436,23 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Select a date");
     },
 
+    "nodes/date-picker-trigger-bag.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/date-picker-trigger-bag.json") } });
+
+        // Two bags, two elements: the trigger button and the field wrapper around it.
+        expect(wrapper.find('[data-slot="popover-trigger"]').attributes("data-testid")).toBe("open-calendar");
+        expect(wrapper.find('[data-slot="field"]').attributes("data-testid")).toBe("due-wrapper");
+        expect(wrapper.findAll('[data-testid="open-calendar"]')).toHaveLength(1);
+        wrapper.unmount();
+    },
+
+    "nodes/date-time-picker-trigger-bag.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/date-time-picker-trigger-bag.json") } });
+
+        expect(wrapper.find('[data-slot="popover-trigger"]').attributes("data-testid")).toBe("open-calendar");
+        wrapper.unmount();
+    },
+
     "nodes/radio.json": () => {
         const node = loadFixture<OrielNode>("nodes/radio.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

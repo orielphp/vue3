@@ -44,6 +44,9 @@ const props = withDefaults(
         disabledDates?: string[];
         firstDayOfWeek?: number | null;
         locale?: string;
+        // The author's raw bag for the button that opens the calendar, drawn on the vendored
+        // trigger only.
+        extraTriggerAttributes?: Record<string, unknown>;
         node?: OrielNode;
     }>(),
     { native: true },
@@ -179,6 +182,7 @@ const triggerLabel = computed(() => {
                             :aria-required="required || undefined"
                             :aria-invalid="error ? true : undefined"
                             :aria-describedby="describedBy"
+                            v-bind="extraTriggerAttributes"
                         >
                             <!--
                               An always-present decorative icon, so an empty trigger does not
