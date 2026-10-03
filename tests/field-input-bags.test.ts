@@ -19,9 +19,9 @@ installConsoleGuard();
 
 const BAG = { "data-testid": "the-control", onfocus: "void 0", class: "author-class" };
 
-// Each field type and the selector of the element its bag must reach.
 const OPTIONS = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
 
+// Each field type and the selector of the element its bag must reach.
 // One bag, applied to every option's own control, as v5 applies it.
 const MULTI: Array<[string, OrielNode["type"], Record<string, unknown>, string]> = [
     ["a radio group", "radio", { options: OPTIONS }, "button[role='radio']"],
@@ -37,6 +37,12 @@ const CONTROLS: Array<[string, OrielNode["type"], Record<string, unknown>, strin
     ["a native date picker", "date-picker", {}, "input[type='date']"],
     ["a native date and time picker", "date-time-picker", {}, "input[type='datetime-local']"],
     ["a native time picker", "time-picker", {}, "input[type='time']"],
+    // v5 binds its native <select>; the listbox trigger and the combobox input carry the label's
+    // `for` here, so they are the element the bag reaches.
+    ["a plain select's trigger", "select", { options: OPTIONS }, "button[role='combobox']"],
+    ["a searchable select's input", "select", { options: OPTIONS, searchable: true }, "input[role='combobox']"],
+    ["a tags input", "tags-input", {}, "input"],
+    ["a file upload's file input", "file-upload", { uploadUrl: "/uploads" }, "input[type='file']"],
 ];
 
 function field(type: OrielNode["type"], extra: Record<string, unknown>) {

@@ -883,6 +883,7 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
                         :aria-labelledby="labelledBy"
                         :aria-invalid="displayErrors ? true : undefined"
                         :aria-describedby="describedBy"
+                        v-bind="extraInputAttributes"
                         @change="onPick"
                     >
                 </label>
