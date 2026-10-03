@@ -38,6 +38,16 @@ export interface UseColumnManagerOptions {
     // holds keeps each group's members side by side: a move that would split one is refused, and
     // a stored or viewed order that splits one gives way to the declared order.
     groups?: () => readonly (readonly string[])[];
+    // The heading of each group, by the same index, for the announcements a group block moves
+    // under.
+    groupLabels?: () => readonly string[];
+}
+
+// One stop in the top level of the reorder run: an ungrouped column, or a group's drawn members
+// moving as a unit. The id is `column:<key>` or `group:<index>`.
+export interface ReorderBlock {
+    id: string;
+    keys: string[];
 }
 
 export interface OrielColumnManager<T extends ManagerColumn> {
@@ -50,17 +60,22 @@ export interface OrielColumnManager<T extends ManagerColumn> {
     toggleableColumns: ComputedRef<T[]>;
     reorderableColumns: ComputedRef<T[]>;
     grabbedKey: Ref<string | null>;
+    grabbedGroup: Ref<number | null>;
+    blocks: ComputedRef<ReorderBlock[]>;
     announcement: Ref<string>;
     isHidden: (key: string) => boolean;
     isOffScreen: (key: string) => boolean;
     isReorderableColumn: (key: string) => boolean;
+    isReorderableGroup: (index: number) => boolean;
     toggle: (key: string) => void;
     reset: () => void;
     move: (fromKey: string, toKey: string) => void;
     applyReorderableOrder: (sequence: string[]) => void;
+    applyBlockOrder: (ids: string[]) => void;
     hydrate: () => void;
     applyViewColumns: (view: { order?: string[]; hidden?: string[] }) => void;
     onReorderKeydown: (event: KeyboardEvent, key: string) => void;
+    onGroupReorderKeydown: (event: KeyboardEvent, index: number) => void;
 }
 
 // The English fallbacks for the live-region announcements, matching the server's defaults; the
@@ -171,6 +186,7 @@ export function useColumnManager<T extends ManagerColumn>(
     const order = ref<string[]>(declarationOrder());
     const hidden = ref<Set<string>>(defaultHidden());
     const grabbedKey = ref<string | null>(null);
+    const grabbedGroup = ref<number | null>(null);
     const announcement = ref("");
 
     let orderAtGrab: string[] | null = null;
@@ -307,6 +323,33 @@ export function useColumnManager<T extends ManagerColumn>(
     const hasToggleable = computed(() => toggleableColumns.value.length > 0);
     const isManageable = computed(() => hasReorderable.value || hasToggleable.value);
 
+    // The top level of the reorder run. A group's drawn members are one stop, whole, so a group
+    // moves as a unit and a member never leaves it; an ungrouped column is a stop of its own. A
+    // group with no member on the run (fixed, hidden, off screen) has no stop.
+    const blocks = computed<ReorderBlock[]>(() => {
+        const groupOf = new Map((options.groups?.() ?? []).flatMap((members, index) => members.map((key) => [key, index] as const)));
+        const result: ReorderBlock[] = [];
+
+        for (const column of reorderableColumns.value) {
+            const index = groupOf.get(column.key);
+            const last = result.at(-1);
+
+            if (index === undefined) {
+                result.push({ id: `column:${column.key}`, keys: [column.key] });
+            } else if (last?.id === `group:${index}`) {
+                last.keys.push(column.key);
+            } else {
+                result.push({ id: `group:${index}`, keys: [column.key] });
+            }
+        }
+
+        return result;
+    });
+
+    function isReorderableGroup(index: number): boolean {
+        return blocks.value.some((block) => block.id === `group:${index}`);
+    }
+
     function isHidden(key: string): boolean {
         return hidden.value.has(key);
     }
@@ -392,6 +435,20 @@ export function useColumnManager<T extends ManagerColumn>(
         weave(sequence);
     }
 
+    // Applies a new order of the run's stops (the group row's drag result). Anything that is not a
+    // permutation of the current stops is ignored, so a stray drag, or an id naming a member
+    // inside a group, can never split a group or drop a column.
+    function applyBlockOrder(ids: string[]): void {
+        const current = blocks.value;
+        const byId = new Map(current.map((block) => [block.id, block]));
+
+        if (ids.length !== current.length || new Set(ids).size !== ids.length || !ids.every((id) => byId.has(id))) {
+            return;
+        }
+
+        applyReorderableOrder(ids.flatMap((id) => byId.get(id)!.keys));
+    }
+
     function announce(key: keyof typeof ANNOUNCEMENT_FALLBACK, columnKey: string): void {
         const sequence = reorderableColumns.value.map((column) => column.key);
         const label = columnByKey.value.get(columnKey)?.label ?? columnKey;
@@ -404,7 +461,7 @@ export function useColumnManager<T extends ManagerColumn>(
     }
 
     function grab(key: string): void {
-        if (!isReorderableColumn(key)) {
+        if (!isReorderableColumn(key) || grabbedGroup.value !== null) {
             return;
         }
 
@@ -478,33 +535,124 @@ export function useColumnManager<T extends ManagerColumn>(
         }, 0);
     }
 
-    function onReorderKeydown(event: KeyboardEvent, key: string): void {
+    function announceGroup(key: keyof typeof ANNOUNCEMENT_FALLBACK, index: number): void {
+        const ids = blocks.value.map((block) => block.id);
+
+        announcement.value = tr(key, ANNOUNCEMENT_FALLBACK[key])
+            .replaceAll(":label", options.groupLabels?.()[index] ?? "")
+            .replaceAll(":position", String(ids.indexOf(`group:${index}`) + 1))
+            .replaceAll(":total", String(ids.length));
+    }
+
+    function grabGroup(index: number): void {
+        if (!isReorderableGroup(index) || grabbedKey.value !== null) {
+            return;
+        }
+
+        orderAtGrab = [...order.value];
+        grabbedGroup.value = index;
+        announceGroup("reorderGrabbed", index);
+    }
+
+    function dropGroup(): void {
+        if (grabbedGroup.value === null) {
+            return;
+        }
+
+        announceGroup("reorderDropped", grabbedGroup.value);
+        grabbedGroup.value = null;
+        orderAtGrab = null;
+    }
+
+    function cancelGroup(): void {
+        if (grabbedGroup.value === null) {
+            return;
+        }
+
+        const index = grabbedGroup.value;
+
+        if (orderAtGrab !== null) {
+            order.value = orderAtGrab;
+        }
+
+        announceGroup("reorderCancelled", index);
+        grabbedGroup.value = null;
+        orderAtGrab = null;
+    }
+
+    // One stop at a time among the run's stops. At the run's edge there is no stop to trade
+    // places with, and the announcement stands.
+    function stepGroup(direction: -1 | 1): void {
+        const index = grabbedGroup.value;
+
+        if (index === null) {
+            return;
+        }
+
+        const ids = blocks.value.map((block) => block.id);
+        const at = ids.indexOf(`group:${index}`);
+        const target = at + direction;
+
+        if (at === -1 || target < 0 || target >= ids.length) {
+            return;
+        }
+
+        const [moved] = ids.splice(at, 1);
+
+        ids.splice(target, 0, moved!);
+        applyBlockOrder(ids);
+        announceGroup("reorderMoved", index);
+    }
+
+    // The grab, move, drop and cancel keys, shared by a column's grip and a group's: `grabbed` is
+    // whether this control holds the grab, `free` whether nothing does.
+    function reorderKeydown(
+        event: KeyboardEvent,
+        state: { grabbed: boolean; free: boolean },
+        actions: { grab: () => void; drop: () => void; cancel: () => void; step: (direction: -1 | 1) => void },
+    ): void {
         if (event.key === " " || event.key === "Enter") {
             event.preventDefault();
 
-            if (grabbedKey.value === key) {
-                drop();
-            } else if (grabbedKey.value === null) {
-                grab(key);
+            if (state.grabbed) {
+                actions.drop();
+            } else if (state.free) {
+                actions.grab();
             }
 
             return;
         }
 
-        if (grabbedKey.value !== key) {
+        if (!state.grabbed) {
             return;
         }
 
         if (event.key === "ArrowLeft") {
             event.preventDefault();
-            step(-1);
+            actions.step(-1);
         } else if (event.key === "ArrowRight") {
             event.preventDefault();
-            step(1);
+            actions.step(1);
         } else if (event.key === "Escape") {
             event.preventDefault();
-            cancel();
+            actions.cancel();
         }
+    }
+
+    function onReorderKeydown(event: KeyboardEvent, key: string): void {
+        reorderKeydown(
+            event,
+            { grabbed: grabbedKey.value === key, free: grabbedKey.value === null && grabbedGroup.value === null },
+            { grab: () => grab(key), drop, cancel, step },
+        );
+    }
+
+    function onGroupReorderKeydown(event: KeyboardEvent, index: number): void {
+        reorderKeydown(
+            event,
+            { grabbed: grabbedGroup.value === index, free: grabbedKey.value === null && grabbedGroup.value === null },
+            { grab: () => grabGroup(index), drop: dropGroup, cancel: cancelGroup, step: stepGroup },
+        );
     }
 
     return {
@@ -517,16 +665,21 @@ export function useColumnManager<T extends ManagerColumn>(
         toggleableColumns,
         reorderableColumns,
         grabbedKey,
+        grabbedGroup,
+        blocks,
         announcement,
         isHidden,
         isOffScreen,
         isReorderableColumn,
+        isReorderableGroup,
         toggle,
         reset,
         move,
         applyReorderableOrder,
+        applyBlockOrder,
         hydrate,
         applyViewColumns,
         onReorderKeydown,
+        onGroupReorderKeydown,
     };
 }

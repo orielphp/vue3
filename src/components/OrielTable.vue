@@ -484,10 +484,24 @@ const manager = useColumnManager(columns, tr, {
     reorderable: props.reorderableColumns && !isLayoutMode.value,
     offScreen: (key) => offScreenKeys.value.has(key),
     groups: () => columnGroups.value.map((group) => group.columns),
+    groupLabels: () => columnGroups.value.map((group) => group.label),
 });
-const { visibleColumns, announcement, grabbedKey, onReorderKeydown, toggleableColumns, isHidden, toggle, reset, isReorderableColumn } =
-    manager;
+const {
+    visibleColumns,
+    announcement,
+    grabbedKey,
+    grabbedGroup,
+    onReorderKeydown,
+    onGroupReorderKeydown,
+    toggleableColumns,
+    isHidden,
+    toggle,
+    reset,
+    isReorderableColumn,
+    isReorderableGroup,
+} = manager;
 const headerRowRef = ref<HTMLElement | null>(null);
+const groupRowRef = ref<HTMLElement | null>(null);
 
 // The manager's answer, forced false in layout mode and asserted by tests: "the chrome happens not
 // to render" and "the chrome cannot render" are different guarantees, and only the second survives
@@ -593,7 +607,52 @@ function onColumnDragUpdate(event: Sortable.SortableEvent): void {
 }
 
 function reorderAria(column: TableColumn): string {
-    return tr("reorderColumn", "Reorder :label").replaceAll(":label", column.label ?? column.key);
+    return reorderAriaFor(column.label ?? column.key);
+}
+
+function reorderAriaFor(label: string): string {
+    return tr("reorderColumn", "Reorder :label").replaceAll(":label", label);
+}
+
+// A group moves as one block, by the grip on its heading. Its row holds a cell for every top-level
+// stop, so the drag reads the new order of the stops from that row; the same revert-then-drive-state
+// shape as the column drag, and the manager ignores anything that is not a permutation of the
+// stops, so a group cannot be split or a column dropped by a stray drop.
+let groupDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
+
+useSortable(groupRowRef, [], {
+    watchElement: true,
+    handle: "[data-oriel-group-reorder-handle]",
+    draggable: "[data-oriel-top-id]",
+    animation: 150,
+    onStart: (event: Sortable.SortableEvent) => {
+        groupDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
+    },
+    onUpdate: (event: Sortable.SortableEvent) => {
+        const parent = event.from;
+        const ids = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-top-id]"))
+            .map((element) => element.dataset.orielTopId)
+            .filter((id): id is string => typeof id === "string");
+
+        if (groupDragOrigin !== null) {
+            parent.insertBefore(groupDragOrigin.item, groupDragOrigin.nextSibling);
+            groupDragOrigin = null;
+        }
+
+        manager.applyBlockOrder(ids);
+    },
+});
+
+function handleGroupReorderKeydown(event: KeyboardEvent, index: number): void {
+    onGroupReorderKeydown(event, index);
+
+    if (event.defaultPrevented) {
+        void nextTick(() => {
+            unrefElement(groupRowRef)
+                ?.querySelector<HTMLElement>(`[data-oriel-top-id="group:${index}"] [data-oriel-group-reorder-handle]`)
+                ?.focus();
+        });
+    }
 }
 
 // The keyboard reorder re-renders and relocates the grabbed header cell, dropping focus off its
@@ -890,7 +949,7 @@ const columnSpan = computed(
 // Read off visibleColumns, so a group with nothing on screen has no run and draws nothing.
 const groupOfKey = computed(() => new Map(columnGroups.value.flatMap((group) => group.columns.map((key) => [key, group] as const))));
 const groupHeaderCells = computed(() => {
-    const cells: { key: string; span: number; group?: TableColumnGroup }[] = [];
+    const cells: { key: string; span: number; group?: TableColumnGroup; groupIndex: number }[] = [];
 
     for (const column of visibleColumns.value) {
         const group = groupOfKey.value.get(column.key);
@@ -902,7 +961,7 @@ const groupHeaderCells = computed(() => {
             continue;
         }
 
-        cells.push({ key: column.key, span: 1, group });
+        cells.push({ key: column.key, span: 1, group, groupIndex: group === undefined ? -1 : columnGroups.value.indexOf(group) });
     }
 
     return cells;
@@ -1593,7 +1652,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                   columns are data cells rather than v5's empty <th>: they head nothing, so an empty
                   header would have no name and no cells to be the header of.
                 -->
-                <TableRow v-if="hasGroupHeaderRow" data-slot="table-header-groups-row">
+                <TableRow v-if="hasGroupHeaderRow" ref="groupRowRef" data-slot="table-header-groups-row">
                     <TableCell v-for="n in leadingCellCount" :key="`lead-${n}`" />
                     <template v-for="cell in groupHeaderCells" :key="cell.key">
                         <TableHead
@@ -1603,11 +1662,25 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             class="border-x border-border last:border-e-0"
                             :class="headerClass(cell.group)"
                             data-slot="table-header-group"
+                            :data-oriel-top-id="isReorderableGroup(cell.groupIndex) ? `group:${cell.groupIndex}` : undefined"
                             v-bind="cell.group.extraHeaderAttributes"
                         >
-                            {{ cell.group.label }}
+                            <span class="inline-flex items-center gap-1">
+                                <button
+                                    v-if="isReorderableGroup(cell.groupIndex)"
+                                    type="button"
+                                    class="-ml-1 inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    data-oriel-group-reorder-handle
+                                    :aria-label="reorderAriaFor(cell.group.label)"
+                                    :aria-pressed="grabbedGroup === cell.groupIndex"
+                                    @keydown="handleGroupReorderKeydown($event, cell.groupIndex)"
+                                >
+                                    <GripVertical class="size-4" />
+                                </button>
+                                {{ cell.group.label }}
+                            </span>
                         </TableHead>
-                        <TableCell v-else />
+                        <TableCell v-else :data-oriel-top-id="isReorderableColumn(cell.key) ? `column:${cell.key}` : undefined" />
                     </template>
                     <TableCell v-if="actionsAfterColumns" />
                 </TableRow>
