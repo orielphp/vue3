@@ -95,7 +95,7 @@
         "clsx": "^2.1.1",
         "reka-ui": "^2.10.5",
         "sortablejs": "^1.15.7",
-        "tailwind-merge": "^3.6.0",
+        "tailwind-merge": "^3.7.0",
         "vue-sonner": "^2.0.9"
     },
     "peerDependenciesMeta": {
