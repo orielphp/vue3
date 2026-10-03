@@ -269,6 +269,24 @@ describe("what the review of the group move found", () => {
     });
 });
 
+describe("a drag result that is not a permutation of the run", () => {
+    it("is ignored whether it repeats a column, leaves one out or names a stranger", () => {
+        const manager = managed("run");
+
+        manager.applyReorderableOrder(["a", "b", "c", "d", "e", "a"]);
+        manager.applyReorderableOrder(["a", "b"]);
+        manager.applyReorderableOrder(["a", "b", "c", "d", "z"]);
+        manager.applyReorderableOrder(["a", "a", "c", "d", "e"]);
+
+        expect(keys(manager)).toEqual(["a", "b", "c", "d", "e"]);
+
+        // POSITIVE CONTROL: an exact permutation lands.
+        manager.applyReorderableOrder(["a", "d", "e", "b", "c"]);
+
+        expect(keys(manager)).toEqual(["a", "d", "e", "b", "c"]);
+    });
+});
+
 describe("applying a new order of the stops", () => {
     it("moves each group whole to where it was dropped", () => {
         const manager = managed("apply");
