@@ -664,6 +664,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     :aria-required="required || undefined"
                     :aria-invalid="hasError ? true : undefined"
                     :aria-describedby="describedBy"
+                    v-bind="extraInputAttributes"
                     class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
                 />
 
@@ -756,6 +757,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 class="w-full min-w-0 flex-1"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="describedBy"
+                v-bind="extraInputAttributes"
             >
                 <SelectValue :placeholder="placeholder" />
             </SelectTrigger>

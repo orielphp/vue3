@@ -3485,6 +3485,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-testid="plan-option"]')).toHaveLength(2);
         expect(wrapper.findAll('[data-testid="tags-option"]')).toHaveLength(2);
         expect(wrapper.findAll('[data-testid="size-option"]')).toHaveLength(2);
+        expect(reach("role-control").attributes("role")).toBe("combobox");
+        expect(reach("labels-control").element.tagName).toBe("INPUT");
+        expect(reach("attachment-control").attributes("type")).toBe("file");
         expect(reach("title-wrapper").attributes("data-slot")).toBe("field");
         expect(reach("title-control").attributes("data-slot")).not.toBe("field");
 
