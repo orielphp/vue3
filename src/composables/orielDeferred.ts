@@ -75,7 +75,7 @@ export interface OrielDeferredRegistry {
     supersede(only: string[] | undefined): void;
     /**
      * Whether a follow-up naming this key was cancelled before landing, by Inertia (a visit
-     * leaving the path cancels every async request) or by a supersede whose visit never answered.
+     * leaving the path cancels the async requests aimed at that path) or by a supersede whose visit never answered.
      * A still-withheld node asks again at the next response while its key is owed. A follow-up
      * that failed leaves nothing owed: that node waits for the next visit.
      */
@@ -94,8 +94,9 @@ export interface OrielDeferredRegistry {
     readonly settled: Ref<number>;
     /**
      * The page's one lane for page forms' round trips to the reactive endpoint. That endpoint is
-     * another path, and Inertia cancels every async request in flight on a visit to another path,
-     * so two forms' round trips in flight at once cancel each other and re-ask endlessly. One
+     * another path, which Inertia before 3.7 cancelled on any visit elsewhere, so two forms' round
+     * trips in flight at once cancelled each other and re-asked endlessly. Inertia now cancels only
+     * requests aimed at the page being left, and the lane stays for what it still guarantees: one
      * leaves at a time, the next only once the last finished. `slot` coalesces: a queued round
      * trip for the same owner and slot is replaced by the newer one, which reads its state when
      * sent. A null slot never coalesces (a follow-up has its own bookkeeping). `abandon` runs for

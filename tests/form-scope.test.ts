@@ -264,9 +264,9 @@ describe("a page form's own re-evaluation", () => {
 });
 
 describe("a re-evaluation someone else cancelled", () => {
-    // Inertia cancels every async request in flight when a visit targets
-    // another path, and the reactive endpoint is one, so another form's round
-    // trip, or a modal's, cancels this form's.
+    // A cancel can still reach a form's round trip (a future Inertia, or a visit
+    // to the reactive path's own page), and the double below cancels the one in
+    // flight whenever another starts, harsher than Inertia 3.7 and later.
     it("is sent again at the next response, for the same field, so its hook still runs", async () => {
         const registry = createOrielDeferredRegistry();
         const wrapper = mountTree(page([planForm("monthly"), contactForm(true)]), registry);
@@ -467,9 +467,13 @@ describe("a rebuild the form did not send", () => {
 });
 
 /**
- * Inertia's rule, reproduced: a visit to another path cancels every async
- * request in flight (`@inertiajs/core`, the `isSamePage` check in visit()), and
- * a cancel after a request finished does nothing. `respond(i)` answers post `i`
+ * A deliberately harsher rule than Inertia's. From 3.7 a visit cancels only the
+ * async requests aimed at the page being left (`tests/inertiaCancelContract.test.ts`
+ * pins that against the real router), so one reactive post no longer cancels
+ * another. This double still cancels the request in flight whenever a post
+ * starts, so the page's own guarantees (the lane, owed re-evaluations) stay
+ * under test whatever a later release does. A cancel after a request finished
+ * does nothing. `respond(i)` answers post `i`
  * in Inertia's order: before the update, the page update every reader of the
  * response sees, success, then the finish.
  */
