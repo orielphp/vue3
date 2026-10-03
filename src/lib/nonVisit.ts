@@ -140,6 +140,54 @@ export function classifyFailure(error: unknown, now: number = Date.now()): NonVi
     };
 }
 
+type TransportConfig = Parameters<ReturnType<typeof http.getClient>["request"]>[0];
+
+/** An unparseable url keeps the default route, so only a url that plainly leaves the page origin is rerouted. */
+function isCrossOrigin(url: string): boolean {
+    try {
+        return new URL(url, window.location.href).origin !== window.location.origin;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Inertia's client attaches the XSRF-TOKEN cookie as X-XSRF-TOKEN to every url it is given, so a
+ * url off the page origin must not run on it. This is the same call without credentials: no
+ * cookie, no token, no upload progress (fetch exposes none).
+ */
+async function requestWithoutCredentials(config: TransportConfig): Promise<{ data: string }> {
+    const isMultipart = config.data instanceof FormData;
+    const headers = { ...config.headers } as Record<string, string>;
+
+    if (config.data !== undefined && !isMultipart) {
+        headers["Content-Type"] = "application/json";
+    }
+
+    const response = await fetch(config.url, {
+        method: config.method.toUpperCase(),
+        headers,
+        credentials: "omit",
+        signal: config.signal,
+        body: config.data === undefined ? undefined : isMultipart ? (config.data as FormData) : JSON.stringify(config.data),
+    });
+    const result = {
+        status: response.status,
+        data: await response.text(),
+        headers: Object.fromEntries(response.headers.entries()),
+    };
+
+    if (response.status >= 400) {
+        throw Object.assign(new Error(`Request failed with status ${response.status}`), { response: result });
+    }
+
+    return result;
+}
+
+function dispatch(config: TransportConfig): Promise<{ data: string }> {
+    return isCrossOrigin(config.url) ? requestWithoutCredentials(config) : http.getClient().request(config);
+}
+
 /** The verbs Inertia's client accepts. */
 export type NonVisitMethod = "get" | "post" | "put" | "patch" | "delete";
 
@@ -159,7 +207,7 @@ export async function sendJson(
     signal?: AbortSignal,
 ): Promise<NonVisitResult> {
     try {
-        const response = await http.getClient().request({
+        const response = await dispatch({
             method,
             url,
             // Omitted rather than sent as undefined, so a GET carries no data key.
@@ -204,7 +252,7 @@ export async function sendForm(
     options: { signal?: AbortSignal; onProgress?: (progress: UploadProgress) => void } = {},
 ): Promise<NonVisitResult> {
     try {
-        const response = await http.getClient().request({
+        const response = await dispatch({
             method: "post",
             url,
             data: body,
