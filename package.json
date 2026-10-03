@@ -72,7 +72,7 @@
         "easymde": "^2.21.0",
         "eslint": "^10.12.0",
         "eslint-plugin-vue": "^10.11.1",
-        "globals": "^17.7.0",
+        "globals": "^17.13.0",
         "happy-dom": "^20.14.5",
         "nouislider": "^15.8.1",
         "typescript": "^6.0.3",
