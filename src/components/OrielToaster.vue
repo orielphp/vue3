@@ -6,6 +6,7 @@ import { toast } from "vue-sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { inlineNotifications } from "@/lib/inlineBag";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { stringifyJson } from "@/lib/json";
 import { shouldShowNotification } from "@/lib/notifications";
 import { textColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
@@ -170,7 +171,7 @@ function durationFor(notification: OrielNotification): number | undefined {
 // every notification takes) is shown rather than lost. The watch covers later arrivals.
 function flush(list: OrielNotification[]): void {
     for (const notification of list) {
-        if (! shouldShowNotification(notification.id, JSON.stringify(notification))) {
+        if (! shouldShowNotification(notification.id, stringifyJson(notification))) {
             continue;
         }
 
