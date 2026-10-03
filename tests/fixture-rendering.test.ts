@@ -2238,6 +2238,20 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
+    "nodes/table-editable-bags.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-editable-bags.json") } });
+        const reach = (id: string) => wrapper.get(`[data-testid="${id}"]`);
+
+        // Each editable column's bag lands on its own control; the cell bag stays on the td.
+        expect(reach("estimate-control").element.tagName).toBe("INPUT");
+        expect(reach("done-control").attributes("role")).toBe("checkbox");
+        expect(reach("status-control").attributes("role")).toBe("combobox");
+        expect(reach("estimate-cell").element.tagName).toBe("TD");
+        expect(reach("estimate-cell").find("[data-testid='estimate-control']").exists()).toBe(true);
+
+        wrapper.unmount();
+    },
+
     "nodes/table-content-grid.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-content-grid.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
