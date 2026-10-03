@@ -386,6 +386,12 @@ describe("the group row of a mounted table", () => {
 
         expect(sortable).toBeTruthy();
 
+        const bound = (sortable as unknown as { options: { draggable: string; handle: string } }).options;
+
+        // The selectors the drag is bound with match the markup it is bound to: every stop is a
+        // drop target and only a group's grip starts one.
+        expect([row.querySelectorAll(bound.draggable).length, row.querySelectorAll(bound.handle).length]).toEqual([3, 2]);
+
         const cells = Array.from(row.querySelectorAll<HTMLElement>("[data-oriel-top-id]"));
 
         expect(cells.map((cell) => cell.dataset.orielTopId)).toEqual(["column:customer", "group:0", "group:1"]);
