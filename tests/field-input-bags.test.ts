@@ -20,6 +20,15 @@ installConsoleGuard();
 const BAG = { "data-testid": "the-control", onfocus: "void 0", class: "author-class" };
 
 // Each field type and the selector of the element its bag must reach.
+const OPTIONS = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
+
+// One bag, applied to every option's own control, as v5 applies it.
+const MULTI: Array<[string, OrielNode["type"], Record<string, unknown>, string]> = [
+    ["a radio group", "radio", { options: OPTIONS }, "button[role='radio']"],
+    ["a checkbox list", "checkbox-list", { options: OPTIONS }, "button[role='checkbox']"],
+    ["toggle buttons", "toggle-buttons", { options: OPTIONS }, "input[type='radio']"],
+];
+
 const CONTROLS: Array<[string, OrielNode["type"], Record<string, unknown>, string]> = [
     ["a text input", "text-input", {}, "input[type='text'], input:not([type])"],
     ["a textarea", "textarea", {}, "textarea"],
@@ -65,5 +74,35 @@ describe.each(CONTROLS)("%s", (_name, type, props, selector) => {
 
         expect(wrapper.find("#author-id").exists()).toBe(true);
         expect(wrapper.get("#author-id").element.matches(selector)).toBe(true);
+    });
+});
+
+describe.each(MULTI)("%s", (_name, type, props, selector) => {
+    it("puts the one bag on every option's control and on no other element", () => {
+        const wrapper = field(type, { ...props, extraInputAttributes: BAG });
+        const controls = wrapper.findAll("[data-testid='the-control']");
+
+        expect(controls).toHaveLength(OPTIONS.length);
+
+        for (const control of controls) {
+            expect(control.element.matches(selector)).toBe(true);
+            expect(control.attributes("onfocus")).toBe("void 0");
+            expect(control.classes()).toContain("author-class");
+        }
+
+        // POSITIVE CONTROL: a field that set none draws none, and the wrapper bag stays on the frame.
+        expect(field(type, props).find("[data-testid='the-control']").exists()).toBe(false);
+
+        const both = field(type, { ...props, extraInputAttributes: { "data-a": "control" }, extraFieldWrapperAttributes: { "data-b": "wrapper" } });
+
+        expect(both.get('[data-slot="field"]').attributes("data-b")).toBe("wrapper");
+        expect(both.get('[data-slot="field"]').attributes("data-a")).toBeUndefined();
+        expect(both.findAll("[data-a='control']")).toHaveLength(OPTIONS.length);
+    });
+
+    it("lets the author's id beat each option's own, which then repeat, the cost of the rule", () => {
+        const wrapper = field(type, { ...props, extraInputAttributes: { id: "author-id" } });
+
+        expect(wrapper.findAll("#author-id")).toHaveLength(OPTIONS.length);
     });
 });

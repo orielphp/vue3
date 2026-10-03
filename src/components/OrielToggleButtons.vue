@@ -214,6 +214,7 @@ const gridStyle = computed(() => {
                         :checked="isSelected(option.value)"
                         :disabled="disabled && tooltips?.[keyOf(option.value)] === undefined"
                         :aria-disabled="disabled ? 'true' : undefined"
+                        v-bind="extraInputAttributes"
                         @change="select(option.value, ($event.target as HTMLInputElement).checked)"
                     >
                     <!--

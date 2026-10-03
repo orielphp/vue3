@@ -3481,6 +3481,10 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(reach("start-control").attributes("type")).toBe("datetime-local");
         expect(reach("at-control").attributes("type")).toBe("time");
         expect(reach("at-control").attributes("data-analytics-id")).toBe("form.at");
+        // The option fields carry the one bag on every option's own control.
+        expect(wrapper.findAll('[data-testid="plan-option"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="tags-option"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="size-option"]')).toHaveLength(2);
         expect(reach("title-wrapper").attributes("data-slot")).toBe("field");
         expect(reach("title-control").attributes("data-slot")).not.toBe("field");
 
