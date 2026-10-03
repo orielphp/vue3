@@ -174,7 +174,6 @@ const triggerLabel = computed(() => {
                 <Popover v-else v-model:open="calendarOpen">
                     <PopoverTrigger as-child>
                         <Button
-                            type="button"
                             variant="outline"
                             :disabled="disabled"
                             class="w-full justify-start font-normal"
@@ -184,6 +183,7 @@ const triggerLabel = computed(() => {
                             :aria-invalid="error ? true : undefined"
                             :aria-describedby="describedBy"
                             v-bind="extraTriggerAttributes"
+                            type="button"
                         >
                             <!--
                               An always-present decorative icon, so an empty trigger does not

@@ -407,4 +407,10 @@ describe("the author's trigger bag", () => {
         expect(wrapper.get("button").attributes("data-testid")).toBeUndefined();
         expect(menuItem("Outer").getAttribute("data-testid")).toBeNull();
     });
+
+    it("keeps the trigger a plain button, so a bag cannot make it submit the enclosing form", () => {
+        const wrapper = mountGroup(groupNode([item("Archive")], { label: "Manage", extraAttributes: { type: "submit" } }));
+
+        expect(wrapper.get("button").attributes("type")).toBe("button");
+    });
 });

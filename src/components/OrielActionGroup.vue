@@ -290,6 +290,7 @@ onMounted(() => {
                 :aria-busy="busy || undefined"
                 :title="tooltip"
                 v-bind="triggerAttributes"
+                type="button"
             >
                 <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 {{ label }}
@@ -305,6 +306,7 @@ onMounted(() => {
                 :aria-label="openMenuLabel"
                 :title="tooltip"
                 v-bind="triggerAttributes"
+                type="button"
             >
                 <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                 <EllipsisVertical v-else class="size-4" />
