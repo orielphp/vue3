@@ -86,6 +86,14 @@ describe.each([["dropdown", undefined], ["modal", "modal"]])("the nested list in
         expect(member("name").closest('[data-slot="table-column-group"]')).toBeNull();
     });
 
+    it("labels the group's region by name, with no reference to an element that is not there", async () => {
+        await open({ layout });
+
+        const region = surface().querySelector('[data-slot="table-column-group"]')!;
+
+        expect([region.getAttribute("role"), region.getAttribute("aria-label"), region.hasAttribute("aria-labelledby")]).toEqual(["group", "Schedule", false]);
+    });
+
     it("names the group's checkbox for the group and each member's for the member", async () => {
         await open({ layout });
 

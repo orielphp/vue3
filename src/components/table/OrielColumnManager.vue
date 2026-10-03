@@ -16,7 +16,6 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
-    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
@@ -287,7 +286,7 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
             </DropdownMenuItem>
             <DropdownMenuSeparator v-if="!resetInFooter" />
             <template v-for="item in items" :key="item.id">
-                <DropdownMenuGroup v-if="item.group" :aria-label="item.group.label" data-slot="table-column-group">
+                <div v-if="item.group" role="group" :aria-label="item.group.label" data-slot="table-column-group">
                     <DropdownMenuCheckboxItem
                         :model-value="groupState(item)"
                         :aria-label="toggleAria({ key: item.id, label: item.group.label })"
@@ -315,7 +314,7 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
                     >
                         {{ column.label ?? column.key }}
                     </DropdownMenuCheckboxItem>
-                </DropdownMenuGroup>
+                </div>
                 <template v-else>
                     <DropdownMenuCheckboxItem
                         v-for="column in item.members"
