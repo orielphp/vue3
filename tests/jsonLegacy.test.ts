@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
+    document.querySelector("script[data-page]")?.remove();
     vi.unstubAllGlobals();
     vi.resetModules();
 });
@@ -25,6 +26,11 @@ describe("a browser without JSON.rawJSON", () => {
 
 describe("a reviver without context", () => {
     it("leaves an unsafe integer a rounded number rather than throwing", async () => {
+        const page = document.createElement("script");
+        page.type = "application/json";
+        page.dataset.page = "app";
+        page.textContent = '{"component":"Page","props":{},"preserveBigIntegers":true}';
+        document.head.appendChild(page);
         vi.resetModules();
         const { parseJson } = await import("@/lib/json");
         const parse = JSON.parse;

@@ -29,8 +29,20 @@ const BIG = 9007199254740993n;
 const BIGGER = 9223372036854775806n;
 const raw = (value: bigint): unknown => (JSON as unknown as { rawJSON: (text: string) => unknown }).rawJSON(value.toString());
 
+function installPage(preserveBigIntegers: boolean): void {
+    document.querySelector("script[data-page]")?.remove();
+    const script = document.createElement("script");
+    script.type = "application/json";
+    script.dataset.page = "app";
+    script.textContent = JSON.stringify({ component: "Page", props: {}, ...(preserveBigIntegers ? { preserveBigIntegers: true } : {}) });
+    document.head.appendChild(script);
+}
+
+beforeEach(() => installPage(true));
+
 afterEach(() => {
     vi.unstubAllGlobals();
+    document.querySelector("script[data-page]")?.remove();
 });
 
 describe("the JSON helper", () => {
@@ -47,6 +59,26 @@ describe("the JSON helper", () => {
             half: 0.5,
             name: "9007199254740993",
         });
+    });
+});
+
+describe("a page whose host leaves preserve_big_integers off", () => {
+    it("reads an unsafe integer as Inertia does, a rounded number, because a BigInt in state would throw in Inertia's own serializer", () => {
+        installPage(false);
+
+        expect(parseJson('{"key":9007199254740993,"safe":7}')).toEqual({ key: 9007199254740992, safe: 7 });
+    });
+
+    it("reads it as the exact BigInt the moment the page declares the option, the positive control", () => {
+        installPage(true);
+
+        expect(parseJson('{"key":9007199254740993}')).toEqual({ key: BIG });
+    });
+
+    it("reads a number as a number when the page has no initial script at all", () => {
+        document.querySelector("script[data-page]")?.remove();
+
+        expect(parseJson('{"key":9007199254740993}')).toEqual({ key: 9007199254740992 });
     });
 });
 
