@@ -60,7 +60,8 @@ describe.each([
         });
 
         expect(wrapper.get('[data-slot="popover-trigger"]').attributes("aria-label")).toBe("Pick a day");
-        expect(wrapper.get('[data-slot="popover-trigger"]').attributes("type")).toBe("submit");
+        // The type is the renderer's own: a bag cannot turn the calendar button into a submit.
+        expect(wrapper.get('[data-slot="popover-trigger"]').attributes("type")).toBe("button");
         wrapper.unmount();
     });
 

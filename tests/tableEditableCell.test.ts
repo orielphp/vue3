@@ -988,4 +988,15 @@ describe("the author's input bag (v5's extraInputAttributes on the editable colu
         expect(wrapper.find('[data-slot="stolen"]').exists()).toBe(false);
         expect(wrapper.get('[data-slot="table-edit-input"]').attributes("data-oriel-pending")).not.toBe("forged");
     });
+
+    it("keeps the control disabled while it is saving or has no endpoint, whatever the bag says about disabled", () => {
+        const idle = mountCell({ type: "text-input", editable: { url: "/c" }, extraInputAttributes: { disabled: false } }, { value: "x" });
+        const inert = mountCell({ type: "text-input", extraInputAttributes: { disabled: false } }, { value: "x" });
+        const box = mountCell({ type: "checkbox", extraInputAttributes: { disabled: false } }, { value: true });
+
+        // POSITIVE CONTROL: an editable cell with an endpoint is enabled.
+        expect(idle.get('[data-slot="table-edit-input"]').attributes("disabled")).toBeUndefined();
+        expect(inert.get('[data-slot="table-edit-input"]').attributes("disabled")).toBeDefined();
+        expect(box.get('[data-slot="table-edit-checkbox"]').attributes("disabled")).toBeDefined();
+    });
 });
