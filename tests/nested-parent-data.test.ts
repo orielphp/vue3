@@ -1,7 +1,7 @@
 import { router } from "@inertiajs/core";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type MockInstance } from "vitest";
 
 // ADR-0113 in the renderer. Inertia's REAL useForm, so a nested modal's submit body is the one it
 // would send; the visits are answered by spies on core's router, and the page's shared bag is a
@@ -299,6 +299,13 @@ describe("the review's findings", () => {
     });
 
     it("names a field still at a BigInt first paint as untouched, every digit compared", async () => {
+        const page = document.createElement("script");
+        page.type = "application/json";
+        page.dataset.page = "app";
+        page.textContent = '{"component":"Page","props":{},"preserveBigIntegers":true}';
+        document.head.appendChild(page);
+        onTestFinished(() => page.remove());
+
         const nested: OrielNode = {
             ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true }),
             children: [{ type: "hidden", props: { name: "owner_id", default: 9007199254740993n } }, textInput("note", { live: true })],

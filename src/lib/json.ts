@@ -17,8 +17,48 @@ export function stringifyJson(value: unknown): string {
     );
 }
 
-/** An integer JSON.parse would round comes back as the exact BigInt, as Inertia revives a page prop. */
+function declaresBigIntegers(page: string | null | undefined): boolean {
+    try {
+        return (JSON.parse(page ?? "") as { preserveBigIntegers?: unknown } | null)?.preserveBigIntegers === true;
+    } catch {
+        return false;
+    }
+}
+
+const declared = new WeakMap<Element, boolean>();
+
+/**
+ * Whether the host runs Inertia with `preserve_big_integers`, which it declares on the page object
+ * and Inertia's Vue adapter does not expose. With it off Inertia's serializer throws on a BigInt,
+ * so state must not hold one. Read from the initial page and kept per element, the option being
+ * application config rather than something that varies by response.
+ */
+function preservesBigIntegers(): boolean {
+    const element = typeof document === "undefined" ? null : document.querySelector("[data-page]");
+
+    if (element === null) {
+        return false;
+    }
+
+    const known = declared.get(element);
+
+    if (known !== undefined) {
+        return known;
+    }
+
+    const preserves = declaresBigIntegers(element.tagName === "SCRIPT" ? element.textContent : (element as HTMLElement).dataset.page);
+
+    declared.set(element, preserves);
+
+    return preserves;
+}
+
+/** With the host's option on, an integer JSON.parse would round comes back as the exact BigInt, as Inertia revives a page prop. */
 export function parseJson(text: string): unknown {
+    if (! preservesBigIntegers()) {
+        return JSON.parse(text);
+    }
+
     return JSON.parse(text, (_key, item: unknown, context?: { source?: string }) =>
         typeof item === "number" && !Number.isSafeInteger(item) && /^-?\d+$/.test(context?.source ?? "")
             ? BigInt(context!.source!)
