@@ -325,7 +325,7 @@ export function useColumnManager<T extends ManagerColumn>(
 
         releaseGrab();
         order.value = reconcileOrder(view.order ?? []);
-        hidden.value = new Set((view.hidden ?? []).filter((key) => present.has(key)));
+        hidden.value = new Set((view.hidden ?? []).filter((key) => present.has(key) && columnByKey.value.get(key)?.toggleable === true));
     }
 
     const orderedColumns = computed<T[]>(() =>
