@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { inject } from "vue";
 import { cellUrl, isEditableCell, wrapperFor, type WrappableColumn, type WrappableRow } from "@/lib/cellWrapper";
+import { recordLinkAttributesKey } from "@/lib/recordLink";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import OrielTableCellAction from "@/components/table/OrielTableCellAction.vue";
@@ -22,6 +24,9 @@ const props = defineProps<{
     /** Same-tab row navigation, intercepted by the table for an Inertia visit. */
     onRecordLinkClick: (event: MouseEvent, url: string | undefined) => void;
 }>();
+
+// The table's raw bag for the row anchor, absent outside a table that set one.
+const recordLinkAttributes = inject(recordLinkAttributesKey, undefined);
 
 /**
  * The row's identity for a composed accessible name: fifteen switches all announced "Featured" are
@@ -81,6 +86,7 @@ function cellAriaLabel(): string {
         :href="row._url"
         :target="openInNewTab ? '_blank' : undefined"
         :rel="openInNewTab ? 'noopener noreferrer' : undefined"
+        v-bind="recordLinkAttributes"
         data-slot="table-row-link"
         @click="onRecordLinkClick($event, row._url)"
     ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>

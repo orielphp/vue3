@@ -1,4 +1,12 @@
+import type { ComputedRef, InjectionKey } from "vue";
 import { isEditableCell } from "@/lib/cellWrapper";
+
+/**
+ * The table's raw bag for its row anchors. Provided by the table and read by the cell content that
+ * draws the anchor, so the three places a table draws a cell (the headed body and the two layout
+ * walkers) share one channel instead of each passing the same prop down.
+ */
+export const recordLinkAttributesKey: InjectionKey<ComputedRef<Record<string, unknown> | undefined>> = Symbol("oriel-record-link-attributes");
 
 /** The shape of a column definition this module reasons about. */
 export interface RecordLinkColumn {

@@ -45,7 +45,7 @@ import {
 } from "@/lib/filterFormClasses";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
-import { recordLinkColumnKey } from "@/lib/recordLink";
+import { recordLinkAttributesKey, recordLinkColumnKey } from "@/lib/recordLink";
 import { orielOuterRowKey, type RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
@@ -231,6 +231,8 @@ const props = defineProps<{
     emptyStateActions?: OrielNode[];
     translations?: TableTranslations;
     recordUrlOpensInNewTab?: boolean;
+    // The author's raw bag for the row anchors, bound ahead of the anchor's own identity attribute.
+    extraRecordLinkAttributes?: Record<string, unknown>;
     // The table asked for a checkbox column of its own. Absent when a bulk action already implies
     // one: an addition to the inference, not a replacement.
     selectable?: boolean;
@@ -472,6 +474,7 @@ const offScreenSearches = computed(() =>
 // where v5 would ignore it.
 const isStacked = computed(() => props.stackedOnMobile === true && !isLayoutMode.value && !viewport.reached("sm"));
 provide(orielStackedKey, isStacked);
+provide(recordLinkAttributesKey, computed(() => props.extraRecordLinkAttributes));
 const contentGridClasses = computed(() =>
     props.contentGrid === undefined ? undefined : ["grid gap-4 py-4", ...gridColumnsClasses(props.contentGrid, 1)],
 );
