@@ -10,7 +10,7 @@ import type { OrielNode } from "@/protocol";
 // A single-choice radio group whose value is a scalar; boolean option values (from boolean()
 // sugar) are preserved.
 interface RadioOption {
-    value: string | number;
+    value: string | number | bigint;
     label: string;
 }
 
@@ -19,18 +19,18 @@ defineOptions({ orielReceivesNode: true });
 const props = defineProps<OrielFieldProps & {
     options?: RadioOption[];
     descriptions?: Record<string, string>;
-    default?: string | number;
+    default?: string | number | bigint;
     inline?: boolean;
     node?: OrielNode;}>();
 
 const labelId = useId();
-const { model, error, errors, validate } = useOrielField<string | number>(() => props.name, props.default ?? "");
+const { model, error, errors, validate } = useOrielField<string | number | bigint>(() => props.name, props.default ?? "");
 
-function optionId(value: string | number): string {
+function optionId(value: string | number | bigint): string {
     return `${labelId}-${String(value)}`;
 }
 
-function describe(value: string | number): string | undefined {
+function describe(value: string | number | bigint): string | undefined {
     return props.descriptions?.[String(value)];
 }
 </script>

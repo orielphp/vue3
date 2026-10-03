@@ -150,3 +150,41 @@ describe("a form holding a BigInt", () => {
         wrapper.unmount();
     });
 });
+
+describe("a choice field keyed past 2^53", () => {
+    const options = [
+        { value: BIG, label: "Ada" },
+        { value: BIGGER, label: "Grace" },
+    ];
+
+    it.each([
+        ["hidden", { default: BIG }],
+        ["radio", { default: BIG, options }],
+        ["toggle-buttons", { default: BIG, options }],
+        ["checkbox-list", { default: [BIG], options }],
+    ])("draws a %s holding a BigInt without a prop warning, and submits the exact key", async (type, props) => {
+        const bodies: unknown[] = [];
+
+        vi.spyOn(router, "visit").mockImplementation((_url, visit) => {
+            bodies.push(visit?.data);
+        });
+
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "form", props: { action: "/projects", submitLabel: "Save" }, children: [{ type, props: { name: "owner_id", label: "Owner", ...props } }] } },
+            attachTo: document.body,
+        });
+
+        await flushPromises();
+
+        if (type !== "hidden") {
+            expect(wrapper.findAll('[role="radio"][data-state="checked"], [role="checkbox"][data-state="checked"], [data-state="on"]')).toHaveLength(1);
+        }
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(bodies).toEqual([{ owner_id: props.default }]);
+
+        wrapper.unmount();
+    });
+});

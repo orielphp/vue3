@@ -429,6 +429,17 @@ describe("a rebuild the form did not send", () => {
         expect(labels(wrapper)).toEqual(["Plan", "Note"]);
     });
 
+    it("is adopted at once when the reader holds a BigInt seed the rebuild draws again", async () => {
+        const owner: OrielNode = { type: "hidden", props: { name: "owner_id", default: 9007199254740993n } };
+        const wrapper = mountTree(page([planForm("monthly", [owner])]));
+
+        await wrapper.setProps({ node: page([planForm("monthly", [owner, { type: "text-input", props: { name: "note", label: "Note" } }])]) });
+        await flushPromises();
+
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(labels(wrapper)).toEqual(["Plan", "Note"]);
+    });
+
     it("leaves a held submit holding, and sends it whole once the section arrives", async () => {
         const withheld: OrielNode = { type: "section", key: "budget", props: { heading: "Budget", withheld: "visible" } };
         const arrived: OrielNode = {
