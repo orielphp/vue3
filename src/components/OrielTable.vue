@@ -508,6 +508,16 @@ const groupRowRef = ref<HTMLElement | null>(null);
 // a refactor.
 const isManageable = computed(() => !isLayoutMode.value && manager.isManageable.value);
 
+// What the manager's list needs of each group: its toggleable members, whose checkbox the group's
+// is, and how many members the reader cannot toggle, which keep it partly drawn.
+const managerGroups = computed(() =>
+    columnGroups.value.map((group) => {
+        const toggleable = group.columns.filter((key) => toggleableColumns.value.some((column) => column.key === key));
+
+        return { label: group.label, keys: toggleable, pinned: group.columns.length - toggleable.length };
+    }),
+);
+
 // The sortable columns the layout sort control offers, from the flattened tree, so a deeply nested
 // column is offered like a top-level one.
 const sortableColumns = computed(() => columns.value.filter((column) => column.sortable === true));
@@ -1485,6 +1495,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :reorder-active-icon="reorder?.activeIcon"
             :column-manager-active="isManageable"
             :column-manager-columns="toggleableColumns"
+            :column-manager-groups="managerGroups"
             :column-manager-chrome="columnManager"
             :is-column-hidden="isHidden"
             :toggle-column="toggle"

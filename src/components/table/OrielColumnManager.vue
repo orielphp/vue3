@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { SlidersHorizontal } from "@lucide/vue";
+import { Check, Minus, SlidersHorizontal } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -16,6 +16,7 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
@@ -30,9 +31,15 @@ import type { TableTr } from "@/lib/tableTranslations";
 // reorder. Non-modal so the trigger stays in the tab order and the overlay does not aria-hide the
 // toolbar. Its chrome: a staged mode behind an Apply control (the default, as in v5), a modal
 // layout beside the dropdown, the reset's position, the list's column count, and the trigger's
-// icon.
+// icon. A column group is one entry whose members nest beneath it, and its checkbox toggles every
+// toggleable member at once, as v5's does.
 const props = defineProps<{
     columns: { key: string; label?: string }[];
+    /**
+     * The column groups, by heading: the toggleable members' keys, which are the group's checkbox
+     * to move, and how many members cannot be toggled, which stay drawn whatever the checkbox says.
+     */
+    groups?: { label: string; keys: string[]; pinned: number }[];
     isHidden: (key: string) => boolean;
     toggle: (key: string) => void;
     reset: () => void;
@@ -120,6 +127,58 @@ function toggleAria(column: { key: string; label?: string }): string {
     return props.tr("toggleColumn", "Toggle :label").replaceAll(":label", column.label ?? column.key);
 }
 
+type ManagerColumn = { key: string; label?: string };
+type ManagerItem = { id: string; group?: { label: string; pinned: number }; members: ManagerColumn[] };
+
+// The list as drawn: a toggleable ungrouped column is an entry of its own, and a group's
+// toggleable members are one entry under its heading. A group is whole in the order, so its
+// members are adjacent here; a group with nothing toggleable has no entry, as an ungrouped column
+// that cannot be toggled has none.
+const items = computed<ManagerItem[]>(() => {
+    const groupOf = new Map((props.groups ?? []).flatMap((group) => group.keys.map((key) => [key, group] as const)));
+    const result: ManagerItem[] = [];
+
+    for (const column of props.columns) {
+        const group = groupOf.get(column.key);
+        const last = result.at(-1);
+
+        if (group === undefined) {
+            result.push({ id: `column:${column.key}`, members: [column] });
+        } else if (last?.group === group) {
+            last.members.push(column);
+        } else {
+            result.push({ id: `group:${group.label}`, group, members: [column] });
+        }
+    }
+
+    return result;
+});
+
+// v5's rule. A member that cannot be toggled stays drawn, so a group with every toggleable
+// member off is still partly on, and reads as mixed rather than off.
+function groupState(item: ManagerItem): boolean | "indeterminate" {
+    const on = item.members.filter((column) => isChecked(column.key)).length;
+
+    if (on === 0) {
+        return (item.group?.pinned ?? 0) > 0 ? "indeterminate" : false;
+    }
+
+    return on === item.members.length ? true : "indeterminate";
+}
+
+// A mixed group turns fully on, a fully on group turns off, and an off group turns on: v5's
+// toggleGroup(). Only the members that differ are toggled, so a member already there is not
+// flipped back.
+function onToggleGroup(item: ManagerItem): void {
+    const next = groupState(item) === "indeterminate" ? true : !item.members.some((column) => isChecked(column.key));
+
+    for (const column of item.members) {
+        if (isChecked(column.key) !== next) {
+            onToggle(column.key);
+        }
+    }
+}
+
 const managerLabel = computed(() => props.tr("columnManager", "Columns"));
 const resetLabel = computed(() => props.tr("columnManagerReset", "Reset to default"));
 const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
@@ -143,20 +202,51 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
             </DialogHeader>
 
             <div class="grid gap-2" :class="listClasses">
-                <label
-                    v-for="column in props.columns"
-                    :key="column.key"
-                    class="flex items-center gap-2 text-sm"
-                    data-slot="table-column-toggle"
-                    :data-column-key="column.key"
-                >
-                    <Checkbox
-                        :model-value="isChecked(column.key)"
-                        :aria-label="toggleAria(column)"
-                        @update:model-value="onToggle(column.key)"
-                    />
-                    {{ column.label ?? column.key }}
-                </label>
+                <template v-for="item in items" :key="item.id">
+                    <div v-if="item.group" class="grid gap-2" role="group" :aria-label="item.group.label" data-slot="table-column-group">
+                        <label class="flex items-center gap-2 text-sm font-medium" data-slot="table-column-group-toggle">
+                            <Checkbox
+                                :model-value="groupState(item)"
+                                :aria-label="toggleAria({ key: item.id, label: item.group.label })"
+                                @update:model-value="onToggleGroup(item)"
+                            >
+                                <Minus v-if="groupState(item) === 'indeterminate'" class="size-3.5" />
+                                <Check v-else class="size-3.5" />
+                            </Checkbox>
+                            {{ item.group.label }}
+                        </label>
+                        <label
+                            v-for="column in item.members"
+                            :key="column.key"
+                            class="flex items-center gap-2 ps-6 text-sm"
+                            data-slot="table-column-toggle"
+                            :data-column-key="column.key"
+                        >
+                            <Checkbox
+                                :model-value="isChecked(column.key)"
+                                :aria-label="toggleAria(column)"
+                                @update:model-value="onToggle(column.key)"
+                            />
+                            {{ column.label ?? column.key }}
+                        </label>
+                    </div>
+                    <template v-else>
+                        <label
+                            v-for="column in item.members"
+                            :key="column.key"
+                            class="flex items-center gap-2 text-sm"
+                            data-slot="table-column-toggle"
+                            :data-column-key="column.key"
+                        >
+                            <Checkbox
+                                :model-value="isChecked(column.key)"
+                                :aria-label="toggleAria(column)"
+                                @update:model-value="onToggle(column.key)"
+                            />
+                            {{ column.label ?? column.key }}
+                        </label>
+                    </template>
+                </template>
             </div>
 
             <!--
@@ -196,18 +286,51 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
                 {{ resetLabel }}
             </DropdownMenuItem>
             <DropdownMenuSeparator v-if="!resetInFooter" />
-            <DropdownMenuCheckboxItem
-                v-for="column in props.columns"
-                :key="column.key"
-                :model-value="isChecked(column.key)"
-                :aria-label="toggleAria(column)"
-                data-slot="table-column-toggle"
-                :data-column-key="column.key"
-                @update:model-value="onToggle(column.key)"
-                @select.prevent
-            >
-                {{ column.label ?? column.key }}
-            </DropdownMenuCheckboxItem>
+            <template v-for="item in items" :key="item.id">
+                <DropdownMenuGroup v-if="item.group" :aria-label="item.group.label" data-slot="table-column-group">
+                    <DropdownMenuCheckboxItem
+                        :model-value="groupState(item)"
+                        :aria-label="toggleAria({ key: item.id, label: item.group.label })"
+                        class="font-medium"
+                        data-slot="table-column-group-toggle"
+                        @update:model-value="onToggleGroup(item)"
+                        @select.prevent
+                    >
+                        {{ item.group.label }}
+                        <template #indicator-icon>
+                            <Minus v-if="groupState(item) === 'indeterminate'" />
+                            <Check v-else />
+                        </template>
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                        v-for="column in item.members"
+                        :key="column.key"
+                        :model-value="isChecked(column.key)"
+                        :aria-label="toggleAria(column)"
+                        class="ps-6"
+                        data-slot="table-column-toggle"
+                        :data-column-key="column.key"
+                        @update:model-value="onToggle(column.key)"
+                        @select.prevent
+                    >
+                        {{ column.label ?? column.key }}
+                    </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+                <template v-else>
+                    <DropdownMenuCheckboxItem
+                        v-for="column in item.members"
+                        :key="column.key"
+                        :model-value="isChecked(column.key)"
+                        :aria-label="toggleAria(column)"
+                        data-slot="table-column-toggle"
+                        :data-column-key="column.key"
+                        @update:model-value="onToggle(column.key)"
+                        @select.prevent
+                    >
+                        {{ column.label ?? column.key }}
+                    </DropdownMenuCheckboxItem>
+                </template>
+            </template>
             <template v-if="resetInFooter || deferred">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem v-if="deferred" data-slot="table-column-manager-apply" @select="apply()">
