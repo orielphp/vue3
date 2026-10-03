@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createOrielDeferredRegistry, orielLoadedHeaders, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 
 /**
- * The follow-up against the real Inertia 3.6.1 router, with only its HTTP client replaced so the
- * test decides when each request answers. These races are Inertia's own (it cancels every async
- * request when a visit leaves the path, and interrupts a sync visit when another starts), so a
- * mocked router could not show them.
+ * The follow-up against the real Inertia router, with only its HTTP client replaced so the test
+ * decides when each request answers. These races are Inertia's own (it cancels the async requests
+ * aimed at the page when a visit leaves it, and interrupts a sync visit when another starts), so
+ * a mocked router could not show them.
  *
  * `simulateNodes()` is what a withheld node does on every page response: if still withheld and its
  * key is owed, it asks again.

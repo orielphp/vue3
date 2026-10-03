@@ -369,7 +369,7 @@ watch(
     { immediate: true },
 );
 
-// A follow-up Inertia cancelled (a visit leaving the path cancels every async request) is asked
+// A follow-up Inertia cancelled (a visit leaving the path cancels the async requests aimed at it) is asked
 // for again at the next response; its node may see no change of its own, since Inertia keeps a
 // deep-equal envelope's old object.
 watch(
