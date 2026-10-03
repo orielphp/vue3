@@ -328,3 +328,14 @@ describe("stored-preference key isolation", () => {
         expect(rebuiltParent.isHidden("title")).toBe(true);
     });
 });
+
+describe("a viewed hidden list", () => {
+    it("drops a column the manager cannot toggle and keeps the toggleable one beside it", () => {
+        const m = manager([{ key: "a" }, { key: "t", toggleable: true }]);
+
+        m.applyViewColumns({ hidden: ["a", "t"] });
+
+        expect(m.isHidden("a")).toBe(false);
+        expect(m.isHidden("t")).toBe(true);
+    });
+});
