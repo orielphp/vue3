@@ -2223,6 +2223,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         document.body.querySelectorAll('[data-slot^="dropdown-menu"]').forEach((node) => node.remove());
     },
 
+    "nodes/table-record-link-bag.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-record-link-bag.json") } });
+        const anchors = wrapper.findAll('a[data-slot="table-row-link"]');
+
+        // One table bag, merged across two calls, on every row anchor and nowhere else.
+        expect(anchors).toHaveLength(2);
+        expect(anchors.map((anchor) => [anchor.attributes("data-testid"), anchor.attributes("data-analytics-id"), anchor.attributes("href")])).toEqual([
+            ["open-record", "members.open", "/members/1"],
+            ["open-record", "members.open", "/members/2"],
+        ]);
+        expect(wrapper.findAll("[data-testid='open-record']")).toHaveLength(2);
+
+        wrapper.unmount();
+    },
+
     "nodes/table-content-grid.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-content-grid.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
