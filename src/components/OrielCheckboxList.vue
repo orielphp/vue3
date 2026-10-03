@@ -15,7 +15,7 @@ import type { OrielNode } from "@/protocol";
 // to that filtered subset, as v5's toggleAllCheckboxes() iterates the visible options. columns()
 // flow down each column by default (CSS multi-column, v5's GridDirection::Column), across each row
 // under gridDirection 'row'.
-type OptionValue = string | number | boolean;
+type OptionValue = string | number | boolean | bigint;
 
 interface CheckboxOption {
     value: OptionValue;

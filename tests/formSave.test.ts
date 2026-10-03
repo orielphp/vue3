@@ -424,6 +424,22 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(form.name).toBe("typed mid-flight");
     });
 
+    it("puts a refused change back on a form that also holds a BigInt", async () => {
+        hoisted.results.push({ ok: false, failure: { kind: "forbidden", status: 403, body: {} } });
+
+        const wrapper = renderSavable({
+            ...SAVABLE,
+            children: [...(SAVABLE.children ?? []), { type: "hidden", props: { name: "owner_id", default: 9007199254740993n } }],
+        });
+        const form = currentForm();
+
+        await wrapper.find('[data-slot="switch"]').trigger("click");
+        await settle();
+
+        expect(form.notifications_enabled).toBe(false);
+        expect(form.owner_id).toBe(9007199254740993n);
+    });
+
     it("advances the known-good state on success, so a later refusal rolls back to it", async () => {
         const wrapper = renderSavable();
         const toggle = wrapper.find('[data-slot="switch"]');

@@ -298,6 +298,23 @@ describe("the review's findings", () => {
         expect(body[REACTIVE_KEY]!.opening).toEqual(["note", "urgent"]);
     });
 
+    it("names a field still at a BigInt first paint as untouched, every digit compared", async () => {
+        const nested: OrielNode = {
+            ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true }),
+            children: [{ type: "hidden", props: { name: "owner_id", default: 9007199254740993n } }, textInput("note", { live: true })],
+        };
+
+        await host(invoice([nested]));
+        spies.post.mockClear();
+
+        button("Generate reference").click();
+        await settle();
+
+        const [, body] = spies.post.mock.calls.at(-1)! as [string, Record<string, Record<string, unknown>>];
+
+        expect(body[REACTIVE_KEY]!.opening).toEqual(["owner_id", "note"]);
+    });
+
     it("keeps naming them on a pass that leaves before the open pass answers, and stops once one does", async () => {
         const nested: OrielNode = {
             ...generate({ reactive: "/invoices/_oriel/reactive", readsParent: true }),

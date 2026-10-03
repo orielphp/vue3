@@ -17,10 +17,10 @@ import { useOrielField } from "@/composables/orielForm";
  */
 const props = defineProps<{
     name?: string;
-    default?: string | number | boolean;
+    default?: string | number | boolean | bigint;
 }>();
 
-const { model } = useOrielField<string | number | boolean>(() => props.name, props.default ?? "");
+const { model } = useOrielField<string | number | boolean | bigint>(() => props.name, props.default ?? "");
 </script>
 
 <template>

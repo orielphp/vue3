@@ -25,7 +25,7 @@ import type { OrielNode } from "@/protocol";
  * the focus ring draws on the label through `peer-focus-visible`.
  */
 interface ToggleOption {
-    value: string | number | boolean;
+    value: string | number | boolean | bigint;
     label: string;
 }
 
@@ -45,14 +45,14 @@ const props = defineProps<
         gridDirection?: "row" | "column";
         fullWidth?: boolean;
         size?: string;
-        default?: string | number | boolean | Array<string | number | boolean>;
+        default?: string | number | boolean | bigint | Array<string | number | boolean | bigint>;
         node?: OrielNode;
     }
 >();
 
 const labelId = useId();
 const fallback = computed(() => (props.multiple === true ? [] : ""));
-const { model, error, errors, validate } = useOrielField<string | number | boolean | Array<string | number | boolean>>(
+const { model, error, errors, validate } = useOrielField<string | number | boolean | bigint | Array<string | number | boolean | bigint>>(
     () => props.name,
     props.default ?? fallback.value,
 );
