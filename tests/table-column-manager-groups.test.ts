@@ -129,6 +129,15 @@ describe.each([["dropdown", undefined], ["modal", "modal"]])("the nested list in
         expect([checked(group("Money")), checked(member("budget")), checked(member("code"))]).toEqual(["true", "true", "true"]);
     });
 
+    it("toggles only the members that differ when a mixed group turns fully on", async () => {
+        const { toggled } = await open({ layout, hidden: ["due"], deferred: false });
+
+        await click(group("Schedule"));
+
+        expect(toggled).toEqual(["due"]);
+        expect([checked(member("status")), checked(member("due"))]).toEqual(["true", "true"]);
+    });
+
     it("does not move a column the group does not hold", async () => {
         const { toggled } = await open({ layout, deferred: false });
 

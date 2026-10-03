@@ -378,6 +378,14 @@ describe("the group row of a mounted table", () => {
         options.onStart({ item: moved });
         row.insertBefore(moved, cells[1]!);
         options.onUpdate({ from: row, item: moved });
+
+        // Sortable's own move is undone at once, before Vue renders the new order.
+        expect(Array.from(row.querySelectorAll<HTMLElement>("[data-oriel-top-id]")).map((cell) => cell.dataset.orielTopId)).toEqual([
+            "column:customer",
+            "group:0",
+            "group:1",
+        ]);
+
         await nextTick();
 
         expect(leafHeads(wrapper)).toEqual(["customer", "city", "country", "net", "tax"]);
