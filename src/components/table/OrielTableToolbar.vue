@@ -84,6 +84,7 @@ const props = defineProps<{
     reorderActiveIcon?: string;
     columnManagerActive: boolean;
     columnManagerColumns: { key: string; label?: string }[];
+    columnManagerGroups?: { label: string; keys: string[]; pinned: number }[];
     isColumnHidden: (key: string) => boolean;
     toggleColumn: (key: string) => void;
     resetColumns: () => void;
@@ -410,6 +411,7 @@ function onTriggerClick(): void {
             <OrielColumnManager
                 v-if="props.columnManagerActive"
                 :columns="props.columnManagerColumns"
+                :groups="props.columnManagerGroups"
                 :is-hidden="props.isColumnHidden"
                 :toggle="props.toggleColumn"
                 :reset="props.resetColumns"
