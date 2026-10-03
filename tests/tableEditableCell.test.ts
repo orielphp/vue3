@@ -948,3 +948,44 @@ describe("the SelectColumn tail", () => {
         expect(wrapper.get('[data-slot="table-edit-select-searching"]').text()).toBe("Loading…");
     });
 });
+
+describe("the author's input bag (v5's extraInputAttributes on the editable columns)", () => {
+    const BAG = { "data-testid": "the-control", onfocus: "void 0", class: "author-class", "aria-label": "Author name" };
+    const OPTIONS = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
+
+    // Each editable presentation and the control its bag must reach.
+    const CELLS: Array<[string, Record<string, unknown>, unknown, string, string]> = [
+        ["a text input", { type: "text-input", editable: { url: "/c" } }, { value: "x" }, "input", "table-edit-input"],
+        ["a checkbox", { type: "checkbox", editable: { url: "/c" } }, { value: true }, "button[role='checkbox']", "table-edit-checkbox"],
+        ["a listbox select", { type: "select", editable: { url: "/c" }, options: OPTIONS }, { value: "a" }, "button[role='combobox']", "table-edit-select"],
+        ["a native select", { type: "select", editable: { url: "/c" }, options: OPTIONS, native: true }, { value: "a" }, "select", "native-select"],
+        ["a searchable select", { type: "select", editable: { url: "/c" }, options: OPTIONS, searchableOptions: true }, { value: "a" }, "input[role='combobox']", "table-edit-select-search"],
+    ];
+
+    it.each(CELLS)("reaches %s as written, the author's key beating the cell's name, and keeps the cell's own identity", (_name, column, cell, selector, slot) => {
+        const wrapper = mountCell({ ...column, extraInputAttributes: BAG }, cell);
+        const control = wrapper.get("[data-testid='the-control']");
+
+        expect(control.element.matches(selector)).toBe(true);
+        expect(control.attributes("onfocus")).toBe("void 0");
+        expect(control.classes()).toContain("author-class");
+        expect(control.attributes("aria-label")).toBe("Author name");
+        expect(control.attributes("data-slot")).toBe(slot);
+        expect(wrapper.findAll("[data-testid='the-control']")).toHaveLength(1);
+    });
+
+    it.each(CELLS)("draws nothing of it on %s when the column set none", (_name, column, cell) => {
+        const wrapper = mountCell(column, cell);
+
+        expect(wrapper.find("[data-testid]").exists()).toBe(false);
+        expect(wrapper.find("[onfocus]").exists()).toBe(false);
+    });
+
+    it("keeps the pending marker the cell's own, whatever the bag names", async () => {
+        const wrapper = mountCell({ type: "text-input", editable: { url: "/c" }, extraInputAttributes: { "data-oriel-pending": "forged", "data-slot": "stolen" } }, { value: "x" });
+
+        expect(wrapper.find('[data-slot="table-edit-input"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="stolen"]').exists()).toBe(false);
+        expect(wrapper.get('[data-slot="table-edit-input"]').attributes("data-oriel-pending")).not.toBe("forged");
+    });
+});

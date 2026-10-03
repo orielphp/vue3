@@ -92,6 +92,13 @@ interface EditableColumn {
     noOptionsMessage?: string;
     noOptionsSearchResultsMessage?: string;
     optionsSearchingMessage?: string;
+    /**
+     * The author's raw bag for the control, v5's `extraInputAttributes()` on the text input,
+     * checkbox and select columns. Bound ahead of the cell's own identity attributes
+     * (`data-slot`, `data-oriel-pending`), so a bag cannot hide the pending state or the control's
+     * slot from the code and tests that read them.
+     */
+    extraInputAttributes?: Record<string, unknown>;
 }
 
 /** A per-row select cell: the value, plus the option shape its mode uses. */
@@ -651,6 +658,7 @@ const known = computed<boolean>(() => {
             :disabled="disabled || pending"
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
+            v-bind="column.extraInputAttributes"
             :data-oriel-pending="pending || undefined"
             data-slot="table-edit-checkbox"
             @update:model-value="commit($event === true)"
@@ -711,6 +719,7 @@ const known = computed<boolean>(() => {
                     :disabled="disabled || pending"
                     :aria-label="controlLabel"
                     :aria-busy="pending || undefined"
+                    v-bind="column.extraInputAttributes"
                     :data-oriel-pending="pending || undefined"
                     data-slot="table-edit-select-search"
                     class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
@@ -837,6 +846,7 @@ const known = computed<boolean>(() => {
             :disabled="disabled || pending"
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
+            v-bind="column.extraInputAttributes"
             :data-oriel-pending="pending || undefined"
             size="sm"
             class="w-auto"
@@ -869,6 +879,7 @@ const known = computed<boolean>(() => {
             <SelectTrigger
                 :aria-label="controlLabel"
                 :aria-busy="pending || undefined"
+                v-bind="column.extraInputAttributes"
                 :data-oriel-pending="pending || undefined"
                 data-slot="table-edit-select"
                 size="sm"
@@ -947,6 +958,7 @@ const known = computed<boolean>(() => {
             :disabled="disabled || pending"
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
+            v-bind="column.extraInputAttributes"
             :data-oriel-pending="pending || undefined"
             data-slot="table-edit-input"
             class="h-8 min-w-48"
