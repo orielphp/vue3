@@ -89,6 +89,13 @@ describe("a fused group", () => {
         expect(wrapper.findAll("input").map((input) => input.attributes("aria-invalid"))).toEqual(["true", "true"]);
     });
 
+    it("shows only the first message of the failing member, as v5 shows the first", () => {
+        const wrapper = render(group(), { "zip": "The zip is invalid.", "zip.1": "The zip must be five digits." });
+
+        expect(wrapper.find('[data-slot="field-error"]').text()).toBe("The zip is invalid.");
+        expect(wrapper.text()).not.toContain("five digits");
+    });
+
     it("is not invalid, and draws no error, while every member is valid", () => {
         const wrapper = render(group());
 
@@ -121,7 +128,10 @@ describe("a fused group", () => {
     });
 
     it("lays the members out on the group's grid, one column by default", () => {
-        expect(render(group()).find('[data-slot="fused-grid"]').classes().join(" ")).toContain("grid-cols-1");
+        const stacked = render(group()).find('[data-slot="fused-grid"]').classes();
+
+        expect(stacked).toContain("grid-cols-1");
+        expect(stacked.filter((name) => name.includes(":grid-cols"))).toEqual([]);
         expect(render(group({ columns: { md: 2 } })).find('[data-slot="fused-grid"]').classes().join(" ")).toContain("md:grid-cols-2");
     });
 
