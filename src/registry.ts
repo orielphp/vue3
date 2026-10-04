@@ -14,6 +14,7 @@ import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
 import OrielHidden from "@/components/OrielHidden.vue";
 import OrielTimePicker from "@/components/OrielTimePicker.vue";
 import OrielFieldset from "@/components/OrielFieldset.vue";
+import OrielFusedGroup from "@/components/OrielFusedGroup.vue";
 import OrielFlex from "@/components/OrielFlex.vue";
 import OrielForm from "@/components/OrielForm.vue";
 import OrielGrid from "@/components/OrielGrid.vue";
@@ -218,6 +219,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         image: OrielImage,
         "unordered-list": OrielUnorderedList,
         fieldset: OrielFieldset,
+        "fused-group": OrielFusedGroup,
         tabs: OrielTabs,
         wizard: OrielWizard,
         flex: OrielFlex,

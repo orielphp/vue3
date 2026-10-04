@@ -219,6 +219,23 @@
  * take a tabindex. So the wrapper scrolls and carries the tabindex, and the <pre> keeps its
  * padding and inline background.
  */
+/*
+ * A fused group draws its members as one bordered control: the group owns the border, the radius
+ * and the focus ring, so each member's own box is taken off. Plain rules, not utilities, because
+ * the members' classes come from several vendored components and an unlayered rule beats them all.
+ */
+.oriel-fused-group :is(
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-slot="button"],
+    [data-oriel-select-combobox] > div
+) {
+    border-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background-color: transparent;
+}
+
 .oriel-code {
     overflow-x: auto;
     border-radius: var(--radius-lg);
