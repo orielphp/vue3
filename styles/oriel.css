@@ -227,13 +227,22 @@
 .oriel-fused-group :is(
     [data-slot="input"],
     [data-slot="select-trigger"],
-    [data-slot="button"],
+    [data-slot="button"][aria-haspopup],
     [data-oriel-select-combobox] > div
 ) {
     border-width: 0;
     border-radius: 0;
     box-shadow: none;
-    background-color: transparent;
+}
+
+/* The group's ring says the group has focus; this says which member does. */
+.oriel-fused-group :is(
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-slot="button"][aria-haspopup]
+):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
 }
 
 .oriel-code {

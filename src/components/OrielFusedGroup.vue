@@ -49,9 +49,12 @@ const GROUP =
 /** Provides the fused context from inside the frame's control slot, where the error id exists. */
 const FusedScope = defineComponent({
     name: "OrielFusedScope",
-    props: { describedBy: { type: String, default: undefined } },
+    props: { describedBy: { type: String, default: undefined }, shownMessage: { type: String, default: undefined } },
     setup(scope, { slots }) {
-        provide(orielFusedKey, { describedBy: toRef(() => scope.describedBy) as never });
+        provide(orielFusedKey, {
+            describedBy: toRef(() => scope.describedBy) as never,
+            shownMessage: toRef(() => scope.shownMessage) as never,
+        });
 
         return () => slots.default?.();
     },
@@ -71,7 +74,7 @@ const FusedScope = defineComponent({
         :slots="node.slots"
     >
         <template #control="{ describedBy, labelledBy }">
-            <FusedScope :described-by="describedBy">
+            <FusedScope :described-by="describedBy" :shown-message="failing[0]">
                 <div
                     role="group"
                     data-slot="fused-group"

@@ -168,7 +168,11 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
             :before-label="[]"
             :after-label="[]"
         />
-        <slot name="control" :described-by="fused.describedBy.value" :labelled-by="label ? labelId : undefined" />
+        <slot
+            name="control"
+            :described-by="errors?.[0] !== undefined && errors[0] === fused.shownMessage.value ? fused.describedBy.value : undefined"
+            :labelled-by="label ? labelId : undefined"
+        />
     </div>
     <Field
         v-else
