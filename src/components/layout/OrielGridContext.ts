@@ -21,14 +21,22 @@ export default defineComponent({
          * padding, so a divider runs the container's full width.
          */
         divided: { type: Boolean, default: false },
+        /**
+         * One bordered control instead of separate boxes: no gap, and each item draws its leading
+         * and top rule, the grid pulled back a pixel so the outer ones sit under the group's clip.
+         * A rule per item rather than a divide utility, because a grid that wraps unevenly would
+         * otherwise leave a bare track.
+         */
+        fused: { type: Boolean, default: false },
     },
     setup(props) {
         return (): VNodeChild =>
             h(
                 "div",
                 {
+                    "data-slot": props.fused ? "fused-grid" : undefined,
                     class: [
-                        props.divided ? "grid gap-0 divide-y divide-border" : "grid gap-4",
+                        props.fused ? "grid gap-0 -ms-px -mt-px" : props.divided ? "grid gap-0 divide-y divide-border" : "grid gap-4",
                         ...gridColumnsClasses(props.columns, props.defaultColumns),
                     ],
                 },
@@ -42,6 +50,7 @@ export default defineComponent({
                     // Span, start and order belong to the grid item rather than the child's root,
                     // which is why the wrapper exists.
                     const item = [
+                        ...(props.fused ? ["min-w-0 border-s border-t border-border"] : []),
                         ...(props.divided ? ["py-4 first:pt-0 last:pb-0"] : []),
                         ...columnSpanClasses(child.props?.columnSpan),
                         ...columnStartClasses(child.props?.columnStart),

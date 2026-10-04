@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, defineComponent, useId } from "vue";
+import { computed, defineComponent, inject, useId } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import OrielFieldLabelRow from "@/components/fields/OrielFieldLabelRow.vue";
 import { Field, FieldContent, FieldDescription, FieldError } from "@/components/ui/field";
+import { orielFusedKey } from "@/lib/fusedGroup";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -94,6 +95,14 @@ const Passthrough = defineComponent({
 
 const chromeWrapper = computed(() => (props.controlFirst === true ? FieldContent : Passthrough));
 
+/**
+ * Inside a fused group the field draws frameless: its label stays as a visually hidden name (v5
+ * leaves a fused member to its placeholder, which names nothing), and its helper, hint, error and
+ * extra content positions go, the group owning one of each. The control points at the group's
+ * error.
+ */
+const fused = inject(orielFusedKey, undefined);
+
 const uid = useId();
 const descriptionId = computed(() => `${uid}-description`);
 const errorId = computed(() => `${uid}-error`);
@@ -148,7 +157,21 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
 </script>
 
 <template>
+    <div v-if="fused" data-slot="fused-member" class="min-w-0">
+        <OrielFieldLabelRow
+            v-if="label"
+            hidden-label
+            :label="label"
+            :label-id="labelId"
+            :control-id="controlId"
+            :label-for="labelFor"
+            :before-label="[]"
+            :after-label="[]"
+        />
+        <slot name="control" :described-by="fused.describedBy.value" :labelled-by="label ? labelId : undefined" />
+    </div>
     <Field
+        v-else
         :data-invalid="error ? true : undefined"
         :data-inline-label="beside ? 'true' : undefined"
         :orientation="beside ? 'vertical' : orientation"

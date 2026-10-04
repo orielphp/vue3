@@ -943,6 +943,32 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(grid.element.children[0]?.className.split(" ")).toEqual(["col-span-1", "lg:col-span-2"]);
     },
 
+    "nodes/fused-group.json": () => {
+        const node = loadFixture<OrielNode>("nodes/fused-group.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const group = wrapper.find('[data-slot="fused-group"]');
+        expect(wrapper.find(`[id="${group.attributes("aria-labelledby")}"]`).text()).toContain("Location");
+        // Required rides the group's own label, not the members' hidden ones.
+        expect(wrapper.find(`[id="${group.attributes("aria-labelledby")}"]`).text()).toContain("*");
+        expect(group.find('[data-slot="fused-grid"]').classes()).toEqual(
+            expect.arrayContaining(["grid-cols-1", "lg:grid-cols-3"]),
+        );
+        const cells = group.find('[data-slot="fused-grid"]').element.children;
+        expect(cells[0]?.className.split(" ")).toEqual(expect.arrayContaining(["col-span-1", "lg:col-span-2"]));
+        expect(group.findAll("input,[role='combobox']").length).toBeGreaterThanOrEqual(2);
+    },
+
+    "nodes/fused-group-chrome.json": () => {
+        const node = loadFixture<OrielNode>("nodes/fused-group-chrome.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[data-slot="field-label-col"]').text()).toContain("Stay");
+        expect(wrapper.find('[data-slot="field-label-col"]').text()).toContain("Nights are counted from the first date.");
+        expect(wrapper.find('[data-slot="field"]').attributes("data-probe")).toBe("stay");
+        expect(wrapper.find('[data-slot="fused-grid"]').classes()).toContain("md:grid-cols-2");
+    },
+
     // The view page as ViewRecord composes it. The columnSpan on the second entry is the claim
     // under test: an entry is an ordinary Component, so the grid spans it with no entry-aware
     // code.
