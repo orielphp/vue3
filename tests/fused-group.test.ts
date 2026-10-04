@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { type DOMWrapper, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
@@ -79,6 +81,29 @@ describe("a fused group", () => {
         expect(zip.attributes("aria-invalid")).toBe("true");
         expect(zip.attributes("aria-describedby")).toBe(error.attributes("id"));
         expect(city.attributes("aria-invalid")).toBeUndefined();
+    });
+
+    it("points only the shown member at the shown message, never a valid sibling or an unshown failure", () => {
+        const wrapper = render(group(), { zip: "The zip is invalid." });
+        const [city, zip] = wrapper.findAll("input") as [DOMWrapper<HTMLInputElement>, DOMWrapper<HTMLInputElement>];
+
+        expect(zip.attributes("aria-describedby")).toBe(wrapper.find('[data-slot="field-error"]').attributes("id"));
+        expect(city.attributes("aria-describedby")).toBeUndefined();
+
+        const both = render(group(), { city: "City is required.", zip: "The zip is invalid." });
+        const [first, second] = both.findAll("input") as [DOMWrapper<HTMLInputElement>, DOMWrapper<HTMLInputElement>];
+
+        expect(first.attributes("aria-describedby")).toBe(both.find('[data-slot="field-error"]').attributes("id"));
+        expect(second.attributes("aria-describedby")).toBeUndefined();
+    });
+
+    it("keeps the group's focus indicator per control and the button rule off the select's own buttons", () => {
+        const css = readFileSync(path.resolve(import.meta.dirname, "../styles/oriel.css"), "utf8");
+        const rule = css.slice(css.indexOf(".oriel-fused-group"));
+
+        expect(rule).toContain('[data-slot="button"][aria-haspopup]');
+        expect(rule).not.toMatch(/\[data-slot="button"\]\s*,/);
+        expect(rule).toContain(":focus-visible");
     });
 
     it("shows the first failing member in document order and only its first message", () => {

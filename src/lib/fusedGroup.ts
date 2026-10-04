@@ -6,6 +6,8 @@ import type { ComputedRef, InjectionKey } from "vue";
  */
 export interface OrielFusedContext {
     describedBy: ComputedRef<string | undefined>;
+    /** The one message the group shows, so only the member that produced it points at it. */
+    shownMessage: ComputedRef<string | undefined>;
 }
 
 export const orielFusedKey: InjectionKey<OrielFusedContext> = Symbol("oriel-fused-group");
