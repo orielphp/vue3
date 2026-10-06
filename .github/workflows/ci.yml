@@ -32,6 +32,7 @@ permissions:
 
 jobs:
   build:
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     # Mapped to a job-level env var on purpose: the `secrets` context is NOT
     # available in a step-level `if:`, and mapping a secret to `env` is GitHub's
