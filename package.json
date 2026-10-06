@@ -4,6 +4,18 @@
     "description": "Vue 3 renderer for the Oriel server driven UI framework",
     "type": "module",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/orielphp/vue3.git"
+    },
+    "homepage": "https://github.com/orielphp/vue3",
+    "keywords": [
+        "laravel",
+        "inertia",
+        "vue",
+        "server-driven-ui",
+        "filament"
+    ],
     "sideEffects": [
         "**/*.css"
     ],
