@@ -1,6 +1,6 @@
 {
     "name": "@oriel/vue3",
-    "version": "0.0.0",
+    "version": "1.0.0",
     "description": "Vue 3 renderer for the Oriel server driven UI framework",
     "type": "module",
     "license": "MIT",
