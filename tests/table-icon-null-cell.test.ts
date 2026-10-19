@@ -1,0 +1,27 @@
+import { mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+import OrielTableCell from "@/components/table/OrielTableCell.vue";
+import { installConsoleGuard } from "./console-guard";
+
+// A boolean icon column answers `null` for a row with no value, and that cell draws nothing: no icon
+// and no announced text, where the server used to answer a red "No".
+
+describe("an icon cell with no value", () => {
+    installConsoleGuard();
+
+    const cell = (value: unknown) => mount(OrielTableCell, { props: { column: { key: "verified", type: "icon" }, value } });
+
+    it("draws no icon and announces nothing for null", () => {
+        const wrapper = cell(null);
+
+        expect(wrapper.find("svg").exists()).toBe(false);
+        expect(wrapper.text()).toBe("");
+    });
+
+    it("still draws the false icon and announces No, which is what null used to be mistaken for", () => {
+        const wrapper = cell({ icon: "circle-x", color: "danger", label: "No" });
+
+        expect(wrapper.find("svg").exists()).toBe(true);
+        expect(wrapper.text()).toBe("No");
+    });
+});

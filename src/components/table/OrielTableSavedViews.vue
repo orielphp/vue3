@@ -107,9 +107,9 @@ function save(): void {
 
 /**
  * The `{key}` placeholder is substituted client side, as a modal prefill URL's is. Whether this
- * reader may delete this view is the server's answer: the control is offered and the boundary
- * refuses, so another owner's shared view shows a delete that answers 403 rather than a hidden
- * control that lies about why.
+ * reader may delete this view is the server's answer, twice: the list marks a view the
+ * authorization closure refuses as `undeletable` and no control is drawn for it, and the boundary
+ * still refuses a request that arrives anyway.
  */
 function remove(key: string): void {
     const endpoint = props.savedViews.delete;
@@ -180,7 +180,7 @@ function remove(key: string): void {
                       scans open widgets.
                     -->
                     <DropdownMenuItem
-                        v-if="props.savedViews.delete !== undefined"
+                        v-if="props.savedViews.delete !== undefined && item.undeletable !== true"
                         class="size-7 shrink-0 justify-center p-0"
                         data-slot="table-saved-view-delete"
                         :data-view-key="item.key"

@@ -181,19 +181,46 @@ const IMAGE_LENGTH_DEFAULT = "2.5rem";
 
 const IMAGE_LENGTH_DEFAULT_STACKED = "2rem";
 
+/** A CSS length the renderer is willing to put in a style; anything else is ignored. */
+function imageLength(value: unknown): string | undefined {
+    return typeof value === "string" && /^\d+(\.\d+)?(px|rem|em|%|vh|vw|ch)$/.test(value) ? value : undefined;
+}
+
 /**
  * An image cell's width and height as an inline style. An author-supplied length has no
  * authoring-time class literal (see the note at the top of this file), so it travels as a style.
  * The server refuses anything that is not a CSS length; this still falls back rather than emitting
  * a broken style, since the renderer does not control the wire.
+ *
+ * `size` is the one length both axes share, the shape imageSize() writes. When only one axis is
+ * declared (`imageWidth` or `imageHeight`, which the server sends separately when they differ) v5's
+ * rule applies: the height falls back to the default, and an undeclared width is the height on a
+ * circular image and automatic otherwise, so a wide crop keeps its aspect ratio.
  */
-export function imageLengthStyle(size: unknown, stacked = false): Record<string, string> {
+export function imageLengthStyle(
+    size: unknown,
+    stacked = false,
+    axes: { width?: unknown; height?: unknown } = {},
+    circular = false,
+): Record<string, string> {
     const fallback = stacked ? IMAGE_LENGTH_DEFAULT_STACKED : IMAGE_LENGTH_DEFAULT;
-    const length = typeof size === "string" && /^\d+(\.\d+)?(px|rem|em|%|vh|vw|ch)$/.test(size) ? size : fallback;
+    const declaredWidth = imageLength(axes.width);
+    const declaredHeight = imageLength(axes.height);
 
-    if (typeof size === "string" && length === fallback && size !== fallback) {
-        warnIgnored("image size", size);
+    for (const [value, valid] of [[size, imageLength(size)], [axes.width, declaredWidth], [axes.height, declaredHeight]] as const) {
+        if (typeof value === "string" && valid === undefined) {
+            warnIgnored("image size", value);
+        }
     }
+
+    if (declaredWidth !== undefined || declaredHeight !== undefined) {
+        const height = declaredHeight ?? fallback;
+        const width = declaredWidth ?? (circular ? height : undefined);
+
+        return width === undefined ? { height } : { width, height };
+    }
+
+    const length = imageLength(size) ?? fallback;
 
     return { width: length, height: length };
 }

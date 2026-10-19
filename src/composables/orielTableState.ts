@@ -79,6 +79,8 @@ export interface SavedViewItem {
     label: string;
     shared?: true;
     default?: true;
+    /** The server's verdict that this reader may not delete the view, so no delete control is drawn. */
+    undeletable?: true;
     /**
      * The view's column payload, present only on a view that opted in. `{}` means "reset to the
      * declared layout", which is why it is an object.

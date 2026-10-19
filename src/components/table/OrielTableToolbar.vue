@@ -148,8 +148,8 @@ const bulkActions = computed(() => props.toolbarActions.filter(nodeHasBulkAction
 
 const filtersLabel = computed(() => props.tr("filters", "Filters"));
 
-// The four layout families that render a toolbar trigger at all (dropdown, modal, and both before
-// and after-content variants), and the subset where a click toggles a block in OrielTable.vue's
+// The layouts that render a toolbar trigger at all (dropdown, modal, and the collapsible before and
+// after-content variants), and the subset where a click toggles a block in OrielTable.vue's
 // template rather than opening an overlay owned here.
 const hasFiltersTrigger = computed(() => props.filters.length > 0 && filtersHasTrigger(props.filtersLayout));
 const triggerTogglesBlock = computed(() => filtersTriggerTogglesBlock(props.filtersLayout));
@@ -196,9 +196,7 @@ function onSearchCommit(): void {
     props.commitSearch(searchTerm.value);
 }
 
-// The plain trigger (before and after-content families): a toggle for the collapsible variants,
-// and a named, otherwise inert affordance for the others, as v5's hasFiltersTrigger does not
-// distinguish them.
+// The plain trigger of the collapsible before and after-content layouts: it toggles the block.
 function onTriggerClick(): void {
     props.setFiltersOpen(!props.filtersOpen);
 }
@@ -262,9 +260,9 @@ function onTriggerClick(): void {
 
             <!--
               The trigger family: the dropdown's popover and the modal's dialog share one trigger
-              and open an overlay; the before and after-content families use the same button to
-              toggle a block OrielTable.vue renders elsewhere, or for the non-collapsible variants
-              toggle nothing while still naming the affordance, as in v5.
+              and open an overlay; the collapsible before and after-content layouts use the same
+              button to toggle a block OrielTable.vue renders elsewhere. The plain before and
+              after-content layouts draw no trigger: v5 draws one that toggles nothing.
             -->
             <template v-if="hasFiltersTrigger">
                 <Popover v-if="props.filtersLayout === 'dropdown'" :open="props.filtersOpen" @update:open="props.setFiltersOpen">

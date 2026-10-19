@@ -334,7 +334,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             :data-oriel-wizard-panel="step.id"
         >
             <OrielWithheldContent v-if="step.withheld" :node="step.node" />
-            <OrielGridContext v-else :nodes="step.nodes" :columns="step.columns" :default-columns="2" />
+            <OrielGridContext v-else :nodes="step.nodes" :columns="step.columns" :default-columns="1" />
         </div>
 
         <div class="flex flex-wrap items-center gap-2" data-slot="wizard-footer">

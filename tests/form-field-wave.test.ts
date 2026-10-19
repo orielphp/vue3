@@ -475,6 +475,23 @@ describe("OrielKeyValue adapter", () => {
         expect(values.metadata).toEqual({ role: "owner" });
     });
 
+    it("shows keyPlaceholder and valuePlaceholder in the inputs, keeping the labels as their names", () => {
+        const { context } = makeContext({ metadata: { role: "admin" } });
+        const placed = mount(OrielKeyValue, {
+            props: { name: "metadata", keyLabel: "Field", valueLabel: "Content", keyPlaceholder: "e.g. role", valuePlaceholder: "e.g. admin" },
+            ...withForm(context),
+        });
+
+        expect(placed.find('[aria-label="Field"]').attributes("placeholder")).toBe("e.g. role");
+        expect(placed.find('[aria-label="Content"]').attributes("placeholder")).toBe("e.g. admin");
+
+        // Unset, each label stands in, as before the pair existed.
+        const labelled = mount(OrielKeyValue, { props: { name: "metadata", keyLabel: "Field", valueLabel: "Content" }, ...withForm(context) });
+
+        expect(labelled.find('[aria-label="Field"]').attributes("placeholder")).toBe("Field");
+        expect(labelled.find('[aria-label="Content"]').attributes("placeholder")).toBe("Content");
+    });
+
     it("adds and removes rows", async () => {
         const { context } = makeContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, {

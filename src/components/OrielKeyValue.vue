@@ -34,6 +34,9 @@ const props = withDefaults(
     defineProps<OrielFieldProps & {
         keyLabel?: string;
         valueLabel?: string;
+        // Unset, each column's label stands in, as before the pair existed.
+        keyPlaceholder?: string;
+        valuePlaceholder?: string;
         addActionLabel?: string;
         reorderable?: boolean;
         default?: Record<string, string>;
@@ -270,7 +273,7 @@ useSortable(
                             <Input
                                 :model-value="row.key"
                                 class="flex-1 read-only:bg-muted/50"
-                                :placeholder="keyLabel ?? 'Key'"
+                                :placeholder="keyPlaceholder ?? keyLabel ?? 'Key'"
                                 :disabled="disabled"
                                 :readonly="!editableKeys"
                                 :aria-label="keyLabel ?? 'Key'"
@@ -281,7 +284,7 @@ useSortable(
                             <Input
                                 :model-value="row.value"
                                 class="flex-1 read-only:bg-muted/50"
-                                :placeholder="valueLabel ?? 'Value'"
+                                :placeholder="valuePlaceholder ?? valueLabel ?? 'Value'"
                                 :disabled="disabled"
                                 :readonly="!editableValues"
                                 :aria-label="valueLabel ?? 'Value'"
