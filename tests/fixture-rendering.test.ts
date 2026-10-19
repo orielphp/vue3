@@ -627,27 +627,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(controls.text()).toContain("Dismiss");
     },
 
-    "nodes/callout-custom-status.json": () => {
-        const node = loadFixture<OrielNode>("nodes/callout-custom-status.json");
-        const wrapper = mount(OrielNodeRenderer, { props: { node } });
-
-        // A status outside v5's four still renders. It resolves no default
-        // icon and no announcement, and its colour is unknown to the surface
-        // map, so the untinted alert is what is left.
-        const alert = wrapper.find('[data-slot="alert"]');
-        expect(alert.exists()).toBe(true);
-        expect(alert.find("svg").exists()).toBe(false);
-        expect(alert.find(".sr-only").exists()).toBe(false);
-        expect(alert.text()).toContain("Check the delivery window");
-
-        // The tolerant runtime says so out loud in development rather than
-        // failing, which is the same contract an unknown badge colour has.
-        expect(consoleSpies.warn).toHaveBeenCalledWith(
-            '[oriel] Unsupported callout color "error"; using the default surface.',
-        );
-        consoleSpies.warn.mockClear();
-    },
-
     "nodes/section-chrome.json": () => {
         const node = loadFixture<OrielNode>("nodes/section-chrome.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

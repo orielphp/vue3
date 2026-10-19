@@ -209,7 +209,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             class="pt-4"
         >
             <OrielWithheldContent v-if="tab.withheld" :node="tab.node" />
-            <OrielGridContext v-else :nodes="tab.nodes" :columns="tab.columns" :default-columns="2" />
+            <OrielGridContext v-else :nodes="tab.nodes" :columns="tab.columns" :default-columns="1" />
         </TabsContent>
     </Tabs>
 </template>

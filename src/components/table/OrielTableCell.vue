@@ -24,6 +24,10 @@ interface CellColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
+    // The two axes of an image whose width and height differ, as CSS lengths; `size` is the shape
+    // both share.
+    imageWidth?: string;
+    imageHeight?: string;
     // The author's raw bag for each <img>, bound after the renderer's own attributes so the author's
     // key wins, as the bag rule has it.
     extraImgAttributes?: Record<string, unknown>;
@@ -209,7 +213,14 @@ const imageClass = computed<string[]>(() => [
     props.column.circular ? "rounded-full" : "rounded-md",
 ]);
 
-const imageStyle = computed(() => imageLengthStyle(props.column.size, props.column.stacked === true));
+const imageStyle = computed(() =>
+    imageLengthStyle(
+        props.column.size,
+        props.column.stacked === true,
+        { width: props.column.imageWidth, height: props.column.imageHeight },
+        props.column.circular === true,
+    ),
+);
 
 /** One stacked image: its own src and its own always-present alt. */
 interface StackedImage {

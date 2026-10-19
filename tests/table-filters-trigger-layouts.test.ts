@@ -1,0 +1,80 @@
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn() }, usePage: () => ({ props: {} }) }));
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { filtersHasTrigger, type FiltersLayout } from "@/lib/filterFormClasses";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+const TABLE = {
+    id: "members",
+    columns: [{ key: "name", label: "Name" }],
+    rows: [{ _key: "1", name: "Ada" }],
+    filters: [
+        {
+            name: "role",
+            label: "Role",
+            options: [
+                { value: "admin", label: "Admin" },
+                { value: "member", label: "Member" },
+            ],
+        },
+    ],
+    pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10, 25, 50] },
+};
+
+const trigger = (layout: string | undefined) =>
+    mount(OrielNodeRenderer, { props: { node: { type: "table", props: { ...TABLE, filtersLayout: layout } } as OrielNode } }).find(
+        '[data-slot="table-filters-trigger"]',
+    );
+
+describe("the filters trigger", () => {
+    // Which layouts draw one is a divergence from v5, which also draws it for the plain before and
+    // after-content layouts, where a click toggles nothing.
+    it.each<[FiltersLayout, boolean]>([
+        ["dropdown", true],
+        ["modal", true],
+        ["before-content-collapsible", true],
+        ["after-content-collapsible", true],
+        ["before-content", false],
+        ["after-content", false],
+        ["above-content", false],
+        ["above-content-collapsible", false],
+        ["below-content", false],
+    ])("%s draws it: %s", (layout, drawn) => {
+        expect(filtersHasTrigger(layout)).toBe(drawn);
+    });
+
+    it("is absent in the table for a plain before or after-content layout and present for its collapsible twin", () => {
+        expect(trigger("before-content").exists()).toBe(false);
+        expect(trigger("after-content").exists()).toBe(false);
+        expect(trigger("before-content-collapsible").exists()).toBe(true);
+        expect(trigger("after-content-collapsible").exists()).toBe(true);
+        expect(trigger(undefined).exists()).toBe(true);
+    });
+
+    it("leaves the always-visible form in place when there is no trigger to open it", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "table", props: { ...TABLE, filtersLayout: "before-content" } } as OrielNode },
+        });
+
+        expect(wrapper.find('[data-slot="table-filter-role"]').exists()).toBe(true);
+    });
+
+    it("toggles the collapsible block through its trigger", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "table", props: { ...TABLE, filtersLayout: "before-content-collapsible" } } as OrielNode },
+        });
+
+        const filterRow = '[data-slot="table-filter-role"]';
+        const closed = wrapper.find(filterRow).exists();
+
+        await wrapper.get('[data-slot="table-filters-trigger"]').trigger("click");
+
+        expect(wrapper.find(filterRow).exists()).toBe(!closed);
+    });
+});

@@ -37,7 +37,13 @@ const props = defineProps<{
     description?: string;
     type?: string;
     labels?: string[];
-    datasets?: Array<{ label?: string; data?: Array<number | null | { x: number; y: number; r?: number }>; color?: string }>;
+    datasets?: Array<{
+        label?: string;
+        data?: Array<number | null | { x: number; y: number; r?: number }>;
+        color?: string;
+        // Chart.js dataset options, merged under the keys mapped below.
+        options?: Record<string, unknown>;
+    }>;
     maxHeight?: string;
     options?: Record<string, unknown>;
     pollingInterval?: number;
@@ -153,12 +159,13 @@ async function draw(): Promise<void> {
         data: {
             labels: props.labels,
             datasets: series.value.map((dataset, index) => ({
+                borderWidth: 2,
+                tension: 0.3,
+                ...dataset.options,
                 label: dataset.label,
                 data: dataset.data,
                 borderColor: fills[index],
                 backgroundColor: fills[index],
-                borderWidth: 2,
-                tension: 0.3,
             })),
         },
         options: {
