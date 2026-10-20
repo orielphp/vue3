@@ -84,6 +84,24 @@ describe("OrielToaster (real rendering)", () => {
         wrapper.unmount();
     });
 
+    it("renders a body only toast as its body alone, with no empty title line, beside a titled one as the positive control", async () => {
+        state.notifications = [
+            { id: "1", body: "Only the body", status: "info" },
+            { id: "2", title: "Titled", body: "With a body" },
+        ];
+
+        mountToaster();
+        await settle();
+
+        const titles = renderedToasts().map((toast) => toast.querySelector("[data-title]")?.textContent);
+        const bodyOnly = renderedToasts().find((toast) => toast.querySelector("[data-title]")?.textContent === "Only the body");
+        const titled = renderedToasts().find((toast) => toast.querySelector("[data-title]")?.textContent === "Titled");
+
+        expect(titles).not.toContain("");
+        expect(bodyOnly!.querySelector("[data-description]")).toBeNull();
+        expect(titled!.querySelector("[data-description]")!.textContent).toBe("With a body");
+    });
+
     it("maps the Filament status vocabulary onto the rendered toast type, danger to error", async () => {
         state.notifications = [
             { id: "1", title: "Saved", status: "success" },

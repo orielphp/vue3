@@ -146,6 +146,18 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         return descriptor === undefined ? undefined : { id: nextItemId++, ...descriptor, collapsed: false };
     }
 
+    /** The record key a row arrives carrying, read off it: identity lives on the item, never in the row. */
+    function splitRecordKey(raw: TRow): { key: CollectionItem["recordKey"]; row: TRow } {
+        if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+            return { key: undefined, row: raw };
+        }
+
+        const { [RECORD_KEY]: claimed, ...rest } = raw as Record<string, unknown>;
+        const key = typeof claimed === "string" || typeof claimed === "number" || typeof claimed === "bigint" ? claimed : undefined;
+
+        return { key, row: rest as TRow };
+    }
+
     /** The rows as the form holds them: what commit() writes and an item action posts. */
     function committedRows(): TRow[] {
         // Deep, as for duplicateItem(): a shallow copy would hand the form a payload still
@@ -211,15 +223,22 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     function adopt(next: readonly TRow[]): void {
         // An adopt that grows has no expanded node for the new items, so each is described from a
         // template. This is the prefilled-modal path: a modal's subtree is expanded with no
-        // record, so the field mounts with zero items and every prefilled row is a growth.
-        const nextItems = next
-            .map((row, index) => items.value[index] ?? describedItem(row))
+        // record, so the field mounts with zero items and every prefilled row is a growth. A key
+        // the row carries moves onto its item, so a clone of the row claims nothing; a row with
+        // none (the form's own seed) leaves the item's claim as the wire gave it.
+        const split = next.map(splitRecordKey);
+        const nextItems = split
+            .map(({ key, row }, index) => {
+                const item = items.value[index] ?? describedItem(row);
+
+                return item === undefined || key === undefined ? item : { ...item, recordKey: key };
+            })
             .filter((item): item is CollectionItem => item !== undefined);
 
         claimOrphans(nextItems);
         // Deep: a simple() row cannot be spread at all, and a shallow copy of a keyed row would
         // share its nested objects with the adopted source.
-        rows.value = next.map((row) => deepCloneRow(row));
+        rows.value = split.map(({ row }) => deepCloneRow(row));
         items.value = nextItems;
     }
 
@@ -237,11 +256,8 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         const nextRows: TRow[] = [];
 
         next.forEach((raw, index) => {
-            const isMap = raw !== null && typeof raw === "object" && !Array.isArray(raw);
-            const claimed = isMap ? (raw as Record<string, unknown>)[RECORD_KEY] : undefined;
-            const key = typeof claimed === "string" || typeof claimed === "number" || typeof claimed === "bigint" ? claimed : undefined;
-            const row = isMap ? ((({ [RECORD_KEY]: _dropped, ...rest }) => rest)(raw as Record<string, unknown>) as TRow) : raw;
-            const type = isMap ? (row as Record<string, unknown>).type : undefined;
+            const { key, row } = splitRecordKey(raw);
+            const type = row !== null && typeof row === "object" && !Array.isArray(row) ? (row as Record<string, unknown>).type : undefined;
 
             let item = key === undefined ? undefined : held.find((candidate) => candidate.recordKey === key && !used.has(candidate.id));
             const positional = held[index];

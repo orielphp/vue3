@@ -14,7 +14,7 @@ import type { Ref } from "vue";
 
 export interface InlineNotification {
     id: string;
-    title: string;
+    title?: string;
     body?: string;
     status?: "success" | "warning" | "danger" | "info";
     duration?: number;

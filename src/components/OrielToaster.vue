@@ -19,7 +19,8 @@ type NotificationStatus = "success" | "warning" | "danger" | "info";
 
 interface OrielNotification {
     id: string;
-    title: string;
+    // Optional, as in v5: a body only toast draws its body as the one line.
+    title?: string;
     body?: string;
     status?: NotificationStatus;
     // Milliseconds or the 'persistent' sentinel, v5's encoding.
@@ -143,14 +144,14 @@ function iconFor(notification: OrielNotification): (() => unknown) | undefined {
  * component, which lets the buttons be OrielAction (its `action` slot stringifies what it is
  * given).
  */
-function descriptionFor(notification: OrielNotification): string | (() => unknown) | undefined {
+function descriptionFor(notification: OrielNotification, body: string | undefined): string | (() => unknown) | undefined {
     const actions = notification.actions;
 
     if (actions === undefined || actions.length === 0) {
-        return notification.body;
+        return body;
     }
 
-    return () => h(OrielToastActions, { toastId: notification.id, body: notification.body, actions });
+    return () => h(OrielToastActions, { toastId: notification.id, body, actions });
 }
 
 /**
@@ -175,10 +176,12 @@ function flush(list: OrielNotification[]): void {
             continue;
         }
 
+        // vue-sonner always draws its title line, so a toast with no title puts its body there
+        // rather than leaving the line empty.
         const fire = notification.status ? toastFor[notification.status] : toast;
-        fire(notification.title, {
+        fire(notification.title ?? notification.body ?? "", {
             id: notification.id,
-            description: descriptionFor(notification),
+            description: descriptionFor(notification, notification.title === undefined ? undefined : notification.body),
             duration: durationFor(notification),
             icon: iconFor(notification),
         });

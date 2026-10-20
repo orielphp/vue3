@@ -33,6 +33,7 @@ interface OrielModalsChrome {
     loading?: string;
     fetchError?: string;
     fetchRetry?: string;
+    cancel?: string;
 }
 
 const page = usePage();
@@ -59,6 +60,7 @@ const chrome = computed(() => {
         loading: modals.loading ?? "Loading",
         fetchError: modals.fetchError ?? "This form could not be loaded.",
         fetchRetry: modals.fetchRetry ?? "Try again",
+        cancel: modals.cancel ?? "Cancel",
     };
 });
 

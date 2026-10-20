@@ -1518,6 +1518,47 @@ describe("repeater relationship identity", () => {
         expect(rows[2]!["__key"]).toBe(12);
     });
 
+    it("lifts a prefilled row's key onto its item, so a clone of it claims nothing", () => {
+        // A prefilled modal: the subtree was expanded with no record, so the rows, keys included,
+        // arrive through the form state.
+        const form = stubForm();
+        form.state["items"] = [
+            { title: "Alpha", email: "", __key: 7 },
+            { title: "Beta", email: "", __key: 12 },
+        ];
+        const { wrapper } = mountRepeater(repeaterNode([]), form);
+        const component = wrapper.findComponent({ name: "OrielRepeater" });
+
+        (component.vm as unknown as { duplicateItem: (position: number) => void }).duplicateItem(0);
+
+        const rows = form.state["items"] as Array<Record<string, unknown>>;
+
+        expect(rows).toHaveLength(3);
+        expect(rows[0]!["__key"]).toBe(7);
+        expect(rows[1]).toEqual({ title: "Alpha", email: "" });
+        expect(rows[2]!["__key"]).toBe(12);
+    });
+
+    it("keeps the wire's keys when the form's own seed already holds the rows without them", () => {
+        // The real form seeds a repeater's rows from its expanded items, keyless, before the field
+        // mounts, so the field adopts them; the claims must survive that adoption into the next
+        // body the field commits.
+        const form = stubForm();
+        form.state["items"] = [
+            { title: "", email: "" },
+            { title: "", email: "" },
+        ];
+
+        const { wrapper } = mountRepeater(relationshipNode([7, 12]), form);
+
+        (wrapper.findComponent({ name: "OrielRepeater" }).vm as unknown as { move: (from: number, to: number) => void }).move(0, 1);
+
+        expect(form.state["items"]).toEqual([
+            { title: "", email: "", __key: 12 },
+            { title: "", email: "", __key: 7 },
+        ]);
+    });
+
     it("keeps each key with its own row through a reorder", () => {
         const { form, wrapper } = mountRepeater(relationshipNode([7, 12]));
         const component = wrapper.findComponent({ name: "OrielRepeater" });
