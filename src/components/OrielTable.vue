@@ -1161,7 +1161,12 @@ const activeFilterCount = computed(() => filters.value.reduce((total, filter) =>
 
 // A no-results state, distinct from the true empty state: a search or filter is active and matched
 // nothing, and it offers a reset.
-const isFiltered = computed(() => (props.search?.value ?? "") !== "" || appliedFilterCount.value > 0);
+const isFiltered = computed(
+    () =>
+        (props.search?.value ?? "") !== "" ||
+        appliedFilterCount.value > 0 ||
+        Object.values(props.columnSearches ?? {}).some((term) => term !== ""),
+);
 
 // The filter types every mounter of the shared filter-form body tolerates: the untyped select
 // (single or multiple), the ternary and base shapes, and the query builder. A schema-carrying
