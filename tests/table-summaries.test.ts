@@ -101,7 +101,7 @@ describe("OrielTableSummary", () => {
     it("carries the column alignment into the footer cell", () => {
         // A right-aligned money column must total right-aligned, or the digits
         // stop lining up with the rows above them.
-        expect(summary().findAll("[data-oriel-summary-cell]")[0]!.classes()).toContain("text-right");
+        expect(summary().findAll("[data-oriel-summary-cell]")[0]!.classes()).toContain("text-end");
     });
 
     it("renders an empty cell for a tail column with no summary", () => {

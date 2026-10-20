@@ -100,7 +100,7 @@ function alignClass(column: SummaryColumn): string[] {
         return ["text-center"];
     }
 
-    return column.align === "end" ? ["text-right"] : [];
+    return column.align === "end" ? ["text-end"] : [];
 }
 </script>
 

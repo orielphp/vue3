@@ -1297,7 +1297,7 @@ function alignClass(column: Pick<TableColumn, "align">): string[] {
     }
 
     if (column.align === "end") {
-        return ["text-right"];
+        return ["text-end"];
     }
 
     return [];
@@ -1787,7 +1787,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             <span v-else>{{ column.label ?? column.key }}</span>
                         </div>
                     </TableHead>
-                    <TableHead v-if="actionsAfterColumns" class="text-right" data-oriel-actions-header>
+                    <TableHead v-if="actionsAfterColumns" class="text-end" data-oriel-actions-header>
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
                 </TableRow>

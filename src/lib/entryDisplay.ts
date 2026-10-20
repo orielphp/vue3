@@ -14,7 +14,7 @@ export function alignWrapClasses(align?: string, wrap?: boolean): string[] {
     if (align === "center") {
         classes.push("text-center");
     } else if (align === "end") {
-        classes.push("text-right");
+        classes.push("text-end");
     }
 
     if (wrap === true) {

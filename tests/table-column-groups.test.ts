@@ -135,7 +135,7 @@ describe("the group header row", () => {
         expect(amounts!.attributes("data-group")).toBe("amounts");
         expect(amounts!.attributes("onclick")).toBe("void 0");
         expect(amounts!.classes()).toEqual(expect.arrayContaining(["text-center", "author-class", "whitespace-nowrap"]));
-        expect(delivery!.classes()).toEqual(expect.arrayContaining(["text-right", "whitespace-normal"]));
+        expect(delivery!.classes()).toEqual(expect.arrayContaining(["text-end", "whitespace-normal"]));
     });
 
     it("keeps a sortable member's sort button and aria-sort under its group", async () => {
