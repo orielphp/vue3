@@ -35,6 +35,7 @@ Provided by the host application. Every one except `@inertiajs/vue3` and `vue` i
 | `@tiptap/extension-superscript` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/extension-table` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/extension-text-align` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
+| `@tiptap/extensions` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/pm` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/starter-kit` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
 | `@tiptap/suggestion` | 3.31.4 | MIT | https://github.com/ueberdosis/tiptap |
