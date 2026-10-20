@@ -25,7 +25,10 @@ const { model, error, errors, blurred } = useOrielField<string | number>(() => p
 // unconditionally, so the false branch must set `fixed` explicitly or every textarea would grow.
 // Both are Tailwind utilities tailwind-merge treats as one conflict group, so the class replaces
 // the vendored default. The resize grabber goes while autosize is on, as in v5.
-const textareaClass = computed(() => (props.autosize ? "field-sizing-content resize-none" : "field-sizing-fixed"));
+// The vendored min-h-16 floor would hold rows(1) and rows(2) at about 64px, so declared rows lift it.
+const textareaClass = computed(() =>
+    [props.autosize ? "field-sizing-content resize-none" : "field-sizing-fixed", props.rows !== undefined ? "min-h-0" : ""].join(" ").trim(),
+);
 </script>
 
 <template>
