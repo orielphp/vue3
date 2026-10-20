@@ -82,7 +82,7 @@ const props = withDefaults(defineProps<{
      * design forbids.
      *
      * The cost: an author's bag can replace a `role` or a `data-slot`, and only the axe gate would
-     * notice the first; `docs/22-extra-attributes.md` says so.
+     * notice the first; `docs/advanced/extra-attributes.mdx` says so.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
 }>(), { labelFor: true });

@@ -1,5 +1,5 @@
-// Verifies the Vue/TS examples in ../oriel/docs (09-extending.md, 03-rendering-schemas.md).
-// Every runnable snippet in those pages is reproduced here so a docs change that
+// Verifies the Vue/TS examples in ../oriel/docs/advanced/extending.mdx.
+// Every runnable snippet in that page is reproduced here so a docs change that
 // breaks against the renderer fails the green bar.
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ installConsoleGuard();
 
 const envelope = (schema: OrielNode): OrielEnvelope => ({ protocol: 1, schema });
 
-// docs/09-extending.md, "Registering a custom component": StatCard declares the props it expects,
+// docs/advanced/extending.mdx, "Registering a component": StatCard declares the props it expects,
 // so the renderer passes through only those.
 const StatCard = defineComponent({
     props: {
@@ -26,7 +26,7 @@ const StatCard = defineComponent({
         ]),
 });
 
-// docs/09-extending.md, "Registering a custom field" (primary path): binds one value through
+// docs/advanced/extending.mdx, "Binding the field in Vue" (primary path): binds one value through
 // useOrielField, as the page shows.
 const UseOrielFieldTextField = defineComponent({
     props: {
@@ -52,7 +52,7 @@ const UseOrielFieldTextField = defineComponent({
     },
 });
 
-// docs/09-extending.md, "Reaching for the form context directly" (escape hatch): injects
+// docs/advanced/extending.mdx, "Reaching for the form context" (escape hatch): injects
 // OrielFormContext through orielFormKey, as the page shows.
 const CustomTextField = defineComponent({
     props: {
@@ -95,7 +95,7 @@ const CustomTextField = defineComponent({
     },
 });
 
-describe("docs/09-extending: custom display component", () => {
+describe("docs/advanced/extending: custom display component", () => {
     it("resolves a namespaced custom type through createDefaultRegistry and renders its props", () => {
         const registry = createDefaultRegistry({ "acme:stat-card": StatCard });
 
@@ -116,7 +116,7 @@ describe("docs/09-extending: custom display component", () => {
     });
 });
 
-describe("docs/09-extending: custom field via useOrielField", () => {
+describe("docs/advanced/extending: custom field via useOrielField", () => {
     function harness(context: OrielFormContext, node: OrielNode) {
         return defineComponent({
             setup() {
@@ -174,7 +174,7 @@ describe("docs/09-extending: custom field via useOrielField", () => {
     });
 });
 
-describe("docs/09-extending: custom field via the form context (escape hatch)", () => {
+describe("docs/advanced/extending: custom field via the form context (escape hatch)", () => {
     function harness(context: OrielFormContext, node: OrielNode) {
         return defineComponent({
             setup() {
