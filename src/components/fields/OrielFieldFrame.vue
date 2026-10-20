@@ -247,13 +247,12 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
 
                 <OrielNodeRenderer v-for="node in at('below-label')" :key="node.key" :node="node" />
 
-                <template v-if="!controlFirst">
-                    <OrielNodeRenderer v-for="node in at('above-content')" :key="node.key" :node="node" />
-                    <OrielNodeRenderer v-for="node in at('before-content')" :key="node.key" :node="node" />
-                    <slot name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
-                    <OrielNodeRenderer v-for="node in at('after-content')" :key="node.key" :node="node" />
-                    <OrielNodeRenderer v-for="node in at('below-content')" :key="node.key" :node="node" />
-                </template>
+                <!-- On a control-first field these sit under the label, as around v5's empty inline content. -->
+                <OrielNodeRenderer v-for="node in at('above-content')" :key="node.key" :node="node" />
+                <OrielNodeRenderer v-for="node in at('before-content')" :key="node.key" :node="node" />
+                <slot v-if="!controlFirst" name="control" :described-by="describedBy" :labelled-by="label ? labelId : undefined" />
+                <OrielNodeRenderer v-for="node in at('after-content')" :key="node.key" :node="node" />
+                <OrielNodeRenderer v-for="node in at('below-content')" :key="node.key" :node="node" />
 
                 <FieldDescription v-if="helperText" :id="descriptionId">{{ helperText }}</FieldDescription>
 

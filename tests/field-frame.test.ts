@@ -137,3 +137,36 @@ describe("the hint", () => {
         expect(wrapper.find('[data-slot="field-label-row"]').exists()).toBe(true);
     });
 });
+
+/**
+ * A control-first field (checkbox, toggle) outside an inline label draws its control before the
+ * label, and the four content positions used to sit only in the other branch, so they vanished.
+ * v5 draws them under the label row, the inline checkbox's content being empty.
+ */
+describe("the content positions on a control-first field", () => {
+    const positions = ["above-content", "before-content", "after-content", "below-content"];
+    const slots = Object.fromEntries(positions.map((key) => [key, [{ type: "text", key, props: { content: key } }]]));
+
+    it.each(["checkbox", "toggle"])("draws all four on a %s", async (type) => {
+        const { OrielNodeRenderer } = await import("@/index");
+        const wrapper = mount(OrielNodeRenderer, { props: { node: { type, props: { name: "agree", label: "Agree" }, slots } } });
+
+        for (const key of positions) {
+            expect(wrapper.text()).toContain(key);
+        }
+
+        // In the reader's order: under the label row, around the (empty) content.
+        const html = wrapper.html();
+        expect(html.indexOf("Agree")).toBeLessThan(html.indexOf("above-content"));
+        expect(html.indexOf("above-content")).toBeLessThan(html.indexOf("below-content"));
+    });
+
+    it("draws them on a text input too, the shape that always had them", async () => {
+        const { OrielNodeRenderer } = await import("@/index");
+        const wrapper = mount(OrielNodeRenderer, { props: { node: { type: "text-input", props: { name: "vat", label: "VAT" }, slots } } });
+
+        for (const key of positions) {
+            expect(wrapper.text()).toContain(key);
+        }
+    });
+});
