@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import { alignWrapClasses } from "@/lib/entryDisplay";
 import { installConsoleGuard } from "./console-guard";
 
 // The table cell renderer. A cell is a scalar for a plain text column and a structured object when
@@ -207,7 +208,29 @@ describe("OrielTable column alignment and wrap", () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
         const classes = wrapper.find('[data-slot="table-cell"]').classes();
 
-        expect(classes).toContain("text-right");
+        expect(classes).toContain("text-end");
+        expect(classes).not.toContain("text-right");
         expect(classes).toContain("whitespace-normal");
+    });
+
+    // v5 aligns with the logical `text-end`, so an end column sits on the left in a right-to-left
+    // page. The physical `text-right` would hold it on the right.
+    it("aligns the actions header, an entry and a centred column logically", () => {
+        const node: OrielNode = {
+            type: "table",
+            props: {
+                id: "t",
+                columns: [{ key: "amount", label: "Amount", align: "center" }],
+                rows: [{ _key: "1", amount: "42" }],
+                recordActions: [{ type: "action", props: { label: "View", url: "/x/{key}" } }],
+            },
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.get("[data-oriel-actions-header]").classes()).toContain("text-end");
+        expect(wrapper.get('[data-slot="table-cell"]').classes()).toContain("text-center");
+        expect(alignWrapClasses("end")).toEqual(["text-end"]);
+        expect(alignWrapClasses("center")).toEqual(["text-center"]);
     });
 });
