@@ -46,7 +46,7 @@ const props = defineProps<{
     // Extra body fields the opener needs (the create-option correlation token), merged through the
     // transform seam the selection uses.
     submitExtras?: Record<string, unknown>;
-    chrome: { close: string; loading: string; fetchError: string; fetchRetry: string };
+    chrome: { close: string; loading: string; fetchError: string; fetchRetry: string; cancel?: string };
     // Set by a server close effect; when it flips true this modal runs the same animated close as
     // a user dismissal.
     closing?: boolean;
@@ -196,6 +196,10 @@ const stickyFooter = computed(() => modal.value.stickyFooter === true);
 const hasCloseButton = computed(() => modal.value.closeButton !== false);
 const autofocus = computed(() => modal.value.autofocus !== false);
 const hasSubmitAction = computed(() => modal.value.submitAction !== false);
+// v5's worded Cancel, last in a form modal's footer. A wizard draws its own in its footer.
+const ownsWizard = computed(() => fields.value.length === 1 && fields.value[0]?.type === "wizard");
+const hasCancelAction = computed(() => modal.value.cancelAction !== false && !ownsWizard.value);
+const cancelLabel = computed(() => modal.value.cancelLabel ?? props.chrome.cancel ?? "Cancel");
 const cancelParentActionsOnClose = computed(() => modal.value.cancelParentActionsOnClose === true);
 
 // Raw attribute bags, v-bound last below so the author's key wins a name
@@ -512,6 +516,9 @@ onMounted(load);
                         -->
                         <template #footer>
                             <OrielNodeRenderer v-for="(actionNode, index) in footerActions" :key="actionNode.key ?? index" :node="actionNode" />
+                            <Button v-if="hasCancelAction" type="button" variant="outline" class="w-fit" data-slot="modal-cancel" @click="onOpenChange(false)">
+                                {{ cancelLabel }}
+                            </Button>
                         </template>
                     </OrielForm>
                 </div>
