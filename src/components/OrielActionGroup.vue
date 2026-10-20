@@ -89,12 +89,16 @@ const dropdownSide = computed(() => {
     return typeof side === "string" ? (side as "top" | "right" | "bottom" | "left") : undefined;
 });
 
-// The vendored default is `end`, so an unset alignment keeps it rather than falling back to reka's
-// start.
+// The server drops `center` from the wire, so a bare side means centred (v5's x-float `top`). With
+// no side either, the vendored `end` stays rather than reka's start.
 const dropdownAlign = computed(() => {
     const align = groupProps.value.dropdownAlign;
 
-    return typeof align === "string" ? (align as "start" | "center" | "end") : "end";
+    if (typeof align === "string") {
+        return align as "start" | "center" | "end";
+    }
+
+    return dropdownSide.value === undefined ? "end" : "center";
 });
 
 const dropdownOffset = computed(() => {

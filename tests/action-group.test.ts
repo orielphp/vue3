@@ -414,3 +414,27 @@ describe("the author's trigger bag", () => {
         expect(wrapper.get("button").attributes("type")).toBe("button");
     });
 });
+
+describe("dropdown alignment", () => {
+    const item = (label: string): OrielNode => ({ type: "action", props: { label, action: "/x" } });
+
+    it("centres the menu on a bare side, as v5's x-float placement does", async () => {
+        const wrapper = mountGroup(groupNode([item("Archive")], { dropdownSide: "top" }));
+
+        await openMenu(wrapper);
+
+        const content = document.body.querySelector('[data-slot="dropdown-menu-content"]')!;
+
+        expect(content.getAttribute("data-align")).toBe("center");
+    });
+
+    it("keeps the vendored end alignment when neither side nor align is set", async () => {
+        const wrapper = mountGroup(groupNode([item("Archive")]));
+
+        await openMenu(wrapper);
+
+        const content = document.body.querySelector('[data-slot="dropdown-menu-content"]')!;
+
+        expect(content.getAttribute("data-align")).toBe("end");
+    });
+});
