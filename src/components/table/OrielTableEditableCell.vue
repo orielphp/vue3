@@ -4,6 +4,7 @@ import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import { switchThumbIcon, switchTrackStyle, type SwitchAppearance } from "@/lib/switchAppearance";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -51,7 +52,7 @@ interface OptionPair {
     disabled?: boolean;
 }
 
-interface EditableColumn {
+interface EditableColumn extends SwitchAppearance {
     key: string;
     label?: string;
     type?: string;
@@ -192,6 +193,9 @@ const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
 // Toggle.
 
 const switchValue = computed<boolean>(() => value.value === true);
+// A ToggleColumn's onIcon, offIcon, onColor and offColor, drawn as the form's toggle draws them.
+const switchIcon = computed(() => switchThumbIcon(switchValue.value, props.column));
+const switchStyle = computed(() => switchTrackStyle(switchValue.value, props.column));
 
 // Select.
 
@@ -643,9 +647,14 @@ const known = computed<boolean>(() => {
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
             :data-oriel-pending="pending || undefined"
+            :style="switchStyle"
             data-slot="table-edit-toggle"
             @update:model-value="commit($event)"
-        />
+        >
+            <template v-if="switchIcon" #thumb>
+                <component :is="switchIcon" aria-hidden="true" class="size-2.5 text-muted-foreground" />
+            </template>
+        </Switch>
         <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
     </template>
 
