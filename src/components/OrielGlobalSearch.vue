@@ -416,10 +416,11 @@ const ariaKeyShortcuts = computed<string | undefined>(() => {
         return undefined;
     }
 
+    // `mod` is the platform's own key, decided as the drawn hint decides it.
     const canonical: Record<string, string> = {
         meta: "Meta",
         command: "Meta",
-        mod: "Meta",
+        mod: isMac() ? "Meta" : "Control",
         ctrl: "Control",
         control: "Control",
         alt: "Alt",

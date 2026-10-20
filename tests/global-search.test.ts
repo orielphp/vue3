@@ -506,6 +506,17 @@ describe("the field suffix (ADR-0071)", () => {
         expect(wrapper.get('[data-slot="global-search-input"]').attributes("aria-keyshortcuts")).toBe("Meta+K");
     });
 
+    it.each([
+        ["MacIntel", "Meta+K"],
+        ["Win32", "Control+K"],
+        ["Linux x86_64", "Control+K"],
+    ])("states mod as the platform's own key on %s, as the drawn hint does", (value, expected) => {
+        pretendPlatform(value);
+        const wrapper = mountSearch({ keyBindings: ["mod+k"] });
+
+        expect(wrapper.get('[data-slot="global-search-input"]').attributes("aria-keyshortcuts")).toBe(expected);
+    });
+
     it("omits aria-keyshortcuts entirely when nothing is bound, which is the positive control's other half", () => {
         const wrapper = mountSearch();
 
