@@ -106,6 +106,26 @@ describe("the tag affixes", () => {
     });
 });
 
+describe("the field affixes", () => {
+    it("draws the prefix, suffix and both icons beside the tag box", () => {
+        const { wrapper } = tags({ prefix: "#", suffix: "max 5", prefixIcon: "hash", suffixIcon: "hash", suffixIconColor: "info" });
+        const affixes = wrapper.get('[data-slot="affixes"]');
+
+        expect(affixes.get('[data-slot="affix-prefix"]').text()).toBe("#");
+        expect(affixes.get('[data-slot="affix-suffix"]').text()).toBe("max 5");
+        expect(affixes.get('[data-slot="affix-prefix-icon"]').attributes("aria-hidden")).toBe("true");
+        expect(affixes.get('[data-slot="affix-suffix-icon"]').classes()).toContain("text-info");
+        expect(affixes.find("[data-oriel-tag]").exists()).toBe(true);
+    });
+
+    it("adds no wrapper when no affix is set", () => {
+        const { wrapper } = tags({});
+
+        expect(wrapper.find('[data-slot="affixes"]').exists()).toBe(false);
+        expect(wrapper.find("[data-oriel-tag]").exists()).toBe(true);
+    });
+});
+
 describe("splitKeys", () => {
     it("commits the typed text on a declared key, exactly as Enter does", async () => {
         const { wrapper, values } = tags({ splitKeys: [";"] }, []);
