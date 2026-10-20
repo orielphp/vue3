@@ -52,6 +52,7 @@
         "@tiptap/extension-superscript": "^3.31.2",
         "@tiptap/extension-table": "^3.31.2",
         "@tiptap/extension-text-align": "^3.31.2",
+        "@tiptap/extensions": "^3.31.2",
         "@tiptap/pm": "^3.31.2",
         "@tiptap/starter-kit": "^3.31.2",
         "@tiptap/suggestion": "^3.31.2",
@@ -75,6 +76,7 @@
         "@tiptap/extension-superscript": "^3.31.2",
         "@tiptap/extension-table": "^3.31.2",
         "@tiptap/extension-text-align": "^3.31.2",
+        "@tiptap/extensions": "^3.31.2",
         "@tiptap/pm": "^3.31.2",
         "@tiptap/starter-kit": "^3.31.2",
         "@tiptap/suggestion": "^3.31.2",
@@ -129,6 +131,9 @@
             "optional": true
         },
         "@tiptap/suggestion": {
+            "optional": true
+        },
+        "@tiptap/extensions": {
             "optional": true
         },
         "@tiptap/extension-details": {

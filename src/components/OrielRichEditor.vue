@@ -490,6 +490,11 @@ onMounted(async () => {
     // Loaded only for a field that declares tags.
     const mergeTagExtension = hasMergeTags.value ? await loadMergeTag(core as unknown as MergeTagDependencies) : null;
 
+    // The stylesheet paints the hint from `.is-editor-empty[data-placeholder]`, which only this
+    // extension writes; StarterKit does not include it.
+    const placeholderExtension =
+        props.placeholder === undefined ? null : (await import("@tiptap/extensions")).Placeholder.configure({ placeholder: props.placeholder });
+
     // Unmounted while Tiptap loaded, so there is nothing to attach to.
     if (unmounted) {
         return;
@@ -575,6 +580,7 @@ onMounted(async () => {
             ImageWithId,
             table.TableKit.configure({ table: { resizable: false } }),
             ...(mergeTagExtension === null ? [] : [mergeTagExtension as typeof ImageWithId]),
+            ...(placeholderExtension === null ? [] : [placeholderExtension as unknown as typeof ImageWithId]),
         ],
         editorProps: {
             attributes: {
