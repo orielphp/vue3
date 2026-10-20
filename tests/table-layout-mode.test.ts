@@ -80,6 +80,18 @@ describe("the mode switch", () => {
     });
 });
 
+describe("the author's row class", () => {
+    installConsoleGuard();
+
+    it("rides the layout row the record renders as, and only that one", () => {
+        const wrapper = mount(OrielTable, { props: layoutProps({ rows: [{ ...ROWS[0], _class: "bg-amber-50" }, ROWS[1]] }) });
+        const rows = wrapper.findAll('[data-slot="table-layout-row"]');
+
+        expect(rows[0]!.classes()).toContain("bg-amber-50");
+        expect(rows[1]!.classes()).not.toContain("bg-amber-50");
+    });
+});
+
 describe("the column manager, suppressed", () => {
     installConsoleGuard();
 
