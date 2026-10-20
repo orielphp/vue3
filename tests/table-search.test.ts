@@ -126,3 +126,29 @@ describe("OrielTable search", () => {
         expect(firstVisitUrl()).toContain("page=1");
     });
 });
+
+describe("an empty result from a column search alone", () => {
+    const columnSearched = {
+        ...SEARCHABLE_TABLE,
+        columns: [
+            { key: "name", label: "Name", searchable: true, individuallySearchable: true },
+            { key: "email", label: "Email" },
+        ],
+        rows: [],
+        pagination: { page: 1, perPage: 10, total: 0, lastPage: 1, pageOptions: [10] },
+    };
+
+    it("draws the no-results state with its reset, not the true empty state", () => {
+        const wrapper = renderTable({ ...columnSearched, columnSearches: { name: "zzz" } });
+
+        expect(wrapper.find('[data-slot="table-empty-filtered"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-empty-state"]').exists()).toBe(false);
+    });
+
+    it("keeps the true empty state when every column search is blank, which is the positive control", () => {
+        const wrapper = renderTable({ ...columnSearched, columnSearches: { name: "" } });
+
+        expect(wrapper.find('[data-slot="table-empty-filtered"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-empty-state"]').exists()).toBe(true);
+    });
+});
