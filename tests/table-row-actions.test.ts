@@ -232,3 +232,36 @@ describe("record actions position (ADR-0071's amendment)", () => {
         expect(firstCellHasCheckbox(trailing)).toBe(true);
     });
 });
+
+describe("a row action group's trigger size", () => {
+    function groupTrigger(groupProps: Record<string, unknown>) {
+        const wrapper = renderTable({
+            ...ACTIONS_TABLE,
+            recordActions: [
+                {
+                    type: "action-group",
+                    props: { translations: { openMenu: "Open menu" }, ...groupProps },
+                    children: [{ type: "action", props: { label: "Remind", action: "/members/{key}/remind" } }],
+                },
+            ],
+        });
+
+        return wrapper.findAll('[data-slot="table-row-actions"]')[0]!.get("button");
+    }
+
+    it("keeps the square icon size for an unlabelled group", () => {
+        expect(groupTrigger({}).classes()).toEqual(expect.arrayContaining(["size-7", "px-0"]));
+    });
+
+    it("lets a labelled group's trigger grow to its label", () => {
+        const trigger = groupTrigger({ label: "Manage" });
+
+        expect(trigger.text()).toContain("Manage");
+        expect(trigger.classes()).not.toContain("size-7");
+        expect(trigger.classes()).not.toContain("px-0");
+    });
+
+    it("keeps the square for a labelled group drawn as an icon button", () => {
+        expect(groupTrigger({ label: "Manage", variant: "iconButton" }).classes()).toContain("size-7");
+    });
+});

@@ -83,6 +83,13 @@ const alignClass = computed<string>(() => {
     return declared ?? (props.leading === true ? "justify-start" : "justify-end");
 });
 
+// The square only for an icon-only trigger (OrielActionGroup's own test), so a label keeps its width.
+function rowGroupClass(group: RowActionNode): string {
+    const iconOnly = group.props?.label === undefined || group.props?.variant === "iconButton";
+
+    return `${ROW_ACTION_BASE} ${ROW_ACTION_GHOST}${iconOnly ? " size-7 px-0" : ""}`;
+}
+
 // An uncoloured row action reads as a ghost; an explicit colour keeps its surface.
 function rowActionClass(action: RowActionNode): string {
     return action.props?.color === undefined ? `${ROW_ACTION_BASE} ${ROW_ACTION_GHOST}` : ROW_ACTION_BASE;
@@ -95,7 +102,7 @@ function rowActionClass(action: RowActionNode): string {
             <OrielActionGroup
                 v-if="action.type === 'action-group'"
                 :node="substituteRowActionKey(action, props.rowKey, outerKey)"
-                :class="`${ROW_ACTION_BASE} ${ROW_ACTION_GHOST} size-7 px-0`"
+                :class="rowGroupClass(action)"
             />
             <OrielAction
                 v-else
