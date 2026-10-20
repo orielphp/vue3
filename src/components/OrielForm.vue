@@ -157,12 +157,23 @@ interface LiveModifiers {
     debounce: number | undefined;
 }
 
+/** The core accepts `500`, `'500ms'` and `'2s'`. */
+function debounceMilliseconds(raw: string): number | undefined {
+    const match = /^(\d+)(ms|s)$/.exec(raw);
+
+    if (match === null) {
+        return undefined;
+    }
+
+    return Number(match[1]) * (match[2] === "s" ? 1000 : 1);
+}
+
 function collectLiveModifiers(node: OrielNode, into: Map<string, LiveModifiers>): void {
     const name = node.props?.name;
 
     if (typeof name === "string" && node.props?.live === true) {
         const raw = node.props.liveDebounce;
-        const debounce = typeof raw === "number" ? raw : typeof raw === "string" ? Number.parseInt(raw, 10) : undefined;
+        const debounce = typeof raw === "number" ? raw : typeof raw === "string" ? debounceMilliseconds(raw) : undefined;
 
         into.set(name, {
             onBlur: node.props.liveOnBlur === true,

@@ -353,3 +353,27 @@ it("sends no debounced re-evaluation once the modal has closed, or once its subm
         vi.useRealTimers();
     }
 });
+
+it("reads a seconds debounce in seconds, so '2s' waits two seconds rather than two milliseconds", async () => {
+    vi.useFakeTimers();
+
+    try {
+        const debounced = refundNode();
+        debounced.children = [{ type: "text-input", props: { name: "reason", label: "Reason", live: true, liveDebounce: "2s" } }];
+
+        mounted.push(mount(OrielModal, { props: { node: debounced, chrome }, attachTo: document.body }));
+        await vi.runOnlyPendingTimersAsync();
+        const input = inputs()[0]!;
+        input.value = "other";
+        input.dispatchEvent(new Event("input"));
+        await nextTick();
+
+        vi.advanceTimersByTime(1000);
+        expect(hoisted.post).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1100);
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+    } finally {
+        vi.useRealTimers();
+    }
+});
