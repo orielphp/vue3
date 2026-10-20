@@ -136,6 +136,28 @@ export function filtersBlockWidthClass(width: string | undefined): string | unde
     return width !== undefined ? BLOCK_WIDTHS[width] : undefined;
 }
 
+// The dropdown's popover, bounded and scrolling inside the space reka publishes. Unset keeps
+// w-72; a declared width takes the screen up to that bound, as an action group's dropdownWidth()
+// does. Spelled in full so the host's Tailwind scan finds each literal in `dist`.
+const DROPDOWN_DEFAULT = "max-h-[var(--reka-popover-content-available-height)] w-72 overflow-y-auto";
+
+const DROPDOWN_WIDTHS: Record<string, string> = {
+    sm: "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-sm overflow-y-auto",
+    md: "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-md overflow-y-auto",
+    lg: "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-lg overflow-y-auto",
+    xl: "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-xl overflow-y-auto",
+    "2xl": "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-2xl overflow-y-auto",
+    "3xl": "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-3xl overflow-y-auto",
+    "4xl": "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-4xl overflow-y-auto",
+    "5xl": "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-5xl overflow-y-auto",
+    "6xl": "max-h-[var(--reka-popover-content-available-height)] w-screen max-w-6xl overflow-y-auto",
+};
+
+/** The Dropdown layout's popover classes, which filtersFormWidth() bounds as v5's dropdown does. */
+export function filtersDropdownClass(width: string | undefined): string {
+    return (width !== undefined ? DROPDOWN_WIDTHS[width] : undefined) ?? DROPDOWN_DEFAULT;
+}
+
 /**
  * The filters modal's dialog. An unbounded dialog is a defect, so an unset width falls back to
  * OrielModal's own `sm:max-w-lg` rather than the vendored DialogContent's narrower `sm:max-w-sm`.

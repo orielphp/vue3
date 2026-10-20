@@ -13,6 +13,7 @@ import type {
     TableSearchState,
 } from "@/composables/orielTableState";
 import {
+    filtersDropdownClass,
     filtersHasTrigger,
     filtersModalWidthClass,
     filtersTriggerTogglesBlock,
@@ -154,6 +155,7 @@ const filtersLabel = computed(() => props.tr("filters", "Filters"));
 const hasFiltersTrigger = computed(() => props.filters.length > 0 && filtersHasTrigger(props.filtersLayout));
 const triggerTogglesBlock = computed(() => filtersTriggerTogglesBlock(props.filtersLayout));
 const modalWidthClass = computed(() => filtersModalWidthClass(props.filtersFormWidth));
+const dropdownClass = computed(() => filtersDropdownClass(props.filtersFormWidth));
 
 // The props the dropdown's popover and the modal's dialog share; `columns` rides along for one
 // code path, resolving to one column for both.
@@ -293,7 +295,7 @@ function onTriggerClick(): void {
                       scrolls inside it.
                     -->
                     <PopoverContent
-                        class="max-h-[var(--reka-popover-content-available-height)] w-72 overflow-y-auto"
+                        :class="dropdownClass"
                         data-slot="table-filters"
                         align="end"
                     >
