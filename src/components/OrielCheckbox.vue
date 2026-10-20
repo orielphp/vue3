@@ -9,9 +9,9 @@ import type { OrielNode } from "@/protocol";
 // inline defaults to true: the wire emits only false. Vue coerces an absent boolean prop to false,
 // so withDefaults restores the default.
 //
-// One of the two control-first shapes (with OrielToggle): the control paints before the label and
-// the chrome groups inside a FieldContent. `controlFirst` is the frame's name for it, the only
-// structural divergence among the field adapters.
+// Inline, one of the two control-first shapes (with OrielToggle): the control paints before the
+// label and the chrome groups inside a FieldContent. inline(false) is an ordinary field, label
+// above, as v5 draws it.
 defineOptions({ orielReceivesNode: true });
 
 const props = withDefaults(
@@ -29,7 +29,7 @@ const { model, error, errors, validate } = useOrielField<boolean>(() => props.na
 
 <template>
     <OrielFieldFrame
-        control-first
+        :control-first="inline"
         :orientation="inline ? 'horizontal' : 'vertical'"
         :label="label"
         :hidden-label="hiddenLabel"
