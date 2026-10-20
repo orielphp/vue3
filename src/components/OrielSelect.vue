@@ -12,6 +12,8 @@ export default {
 export interface SelectOption {
     value: string | number | bigint;
     label: string;
+    /** disableOptionWhen(): listed but not pickable. Positive-only. */
+    disabled?: boolean;
 }
 
 /**
@@ -741,8 +743,9 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     v-for="option in displayOptions"
                     :key="String(option.value)"
                     :value="option.value"
+                    :disabled="option.disabled === true"
                     :data-oriel-select-option="String(option.value)"
-                    class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium"
+                    class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
                 >
                     {{ option.label }}
                 </ComboboxItem>
@@ -766,6 +769,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     v-for="option in availableOptions"
                     :key="String(option.value)"
                     :value="option.value"
+                    :disabled="option.disabled === true"
                 >
                     {{ option.label }}
                 </SelectItem>

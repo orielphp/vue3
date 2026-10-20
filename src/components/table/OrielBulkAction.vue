@@ -6,8 +6,12 @@ import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { fireOrielBulkAction, type OrielActionProps } from "@/composables/orielAction";
 import { resolveBulkPrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { surfaceColor } from "@/lib/colorVariant";
+import { triggerSizeClass } from "@/lib/actionTrigger";
+import { cn } from "@/lib/utils";
+import { surfaceColor, textColor } from "@/lib/colorVariant";
+import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
+import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 
 // A node that dispatches the current selection, reached by two wire shapes: a `bulk-action` node,
@@ -31,6 +35,15 @@ const label = computed(() => actionProps.value.label);
 const confirm = computed(() => actionProps.value.confirm === true);
 const modal = computed(() => actionProps.value.modal);
 const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
+
+// The trigger chrome OrielAction draws: an icon beside the label or alone on an icon button, whose
+// label stays the accessible name and default tooltip, and a declared size.
+const iconOnly = computed(() => actionProps.value.variant === "iconButton");
+const icon = computed(() => (actionProps.value.icon === undefined ? null : resolveIcon(actionProps.value.icon)));
+const iconAfter = computed(() => actionProps.value.iconPosition === "after" && !iconOnly.value);
+const tooltip = computed(() => actionProps.value.tooltip ?? (iconOnly.value ? label.value : undefined));
+const triggerSurface = computed(() => (iconOnly.value ? { variant: "ghost" as const, class: textColor(actionProps.value.color, "action") } : surface.value));
+const buttonClass = computed(() => cn(triggerSurface.value.class, triggerSizeClass(actionProps.value.size, iconOnly.value)));
 
 // The confirm description's :count is interpolated client side with the live selection count,
 // which the server cannot see.
@@ -74,12 +87,16 @@ function fire(): void {
 
 <template>
     <AlertDialog v-if="confirm">
-        <AlertDialogTrigger as-child>
-            <Button :variant="surface.variant" :class="surface.class" :disabled="disabled" data-slot="bulk-action">
-                <LoaderCircle v-if="processing" class="size-4 animate-spin" />
-                {{ label }}
-            </Button>
-        </AlertDialogTrigger>
+        <OrielActionTooltip :text="tooltip">
+            <AlertDialogTrigger as-child>
+                <Button :variant="triggerSurface.variant" :class="buttonClass" :disabled="disabled" data-slot="bulk-action">
+                    <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+                    <component :is="icon" v-else-if="icon && !iconAfter" aria-hidden="true" data-slot="action-icon" />
+                    <span v-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template>
+                    <component :is="icon" v-if="icon && iconAfter && !processing" aria-hidden="true" data-slot="action-icon" />
+                </Button>
+            </AlertDialogTrigger>
+        </OrielActionTooltip>
         <OrielConfirmDialog
             :heading="modal?.heading"
             :description="description"
@@ -92,15 +109,18 @@ function fire(): void {
         />
     </AlertDialog>
 
-    <Button
-        v-else
-        :variant="surface.variant"
-        :class="surface.class"
-        :disabled="disabled"
-        data-slot="bulk-action"
-        @click="fire"
-    >
-        <LoaderCircle v-if="processing" class="size-4 animate-spin" />
-        {{ label }}
-    </Button>
+    <OrielActionTooltip v-else :text="tooltip">
+        <Button
+            :variant="triggerSurface.variant"
+            :class="buttonClass"
+            :disabled="disabled"
+            data-slot="bulk-action"
+            @click="fire"
+        >
+            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+            <component :is="icon" v-else-if="icon && !iconAfter" aria-hidden="true" data-slot="action-icon" />
+            <span v-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template>
+            <component :is="icon" v-if="icon && iconAfter && !processing" aria-hidden="true" data-slot="action-icon" />
+        </Button>
+    </OrielActionTooltip>
 </template>

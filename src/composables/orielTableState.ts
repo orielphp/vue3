@@ -166,6 +166,9 @@ export interface TableFilterState {
     selectedOptions?: TableFilterOption[];
     // A filter carrying its own schema, one node per field.
     schema?: OrielNode[];
+    // The filter's cell in the filters form grid, sent only when it differs from the type's
+    // default (one cell, or the whole row for a query builder).
+    columnSpan?: unknown;
     value?: FilterFields;
     // The applied filter's chips, written by the server.
     indicators?: TableFilterIndicator[];

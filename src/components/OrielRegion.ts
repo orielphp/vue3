@@ -25,7 +25,8 @@ import OrielNodeRenderer from "./OrielNodeRenderer";
  * Inertia's components rather than our own state machine: `<Deferred>` and `WhenVisible` are the
  * shipped readers of the two prop types `Page::regionProps()` writes. `<Deferred>` switches on
  * `page.rescuedProps` for its rescue slot, and `WhenVisible` owns an IntersectionObserver this
- * would otherwise re-implement. Only the load-triggered mode has a rescue slot.
+ * would otherwise re-implement. `WhenVisible` has no rescue slot, so the visible mode switches on
+ * `rescuedProps` here: both props are rescued server side, so both modes fail the same way.
  */
 export default defineComponent({
     name: "OrielRegion",
@@ -92,14 +93,26 @@ export default defineComponent({
             });
         }
 
+        function failure(): VNode {
+            return h(OrielRegionError, {
+                path: path.value,
+                message: chrome.value.failed,
+                retryLabel: chrome.value.retry,
+            });
+        }
+
         return () => {
             if (props.deferred === undefined) {
                 return content();
             }
 
             if (props.deferred === "visible") {
+                if (page.rescuedProps?.includes(path.value)) {
+                    return failure();
+                }
+
                 // `data` makes the observer request this region only; without it WhenVisible would
-                // reload the page. This mode has no rescue slot.
+                // reload the page.
                 return h(
                     WhenVisible,
                     { data: path.value },
@@ -110,16 +123,7 @@ export default defineComponent({
             return h(
                 Deferred,
                 { data: path.value },
-                {
-                    default: content,
-                    fallback: skeleton,
-                    rescue: () =>
-                        h(OrielRegionError, {
-                            path: path.value,
-                            message: chrome.value.failed,
-                            retryLabel: chrome.value.retry,
-                        }),
-                },
+                { default: content, fallback: skeleton, rescue: failure },
             );
         };
     },

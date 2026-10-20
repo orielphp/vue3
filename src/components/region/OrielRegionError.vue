@@ -7,11 +7,9 @@ import { Button } from "@/components/ui/button";
 /**
  * A deferred region that failed, and the one affordance that can fix it.
  *
- * Reachable from a load-triggered region only. That region rides `Inertia::defer(..., rescue:
- * true)`, so a throwing factory is reported server side and its path named in `rescuedProps`,
- * which `<Deferred>`'s rescue slot switches on. A visible-triggered region rides
- * `Inertia::optional()`, which is not `Rescuable`, so its failure is Inertia's page-level dialog
- * and never reaches here, as documented for authors.
+ * Both deferred modes reach it. Their props are rescued server side, so a throwing factory is
+ * reported and its path named in `rescuedProps`, which `<Deferred>`'s rescue slot and the visible
+ * mode's own check switch on.
  *
  * `role="alert"` rather than `status`: the skeleton's polite announcement has been superseded, and
  * a section that will not load is the one thing on the page nothing else reports.

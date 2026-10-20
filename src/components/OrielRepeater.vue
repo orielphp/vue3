@@ -7,9 +7,12 @@ import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import OrielItemActions from "@/components/items/OrielItemActions.vue";
 import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
+import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
+import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
 import { useItemActions } from "@/composables/orielItemActions";
 import { precognitionPatterns, rowFromNodes, simpleRowValue, templateItem, withIndex } from "@/lib/itemFields";
@@ -72,6 +75,10 @@ const props = withDefaults(
         collapsible?: boolean;
         collapsed?: boolean;
         cloneable?: boolean;
+        /** deleteAction(), cloneAction() and addAction() confirmations: present means confirm first. */
+        deleteConfirmation?: ItemConfirmation;
+        cloneConfirmation?: ItemConfirmation;
+        addConfirmation?: ItemConfirmation;
         addActionLabel?: string;
         addActionAlignment?: string;
         itemHeaders?: boolean;
@@ -195,6 +202,7 @@ const collection = useItemCollection<unknown>({
 });
 
 const { items, atMin, atMax, displayErrors, duplicateItem, removeItem, move, applyOrder } = collection;
+const { open: confirmOpen, chrome: confirmChrome, surface: confirmSurface, guard, confirm } = useItemConfirmation();
 
 /** The one template a repeater has, so the add control needs no argument. */
 function addItem(): void {
@@ -487,7 +495,7 @@ useSortable(
                             size="icon"
                             :disabled="disabled === true || atMax"
                             :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                            @click="duplicateItem(entry.position)"
+                            @click="guard(cloneConfirmation, () => duplicateItem(entry.position))"
                         >
                             <Copy class="size-4" aria-hidden="true" />
                         </Button>
@@ -499,7 +507,7 @@ useSortable(
                             size="icon"
                             :disabled="disabled === true || atMin"
                             :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                            @click="removeItem(entry.position)"
+                            @click="guard(deleteConfirmation, () => removeItem(entry.position))"
                         >
                             <X class="size-4" aria-hidden="true" />
                         </Button>
@@ -582,7 +590,7 @@ useSortable(
                     class="mt-2"
                     :disabled="disabled === true || atMax"
                     :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                    @click="duplicateItem(entry.position)"
+                    @click="guard(cloneConfirmation, () => duplicateItem(entry.position))"
                 >
                     <Copy class="size-4" aria-hidden="true" />
                 </Button>
@@ -595,7 +603,7 @@ useSortable(
                     class="mt-2"
                     :disabled="disabled === true || atMin"
                     :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                    @click="removeItem(entry.position)"
+                    @click="guard(deleteConfirmation, () => removeItem(entry.position))"
                 >
                     <X class="size-4" aria-hidden="true" />
                 </Button>
@@ -719,7 +727,7 @@ useSortable(
                                     size="icon"
                                     :disabled="disabled === true || atMax"
                                     :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                                    @click="duplicateItem(entry.position)"
+                                    @click="guard(cloneConfirmation, () => duplicateItem(entry.position))"
                                 >
                                     <Copy class="size-4" aria-hidden="true" />
                                 </Button>
@@ -730,7 +738,7 @@ useSortable(
                                     size="icon"
                                     :disabled="disabled === true || atMin"
                                     :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                                    @click="removeItem(entry.position)"
+                                    @click="guard(deleteConfirmation, () => removeItem(entry.position))"
                                 >
                                     <X class="size-4" aria-hidden="true" />
                                 </Button>
@@ -761,7 +769,7 @@ useSortable(
                 class="w-fit"
                 :disabled="disabled === true"
                 data-slot="oriel-repeater-add"
-                @click="addItem"
+                @click="guard(addConfirmation, addItem)"
             >
                 <Plus class="size-4" aria-hidden="true" />
                 {{ addActionLabel ?? "Add item" }}
@@ -770,5 +778,16 @@ useSortable(
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="displayErrors" />
+
+        <AlertDialog v-model:open="confirmOpen">
+            <OrielConfirmDialog
+                :heading="confirmChrome.heading"
+                :description="confirmChrome.description"
+                :submit-label="confirmChrome.submitLabel"
+                :cancel-label="confirmChrome.cancelLabel"
+                :surface="confirmSurface"
+                @confirm="confirm"
+            />
+        </AlertDialog>
     </Field>
 </template>

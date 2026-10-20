@@ -81,10 +81,16 @@ export interface OrielActionProps {
     modal?: OrielActionModal;
     confirm?: boolean;
     /**
-     * The rendered treatment, v5's button() and link(). Absent means the solid button; a
-     * notification stamps "link" server side, where v5 applies its LINK default.
+     * The rendered treatment, v5's button(), link() and iconButton(). Absent means the solid
+     * button; a notification stamps "link" server side, where v5 applies its LINK default.
      */
-    variant?: "button" | "link";
+    variant?: "button" | "link" | "iconButton";
+    /** A registered icon name, drawn beside the label, or alone on an icon button. */
+    icon?: string;
+    iconPosition?: "before" | "after";
+    /** v5's Size, xs to xl; absent keeps the host's default. */
+    size?: string;
+    tooltip?: string;
     /**
      * Trigger chrome. `outlined` is a treatment over the resolved colour rather than a third
      * variant, so it composes with `variant`; the badge pair is the global-search result action's

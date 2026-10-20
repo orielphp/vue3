@@ -144,7 +144,10 @@ defineOptions({ inheritAttrs: false });
 const EMPTY = "__oriel_empty__";
 
 const endpoint = computed<CellEditEndpoint>(() => props.column.editable ?? { url: "" });
-const disabled = computed<boolean>(() => endpoint.value.disabled === true || endpoint.value.url === "");
+
+// A per-row disabled() puts the flag on the locked row's cell rather than the column.
+const cellDisabled = computed<boolean>(() => typeof props.cell === "object" && props.cell !== null && (props.cell as { disabled?: unknown }).disabled === true);
+const disabled = computed<boolean>(() => endpoint.value.disabled === true || endpoint.value.url === "" || cellDisabled.value);
 
 function readValue(cell: unknown): unknown {
     return typeof cell === "object" && cell !== null && "value" in cell ? (cell as { value: unknown }).value : cell;

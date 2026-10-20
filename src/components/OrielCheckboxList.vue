@@ -20,6 +20,8 @@ type OptionValue = string | number | boolean | bigint;
 interface CheckboxOption {
     value: OptionValue;
     label: string;
+    /** disableOptionWhen(): listed but not pickable, and left alone by both bulk toggles. Positive-only. */
+    disabled?: boolean;
 }
 
 interface CheckboxListTranslations {
@@ -113,8 +115,8 @@ const deselectAllLabel = computed(() => props.translations?.deselect_all ?? "Des
 
 // Both toggles act on filteredOptions, the computed the template renders, never on the full list.
 // An option the filter hides is left as it was: a selection made before the search stays selected,
-// and deselect-all cannot reach it. Options carry no per-option disabled, so the only disabled
-// state is the field-level flag, and both toggles skip entirely when it is set.
+// and deselect-all cannot reach it. A disabled option is skipped by both, so it keeps whatever
+// state it holds, and both skip entirely while the whole field is disabled.
 function selectAll(): void {
     if (props.disabled) {
         return;
@@ -123,7 +125,9 @@ function selectAll(): void {
     const current = new Set(Array.isArray(model.value) ? model.value : []);
 
     for (const option of filteredOptions.value) {
-        current.add(option.value);
+        if (option.disabled !== true) {
+            current.add(option.value);
+        }
     }
 
     model.value = [...current];
@@ -138,7 +142,7 @@ function deselectAll(): void {
         return;
     }
 
-    const visible = new Set(filteredOptions.value.map((option) => option.value));
+    const visible = new Set(filteredOptions.value.filter((option) => option.disabled !== true).map((option) => option.value));
     const current = Array.isArray(model.value) ? model.value : [];
 
     model.value = current.filter((value) => !visible.has(value));
@@ -229,12 +233,12 @@ function deselectAll(): void {
                 v-for="option in filteredOptions"
                 :key="String(option.value)"
                 data-slot="checkbox-list-option"
-                :class="['flex gap-2', describe(option.value) ? 'items-start' : 'items-center', flowsDown ? 'mb-2 break-inside-avoid' : '']"
+                :class="['flex gap-2', describe(option.value) ? 'items-start' : 'items-center', flowsDown ? 'mb-2 break-inside-avoid' : '', option.disabled === true && 'opacity-50']"
             >
                 <Checkbox
                     :id="optionId(option.value)"
                     :model-value="isChecked(option.value)"
-                    :disabled="disabled"
+                    :disabled="disabled || option.disabled === true"
                     :aria-describedby="describe(option.value) ? descriptionId(option.value) : undefined"
                     :class="describe(option.value) ? 'mt-0.5' : undefined"
                     v-bind="extraInputAttributes"

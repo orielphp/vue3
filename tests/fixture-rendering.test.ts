@@ -2544,7 +2544,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const trigger = wrapper.get('[data-slot="dropdown-menu-trigger"]');
         // tooltip() on the trigger, which is the control that has no label of
         // its own to say what the menu holds.
-        expect(trigger.attributes("title")).toBe("More actions");
+        expect([trigger.attributes("title"), trigger.attributes("data-grace-area-trigger")]).toEqual([undefined, ""]);
         // buttonGroup() joins the trigger to its neighbour: the shared edge
         // loses its rounding rather than the button gaining a border.
         expect(trigger.classes()).toContain("rounded-s-none");
