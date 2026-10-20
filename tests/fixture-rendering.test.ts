@@ -567,7 +567,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const disc = wrapper.find("[data-oriel-empty-state-icon]");
         expect(disc.classes()).toContain("rounded-full");
         expect(disc.find("svg").attributes("aria-hidden")).toBe("true");
-        expect(disc.find("svg").classes()).toContain("text-info");
+        expect(disc.find("svg").classes()).toContain("text-info!");
 
         // Not compact: the block is centred and the icon sits above the text.
         const content = wrapper.find("[data-oriel-empty-state] > div");
@@ -612,7 +612,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         const icon = wrapper.find('[data-slot="alert"] svg');
         expect(icon.attributes("aria-hidden")).toBe("true");
-        expect(icon.classes()).toContain("text-warning");
+        expect(icon.classes()).toContain("text-warning!");
     },
 
     "nodes/callout-regions.json": () => {
@@ -644,7 +644,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // The header icon is decorative and sized from the wire.
         const icon = wrapper.find('[data-slot="card-header"] svg[aria-hidden="true"]');
         expect(icon.exists()).toBe(true);
-        expect(icon.classes()).toContain("text-info");
+        expect(icon.classes()).toContain("text-info!");
         expect(icon.classes()).toContain("size-5");
 
         // after-header carries the action beside the heading, not below it.
