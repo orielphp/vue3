@@ -599,6 +599,20 @@ describe("a withheld container", () => {
         expect(hoisted.reload).toHaveBeenCalledTimes(2);
     });
 
+    it("draws a collapsed withheld section's toggle, closed, and asks nothing before it opens", async () => {
+        const wrapper = mountInPage(withheldSection({ collapsible: true, collapsed: true }), createOrielDeferredRegistry());
+        const trigger = wrapper.get("button[aria-expanded]");
+
+        expect(trigger.attributes("aria-expanded")).toBe("false");
+        // Hidden content is never intersecting in a browser, so the placeholder waits for the toggle.
+        expect((wrapper.get("[data-oriel-withheld]").element.closest("[data-slot='card-content']") as HTMLElement).style.display).toBe("none");
+        expect(hoisted.reload).not.toHaveBeenCalled();
+
+        await trigger.trigger("click");
+
+        expect(trigger.attributes("aria-expanded")).toBe("true");
+    });
+
     it("draws the region skeleton with the shared loading label", () => {
         hoisted.page.props = { oriel: { regions: { loading: "Chargement…" } } };
 

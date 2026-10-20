@@ -67,14 +67,14 @@ const edgeClass = computed(() => (isContained.value ? "" : "px-0"));
 
 // The collapse trigger's accessible name is the heading, so a heading-less section ignores the
 // collapse flags rather than ship an unnamed button. A childless section has nothing to collapse,
-// and no content element for aria-controls.
+// and no content element for aria-controls, unless its children are withheld and follow on view.
 const wantsCollapse = props.collapsible === true || props.collapsed === true;
 
 if (wantsCollapse && !props.heading) {
     console.warn("[oriel] A collapsible section needs a heading to name its trigger; ignoring the collapse flags.");
 }
 
-const isCollapsible = computed(() => wantsCollapse && !!props.heading && children.value.length > 0);
+const isCollapsible = computed(() => wantsCollapse && !!props.heading && (children.value.length > 0 || withheld.value));
 
 /**
  * The persistence identity: the node key when set, else the heading, hashed with the page path, as
