@@ -12,8 +12,9 @@ import {
 } from "reka-ui";
 import type { ComponentPublicInstance } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
+import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { TagsInputItem, TagsInputItemDelete, TagsInputItemText } from "@/components/ui/tags-input";
 import { useTagsCombobox } from "@/composables/orielTagsCombobox";
@@ -34,7 +35,7 @@ import { useSortable } from "@vueuse/integrations/useSortable";
 defineOptions({ orielReceivesNode: true });
 
 const props = withDefaults(
-    defineProps<OrielFieldProps & {
+    defineProps<OrielFieldProps & OrielAffixProps & {
         placeholder?: string;
         suggestions?: string[];
         default?: string[];
@@ -226,94 +227,103 @@ function onKeydownCapture(event: KeyboardEvent): void {
         :slots="node?.slots"
     >
         <template #control="{ describedBy }">
-            <ComboboxRoot
-                v-model="tags"
-                :open="isOpen"
-                :multiple="true"
-                :ignore-filter="true"
-                :disabled="disabled"
-                class="relative"
-                @update:open="(value: boolean) => (isOpen = value)"
+            <OrielAffixes
+                :prefix="prefix"
+                :suffix="suffix"
+                :prefix-icon="prefixIcon"
+                :suffix-icon="suffixIcon"
+                :prefix-icon-color="prefixIconColor"
+                :suffix-icon-color="suffixIconColor"
             >
-                <ComboboxAnchor
-                    :class="
-                        cn(
-                            'flex flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',
-                            'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-                            hasError && 'border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
-                            disabled && 'cursor-not-allowed opacity-50',
-                        )
-                    "
-                    @keydown.capture="onKeydownCapture"
+                <ComboboxRoot
+                    v-model="tags"
+                    :open="isOpen"
+                    :multiple="true"
+                    :ignore-filter="true"
+                    :disabled="disabled"
+                    class="relative"
+                    @update:open="(value: boolean) => (isOpen = value)"
                 >
-                    <!--
-                      as-child so the sortable container is a plain element rather than a
-                      component instance: reading $el off one inside a reactive getter makes Vue
-                      warn about enumerating an instance's keys, and reka merges onto the child,
-                      so the DOM is identical.
-                    -->
-                    <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :add-on-paste="true" :disabled="disabled">
-                    <div ref="tagList" class="flex flex-1 flex-wrap items-center gap-1.5">
-                        <TagsInputItem
-                            v-for="tag in tags"
-                            :key="tag"
-                            :value="tag"
-                            data-oriel-tag
-                            :class="cn('flex items-center rounded', chipClass, reorderable && !disabled && 'cursor-grab')"
-                        >
-                            <!--
-                              The affixes are presentation and never reach the stored value, so
-                              they sit beside the text: TagsInputItemText renders the tag alone.
-                            -->
-                            <span v-if="tagPrefix" class="ps-2 text-sm" aria-hidden="true">{{ tagPrefix }}</span>
-                            <TagsInputItemText :class="cn('py-0.5 text-sm', tagPrefix ? 'ps-0.5' : 'ps-2', tagSuffix ? 'pe-0.5' : 'pe-2')" />
-                            <span v-if="tagSuffix" class="pe-2 text-sm" aria-hidden="true">{{ tagSuffix }}</span>
-                            <TagsInputItemDelete :aria-label="removeLabel(tag)" class="mr-1 flex" />
-                        </TagsInputItem>
-
-                        <ComboboxInput v-model="query" as-child>
-                            <TagsInputInput
-                                :id="inputId"
-                                ref="inputRef"
-                                :placeholder="placeholder"
-                                :aria-required="required || undefined"
-                                :aria-invalid="hasError ? true : undefined"
-                                :aria-describedby="describedBy"
-                                v-bind="extraInputAttributes"
-                                class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-                            />
-                        </ComboboxInput>
-                    </div>
-                    </TagsInputRoot>
-                </ComboboxAnchor>
-
-                <ComboboxContent
-                    v-if="combo.listVisible.value"
-                    position="popper"
-                    :side-offset="4"
-                    :aria-label="suggestionsLabel"
-                    tabindex="0"
-                    data-oriel-tag-listbox
-                    :class="
-                        cn(
-                            'z-50 mt-1 max-h-64 w-max min-w-48 max-w-(--reka-combobox-content-available-width) overflow-y-auto p-1',
-                            'rounded-md border bg-popover text-popover-foreground shadow-md',
-                        )
-                    "
-                >
-                    <ComboboxItem
-                        v-for="option in combo.filteredOptions.value"
-                        :key="option"
-                        :value="option"
-                        :data-oriel-tag-suggestion="option"
-                        class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                    <ComboboxAnchor
+                        :class="
+                            cn(
+                                'flex flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',
+                                'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+                                hasError && 'border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
+                                disabled && 'cursor-not-allowed opacity-50',
+                            )
+                        "
+                        @keydown.capture="onKeydownCapture"
                     >
-                        {{ option }}
-                    </ComboboxItem>
+                        <!--
+                          as-child so the sortable container is a plain element rather than a
+                          component instance: reading $el off one inside a reactive getter makes Vue
+                          warn about enumerating an instance's keys, and reka merges onto the child,
+                          so the DOM is identical.
+                        -->
+                        <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :add-on-paste="true" :disabled="disabled">
+                        <div ref="tagList" class="flex flex-1 flex-wrap items-center gap-1.5">
+                            <TagsInputItem
+                                v-for="tag in tags"
+                                :key="tag"
+                                :value="tag"
+                                data-oriel-tag
+                                :class="cn('flex items-center rounded', chipClass, reorderable && !disabled && 'cursor-grab')"
+                            >
+                                <!--
+                                  The affixes are presentation and never reach the stored value, so
+                                  they sit beside the text: TagsInputItemText renders the tag alone.
+                                -->
+                                <span v-if="tagPrefix" class="ps-2 text-sm" aria-hidden="true">{{ tagPrefix }}</span>
+                                <TagsInputItemText :class="cn('py-0.5 text-sm', tagPrefix ? 'ps-0.5' : 'ps-2', tagSuffix ? 'pe-0.5' : 'pe-2')" />
+                                <span v-if="tagSuffix" class="pe-2 text-sm" aria-hidden="true">{{ tagSuffix }}</span>
+                                <TagsInputItemDelete :aria-label="removeLabel(tag)" class="mr-1 flex" />
+                            </TagsInputItem>
 
-                    <ComboboxEmpty class="px-2 py-1.5 text-sm text-muted-foreground">{{ noSuggestionsLabel }}</ComboboxEmpty>
-                </ComboboxContent>
-            </ComboboxRoot>
+                            <ComboboxInput v-model="query" as-child>
+                                <TagsInputInput
+                                    :id="inputId"
+                                    ref="inputRef"
+                                    :placeholder="placeholder"
+                                    :aria-required="required || undefined"
+                                    :aria-invalid="hasError ? true : undefined"
+                                    :aria-describedby="describedBy"
+                                    v-bind="extraInputAttributes"
+                                    class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                                />
+                            </ComboboxInput>
+                        </div>
+                        </TagsInputRoot>
+                    </ComboboxAnchor>
+
+                    <ComboboxContent
+                        v-if="combo.listVisible.value"
+                        position="popper"
+                        :side-offset="4"
+                        :aria-label="suggestionsLabel"
+                        tabindex="0"
+                        data-oriel-tag-listbox
+                        :class="
+                            cn(
+                                'z-50 mt-1 max-h-64 w-max min-w-48 max-w-(--reka-combobox-content-available-width) overflow-y-auto p-1',
+                                'rounded-md border bg-popover text-popover-foreground shadow-md',
+                            )
+                        "
+                    >
+                        <ComboboxItem
+                            v-for="option in combo.filteredOptions.value"
+                            :key="option"
+                            :value="option"
+                            :data-oriel-tag-suggestion="option"
+                            class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                        >
+                            {{ option }}
+                        </ComboboxItem>
+
+                        <ComboboxEmpty class="px-2 py-1.5 text-sm text-muted-foreground">{{ noSuggestionsLabel }}</ComboboxEmpty>
+                    </ComboboxContent>
+                </ComboboxRoot>
+            </OrielAffixes>
         </template>
     </OrielFieldFrame>
 </template>
