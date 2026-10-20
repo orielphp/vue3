@@ -394,6 +394,22 @@ describe("the open shortcut", () => {
         expect(document.activeElement).toBe(wrapper.get('[data-slot="global-search-input"]').element);
     });
 
+    it.each([
+        ["mod+k", { metaKey: true }],
+        ["mod+k", { ctrlKey: true }],
+        ["command+k", { metaKey: true }],
+        ["control+k", { ctrlKey: true }],
+        ["option+k", { altKey: true }],
+    ])("focuses the input on %s, the hotkey vocabulary actions share", async (binding, modifiers) => {
+        const wrapper = mountSearch({ keyBindings: [binding] });
+
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", cancelable: true, ...modifiers }));
+        await nextTick();
+
+        expect(document.activeElement).toBe(wrapper.get('[data-slot="global-search-input"]').element);
+        wrapper.unmount();
+    });
+
     it("ignores the same key without its modifier", async () => {
         const wrapper = mountSearch({ keyBindings: ["meta+k"] });
 

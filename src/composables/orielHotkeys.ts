@@ -97,6 +97,11 @@ function matches(binding: Binding, event: KeyboardEvent): boolean {
     return modHeld && ctrlHeld && metaHeld && event.altKey === binding.alt && event.shiftKey === binding.shift;
 }
 
+/** Whether a declared binding string, in the shared vocabulary (`mod`, the aliases), answers the event. */
+export function matchesHotkey(binding: string, event: KeyboardEvent): boolean {
+    return matches(parse(binding), event);
+}
+
 /** True when the binding has any modifier, which lets it fire while typing. */
 function isModified(binding: Binding): boolean {
     return binding.ctrl || binding.meta || binding.alt || binding.mod;
