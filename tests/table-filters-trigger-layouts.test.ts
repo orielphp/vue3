@@ -78,3 +78,32 @@ describe("the filters trigger", () => {
         expect(wrapper.find(filterRow).exists()).toBe(!closed);
     });
 });
+
+describe("filtersFormWidth() on the dropdown", () => {
+    async function openDropdown(width?: string): Promise<HTMLElement> {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "table", props: { ...TABLE, filtersLayout: "dropdown", ...(width === undefined ? {} : { filtersFormWidth: width }) } } as OrielNode },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-slot="table-filters-trigger"]').trigger("click");
+        await vi.waitFor(() => expect(document.body.querySelector('[data-slot="table-filters"]')).not.toBeNull());
+
+        return document.body.querySelector<HTMLElement>('[data-slot="table-filters"]')!;
+    }
+
+    it("bounds the popover at the declared width rather than the fixed w-72", async () => {
+        const panel = await openDropdown("2xl");
+
+        expect(panel.classList.contains("max-w-2xl")).toBe(true);
+        expect(panel.classList.contains("w-72")).toBe(false);
+        document.body.innerHTML = "";
+    });
+
+    it("keeps w-72 when no width is declared", async () => {
+        const panel = await openDropdown();
+
+        expect(panel.classList.contains("w-72")).toBe(true);
+        document.body.innerHTML = "";
+    });
+});
