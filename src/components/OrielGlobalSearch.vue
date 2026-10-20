@@ -10,6 +10,7 @@ import {
     type GlobalSearchResultAction,
 } from "@/composables/orielGlobalSearch";
 import OrielBadge from "@/components/OrielBadge.vue";
+import { matchesHotkey } from "@/composables/orielHotkeys";
 import { textColor } from "@/lib/colorVariant";
 import { actionSizeClass, iconSizeClass, weightClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
@@ -331,19 +332,6 @@ function onKeydown(event: KeyboardEvent): void {
     }
 }
 
-function matchesBinding(event: KeyboardEvent, binding: string): boolean {
-    const parts = binding.toLowerCase().split("+");
-    const key = parts[parts.length - 1] ?? "";
-
-    return (
-        event.key.toLowerCase() === key &&
-        parts.includes("meta") === event.metaKey &&
-        parts.includes("ctrl") === event.ctrlKey &&
-        parts.includes("shift") === event.shiftKey &&
-        parts.includes("alt") === event.altKey
-    );
-}
-
 // The suffix's key-binding glyphs, and the one deliberate divergence from v5, which derives them
 // server side from the User-Agent (`Platform::detect()`) and returns nothing for an unrecognised
 // platform. The renderer asks the machine it runs on, which stays right behind a header-rewriting
@@ -454,7 +442,7 @@ const ariaKeyShortcuts = computed<string | undefined>(() => {
 });
 
 function onGlobalKeydown(event: KeyboardEvent): void {
-    if (!props.keyBindings.some((binding) => matchesBinding(event, binding))) {
+    if (!props.keyBindings.some((binding) => matchesHotkey(binding, event))) {
         return;
     }
 
