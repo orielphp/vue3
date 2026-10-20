@@ -41,7 +41,7 @@ const props = defineProps<{
         label?: string;
         data?: Array<number | null | { x: number; y: number; r?: number }>;
         color?: string;
-        // Chart.js dataset options, merged under the keys mapped below.
+        // Chart.js dataset options, merged under the keys mapped below; backgroundColor alone wins.
         options?: Record<string, unknown>;
     }>;
     maxHeight?: string;
@@ -150,8 +150,12 @@ async function draw(): Promise<void> {
     chart.value?.destroy();
 
     const chrome = chartChromeColors(box);
+    const sliced = props.type === "pie" || props.type === "doughnut" || props.type === "polarArea";
+    // A slice chart colours each data point, since one fill per dataset paints every slice alike.
     const fills = series.value.map((dataset, index) =>
-        chartColorValue(box, dataset.color ?? CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length]),
+        sliced && dataset.color === undefined
+            ? (dataset.data ?? []).map((_, point) => chartColorValue(box, CHART_SERIES_COLORS[point % CHART_SERIES_COLORS.length]))
+            : chartColorValue(box, dataset.color ?? CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length]),
     );
 
     chart.value = new Chart(element, {
@@ -165,7 +169,7 @@ async function draw(): Promise<void> {
                 label: dataset.label,
                 data: dataset.data,
                 borderColor: fills[index],
-                backgroundColor: fills[index],
+                backgroundColor: dataset.options?.backgroundColor ?? fills[index],
             })),
         },
         options: {
@@ -177,7 +181,7 @@ async function draw(): Promise<void> {
                 legend: { display: series.value.length > 1, labels: { color: chrome.text } },
                 tooltip: { enabled: true },
             },
-            scales: plotsPoints.value || props.type === "pie" || props.type === "doughnut" || props.type === "polarArea"
+            scales: plotsPoints.value || sliced
                 ? undefined
                 : {
                       x: { ticks: { color: chrome.text }, grid: { color: chrome.grid } },
