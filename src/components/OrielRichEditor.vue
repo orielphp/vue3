@@ -54,7 +54,8 @@ import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRe
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import type { OrielNode } from "@/protocol";
 import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
 import { isDisplayBeltUri, withoutLinkClass } from "@/lib/richLinkBelt";
@@ -88,6 +89,8 @@ import type { TailDependencies, TextColorEntry } from "@/lib/richTail";
  * is in a table, so they are one tab stop in document order, visible to axe and measurable, and
  * `@tiptap/extension-bubble-menu` is not needed.
  */
+defineOptions({ orielReceivesNode: true });
+
 const props = defineProps<OrielFieldProps & {
     placeholder?: string;
     default?: string;
@@ -112,7 +115,8 @@ const props = defineProps<OrielFieldProps & {
      * Chrome resolved on the server. The English fallbacks let a hand-built node (a test, a
      * fixture) render named controls.
      */
-    translations?: Record<string, string>;}>();
+    translations?: Record<string, string>;
+    node?: OrielNode;}>();
 
 const id = useId();
 
@@ -1112,10 +1116,23 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
 </script>
 
 <template>
-    <Field :data-invalid="error ? true : undefined">
-        <FieldLabel v-if="label" :for="id" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
+    <OrielFieldFrame
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        :error="error"
+        :errors="errors"
+        :control-id="id"
+        :slots="node?.slots"
+    >
+        <template #control>
 
         <!--
           The field-level class distinguishes this editor's toolbar from the markdown editor's on
@@ -1400,7 +1417,6 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
             >
         </div>
 
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="errors" />
-    </Field>
+        </template>
+    </OrielFieldFrame>
 </template>
