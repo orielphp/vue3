@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { iconSizeClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
-import { textColorClass } from "@/lib/colorVariant";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,6 +19,20 @@ const props = defineProps<{
 }>();
 
 const component = computed(() => (props.icon ? resolveIcon(props.icon) : null));
+
+/*
+ * Important, because the callout's vendored alert colours a direct svg child `text-current` at
+ * (0,1,1), which beats a plain colour class. Spelled out so the host's class scan finds each one.
+ */
+const COLOR_CLASS: Record<string, string> = {
+    gray: "text-muted-foreground!",
+    danger: "text-destructive!",
+    success: "text-success!",
+    warning: "text-warning!",
+    info: "text-info!",
+};
+
+const colorClass = computed(() => (props.color === undefined ? undefined : COLOR_CLASS[props.color]) ?? "text-muted-foreground");
 </script>
 
 <template>
@@ -27,6 +40,6 @@ const component = computed(() => (props.icon ? resolveIcon(props.icon) : null));
         :is="component"
         v-if="component"
         aria-hidden="true"
-        :class="cn('shrink-0', iconSizeClass(props.size ?? 'lg'), textColorClass(props.color) || 'text-muted-foreground', props.class)"
+        :class="cn('shrink-0', iconSizeClass(props.size ?? 'lg'), colorClass, props.class)"
     />
 </template>
