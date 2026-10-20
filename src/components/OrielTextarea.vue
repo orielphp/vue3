@@ -29,6 +29,11 @@ const { model, error, errors, blurred } = useOrielField<string | number>(() => p
 const textareaClass = computed(() =>
     [props.autosize ? "field-sizing-content resize-none" : "field-sizing-fixed", props.rows !== undefined ? "min-h-0" : ""].join(" ").trim(),
 );
+// field-sizing: content ignores the rows attribute, so under autosize the rows() minimum is a
+// min-height: that many lines plus the vendored py-2 padding and 1px border.
+const textareaStyle = computed(() =>
+    props.autosize && props.rows !== undefined ? { minHeight: `calc(${props.rows}lh + 1rem + 2px)` } : undefined,
+);
 </script>
 
 <template>
@@ -58,6 +63,7 @@ const textareaClass = computed(() =>
                 :maxlength="maxLength"
                 :minlength="minLength"
                 :class="textareaClass"
+                :style="textareaStyle"
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="describedBy"
