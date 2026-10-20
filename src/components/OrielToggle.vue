@@ -4,8 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import { useOrielField } from "@/composables/orielForm";
-import { surfaceColor } from "@/lib/colorVariant";
-import { resolveIcon } from "@/lib/iconRegistry";
+import { switchThumbIcon, switchTrackStyle } from "@/lib/switchAppearance";
 import type { OrielNode } from "@/protocol";
 
 defineOptions({ orielReceivesNode: true });
@@ -27,45 +26,10 @@ const props = withDefaults(
 const id = useId();
 const { model, error, errors, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
 
-// The icon rides inside the vendored thumb through its `thumb` slot (no vendored edit) and is
-// always decorative: role="switch" and aria-checked announce the state. Which icon shows follows
-// the model.
-const iconName = computed(() => (model.value ? props.onIcon : props.offIcon));
-const icon = computed(() => (iconName.value ? resolveIcon(iconName.value) : null));
-
-// The switch has no cva variant (its track is two conditional classes in the vendored file), so a
-// plain override class would tie on specificity and let CSS source order decide. An inline style
-// always wins, as with the textarea's field-sizing. onColor and offColor are omitted at their
-// defaults (primary, gray), so only a different colour computes an override.
-const TRACK_COLOR_VAR: Record<string, string> = {
-    primary: "var(--color-primary)",
-    gray: "var(--color-secondary)",
-    danger: "var(--color-destructive)",
-    success: "var(--color-success)",
-    warning: "var(--color-warning)",
-    info: "var(--color-info)",
-};
-
-function trackOverride(color: string, wireDefault: string, context: string): string | undefined {
-    if (color === wireDefault) {
-        return undefined;
-    }
-
-    // Validates the name and warns in development on an unknown one, as every colour consumer
-    // does; the value comes from the table above, since surfaceColor() resolves to a cva variant
-    // name a switch cannot use.
-    surfaceColor(color, context);
-
-    return TRACK_COLOR_VAR[color];
-}
-
-const trackStyle = computed(() => {
-    const override = model.value
-        ? trackOverride(props.onColor ?? "primary", "primary", "toggle onColor")
-        : trackOverride(props.offColor ?? "gray", "gray", "toggle offColor");
-
-    return override ? { backgroundColor: override } : undefined;
-});
+// The icon rides inside the vendored thumb through its `thumb` slot (no vendored edit). Which icon
+// shows, and the track colour, follow the model.
+const icon = computed(() => switchThumbIcon(Boolean(model.value), props));
+const trackStyle = computed(() => switchTrackStyle(Boolean(model.value), props));
 </script>
 
 <template>

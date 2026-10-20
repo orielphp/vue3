@@ -84,6 +84,31 @@ describe("toggle cell", () => {
     });
 });
 
+describe("toggle cell appearance", () => {
+    it("draws the on icon in the thumb and paints a non-default on colour on the track", () => {
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" }, onIcon: "check", onColor: "success" }, { value: true });
+        const control = wrapper.get('[data-slot="table-edit-toggle"]');
+
+        expect(control.find("svg").exists()).toBe(true);
+        expect(control.attributes("style")).toContain("background-color: var(--color-success)");
+    });
+
+    it("draws the off icon and colour while off", () => {
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" }, offIcon: "circle-x", offColor: "danger" }, { value: false });
+        const control = wrapper.get('[data-slot="table-edit-toggle"]');
+
+        expect(control.find("svg").exists()).toBe(true);
+        expect(control.attributes("style")).toContain("background-color: var(--color-destructive)");
+    });
+
+    it("draws no icon and no track override when none is declared", () => {
+        const control = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: true }).get('[data-slot="table-edit-toggle"]');
+
+        expect(control.find("svg").exists()).toBe(false);
+        expect(control.attributes("style")).toBeUndefined();
+    });
+});
+
 describe("select cell", () => {
     const OPTIONS = [
         { value: "todo", label: "To do" },
