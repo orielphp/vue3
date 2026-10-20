@@ -509,3 +509,22 @@ describe("display size typing", () => {
         expect(at()).toContain("width: 2.5rem");
     });
 });
+
+describe("the stat value's size", () => {
+    function valueClasses(size?: string): string[] {
+        const node: OrielNode = { type: "stat", props: { label: "Open", value: "12", ...(size === undefined ? {} : { size }) } };
+
+        return mount(OrielNodeRenderer, { props: { node } }).get('[data-slot="stat-value"]').classes();
+    }
+
+    it("draws every TextSize the server sends, md included", () => {
+        expect(valueClasses("xs")).toContain("text-xs");
+        expect(valueClasses("sm")).toContain("text-sm");
+        expect(valueClasses("md")).toContain("text-base");
+        expect(valueClasses("lg")).toContain("text-lg");
+    });
+
+    it("keeps the large default when no size is set", () => {
+        expect(valueClasses()).toContain("text-3xl");
+    });
+});
