@@ -32,6 +32,10 @@ const props = defineProps<{
     imageHeight?: string;
     /** Forwarded to the <img> through the cell; the author's raw bag. */
     extraImgAttributes?: Record<string, unknown>;
+    // The stack geometry. limit() and its counter are applied on the server, into the value.
+    stacked?: boolean;
+    overlap?: number;
+    ring?: number;
 }>();
 
 const blank = computed(() => isBlank(props.value));
@@ -52,6 +56,6 @@ const blank = computed(() => isBlank(props.value));
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
-        <OrielTableCell :column="{ key: label, type: 'image', circular, size, imageWidth, imageHeight, tooltip, extraImgAttributes }" :value="value" />
+        <OrielTableCell :column="{ key: label, type: 'image', circular, size, imageWidth, imageHeight, tooltip, extraImgAttributes, stacked, overlap, ring }" :value="value" />
     </OrielEntryFrame>
 </template>

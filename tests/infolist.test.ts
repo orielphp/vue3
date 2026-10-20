@@ -269,6 +269,29 @@ describe("OrielImageEntry", () => {
         expect(img.attributes("alt")).toBe("Ada Lovelace");
         expect(img.classes()).toContain("rounded-full");
     });
+
+    it("overlaps a stacked entry with its declared overlap and ring, as the stacked column does", () => {
+        const node: OrielNode = {
+            type: "image-entry",
+            props: {
+                label: "Team",
+                stacked: true,
+                overlap: 4,
+                ring: 1,
+                limit: 2,
+                limitedRemainingText: true,
+                value: { images: [{ value: "/a.png", alt: "Ada" }, { value: "/b.png", alt: "Bea" }], overflow: 3 },
+            },
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const stack = wrapper.get('[data-slot="table-image-stack"]');
+
+        expect(stack.classes()).toContain("-space-x-4");
+        expect(stack.findAll("img")).toHaveLength(2);
+        expect(stack.get("img").classes()).toEqual(expect.arrayContaining(["ring-1", "ring-background"]));
+        expect(stack.get('[data-slot="table-image-stack-overflow"]').text()).toBe("+3");
+    });
 });
 
 describe("OrielColorEntry", () => {
