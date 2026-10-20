@@ -25,6 +25,7 @@ const component = computed(() => (props.icon ? resolveIcon(props.icon) : null));
  * (0,1,1), which beats a plain colour class. Spelled out so the host's class scan finds each one.
  */
 const COLOR_CLASS: Record<string, string> = {
+    primary: "text-primary!",
     gray: "text-muted-foreground!",
     danger: "text-destructive!",
     success: "text-success!",

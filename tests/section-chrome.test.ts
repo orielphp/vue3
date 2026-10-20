@@ -22,6 +22,14 @@ describe("the section's container chrome (ADR-0086)", () => {
         expect(icon.classes()).toContain("text-muted-foreground");
     });
 
+    it("paints a primary icon in the primary colour rather than the muted fallback", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: section({ heading: "Delivery", icon: "info", iconColor: "primary" }) } });
+        const classes = wrapper.get('[data-slot="card-header"] svg').classes();
+
+        expect(classes).toContain("text-primary!");
+        expect(classes).not.toContain("text-muted-foreground");
+    });
+
     it("renders nothing for an icon name the registry does not know", () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: section({ heading: "Delivery", icon: "not-a-real-icon" }) },
