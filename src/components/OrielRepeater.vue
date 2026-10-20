@@ -435,7 +435,7 @@ useSortable(
                   itemHeaders(false) removes this row outright, as v5 does, taking every control
                   with it. Core refuses the flag beside a declared reorder, collapsible() or
                   cloneable(), which v5 permits and leaves undrawable; the default reorder and
-                  removal go quietly. See docs/05-forms/14-repeater.md.
+                  removal go quietly. See docs/forms/repeater.mdx.
                 -->
                 <div
                     v-if="itemHeaders"
