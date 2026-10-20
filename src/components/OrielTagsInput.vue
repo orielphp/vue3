@@ -182,7 +182,12 @@ useSortable(
 
 function onKeydownCapture(event: KeyboardEvent): void {
     // A split key commits the typed text as Enter does, checked before the Enter branch so a field
-    // declaring Enter among its keys cannot commit twice.
+    // declaring Enter among its keys cannot commit twice. Tab on an empty input moves focus on, a
+    // deliberate divergence from v5, which would trap the keyboard in the field.
+    if (event.key === "Tab" && query.value.trim() === "") {
+        return;
+    }
+
     if (props.splitKeys?.includes(event.key) === true && !combo.roved.value) {
         event.preventDefault();
         event.stopImmediatePropagation();
