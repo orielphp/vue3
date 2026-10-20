@@ -69,9 +69,8 @@ const WEIGHTS: Record<string, string> = {
 const SIZES: Record<string, string> = {
     xs: "text-xs",
     sm: "text-sm",
-    base: "text-base",
+    md: "text-base",
     lg: "text-lg",
-    xl: "text-xl",
 };
 
 const descriptionBefore = computed(() => props.descriptionIconPosition === "before");
