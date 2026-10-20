@@ -251,13 +251,24 @@ function countOf(blockType: string): number {
     return items.value.filter((item: CollectionItem) => item.blockType === blockType).length;
 }
 
+function typeAtCap(blockType: string | undefined): boolean {
+    const cap = blockTypes.value.find((entry) => entry.blockType === blockType)?.maxItems;
+
+    return cap !== undefined && countOf(blockType ?? "") >= cap;
+}
+
 /** At the field's own cap, at this type's cap, or disabled outright. */
 function pickerEntryDisabled(entry: { blockType: string; maxItems?: number }): boolean {
-    return (
-        props.disabled === true ||
-        atMax.value ||
-        (entry.maxItems !== undefined && countOf(entry.blockType) >= entry.maxItems)
-    );
+    return props.disabled === true || atMax.value || typeAtCap(entry.blockType);
+}
+
+/** A copy is an added block of the same type, so its type's cap applies as the picker's does. */
+function duplicateBlock(position: number): void {
+    if (typeAtCap(items.value[position]?.blockType)) {
+        return;
+    }
+
+    duplicateItem(position);
 }
 
 function addBlock(template: OrielNode): void {
@@ -509,9 +520,9 @@ useSortable(
                             type="button"
                             variant="ghost"
                             size="icon"
-                            :disabled="disabled === true || atMax"
+                            :disabled="disabled === true || atMax || typeAtCap(entry.item.blockType)"
                             :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                            @click="guard(cloneConfirmation, () => duplicateItem(entry.position))"
+                            @click="guard(cloneConfirmation, () => duplicateBlock(entry.position))"
                         >
                             <Copy class="size-4" aria-hidden="true" />
                         </Button>

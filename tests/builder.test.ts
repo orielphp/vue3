@@ -600,6 +600,39 @@ describe("a duplicated block is its own block (ADR-0062)", () => {
 });
 
 /**
+ * A block type at its own maxItems() cap must not be offered for duplication: the server refuses
+ * the submit through the derived per type count rule, so the browser would hand the reader a copy
+ * it will refuse.
+ */
+describe("duplicating a block at its type's cap", () => {
+    function cappedBuilder(): OrielNode {
+        const node = builderNode([{ type: "heading", text: "Only" }, { type: "paragraph", body: "Free" }]);
+        node.props!.cloneable = true;
+        node.props!.translations = { ...(node.props!.translations as object), clone: "Duplicate block :position" };
+        node.slots!.template![0]!.props!.maxItems = 1;
+
+        return node;
+    }
+
+    it("disables the duplicate on a capped type and adds nothing on a click, while an uncapped type still duplicates", async () => {
+        const { form, wrapper } = mountBuilder(cappedBuilder());
+        const capped = wrapper.find('[aria-label="Duplicate block 1"]');
+
+        expect(capped.attributes("disabled")).toBeDefined();
+        await capped.trigger("click");
+        await nextTick();
+        expect(items(wrapper)).toHaveLength(2);
+
+        const free = wrapper.find('[aria-label="Duplicate block 2"]');
+        expect(free.attributes("disabled")).toBeUndefined();
+        await free.trigger("click");
+        await nextTick();
+        expect(items(wrapper)).toHaveLength(3);
+        expect((form.state.content as unknown[]).length).toBe(3);
+    });
+});
+
+/**
  * The block chrome: the Builder's half of the shared concern, plus its two picker levers. v5
  * spells the Builder's setters `truncateBlockLabel()` and `blockHeaders()`, so the capability is a
  * pair of setters over one wire prop.
