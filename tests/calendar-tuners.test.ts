@@ -107,3 +107,49 @@ describe("both pickers carry the tuners to the same vendored calendar", () => {
         });
     }
 });
+
+describe("the reader's locale when no locale() is declared", () => {
+    for (const type of ["date-picker", "date-time-picker"]) {
+        it(`names the ${type} calendar's months in the browser's language, not English`, async () => {
+            const language = vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
+
+            try {
+                const wrapper = mount(OrielNodeRenderer, {
+                    props: { node: picker(type, { defaultFocusedDate: "2026-03-04" }) },
+                    attachTo: document.body,
+                });
+
+                await nextTick();
+                await wrapper.get("button").trigger("click");
+                await nextTick();
+
+                expect(document.body.querySelector("table, [role='grid']"), "the vendored calendar mounted").not.toBeNull();
+                expect(document.body.textContent).toMatch(/März/);
+                expect(document.body.textContent).not.toMatch(/March/);
+
+                wrapper.unmount();
+            } finally {
+                language.mockRestore();
+                document.body.innerHTML = "";
+            }
+        });
+    }
+});
+
+describe("locale() reaches the displayFormat() trigger text", () => {
+    for (const type of ["date-picker", "date-time-picker"]) {
+        it(`names the month in the declared locale on a ${type}'s trigger`, async () => {
+            const wrapper = mount(OrielNodeRenderer, {
+                props: { node: picker(type, { locale: "de-DE", displayFormat: "F Y", default: type === "date-picker" ? "2026-03-04" : "2026-03-04 10:00:00" }) },
+                attachTo: document.body,
+            });
+
+            await nextTick();
+
+            expect(wrapper.get("button").text()).toContain("März 2026");
+
+            wrapper.unmount();
+            document.body.innerHTML = "";
+        });
+    }
+});

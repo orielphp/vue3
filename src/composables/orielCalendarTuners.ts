@@ -54,7 +54,8 @@ export function useOrielCalendarTuners(props: OrielCalendarTunerProps): OrielCal
             props.firstDayOfWeek === undefined || props.firstDayOfWeek === null ? undefined : props.firstDayOfWeek % 7,
         ),
 
-        locale: computed(() => props.locale),
+        // Absent, the reader's browser locale: the vendored calendar otherwise falls back to 'en'.
+        locale: computed(() => props.locale ?? (typeof navigator === "undefined" ? undefined : navigator.language)),
         closeOnSelect: computed(() => props.closeOnDateSelection === true),
     };
 }

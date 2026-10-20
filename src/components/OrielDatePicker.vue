@@ -103,7 +103,7 @@ const triggerLabel = computed(() => {
     }
 
     return (
-        displayLabel(stored, "", props.displayFormat) ??
+        displayLabel(stored, "", props.displayFormat, tuners.locale.value) ??
         new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(value.toDate("UTC"))
     );
 });
