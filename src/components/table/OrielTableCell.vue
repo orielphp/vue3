@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import type { FunctionalComponent } from "vue";
+import { computed, h } from "vue";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import OrielTableColorCell from "@/components/table/OrielTableColorCell.vue";
 import OrielTableTextBody from "@/components/table/OrielTableTextBody.vue";
@@ -265,50 +266,83 @@ const overflowClass = computed<string[]>(() => [
     "inline-flex items-center justify-center bg-muted text-xs font-medium text-foreground",
 ]);
 
+/**
+ * The tooltip over an icon, colour or image cell, in the same focusable span the text cell uses. A
+ * copyable swatch is already a button, so its trigger stays out of the tab order rather than adding
+ * a second stop; reaching the swatch button's own focus needs the colour cell to become the trigger.
+ */
+const visualCell = computed<boolean>(
+    () => kind.value === "icon" || kind.value === "color" || (kind.value === "image" && (stackedImages.value.length > 0 || imageSrc.value !== undefined)),
+);
+
+// An empty colour draws nothing, so it gets no focus stop either.
+const visualTooltip = computed<string | undefined>(() => (kind.value === "color" && !structured.value?.value ? undefined : tooltip.value));
+
+const VisualTooltip: FunctionalComponent<{ text?: string; focusable: boolean }> = (tip, { slots }) =>
+    tip.text === undefined
+        ? slots.default?.()
+        : h(TooltipProvider, null, () =>
+              h(Tooltip, null, () => [
+                  h(
+                      TooltipTrigger,
+                      {
+                          as: "span",
+                          tabindex: tip.focusable ? 0 : undefined,
+                          class: "inline-flex rounded-sm align-middle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                          "data-slot": "table-cell-tooltip",
+                      },
+                      slots.default,
+                  ),
+                  h(TooltipContent, null, () => tip.text),
+              ]),
+          );
+
 // The icon's own declared size.
 const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"));
 </script>
 
 <template>
-    <!--
-      Icon cell: the icon is decorative and the label is announced through an sr-only span, so a
-      screen reader hears the state whatever the icon library's aria defaults.
-    -->
-    <template v-if="kind === 'icon'">
-        <component :is="iconComponent" v-if="iconComponent" :class="['inline-block align-middle', iconSizeClasses, iconColorClass]" aria-hidden="true" />
-        <span class="sr-only">{{ iconLabel }}</span>
-    </template>
+    <VisualTooltip v-if="visualCell" :text="visualTooltip" :focusable="!(kind === 'color' && copyable)">
+        <!--
+          Icon cell: the icon is decorative and the label is announced through an sr-only span, so a
+          screen reader hears the state whatever the icon library's aria defaults.
+        -->
+        <template v-if="kind === 'icon'">
+            <component :is="iconComponent" v-if="iconComponent" :class="['inline-block align-middle', iconSizeClasses, iconColorClass]" aria-hidden="true" />
+            <span class="sr-only">{{ iconLabel }}</span>
+        </template>
 
-    <!-- Colour cell: the swatch, its ring and its accessible name. -->
-    <OrielTableColorCell
-        v-else-if="kind === 'color'"
-        :cell="value"
-        :copyable="column.copyable === true"
-        :copy-message="column.copyMessage"
-        :copy-label="copyLabelTemplate"
-        :copy-failed-label="copyFailedText"
-    />
+        <!-- Colour cell: the swatch, its ring and its accessible name. -->
+        <OrielTableColorCell
+            v-else-if="kind === 'color'"
+            :cell="value"
+            :copyable="column.copyable === true"
+            :copy-message="column.copyMessage"
+            :copy-label="copyLabelTemplate"
+            :copy-failed-label="copyFailedText"
+        />
 
-    <!--
-      Stacked images: later images paint over earlier ones by DOM order alone, no z-index or
-      reversal, as v5 draws. The overflow pill is the last sibling in the same row, so it inherits
-      the overlap and the ring.
-    -->
-    <div v-else-if="kind === 'image' && stackedImages.length > 0" :class="stackClass" data-slot="table-image-stack">
-        <img
-            v-for="(image, index) in stackedImages"
-            :key="index"
-            :src="image.src"
-            :alt="image.alt"
-            :class="stackImageClass"
-            :style="imageStyle"
-            v-bind="column.extraImgAttributes"
-        >
-        <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
-    </div>
+        <!--
+          Stacked images: later images paint over earlier ones by DOM order alone, no z-index or
+          reversal, as v5 draws. The overflow pill is the last sibling in the same row, so it inherits
+          the overlap and the ring.
+        -->
+        <div v-else-if="kind === 'image' && stackedImages.length > 0" :class="stackClass" data-slot="table-image-stack">
+            <img
+                v-for="(image, index) in stackedImages"
+                :key="index"
+                :src="image.src"
+                :alt="image.alt"
+                :class="stackImageClass"
+                :style="imageStyle"
+                v-bind="column.extraImgAttributes"
+            >
+            <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
+        </div>
 
-    <!-- Image cell: a plain img with a required, always-present alt. -->
-    <img v-else-if="kind === 'image' && imageSrc !== undefined" :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" v-bind="column.extraImgAttributes">
+        <!-- Image cell: a plain img with a required, always-present alt. -->
+        <img v-else :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" v-bind="column.extraImgAttributes">
+    </VisualTooltip>
 
     <!--
       Rich content, sanitised on the server (see richHtml above). It renders before the tooltip

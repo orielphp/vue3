@@ -105,6 +105,47 @@ describe("OrielTableCell", () => {
         wrapper.unmount();
     });
 
+    describe("a tooltip on a non-text cell", () => {
+        it("wraps an icon cell in a focusable tooltip trigger", () => {
+            const trigger = cell({ key: "ok", type: "icon", tooltip: "Subscribed" }, { icon: "circle-check", label: "Yes" }).get('[data-slot="table-cell-tooltip"]');
+
+            expect(trigger.attributes("tabindex")).toBe("0");
+            expect(trigger.find("svg").exists()).toBe(true);
+            expect(trigger.find(".sr-only").text()).toBe("Yes");
+        });
+
+        it("wraps a single image in the trigger, from a per-record tooltip", () => {
+            const trigger = cell({ key: "avatar", type: "image" }, { value: "/a.png", alt: "Ada", tooltip: "Ada Lovelace" }).get('[data-slot="table-cell-tooltip"]');
+
+            expect(trigger.get("img").attributes("src")).toBe("/a.png");
+        });
+
+        it("wraps a stacked image row in the trigger", () => {
+            const trigger = cell({ key: "team", type: "image", tooltip: "Team" }, { images: [{ value: "/a.png", alt: "Ada" }] }).get('[data-slot="table-cell-tooltip"]');
+
+            expect(trigger.find('[data-slot="table-image-stack"]').exists()).toBe(true);
+        });
+
+        it("wraps a colour swatch in the trigger", () => {
+            const trigger = cell({ key: "brand", type: "color", tooltip: "Brand" }, { value: "#22c55e", label: "Green" }).get('[data-slot="table-cell-tooltip"]');
+
+            expect(trigger.find('[data-slot="table-color"]').exists()).toBe(true);
+        });
+
+        it("keeps a copyable swatch's trigger out of the tab order, since the swatch is already a button", () => {
+            const trigger = mount(OrielTableCell, {
+                props: { column: { key: "brand", type: "color", tooltip: "Brand", copyable: true }, value: { value: "#22c55e", label: "Green" } },
+            }).get('[data-slot="table-cell-tooltip"]');
+
+            expect(trigger.attributes("tabindex")).toBeUndefined();
+            expect(trigger.find('button[data-slot="table-color-copy"]').exists()).toBe(true);
+        });
+
+        it("adds no trigger to a non-text cell without a tooltip, which is the positive control's twin", () => {
+            expect(cell({ key: "ok", type: "icon" }, { icon: "circle-check", label: "Yes" }).find('[data-slot="table-cell-tooltip"]').exists()).toBe(false);
+        });
+    });
+
     it("renders no tooltip trigger when the column declares none", () => {
         expect(cell({ key: "n" }, "x").find('[data-slot="table-cell-tooltip"]').exists()).toBe(false);
     });
