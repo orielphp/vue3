@@ -10,13 +10,19 @@ import type { OrielNode } from "@/protocol";
 
 defineOptions({ orielReceivesNode: true });
 
-const props = defineProps<OrielFieldProps & {
-    default?: boolean;
-    onIcon?: string;
-    offIcon?: string;
-    onColor?: string;
-    offColor?: string;
-    node?: OrielNode;}>();
+// inline defaults to true and the wire emits only false, as on the checkbox.
+const props = withDefaults(
+    defineProps<OrielFieldProps & {
+        default?: boolean;
+        inline?: boolean;
+        onIcon?: string;
+        offIcon?: string;
+        onColor?: string;
+        offColor?: string;
+        node?: OrielNode;
+    }>(),
+    { inline: true },
+);
 
 const id = useId();
 const { model, error, errors, validate } = useOrielField<boolean>(() => props.name, props.default ?? false);
@@ -64,8 +70,8 @@ const trackStyle = computed(() => {
 
 <template>
     <OrielFieldFrame
-        control-first
-        orientation="horizontal"
+        :control-first="inline"
+        :orientation="inline ? 'horizontal' : 'vertical'"
         :label="label"
         :hidden-label="hiddenLabel"
         :inline-label="inlineLabel"
