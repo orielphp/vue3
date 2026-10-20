@@ -27,6 +27,8 @@ import type { OrielNode } from "@/protocol";
 interface ToggleOption {
     value: string | number | boolean | bigint;
     label: string;
+    /** disableOptionWhen(): listed but not pickable. Positive-only. */
+    disabled?: boolean;
 }
 
 defineOptions({ orielReceivesNode: true });
@@ -71,7 +73,22 @@ function isSelected(value: ToggleOption["value"]): boolean {
     return props.multiple === true ? (Array.isArray(model.value) ? model.value.includes(value) : false) : model.value === value;
 }
 
-function select(value: ToggleOption["value"], checked: boolean): void {
+/** The field's disabled() or the option's own disableOptionWhen(). */
+function isOff(option: ToggleOption): boolean {
+    return props.disabled === true || option.disabled === true;
+}
+
+function select(option: ToggleOption, input: HTMLInputElement): void {
+    const value = option.value;
+    const checked = input.checked;
+
+    // A tooltip keeps a disabled option's input enabled, so the change is undone here.
+    if (isOff(option)) {
+        input.checked = isSelected(value);
+
+        return;
+    }
+
     if (props.multiple !== true) {
         model.value = value;
     } else {
@@ -212,10 +229,10 @@ const gridStyle = computed(() => {
                         :type="multiple ? 'checkbox' : 'radio'"
                         :name="multiple ? undefined : labelId"
                         :checked="isSelected(option.value)"
-                        :disabled="disabled && tooltips?.[keyOf(option.value)] === undefined"
-                        :aria-disabled="disabled ? 'true' : undefined"
+                        :disabled="isOff(option) && tooltips?.[keyOf(option.value)] === undefined"
+                        :aria-disabled="isOff(option) ? 'true' : undefined"
                         v-bind="extraInputAttributes"
-                        @change="select(option.value, ($event.target as HTMLInputElement).checked)"
+                        @change="select(option, $event.target as HTMLInputElement)"
                     >
                     <!--
                       A disabled option with a tooltip keeps its control enabled and says so with
@@ -232,7 +249,7 @@ const gridStyle = computed(() => {
                                         cn(
                                             surfaceFor(option.value),
                                             labelClass,
-                                            disabled ? 'opacity-50' : '',
+                                            isOff(option) ? 'opacity-50' : '',
                                         )
                                     "
                                     :data-oriel-toggle-button="keyOf(option.value)"

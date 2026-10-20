@@ -12,6 +12,8 @@ import type { OrielNode } from "@/protocol";
 interface RadioOption {
     value: string | number | bigint;
     label: string;
+    /** disableOptionWhen(): listed but not pickable. Positive-only. */
+    disabled?: boolean;
 }
 
 defineOptions({ orielReceivesNode: true });
@@ -70,8 +72,8 @@ function describe(value: string | number | bigint): string | undefined {
                 @update:model-value="live && validate()"
             >
                 <div v-for="option in options ?? []" :key="String(option.value)" class="flex items-start gap-2">
-                    <RadioGroupItem :id="optionId(option.value)" :value="option.value" class="mt-0.5" v-bind="extraInputAttributes" />
-                    <div class="grid gap-0.5">
+                    <RadioGroupItem :id="optionId(option.value)" :value="option.value" :disabled="option.disabled === true" class="mt-0.5" v-bind="extraInputAttributes" />
+                    <div :class="['grid gap-0.5', option.disabled === true && 'opacity-50']">
                         <FieldLabel :for="optionId(option.value)" class="font-normal">{{ option.label }}</FieldLabel>
                         <FieldDescription v-if="describe(option.value)">{{ describe(option.value) }}</FieldDescription>
                     </div>

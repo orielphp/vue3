@@ -5,7 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { FilterFields, TableFilterState } from "@/composables/orielTableState";
-import { gridColumnsClasses } from "@/lib/gridClasses";
+import { columnSpanClasses, gridColumnsClasses } from "@/lib/gridClasses";
 import type { TableTr } from "@/lib/tableTranslations";
 import OrielTableFilterSchema from "./OrielTableFilterSchema.vue";
 import OrielTableFilterSearchable from "./OrielTableFilterSearchable.vue";
@@ -44,6 +44,17 @@ const props = defineProps<{
 }>();
 
 const resetInFooter = computed(() => props.resetPosition === "footer");
+
+// A filter's cell in the controls' grid, v5's columnSpan(). The server sends a span only when it
+// differs from the type's default: one cell, or the whole row for a query builder, as v5's
+// QueryBuilder::setUp() calls columnSpanFull().
+function filterSpanClasses(filter: TableFilterState): string[] {
+    if (filter.columnSpan !== undefined) {
+        return columnSpanClasses(filter.columnSpan);
+    }
+
+    return filter.type === "query-builder" ? ["col-span-full"] : [];
+}
 const showsReset = computed(() => props.appliedFilterCount > 0);
 
 // The sentinel for a filter's "Any" option: the vendored select forbids an empty item value, so
@@ -146,16 +157,11 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
           stay full width outside it.
         -->
         <div class="grid gap-3" :class="gridColumnsClasses(props.columns, 1)" data-oriel-table-filters-grid>
-        <!--
-          A query builder spans the whole grid row, as v5 does unconditionally in the filter's
-          `setUp()` (`columnSpanFull()`), so the span belongs to the type and the client reads it
-          off the type. A rule tree with a nested group in one fifth of a row would be unusable.
-        -->
         <div
             v-for="filter in props.filters"
             :key="filter.name"
             class="flex flex-col gap-1.5"
-            :class="filter.type === 'query-builder' ? 'col-span-full' : undefined"
+            :class="filterSpanClasses(filter)"
             :data-slot="`table-filter-${filter.name}`"
         >
             <!--

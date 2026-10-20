@@ -19,6 +19,7 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
@@ -30,7 +31,9 @@ import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
+import { triggerSizeClass } from "@/lib/actionTrigger";
 import { surfaceColor } from "@/lib/colorVariant";
+import { resolveIcon } from "@/lib/iconRegistry";
 import { confirmationSlots, type RowActionNode } from "@/lib/rowActions";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
@@ -43,8 +46,8 @@ const props = defineProps<{
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 
-// A text trigger when the author set a label, otherwise the ghost ellipsis icon button named by
-// the localized openMenu string, with an English fallback.
+// A text trigger when the author set a label, otherwise a ghost icon button named by the localized
+// openMenu string, with an English fallback.
 const label = computed(() => props.node.props?.label as string | undefined);
 const openMenuLabel = computed(() => {
     const translations = props.node.props?.translations as Record<string, string> | undefined;
@@ -133,10 +136,21 @@ const dropdownStyle = computed(() => {
     return typeof height === "string" && height !== "" ? { maxHeight: height } : undefined;
 });
 
+// The trigger is an icon alone without a label, or with iconButton(); its icon() replaces the
+// ellipsis, and the label, when there is one, stays its accessible name and default tooltip.
+const iconOnly = computed(() => label.value === undefined || groupProps.value.variant === "iconButton");
+const icon = computed(() => (typeof groupProps.value.icon === "string" ? resolveIcon(groupProps.value.icon) : null));
+const iconAfter = computed(() => groupProps.value.iconPosition === "after");
+const triggerSize = computed(() => triggerSizeClass(groupProps.value.size, iconOnly.value));
+
 const tooltip = computed(() => {
     const value = groupProps.value.tooltip;
 
-    return typeof value === "string" && value !== "" ? value : undefined;
+    if (typeof value === "string" && value !== "") {
+        return value;
+    }
+
+    return iconOnly.value ? label.value : undefined;
 });
 
 // buttonGroup() joins the trigger to the control beside it: the shared edge loses its rounding and
@@ -281,36 +295,38 @@ onMounted(() => {
     -->
     <DropdownMenu :modal="false">
         <DropdownMenuTrigger as-child>
-            <Button
-                v-if="label"
-                ref="trigger"
-                variant="ghost"
-                :class="cn('gap-1', buttonGroupClass, props.class)"
-                :disabled="processing"
-                :aria-busy="busy || undefined"
-                :title="tooltip"
-                v-bind="triggerAttributes"
-                type="button"
-            >
-                <LoaderCircle v-if="busy" class="size-4 animate-spin" />
-                {{ label }}
-            </Button>
-            <Button
-                v-else
-                ref="trigger"
-                variant="ghost"
-                size="icon"
-                :class="cn(buttonGroupClass, props.class)"
-                :disabled="processing"
-                :aria-busy="busy || undefined"
-                :aria-label="openMenuLabel"
-                :title="tooltip"
-                v-bind="triggerAttributes"
-                type="button"
-            >
-                <LoaderCircle v-if="busy" class="size-4 animate-spin" />
-                <EllipsisVertical v-else class="size-4" />
-            </Button>
+            <OrielActionTooltip :text="tooltip">
+                <Button
+                    v-if="!iconOnly"
+                    ref="trigger"
+                    variant="ghost"
+                    :class="cn('gap-1', buttonGroupClass, props.class, triggerSize)"
+                    :disabled="processing"
+                    :aria-busy="busy || undefined"
+                    v-bind="triggerAttributes"
+                    type="button"
+                >
+                    <LoaderCircle v-if="busy" class="size-4 animate-spin" />
+                    <component :is="icon" v-else-if="icon && !iconAfter" aria-hidden="true" data-slot="action-icon" />
+                    {{ label }}
+                    <component :is="icon" v-if="icon && iconAfter && !busy" aria-hidden="true" data-slot="action-icon" />
+                </Button>
+                <Button
+                    v-else
+                    ref="trigger"
+                    variant="ghost"
+                    size="icon"
+                    :class="cn(buttonGroupClass, props.class, triggerSize)"
+                    :disabled="processing"
+                    :aria-busy="busy || undefined"
+                    :aria-label="label ?? openMenuLabel"
+                    v-bind="triggerAttributes"
+                    type="button"
+                >
+                    <LoaderCircle v-if="busy" class="size-4 animate-spin" />
+                    <component :is="icon ?? EllipsisVertical" v-else aria-hidden="true" data-slot="action-icon" />
+                </Button>
+            </OrielActionTooltip>
         </DropdownMenuTrigger>
         <!--
           w-auto sizes the menu to its content (the vendored default locks it to the trigger width

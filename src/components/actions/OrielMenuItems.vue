@@ -8,7 +8,9 @@ import {
     DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { OrielActionProps } from "@/composables/orielAction";
+import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
+import OrielActionTooltip from "./OrielActionTooltip.vue";
 
 // The body of a menu, shared by the row-action group and the toolbar's bulk-actions menu so they
 // read the node tree one way. Internal: never registered, never exported.
@@ -36,6 +38,15 @@ const emit = defineEmits<{ select: [node: OrielNode] }>();
 
 function actionProps(node: OrielNode): OrielActionProps {
     return (node.props ?? {}) as OrielActionProps;
+}
+
+// A menu row draws an action's or a submenu's icon and an action's tooltip, as v5's dropdown item
+// does; an item's size, icon position and icon button are a button's, and a row has none. A
+// submenu trigger keeps its own open state on data-state, which a tooltip trigger would take over.
+function iconOf(node: OrielNode) {
+    const icon = actionProps(node).icon;
+
+    return icon === undefined ? null : resolveIcon(icon);
 }
 
 function itemVariant(node: OrielNode): "default" | "destructive" {
@@ -85,6 +96,7 @@ function children(node: OrielNode): OrielNode[] {
 
         <DropdownMenuSub v-else-if="isGroup(node)">
             <DropdownMenuSubTrigger class="whitespace-nowrap" v-bind="actionProps(node).extraAttributes">
+                <component :is="iconOf(node)" v-if="iconOf(node)" aria-hidden="true" data-slot="action-icon" />
                 {{ actionProps(node).label }}
             </DropdownMenuSubTrigger>
             <DropdownMenuPortal>
@@ -102,14 +114,16 @@ function children(node: OrielNode): OrielNode[] {
             </DropdownMenuPortal>
         </DropdownMenuSub>
 
-        <DropdownMenuItem
-            v-else-if="node.type === props.leafType"
-            class="whitespace-nowrap"
-            :variant="itemVariant(node)"
-            :disabled="Boolean(actionProps(node).disabled)"
-            @select="emit('select', node)"
-        >
-            {{ actionProps(node).label }}
-        </DropdownMenuItem>
+        <OrielActionTooltip v-else-if="node.type === props.leafType" :text="actionProps(node).tooltip">
+            <DropdownMenuItem
+                class="whitespace-nowrap"
+                :variant="itemVariant(node)"
+                :disabled="Boolean(actionProps(node).disabled)"
+                @select="emit('select', node)"
+            >
+                <component :is="iconOf(node)" v-if="iconOf(node)" aria-hidden="true" data-slot="action-icon" />
+                {{ actionProps(node).label }}
+            </DropdownMenuItem>
+        </OrielActionTooltip>
     </template>
 </template>

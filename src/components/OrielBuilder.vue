@@ -5,12 +5,15 @@ import type Sortable from "sortablejs";
 import { computed, inject, provide, ref, useId, watchEffect } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
+import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import OrielBuilderPicker from "@/components/builder/OrielBuilderPicker.vue";
 import OrielItemActions from "@/components/items/OrielItemActions.vue";
 import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
+import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
 import { useItemActions } from "@/composables/orielItemActions";
 import { gridColumnsClasses } from "@/lib/gridClasses";
@@ -73,6 +76,9 @@ const props = withDefaults(
     collapsible?: boolean;
     collapsed?: boolean;
     cloneable?: boolean;
+    /** deleteAction(), cloneAction() and addAction() confirmations: present means confirm first. */
+    deleteConfirmation?: ItemConfirmation;
+    cloneConfirmation?: ItemConfirmation;
     addActionLabel?: string;
     addActionAlignment?: string;
     /**
@@ -221,6 +227,7 @@ const collection = useItemCollection({
 });
 
 const { items, atMin, atMax, displayErrors, duplicateItem, removeItem, move, applyOrder } = collection;
+const { open: confirmOpen, chrome: confirmChrome, surface: confirmSurface, guard, confirm } = useItemConfirmation();
 
 /**
  * The picker's menu, which is the template list. Each entry carries its own cap, because v5's
@@ -504,7 +511,7 @@ useSortable(
                             size="icon"
                             :disabled="disabled === true || atMax"
                             :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                            @click="duplicateItem(entry.position)"
+                            @click="guard(cloneConfirmation, () => duplicateItem(entry.position))"
                         >
                             <Copy class="size-4" aria-hidden="true" />
                         </Button>
@@ -516,7 +523,7 @@ useSortable(
                             size="icon"
                             :disabled="disabled === true || atMin"
                             :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                            @click="removeItem(entry.position)"
+                            @click="guard(deleteConfirmation, () => removeItem(entry.position))"
                         >
                             <X class="size-4" aria-hidden="true" />
                         </Button>
@@ -609,5 +616,16 @@ useSortable(
 
         <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
         <FieldError :errors="displayErrors" />
+
+        <AlertDialog v-model:open="confirmOpen">
+            <OrielConfirmDialog
+                :heading="confirmChrome.heading"
+                :description="confirmChrome.description"
+                :submit-label="confirmChrome.submitLabel"
+                :cancel-label="confirmChrome.cancelLabel"
+                :surface="confirmSurface"
+                @confirm="confirm"
+            />
+        </AlertDialog>
     </Field>
 </template>

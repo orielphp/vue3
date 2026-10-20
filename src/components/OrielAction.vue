@@ -23,8 +23,11 @@ import { useFocusReturn } from "@/composables/orielFocusReturn";
 import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
-import { outlinedSurface, surfaceColor } from "@/lib/colorVariant";
+import { triggerSizeClass } from "@/lib/actionTrigger";
+import { outlinedSurface, surfaceColor, textColor } from "@/lib/colorVariant";
+import { resolveIcon } from "@/lib/iconRegistry";
 import { confirmationSlots, type RowActionNode } from "@/lib/rowActions";
+import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
 // `class` overrides the trigger button so a host can make the action compact (row actions) through
@@ -111,6 +114,39 @@ const badge = computed(() => {
 
 const badgeSurface = computed(() => surfaceColor(actionProps.value.badgeColor, "action badge"));
 
+// An icon button is a coloured glyph on no fill, as v5's is; its confirmation keeps the colour's
+// surface.
+const triggerSurface = computed(() =>
+    actionProps.value.variant === "iconButton" ? { variant: "ghost" as const, class: textColor(actionProps.value.color, "action") } : surface.value,
+);
+
+// The icon is decorative beside the label. An icon button draws it alone and keeps the label as
+// its accessible name; a cell action's content replaces every glyph.
+const iconOnly = computed(() => actionProps.value.variant === "iconButton" && !hasCustomContent.value);
+const icon = computed(() => (hasCustomContent.value || actionProps.value.icon === undefined ? null : resolveIcon(actionProps.value.icon)));
+const iconAfter = computed(() => actionProps.value.iconPosition === "after" && !iconOnly.value);
+
+// v5 titles an icon button with its label when it has no tooltip; here the label becomes the
+// tooltip, which a keyboard reaches as well as a pointer.
+const tooltip = computed(() => actionProps.value.tooltip ?? (iconOnly.value ? label.value : undefined));
+
+// A disabled action with a tooltip stays focusable and says so with aria-disabled alone, as v5
+// does: a disabled button cannot show the tooltip explaining why. Its click does nothing.
+const softDisabled = computed(() => disabled.value && tooltip.value !== undefined);
+
+const buttonClass = computed(() =>
+    cn(
+        triggerSurface.value.class,
+        props.class,
+        triggerSizeClass(actionProps.value.size, iconOnly.value),
+        softDisabled.value && "opacity-50",
+        iconOnly.value && badge.value !== null && "relative",
+    ),
+);
+
+// An icon button's badge sits on its corner, as v5's does, rather than widening the square.
+const badgeClass = computed(() => cn(badgeSurface.value.class, iconOnly.value && "absolute -end-1.5 -top-1.5 h-4 min-w-4 px-1 text-[0.625rem]"));
+
 // The confirmation's trigger, which focus returns to once the confirmed visit frees it.
 const trigger = ref<{ $el?: HTMLElement } | null>(null);
 const { returnFocus: returnConfirmFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, busy);
@@ -141,6 +177,10 @@ function dispatch(): void {
 }
 
 function requestConfirmation(next: boolean): void {
+    if (next && disabled.value) {
+        return;
+    }
+
     if (!next) {
         confirmOpen.value = false;
 
@@ -163,6 +203,10 @@ function requestConfirmation(next: boolean): void {
 // A form modal opens on click and fetches its prefill only when the action declares one, so a
 // create modal opens with no request. Every other action fires its visit.
 function onClick(): void {
+    if (disabled.value) {
+        return;
+    }
+
     if (confirm.value) {
         requestConfirmation(true);
 
@@ -209,26 +253,31 @@ function act(): void {
 
 <template>
     <AlertDialog v-if="confirm" :open="confirmOpen" @update:open="requestConfirmation">
-        <AlertDialogTrigger as-child>
-            <Button
-                ref="trigger"
-                type="button"
-                :variant="surface.variant"
-                :class="cn(surface.class, props.class)"
-                :disabled="disabled || busy"
-                :aria-label="hasCustomContent ? label : undefined"
-                v-bind="extraAttributes"
-            >
-                <LoaderCircle v-if="busy" class="size-4 animate-spin" />
-                <slot name="content">{{ label }}</slot>
-                <!--
-                  The explicit space is load-bearing: Vue strips whitespace containing a newline
-                  between elements, so the label and badge would run together into one accessible
-                  name ("Send info notificationnew").
-                -->
-                <template v-if="badge">{{ ' ' }}<Badge :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge></template>
-            </Button>
-        </AlertDialogTrigger>
+        <OrielActionTooltip :text="tooltip">
+            <AlertDialogTrigger as-child>
+                <Button
+                    ref="trigger"
+                    type="button"
+                    :variant="triggerSurface.variant"
+                    :class="buttonClass"
+                    :disabled="(disabled && !softDisabled) || busy"
+                    :aria-disabled="softDisabled ? 'true' : undefined"
+                    :aria-label="hasCustomContent ? label : undefined"
+                    v-bind="extraAttributes"
+                >
+                    <LoaderCircle v-if="busy" class="size-4 animate-spin" />
+                    <component :is="icon" v-else-if="icon && !iconAfter" aria-hidden="true" data-slot="action-icon" />
+                    <slot name="content"><span v-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template></slot>
+                    <component :is="icon" v-if="icon && iconAfter && !busy" aria-hidden="true" data-slot="action-icon" />
+                    <!--
+                      The explicit space is load-bearing: Vue strips whitespace containing a newline
+                      between elements, so the label and badge would run together into one
+                      accessible name ("Send info notificationnew").
+                    -->
+                    <template v-if="badge">{{ ' ' }}<Badge :variant="badgeSurface.variant" :class="badgeClass" data-slot="action-badge">{{ badge }}</Badge></template>
+                </Button>
+            </AlertDialogTrigger>
+        </OrielActionTooltip>
         <OrielConfirmDialog
             :heading="modal?.heading"
             :description="modal?.description"
@@ -244,23 +293,27 @@ function act(): void {
     </AlertDialog>
 
     <!-- type="button": a modal's footer sits inside its form, and an action is never that form's submit. -->
-    <Button
-        v-else
-        ref="trigger"
-        type="button"
-        :variant="surface.variant"
-        :class="cn(surface.class, props.class)"
-        :disabled="disabled || busy"
-        :aria-label="hasCustomContent ? label : undefined"
-        v-bind="extraAttributes"
-        @click="onClick"
-    >
-        <LoaderCircle v-if="busy" class="size-4 animate-spin" />
-        <!--
-          The trigger slot belongs on both paths, so a cell action without requiresConfirmation
-          also shows the cell's value rather than the action's label.
-        -->
-        <slot name="content">{{ label }}</slot>
-        <template v-if="badge">{{ ' ' }}<Badge :variant="badgeSurface.variant" :class="badgeSurface.class" data-slot="action-badge">{{ badge }}</Badge></template>
-    </Button>
+    <OrielActionTooltip v-else :text="tooltip">
+        <Button
+            ref="trigger"
+            type="button"
+            :variant="triggerSurface.variant"
+            :class="buttonClass"
+            :disabled="(disabled && !softDisabled) || busy"
+            :aria-disabled="softDisabled ? 'true' : undefined"
+            :aria-label="hasCustomContent ? label : undefined"
+            v-bind="extraAttributes"
+            @click="onClick"
+        >
+            <LoaderCircle v-if="busy" class="size-4 animate-spin" />
+            <component :is="icon" v-else-if="icon && !iconAfter" aria-hidden="true" data-slot="action-icon" />
+            <!--
+              The trigger slot belongs on both paths, so a cell action without requiresConfirmation
+              also shows the cell's value rather than the action's label.
+            -->
+            <slot name="content"><span v-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template></slot>
+            <component :is="icon" v-if="icon && iconAfter && !busy" aria-hidden="true" data-slot="action-icon" />
+            <template v-if="badge">{{ ' ' }}<Badge :variant="badgeSurface.variant" :class="badgeClass" data-slot="action-badge">{{ badge }}</Badge></template>
+        </Button>
+    </OrielActionTooltip>
 </template>
