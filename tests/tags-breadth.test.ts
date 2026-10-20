@@ -150,6 +150,42 @@ describe("splitKeys", () => {
     });
 });
 
+describe("a Tab split key on an empty input", () => {
+    function pressTab(input: HTMLInputElement): KeyboardEvent {
+        const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+
+        input.dispatchEvent(event);
+
+        return event;
+    }
+
+    it("lets Tab move focus on when nothing is typed, so the field does not trap the keyboard", () => {
+        const { wrapper, values } = tags({ splitKeys: ["Tab"] }, []);
+
+        expect(pressTab(wrapper.get("input").element as HTMLInputElement).defaultPrevented).toBe(false);
+        expect(values.skills).toEqual([]);
+    });
+
+    it("still holds Tab and commits when text is typed, which is the positive control", async () => {
+        const { wrapper, values } = tags({ splitKeys: ["Tab"] }, []);
+        const input = wrapper.get("input");
+
+        await input.setValue("alpha");
+
+        expect(pressTab(input.element as HTMLInputElement).defaultPrevented).toBe(true);
+        expect(values.skills).toEqual(["alpha"]);
+    });
+
+    it("still holds a printable split key on an empty input, as v5 does", () => {
+        const { wrapper } = tags({ splitKeys: [";"] }, []);
+        const event = new KeyboardEvent("keydown", { key: ";", bubbles: true, cancelable: true });
+
+        wrapper.get("input").element.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+    });
+});
+
 describe("the paste delimiter derived from splitKeys", () => {
     it("keeps the comma the field has always had when nothing splits", () => {
         expect(tagSplitDelimiter(undefined)).toBe(",");
