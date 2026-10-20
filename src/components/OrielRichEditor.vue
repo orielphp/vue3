@@ -796,7 +796,7 @@ async function onFileChosen(event: Event) {
     const body = new FormData();
     body.append("file", file);
 
-    const result = await sendForm(props.fileAttachmentsUrl, body);
+    const result = await sendForm(props.fileAttachmentsUrl, body, { method: props.fileAttachmentsMethod });
 
     attaching.value = false;
 

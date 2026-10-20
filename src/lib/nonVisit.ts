@@ -242,12 +242,21 @@ export interface UploadProgress {
  *
  * It must not set Content-Type: a multipart body parses only with the boundary the browser
  * generates.
+ *
+ * Any other method is sent as POST carrying Laravel's `_method` spoof, because PHP parses no
+ * multipart body on a real PUT, PATCH or DELETE.
  */
 export async function sendForm(
     url: string,
     body: FormData,
-    options: { signal?: AbortSignal; onProgress?: (progress: UploadProgress) => void } = {},
+    options: { signal?: AbortSignal; onProgress?: (progress: UploadProgress) => void; method?: string } = {},
 ): Promise<NonVisitResult> {
+    const method = options.method?.toLowerCase() ?? "post";
+
+    if (method !== "post") {
+        body.append("_method", method.toUpperCase());
+    }
+
     try {
         const response = await dispatch({
             method: "post",
