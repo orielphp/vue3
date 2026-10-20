@@ -1133,7 +1133,6 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
         :slots="node?.slots"
     >
         <template #control>
-
         <!--
           The field-level class distinguishes this editor's toolbar from the markdown editor's on
           one page, since both are named "Formatting".
@@ -1416,7 +1415,6 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
                 @change="onFileChosen"
             >
         </div>
-
         </template>
     </OrielFieldFrame>
 </template>
