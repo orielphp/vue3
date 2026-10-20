@@ -180,7 +180,7 @@ const triggerLabel = computed(() => {
 
     const time = timeValue.value === "" ? "00:00:00" : timeValue.value;
 
-    const declared = displayLabel(datePart, time, props.displayFormat);
+    const declared = displayLabel(datePart, time, props.displayFormat, tuners.locale.value);
 
     if (declared !== undefined) {
         return declared;
