@@ -73,13 +73,35 @@ describe("an action group drawn as a button group", () => {
     it("rounds only the outer ends of the run and draws a divider before every inner button", () => {
         const toolbar = draw(buttonGroup()).get('[role="toolbar"]');
 
-        expect(toolbar.classes()).toEqual(expect.arrayContaining(["rounded-lg", "ring-1", "ring-border"]));
+        expect(toolbar.classes()).toEqual(expect.arrayContaining(["rounded-lg", "ring-1", "ring-black/10"]));
         // Logical sides, so a right to left page rounds its visually outer ends; the vendored
         // horizontal variant's physical sides are left off.
         expect(toolbar.classes()).toEqual(expect.arrayContaining(["[&>*:not(:first-child)]:rounded-s-none", "[&>*:not(:last-child)]:rounded-e-none", "[&>*:not(:first-child)]:border-s-0"]));
         expect(toolbar.classes()).not.toContain("[&>*:not(:first-child)]:rounded-l-none");
-        expect(toolbar.classes()).toContain("[&>*:not(:first-child)]:shadow-[-1px_0_0_0_var(--border)]");
-        expect(toolbar.classes()).toContain("rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_var(--border)]");
+        expect(toolbar.classes()).toContain("[&>*:not(:first-child)]:shadow-[-1px_0_0_0_rgb(0_0_0/0.1)]");
+        expect(toolbar.classes()).toContain("rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_rgb(0_0_0/0.1)]");
+    });
+
+    it("draws a gray child as v5's white segment, and keeps a coloured child's own surface", () => {
+        const node = buttonGroup();
+        node.children![0]!.props!.color = "gray";
+        node.children![1]!.props!.color = "danger";
+
+        const toolbar = draw(node).get('[role="toolbar"]');
+        const [gray, danger, plain] = buttons(toolbar.element);
+
+        expect(gray!.classList.contains("bg-background")).toBe(true);
+        expect(gray!.classList.contains("dark:bg-white/5")).toBe(true);
+        expect(gray!.classList.contains("bg-secondary")).toBe(false);
+        // POSITIVE CONTROL: the coloured and default children keep their own fills.
+        expect([danger, plain].map((button) => button!.classList.contains("bg-background"))).toEqual([false, false]);
+        expect(plain!.classList.contains("bg-primary")).toBe(true);
+    });
+
+    it("draws v5's dark divider and ring", () => {
+        const toolbar = draw(buttonGroup()).get('[role="toolbar"]');
+
+        expect(toolbar.classes()).toEqual(expect.arrayContaining(["dark:ring-white/20", "dark:[&>*:not(:first-child)]:shadow-[-1px_0_0_0_rgb(255_255_255/0.2)]", "dark:rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_rgb(255_255_255/0.2)]"]));
     });
 
     it("keeps one tab stop and moves it with the arrow keys, Home and End", () => {

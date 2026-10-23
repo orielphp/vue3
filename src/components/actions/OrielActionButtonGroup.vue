@@ -2,6 +2,7 @@
 import { computed, onMounted, onUpdated, ref } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -21,6 +22,19 @@ const props = defineProps<{
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 const label = computed(() => props.node.props?.label as string | undefined);
+
+// v5 gives a gray button no colour classes, so inside the run it is a white segment (button.css
+// :61-62, ring-0 at :191-193) where Oriel's gray is a filled secondary the dividers vanish on. Scoped
+// to the run; a gray action elsewhere keeps its fill. Oriel's buttons carry no ring of their own, so
+// v5's ring-0 has nothing to remove here and the focus ring stays.
+const GRAY_SEGMENT = "bg-background text-foreground hover:bg-muted hover:text-foreground dark:bg-white/5 dark:hover:bg-white/10";
+
+function childClass(child: OrielNode): string {
+    const p = child.props ?? {};
+    const gray = child.type === "action" && p.color === "gray" && p.outlined !== true && p.variant === undefined;
+
+    return cn(props.itemClass?.(child), gray && GRAY_SEGMENT);
+}
 
 const toolbar = ref<{ $el?: HTMLElement } | null>(null);
 let active: HTMLButtonElement | null = null;
@@ -91,10 +105,10 @@ function onKeydown(event: KeyboardEvent): void {
         role="toolbar"
         :orientation="null"
         :aria-label="label"
-        class="rounded-lg shadow-xs ring-1 ring-border *:border-transparent! [&>*:not(:first-child)]:rounded-s-none [&>*:not(:last-child)]:rounded-e-none [&>*:not(:first-child)]:border-s-0 [&>*:not(:first-child)]:shadow-[-1px_0_0_0_var(--border)] rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_var(--border)]"
+        class="rounded-lg shadow-xs ring-1 ring-black/10 dark:ring-white/20 *:border-transparent! [&>*:not(:first-child)]:rounded-s-none [&>*:not(:last-child)]:rounded-e-none [&>*:not(:first-child)]:border-s-0 [&>*:not(:first-child)]:shadow-[-1px_0_0_0_rgb(0_0_0/0.1)] rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_rgb(0_0_0/0.1)] dark:[&>*:not(:first-child)]:shadow-[-1px_0_0_0_rgb(255_255_255/0.2)] dark:rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_rgb(255_255_255/0.2)]"
         @keydown="onKeydown"
         @focusin="onFocusin"
     >
-        <OrielNodeRenderer v-for="(child, index) in children" :key="child.key ?? index" :node="child" :class="itemClass?.(child)" />
+        <OrielNodeRenderer v-for="(child, index) in children" :key="child.key ?? index" :node="child" :class="childClass(child)" />
     </ButtonGroup>
 </template>
