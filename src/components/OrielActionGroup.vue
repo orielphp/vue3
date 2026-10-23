@@ -43,6 +43,8 @@ import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 const props = defineProps<{
     node: OrielNode;
     class?: HTMLAttributes["class"];
+    /** A button group's per-child class, in place of `class`, which has no trigger to land on. */
+    itemClass?: (child: OrielNode) => string;
 }>();
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
@@ -293,7 +295,7 @@ onMounted(() => {
 </script>
 
 <template>
-    <OrielActionButtonGroup v-if="buttonGroup" :node="props.node" />
+    <OrielActionButtonGroup v-if="buttonGroup" :node="props.node" :item-class="itemClass" />
     <!--
       Non-modal so the menu does not aria-hide the focusable page behind it (reka's modal path
       calls useHideOthers, which fails axe's aria-hidden-focus). DismissableLayer still handles
