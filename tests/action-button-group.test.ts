@@ -11,6 +11,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -73,9 +74,12 @@ describe("an action group drawn as a button group", () => {
         const toolbar = draw(buttonGroup()).get('[role="toolbar"]');
 
         expect(toolbar.classes()).toEqual(expect.arrayContaining(["rounded-lg", "ring-1", "ring-border"]));
-        expect(toolbar.classes()).toContain("[&>*:not(:first-child)]:rounded-l-none");
-        expect(toolbar.classes()).toContain("[&>*:not(:last-child)]:rounded-r-none");
+        // Logical sides, so a right to left page rounds its visually outer ends; the vendored
+        // horizontal variant's physical sides are left off.
+        expect(toolbar.classes()).toEqual(expect.arrayContaining(["[&>*:not(:first-child)]:rounded-s-none", "[&>*:not(:last-child)]:rounded-e-none", "[&>*:not(:first-child)]:border-s-0"]));
+        expect(toolbar.classes()).not.toContain("[&>*:not(:first-child)]:rounded-l-none");
         expect(toolbar.classes()).toContain("[&>*:not(:first-child)]:shadow-[-1px_0_0_0_var(--border)]");
+        expect(toolbar.classes()).toContain("rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_var(--border)]");
     });
 
     it("keeps one tab stop and moves it with the arrow keys, Home and End", () => {
@@ -130,5 +134,27 @@ describe("an action group drawn as a button group", () => {
 
         expect(document.querySelector('[role="toolbar"]')).toBeNull();
         expect(document.querySelector('[data-slot="dropdown-menu-trigger"]')).not.toBeNull();
+    });
+});
+
+describe("a button group in a table row", () => {
+    it("draws its children at the row's compact size, uncoloured ones as ghosts like the row's other actions", () => {
+        const group = buttonGroup();
+        group.children![2] = { type: "action", props: { label: "Archive", action: "/posts/1/archive", color: "danger" } };
+
+        const wrapper = mount(OrielTableRowActions, {
+            props: { rowKey: "1", actions: [{ type: "action", props: { label: "View", url: "/posts/1" } }, group] as never },
+            attachTo: document.body,
+        });
+        mounted.push(wrapper);
+
+        const lone = wrapper.get('button:not([role="toolbar"] button)');
+        const [edit, duplicate, archive] = buttons(wrapper.get('[role="toolbar"]').element);
+
+        expect(lone.classes()).toEqual(expect.arrayContaining(["h-7", "bg-transparent"]));
+        expect([edit, duplicate, archive].map((button) => button!.classList.contains("h-7"))).toEqual([true, true, true]);
+        expect([edit, duplicate].map((button) => button!.classList.contains("bg-transparent"))).toEqual([true, true]);
+        // An explicit colour keeps its surface, as a lone row action's does.
+        expect(archive!.classList.contains("bg-transparent")).toBe(false);
     });
 });

@@ -13,7 +13,11 @@ import type { OrielNode } from "@/protocol";
  * the buttons (a roving tabindex). A plain group has no keyboard model, so arrow keys there would
  * be undiscoverable. Internal: drawn by OrielActionGroup, never registered.
  */
-const props = defineProps<{ node: OrielNode }>();
+const props = defineProps<{
+    node: OrielNode;
+    /** Each child's class, which a table row passes so the run draws at the row's compact size. */
+    itemClass?: (child: OrielNode) => string;
+}>();
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 const label = computed(() => props.node.props?.label as string | undefined);
@@ -76,18 +80,21 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
     <!--
-      v5's fi-btn-group: one ring around the run, square inner corners (the vendored group's own
-      classes), and a 1px divider before every inner button. The children's own borders go
-      transparent so an outlined child does not draw a second edge inside the ring.
+      v5's fi-btn-group: one ring around the run, square inner corners, and a 1px divider before
+      every inner button, all on logical sides as v5's are, so a right to left page rounds its
+      visually outer ends. The vendored horizontal variant is physical (rounded-l/r), so the null
+      orientation leaves it off. The children's own borders go transparent so an outlined child
+      does not draw a second edge inside the ring.
     -->
     <ButtonGroup
         ref="toolbar"
         role="toolbar"
+        :orientation="null"
         :aria-label="label"
-        class="rounded-lg shadow-xs ring-1 ring-border *:border-transparent! [&>*:not(:first-child)]:shadow-[-1px_0_0_0_var(--border)]"
+        class="rounded-lg shadow-xs ring-1 ring-border *:border-transparent! [&>*:not(:first-child)]:rounded-s-none [&>*:not(:last-child)]:rounded-e-none [&>*:not(:first-child)]:border-s-0 [&>*:not(:first-child)]:shadow-[-1px_0_0_0_var(--border)] rtl:[&>*:not(:first-child)]:shadow-[1px_0_0_0_var(--border)]"
         @keydown="onKeydown"
         @focusin="onFocusin"
     >
-        <OrielNodeRenderer v-for="(child, index) in children" :key="child.key ?? index" :node="child" />
+        <OrielNodeRenderer v-for="(child, index) in children" :key="child.key ?? index" :node="child" :class="itemClass?.(child)" />
     </ButtonGroup>
 </template>

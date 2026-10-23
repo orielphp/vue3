@@ -3,6 +3,7 @@ import { computed, inject } from "vue";
 import { orielOuterRowKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
+import type { OrielNode } from "@/protocol";
 
 /**
  * A row's record actions, without a cell wrapper: the headed table wraps this in a TableCell, and
@@ -94,6 +95,13 @@ function rowGroupClass(group: RowActionNode): string {
 function rowActionClass(action: RowActionNode): string {
     return action.props?.color === undefined ? `${ROW_ACTION_BASE} ${ROW_ACTION_GHOST}` : ROW_ACTION_BASE;
 }
+
+// A button group's children are the row's own actions, so they take the same classes.
+function rowItemClass(child: OrielNode): string {
+    const node = child as RowActionNode;
+
+    return node.type === "action-group" ? rowGroupClass(node) : rowActionClass(node);
+}
 </script>
 
 <template>
@@ -103,6 +111,7 @@ function rowActionClass(action: RowActionNode): string {
                 v-if="action.type === 'action-group'"
                 :node="substituteRowActionKey(action, props.rowKey, outerKey)"
                 :class="rowGroupClass(action)"
+                :item-class="rowItemClass"
             />
             <OrielAction
                 v-else
