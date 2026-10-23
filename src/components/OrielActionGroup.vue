@@ -19,6 +19,7 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import OrielActionButtonGroup from "@/components/actions/OrielActionButtonGroup.vue";
 import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
@@ -157,9 +158,8 @@ const tooltip = computed(() => {
     return iconOnly.value ? label.value : undefined;
 });
 
-// buttonGroup() joins the trigger to the control beside it: the shared edge loses its rounding and
-// margin, so the pair reads as one segmented control.
-const buttonGroupClass = computed(() => (groupProps.value.buttonGroup === true ? "-ms-px rounded-s-none" : ""));
+// buttonGroup() draws the actions inline instead of this trigger and menu (ADR-0148).
+const buttonGroup = computed(() => groupProps.value.buttonGroup === true);
 
 // The confirming action awaiting its dialog. The dialog renders outside the menu content, so
 // selecting a confirming item closes the menu and then opens the dialog, avoiding a
@@ -248,8 +248,9 @@ function leaves(nodes: OrielNode[]): OrielNode[] {
     return nodes.flatMap((node) => (node.type === "action-group" ? leaves(node.children ?? []) : node.type === "action" ? [node] : []));
 }
 
+// A button group's actions are buttons that bind their own keys.
 useOrielHotkeysFor(
-    () => leaves(children.value),
+    () => (buttonGroup.value ? [] : leaves(children.value)),
     (node) => actionProps(node).keyBindings,
     (node) => onSelect(node),
     (node) => processing.value || dialogOpen.value || actionProps(node).disabled === true,
@@ -292,19 +293,20 @@ onMounted(() => {
 </script>
 
 <template>
+    <OrielActionButtonGroup v-if="buttonGroup" :node="props.node" />
     <!--
       Non-modal so the menu does not aria-hide the focusable page behind it (reka's modal path
       calls useHideOthers, which fails axe's aria-hidden-focus). DismissableLayer still handles
       Escape and outside click.
     -->
-    <DropdownMenu :modal="false">
+    <DropdownMenu v-else :modal="false">
         <DropdownMenuTrigger as-child>
             <OrielActionTooltip :text="tooltip">
                 <Button
                     v-if="!iconOnly"
                     ref="trigger"
                     variant="ghost"
-                    :class="cn('gap-1', buttonGroupClass, props.class, triggerSize)"
+                    :class="cn('gap-1', props.class, triggerSize)"
                     :disabled="processing"
                     :aria-busy="busy || undefined"
                     v-bind="triggerAttributes"
@@ -320,7 +322,7 @@ onMounted(() => {
                     ref="trigger"
                     variant="ghost"
                     size="icon"
-                    :class="cn(buttonGroupClass, props.class, triggerSize)"
+                    :class="cn(props.class, triggerSize)"
                     :disabled="processing"
                     :aria-busy="busy || undefined"
                     :aria-label="label ?? openMenuLabel"
