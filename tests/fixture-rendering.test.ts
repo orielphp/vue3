@@ -2545,9 +2545,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // tooltip() on the trigger, which is the control that has no label of
         // its own to say what the menu holds.
         expect([trigger.attributes("title"), trigger.attributes("data-grace-area-trigger")]).toEqual([undefined, ""]);
-        // buttonGroup() joins the trigger to its neighbour: the shared edge
-        // loses its rounding rather than the button gaining a border.
-        expect(trigger.classes()).toContain("rounded-s-none");
 
         await trigger.trigger("click");
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -2564,6 +2561,23 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // The trigger chrome on the items themselves.
         expect(document.body.textContent).toContain("Save");
         expect(document.body.textContent).toContain("Replicate");
+
+        wrapper.unmount();
+    },
+
+    // buttonGroup() (ADR-0148): the actions inline as one toolbar named by the group's label, the
+    // nested group its own menu trigger inside the run, and no trigger of the group's own.
+    "nodes/action-button-group.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-button-group.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+
+        const toolbar = wrapper.get('[role="toolbar"]');
+        expect(toolbar.attributes("aria-label")).toBe("Post actions");
+
+        const buttons = [...toolbar.element.querySelectorAll<HTMLButtonElement>(":scope > button")];
+        expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Edit", "Duplicate", "More"]);
+        expect(buttons.map((button) => button.tabIndex)).toEqual([0, -1, -1]);
+        expect(buttons[2]!.getAttribute("data-slot")).toBe("dropdown-menu-trigger");
 
         wrapper.unmount();
     },
