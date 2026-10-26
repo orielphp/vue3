@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  */
 const SIZE_CLASS: Record<string, string> = {
     xs: "h-6 gap-1 px-2 text-xs [&_svg:not([class*=size-])]:size-3",
-    sm: "h-7 gap-1 px-2.5 text-[0.8rem] [&_svg:not([class*=size-])]:size-3.5",
+    sm: "h-7 gap-1 px-2.5 text-[calc(var(--spacing)*3.2)] [&_svg:not([class*=size-])]:size-3.5",
     md: "h-8 gap-1.5 px-2.5 text-sm",
     lg: "h-9 gap-1.5 px-2.5 text-sm",
     xl: "h-10 gap-1.5 px-3 text-sm",

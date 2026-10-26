@@ -145,7 +145,7 @@ const buttonClass = computed(() =>
 );
 
 // An icon button's badge sits on its corner, as v5's does, rather than widening the square.
-const badgeClass = computed(() => cn(badgeSurface.value.class, iconOnly.value && "absolute -end-1.5 -top-1.5 h-4 min-w-4 px-1 text-[0.625rem]"));
+const badgeClass = computed(() => cn(badgeSurface.value.class, iconOnly.value && "absolute -end-1.5 -top-1.5 h-4 min-w-4 px-1 text-[calc(var(--spacing)*2.5)]"));
 
 // The confirmation's trigger, which focus returns to once the confirmed visit frees it.
 const trigger = ref<{ $el?: HTMLElement } | null>(null);

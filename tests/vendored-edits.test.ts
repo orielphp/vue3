@@ -31,6 +31,18 @@ const REGISTRY = [
     ground: "channel",
     proof: ['overlayAttributes?: Record<string, unknown>', '<SheetOverlay v-bind="overlayAttributes" />'],
   },
+  {
+    file: "src/components/ui/button/index.ts",
+    marker: "oriel edit (ADR-0149 amendment)",
+    ground: "host-root",
+    proof: ["px-2.5 text-[calc(var(--spacing)*3.2)] in-data-[slot=button-group]"],
+  },
+  {
+    file: "src/components/ui/calendar/CalendarHeadCell.vue",
+    marker: "oriel edit (ADR-0149 amendment)",
+    ground: "host-root",
+    proof: ["font-normal text-[calc(var(--spacing)*3.2)]"],
+  },
 ] as const;
 
 const root = resolve(__dirname, "..");
@@ -62,9 +74,11 @@ describe("the vendored-edit registry", () => {
     expect(found).toEqual([...new Set(REGISTRY.map((entry) => entry.file))].sort());
   });
 
-  it("permits an edit on one of two grounds only", () => {
+  // A third ground, elected for the consumer trial (ADR-0149 amendment): a literal rem size, which
+  // draws at a host's root size rather than the theme's, restated in spacing steps.
+  it("permits an edit on one of three grounds only", () => {
     for (const { ground } of REGISTRY) {
-      expect(["channel", "accessibility"]).toContain(ground);
+      expect(["channel", "accessibility", "host-root"]).toContain(ground);
     }
   });
 });
