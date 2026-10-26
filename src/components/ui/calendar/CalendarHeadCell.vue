@@ -13,9 +13,10 @@ const forwardedProps = useForwardProps(delegatedProps)
 </script>
 
 <template>
+  <!-- oriel edit (ADR-0149 amendment): the 0.8rem size as spacing steps, so a host root size is honoured -->
   <CalendarHeadCell
     data-slot="calendar-head-cell"
-    :class="cn('text-muted-foreground rounded-md flex-1 font-normal text-[0.8rem]', props.class)"
+    :class="cn('text-muted-foreground rounded-md flex-1 font-normal text-[calc(var(--spacing)*3.2)]', props.class)"
     v-bind="forwardedProps"
   >
     <slot />
