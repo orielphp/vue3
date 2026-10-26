@@ -108,7 +108,7 @@ const summaryLabel = computed(() => {
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center justify-between gap-4 py-4">
+    <div class="flex flex-wrap items-center justify-between gap-4 py-4" data-slot="table-pagination">
         <p v-if="counted" data-slot="table-pagination-summary" class="text-sm text-muted-foreground">
             {{ summaryLabel }}
         </p>
