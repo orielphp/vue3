@@ -40,13 +40,18 @@ function hasStringPrefill(modal: unknown): modal is { prefill: string } {
  * substitution recurses into its children. The original node is never mutated.
  *
  * `outerKey` is the outer row of a table inside another table's row modal: every action naming
- * its row names that one too.
+ * its row names that one too. `actionUrls` is the row's reserved `_actionUrls`.
  */
-export function substituteRowActionKey(action: RowActionNode, key: string, outerKey?: string): RowActionNode {
+export function substituteRowActionKey(action: RowActionNode, key: string, outerKey?: string, actionUrls?: Record<string, string>): RowActionNode {
     const encoded = encodeURIComponent(key);
     const props = { ...action.props };
 
-    if (typeof props.url === "string") {
+    // A url the server resolved for this row from its record, by the action's key, already filled.
+    const resolved = action.key === undefined ? undefined : actionUrls?.[action.key];
+
+    if (resolved !== undefined) {
+        props.url = resolved;
+    } else if (typeof props.url === "string") {
         props.url = props.url.replaceAll(KEY_PLACEHOLDER, encoded);
     }
 
@@ -71,7 +76,7 @@ export function substituteRowActionKey(action: RowActionNode, key: string, outer
     const result: RowActionNode = { ...action, props };
 
     if (action.children !== undefined) {
-        result.children = action.children.map((child) => substituteRowActionKey(child, key, outerKey));
+        result.children = action.children.map((child) => substituteRowActionKey(child, key, outerKey, actionUrls));
     }
 
     // The modal's footer and content actions belong to the same row.

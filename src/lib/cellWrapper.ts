@@ -36,6 +36,7 @@ export interface WrappableRow {
      * row reads it, and the index signature's `unknown` would force a cast.
      */
     _hiddenActions?: string[];
+    _actionUrls?: Record<string, string>;
     [key: string]: unknown;
 }
 

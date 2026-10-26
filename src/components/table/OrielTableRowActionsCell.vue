@@ -38,6 +38,8 @@ defineProps<{
     align?: string;
     /** The row's reserved `_hiddenActions`, passed through. */
     hiddenActions?: string[];
+    /** The row's reserved `_actionUrls`, passed through. */
+    actionUrls?: Record<string, string>;
 }>();
 </script>
 
@@ -46,6 +48,6 @@ defineProps<{
         data-slot="table-row-actions"
         :class="stacked ? 'block px-4 py-2' : align === undefined ? 'w-0 whitespace-nowrap' : undefined"
     >
-        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" :hidden-actions="hiddenActions" />
+        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" :hidden-actions="hiddenActions" :action-urls="actionUrls" />
     </TableCell>
 </template>

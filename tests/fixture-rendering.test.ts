@@ -7,7 +7,7 @@ import { resetViewport } from "@/composables/orielViewport";
 // The form fixtures mount OrielForm, which builds an Inertia form; stubbed so fixture rendering
 // stays hermetic. The custom-field assertion reads the form the field wrote into, so each stub is
 // captured as it is made.
-const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
+const hoisted = vi.hoisted(() => ({ forms: [] as unknown[], visit: vi.fn() }));
 
 // chart.js needs a 2D canvas context, which happy-dom lacks, so a chart whose import landed would
 // log "Failed to create chart" into whichever test was running. These tests assert everything
@@ -39,6 +39,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
         // component reading the shared bag reaches usePage; both stay hermetic.
         http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
         usePage: () => ({ props: {} }),
+        // A row action's click visits; the per-row url fixture reads the visit it makes.
+        router: { visit: hoisted.visit },
     };
 });
 
@@ -3235,6 +3237,26 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // ../oriel/tests/SoftDeleteTest.php rather than re-asserted through a
         // popover this test would have to open.
         expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
+    },
+
+    "nodes/table-record-action-record-url.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/table-record-action-record-url.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const cells = wrapper.findAll('[data-slot="table-row-actions"]');
+
+        // Edit carries no url on its node: each row's own `_actionUrls` names it. View beside it
+        // is still the `{key}` template, so the two read apart.
+        hoisted.visit.mockClear();
+
+        for (const cell of cells) {
+            for (const button of cell.findAll("button")) {
+                await button.trigger("click");
+            }
+        }
+
+        const visits = hoisted.visit.mock.calls.map((call) => call[0]);
+
+        expect(visits).toEqual(["/payment-methods/card-x1/edit", "/payment-methods/1", "/payment-methods/invoice-y2/edit", "/payment-methods/2"]);
     },
 
     "nodes/table-bulk-actions.json": () => {
