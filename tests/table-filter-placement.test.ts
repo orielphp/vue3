@@ -122,4 +122,22 @@ describe("a filter placed in one of the table's regions", () => {
 
         expect(checked()).toBe("unchecked");
     });
+
+    it("keeps a staged value across a re-render that leaves the applied state alone, as a poll's does", async () => {
+        const node = (rows: unknown[]) => ({
+            type: "table",
+            props: { id: "members", columns: [{ key: "name", label: "Name" }], rows, filters: [{ ...RECENT, placement: "toolbar-end" }, ROLE] },
+        }) as OrielNode;
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node: node([{ _key: "1", name: "Ada" }]) } });
+        const checkbox = () => wrapper.find('[data-region="toolbar-end"] [data-slot="table-filter-checkbox"]');
+
+        await checkbox().trigger("click");
+        await wrapper.setProps({ node: node([{ _key: "1", name: "Ada" }, { _key: "2", name: "Grace" }]) });
+
+        expect(checkbox().attributes("data-state")).toBe("checked");
+
+        await wrapper.find('[data-region="toolbar-end"] [data-slot="table-filters-apply"]').trigger("click");
+
+        expect(lastVisitUrl()).toContain("filter[recent][isActive]=1");
+    });
 });
