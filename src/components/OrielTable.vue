@@ -338,6 +338,7 @@ const {
     clearFilters,
     setColumnSearch,
     applyView,
+    viewHref,
     clearView,
 } = useOrielTableState(props);
 
@@ -1191,6 +1192,19 @@ const isFiltered = computed(
 // builder renders because the renderer knows one, not because it arrived carrying a schema.
 const KNOWN_FILTER_TYPES = [undefined, "ternary", "base", "query-builder"];
 const supportedFilters = computed(() => filters.value.filter((filter) => KNOWN_FILTER_TYPES.includes(filter.type)));
+// The views drawn as shortcuts. A plain click applies through the state visit, as the picker does;
+// the href carries the same address, so a modified click opens it in a new tab.
+const shortcutViews = computed(() => (props.savedViews?.items ?? []).filter((view) => view.shortcut === true));
+
+function onShortcutClick(event: MouseEvent, key: string): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+
+    event.preventDefault();
+    applyView(key);
+}
+
 // A placed filter is drawn in its region rather than the layout, so the layout and its trigger
 // take only the rest.
 const panelFilters = computed(() => supportedFilters.value.filter((filter) => filter.placement === undefined));
@@ -1595,6 +1609,29 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           toolbar, chips and selection banner; below-content its CONTENT_AFTER, between the records
           and the pagination; footer is last of all.
         -->
+        <!--
+          SavedView::shortcut(): the views as a bar of links above the content, the active one
+          marked current. Hidden while reordering, as the picker is.
+        -->
+        <nav
+            v-if="shortcutViews.length > 0 && !isReordering"
+            :aria-label="tr('savedViewShortcuts', 'View shortcuts')"
+            class="mb-4 flex flex-wrap items-center gap-1"
+            data-slot="table-saved-view-shortcuts"
+        >
+            <a
+                v-for="view in shortcutViews"
+                :key="view.key"
+                :href="viewHref(view.key)"
+                :aria-current="props.savedViews?.active === view.key ? 'true' : undefined"
+                class="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-muted aria-[current=true]:text-foreground"
+                data-slot="table-saved-view-shortcut"
+                @click="onShortcutClick($event, view.key)"
+            >
+                {{ view.label }}
+            </a>
+        </nav>
+
         <div v-if="$slots['above-content'] || placedFilters('above-content').length > 0" class="mb-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="above-content">
             <OrielTableFilters v-if="placedFilters('above-content').length > 0" v-bind="placedFiltersProps('above-content')" />
             <slot name="above-content" />
