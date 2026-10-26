@@ -12,9 +12,9 @@ export interface ManagerColumn {
     fixed?: boolean;
 }
 
-// The single localStorage payload: the full column order and the hidden set, both as key lists, so
-// a reordered or renamed column set reconciles.
-interface PersistedState {
+// The single stored payload: the full column order and the hidden set, both as key lists, so a
+// reordered or renamed column set reconciles.
+export interface PersistedState {
     order: string[];
     hidden: string[];
 }
@@ -41,6 +41,9 @@ export interface UseColumnManagerOptions {
     // The heading of each group, by the same index, for the announcements a group block moves
     // under.
     groupLabels?: () => readonly string[];
+    // persistColumnsUsing(): the host keeps the state in place of localStorage. `state` is what its
+    // load closure answered, and `save` receives every change after hydration.
+    persisted?: { state?: PersistedState; save: (state: PersistedState) => void };
 }
 
 // One stop in the top level of the reorder run: an ungrouped column, or a group's drawn members
@@ -203,6 +206,12 @@ export function useColumnManager<T extends ManagerColumn>(
     // it, so reset() removes it and an untouched table stores nothing. Synchronous so a reload
     // sees the write.
     function persist(): void {
+        if (options.persisted !== undefined) {
+            saveToHost(options.persisted.save);
+
+            return;
+        }
+
         if (!hasStorage()) {
             return;
         }
@@ -223,9 +232,39 @@ export function useColumnManager<T extends ManagerColumn>(
         }
     }
 
+    // The host is told only of a state it does not hold yet, once per task: a reset or a view writes
+    // the order and the hidden set in two steps, hydration writes what the host already holds, and
+    // a keyboard move that comes back to where it started sends nothing.
+    let hostState: string | null = null;
+    let saveQueued = false;
+
+    function saveToHost(save: (state: PersistedState) => void): void {
+        if (saveQueued) {
+            return;
+        }
+
+        saveQueued = true;
+
+        queueMicrotask(() => {
+            saveQueued = false;
+
+            const state = { order: order.value, hidden: [...hidden.value] };
+            const signature = JSON.stringify(state);
+
+            if (signature !== hostState) {
+                hostState = signature;
+                save(state);
+            }
+        });
+    }
+
     watch([order, hidden], persist, { flush: "sync" });
 
     function readPersisted(): PersistedState | null {
+        if (options.persisted !== undefined) {
+            return options.persisted.state ?? null;
+        }
+
         if (!hasStorage()) {
             return null;
         }
@@ -287,8 +326,11 @@ export function useColumnManager<T extends ManagerColumn>(
     // so a fixed column returns to the start edge. Called from the component's onMounted so the
     // server render and first paint use the defaults.
     function hydrate(): void {
-        const persisted = readPersisted();
+        hydrateFrom(readPersisted());
+        hostState = JSON.stringify({ order: order.value, hidden: [...hidden.value] });
+    }
 
+    function hydrateFrom(persisted: PersistedState | null): void {
         if (persisted === null) {
             return;
         }
