@@ -44,6 +44,8 @@ const props = defineProps<{
     onPage: (page: number | string) => void;
     onPerPage: (value: unknown) => void;
     tr: TableTr;
+    // extraPaginationAttributes(): RAW, bound last so the author's key wins.
+    extraAttributes?: Record<string, unknown>;
 }>();
 
 const perPageLabel = computed(() => props.tr("perPage", "Rows per page"));
@@ -108,7 +110,7 @@ const summaryLabel = computed(() => {
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center justify-between gap-4 py-4" data-slot="table-pagination">
+    <div class="flex flex-wrap items-center justify-between gap-4 py-4" data-slot="table-pagination" v-bind="props.extraAttributes">
         <p v-if="counted" data-slot="table-pagination-summary" class="text-sm text-muted-foreground">
             {{ summaryLabel }}
         </p>

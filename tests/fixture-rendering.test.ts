@@ -2259,6 +2259,16 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         });
     },
 
+    "nodes/table-chrome-bags.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-chrome-bags.json") } });
+
+        // Each bag on its own element, the root's class beside nothing it replaced.
+        expect(wrapper.find('[data-testid="members-table"]').element).toBe(wrapper.element);
+        expect(wrapper.classes()).toContain("members-table");
+        expect(wrapper.find('[data-testid="members-toolbar"]').attributes("data-slot")).toBe("table-toolbar");
+        expect(wrapper.find('[data-testid="members-pagination"]').attributes("data-slot")).toBe("table-pagination");
+    },
+
     "nodes/table-regions.json": () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-regions.json") } });
         const regions = wrapper.findAll('[data-slot="table-region"]');
