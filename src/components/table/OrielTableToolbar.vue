@@ -205,7 +205,12 @@ function onTriggerClick(): void {
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-2 pb-4">
+    <div class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-toolbar">
+        <!-- The table's toolbar-start region, v5's TOOLBAR_START: first, ahead of the bulk menu. -->
+        <div v-if="$slots.start" class="flex flex-wrap items-center gap-2" data-slot="table-region" data-region="toolbar-start">
+            <slot name="start" />
+        </div>
+
         <!--
           Bulk actions collect behind one trigger at the leading edge, surfacing only once a
           selection exists, as in v5.
@@ -418,6 +423,14 @@ function onTriggerClick(): void {
                 :chrome="props.columnManagerChrome"
                 :tr="props.tr"
             />
+
+            <!--
+              The toolbar-end region, v5's TOOLBAR_END: last, inside the trailing group so it keeps
+              to the end edge however the row wraps.
+            -->
+            <div v-if="$slots.end" class="flex flex-wrap items-center gap-2" data-slot="table-region" data-region="toolbar-end">
+                <slot name="end" />
+            </div>
         </div>
     </div>
 </template>

@@ -2230,6 +2230,30 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         document.body.querySelectorAll('[data-slot^="dropdown-menu"]').forEach((node) => node.remove());
     },
 
+    "nodes/table-regions.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-regions.json") } });
+        const regions = wrapper.findAll('[data-slot="table-region"]');
+
+        // Each region draws its own nodes, in v5's hook order, with the pagination between the
+        // records' trailing region and the footer.
+        expect(regions.map((region) => [region.attributes("data-region"), region.text()])).toEqual([
+            ["toolbar-start", "Season 2026"],
+            ["toolbar-end", "ExportBroadcast"],
+            ["above-content", "Showing members of the current season."],
+            ["below-content", "Totals exclude archived members."],
+            ["footer", "Synced nightly."],
+        ]);
+
+        const at = (selector: string) => wrapper.find(selector).element;
+        const follows = (later: Element, earlier: Element) => (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+        expect(at('[data-region="toolbar-end"]').closest('[data-slot="table-toolbar-actions"]')).not.toBeNull();
+        expect(follows(at("table"), at('[data-region="above-content"]'))).toBe(true);
+        expect(follows(at('[data-region="below-content"]'), at("table"))).toBe(true);
+        expect(follows(at('[data-slot="table-pagination"]'), at('[data-region="below-content"]'))).toBe(true);
+        expect(follows(at('[data-region="footer"]'), at('[data-slot="table-pagination"]'))).toBe(true);
+    },
+
     "nodes/table-record-link-bag.json": () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-record-link-bag.json") } });
         const anchors = wrapper.findAll('a[data-slot="table-row-link"]');

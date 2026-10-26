@@ -1478,7 +1478,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <OrielTableViewNotice v-if="props.savedViews !== undefined" :saved-views="props.savedViews" :tr="tr" />
 
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined || $slots['toolbar-start'] || $slots['toolbar-end']"
             :search="search"
             :filters="supportedFilters"
             :active-filter-count="activeFilterCount"
@@ -1523,7 +1523,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :saved-views-column-state="currentColumnState"
             :apply-view="applyView"
             :clear-view="clearView"
-        />
+        >
+            <template v-if="$slots['toolbar-start']" #start><slot name="toolbar-start" /></template>
+            <template v-if="$slots['toolbar-end']" #end><slot name="toolbar-end" /></template>
+        </OrielTableToolbar>
 
         <!--
           hiddenFilterIndicators() suppresses the chip row only; the trigger's active count stays.
@@ -1549,6 +1552,15 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :clear-selection="selection.clear"
             :tr="tr"
         />
+
+        <!--
+          The host's regions are named slots: above-content is v5's CONTENT_BEFORE, after the
+          toolbar, chips and selection banner; below-content its CONTENT_AFTER, between the records
+          and the pagination; footer is last of all.
+        -->
+        <div v-if="$slots['above-content']" class="mb-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="above-content">
+            <slot name="above-content" />
+        </div>
 
         <!--
           before-content and before-content-collapsible: a width-bounded block before the table
@@ -2074,6 +2086,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         </Table>
         </template>
 
+        <div v-if="$slots['below-content']" class="mt-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="below-content">
+            <slot name="below-content" />
+        </div>
+
         <OrielTablePagination
             v-if="pagination && (pagination.total ?? props.rows?.length ?? 0) > 0"
             :pagination="pagination"
@@ -2109,6 +2125,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :class="[panelClasses(), filtersBlockWidth, 'mt-4']"
         >
             <OrielTableFilters v-bind="filtersFormProps" />
+        </div>
+
+        <div v-if="$slots.footer" class="mt-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="footer">
+            <slot name="footer" />
         </div>
     </div>
 </template>
