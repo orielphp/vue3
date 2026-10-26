@@ -101,6 +101,8 @@ const props = defineProps<{
     groupDirectionHidden?: boolean;
     group?: TableGroupState;
     setGroup: (key: string | undefined, direction: "asc" | "desc") => void;
+    // extraToolbarAttributes(): RAW, bound last so the author's key wins.
+    extraAttributes?: Record<string, unknown>;
 }>();
 
 // The toggle's default icons swap per state, as v5's does (`ArrowsUpDown` idle, `Check` while
@@ -205,7 +207,7 @@ function onTriggerClick(): void {
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-toolbar">
+    <div class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-toolbar" v-bind="props.extraAttributes">
         <!-- The table's toolbar-start region, v5's TOOLBAR_START: first, ahead of the bulk menu. -->
         <div v-if="$slots.start" class="flex flex-wrap items-center gap-2" data-slot="table-region" data-region="toolbar-start">
             <slot name="start" />

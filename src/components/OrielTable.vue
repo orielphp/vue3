@@ -237,6 +237,10 @@ const props = defineProps<{
     recordUrlOpensInNewTab?: boolean;
     // The author's raw bag for the row anchors, bound ahead of the anchor's own identity attribute.
     extraRecordLinkAttributes?: Record<string, unknown>;
+    // The RAW bags on the table's root, its toolbar row and its pagination bar.
+    extraAttributes?: Record<string, unknown>;
+    extraToolbarAttributes?: Record<string, unknown>;
+    extraPaginationAttributes?: Record<string, unknown>;
     // The table asked for a checkbox column of its own. Absent when a bulk action already implies
     // one: an addition to the inference, not a replacement.
     selectable?: boolean;
@@ -1457,7 +1461,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 </script>
 
 <template>
-    <div :aria-busy="bodyLoading || undefined">
+    <div :aria-busy="bodyLoading || undefined" v-bind="props.extraAttributes">
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
 
         <!--
@@ -1568,6 +1572,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :saved-views-column-state="currentColumnState"
             :apply-view="applyView"
             :clear-view="clearView"
+            :extra-attributes="props.extraToolbarAttributes"
         >
             <template v-if="$slots['toolbar-start'] || placedFilters('toolbar-start').length > 0" #start>
                 <OrielTableFilters v-if="placedFilters('toolbar-start').length > 0" v-bind="placedFiltersProps('toolbar-start')" />
@@ -2172,6 +2177,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :on-page="onPage"
             :on-per-page="onPerPage"
             :tr="tr"
+            :extra-attributes="props.extraPaginationAttributes"
         />
 
         <!--
