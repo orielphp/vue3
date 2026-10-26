@@ -2230,6 +2230,17 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         document.body.querySelectorAll('[data-slot^="dropdown-menu"]').forEach((node) => node.remove());
     },
 
+    "nodes/table-filter-regions.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-filter-regions.json") } });
+
+        // A placed filter draws in its region with its own Apply; the unplaced one stays behind the trigger.
+        expect(wrapper.find('[data-region="toolbar-start"] [data-slot="table-filter-state"]').exists()).toBe(true);
+        expect(wrapper.find('[data-region="above-content"] [data-slot="table-filter-verified"]').exists()).toBe(true);
+        expect(wrapper.find('[data-region="above-content"] [data-slot="table-filters-apply"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-filter-plan"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
+    },
+
     "nodes/table-regions.json": () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-regions.json") } });
         const regions = wrapper.findAll('[data-slot="table-region"]');

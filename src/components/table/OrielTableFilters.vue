@@ -41,6 +41,9 @@ const props = defineProps<{
     // Where the reset sits, v5's filtersResetActionPosition. Header is the default, so the wire
     // carries only "footer".
     resetPosition?: string;
+    // Placed in one of the table's regions: the controls and Apply in one wrapping row, with no
+    // heading or reset, which the chips row and the layout's own form already offer.
+    inline?: boolean;
 }>();
 
 const resetInFooter = computed(() => props.resetPosition === "footer");
@@ -128,13 +131,13 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
 </script>
 
 <template>
-    <div class="flex flex-col gap-3" data-oriel-table-filters>
+    <div :class="props.inline ? 'flex flex-wrap items-end gap-2' : 'flex flex-col gap-3'" data-oriel-table-filters :data-inline="props.inline ? '' : undefined">
         <!--
           v5's header row: the heading, and the reset beside it unless the table moved it to the
           footer. The row exists without a heading too, since most placements pass none.
         -->
         <div
-            v-if="props.heading || (!resetInFooter && showsReset)"
+            v-if="!props.inline && (props.heading || (!resetInFooter && showsReset))"
             class="flex items-center justify-between gap-2"
             data-slot="table-filters-header"
         >
@@ -156,12 +159,12 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
           gridColumnsClasses puts one filter per cell, and the heading and Apply and Reset row
           stay full width outside it.
         -->
-        <div class="grid gap-3" :class="gridColumnsClasses(props.columns, 1)" data-oriel-table-filters-grid>
+        <div :class="props.inline ? 'flex flex-wrap items-end gap-2' : ['grid gap-3', ...gridColumnsClasses(props.columns, 1)]" data-oriel-table-filters-grid>
         <div
             v-for="filter in props.filters"
             :key="filter.name"
             class="flex flex-col gap-1.5"
-            :class="filterSpanClasses(filter)"
+            :class="props.inline ? 'min-w-40' : filterSpanClasses(filter)"
             :data-slot="`table-filter-${filter.name}`"
         >
             <!--
@@ -286,7 +289,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
         </div>
         </div>
 
-        <div v-if="!props.liveFilters || (resetInFooter && showsReset)" class="flex items-center gap-2" data-slot="table-filters-footer">
+        <div v-if="!props.liveFilters || (!props.inline && resetInFooter && showsReset)" class="flex items-center gap-2" data-slot="table-filters-footer">
             <Button
                 v-if="!props.liveFilters"
                 size="sm"
@@ -296,7 +299,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                 {{ props.tr('filtersApply', 'Apply') }}
             </Button>
             <Button
-                v-if="resetInFooter && showsReset"
+                v-if="!props.inline && resetInFooter && showsReset"
                 variant="ghost"
                 size="sm"
                 data-slot="table-filters-reset"
