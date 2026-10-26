@@ -1,4 +1,6 @@
 import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { createSSRApp, h, nextTick } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
@@ -38,8 +40,10 @@ beforeEach(() => {
 });
 
 describe("the saved view shortcut bar", () => {
-    it("links each shortcut view to the address that applies it, and leaves the other to the picker", () => {
-        const links = mountTable(VIEWS).findAll('[data-slot="table-saved-view-shortcut"]');
+    it("links each shortcut view to the address that applies it, and leaves the other to the picker", async () => {
+        const wrapper = mountTable(VIEWS);
+        await nextTick();
+        const links = wrapper.findAll('[data-slot="table-saved-view-shortcut"]');
 
         expect(links.map((link) => [link.text(), decodeURIComponent(link.attributes("href")!)])).toEqual([
             ["Pro members", "/members?tab=billing&view=pro"],
@@ -77,5 +81,14 @@ describe("the saved view shortcut bar", () => {
         const wrapper = mountTable(VIEWS, { reorder: { url: "/members/reorder", active: true } });
 
         expect(wrapper.find('[data-slot="table-saved-view-shortcuts"]').exists()).toBe(false);
+    });
+
+    it("draws no address in a server render, where the live URL is unknown, and the labels all the same", async () => {
+        const html = await renderToString(createSSRApp({
+            render: () => h(OrielNodeRenderer, { node: { type: "table", props: { id: "members", columns: [{ key: "name", label: "Name" }], rows: [], savedViews: VIEWS } } as OrielNode }),
+        }));
+
+        expect(html).toContain("Pro members");
+        expect(html).not.toContain("view=pro");
     });
 });
