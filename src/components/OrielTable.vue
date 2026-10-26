@@ -25,7 +25,8 @@ import {
     type RecordActionsPosition,
     useOrielTableState,
 } from "@/composables/orielTableState";
-import { useColumnManager } from "@/composables/orielColumnManager";
+import { type PersistedState, useColumnManager } from "@/composables/orielColumnManager";
+import { columnStateSender } from "@/lib/columnPersistence";
 import { orielStackedKey } from "@/composables/orielStacked";
 import { useViewport } from "@/composables/orielViewport";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
@@ -228,6 +229,8 @@ const props = defineProps<{
         resetPosition?: string;
         columns?: number | Record<string, number>;
         triggerIcon?: string;
+        // persistColumnsUsing(): the page's columns endpoint and the state the host holds.
+        persist?: { url: string; state?: PersistedState };
     };
     emptyStateActions?: OrielNode[];
     translations?: TableTranslations;
@@ -488,7 +491,19 @@ const contentGridClasses = computed(() =>
 // further than v5, which still renders a trigger wired to unseeded state: the server refuses
 // toggleable() and reorderableColumns() there, and isManageable is forced false so no manager
 // chrome can reach the toolbar even from a hand-written envelope.
+const columnPersistence = props.columnManager?.persist;
+
 const manager = useColumnManager(columns, tr, {
+    persisted: columnPersistence === undefined
+        ? undefined
+        : {
+            state: columnPersistence.state,
+            save: columnStateSender(columnPersistence.url, (failure) => {
+                toast.error(failure.kind === "expired"
+                    ? tr("editExpired", "Your session has expired. Reload the page and try again.")
+                    : tr("columnsSaveFailed", "Could not save your column layout. It applies until you leave the page."));
+            }),
+        },
     wireId: props.id,
     reorderable: props.reorderableColumns && !isLayoutMode.value,
     offScreen: (key) => offScreenKeys.value.has(key),

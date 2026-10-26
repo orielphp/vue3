@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 // The non-visit seam guard: network access lives in the one sanctioned module below and nowhere
 // else in src/, so a new non-visit call is a conversation rather than an import. The calls today:
 // the modal prefill fetch, the async options fetch, the markdown preview, three upload/attachment
-// posts, and three writes (the inline cell edit, the record reorder and the non-navigating form
-// save).
+// posts, and four writes (the inline cell edit, the record reorder, the non-navigating form save
+// and a table's persisted column state).
 //
 // Blind spots:
 //
