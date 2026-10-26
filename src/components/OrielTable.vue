@@ -1629,7 +1629,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 :key="view.key"
                 :href="viewHref(view.key)"
                 :aria-current="props.savedViews?.active === view.key ? 'true' : undefined"
-                class="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-muted aria-[current=true]:text-foreground"
+                class="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-muted aria-[current=true]:text-foreground aria-[current=true]:ring-1 aria-[current=true]:ring-border"
                 data-slot="table-saved-view-shortcut"
                 @click="onShortcutClick($event, view.key)"
             >
