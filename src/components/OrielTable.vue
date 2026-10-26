@@ -1262,14 +1262,20 @@ function seedPendingFilters(filters: TableFilterState[]): void {
 
 // Reseeds the layout's filters from the applied wire state whenever its content becomes visible:
 // an overlay opening, a collapsible block expanding, or once on mount for the always-visible
-// layouts. The placed filters are always drawn, so they reseed whenever the applied state arrives.
+// layouts. The placed filters are always drawn, so they reseed whenever their applied state changes.
 watch(filtersVisible, (visible) => {
     if (visible) {
         seedPendingFilters(panelFilters.value);
     }
 }, { immediate: true });
 
-watch(() => props.filters, () => seedPendingFilters(supportedFilters.value.filter((filter) => filter.placement !== undefined)), { immediate: true });
+// Keyed on the applied values, so a re-render that leaves them alone (a poll, another region's
+// reload) keeps what the reader has staged.
+watch(
+    () => JSON.stringify(supportedFilters.value.filter((filter) => filter.placement !== undefined).map((filter) => [filter.name, filterFields(filter)])),
+    () => seedPendingFilters(supportedFilters.value.filter((filter) => filter.placement !== undefined)),
+    { immediate: true },
+);
 
 // Rewrites one filter's whole field map, never merging, as the state composable replaces a
 // filter's whole query-string subtree, and applies it at once under live filters.
