@@ -41,8 +41,9 @@ const props = defineProps<{
     // Where the reset sits, v5's filtersResetActionPosition. Header is the default, so the wire
     // carries only "footer".
     resetPosition?: string;
-    // Placed in one of the table's regions: the controls and Apply in one wrapping row, with no
-    // heading or reset, which the chips row and the layout's own form already offer.
+    // Placed in one of the table's regions: the controls and a full-height Apply in one wrapping
+    // row, each label visually hidden and named by the empty option instead, with no heading or
+    // reset, which the chips row and the layout's own form already offer.
     inline?: boolean;
 }>();
 
@@ -210,7 +211,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
               reading and writing the value field.
             -->
             <template v-else-if="filter.type === 'ternary'">
-                <label class="text-sm font-medium">{{ filter.label }}</label>
+                <label class="text-sm font-medium" :class="{ 'sr-only': props.inline }">{{ filter.label }}</label>
                 <Select
                     :model-value="scalarField(filter.name, 'value') ?? ANY_VALUE"
                     @update:model-value="(value) => onSelectFilter(filter.name, value)"
@@ -219,7 +220,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem :value="ANY_VALUE">{{ filter.placeholder ?? props.tr('filterAny', 'Any') }}</SelectItem>
+                        <SelectItem :value="ANY_VALUE">{{ props.inline ? filter.label : filter.placeholder ?? props.tr('filterAny', 'Any') }}</SelectItem>
                         <SelectItem value="1">{{ filter.trueLabel ?? 'Yes' }}</SelectItem>
                         <SelectItem value="0">{{ filter.falseLabel ?? 'No' }}</SelectItem>
                     </SelectContent>
@@ -247,7 +248,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
               as a real array.
             -->
             <template v-else-if="filter.multiple">
-                <span class="text-sm font-medium">{{ filter.label }}</span>
+                <span class="text-sm font-medium" :class="{ 'sr-only': props.inline }">{{ filter.label }}</span>
                 <div class="flex flex-col gap-1.5" role="group" :aria-label="filter.label">
                     <label
                         v-for="option in filter.options ?? []"
@@ -266,7 +267,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
 
             <!-- The single select, writing the value field. -->
             <template v-else>
-                <label class="text-sm font-medium">{{ filter.label }}</label>
+                <label class="text-sm font-medium" :class="{ 'sr-only': props.inline }">{{ filter.label }}</label>
                 <Select
                     :model-value="scalarField(filter.name, 'value') ?? ANY_VALUE"
                     @update:model-value="(value) => onSelectFilter(filter.name, value)"
@@ -275,7 +276,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem :value="ANY_VALUE">{{ props.tr('filterAny', 'Any') }}</SelectItem>
+                        <SelectItem :value="ANY_VALUE">{{ props.inline ? filter.label : props.tr('filterAny', 'Any') }}</SelectItem>
                         <SelectItem
                             v-for="option in filter.options ?? []"
                             :key="option.value"
@@ -292,7 +293,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
         <div v-if="!props.liveFilters || (!props.inline && resetInFooter && showsReset)" class="flex items-center gap-2" data-slot="table-filters-footer">
             <Button
                 v-if="!props.liveFilters"
-                size="sm"
+                :size="props.inline ? 'default' : 'sm'"
                 data-slot="table-filters-apply"
                 @click="props.onApply"
             >
