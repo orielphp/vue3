@@ -171,6 +171,7 @@ type TableRowData = Record<string, unknown> & {
      * too, so the renderer never decides whether a dropdown would open onto nothing.
      */
     _hiddenActions?: string[];
+    _actionUrls?: Record<string, string>;
     /** A ModalTableSelect's table only: the label a pick writes into its field. */
     _label?: string;
 };
@@ -1936,6 +1937,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :actions="recordActions"
                             :row-key="row._key"
                             :hidden-actions="row._hiddenActions"
+                            :action-urls="row._actionUrls"
                         />
                         <TableCell v-if="hasReorderHandle" :class="isStacked ? 'block px-4' : 'w-10'" @click.stop>
                             <!--
@@ -2003,6 +2005,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :actions="recordActions"
                             :row-key="row._key"
                             :hidden-actions="row._hiddenActions"
+                            :action-urls="row._actionUrls"
                         />
                         <!--
                           One wrapper per cell, chosen by wrapperFor(), the only place the
@@ -2036,6 +2039,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :actions="recordActions"
                             :row-key="row._key"
                             :hidden-actions="row._hiddenActions"
+                            :action-urls="row._actionUrls"
                         />
                     </TableRow>
                     <!--
