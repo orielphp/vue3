@@ -1200,6 +1200,14 @@ const supportedFilters = computed(() => filters.value.filter((filter) => KNOWN_F
 // the href carries the same address, so a modified click opens it in a new tab.
 const shortcutViews = computed(() => (props.savedViews?.items ?? []).filter((view) => view.shortcut === true));
 
+// The address reads the live URL, which a server render does not have, so the links take it once
+// mounted and a hydrating page never disagrees with its server markup.
+const shortcutsMounted = ref(false);
+
+onMounted(() => {
+    shortcutsMounted.value = true;
+});
+
 function onShortcutClick(event: MouseEvent, key: string): void {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         return;
@@ -1633,7 +1641,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             <a
                 v-for="view in shortcutViews"
                 :key="view.key"
-                :href="viewHref(view.key)"
+                :href="shortcutsMounted ? viewHref(view.key) : undefined"
                 :aria-current="props.savedViews?.active === view.key ? 'true' : undefined"
                 class="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-muted aria-[current=true]:text-foreground aria-[current=true]:ring-1 aria-[current=true]:ring-border"
                 data-slot="table-saved-view-shortcut"

@@ -472,10 +472,6 @@ export function useOrielTableState(props: TableStateProps) {
 
     /** The address applyView() visits, for a link a reader can also open in a new tab. */
     function viewHref(key: string): string {
-        if (typeof window === "undefined") {
-            return `?${paramName("view")}=${encodeURIComponent(key)}`;
-        }
-
         const url = new URL(window.location.href);
         const owned = OWNED_PARAMETERS.map(paramName);
 
