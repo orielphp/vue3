@@ -1158,7 +1158,7 @@ const filters = computed<TableFilterState[]>(() => props.filters ?? []);
 const appliedFilterCount = computed(() => filters.value.filter(isFilterActive).length);
 // The trigger's badge sums each filter's own count, as v5 does, so it agrees with the chips the
 // server wrote.
-const activeFilterCount = computed(() => filters.value.reduce((total, filter) => total + filterActiveCount(filter), 0));
+const activeFilterCount = computed(() => filters.value.filter((filter) => filter.placement === undefined).reduce((total, filter) => total + filterActiveCount(filter), 0));
 
 // A no-results state, distinct from the true empty state: a search or filter is active and matched
 // nothing, and it offers a reset.
@@ -1176,6 +1176,14 @@ const isFiltered = computed(
 // builder renders because the renderer knows one, not because it arrived carrying a schema.
 const KNOWN_FILTER_TYPES = [undefined, "ternary", "base", "query-builder"];
 const supportedFilters = computed(() => filters.value.filter((filter) => KNOWN_FILTER_TYPES.includes(filter.type)));
+// A placed filter is drawn in its region rather than the layout, so the layout and its trigger
+// take only the rest.
+const panelFilters = computed(() => supportedFilters.value.filter((filter) => filter.placement === undefined));
+
+function placedFilters(region: string): TableFilterState[] {
+    return supportedFilters.value.filter((filter) => filter.placement === region);
+}
+
 
 onMounted(() => {
     if (!isDev()) {
@@ -1209,23 +1217,26 @@ const filtersVisible = computed(() => filtersVisibility(filtersLayout.value, fil
 // change. It lives here because several placements read and write it from outside the toolbar.
 const pendingFilters = ref<Record<string, FilterFields>>({});
 
-function seedPendingFilters(): void {
-    const pending: Record<string, FilterFields> = {};
+function seedPendingFilters(filters: TableFilterState[]): void {
+    const pending: Record<string, FilterFields> = { ...pendingFilters.value };
 
-    for (const filter of supportedFilters.value) {
+    for (const filter of filters) {
         pending[filter.name] = filterFields(filter);
     }
 
     pendingFilters.value = pending;
 }
 
-// Reseeds from the applied wire state whenever this layout's content becomes visible: an overlay
-// opening, a collapsible block expanding, or once on mount for the always-visible layouts.
+// Reseeds the layout's filters from the applied wire state whenever its content becomes visible:
+// an overlay opening, a collapsible block expanding, or once on mount for the always-visible
+// layouts. The placed filters are always drawn, so they reseed whenever the applied state arrives.
 watch(filtersVisible, (visible) => {
     if (visible) {
-        seedPendingFilters();
+        seedPendingFilters(panelFilters.value);
     }
 }, { immediate: true });
+
+watch(() => props.filters, () => seedPendingFilters(supportedFilters.value.filter((filter) => filter.placement !== undefined)), { immediate: true });
 
 // Rewrites one filter's whole field map, never merging, as the state composable replaces a
 // filter's whole query-string subtree, and applies it at once under live filters.
@@ -1266,7 +1277,7 @@ const resolvedFiltersFormColumns = computed(() => resolveFiltersFormColumns(filt
 // The props every direct OrielTableFilters mount here shares; the toolbar builds its own for the
 // dropdown and modal pair.
 const filtersFormProps = computed(() => ({
-    filters: supportedFilters.value,
+    filters: panelFilters.value,
     pending: pendingFilters.value,
     setPending: setPendingFilter,
     liveFilters: props.liveFilters === true,
@@ -1277,6 +1288,11 @@ const filtersFormProps = computed(() => ({
     columns: resolvedFiltersFormColumns.value,
     resetPosition: props.filtersResetPosition,
 }));
+
+// A region's placed filters: the shared buffer and Apply, drawn as one row.
+function placedFiltersProps(region: string) {
+    return { ...filtersFormProps.value, filters: placedFilters(region), inline: true };
+}
 
 // The before-content and after-content width bound; no class when filtersFormWidth is absent.
 const filtersBlockWidth = computed(() => filtersBlockWidthClass(props.filtersFormWidth));
@@ -1449,7 +1465,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           heading; the plain variant has no toggle, so it names itself with one.
         -->
         <div
-            v-if="filtersLayout === 'above-content' || filtersLayout === 'above-content-collapsible'"
+            v-if="panelFilters.length > 0 && (filtersLayout === 'above-content' || filtersLayout === 'above-content-collapsible')"
             data-slot="table-filters-block"
             data-placement="above-content"
             class="mb-4 flex flex-col gap-2"
@@ -1480,7 +1496,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <OrielTableToolbar
             v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined || $slots['toolbar-start'] || $slots['toolbar-end']"
             :search="search"
-            :filters="supportedFilters"
+            :filters="panelFilters"
             :active-filter-count="activeFilterCount"
             :applied-filter-count="appliedFilterCount"
             :live-filters="liveFilters === true"
@@ -1524,8 +1540,14 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :apply-view="applyView"
             :clear-view="clearView"
         >
-            <template v-if="$slots['toolbar-start']" #start><slot name="toolbar-start" /></template>
-            <template v-if="$slots['toolbar-end']" #end><slot name="toolbar-end" /></template>
+            <template v-if="$slots['toolbar-start'] || placedFilters('toolbar-start').length > 0" #start>
+                <OrielTableFilters v-if="placedFilters('toolbar-start').length > 0" v-bind="placedFiltersProps('toolbar-start')" />
+                <slot name="toolbar-start" />
+            </template>
+            <template v-if="$slots['toolbar-end'] || placedFilters('toolbar-end').length > 0" #end>
+                <OrielTableFilters v-if="placedFilters('toolbar-end').length > 0" v-bind="placedFiltersProps('toolbar-end')" />
+                <slot name="toolbar-end" />
+            </template>
         </OrielTableToolbar>
 
         <!--
@@ -1558,7 +1580,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           toolbar, chips and selection banner; below-content its CONTENT_AFTER, between the records
           and the pagination; footer is last of all.
         -->
-        <div v-if="$slots['above-content']" class="mb-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="above-content">
+        <div v-if="$slots['above-content'] || placedFilters('above-content').length > 0" class="mb-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="above-content">
+            <OrielTableFilters v-if="placedFilters('above-content').length > 0" v-bind="placedFiltersProps('above-content')" />
             <slot name="above-content" />
         </div>
 
@@ -1569,7 +1592,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           that only names the affordance, as v5's hasFiltersTrigger does not distinguish them.
         -->
         <div
-            v-if="(filtersLayout === 'before-content' || filtersLayout === 'before-content-collapsible') && filtersVisible"
+            v-if="panelFilters.length > 0 && (filtersLayout === 'before-content' || filtersLayout === 'before-content-collapsible') && filtersVisible"
             data-slot="table-filters-block"
             data-placement="before-content"
             :class="[panelClasses(), filtersBlockWidth, 'mb-4']"
@@ -2086,7 +2109,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         </Table>
         </template>
 
-        <div v-if="$slots['below-content']" class="mt-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="below-content">
+        <div v-if="$slots['below-content'] || placedFilters('below-content').length > 0" class="mt-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="below-content">
+            <OrielTableFilters v-if="placedFilters('below-content').length > 0" v-bind="placedFiltersProps('below-content')" />
             <slot name="below-content" />
         </div>
 
@@ -2103,7 +2127,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           trigger for this layout, so it carries its own heading.
         -->
         <div
-            v-if="filtersLayout === 'below-content'"
+            v-if="panelFilters.length > 0 && filtersLayout === 'below-content'"
             data-slot="table-filters-block"
             data-placement="below-content"
             :class="[panelClasses(), 'mt-4']"
@@ -2119,7 +2143,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           flat container, so the ordering is the distinction.
         -->
         <div
-            v-if="(filtersLayout === 'after-content' || filtersLayout === 'after-content-collapsible') && filtersVisible"
+            v-if="panelFilters.length > 0 && (filtersLayout === 'after-content' || filtersLayout === 'after-content-collapsible') && filtersVisible"
             data-slot="table-filters-block"
             data-placement="after-content"
             :class="[panelClasses(), filtersBlockWidth, 'mt-4']"
@@ -2127,7 +2151,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             <OrielTableFilters v-bind="filtersFormProps" />
         </div>
 
-        <div v-if="$slots.footer" class="mt-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="footer">
+        <div v-if="$slots.footer || placedFilters('footer').length > 0" class="mt-4 flex flex-wrap items-center gap-2" data-slot="table-region" data-region="footer">
+            <OrielTableFilters v-if="placedFilters('footer').length > 0" v-bind="placedFiltersProps('footer')" />
             <slot name="footer" />
         </div>
     </div>

@@ -169,6 +169,8 @@ export interface TableFilterState {
     // The filter's cell in the filters form grid, sent only when it differs from the type's
     // default (one cell, or the whole row for a query builder).
     columnSpan?: unknown;
+    // One of the table's region slot names: the filter is drawn there instead of in the layout.
+    placement?: string;
     value?: FilterFields;
     // The applied filter's chips, written by the server.
     indicators?: TableFilterIndicator[];
