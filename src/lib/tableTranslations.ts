@@ -25,6 +25,7 @@ export interface TableTranslations {
     columnManager?: string;
     columnManagerReset?: string;
     columnsSaveFailed?: string;
+    savedViewShortcuts?: string;
     // Saved views. The family labels name the `unresolved` entries, which travel as family keys so
     // a test can assert them and a translation can render them.
     savedViews?: string;

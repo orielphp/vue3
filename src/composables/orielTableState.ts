@@ -79,6 +79,8 @@ export interface SavedViewItem {
     label: string;
     shared?: true;
     default?: true;
+    /** Drawn as a link in the shortcut bar above the content. */
+    shortcut?: true;
     /** The server's verdict that this reader may not delete the view, so no delete control is drawn. */
     undeletable?: true;
     /**
@@ -468,6 +470,26 @@ export function useOrielTableState(props: TableStateProps) {
         navigate({ view: key }, OWNED_PARAMETERS.map(paramName));
     }
 
+    /** The address applyView() visits, for a link a reader can also open in a new tab. */
+    function viewHref(key: string): string {
+        if (typeof window === "undefined") {
+            return `?${paramName("view")}=${encodeURIComponent(key)}`;
+        }
+
+        const url = new URL(window.location.href);
+        const owned = OWNED_PARAMETERS.map(paramName);
+
+        for (const existingKey of new Set(url.searchParams.keys())) {
+            if (owned.some((prefix) => existingKey.startsWith(prefix))) {
+                url.searchParams.delete(existingKey);
+            }
+        }
+
+        url.searchParams.set(paramName("view"), key);
+
+        return url.pathname + url.search;
+    }
+
     /**
      * Leaves the applied view for the table's declared state. Drops the whole owned set, not only
      * `view`, because clearing a view means the plain table.
@@ -655,6 +677,7 @@ export function useOrielTableState(props: TableStateProps) {
         clearFilters,
         setColumnSearch,
         applyView,
+        viewHref,
         clearView,
     };
 }

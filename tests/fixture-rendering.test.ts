@@ -2241,6 +2241,24 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
     },
 
+    "nodes/table-saved-view-shortcuts.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-saved-view-shortcuts.json") } });
+
+        // The two flagged views as links in a named bar; the third stays in the picker alone.
+        expect(wrapper.find('nav[data-slot="table-saved-view-shortcuts"]').attributes("aria-label")).toBe("View shortcuts");
+        expect(wrapper.findAll('[data-slot="table-saved-view-shortcut"]').map((link) => link.text())).toEqual(["Pro members", "Compact"]);
+    },
+
+    "nodes/table-column-persistence.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-column-persistence.json") } });
+
+        // The host's stored order and hidden set paint before any request: email hidden, plan
+        // shown although it is hidden by default, since the stored state says so.
+        return nextTick().then(() => {
+            expect(wrapper.findAll("th[data-oriel-col]").map((cell) => cell.attributes("data-oriel-col-key"))).toEqual(["name", "plan"]);
+        });
+    },
+
     "nodes/table-regions.json": () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-regions.json") } });
         const regions = wrapper.findAll('[data-slot="table-region"]');
