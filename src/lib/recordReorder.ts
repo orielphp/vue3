@@ -20,9 +20,7 @@ import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
 
 export interface OrielRecordReorderResponse {
     ok: boolean;
-    /** The first validation message, when the claim was refused with a 422. */
     error?: string;
-    /** The inline notifications/effects bag. */
     oriel?: InlineBag;
     /** True when the request itself failed (network, 500), as opposed to a 422. */
     fatal?: boolean;

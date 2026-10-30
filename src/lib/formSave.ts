@@ -25,9 +25,7 @@ export interface OrielFormSaveResponse {
     ok: boolean;
     /** Values the server wrote back, applied over the named fields only. */
     state?: Record<string, unknown>;
-    /** The validation bag, when the save was rejected with a 422. */
     errors?: Record<string, string>;
-    /** The inline notifications/effects bag. */
     oriel?: InlineBag;
     /** True when nothing the caller can say to the reader applies (a 500, a dead network). */
     fatal?: boolean;
@@ -40,7 +38,6 @@ export interface OrielFormSaveResponse {
      * refusal is an expected outcome and the reader is owed a reason.
      */
     forbidden?: boolean;
-    /** Retry-After in milliseconds, when the server sent one with a 429. */
     retryAfterMs?: number;
 }
 

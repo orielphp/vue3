@@ -22,9 +22,7 @@ export interface OrielCellEditResponse {
     ok: boolean;
     /** The column's re-serialized cell, authoritative over the optimistic value. */
     cell?: unknown;
-    /** The first validation message for this column, when the edit was rejected. */
     error?: string;
-    /** The inline notifications/effects bag. */
     oriel?: OrielInlineBag;
     /** True when the request itself failed (network, 500), as opposed to a 422. */
     fatal?: boolean;
@@ -45,7 +43,6 @@ export interface OrielCellEditResponse {
 /** The bag shape is owned by lib/inlineBag, which also owns its delivery. */
 export type OrielInlineBag = InlineBag;
 
-/** The request body: the record, the column, and the value. */
 export interface OrielCellEditPayload {
     key: string;
     column: string;
@@ -73,7 +70,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
 }
 
-/** The inline bag, when the response carried one. */
 function bagOf(body: unknown): OrielInlineBag | undefined {
     return isRecord(body) && isRecord(body.oriel) ? (body.oriel as OrielInlineBag) : undefined;
 }

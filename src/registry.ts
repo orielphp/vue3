@@ -69,7 +69,6 @@ import type { OrielNode } from "./protocol";
  */
 export type OrielFieldDefault = (node: OrielNode, registry: OrielRegistry) => unknown;
 
-/** A component paired with its optional field default resolver. */
 export interface OrielRegistryEntry {
     component: Component;
     fieldDefault?: OrielFieldDefault;

@@ -98,7 +98,7 @@ export interface TableTranslations {
     // has choices.
     editOptionsLoading?: string;
     editOptionsEmpty?: string;
-    // The searchable cell's no-match state (v5's `searchableOptions()`). Apart from
+    // The searchable cell's no-match state. Apart from
     // editOptionsEmpty because "this row offers nothing" and "nothing matches what you typed" are
     // different facts.
     editOptionsNoResults?: string;

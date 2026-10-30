@@ -1,7 +1,7 @@
 /**
- * v5's `mergeTag` node. Stored as `<span data-type="mergeTag" data-id="…"></span>` with no label,
- * as v5 stores it: the editor draws the label through a node view, and the server replaces the span
- * with a value on display. Tiptap is an optional peer, so its constructors arrive as arguments.
+ * Stored as `<span data-type="mergeTag" data-id="…"></span>` with no label, as v5 stores it:
+ * the editor draws the label through a node view, and the server replaces the span with a value
+ * on display. Tiptap is an optional peer, so its constructors arrive as arguments.
  */
 export const MERGE_TAG = "mergeTag";
 

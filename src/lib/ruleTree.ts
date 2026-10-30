@@ -95,7 +95,6 @@ export function isWireOrGroup(node: WireNode): node is WireOrGroup {
     return node.type === OR_TYPE;
 }
 
-/** The operator name with its `.inverse` decoration stripped. */
 export function baseOperatorName(operator: string): string {
     return operator.endsWith(INVERSE_SUFFIX) ? operator.slice(0, -INVERSE_SUFFIX.length) : operator;
 }
@@ -202,8 +201,8 @@ export function incompleteRules(nodes: DraftNode[], constraints: WireConstraint[
 }
 
 /**
- * The leaf rules in an applied tree, v5's `countRules()`, for the trigger's badge. Narrowed rather
- * than asserted, since it reads a filter's wire value and only a query builder's holds a tree.
+ * The leaf rules in an applied tree, for the trigger's badge. Narrowed rather than asserted,
+ * since it reads a filter's wire value and only a query builder's holds a tree.
  */
 export function countWireRules(nodes: unknown): number {
     if (!Array.isArray(nodes)) {

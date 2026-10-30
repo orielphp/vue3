@@ -3,10 +3,10 @@ import type { OrielRegistry } from "@/registry";
 import { deepCloneRow } from "@/lib/itemFields";
 
 /**
- * A form's first-paint values, shared by the form and by a trigger that must post them before the
- * form exists (ADR-0114's mount pass). The subtree is walked because fields may sit inside layout
- * containers rather than being direct children, and each field type's initial value comes from a
- * registry resolver ("" text, false checkbox, [] tags/checkbox-list, {} key-value), including a
+ * A form's first-paint values, shared by the form and by a trigger that must post them before
+ * the form exists. The subtree is walked because fields may sit inside layout containers rather
+ * than being direct children, and each field type's initial value comes from a registry
+ * resolver ("" text, false checkbox, [] tags/checkbox-list, {} key-value), including a
  * host-registered custom field's own resolver.
  */
 export type FieldValue = string | number | boolean | Array<string | number | boolean> | Record<string, string>;

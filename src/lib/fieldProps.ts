@@ -1,6 +1,6 @@
 /**
- * The prop sets an adapter shares with its siblings, declared once, so a shared field concern is
- * one edit. Types only: Vue generates the same runtime prop declarations the inline literals did.
+ * The prop sets an adapter shares with its siblings, declared once, so a shared field concern
+ * is one edit. Types only: Vue generates the same runtime prop declarations as inline literals.
  * Each adapter still declares its own props.
  *
  * An adapter that declares only some of a set keeps its literal: declaring a prop it never had
@@ -26,16 +26,15 @@ export interface OrielFieldProps {
     hintIconTooltip?: string;
     hintColor?: string;
     /**
-     * Author-supplied attributes on the field's wrapper element, v5's
-     * `extraFieldWrapperAttributes()`. Raw: no filtering, escaping or allow-listing, so an
-     * `onclick` reaches the DOM as written. Drawn by `OrielFieldFrame` and declared here for the
-     * same reason as `hint`.
+     * Author-supplied attributes on the field's wrapper element. Raw: no filtering, escaping or
+     * allow-listing, so an `onclick` reaches the DOM as written. Drawn by `OrielFieldFrame` and
+     * declared here for the same reason as `hint`.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
     /**
-     * Author-supplied attributes on the field's own control, v5's `extraInputAttributes()`, sent by
-     * the field types v5 gives the setter. Raw, like the wrapper bag. Each adapter binds it on its
-     * control after its own attributes, so the author's key wins.
+     * Author-supplied attributes on the field's own control, sent by the field types v5 gives the
+     * setter. Raw, like the wrapper bag. Each adapter binds it on its control after its own
+     * attributes, so the author's key wins.
      */
     extraInputAttributes?: Record<string, unknown>;
 }

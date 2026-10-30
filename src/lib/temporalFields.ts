@@ -16,11 +16,11 @@ export interface TimeTuners {
 }
 
 /**
- * The native time or datetime-local `step` attribute, in seconds, or undefined when no step is set
- * (the browser default of 60, which hides the native seconds spinner). Mirrors v5's
- * `DateTimePicker::getStep()`: the largest configured unit wins, in seconds, and only an
- * all-default field falls through to the seconds rule, where `step="1"` is what makes the browser
- * paint a seconds spinner. v5's `step()` escape hatch has no wire prop, so it has no branch.
+ * The native time or datetime-local `step` attribute, in seconds, or undefined when no step is
+ * set (the browser default of 60, which hides the native seconds spinner). Mirrors v5: the
+ * largest configured unit wins, in seconds, and only an all-default field falls through to the
+ * seconds rule, where `step="1"` is what makes the browser paint a seconds spinner. v5's
+ * `step()` escape hatch has no wire prop, so it has no branch.
  */
 export function nativeTimeStep(tuners: TimeTuners): number | undefined {
     const secondsStep = tuners.secondsStep ?? 1;
@@ -62,13 +62,13 @@ const ESCAPED_T = "\\T";
 
 /**
  * The storage shape a field resolves from the optional `format` prop and the `seconds` flag. An
- * absent format is the common case: the core omits the prop when it equals the derivation, so v5's
- * derivation (space-separated, precision from `seconds`, as in `DateTimePicker::getFormat()`) is
- * reproduced here, and the fixtures pin it against the core's.
+ * absent format is the common case: the core omits the prop when it equals the derivation, so
+ * v5's derivation (space-separated, precision from `seconds`) is reproduced here, and the
+ * fixtures pin it against the core's.
  *
  * A present format is authoritative for both bits, which carries the one disagreement the core
- * permits: `seconds(false)` beside `format('H:i:s')` hides the seconds input while still storing
- * `:00`.
+ * permits: `seconds(false)` beside `format('H:i:s')` hides the seconds input while still
+ * storing `:00`.
  */
 export function storageShape(format: string | undefined, seconds: boolean): StorageShape {
     if (format === undefined) {
@@ -157,7 +157,6 @@ export function toStorage(value: string, shape: StorageShape): string {
     return `${value.slice(0, separator)}${shape.separator}${normaliseTime(value.slice(separator + 1), shape.seconds)}`;
 }
 
-/** Joins a date and a time into the field's storage shape. */
 export function composeStorage(date: string, time: string, shape: StorageShape): string {
     if (date === "") {
         return "";

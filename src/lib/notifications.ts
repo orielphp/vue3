@@ -33,9 +33,9 @@ export function shouldShowNotification(id: string, signature: string): boolean {
  * Dismisses a notification by id and forgets it. Dismissing alone would leave the signature
  * behind, so an identical re-send would be skipped and that toast could never come back.
  *
- * An id not on screen is a silent no-op, as in v5 (`Notifications::removeNotification()` guards
- * with `has($id)`): a toast that auto-dismissed first is the ordinary case. `toast.dismiss`
- * ignores an unknown id and `Map.delete` an absent key, so the tolerance needs no branch.
+ * An id not on screen is a silent no-op, as in v5: a toast that auto-dismissed first is the
+ * ordinary case. `toast.dismiss` ignores an unknown id and `Map.delete` an absent key, so the
+ * tolerance needs no branch.
  */
 export function closeNotification(id: string): void {
     toast.dismiss(id);

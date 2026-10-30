@@ -66,9 +66,9 @@ export function resetUnknownContainerWarnings(): void {
 }
 
 /**
- * Every drawable column in the tree, in document order, mirroring v5's `Component::getColumns()`
- * recursion. An unknown container's children are excluded: they are not rendered, and a list that
- * disagreed with the screen could hand the row anchor to a cell that does not exist.
+ * Every drawable column in the tree, in document order, mirroring v5's recursion. An unknown
+ * container's children are excluded: they are not rendered, and a list that disagreed with the
+ * screen could hand the row anchor to a cell that does not exist.
  */
 export function flattenLayoutColumns(nodes: readonly LayoutNode[]): LayoutLeaf[] {
     const columns: LayoutLeaf[] = [];

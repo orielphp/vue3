@@ -89,7 +89,6 @@ export function wrapperFor(
     return "none";
 }
 
-/** The column types that render a form control. */
 const EDITABLE_CELL_TYPES = new Set(["toggle", "checkbox", "select", "text-input"]);
 
 /**

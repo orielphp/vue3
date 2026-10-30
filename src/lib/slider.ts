@@ -104,11 +104,10 @@ function stepDecimals(step: number): number {
 }
 
 /**
- * v5's `format` (`slider.js:36-42`): a value rounded to `decimalPlaces` when it
- * is set, as a number, so the state is a number. Past v5, a stepped slider with
- * no decimal places is rounded to its step's decimals: noUiSlider reads a value
- * back from a percentage, so on a track the step does not divide it hands over
- * 20.000000000000004, which v5 posts as it is (measured on 0 to 95 by 10).
+ * A value rounded to `decimalPlaces` when it is set, as in v5, as a number, so the state is a
+ * number. Past v5, a stepped slider with no decimal places is rounded to its step's decimals:
+ * noUiSlider reads a value back from a percentage, so on a track the step does not divide it
+ * hands over 20.000000000000004, which v5 posts as it is (measured on 0 to 95 by 10).
  */
 export function sliderFormat(config: SliderConfig): { to: (value: number) => number; from: (value: string) => number } {
     const places = config.decimalPlaces ?? (config.step === undefined ? undefined : stepDecimals(config.step));
@@ -120,9 +119,9 @@ export function sliderFormat(config: SliderConfig): { to: (value: number) => num
 }
 
 /**
- * The options v5 hands `noUiSlider.create()` (`slider.js:32-65`), option for
- * option, from the wire props. `rtl` is resolved by the caller, since unset it
- * reads the page's direction, which only the mounted element knows.
+ * The options v5 hands `noUiSlider.create()`, option for option, from the wire props. `rtl` is
+ * resolved by the caller, since unset it reads the page's direction, which only the mounted
+ * element knows.
  */
 export function sliderOptions(config: SliderConfig, start: SliderValue, rtl: boolean): SliderOptions {
     return {

@@ -2,8 +2,8 @@
  * The Chart.js loader. `chart.js` is an optional peer dependency, externalised and reached only
  * through the dynamic `import()` below, so a consumer with no chart never downloads it.
  *
- * Registration is modular where v5 imports `chart.js/auto`; v5's own sparkline moved the same way.
- * The set below is what v5's eight chart types need.
+ * Registration is modular where v5 imports `chart.js/auto`. The set below is what v5's eight
+ * chart types need.
  *
  * No `TimeScale` is registered, so v5's luxon adapter is not needed: a date axis is a category
  * axis whose labels the server formatted.

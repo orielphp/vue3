@@ -1,7 +1,7 @@
 /**
- * The belts a file field puts between untrusted input and the browser (ADR-0127 T3 and T4). A
- * descriptor's name and URL are written by an application or by a reader's own file, and each lands
- * somewhere that does something with it: an `href`, an `img` source, a fetch.
+ * The belts a file field puts between untrusted input and the browser. A descriptor's name and
+ * URL are written by an application or by a reader's own file, and each lands somewhere that
+ * does something with it: an `href`, an `img` source, a fetch.
  */
 
 /** Types a browser runs as a page when they are opened, so an open link is never drawn for one. An unknown type counts: the denylist fails closed. */

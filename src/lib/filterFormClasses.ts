@@ -31,11 +31,10 @@ export function resolveFiltersLayout(value: string | undefined): FiltersLayout {
     return value !== undefined && KNOWN_LAYOUTS.includes(value) ? (value as FiltersLayout) : "dropdown";
 }
 
-// v5's $hasFiltersTrigger = $hasFiltersDialog || $hasFiltersBeforeContent ||
-// $hasFiltersAfterContent. Dialog covers Dropdown and Modal, which share the toolbar trigger.
-// Deliberate divergence: v5 also draws the button for the plain before and after-content layouts,
-// where the form is always visible and a click toggles nothing, so those two draw none here. The
-// collapsible variants keep it, since there it is the only control that opens the block.
+// Dialog covers Dropdown and Modal, which share the toolbar trigger. Deliberate divergence: v5
+// also draws the button for the plain before and after-content layouts, where the form is
+// always visible and a click toggles nothing, so those two draw none here. The collapsible
+// variants keep it, since there it is the only control that opens the block.
 const TRIGGER_LAYOUTS: readonly FiltersLayout[] = [
     "dropdown",
     "modal",

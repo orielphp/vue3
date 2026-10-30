@@ -88,10 +88,6 @@ export function registerIcons(icons: Record<string, Component>): void {
     Object.assign(registry, icons);
 }
 
-/**
- * Resolves an icon name to its component, or null when the name is not
- * registered (rendering nothing, with a development warning).
- */
 export function resolveIcon(name: string): Component | null {
     const icon = registry[name];
 

@@ -725,7 +725,6 @@ const FLEX_VERTICAL_ALIGN: Record<string, string> = {
     end: "items-end",
 };
 
-/** The classes a growable flex child's wrapper carries. */
 const FLEX_GROW = ["w-full", "flex-1"];
 
 /**

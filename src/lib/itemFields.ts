@@ -91,7 +91,6 @@ function parsePath(name: string, field: string): { index: string; suffix: string
     return { index: rest.slice(0, separator), suffix: rest.slice(separator + 1) };
 }
 
-/** The inverse of parsePath: a bare suffix joins back without a trailing dot. */
 function joinPath(field: string, index: number | string, suffix: string): string {
     return suffix === "" ? `${field}.${index}` : `${field}.${index}.${suffix}`;
 }
@@ -201,7 +200,6 @@ export function simpleRowValue(
     return undefined;
 }
 
-/** The item containers the server expanded, in order. */
 export function expandedItems(node: OrielNode, itemType: string): OrielNode[] {
     return (node.children ?? []).filter((child) => child.type === itemType);
 }
@@ -215,12 +213,10 @@ export function templateItems(node: OrielNode): OrielNode[] {
     return node.slots?.template ?? [];
 }
 
-/** The single blank item an untyped field instantiates from. */
 export function templateItem(node: OrielNode): OrielNode | undefined {
     return templateItems(node)[0];
 }
 
-/** The template for one block type, or undefined when the type is not declared. */
 export function templateFor(node: OrielNode, blockType: string): OrielNode | undefined {
     return templateItems(node).find((template) => template.props?.blockType === blockType);
 }
@@ -367,7 +363,6 @@ function collectNames(nodes: readonly OrielNode[], field: string, into: Set<stri
     }
 }
 
-/** Writes a value at a dotted path, creating the objects along the way. */
 function writeInto(into: Record<string, unknown>, path: readonly string[], value: unknown): void {
     let current: Record<string, unknown> = into;
 

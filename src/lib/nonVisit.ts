@@ -82,9 +82,8 @@ function parseJson(data: string): unknown {
 }
 
 /**
- * Retry-After is seconds or an HTTP date (RFC 9110). Laravel's throttle
- * middleware sends seconds, verified in ThrottleRequests::getHeaders, but a
- * proxy in front of it may send the date form, so both are read. Anything
+ * Retry-After is seconds or an HTTP date (RFC 9110). Laravel's throttle middleware sends
+ * seconds, but a proxy in front of it may send the date form, so both are read. Anything
  * unreadable is treated as absent rather than guessed at.
  */
 export function retryAfterMs(headers: Record<string, string>, now: number): number | undefined {
@@ -125,7 +124,6 @@ export function classifyStatus(status: number): NonVisitFailureKind {
     return "fatal";
 }
 
-/** Turns a rejection from Inertia's HTTP client into the shared failure shape. */
 export function classifyFailure(error: unknown, now: number = Date.now()): NonVisitFailure {
     const response = responseOf(error);
 
@@ -186,11 +184,11 @@ function dispatch(config: TransportConfig): Promise<{ data: string }> {
 export type NonVisitMethod = "get" | "post" | "put" | "patch" | "delete";
 
 /**
- * The transport. Every non-visit request in `src/**` goes through this one function, which
- * `tests/nonVisitSeam.test.ts` enforces. It runs on Inertia's own HTTP client, so it carries the
- * credentials and configuration a visit carries: the client adds X-Requested-With and attaches the
- * XSRF header from the cookie, and a host that reconfigures the client reconfigures every same-origin
- * call. A url off the page origin skips the client and its handlers entirely, so a host token added
+ * The transport. Every non-visit request in `src/**` goes through this one function, which a
+ * test enforces. It runs on Inertia's own HTTP client, so it carries the credentials and
+ * configuration a visit carries: the client adds X-Requested-With and attaches the XSRF header
+ * from the cookie, and a host that reconfigures the client reconfigures every same-origin call.
+ * A url off the page origin skips the client and its handlers entirely, so a host token added
  * there never reaches another origin.
  *
  * Never throws: a failure comes back classified.

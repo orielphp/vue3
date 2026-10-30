@@ -1,7 +1,7 @@
 /**
  * The client side image work a field asks for before an upload, done with the browser's own
- * decoder and a canvas (ADR-0127 T6): no library of ours parses a file format. The server
- * validates whatever arrives, so this is an affordance that saves bytes and a round trip.
+ * decoder and a canvas: no library of ours parses a file format. The server validates whatever
+ * arrives, so this is an affordance that saves bytes and a round trip.
  */
 
 export interface TransformOptions {
@@ -28,7 +28,6 @@ function wantsTransform(options: TransformOptions): boolean {
     return options.cropRatio !== undefined || (options.resizeMode !== undefined && (options.width !== undefined || options.height !== undefined));
 }
 
-/** The crop rectangle of a source that fits the ratio, centred. */
 export function cropRect(width: number, height: number, ratio: number): { x: number; y: number; width: number; height: number } {
     if (width / height > ratio) {
         const cropped = Math.round(height * ratio);
@@ -41,7 +40,6 @@ export function cropRect(width: number, height: number, ratio: number): { x: num
     return { x: 0, y: Math.round((height - cropped) / 2), width, height: cropped };
 }
 
-/** The output canvas size and the scale the source is drawn at, for a resize of a width by height source. */
 export function resizeSize(
     width: number,
     height: number,

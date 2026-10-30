@@ -21,8 +21,8 @@ const WEIGHT_CLASS: Record<string, string> = {
 };
 
 /**
- * The four display sizes (`Schema\Enums\TextSize`), matching v5's `TextSize`. `md` is `text-base`:
- * Tailwind has no `text-md`, so the mechanical mapping would emit a class that never resolves.
+ * The four display sizes, matching v5's `TextSize`. `md` is `text-base`: Tailwind has no
+ * `text-md`, so the mechanical mapping would emit a class that never resolves.
  */
 const SIZE_CLASS: Record<string, string> = {
     xs: "text-xs",
@@ -32,9 +32,9 @@ const SIZE_CLASS: Record<string, string> = {
 };
 
 /**
- * The five action sizes (`Schema\Enums\Size`), v5's second size vocabulary: `Size` types `size`
- * and `badgeSize`, where `TextSize` drives display surfaces. A separate table, so a display
- * surface cannot emit a size v5's display vocabulary lacks. The shared steps map identically.
+ * The five action sizes, v5's second size vocabulary: `Size` types `size` and `badgeSize`,
+ * where `TextSize` drives display surfaces. A separate table, so a display surface cannot emit
+ * a size v5's display vocabulary lacks. The shared steps map identically.
  */
 const ACTION_SIZE_CLASS: Record<string, string> = {
     xs: "text-xs",
@@ -105,12 +105,10 @@ function lookup(table: Record<string, string>, value: unknown, prop: string): st
     return mapped;
 }
 
-/** Maps a wire `weight` to its font-weight utility, or "" when unset. */
 export function weightClass(weight: unknown): string {
     return lookup(WEIGHT_CLASS, weight, "weight");
 }
 
-/** Maps a wire display `size` to its font-size utility, or "" when unset. */
 export function sizeClass(size: unknown): string {
     return lookup(SIZE_CLASS, size, "size");
 }
@@ -144,12 +142,10 @@ function numericLookup(table: Record<number, string>, value: unknown, prop: stri
     return mapped;
 }
 
-/** Maps a wire `overlap` (1-8) to the stack container's negative spacing. */
 export function overlapClass(overlap: unknown): string {
     return numericLookup(OVERLAP_CLASS, overlap, "overlap");
 }
 
-/** Maps a wire `ring` (0|1|2|4) to a ring width plus the surface colour. */
 export function ringClass(ring: unknown): string {
     return numericLookup(RING_CLASS, ring, "ring");
 }

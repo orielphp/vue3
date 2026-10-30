@@ -74,8 +74,8 @@ export const REACTIVE_FORM = "form";
 
 /**
  * The payload member carrying a nested modal's chain, nearest first, matching
- * `Oriel\Oriel\Page::REACTIVE_PARENTS_KEY`. Only state rides it; the server resolves the parents
- * from its own walk (ADR-0113).
+ * `Oriel\Oriel\Page::REACTIVE_PARENTS_KEY`. Only state rides it; the server resolves the
+ * parents from its own walk.
  */
 export const REACTIVE_PARENTS = "parents";
 
@@ -88,8 +88,8 @@ export const REACTIVE_OPENING = "opening";
 
 /**
  * The payload member, a literal true, marking a nested action's mount pass, matching
- * `Oriel\Oriel\Page::REACTIVE_MOUNTING_KEY`: sent on its click before its modal opens, it runs the
- * action's `mountUsing()`, whose failure declines the open (ADR-0114).
+ * `Oriel\Oriel\Page::REACTIVE_MOUNTING_KEY`: sent on its click before its modal opens, it runs
+ * the action's `mountUsing()`, whose failure declines the open.
  */
 export const REACTIVE_MOUNTING = "mounting";
 

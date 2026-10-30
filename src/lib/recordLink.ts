@@ -8,11 +8,9 @@ import { isEditableCell } from "@/lib/cellWrapper";
  */
 export const recordLinkAttributesKey: InjectionKey<ComputedRef<Record<string, unknown> | undefined>> = Symbol("oriel-record-link-attributes");
 
-/** The shape of a column definition this module reasons about. */
 export interface RecordLinkColumn {
     key: string;
     type?: string;
-    /** A static per-cell url. */
     url?: string;
     /** Marks a column whose cells carry their own resolved url. */
     urlPerRecord?: boolean;

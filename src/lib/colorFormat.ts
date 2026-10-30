@@ -5,7 +5,6 @@
  * format before it is written.
  */
 
-/** The declared wire formats. */
 export type ColorFormat = "hex" | "hsl" | "rgb" | "rgba";
 
 /** The one shape every format converts through. Channels are 0-255, alpha 0-1. */
