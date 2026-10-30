@@ -177,7 +177,7 @@ describe("the pure item helpers", () => {
     });
 
     it("derives the Precognition patterns from the template's own names", () => {
-        // I1: these strings ARE the rule keys, so nothing has to be constructed.
+        // These strings ARE the rule keys, so nothing has to be constructed.
         expect(precognitionPatterns(repeaterNode(), "items"))
             .toEqual(["items", "items.*.title", "items.*.email"]);
     });
@@ -321,7 +321,6 @@ describe("the payload the form submits", () => {
 });
 
 describe("index-stable error routing (N2)", () => {
-    /** Submits, then has the server answer with a per-item error. */
     function failOn(form: StubForm, key: string, message: string): void {
         form.submit();
         form.errors[key] = message;
@@ -672,7 +671,6 @@ describe("the invalid state a removal leaves behind", () => {
         form.errors[key] = message;
     }
 
-    /** Every invalid marker inside one item, as the DOM carries them. */
     const markersOf = (wrapper: ReturnType<typeof mountRepeater>["wrapper"], position: number) => {
         const item = items(wrapper)[position]!;
 
@@ -1089,8 +1087,8 @@ describe("the item chrome (ADR-0063)", () => {
     });
 
     it("drops the content region's top padding with the header, since nothing is above it", () => {
-        // Rule 3(c) in the form this layer can assert: the class that IS the
-        // spacing. The browser suite asserts the resolved pixels.
+        // The class that IS the spacing, the form this layer can assert. The browser suite asserts
+        // the resolved pixels.
         const headerless = repeaterNode([{ title: "A" }]);
         headerless.props!.itemHeaders = false;
 
@@ -1171,8 +1169,8 @@ describe("simple mode (ADR-0064 D1)", () => {
     it("commits the FLAT list: bare scalars, no keyed rows", () => {
         const { form } = mountRepeater(simpleNode(["ada@example.com", "grace@example.com"]));
 
-        // The submitted shape is the feature (rule 9): what the form holds for
-        // this key is what the request body will carry.
+        // The submitted shape is the feature: what the form holds for this key is what the request
+        // body will carry.
         expect(form.state["attendees"]).toEqual(["ada@example.com", "grace@example.com"]);
     });
 
@@ -1285,7 +1283,7 @@ describe("table mode (ADR-0064 D2)", () => {
                 name: "lines",
                 label: "Budget lines",
                 tableColumns: columns,
-                // What core emits for a table with no reorder, now that reorder is on by default.
+                // What core emits for a table with no reorder, as reorder is on by default.
                 reorderable: false,
                 addActionLabel: "Add item",
                 translations: {

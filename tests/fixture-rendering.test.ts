@@ -4,13 +4,12 @@ import { computed, defineComponent, h, nextTick, type PropType } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { resetViewport } from "@/composables/orielViewport";
 
-// The form fixtures mount OrielForm, which builds an Inertia form; stubbed so fixture rendering
-// stays hermetic. The custom-field assertion reads the form the field wrote into, so each stub is
-// captured as it is made.
+// Stubbed so fixture rendering stays hermetic: OrielForm builds an Inertia form. The
+// custom-field assertion reads the form the field wrote into, so each stub is captured.
 const hoisted = vi.hoisted(() => ({ forms: [] as unknown[], visit: vi.fn() }));
 
-// chart.js needs a 2D canvas context, which happy-dom lacks, so a chart whose import landed would
-// log "Failed to create chart" into whichever test was running. These tests assert everything
+// chart.js needs a 2D canvas context, which happy-dom lacks, so an imported chart would log
+// "Failed to create chart" into whichever test was running. These tests assert everything
 // around the canvas, so the library is held back.
 vi.mock("@/lib/chart", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/chart")>()),
@@ -22,11 +21,9 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const { makeStubForm } = await import("./oriel-form-stub");
 
     return {
-        // The real Deferred and WhenVisible, not stubs: their contribution is arrival logic this
-        // repo does not own (Deferred tests `get(page.props, key) !== undefined` against Inertia's
-        // page accessor; WhenVisible owns an IntersectionObserver). Both mount hermetically
-        // because `usePage()` reads a module-level ref that is undefined with no Inertia app, the
-        // not-arrived state of a first paint.
+        // The real Deferred and WhenVisible, not stubs: their arrival logic is not this repo's.
+        // Both mount hermetically because `usePage()` reads a module-level ref that is undefined
+        // with no Inertia app, the not-arrived state of a first paint.
         Deferred: actual.Deferred,
         WhenVisible: actual.WhenVisible,
         useForm: (method: string, url: string, data: Record<string, unknown>) => {
@@ -35,8 +32,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 
             return form;
         },
-        // A select fixture with an optionsUrl reaches the non-visit GET, and any
-        // component reading the shared bag reaches usePage; both stay hermetic.
+        // A select with an optionsUrl makes the non-visit GET, and components reading the shared
+        // bag reach usePage; both stay hermetic.
         http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
         usePage: () => ({ props: {} }),
         // A row action's click visits; the per-row url fixture reads the visit it makes.
@@ -91,10 +88,7 @@ function currentStubForm(): StubForm {
     return hoisted.forms[hoisted.forms.length - 1] as StubForm;
 }
 
-/**
- * The tasks table a page would serve under `regions.tasks`. Hand-built, because no fixture can
- * hold it: it is not part of any envelope.
- */
+/** The tasks table a page serves under `regions.tasks`. Hand-built: no envelope carries it. */
 function regionTasksTableNode(): OrielNode {
     return {
         type: "table",
@@ -108,15 +102,13 @@ function regionTasksTableNode(): OrielNode {
 }
 
 /**
- * One rendering assertion per fixture, keyed by path relative to the
- * fixtures dir. The coverage guard below fails when a fixture has no
- * entry here.
+ * One assertion per fixture, keyed by path under the fixtures dir. The coverage guard below
+ * fails when a fixture has no entry here.
  */
 const fixtureAssertions: Record<string, () => void | Promise<void>> = {
-    // Both fixtures assert the anchor-versus-button split, which is what an absent neighbour url
-    // means: an enabled side is a real <a href> so modifier clicks work, and an edge is a real
-    // <button disabled> rather than an aria-disabled anchor a keyboard or middle click would still
-    // follow.
+    // What an absent neighbour url means: an enabled side is a real <a href> so modifier clicks
+    // work, and an edge is a real <button disabled>, not an aria-disabled anchor that a keyboard
+    // or middle click would still follow.
     "nodes/record-navigation.json": () => {
         const node = loadFixture<OrielNode>("nodes/record-navigation.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -138,9 +130,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(next.attributes("href")).toBe("/crew/3");
         expect(next.text()).toContain("Next record");
 
-        // The position template is interpolated client side, as the pagination
-        // summary is, so the wire carries ":position of :total" and never a
-        // pre-baked sentence.
+        // Interpolated client side, like the pagination summary, so the wire carries
+        // ":position of :total" and never a pre-baked sentence.
         expect(wrapper.find('[data-record-nav="position"]').text()).toBe("2 of 3");
         expect(wrapper.find('[data-record-nav="stale"]').exists()).toBe(false);
     },
@@ -152,16 +143,14 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const previous = wrapper.find('[data-record-nav="previous"]');
         const next = wrapper.find('[data-record-nav="next"]');
 
-        // The edge: disabled and still drawn, so the boundary is announced
-        // rather than silently missing. The consumer wraps here instead.
+        // The edge: disabled and still drawn, so the boundary is announced rather than missing.
         expect(previous.element.tagName).toBe("BUTTON");
         expect(previous.attributes("disabled")).toBeDefined();
         expect(previous.attributes("href")).toBeUndefined();
         expect(previous.text()).toContain("Previous record");
 
-        // The positive control for that suppression: the other side is a live
-        // anchor on the same render, so "disabled" is the edge and not a broken
-        // component.
+        // Positive control: the other side is a live anchor on the same render, so "disabled" is
+        // the edge and not a broken component.
         expect(next.element.tagName).toBe("A");
         expect(next.attributes("href")).toBe("/crew/2");
         expect(next.attributes("disabled")).toBeUndefined();
@@ -170,8 +159,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
     },
 
     // An application-owned type: Oriel owns the fixture because the holder is Oriel's class, and
-    // no core registry resolves the type. Both halves: with the shipped registry the node lands on
-    // the tolerant fallback (pinning the notice composition), and with the application's component
+    // no core registry resolves the type. Both halves: the shipped registry lands the node on the
+    // tolerant fallback (pinning the notice composition); with the application's component
     // registered the props arrive verbatim.
     "nodes/custom.json": () => {
         const node = loadFixture<OrielNode>("nodes/custom.json");
@@ -220,9 +209,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
     // The field half of the hatch. A display node only has to arrive; a field has to bind, so it
     // is mounted inside a real OrielForm under an application component that calls
-    // `useOrielField()`. The assertions are the three halves of the leaf contract: the structured
-    // default seeds the form under the field's one name, a write reaches the same key, and the
-    // form's error for that key surfaces on the component.
+    // `useOrielField()`. Three halves of the leaf contract: the structured default seeds the
+    // form under the field's one name, a write reaches the same key, and the form's error for
+    // that key surfaces on the component.
     "nodes/custom-field.json": async () => {
         const node = loadFixture<OrielNode>("nodes/custom-field.json");
 
@@ -270,9 +259,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             props: {
                 envelope,
                 registry: createDefaultRegistry({
-                    // The resolver reads the node, as every core field's does. One that ignores
-                    // its argument seeds the empty value over the one the server sent, a mistake
-                    // the docs name.
+                    // The resolver reads the node, as every core field's does. One that ignores its
+                    // argument seeds the empty value over the one the server sent.
                     "acme:address": {
                         component: AddressField,
                         fieldDefault: (node) => (node.props?.default as Record<string, string> | undefined) ?? {},
@@ -281,14 +269,13 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             },
         });
 
-        // It rendered as the application's component, not as the tolerant
-        // fallback, which is the positive control for everything below.
+        // Positive control for everything below: the application's component rendered, not the
+        // tolerant fallback.
         expect(wrapper.find('[data-slot="acme-address"]').exists()).toBe(true);
         expect(wrapper.find("label").text()).toBe("Postal address");
 
-        // The structured default reached the form under ONE name. This is the
-        // object-valued leaf: `address` holds the whole object, and no key
-        // named `address.city` exists anywhere in the form's state.
+        // The default reached the form under ONE name: `address` holds the whole object and no
+        // `address.city` key exists in the form's state.
         const form = currentStubForm();
         expect(form.address).toEqual({
             street: "1 Main Street",
@@ -301,7 +288,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const city = wrapper.get('[data-slot="acme-address-city"]');
         expect((city.element as HTMLInputElement).value).toBe("Colombo");
 
-        // A write goes back to the same one key, the rest of the object intact.
         await city.setValue("Kandy");
         expect(currentStubForm().address).toEqual({
             street: "1 Main Street",
@@ -358,16 +344,14 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(items[2]?.className.split(" ")).toEqual(["col-span-full"]);
     },
 
-    // The stats overview is a Grid of tiles and nothing more: three cards inside one grid, no
-    // container node between.
+    // A Grid of tiles and nothing more: three cards in one grid, no container node between.
     "nodes/stat.json": () => {
         const node = loadFixture<OrielNode>("nodes/stat.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
         const tiles = wrapper.findAll('[data-slot="stat"]');
         expect(tiles).toHaveLength(3);
-        // A bare columns(3) means "three from lg up, one below" (the
-        // GridVocabulary implicit base), so a stats row stacks on a phone.
+        // A bare columns(3) means three from lg up, one below, so a stats row stacks on a phone.
         expect(wrapper.find(".grid").classes()).toEqual(expect.arrayContaining(["grid", "grid-cols-1", "lg:grid-cols-3"]));
 
         expect(tiles[0]?.find('[data-slot="stat-label"]').text()).toBe("Open projects");
@@ -380,19 +364,17 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(linked?.element.tagName).toBe("A");
         expect(linked?.attributes("href")).toBe("/projects?status=active");
 
-        // The sparkline canvas is decorative, exactly as v5 marks its own.
+        // The sparkline canvas is decorative, as in v5.
         expect(tiles[0]?.find('[data-slot="stat-chart"] canvas').attributes("aria-hidden")).toBe("true");
 
-        // The third tile carries neither, so the optional chrome is genuinely
-        // omitted rather than rendered empty.
+        // The third tile carries neither, so the optional chrome is omitted, not rendered empty.
         expect(tiles[2]?.find('[data-slot="stat-description"]').exists()).toBe(false);
         expect(tiles[2]?.find('[data-slot="stat-chart"]').exists()).toBe(false);
         expect(tiles[2]?.find('[data-slot="stat-value"]').element.tagName).toBe("P");
     },
 
     // The canvas carries the short description and the disclosure the long one. The table is
-    // asserted rather than the canvas, because a canvas has no assertable content, which is why
-    // the table is there for a reader too.
+    // asserted, not the canvas, which has no assertable content.
     "nodes/chart.json": () => {
         const node = loadFixture<OrielNode>("nodes/chart.json");
 
@@ -410,7 +392,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(canvas.attributes("role")).toBe("img");
         expect(canvas.attributes("aria-label")).toBe("Projects created. The last six months.");
 
-        // Every number on the wire reaches the DOM, in the same order.
         const rows = wrapper.findAll('[data-slot="chart-table"] tbody tr');
         expect(rows).toHaveLength(6);
         expect(rows[0]?.text()).toContain("March");
@@ -459,8 +440,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
-    // A withheld section keeps its header and slots and draws the announced region skeleton where
-    // its content will land.
+    // A withheld section keeps its header and slots and draws the region skeleton where its
+    // content will land.
     "nodes/section-withheld.json": () => {
         const node = loadFixture<OrielNode>("nodes/section-withheld.json");
         const registry = recordingDeferredRegistry();
@@ -501,8 +482,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/icon-prime.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // A bare icon is the only content, so it is named rather than hidden, the opposite of
-        // every icon beside words.
+        // A bare icon is the only content, so it is named rather than hidden, unlike every icon
+        // beside words.
         const icon = wrapper.find("svg");
         expect(icon.attributes("role")).toBe("img");
         expect(icon.attributes("aria-label")).toBe("Information");
@@ -535,8 +516,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(list.findAll("li")).toHaveLength(2);
         expect(list.classes()).toContain("list-disc");
         expect(list.classes()).toContain("text-sm");
-        // v5's own default, and its own mechanism: CSS multi-column from the
-        // sm breakpoint up, which flows column-major without a row count.
+        // As in v5: CSS multi-column from the sm breakpoint up, which flows column-major without a
+        // row count.
         expect(list.classes()).toContain("sm:columns-2");
     },
 
@@ -565,13 +546,12 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("h2").text()).toBe("No invoices yet");
         expect(wrapper.find("[data-oriel-empty-state-footer]").text()).toContain("Create an invoice");
 
-        // The icon rides the shared container chrome, in v5's tinted disc.
+        // As in v5, the icon rides the shared container chrome in a tinted disc.
         const disc = wrapper.find("[data-oriel-empty-state-icon]");
         expect(disc.classes()).toContain("rounded-full");
         expect(disc.find("svg").attributes("aria-hidden")).toBe("true");
         expect(disc.find("svg").classes()).toContain("text-info!");
 
-        // Not compact: the block is centred and the icon sits above the text.
         const content = wrapper.find("[data-oriel-empty-state] > div");
         expect(content.classes()).toContain("text-center");
         expect(content.classes()).not.toContain("text-start");
@@ -638,9 +618,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(card.attributes("data-size")).toBe("sm");
         expect(card.classes()).toContain("bg-muted/40");
         expect(card.classes()).toContain("rounded-lg");
-        // secondary REPLACES the card's own fill rather than layering over it:
-        // the class merge resolves the background conflict in the override's
-        // favour, which is what makes the muted surface actually show.
+        // secondary REPLACES the card's own fill rather than layering over it: the class merge
+        // resolves the background conflict in the override's favour, so the muted surface shows.
         expect(card.classes()).not.toContain("bg-card");
 
         // The header icon is decorative and sized from the wire.
@@ -670,8 +649,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(card.classes()).not.toContain("bg-card");
         expect(card.classes()).toContain("ring-0");
 
-        // The inline padding goes with the surface, so the heading lines up with
-        // whatever sits above the section on the page.
+        // The inline padding goes with the surface, so the heading lines up with whatever sits
+        // above the section.
         expect(wrapper.find('[data-slot="card-header"]').classes()).toContain("px-0");
         expect(wrapper.find('[data-slot="card-content"]').classes()).toContain("px-0");
     },
@@ -718,7 +697,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/wizard-hidden-header.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // The strip is gone and every panel names itself instead, the half a presence check would
+        // The strip is gone and every panel names itself instead, which a presence check would
         // miss.
         expect(wrapper.find('[data-slot="wizard-steps"]').exists()).toBe(false);
         const panel = wrapper.get('[data-oriel-wizard-panel="upload"]');
@@ -825,9 +804,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/tags-breadth.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // No tags in the value, so what renders is the empty field. What this
-        // pins is that all five props survived the wire; the behaviour they
-        // drive is asserted in tags-breadth.test.ts.
+        // No tags in the value, so what renders is the empty field. This pins that all five props
+        // survived the wire; the behaviour is asserted in tags-breadth.test.ts.
         expect(wrapper.find('[data-slot="field"]').exists()).toBe(true);
         expect(node.props?.splitKeys).toEqual([",", " "]);
         expect(node.props?.tagPrefix).toBe("#");
@@ -840,9 +818,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/calendar-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // The calendar lives behind the trigger, so what this pins is that every
-        // tuner survived the wire in the shape the renderer derives from. The
-        // derivations themselves are asserted in calendar-tuners.test.ts.
+        // The calendar lives behind the trigger, so this pins that every tuner survived the wire in
+        // the shape the renderer derives from. The derivations are asserted in
+        // calendar-tuners.test.ts.
         expect(wrapper.get("button").attributes("aria-label")).toBe("Starts on");
         expect(node.props?.firstDayOfWeek).toBe(7);
         expect(node.props?.locale).toBe("de-DE");
@@ -855,18 +833,16 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/wizard-labels.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // The trigger only, as with action-steps: the wizard lives in the modal,
-        // and the two words this fixture exists for are only reachable there.
-        // What it pins HERE is that the node validates and the props survive the
-        // wire, which is what a fixture is for.
+        // The trigger only, as with action-steps: the wizard lives in the modal, where the two
+        // words this fixture exists for are reachable. This pins that the node validates and the
+        // props survive the wire.
         expect(wrapper.text()).toContain("Set up a project");
 
         const wizard = node.children?.[0];
         expect(wizard?.props?.submitLabel).toBe("Create it");
         expect(wizard?.props?.cancelLabel).toBe("Not now");
-        // The modal's own word is still on the wire beside the wizard's, which
-        // is what makes the precedence in wizard.test.ts a real contest rather
-        // than a fallback that never fires.
+        // The modal's own word is still on the wire beside the wizard's, so the precedence in
+        // wizard.test.ts is a real contest rather than a fallback that never fires.
         expect((node.props?.modal as { submitLabel?: string } | undefined)?.submitLabel).toBe("Finish setup");
     },
 
@@ -882,11 +858,10 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(triggers[1]?.attributes("aria-selected")).toBe("true");
         expect(triggers[1]?.text()).toContain("3");
 
-        // contained: false drops the bordered surface.
         expect(wrapper.find('[data-slot="tabs"]').classes()).not.toContain("border");
 
-        // Every panel stays mounted, so the toggle inside the second tab and the
-        // text inside the third both render.
+        // Every panel stays mounted, so the toggle in the second tab and the text in the third both
+        // render.
         expect(wrapper.findAll('[role="tabpanel"]')).toHaveLength(3);
         expect(wrapper.text()).toContain("Deleting your account cannot be undone.");
 
@@ -1001,7 +976,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const envelope = loadFixture<OrielEnvelope>("pages/tabbed-form.json");
         const wrapper = mount(OrielRenderer, { props: { envelope } });
 
-        // The section's two named regions render alongside its content.
         expect(wrapper.find("[data-oriel-section-aside]").text()).toContain("next time this member signs in");
         expect(wrapper.find("[data-oriel-section-footer]").text()).toContain("Last edited by Ada Lovelace.");
 
@@ -1009,10 +983,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(triggers).toHaveLength(2);
         expect(triggers[0]?.attributes("aria-selected")).toBe("true");
 
-        // The grid inside the first tab carries span, order, and start on its
-        // item wrappers, which is the whole point of the wrapper div.
-        // The tab panel is itself a grid context, so the fixture's own grid is
-        // the nested one.
+        // Span, order and start ride the item wrappers, the point of the wrapper div. The tab panel
+        // is itself a grid context, so the fixture's own grid is the nested one.
         const items = wrapper.find('[role="tabpanel"] .grid .grid').element.children;
         expect(items[0]?.className.split(" ")).toEqual(["col-span-1", "md:col-span-6", "md:order-2"]);
         expect(items[1]?.className.split(" ")).toEqual(["col-span-1", "md:col-span-6", "md:order-1"]);
@@ -1087,26 +1059,24 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
     },
 
     // The hint family and the extra-content positions on one field, both asserted because they
-    // differ: the hint travels as props (Oriel has no Icon node for v5's preset to compose) while
-    // the positions are named slots carrying whole nodes, and a test naming one would let the
-    // other drift.
+    // differ: the hint travels as props (Oriel has no Icon node for v5's preset to compose),
+    // while the positions are named slots carrying whole nodes, and a test naming one would let
+    // the other drift.
     "nodes/field-extra-content.json": () => {
         const node = loadFixture<OrielNode>("nodes/field-extra-content.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // The hint row, at the trailing edge of the label row.
         const hint = wrapper.find('[data-slot="field-hint"]');
         expect(hint.exists()).toBe(true);
         expect(hint.text()).toContain("Optional");
 
         // The icon's accessible name is the tooltip, carried by a visually hidden span rather than
-        // the aria-hidden glyph, as v5 reasons.
+        // the aria-hidden glyph, as in v5.
         const hintIcon = wrapper.find('[data-slot="field-hint-icon"]');
         expect(hintIcon.exists()).toBe(true);
         expect(hintIcon.find("svg").attributes("aria-hidden")).toBe("true");
         expect(hintIcon.find(".sr-only").text()).toBe("We use this on invoices only.");
 
-        // Three of the ten positions, each carrying a whole node.
         expect(wrapper.text()).toContain("Billing");
         expect(wrapper.text()).toContain("EU only");
         expect(wrapper.text()).toContain("Format: two letters followed by up to twelve digits.");
@@ -1149,10 +1119,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Message");
     },
 
-    // autosize grows the box with its content via CSS `field-sizing`, never a
-    // ResizeObserver or a JS height calculation, so what a DOM test can assert
-    // is that the class is actually resolved and reaches the element, plus the
-    // maxlength attribute riding alongside it.
+    // autosize grows the box with its content via CSS `field-sizing`, never a ResizeObserver or
+    // a JS height calculation, so a DOM test can only assert that the class resolves and reaches
+    // the element, plus the maxlength attribute riding alongside it.
     "nodes/textarea-autosize.json": () => {
         const node = loadFixture<OrielNode>("nodes/textarea-autosize.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -1180,7 +1149,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(label.attributes("for")).toBeUndefined();
         expect(wrapper.find(".oriel-slider").attributes("aria-labelledby")).toBe(label.attributes("id"));
         expect(handle.attributes("aria-labelledby")).toBe(label.attributes("id"));
-        // Unset, the seed is the minimum: v5's 0 to 100 range.
+        // Unset, the seed is the minimum, in v5's 0 to 100 range.
         expect(handle.attributes("aria-valuenow")).toBe("0.0");
         expect(wrapper.findAll('[role="slider"]')).toHaveLength(1);
 
@@ -1249,7 +1218,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/markdown-editor-preview.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // The wire's grouped toolbar, rendered as declared: seven buttons.
         const buttons = wrapper.find('[role="toolbar"]').findAll("button");
         expect(buttons.length).toBe(7);
         expect(buttons.map((button) => button.attributes("aria-label"))).toContain("Attach a file");
@@ -1258,7 +1226,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Preview");
         expect(wrapper.text()).toContain("Write");
 
-        // The attachment input narrows the picker to the declared types.
         const input = wrapper.find('input[type="file"]');
         expect(input.exists()).toBe(true);
         expect(input.attributes("accept")).toBe("image/png,image/jpeg");
@@ -1294,9 +1261,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // Roving tabindex: exactly one button is reachable by Tab.
         expect(buttons.filter((button) => button.attributes("tabindex") === "0").length).toBe(1);
 
-        // The docked table toolbar exists only while the caret is inside a table,
-        // so a freshly mounted editor draws exactly one toolbar rather than an
-        // always-present row of controls that do nothing.
+        // The docked table toolbar exists only while the caret is inside a table, so a fresh editor
+        // draws exactly one toolbar rather than an always-present row of inert controls.
         expect(wrapper.findAll('[role="toolbar"]').length).toBe(1);
     },
 
@@ -1304,12 +1270,10 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/rich-editor-attachments.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // The wire's grouped toolbar, rendered as declared: eight buttons.
         const buttons = wrapper.find('[role="toolbar"]').findAll("button");
         expect(buttons.length).toBe(8);
         expect(buttons.map((button) => button.attributes("aria-label"))).toContain("Attach a file");
 
-        // The attachment input narrows the picker to the declared types.
         const input = wrapper.find('input[type="file"]');
         expect(input.exists()).toBe(true);
         expect(input.attributes("accept")).toBe("image/png,image/jpeg");
@@ -1330,8 +1294,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(panel.find('button[aria-label="Close panel"]').exists()).toBe(true);
     },
 
-    // The tail's settings (ADR-0128): the new tools, the colour and columns panels, the sticky
-    // wrappers and the server's uploading line.
+    // The new tools, the colour and columns panels, the sticky wrappers and the server's
+    // uploading line.
     "nodes/rich-editor-tail.json": async () => {
         const node = loadFixture<OrielNode>("nodes/rich-editor-tail.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
@@ -1377,9 +1341,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
-    // The tail's belts at the wire: the server wrote the colour span's style from its name and
-    // removed the reader's own, dropped the grid's out-of-range count and the page-sized image's
-    // width, dropped a class off its element, and kept the details block whole.
+    // The server wrote the colour span's style from its name and removed the reader's own,
+    // dropped the grid's out-of-range count and the page-sized image's width, dropped a class
+    // off its element, and kept the details block whole.
     "nodes/text-entry-html-text-colors.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-entry-html-text-colors.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -1423,7 +1387,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const prose = wrapper.find(".oriel-prose");
         expect(prose.exists()).toBe(true);
 
-        // Rendered as elements rather than as escaped text.
         expect(prose.find("h2").exists()).toBe(true);
         expect(prose.find("strong").text()).toBe("early");
 
@@ -1474,7 +1437,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
     // A reactive form renders as an ordinary form; the live() modifier shapes and the
     // re-evaluation endpoint are wire props the adapter consumes. The assertion is that they are
-    // consumed and not leaked onto the element, the failure mode the adapters guard against.
+    // consumed and not leaked onto the element.
     "nodes/form-reactive.json": () => {
         const node = loadFixture<OrielNode>("nodes/form-reactive.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -1482,8 +1445,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         expect(form.exists()).toBe(true);
 
-        // The conditional field is REVEALED in this fixture (its condition resolved
-        // true against the seeded default), so it renders like any other field.
+        // The conditional field is REVEALED here (its condition resolved true against the seeded
+        // default), so it renders like any other field.
         expect(wrapper.findAll('[data-slot="input"]').length).toBe(3);
         expect(wrapper.text()).toContain("Company name");
 
@@ -1583,7 +1546,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
         const trigger = wrapper.get("[data-oriel-table-select-trigger]");
 
-        // The value's label from selectedOptions, in a badge, and a pencil button named for the action.
+        // The value's label from selectedOptions, in a badge, and a pencil button named for the
+        // action.
         expect(wrapper.get("[data-oriel-table-select-value]").text()).toBe("Gemini");
         expect(wrapper.find('[data-oriel-table-select-value] [data-slot="badge"]').exists()).toBe(true);
         expect(trigger.text()).toBe("");
@@ -1595,7 +1559,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/select-modal-table-multiple.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // Every value's label from selectedOptions as its own badge, and the trigger a link while filled.
+        // Every value's label from selectedOptions as its own badge, and the trigger a link while
+        // filled.
         expect(wrapper.findAll('[data-oriel-table-select-value] [data-slot="badge"]').map((badge) => badge.text())).toEqual(["Gemini", "Mercury"]);
         expect(wrapper.get("[data-oriel-table-select-trigger]").text()).toBe("Select");
     },
@@ -1674,15 +1639,15 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Enable notifications");
     },
 
-    // The icons are decorative (the switch's own role/aria-checked already
-    // announce the state), so each one must carry aria-hidden, and which one
-    // shows must actually follow the model rather than being pinned to one.
+    // The icons are decorative (the switch's own role/aria-checked already announce the state),
+    // so each carries aria-hidden, and which one shows must follow the model rather than being
+    // pinned to one.
     "nodes/toggle-icons.json": async () => {
         const node = loadFixture<OrielNode>("nodes/toggle-icons.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // No `default` on this wire, so the model starts false: the OFF icon
-        // (circle-x) renders, and the ON icon does not.
+        // No `default` on this wire, so the model starts false: the OFF icon (circle-x) renders and
+        // the ON icon does not.
         const offIcon = wrapper.findComponent(CircleX);
         expect(offIcon.exists()).toBe(true);
         expect(offIcon.attributes("aria-hidden")).toBe("true");
@@ -1766,11 +1731,10 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/action-group.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // A labelless top-level group renders the ghost ellipsis trigger, whose
-        // accessible name is the localized openMenu string. The menu content is
-        // portalled and only mounts once opened, so the closed trigger is what a
-        // shallow render asserts; the open menu is covered by the interaction and
-        // browser suites.
+        // A labelless top-level group renders the ghost ellipsis trigger, whose accessible name is
+        // the localized openMenu string. The menu content is portalled and only mounts once opened,
+        // so a shallow render asserts the closed trigger; the open menu is covered by the
+        // interaction and browser suites.
         const trigger = wrapper.get("button");
         expect(trigger.attributes("aria-haspopup")).toBe("menu");
         expect(trigger.attributes("aria-label")).toBe("Open menu");
@@ -1793,8 +1757,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
         // The bulk action is revealed by a selection, so the unselected table shows the checkbox
-        // column and no bulk button. The prefill url this marker produces is asserted at the
-        // request level in tests/table-bulk-prefill.test.ts.
+        // column and no bulk button. The prefill url this marker produces is asserted in
+        // tests/table-bulk-prefill.test.ts.
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
         expect(wrapper.find('[data-slot="table-bulk-actions"]').exists()).toBe(false);
     },
@@ -1867,11 +1831,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const headers = wrapper.findAll('[data-slot="table-head"]');
         expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role"]);
 
-        // sort is name ascending, so the Name header announces it and the rest are none
         expect(headers[0]!.attributes("aria-sort")).toBe("ascending");
         expect(headers[1]!.attributes("aria-sort")).toBe("none");
 
-        // a sortable column gets a header button, a plain one does not
         expect(headers[0]!.find("button").exists()).toBe(true);
         expect(headers[1]!.find("button").exists()).toBe(false);
 
@@ -1932,8 +1894,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="stat"]')).toHaveLength(3);
         expect(wrapper.find('[data-slot="chart-heading"]').text()).toBe("Projects created");
 
-        // The chart's own numbers are reachable as text, which is the only
-        // level at which a canvas's data can be asserted at all.
+        // The chart's own numbers are reachable as text, the only level at which a canvas's data
+        // can be asserted.
         const rows = wrapper.findAll('[data-slot="chart-table"] tbody tr');
         expect(rows.map((row) => row.findAll("td")[0]?.text())).toEqual(["4", "9", "7", "12"]);
     },
@@ -2044,8 +2006,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
 
-        // search is enabled, a filter is declared, and record actions are set,
-        // so the toolbar and a per-row actions cell all render
         expect(wrapper.find('[data-slot="table-search"] input').exists()).toBe(true);
         expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
         expect(wrapper.findAll('[data-slot="table-row-actions"]')).toHaveLength(3);
@@ -2121,9 +2081,11 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             return drawn;
         };
 
-        // Phone: stacked, so no header cells, and the code (hiddenFrom md) is the first text column.
+        // Phone: stacked, so no header cells, and the code (hiddenFrom md) is the first text
+        // column.
         expect(drawnAt(390)).toEqual({ heads: [], labels: ["Code", "Member"], link: "AL-01", footer: 0 });
-        // md up to lg: the code has left, the name takes the row link, and the joined date has arrived.
+        // md up to lg: the code has left, the name takes the row link, and the joined date has
+        // arrived.
         expect(drawnAt(900)).toEqual({ heads: ["name", "plan", "joined"], labels: [], link: "Ada Lovelace", footer: 0 });
         // 2xl: the joined date has left again and the seats, with their total, have arrived.
         expect(drawnAt(1600)).toEqual({ heads: ["name", "plan", "seats"], labels: [], link: "Ada Lovelace", footer: 1 });
@@ -2136,7 +2098,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const MIN_WIDTH_PX: Record<string, number> = { "40rem": 640, "48rem": 768, "64rem": 1024, "80rem": 1280, "96rem": 1536 };
 
         // The group row at three widths: Delivery is visibleFrom sm and its Country member
-        // visibleFrom md, so the heading narrows with its members and then leaves with its own flag.
+        // visibleFrom md, so the heading narrows with its members and then leaves with its own
+        // flag.
         const groupRowAt = (width: number) => {
             resetViewport();
             vi.stubGlobal("matchMedia", (query: string) => ({
@@ -2233,7 +2196,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
     "nodes/table-filter-regions.json": () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-filter-regions.json") } });
 
-        // A placed filter draws in its region with its own Apply; the unplaced one stays behind the trigger.
+        // A placed filter draws in its region with its own Apply; the unplaced one stays behind the
+        // trigger.
         expect(wrapper.find('[data-region="toolbar-start"] [data-slot="table-filter-state"]').exists()).toBe(true);
         expect(wrapper.find('[data-region="above-content"] [data-slot="table-filter-verified"]').exists()).toBe(true);
         expect(wrapper.find('[data-region="above-content"] [data-slot="table-filters-apply"]').exists()).toBe(true);
@@ -2356,7 +2320,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(panel.exists()).toBe(true);
         expect(panel.find('[data-oriel-container="grid"]').exists()).toBe(true);
 
-        // The dot-path cells resolve inside their container.
         expect(wrapper.text()).toContain("Nightly backup finished");
         expect(wrapper.text()).toContain("Every volume completed without error.");
 
@@ -2372,8 +2335,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
     },
 
     // The four scalar entries, their decorations and the placeholder path. The value cells render
-    // through the same component a table row uses, the point of the wire shape, so these target
-    // the shared cell slots.
+    // through the same component a table row uses, so these target the shared cell slots.
     "nodes/infolist.json": () => {
         const node = loadFixture<OrielNode>("nodes/infolist.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -2386,9 +2348,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // A decorated text entry becomes a badge, exactly as a decorated cell does.
         expect(wrapper.find("[data-slot='badge']").text()).toBe("Active");
 
-        // A blank value WITH a placeholder shows it. The positive control is the
-        // Name entry above, which proves a non-blank value still renders its value
-        // rather than the whole list silently collapsing to placeholders.
+        // A blank value WITH a placeholder shows it. The positive control is the Name entry above,
+        // which proves a non-blank value still renders its value rather than the whole list
+        // collapsing to placeholders.
         expect(wrapper.find("[data-slot='entry-placeholder']").text()).toBe("No notes yet");
 
         // The image alt is always present, falling back to the derived label, never the raw
@@ -2406,7 +2368,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const keys = wrapper.findAll("[data-slot='key-value-entry-key']").map((k) => k.text());
         expect(keys).toEqual(["Region", "Tier"]);
 
-        // One group per item, each holding its own resolved entries.
         const items = wrapper.findAll("[data-slot='repeatable-entry-items'] > *");
         expect(items.length).toBe(2);
         expect(items[0]!.text()).toContain("Spec");
@@ -2527,7 +2488,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
         expect(wrapper.findAll('[data-slot="table-row-actions"]')).toHaveLength(3);
 
-        // Each row keeps the inline View action beside the kebab group trigger.
         const cell = wrapper.get('[data-slot="table-row-actions"]');
         expect(cell.text()).toContain("View");
 
@@ -2565,7 +2525,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const dataRows = wrapper.findAll("tbody tr[data-oriel-row-key]");
         expect(dataRows).toHaveLength(3);
 
-        // v5's alternation: the first row bare, the second tinted.
+        // As in v5: the first row bare, the second tinted.
         expect(dataRows[0]!.classes()).not.toContain("bg-muted/40");
         expect(dataRows[1]!.classes()).toContain("bg-muted/40");
         expect(dataRows[2]!.classes()).not.toContain("bg-muted/40");
@@ -2607,8 +2567,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
 
         const trigger = wrapper.get('[data-slot="dropdown-menu-trigger"]');
-        // tooltip() on the trigger, which is the control that has no label of
-        // its own to say what the menu holds.
+        // tooltip() on the trigger, the control that has no label of its own to say what the menu
+        // holds.
         expect([trigger.attributes("title"), trigger.attributes("data-grace-area-trigger")]).toEqual([undefined, ""]);
 
         await trigger.trigger("click");
@@ -2630,8 +2590,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
-    // buttonGroup() (ADR-0148): the actions inline as one toolbar named by the group's label, the
-    // nested group its own menu trigger inside the run, and no trigger of the group's own.
+    // The actions inline as one toolbar named by the group's label, the nested group its own
+    // menu trigger inside the run, and no trigger of the group's own.
     "nodes/action-button-group.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-button-group.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
@@ -2670,9 +2630,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         const actions = wrapper.get('[data-slot="table-empty-actions"]');
         expect(actions.text()).toContain("Invite a member");
-        // It is a real Action node rather than a lookalike: the whole action
-        // vocabulary reaches it, so what renders is the same control the
-        // toolbar draws for the same node.
+        // A real Action node rather than a lookalike: the whole action vocabulary reaches it, so it
+        // renders the same control the toolbar draws for the same node.
         expect(actions.html()).toContain("Invite a member");
         expect(actions.findAll("button, a").length).toBe(1);
 
@@ -2691,7 +2650,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const headers = wrapper.findAll("thead th[data-oriel-col]");
         expect(headers).toHaveLength(3);
 
-        // width() reaches the header cell's inline style verbatim, where v5 puts it too.
+        // width() reaches the header cell's inline style verbatim, as in v5.
         expect(headers[0]!.attributes("style")).toContain("width: 12rem");
         expect(headers[1]!.attributes("style")).toBeUndefined();
 
@@ -2712,9 +2671,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(headers[1]!.classes()).not.toContain("align-top");
         expect(roleCells[0]!.classes()).not.toContain("align-top");
 
-        // disabledClick() on a column that DECLARES a url renders no anchor at
-        // all, which is the pairing worth pinning: v5 keeps the url and makes it
-        // unclickable rather than refusing the combination.
+        // disabledClick() on a column that DECLARES a url renders no anchor at all, the pairing
+        // worth pinning: v5 keeps the url and makes it unclickable rather than refusing the
+        // combination.
         expect(wrapper.findAll("tbody a").length).toBe(0);
         expect(roleCells[2]!.text()).toContain("ada");
     },
@@ -2737,14 +2696,13 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="table-reorder-handle"]').exists()).toBe(false);
         expect(wrapper.find('[data-slot="table-reorder-up"]').exists()).toBe(false);
 
-        // The live region exists from FIRST PAINT and is empty, which is the
-        // documented condition for a live region to be observed at all: injecting
-        // the element and its text in one tick is missed by many screen readers.
+        // The live region exists from FIRST PAINT and is empty, the documented condition for a live
+        // region to be observed at all: injecting the element and its text in one tick is missed by
+        // many screen readers.
         const live = wrapper.get('[data-slot="table-record-reorder-live"]');
         expect(live.attributes("aria-live")).toBe("assertive");
         expect(live.text()).toBe("");
 
-        // Three rows, three keys, in the order the server served them.
         expect(wrapper.findAll("tbody tr").map((row) => row.attributes("data-oriel-row-key"))).toEqual(["1", "2", "3"]);
     },
 
@@ -2796,8 +2754,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             .then(() => {
                 expect(wrapper.get('[data-slot="table-selection-count"]').text()).toContain("2 selected");
 
-                // At the cap the third row's control stops working AND SAYS SO,
-                // which is the deliberate divergence: v5 leaves it bare.
+                // At the cap the third row's control stops working AND SAYS SO, the deliberate
+                // divergence: v5 leaves it bare.
                 const third = boxes()[2]!;
                 expect(third.attributes("disabled")).toBeDefined();
                 expect(third.attributes("aria-label")).toBe("Selection limit reached, 2 maximum");
@@ -2833,17 +2791,15 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             expect(cells[1]!.find('[data-slot="table-select-row"]').exists()).toBe(true);
         }
 
-        // The footer, which is where the two spacers sit on OPPOSITE edges and
-        // so is the row a position change is most likely to break: the actions
-        // spacer led, the selection spacer followed, and NOTHING trails the
-        // summary values. Three data columns' worth of cells, not four.
+        // The footer, where the two spacers sit on OPPOSITE edges and so is the row a position
+        // change is most likely to break: the actions spacer led, the selection spacer followed,
+        // and NOTHING trails the summary values. Three data columns' worth of cells, not four.
         const footerCells = wrapper.get("tfoot").findAll("td");
         expect(footerCells).toHaveLength(4);
         expect(footerCells[3]!.attributes("data-oriel-summary-key")).toBe("hours");
 
-        // Every row in the table carries the same cell count, which is the
-        // invariant a moved cell breaks by being added on one edge and not
-        // removed from the other.
+        // Every row carries the same cell count, the invariant a moved cell breaks by being added
+        // on one edge and not removed from the other.
         const bodyCells = wrapper.findAll("tbody tr")[0]!.findAll("td").length;
         expect(bodyCells).toBe(footerCells.length);
         expect(heads).toHaveLength(footerCells.length);
@@ -2857,9 +2813,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             const cell = row.findAll("td")[0]!;
 
             // `w-0` is the discriminator and `whitespace-nowrap` is not: the vendored TableCell
-            // carries nowrap unconditionally (`ui/table/TableCell.vue:13`). The redundant class is
-            // kept because it states the intent and survives a re-vendoring, and it is asserted so
-            // the property holds however it is supplied.
+            // carries nowrap unconditionally. The redundant class is kept because it states the
+            // intent and survives a re-vendoring, and it is asserted so the property holds however
+            // it is supplied.
             expect(cell.classes()).toContain("w-0");
             expect(cell.classes()).toContain("whitespace-nowrap");
             // `text-right` is inert against the flex row, so it is absent; asserting that stops it
@@ -2891,8 +2847,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
             // The shrink's gate, second half. A shrunk cell has no free track, so every
             // justification inside it paints identically; a declared alignment is a claim about a
-            // track, so the cell keeps one (measured: a shrunk leading cell was 151px holding
-            // 135px of buttons).
+            // track, so the cell keeps one.
             expect(cell.classes()).not.toContain("w-0");
             // nowrap is not asserted absent here: the vendored cell supplies it to every actions
             // cell regardless of the gate, so only `w-0` distinguishes a shrunk cell.
@@ -2977,8 +2932,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(ownerRowOne.text()).toBe("Ada Lovelace");
         expect(ownerRowTwo.text()).toBe("Unassigned");
 
-        // Nothing was fetched to render any of that: the lazy request happens on
-        // open, and this is the mounted state.
+        // Nothing was fetched to render any of that: the lazy request happens on open.
         expect(wrapper.html()).not.toContain("Grace Hopper");
     },
 
@@ -2986,9 +2940,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/builder-add-between.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // TWO blocks and ONE gap, which is the whole geometry of the member: the
-        // slot after the LAST block is the bottom add control, and drawing both
-        // would offer one position twice.
+        // TWO blocks and ONE gap, the whole geometry of the member: the slot after the LAST block
+        // is the bottom add control, and drawing both would offer one position twice.
         expect(wrapper.findAll('[data-slot="oriel-builder-item"]')).toHaveLength(2);
         expect(wrapper.findAll('[data-slot="oriel-builder-add-between"]')).toHaveLength(1);
         expect(wrapper.findAll('[data-slot="oriel-builder-add"]')).toHaveLength(1);
@@ -3047,8 +3000,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((named("Owner for Write the guide").element as HTMLInputElement).value).toBe("");
         expect(named("Owner for Write the guide").attributes("placeholder")).toBe("Unassigned");
 
-        // Nothing was fetched to render any of it: the lazy request happens on
-        // open, and this is the mounted state.
+        // Nothing was fetched to render any of it: the lazy request happens on open.
         expect(wrapper.html()).not.toContain("Grace Hopper");
     },
     "nodes/table-editable-select-tail.json": async () => {
@@ -3295,10 +3247,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(labels(0)).toEqual(["Delete"]);
         expect(labels(1)).toEqual(["Restore", "Force delete"]);
 
-        // The trashed filter rides as an ordinary ternary, so the toolbar draws
-        // its trigger; the filter's own v5 wording is pinned server-side in
-        // ../oriel/tests/SoftDeleteTest.php rather than re-asserted through a
-        // popover this test would have to open.
+        // The trashed filter rides as an ordinary ternary, so the toolbar draws its trigger; its v5
+        // wording is pinned server-side rather than re-asserted through a popover this test would
+        // have to open.
         expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
     },
 
@@ -3344,7 +3295,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/table-header.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // The header region, its two action shapes, and the position flag.
         expect(wrapper.find('[data-slot="table-heading"]').text()).toBe("Team members");
         expect(wrapper.find('[data-slot="table-description"]').text()).toBe("Everyone with access to this workspace.");
         expect(wrapper.find('[data-slot="table-header-actions"]').text()).toContain("New member");
@@ -3416,7 +3366,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         expect(cellsOf(summaries[0]!)).toBe(cellsOf(bodyRows[1]!));
 
-        // The footer keeps the table's own total beside them.
         expect(wrapper.get('[data-slot="table-summary"]').text()).toContain("28");
     },
     "nodes/table-groups-only.json": () => {
@@ -3590,7 +3539,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/field-input-bags.json") } });
         const reach = (id: string) => wrapper.get(`[data-testid="${id}"]`);
 
-        // Each field type's bag lands on its own control, and the one wrapper bag stays on the frame.
+        // Each field type's bag lands on its own control, and the one wrapper bag stays on the
+        // frame.
         expect(reach("title-control").element.tagName).toBe("INPUT");
         expect(reach("notes-control").element.tagName).toBe("TEXTAREA");
         expect(reach("terms-control").attributes("role")).toBe("checkbox");
@@ -3599,7 +3549,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(reach("start-control").attributes("type")).toBe("datetime-local");
         expect(reach("at-control").attributes("type")).toBe("time");
         expect(reach("at-control").attributes("data-analytics-id")).toBe("form.at");
-        // The option fields carry the one bag on every option's own control.
         expect(wrapper.findAll('[data-testid="plan-option"]')).toHaveLength(2);
         expect(wrapper.findAll('[data-testid="tags-option"]')).toHaveLength(2);
         expect(wrapper.findAll('[data-testid="size-option"]')).toHaveLength(2);
@@ -3640,7 +3589,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const fieldset = wrapper.get("fieldset");
         expect(fieldset.text()).toContain("Assigned to");
         expect(wrapper.findAll('[data-oriel-select]')).toHaveLength(2);
-        // The empty state: no type chosen, so the record selector is disabled.
         expect(wrapper.get('[data-oriel-select="assignable_id"]').attributes("disabled")).toBeDefined();
         expect(wrapper.get('[data-oriel-select="assignable_type"]').attributes("disabled")).toBeUndefined();
     },
@@ -3703,7 +3651,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Interests");
         const boxes = wrapper.findAll('[data-slot="checkbox"]');
         expect(boxes).toHaveLength(3);
-        // default ["news"] seeds the first option checked.
         expect(boxes[0]!.attributes("aria-checked")).toBe("true");
     },
 
@@ -3715,7 +3662,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const group = wrapper.get('[role="group"][aria-labelledby]');
         const options = wrapper.findAll('[data-slot="checkbox-list-option"]');
 
-        // Across rows, as the fixture asks, each option described and ticked from the relation.
         expect(group.attributes("style")).toContain("grid-template-columns: repeat(2");
         expect(options.map((option) => option.get('[data-slot="field-description"]').text())).toEqual(["Project #1", "Project #2", "Project #3"]);
         expect(options[1]!.get('[role="checkbox"]').attributes("data-state")).toBe("checked");
@@ -3733,7 +3679,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(search.exists()).toBe(true);
         expect(wrapper.findAll('[data-slot="checkbox"]')).toHaveLength(3);
 
-        // bulkToggleable: the pair renders, labelled from the wire's translations.
         const buttonText = () => wrapper.findAll("button").map((button) => button.text());
         expect(buttonText()).toContain("Select all");
         expect(buttonText()).toContain("Deselect all");
@@ -3813,7 +3758,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
         const panels = wrapper.findAll('[data-slot="oriel-file-panel"]');
 
-        // The avatar is the circle layout and the banner the default one.
         expect(panels.map((panel) => panel.attributes("data-panel-layout"))).toEqual(["compact circle", "compact"]);
         expect(wrapper.findAll("input[type=file]")).toHaveLength(2);
     },
@@ -3826,15 +3770,12 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const keys = wrapper.findAll('[aria-label="Property"]');
         expect(keys).toHaveLength(1);
         expect((keys[0]!.element as HTMLInputElement).value).toBe("role");
-        // reorderable adds the grip.
         expect(wrapper.find('[aria-label="Reorder row"]').exists()).toBe(true);
 
-        // editableKeys, editableValues, addable, and deletable are all ABSENT
-        // here and must read TRUE, their v5 default: the row's key and value
-        // stay editable (never readonly), the add button renders with the
-        // wire's own label, and the remove button renders too. This is the
-        // positive control the "nodes/key-value-locked.json" suppressions
-        // below need: both buttons DO appear under the true default.
+        // editableKeys, editableValues, addable and deletable are all ABSENT here and must read
+        // TRUE, their v5 default: the key and value stay editable (never readonly), the add button
+        // renders with the wire's own label, and the remove button renders too. This is the
+        // positive control for the "nodes/key-value-locked.json" suppressions below.
         expect(keys[0]!.attributes("readonly")).toBeUndefined();
         expect(wrapper.find('[aria-label="Detail"]').attributes("readonly")).toBeUndefined();
         expect(wrapper.findAll("button").map((button) => button.text())).toContain("Add property");
@@ -3852,9 +3793,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Limits");
 
-        // No default rows and addable: false, so there is no button at all:
-        // nothing to add. The positive control (the button DOES render under
-        // its true default) is the "nodes/key-value.json" case above.
+        // No default rows and addable: false, so there is no button at all. The positive control is
+        // the "nodes/key-value.json" case above.
         expect(wrapper.findAll("button")).toHaveLength(0);
         expect(wrapper.findAll("input")).toHaveLength(0);
     },
@@ -3929,7 +3869,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const node = loadFixture<OrielNode>("nodes/builder-chrome.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
-        // Each opted-in control is present and named from the translations bag.
         expect(wrapper.find('[aria-label="Reorder block 1"]').exists()).toBe(true);
         expect(wrapper.find('[aria-label="Duplicate block 1"]').exists()).toBe(true);
         expect(wrapper.find('[aria-label="Collapse block 1"]').exists()).toBe(true);
@@ -3942,7 +3881,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             "Pull Quote 2",
         ]);
 
-        // Per-block columns() reaches the block's own field container.
         expect(wrapper.findAll('[data-slot="oriel-builder-item"]')[0]!.html()).toContain("grid");
     },
 
@@ -4030,7 +3968,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="oriel-repeater-item-label"]').map((label) => label.text()))
             .toEqual(["Kick-off", "Handover"]);
 
-        // Each opted-in control is present and named from the translations bag.
         expect(wrapper.find('[aria-label="Reorder item 1"]').exists()).toBe(true);
         expect(wrapper.find('[aria-label="Duplicate item 1"]').exists()).toBe(true);
         expect(wrapper.find('[aria-label="Collapse item 1"]').exists()).toBe(true);
@@ -4124,7 +4061,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(headers[1]!.text()).toContain("*");
         expect(headers[2]!.text()).not.toContain("*");
 
-        // The declared width and alignment land on the header cell.
         expect(headers[2]!.attributes("style")).toContain("width: 8rem");
         expect(headers[2]!.classes()).toContain("text-end");
 
@@ -4177,7 +4113,6 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("A long running…");
         expect(wrapper.text()).toContain("Short brief");
 
-        // Two copyable columns, each a real button named from the translation.
         const copyLabels = wrapper.findAll("button")
             .map((button) => button.attributes("aria-label"))
             .filter((label) => label !== undefined && label.startsWith("Copy "));
@@ -4284,14 +4219,12 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
         expect(wrapper.find('[data-slot="field-label"]').text()).toContain("Time slot");
-        // native is ABSENT here and must read TRUE, which is v5's own default for
-        // this field: the native control renders, and the vendored unit inputs do
-        // not.
+        // native is ABSENT here and must read TRUE, as in v5: the native control renders, and the
+        // vendored unit inputs do not.
         const input = wrapper.find('input[type="time"]');
         expect(input.exists()).toBe(true);
         expect(wrapper.findAll('input[type="number"]')).toHaveLength(0);
-        // minutesStep 15 with the seconds hidden is step="900" seconds, v5's own
-        // derivation.
+        // minutesStep 15 with the seconds hidden is step="900" seconds, as in v5.
         expect(input.attributes("step")).toBe("900");
     },
 
@@ -4393,10 +4326,9 @@ describe("fixture rendering", () => {
 
 
     it("keeps a fold per group when one is unfolded", async () => {
-        // The positive control the doctrine requires beside the suppression
-        // above: "no rows render" passes just as happily on a table that renders
-        // nothing at all, so unfolding one group has to bring its own rows back
-        // and only its own.
+        // Positive control beside the suppression above: "no rows render" passes just as happily on
+        // a table that renders nothing at all, so unfolding one group has to bring its own rows
+        // back and only its own.
         const node = loadFixture<OrielNode>("nodes/table-record-groups.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
 
