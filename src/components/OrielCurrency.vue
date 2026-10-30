@@ -136,7 +136,6 @@ const CurrencyControl = defineAsyncComponent({
         :slots="node?.slots"
     >
         <template #control="{ describedBy }">
-            <!-- The fallback path: no library, same value contract. -->
             <Input
                 v-if="unavailable"
                 :id="id"

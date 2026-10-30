@@ -121,7 +121,10 @@ export function actionSizeClass(size: unknown): string {
     return lookup(ACTION_SIZE_CLASS, size, "size");
 }
 
-/** The wire `iconSize` as a painted box. See ICON_SIZE_CLASS for why this is not `actionSizeClass`. */
+/**
+ * The wire `iconSize` as a painted box. See ICON_SIZE_CLASS for why this is not
+ * `actionSizeClass`.
+ */
 export function iconSizeClass(size: unknown): string {
     return lookup(ICON_SIZE_CLASS, size, "iconSize");
 }

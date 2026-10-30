@@ -16,7 +16,10 @@ import { isDev, type OrielNode } from "@/protocol";
  * retries, v5's rule.
  */
 const props = defineProps<{
-    /** The withheld container's own node: its key names it, and a new object means a new response. */
+    /**
+     * The withheld container's own node: its key names it, and a new object means a new
+     * response.
+     */
     node: OrielNode;
 }>();
 

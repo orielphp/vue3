@@ -17,9 +17,10 @@ interface ItemActionCollection {
 }
 
 /**
- * Posts an item action to its own handler: `{ _oriel_item: {field, index, state}, _oriel_arguments }`,
- * then applies the JSON answer over the enclosing form, as a form's own non-navigating save does.
- * One request per field at a time. Shared by the repeater and the builder.
+ * Posts an item action to its own handler: `{ _oriel_item: {field, index, state},
+ * _oriel_arguments }`, then applies the JSON answer over the enclosing form, as a form's own
+ * non-navigating save does. One request per field at a time. Shared by the repeater and the
+ * builder.
  */
 export function useItemActions(options: {
     field: () => string;
@@ -40,11 +41,13 @@ export function useItemActions(options: {
 
         const field = options.field();
 
-        // Errors already in the bag were read against the order of the submit that raised them, and
-        // taking a new snapshot would read them against this one, so this field's are retired first.
+        // Errors already in the bag were read against the order of the submit that raised them,
+        // and taking a new snapshot would read them against this one, so this field's are retired
+        // first.
         parent?.clearErrors(parent.errorKeysFor(field));
 
-        // The order the request leaves in, so a 422 keyed by an index reaches the item that held it.
+        // The order the request leaves in, so a 422 keyed by an index reaches the item that held
+        // it.
         options.collection.snapshot();
 
         const sent = options.collection.committedRows();

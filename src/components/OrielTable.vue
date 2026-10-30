@@ -376,9 +376,9 @@ watch(
     { immediate: true },
 );
 
-// A follow-up Inertia cancelled (a visit leaving the path cancels the async requests aimed at it) is asked
-// for again at the next response; its node may see no change of its own, since Inertia keeps a
-// deep-equal envelope's old object.
+// A follow-up Inertia cancelled (a visit leaving the path cancels the async requests aimed at
+// it) is asked for again at the next response; its node may see no change of its own, since
+// Inertia keeps a deep-equal envelope's old object.
 watch(
     () => deferredRegistry?.responses.value,
     () => {
@@ -542,7 +542,8 @@ const managerGroups = computed(() =>
 const sortableColumns = computed(() => columns.value.filter((column) => column.sortable === true));
 
 // The sort choices the stacked header offers: every sortable column the reader has not toggled
-// away, drawn or not at this width, since the sort is the server's and the viewport does not gate it.
+// away, drawn or not at this width, since the sort is the server's and the viewport does not
+// gate it.
 const stackedSortableColumns = computed(() =>
     sortableColumns.value.filter((column) => !isHidden(column.key)),
 );
@@ -643,10 +644,11 @@ function reorderAriaFor(label: string): string {
     return tr("reorderColumn", "Reorder :label").replaceAll(":label", label);
 }
 
-// A group moves as one block, by the grip on its heading. Its row holds a cell for every top-level
-// stop, so the drag reads the new order of the stops from that row; the same revert-then-drive-state
-// shape as the column drag, and the manager ignores anything that is not a permutation of the
-// stops, so a group cannot be split or a column dropped by a stray drop.
+// A group moves as one block, by the grip on its heading. Its row holds a cell for every
+// top-level stop, so the drag reads the new order of the stops from that row; the same
+// revert-then-drive-state shape as the column drag, and the manager ignores anything that is
+// not a permutation of the stops, so a group cannot be split or a column dropped by a stray
+// drop.
 let groupDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
 
 useSortable(groupRowRef, [], {
@@ -1255,9 +1257,10 @@ function seedPendingFilters(filters: TableFilterState[]): void {
     pendingFilters.value = pending;
 }
 
-// Reseeds the layout's filters from the applied wire state whenever its content becomes visible:
-// an overlay opening, a collapsible block expanding, or once on mount for the always-visible
-// layouts. The placed filters are always drawn, so they reseed whenever their applied state changes.
+// Reseeds the layout's filters from the applied wire state whenever its content becomes
+// visible: an overlay opening, a collapsible block expanding, or once on mount for the
+// always-visible layouts. The placed filters are always drawn, so they reseed whenever their
+// applied state changes.
 watch(filtersVisible, (visible) => {
     if (visible) {
         seedPendingFilters(panelFilters.value);
@@ -1304,8 +1307,6 @@ function onResetFiltersBuffer(): void {
     resetFilters();
 }
 
-// The resolved filtersFormColumns: the author's setting wins, else the layout family's default.
-// Passed to every OrielTableFilters mount's `columns` prop.
 const resolvedFiltersFormColumns = computed(() => resolveFiltersFormColumns(filtersLayout.value, props.filtersFormColumns));
 
 // The props every direct OrielTableFilters mount here shares; the toolbar builds its own for the

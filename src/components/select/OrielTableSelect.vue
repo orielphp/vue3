@@ -115,7 +115,10 @@ function guardClickAway(event: Event): void {
         </span>
         <span v-else-if="placeholder" class="text-muted-foreground" data-oriel-table-select-placeholder>{{ placeholder }}</span>
 
-        <!-- v5's trigger: a link while empty or multiple, a pencil button once filled; none while disabled. -->
+        <!--
+          v5's trigger: a link while empty or multiple, a pencil button once filled; none while
+          disabled.
+        -->
         <template v-if="!disabled">
             <Button v-if="!hasValue || multiple" type="button" variant="link" class="h-auto p-0" data-oriel-table-select-trigger @click="show">
                 {{ triggerLabel }}

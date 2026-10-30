@@ -146,7 +146,10 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         return descriptor === undefined ? undefined : { id: nextItemId++, ...descriptor, collapsed: false };
     }
 
-    /** The record key a row arrives carrying, read off it: identity lives on the item, never in the row. */
+    /**
+     * The record key a row arrives carrying, read off it: identity lives on the item, never in
+     * the row.
+     */
     function splitRecordKey(raw: TRow): { key: CollectionItem["recordKey"]; row: TRow } {
         if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
             return { key: undefined, row: raw };

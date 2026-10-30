@@ -408,7 +408,6 @@ function onTriggerClick(): void {
                 :tr="props.tr"
             />
 
-            <!-- The column manager sits at the tail of the right slot, after search and filters. -->
             <OrielColumnManager
                 v-if="props.columnManagerActive"
                 :columns="props.columnManagerColumns"

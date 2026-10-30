@@ -40,7 +40,10 @@ function phpTrim(value: string): string {
     return value.slice(start, end);
 }
 
-/** A colour the belt carries, trimmed, or undefined: a hex, a keyword or a numeric functional notation. */
+/**
+ * A colour the belt carries, trimmed, or undefined: a hex, a keyword or a numeric functional
+ * notation.
+ */
 export function cssColor(value: string | null | undefined): string | undefined {
     if (value === null || value === undefined) {
         return undefined;

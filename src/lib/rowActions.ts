@@ -35,12 +35,13 @@ function hasStringPrefill(modal: unknown): modal is { prefill: string } {
 
 /**
  * Returns a copy of the record action with the {key} placeholder in its url, action, modal
- * prefill and record replaced by the row's key, URL-encoded so a key with reserved characters stays one path
- * segment ("a/b" becomes "a%2Fb"). A group has no url, action or modal of its own, so the
- * substitution recurses into its children. The original node is never mutated.
+ * prefill and record replaced by the row's key, URL-encoded so a key with reserved
+ * characters stays one path segment ("a/b" becomes "a%2Fb"). A group has no url, action or
+ * modal of its own, so the substitution recurses into its children. The original node is
+ * never mutated.
  *
- * `outerKey` is the outer row of a table inside another table's row modal: every action naming
- * its row names that one too. `actionUrls` is the row's reserved `_actionUrls`.
+ * `outerKey` is the outer row of a table inside another table's row modal: every action
+ * naming its row names that one too. `actionUrls` is the row's reserved `_actionUrls`.
  */
 export function substituteRowActionKey(action: RowActionNode, key: string, outerKey?: string, actionUrls?: Record<string, string>): RowActionNode {
     const encoded = encodeURIComponent(key);

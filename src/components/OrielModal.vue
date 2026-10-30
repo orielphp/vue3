@@ -91,7 +91,8 @@ const answeredSlots = ref<OrielNode["slots"]>(undefined);
 // shape and nothing the client holds tells the two apart.
 const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
 const withheldForm = computed(() => record.value !== undefined && props.node.props?.formless !== true);
-// The outer row, for a row action of a table inside another table's row modal: named beside the row.
+// The outer row, for a row action of a table inside another table's row modal: named beside
+// the row.
 const outerRecord = computed(() => (typeof props.node.props?.outerRecord === "string" ? props.node.props.outerRecord : undefined));
 const awaitingRecord = computed(() => withheldForm.value && answeredFields.value === undefined);
 const recordFailed = ref(false);

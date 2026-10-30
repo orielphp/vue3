@@ -75,7 +75,10 @@ const props = withDefaults(
         collapsible?: boolean;
         collapsed?: boolean;
         cloneable?: boolean;
-        /** deleteAction(), cloneAction() and addAction() confirmations: present means confirm first. */
+        /**
+         * deleteAction(), cloneAction() and addAction() confirmations: present means confirm
+         * first.
+         */
         deleteConfirmation?: ItemConfirmation;
         cloneConfirmation?: ItemConfirmation;
         addConfirmation?: ItemConfirmation;
@@ -697,7 +700,9 @@ useSortable(
                             data-slot="oriel-repeater-cell"
                         >
                             <OrielNodeRenderer v-if="cell" :node="cell" />
-                            <!-- With no actions column, the row's Hidden values ride its last cell. -->
+                            <!--
+                              With no actions column, the row's Hidden values ride its last cell.
+                            -->
                             <template v-if="!hasActionsColumn && columnIndex === tableColumns.length - 1">
                                 <OrielNodeRenderer
                                     v-for="(hiddenNode, hiddenIndex) in hiddenNodesFor(entry)"

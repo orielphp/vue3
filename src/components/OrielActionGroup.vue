@@ -160,7 +160,6 @@ const tooltip = computed(() => {
     return iconOnly.value ? label.value : undefined;
 });
 
-// buttonGroup() draws the actions inline instead of this trigger and menu.
 const buttonGroup = computed(() => groupProps.value.buttonGroup === true);
 
 // The confirming action awaiting its dialog. The dialog renders outside the menu content, so

@@ -36,7 +36,9 @@ export interface DraftRule {
     /** The constraint name. Always set: a rule is created BY picking one. */
     type: string;
     operator: string;
-    /** Keyed by the operator's own setting names, relative (`text`, not `rules.0.settings.text`). */
+    /**
+     * Keyed by the operator's own setting names, relative (`text`, not `rules.0.settings.text`).
+     */
     settings: Record<string, string | string[]>;
 }
 

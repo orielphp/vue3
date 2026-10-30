@@ -50,7 +50,6 @@ const props = withDefaults(
         disabledDates?: string[];
         firstDayOfWeek?: number | null;
         locale?: string;
-        // Whether the seconds unit renders at all.
         seconds?: boolean;
         hoursStep?: number;
         minutesStep?: number;
@@ -266,8 +265,6 @@ const triggerLabel = computed(() => {
                     </PopoverTrigger>
                     <PopoverContent class="w-auto p-0">
                         <Calendar v-model="calendarValue" :layout="captionLayout" :min-value="minValue" :max-value="maxValue" :default-placeholder="tuners.defaultPlaceholder.value" :is-date-disabled="tuners.isDateDisabled.value" :week-starts-on="tuners.weekStartsOn.value as never" :locale="tuners.locale.value" @update:model-value="onCalendarPicked" />
-                        <!-- The time half sits under the calendar inside the same panel,
-                             so one popover holds the whole value. -->
                         <div class="border-t p-3">
                             <OrielTimeFields
                                 :model-value="timeValue"

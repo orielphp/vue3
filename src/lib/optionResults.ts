@@ -38,7 +38,10 @@ const handlers = new Map<string, OptionResultHandlers>();
 // selects watch the shared prop, and a repeated flash is a no-op.
 const seen = new Set<string>();
 
-/** A token the server's guard will accept: A-Z, a-z, 0-9, hyphen, underscore, 8 to 64 characters. */
+/**
+ * A token the server's guard will accept: A-Z, a-z, 0-9, hyphen, underscore, 8 to 64
+ * characters.
+ */
 export function mintCreatedOptionToken(): string {
     const uuid = globalThis.crypto?.randomUUID?.();
 
@@ -117,7 +120,10 @@ export function consumeOptionResults(arrivals: unknown, kind: OptionResultKind):
     }
 }
 
-/** Test seam: the registry and the seen set are module state, so a suite resets them between cases. */
+/**
+ * Test seam: the registry and the seen set are module state, so a suite resets them between
+ * cases.
+ */
 export function resetOptionResults(): void {
     handlers.clear();
     seen.clear();

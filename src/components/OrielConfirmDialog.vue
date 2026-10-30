@@ -96,7 +96,10 @@ const emit = defineEmits<{ confirm: [] }>();
             <AlertDialogDescription v-if="props.description">{{ props.description }}</AlertDialogDescription>
             <AlertDialogDescription v-else class="sr-only">Please confirm this action.</AlertDialogDescription>
         </AlertDialogHeader>
-        <!-- Content, then content footer, v5's order, each an ordinary node list through the registry. -->
+        <!--
+          Content, then content footer, v5's order, each an ordinary node list through the
+          registry.
+        -->
         <div v-if="content.length > 0" class="flex flex-col gap-4" data-slot="modal-content">
             <OrielNodeRenderer v-for="(contentNode, index) in content" :key="contentNode.key ?? index" :node="contentNode" />
         </div>
@@ -104,7 +107,9 @@ const emit = defineEmits<{ confirm: [] }>();
             <OrielNodeRenderer v-for="(footerNode, index) in contentFooter" :key="footerNode.key ?? index" :node="footerNode" />
         </div>
         <AlertDialogFooter>
-            <!-- Footer actions before the decline, as a modal draws its extras beside its submit. -->
+            <!--
+              Footer actions before the decline, as a modal draws its extras beside its submit.
+            -->
             <OrielNodeRenderer v-for="(actionNode, index) in footerActions" :key="actionNode.key ?? index" :node="actionNode" />
             <AlertDialogCancel v-if="!props.hideCancelAction">{{ props.cancelLabel ?? "Cancel" }}</AlertDialogCancel>
             <AlertDialogAction :variant="props.surface.variant" :class="props.surface.class" @click="emit('confirm')">

@@ -81,7 +81,10 @@ export interface SavedViewItem {
     default?: true;
     /** Drawn as a link in the shortcut bar above the content. */
     shortcut?: true;
-    /** The server's verdict that this reader may not delete the view, so no delete control is drawn. */
+    /**
+     * The server's verdict that this reader may not delete the view, so no delete control is
+     * drawn.
+     */
     undeletable?: true;
     /**
      * The view's column payload, present only on a view that opted in. `{}` means "reset to the

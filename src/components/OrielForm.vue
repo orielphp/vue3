@@ -644,7 +644,6 @@ function postScoped(
     );
 }
 
-/** This form's identity in the page's lane. */
 const laneOwner = {};
 
 /** This form's round trips outside the page's lane still on the server. */

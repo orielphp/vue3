@@ -87,8 +87,6 @@ const series = computed(() => props.datasets ?? []);
  */
 const isEmpty = computed(() => series.value.every((dataset) => (dataset.data?.length ?? 0) === 0));
 
-// The heading falls back to the localized `no_data` string, so the author's text is an override
-// rather than the only source.
 const emptyHeading = computed(() => props.emptyStateHeading ?? tableChrome.value.no_data);
 const emptyIcon = computed(() => (props.emptyStateIcon === undefined ? null : resolveIcon(props.emptyStateIcon)));
 

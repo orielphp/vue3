@@ -103,7 +103,6 @@ const surface = computed(() => {
         : withVariant;
 });
 
-// A badge with no value renders nothing rather than an empty pill.
 const badge = computed(() => {
     const value = actionProps.value.badge;
 
@@ -290,7 +289,10 @@ function act(): void {
         />
     </AlertDialog>
 
-    <!-- type="button": a modal's footer sits inside its form, and an action is never that form's submit. -->
+    <!--
+      type="button": a modal's footer sits inside its form, and an action is never that form's
+      submit.
+    -->
     <OrielActionTooltip v-else :text="tooltip">
         <Button
             ref="trigger"

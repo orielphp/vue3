@@ -4,7 +4,10 @@
  * does something with it: an `href`, an `img` source, a fetch.
  */
 
-/** Types a browser runs as a page when they are opened, so an open link is never drawn for one. An unknown type counts: the denylist fails closed. */
+/**
+ * Types a browser runs as a page when they are opened, so an open link is never drawn for
+ * one. An unknown type counts: the denylist fails closed.
+ */
 const ACTIVE_CONTENT = /(^|\/)(x?html|xml|svg)|\+xml$|^image\/svg/;
 
 export function isActiveContent(mime: string | undefined): boolean {

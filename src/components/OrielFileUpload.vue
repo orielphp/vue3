@@ -192,7 +192,10 @@ function thumbnailFor(row: Row): string | undefined {
     return row.objectUrl ?? safeFileUrl(row.descriptor?.url);
 }
 
-/** Where a link or a download for the row points: its descriptor's URL, or its own bytes while it is only in this page. */
+/**
+ * Where a link or a download for the row points: its descriptor's URL, or its own bytes while
+ * it is only in this page.
+ */
 function linkFor(row: Row): string | undefined {
     return row.descriptor?.url !== undefined ? safeFileUrl(row.descriptor.url) : row.objectUrl;
 }
@@ -215,7 +218,6 @@ function releaseObjectUrl(row: Row): void {
     }
 }
 
-// The wire's descriptors seed the rows: nothing here asks the server what it already said.
 const rows = ref<Row[]>((props.files ?? []).map((descriptor) => ({
     id: nextRowId++,
     name: descriptor.name,
@@ -595,7 +597,6 @@ function remove(row: Row): void {
     commitFromRows();
 }
 
-/** A settled file may be removed unless deletable(false); a file still uploading may always be cancelled. */
 const canRemove = (row: Row): boolean => row.state !== "settled" || props.deletable;
 
 // An object URL pins its blob until revoked, so the row revokes its own.
@@ -851,9 +852,9 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
                   keyboard path is the control.
                 -->
                 <!--
-                  Hidden rather than dimmed once the field is full: a full single-file field would
-                  otherwise show a live-looking "Choose a file" panel that does nothing. Removing the
-                  file brings it back.
+                  Hidden rather than dimmed once the field is full: a full single-file field
+                  would otherwise show a live-looking "Choose a file" panel that does nothing.
+                  Removing the file brings it back.
                 -->
                 <label
                     v-if="!atCapacity"

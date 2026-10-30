@@ -29,8 +29,8 @@ interface CellColumn {
     // both share.
     imageWidth?: string;
     imageHeight?: string;
-    // The author's raw bag for each <img>, bound after the renderer's own attributes so the author's
-    // key wins, as the bag rule has it.
+    // The author's raw bag for each <img>, bound after the renderer's own attributes so the
+    // author's key wins, as the bag rule has it.
     extraImgAttributes?: Record<string, unknown>;
     copyable?: boolean;
     copyMessage?: string;
@@ -258,9 +258,10 @@ const overflowClass = computed<string[]>(() => [
 ]);
 
 /**
- * The tooltip over an icon, colour or image cell, in the same focusable span the text cell uses. A
- * copyable swatch is already a button, so its trigger stays out of the tab order rather than adding
- * a second stop; reaching the swatch button's own focus needs the colour cell to become the trigger.
+ * The tooltip over an icon, colour or image cell, in the same focusable span the text cell
+ * uses. A copyable swatch is already a button, so its trigger stays out of the tab order
+ * rather than adding a second stop; reaching the swatch button's own focus needs the colour
+ * cell to become the trigger.
  */
 const visualCell = computed<boolean>(
     () => kind.value === "icon" || kind.value === "color" || (kind.value === "image" && (stackedImages.value.length > 0 || imageSrc.value !== undefined)),
@@ -313,8 +314,8 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
 
         <!--
           Stacked images: later images paint over earlier ones by DOM order alone, no z-index or
-          reversal, as v5 draws. The overflow pill is the last sibling in the same row, so it inherits
-          the overlap and the ring.
+          reversal, as v5 draws. The overflow pill is the last sibling in the same row, so it
+          inherits the overlap and the ring.
         -->
         <div v-else-if="kind === 'image' && stackedImages.length > 0" :class="stackClass" data-slot="table-image-stack">
             <img

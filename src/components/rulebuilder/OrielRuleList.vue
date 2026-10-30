@@ -132,7 +132,6 @@ function removeAlternative(position: number, groupPosition: number): void {
     });
 }
 
-/** This row's applier, narrowed from the list's to the one leaf it edits. */
 function ruleMutator(position: number): (apply: (rule: DraftRule) => void) => void {
     return (apply) => props.mutate((nodes) => {
         const node = nodes[position];

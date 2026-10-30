@@ -98,7 +98,10 @@ const open = ref(false);
 const labelId = useId();
 const listbox = ref<{ highlightedElement: HTMLElement | null } | null>(null);
 
-/** A filtered-out entry leaves reka's highlight on a detached node, which activedescendant would name. */
+/**
+ * A filtered-out entry leaves reka's highlight on a detached node, which activedescendant
+ * would name.
+ */
 watch(visibleEntries, async () => {
     await nextTick();
 
@@ -196,7 +199,9 @@ function onPick(event: Event, template: OrielNode): void {
                 </ListboxContent>
             </ListboxRoot>
 
-            <!-- Always mounted, so the announcement is a change to a region that already exists. -->
+            <!--
+              Always mounted, so the announcement is a change to a region that already exists.
+            -->
             <div
                 role="status"
                 aria-live="polite"

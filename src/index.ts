@@ -13,7 +13,6 @@ export type { OrielEnvelope, OrielNode } from "./protocol";
 export { REACTIVE_KEY, SUPPORTED_PROTOCOL } from "./protocol";
 export type { OrielRegistry } from "./registry";
 export { createDefaultRegistry, createRegistry } from "./registry";
-// A host extends the curated icon registry with registerIcons().
 export { registerIcons, resolveIcon } from "@/lib/iconRegistry";
 // The Chart.js plugin seam. A plugin is a JavaScript object with hook functions, so it has no wire
 // shape; v5's answer is a JavaScript registration too.

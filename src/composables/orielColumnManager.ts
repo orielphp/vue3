@@ -193,8 +193,9 @@ export function useColumnManager<T extends ManagerColumn>(
 
     let orderAtGrab: string[] | null = null;
 
-    // A change made while something is grabbed (a reset, a drag, a view, the grabbed control leaving
-    // the run) ends the grab without restoring, so Escape can never undo what came after it.
+    // A change made while something is grabbed (a reset, a drag, a view, the grabbed control
+    // leaving the run) ends the grab without restoring, so Escape can never undo what came
+    // after it.
     function releaseGrab(): void {
         grabbedKey.value = null;
         grabbedGroup.value = null;
@@ -231,9 +232,9 @@ export function useColumnManager<T extends ManagerColumn>(
         }
     }
 
-    // The host is told only of a state it does not hold yet, once per task: a reset or a view writes
-    // the order and the hidden set in two steps, hydration writes what the host already holds, and
-    // a keyboard move that comes back to where it started sends nothing.
+    // The host is told only of a state it does not hold yet, once per task: a reset or a view
+    // writes the order and the hidden set in two steps, hydration writes what the host already
+    // holds, and a keyboard move that comes back to where it started sends nothing.
     let hostState: string | null = null;
     let saveQueued = false;
 
@@ -300,10 +301,10 @@ export function useColumnManager<T extends ManagerColumn>(
         return keepsGroupsWhole(keys) ? keys : declarationOrder();
     }
 
-    // A stored or viewed order read against the live columns: a key that no longer exists or repeats
-    // is dropped, and a column the order leaves out is seated after the last present member of its
-    // own group, so a view that predates a new member keeps its group, and any other goes to the
-    // tail in declaration order.
+    // A stored or viewed order read against the live columns: a key that no longer exists or
+    // repeats is dropped, and a column the order leaves out is seated after the last present
+    // member of its own group, so a view that predates a new member keeps its group, and any
+    // other goes to the tail in declaration order.
     function reconcileOrder(stored: readonly string[]): string[] {
         const present = new Set(declarationOrder());
         const result = [...new Set(stored.filter((key) => present.has(key)))];
@@ -514,10 +515,10 @@ export function useColumnManager<T extends ManagerColumn>(
         weave(sequence);
     }
 
-    // Applies a new order of the run's stops (the group row's drag result). An id that names no stop
-    // is ignored here, and a list that repeats or leaves out a stop flattens to a sequence the run's
-    // own permutation check refuses, so a stray drag, or an id naming a member inside a group, can
-    // never split a group or drop a column.
+    // Applies a new order of the run's stops (the group row's drag result). An id that names no
+    // stop is ignored here, and a list that repeats or leaves out a stop flattens to a sequence
+    // the run's own permutation check refuses, so a stray drag, or an id naming a member inside
+    // a group, can never split a group or drop a column.
     function applyBlockOrder(ids: string[]): void {
         releaseGrab();
         placeBlocks(ids);
@@ -610,8 +611,9 @@ export function useColumnManager<T extends ManagerColumn>(
             return;
         }
 
-        // Refused by every slot: say where the column still is. Cleared first and rewritten on the next task, so a
-        // live region reads the message again even when it is the one already showing.
+        // Refused by every slot: say where the column still is. Cleared first and rewritten on the
+        // next task, so a live region reads the message again even when it is the one already
+        // showing.
         announcement.value = "";
         setTimeout(() => {
             if (grabbedKey.value === key) {

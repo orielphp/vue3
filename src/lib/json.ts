@@ -53,7 +53,10 @@ function preservesBigIntegers(): boolean {
     return preserves;
 }
 
-/** With the host's option on, an integer JSON.parse would round comes back as the exact BigInt, as Inertia revives a page prop. */
+/**
+ * With the host's option on, an integer JSON.parse would round comes back as the exact
+ * BigInt, as Inertia revives a page prop.
+ */
 export function parseJson(text: string): unknown {
     if (! preservesBigIntegers()) {
         return JSON.parse(text);

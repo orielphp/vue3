@@ -20,7 +20,10 @@ type OptionValue = string | number | boolean | bigint;
 interface CheckboxOption {
     value: OptionValue;
     label: string;
-    /** disableOptionWhen(): listed but not pickable, and left alone by both bulk toggles. Positive-only. */
+    /**
+     * disableOptionWhen(): listed but not pickable, and left alone by both bulk toggles.
+     * Positive-only.
+     */
     disabled?: boolean;
 }
 
@@ -228,7 +231,10 @@ function deselectAll(): void {
             >
                 {{ noResultsLabel }}
             </p>
-            <!-- A column-flowing option is kept whole and spaced by its own margin, as columns have no row gap. -->
+            <!--
+              A column-flowing option is kept whole and spaced by its own margin, as columns have no
+              row gap.
+            -->
             <div
                 v-for="option in filteredOptions"
                 :key="String(option.value)"

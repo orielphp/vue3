@@ -7,7 +7,10 @@ import { type DateValue, parseDate } from "@internationalized/date";
  * wire, and the normalisation of a control's output into that shape.
  */
 
-/** The wire's time tuners. Absent values read as their v5 defaults (seconds shown, a 1-unit step). */
+/**
+ * The wire's time tuners. Absent values read as their v5 defaults (seconds shown, a 1-unit
+ * step).
+ */
 export interface TimeTuners {
     seconds: boolean;
     hoursStep?: number;

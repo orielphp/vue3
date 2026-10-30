@@ -11,7 +11,7 @@
  */
 export const DISPLAY_BELT_LINK_SCHEMES = ["http", "https", "mailto"];
 
-/** Tiptap's own pattern (its `helpers/whitespace.ts`), so the scheme read here sees the string its validator matched. */
+/** Tiptap's own pattern, so the scheme read here sees the string its validator matched. */
 const UNICODE_WHITESPACE = /[\0- \xA0\u1680\u180E\u2000-\u2029\u205F\u3000]/g;
 
 export function isDisplayBeltUri(url: string, defaultValidate: (candidate: string) => boolean): boolean {

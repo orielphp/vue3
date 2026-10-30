@@ -73,7 +73,6 @@ function isSelected(value: ToggleOption["value"]): boolean {
     return props.multiple === true ? (Array.isArray(model.value) ? model.value.includes(value) : false) : model.value === value;
 }
 
-/** The field's disabled() or the option's own disableOptionWhen(). */
 function isOff(option: ToggleOption): boolean {
     return props.disabled === true || option.disabled === true;
 }
@@ -157,7 +156,10 @@ const containerClass = computed(() => {
  */
 const truncates = computed(() => props.grouped !== true && props.inline !== true);
 
-/** v5 fills `columns(n)` down each column (CSS multi-column) unless told `row`; never inline or grouped. */
+/**
+ * v5 fills `columns(n)` down each column (CSS multi-column) unless told `row`; never inline
+ * or grouped.
+ */
 const flowsDown = computed(() => truncates.value && (props.columns ?? 1) > 1 && props.gridDirection !== "row");
 
 const optionWrapperClass = computed(() => {

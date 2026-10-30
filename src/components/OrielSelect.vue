@@ -104,8 +104,6 @@ const fallback = props.multiple ? (Array.isArray(props.default) ? props.default 
 const { model, error, errors, validate } = useOrielField<unknown>(() => props.name, fallback);
 const hasError = computed(() => errors.value.length > 0);
 
-// The selected values, normalized: a multiple select holds a list, a single select one scalar
-// mapped to a zero-or-one list.
 const values = computed<Array<string | number | bigint>>(() => {
     if (props.multiple) {
         return Array.isArray(model.value) ? (model.value as Array<string | number | bigint>) : [];
@@ -219,7 +217,6 @@ const combo = useOptionsCombobox({
     query,
     showWhenEmpty: () => true,
     contains,
-    // A multi-select hides chosen options; a single select keeps them listed.
     excludeSelected: () => props.multiple ?? false,
     asyncActive: () => async.active.value,
 });
@@ -456,7 +453,6 @@ watch(
 
 onBeforeUnmount(releaseToken);
 
-// The combobox model reka binds: an array under multiple, a scalar otherwise.
 const comboModel = computed<unknown>({
     get: () => (props.multiple ? values.value : (selected.value ?? null)),
     set: (value) => {

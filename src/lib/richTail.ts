@@ -9,7 +9,10 @@ import { clampAlt, colorStyle, cssColor, dimension, gridBreakpoint, gridTrack, i
 
 type Attributes = Record<string, unknown>;
 
-/** The class tokens the server's `AlignmentClassSanitizer::ALIASES` reads as Oriel's: v5's own names, accepted on parse only. */
+/**
+ * The class tokens the server's `AlignmentClassSanitizer::ALIASES` reads as Oriel's: v5's
+ * own names, accepted on parse only.
+ */
 const hasClass = (element: HTMLElement, oriel: string, v5: string): boolean => element.classList.contains(oriel) || element.classList.contains(v5);
 
 export interface TailDependencies {

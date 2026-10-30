@@ -86,7 +86,8 @@ const alignClass = computed<string>(() => {
     return declared ?? (props.leading === true ? "justify-start" : "justify-end");
 });
 
-// The square only for an icon-only trigger (OrielActionGroup's own test), so a label keeps its width.
+// The square only for an icon-only trigger (OrielActionGroup's own test), so a label keeps
+// its width.
 function rowGroupClass(group: RowActionNode): string {
     const iconOnly = group.props?.label === undefined || group.props?.variant === "iconButton";
 

@@ -26,7 +26,6 @@ const props = withDefaults(defineProps<{
     collapsed?: boolean;
     persistCollapsed?: boolean;
     columns?: number | Record<string, unknown>;
-    /** The container chrome. */
     icon?: string;
     iconColor?: string;
     iconSize?: string;

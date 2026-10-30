@@ -273,7 +273,6 @@ function addBlock(template: OrielNode): void {
     collection.addItem(template);
 }
 
-/** The same add, landing after the block it sits under. */
 function addBlockAfter(position: number, template: OrielNode): void {
     collection.addItemAt(position, template);
 }
@@ -412,7 +411,10 @@ useSortable(
 </script>
 
 <template>
-    <!-- data-oriel-builder carries the field name, one anchor per field, as data-oriel-repeater does. -->
+    <!--
+      data-oriel-builder carries the field name, one anchor per field, as data-oriel-repeater
+      does.
+    -->
     <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-builder" :data-oriel-builder="name">
         <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
             {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>

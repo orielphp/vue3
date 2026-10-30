@@ -53,7 +53,6 @@ const byLengthDescending = computed(() =>
     [...countries.value].sort((a, b) => b.dial.length - a.dial.length),
 );
 
-/** The dial code a stored value starts with, or undefined when it starts with none. */
 const matchedDial = computed<string | undefined>(() => {
     if (!model.value.startsWith("+")) {
         return undefined;

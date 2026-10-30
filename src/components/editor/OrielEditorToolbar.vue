@@ -108,10 +108,9 @@ function onKeydown(event: KeyboardEvent, button: string) {
 }
 
 /**
- * `mousedown.prevent` on every button, a correctness fix: a pointer press moves focus out of the
- * editing surface before the click handler runs, and a WYSIWYG command applies to the selection
- * that press destroyed, so a selected word clicked Bold stayed unbolded. Preventing the default
- * keeps focus and selection; keyboard focus is unaffected.
+ * `mousedown.prevent` on every button: a pointer press moves focus out of the editing surface
+ * before the click handler runs, and a WYSIWYG command applies to the selection that press
+ * destroyed. Preventing the default keeps focus and selection; keyboard focus is unaffected.
  */
 function onActivate(button: string) {
     activeIndex.value = Math.max(0, flat.value.indexOf(button));

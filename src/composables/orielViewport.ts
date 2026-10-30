@@ -46,7 +46,10 @@ function unsubscribe(): void {
     listeners.clear();
 }
 
-/** Test seam: the listeners and their count are module state, which a test that mounts without unmounting leaves behind. */
+/**
+ * Test seam: the listeners and their count are module state, which a test that mounts
+ * without unmounting leaves behind.
+ */
 export function resetViewport(): void {
     for (const { list, handler } of listeners.values()) {
         list.removeEventListener("change", handler);

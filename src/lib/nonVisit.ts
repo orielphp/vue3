@@ -141,7 +141,10 @@ export function classifyFailure(error: unknown, now: number = Date.now()): NonVi
 
 type TransportConfig = Parameters<ReturnType<typeof http.getClient>["request"]>[0];
 
-/** An unparseable url keeps the default route, so only a url that plainly leaves the page origin is rerouted. */
+/**
+ * An unparseable url keeps the default route, so only a url that plainly leaves the page
+ * origin is rerouted.
+ */
 function isCrossOrigin(url: string): boolean {
     try {
         return new URL(url, window.location.href).origin !== window.location.origin;
@@ -180,7 +183,6 @@ function dispatch(config: TransportConfig): Promise<{ data: string }> {
     return isCrossOrigin(config.url) ? requestWithoutCredentials(config) : http.getClient().request(config);
 }
 
-/** The verbs Inertia's client accepts. */
 export type NonVisitMethod = "get" | "post" | "put" | "patch" | "delete";
 
 /**

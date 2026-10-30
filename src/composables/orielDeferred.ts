@@ -75,9 +75,9 @@ export interface OrielDeferredRegistry {
     supersede(only: string[] | undefined): void;
     /**
      * Whether a follow-up naming this key was cancelled before landing, by Inertia (a visit
-     * leaving the path cancels the async requests aimed at that path) or by a supersede whose visit never answered.
-     * A still-withheld node asks again at the next response while its key is owed. A follow-up
-     * that failed leaves nothing owed: that node waits for the next visit.
+     * leaving the path cancels the async requests aimed at that path) or by a supersede whose
+     * visit never answered. A still-withheld node asks again at the next response while its key
+     * is owed. A follow-up that failed leaves nothing owed: that node waits for the next visit.
      */
     isOwed(key: string): boolean;
     /**

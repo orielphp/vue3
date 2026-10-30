@@ -17,7 +17,6 @@ export interface OrielEnvelope {
     schema: OrielNode;
 }
 
-/** The protocol version this renderer declares. */
 export const SUPPORTED_PROTOCOL = 1;
 
 /**
@@ -57,11 +56,11 @@ export const REACTIVE_REGION = "region";
 export const REACTIVE_RECORD = "record";
 
 /**
- * The payload member naming the outer row, beside `record`, for a row action of a table inside
- * another table's row modal, matching `Oriel\Oriel\Page::REACTIVE_OUTER_RECORD_KEY`. The table's
- * node names the outer row as its own `record`, filled by the outer row's substitution, and hands it
- * to each of its rows' actions that names its row, so the server asks the outer row action about
- * the outer row before it answers the inner one.
+ * The payload member naming the outer row, beside `record`, for a row action of a table
+ * inside another table's row modal, matching `Oriel\Oriel\Page::REACTIVE_OUTER_RECORD_KEY`.
+ * The table's node names the outer row as its own `record`, filled by the outer row's
+ * substitution, and hands it to each of its rows' actions that names its row, so the server
+ * asks the outer row action about the outer row before it answers the inner one.
  */
 export const REACTIVE_OUTER_RECORD = "outerRecord";
 

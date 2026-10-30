@@ -26,7 +26,10 @@ const KNOWN_LAYOUTS: readonly string[] = [
     "after-content-collapsible",
 ];
 
-/** The wire's filtersLayout; an absent or unknown value falls back to dropdown, Filament's default. */
+/**
+ * The wire's filtersLayout; an absent or unknown value falls back to dropdown, Filament's
+ * default.
+ */
 export function resolveFiltersLayout(value: string | undefined): FiltersLayout {
     return value !== undefined && KNOWN_LAYOUTS.includes(value) ? (value as FiltersLayout) : "dropdown";
 }

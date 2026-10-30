@@ -109,7 +109,10 @@ const props = defineProps<OrielFieldProps & {
     editableImageAlt?: boolean;
     stickyToolbar?: boolean;
     stickyPanels?: boolean;
-    /** A length or a bare custom property; core refuses anything else, because it reaches a style. */
+    /**
+     * A length or a bare custom property; core refuses anything else, because it reaches a
+     * style.
+     */
     stickyOffset?: string;
     /**
      * Chrome resolved on the server. The English fallbacks let a hand-built node (a test, a
@@ -882,7 +885,10 @@ function removeColor() {
     run((c) => (widen ? c.extendMarkRange("textColor") : c).unsetTextColor());
 }
 
-/** The picker's value: the stored colour when it is a hex, else black, which `type=color` requires. */
+/**
+ * The picker's value: the stored colour when it is a hex, else black, which `type=color`
+ * requires.
+ */
 const customPickerValue = computed(() => (/^#[0-9a-f]{6}$/i.test(currentColor.value ?? "") ? (currentColor.value as string) : "#000000"));
 
 // Columns: v5's preset list, breakpoint, count and the asymmetric pair.
@@ -927,7 +933,10 @@ function applyGridPreset() {
     gridEnd.value = preset.end ?? gridEnd.value;
 }
 
-/** The two widths share the twelve tracks the stylesheet defines, so each is capped by the other. */
+/**
+ * The two widths share the twelve tracks the stylesheet defines, so each is capped by the
+ * other.
+ */
 function clampSpans(changed: "start" | "end") {
     const clamp = (value: number, max: number) => Math.min(Math.max(Math.trunc(value) || 1, 1), max);
 
