@@ -12,16 +12,9 @@ on:
 permissions:
   contents: read
 
-# VERIFIED ON A REAL DEPENDABOT RUN: the Dependabot PR row below. The run on
-# Dependabot PR #6 showed the secret present, the guard and the reduced lane both
-# skipped, and the siblings checked out at main. Also verified: the expressions
-# parse and use legal contexts (actionlint, with negative controls confirming it
-# rejects `secrets` in a step-level `if:` and both `secrets` and `env` in a
-# job-level one, which is why the secret is mapped to `env` below), and the
-# reduced-lane command covers 1338 of 1482 tests.
-#
-# STILL UNVERIFIED: the push row with a lapsed PAT, the Dependabot row with no
-# secret set, and the fork PR row. Truth table, to check against a real run:
+# The sibling gate by context. Checked on a real Dependabot run: the secret present, the guard
+# and the reduced lane both skipped, the siblings checked out at main. Still unverified: the
+# push row with a lapsed PAT, the Dependabot row with no secret set, and the fork PR row.
 #
 #   context                            token  sibling checkout  guard   tests
 #   push (secret present)              set    runs              skips   full
@@ -34,11 +27,9 @@ jobs:
   build:
     timeout-minutes: 30
     runs-on: ubuntu-latest
-    # Mapped to a job-level env var on purpose: the `secrets` context is NOT
-    # available in a step-level `if:`, and mapping a secret to `env` is GitHub's
-    # own documented way round that ("Conditionally run steps based on secrets",
-    # workflow-syntax reference). Reading it here does not leak it: `env` holds
-    # the value, and only the steps that reference it below ever see it.
+    # Mapped to a job-level env var because the `secrets` context is not available in a
+    # step-level `if:` (GitHub's documented way round it). `env` holds the value, and only the
+    # steps that reference it below see it.
     env:
       SIBLING_TOKEN: ${{ secrets.ORIEL_CHECKOUT_TOKEN }}
     steps:
@@ -48,28 +39,18 @@ jobs:
           path: oriel-vue3
           persist-credentials: false
 
-      # Fixtures seam (ADR-0001): the renderer's fixture-rendering tests read
-      # Oriel's JSON fixtures, which live in the core package. Check the core out
-      # as a sibling and point ORIEL_FIXTURES_DIR at it (the env-var seam) rather
-      # than relying on the default ../oriel/fixtures relative path. Pinned to
-      # core main pre-1.0.
+      # The fixture-rendering tests read Oriel's JSON fixtures, which live in the core package:
+      # check the core out as a sibling and point ORIEL_FIXTURES_DIR at it rather than relying
+      # on the default ../oriel/fixtures path. Pinned to core main.
       #
-      # Cross-repo token note (same as the playground CI): the default
-      # GITHUB_TOKEN cannot read a different private repo, so while
-      # orielphp/oriel is private this checkout resolves the token fallback below
-      # to the ORIEL_CHECKOUT_TOKEN secret (a fine-grained read-only PAT). See
-      # the CLAUDE.md CI section (ADR-0023 amendment).
+      # The default GITHUB_TOKEN cannot read a different private repo, so this checkout's token
+      # fallback resolves to the ORIEL_CHECKOUT_TOKEN secret (a fine-grained read-only PAT).
       #
-      # WHY THIS STEP IS GATED, and it is not the `||` fallback doing the work.
-      # A SECRETLESS CONTEXT gets no repository secret at all, so the `||` falls
-      # through to a token that cannot read a private sibling and the step dies
-      # with `fatal: repository 'https://github.com/orielphp/oriel/' not found`
-      # before any test runs. Two contexts are secretless: a Dependabot pull
-      # request (GitHub treats it as coming from a fork and gives it the separate
-      # DEPENDABOT secrets store, not this one) and a fork pull request. That is
-      # not hypothetical — it held three renderer Dependabot PRs red for weeks,
-      # one of them a security bump, with the same workflow green on `push` at the
-      # same SHA as the positive control.
+      # The step is gated rather than left to the `||` fallback. A secretless context (a
+      # Dependabot pull request, which GitHub treats as coming from a fork and hands the
+      # separate Dependabot secrets store, or a fork pull request) gets no repository secret, so
+      # the `||` falls through to a token that cannot read a private sibling and the step dies
+      # with `fatal: repository 'https://github.com/orielphp/oriel/' not found` before any test.
       - name: Checkout oriel (fixtures source)
         if: env.SIBLING_TOKEN != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,23 +61,18 @@ jobs:
           token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}
           persist-credentials: false
 
-      # THE LOUD HALF OF THE GATE. Skipping quietly is right where absence is
-      # EXPECTED (Dependabot, forks) and wrong everywhere else: ADR-0023's own
-      # trade-off note says the fine-grained PAT expires and "CI breaks silently
-      # when it lapses", and a bare presence gate would turn that silent break
-      # into a PASSING reduced lane, which is strictly worse than today's red.
-      # So absence in a context that should have had the secret fails here.
+      # The loud half of the gate. Skipping quietly is right where absence is expected
+      # (Dependabot, forks) and wrong everywhere else: the fine-grained PAT expires, and a bare
+      # presence gate would turn that silent break into a passing reduced lane. So absence in a
+      # context that should have had the secret fails here.
       #
-      # `github.event.pull_request.user.login` rather than `github.actor`: it is
-      # the PR author and is immutable, where `github.actor` becomes whoever
-      # clicked re-run. It is also the expression GitHub's own Dependabot docs use
-      # and the one `orielphp/oriel`'s dependabot-auto-merge.yml:14 already uses.
-      # On a `push` the field is null, so the comparison is true and the guard
-      # stays armed, which is what a lapsed PAT needs.
+      # `github.event.pull_request.user.login` rather than `github.actor`: it is the PR author
+      # and immutable, where `github.actor` becomes whoever clicked re-run. On a `push` the
+      # field is null, so the comparison is true and the guard stays armed, which a lapsed PAT
+      # needs.
       #
-      # A Dependabot PR is NOT a fork PR: its branch lives in this repo
-      # (`dependabot/npm_and_yarn/...`), so `head.repo.fork` is false for it and
-      # the two conditions are genuinely separate rather than redundant.
+      # A Dependabot PR is not a fork PR: its branch lives in this repo, so `head.repo.fork` is
+      # false for it and the two conditions are separate rather than redundant.
       - name: Sibling token missing where one was expected
         if: env.SIBLING_TOKEN == '' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.head.repo.fork != true
         run: |
@@ -134,23 +110,16 @@ jobs:
           ORIEL_FIXTURES_DIR: ${{ github.workspace }}/oriel/fixtures
         run: npm run test
 
-      # THE REDUCED LANE, and its contents are stated rather than implied.
-      # Only three test files read the sibling's fixtures through the ADR-0001
-      # seam (`tests/fixtures.ts` is imported by fixture-rendering, ruleTree and
-      # smoke, and by nothing else). Excluding them leaves 1338 of 1482 tests
-      # across 79 of 82 files, measured 2026-09-07, not estimated.
+      # The reduced lane. Only three test files read the sibling's fixtures (`tests/fixtures.ts`
+      # is imported by fixture-rendering, ruleTree and smoke, and by nothing else), so excluding
+      # them leaves every other test.
       #
-      # WHAT THIS LANE PROVES: lint, typecheck, the build with its dist alias and
-      # class guards, the reka-ui externalisation check, and every unit and
-      # component test that does not read a fixture.
-      #
-      # WHAT IT DOES NOT PROVE, stated plainly because a green here would
-      # otherwise read as full coverage: FIXTURE CONFORMANCE. Fixtures are the
-      # protocol spec (CLAUDE.md: "Fixtures are the spec"), so this lane cannot
-      # tell you the renderer still renders the wire tree Oriel serialises. For a
-      # dependency bump that is a well-matched trade, because a JS dependency
-      # cannot change the protocol; for anything touching an adapter it is not,
-      # and the maintainer's local full run is what covers it before merge.
+      # It proves lint, typecheck, the build with its dist guards, the reka-ui externalisation
+      # check, and every unit and component test that does not read a fixture. It does not prove
+      # fixture conformance: fixtures are the protocol spec, so a green here does not say the
+      # renderer still renders the wire tree Oriel serialises. That is a fair trade for a
+      # dependency bump, which cannot change the protocol, and not for a change to an adapter,
+      # which the maintainer's local full run covers before merge.
       - name: Test (REDUCED — no private sibling, fixture conformance NOT covered)
         if: env.SIBLING_TOKEN == ''
         working-directory: oriel-vue3
@@ -162,18 +131,17 @@ jobs:
             --exclude 'tests/ruleTree.test.ts' \
             --exclude 'tests/smoke.test.ts'
 
-      # Build also runs the dist alias guard (build script is
-      # "vite build && npm run check:alias"), so a leaked @/ into dist fails here.
+      # The build script also runs the dist guards (check:alias, check:classes and
+      # check:externals), so a leaked @/ into dist fails here.
       - name: Build and dist alias guard
         working-directory: oriel-vue3
         run: npm run build
 
-      # Runtime deps must stay externalised, never bundled into dist. reka-ui is
-      # the sentinel per CLAUDE.md, including its subpaths (e.g. reka-ui/date used
-      # by the calendar). A bundled module shows as a "node_modules/reka-ui"
-      # region marker in dist; an external one only as a bare import specifier, so
-      # counting import lines is brittle once more than one reka-ui entry point is
-      # imported. Assert instead that no reka-ui source was bundled.
+      # Runtime deps stay external, never bundled into dist. reka-ui is the sentinel, subpaths
+      # included (reka-ui/date, used by the calendar). A bundled module shows as a
+      # "node_modules/reka-ui" region marker in dist, an external one only as a bare import
+      # specifier, so counting import lines is brittle once more than one reka-ui entry point
+      # is imported; assert instead that no reka-ui source was bundled.
       - name: Externalisation check
         working-directory: oriel-vue3
         run: |
