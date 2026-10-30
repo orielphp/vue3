@@ -6,17 +6,17 @@ import { sameSliderValue, sliderOptions, sliderState, type SliderConfig, type Sl
 /**
  * The slider's driven surface, and the only module that loads noUiSlider.
  *
- * noUiSlider is an optional peer dependency at ^15.8 (its behaviour was measured on 15.8.1), externalised and imported here
- * lazily, so a page with no slider never fetches it. Nothing else names it, and what this file
- * uses of it is enumerated in `NoUiSliderApi`. The adapter above owns every wire semantic; this
- * speaks numbers.
+ * noUiSlider is an optional peer dependency at ^15.8 (its behaviour was measured on 15.8.1),
+ * externalised and imported here lazily, so a page with no slider never fetches it. Nothing
+ * else names it, and what this file uses of it is enumerated in `NoUiSliderApi`. The adapter
+ * above owns every wire semantic; this speaks numbers.
  *
- * Its stylesheet is not imported: the functional rules are restated in `styles/oriel.css`, scoped
- * to `.oriel-slider` and themed on the host's tokens, so a consumer imports only `oriel.css` and
- * dark mode has no hardcoded colour to retarget.
+ * Its stylesheet is not imported: the functional rules are restated in `styles/oriel.css`,
+ * scoped to `.oriel-slider` and themed on the host's tokens, so a consumer imports only
+ * `oriel.css` and dark mode has no hardcoded colour to retarget.
  *
- * The state follows `change`, as v5's does: noUiSlider fires it when a drag ends, on a tap and on
- * a key press, never for a `set()`, so pushing state back in cannot loop.
+ * The state follows `change`, as v5's does: noUiSlider fires it when a drag ends, on a tap and
+ * on a key press, never for a `set()`, so pushing state back in cannot loop.
  */
 interface NoUiSliderApi {
     target: HTMLElement;

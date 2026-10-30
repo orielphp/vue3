@@ -25,7 +25,6 @@ import type { OrielNode } from "@/protocol";
 const props = withDefaults(defineProps<{
     /** The visible label. An adapter with no label passes nothing. */
     label?: string;
-    /** Keep the label as the accessible name, hide it visually. */
     hiddenLabel?: boolean;
     required?: boolean;
     helperText?: string;
@@ -33,7 +32,6 @@ const props = withDefaults(defineProps<{
     hintIcon?: string;
     hintIconTooltip?: string;
     hintColor?: string;
-    /** The resolved messages for this field, as `useOrielField` returns them. */
     errors?: string[];
     /** Truthy when the field is invalid; drives `data-invalid` on the wrapper. */
     error?: string;
@@ -82,7 +80,7 @@ const props = withDefaults(defineProps<{
      * design forbids.
      *
      * The cost: an author's bag can replace a `role` or a `data-slot`, and only the axe gate would
-     * notice the first; `docs/advanced/extra-attributes.mdx` says so.
+     * notice the first; the docs say so.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
 }>(), { labelFor: true });

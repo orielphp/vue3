@@ -49,8 +49,7 @@ const useUnitInputs = computed(() => props.native === false);
 // renders.
 const shape = computed(() => storageShape(props.format, props.seconds));
 
-// In seconds, and what makes the native control show or hide its seconds spinner (v5's
-// DateTimePicker::getStep()).
+// In seconds, and what makes the native control show or hide its seconds spinner.
 const step = computed(() =>
     nativeTimeStep({
         seconds: props.seconds,

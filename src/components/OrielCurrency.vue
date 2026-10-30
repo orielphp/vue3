@@ -69,7 +69,6 @@ const options = computed(() => ({
     hideCurrencySymbolOnFocus: false,
 }));
 
-/** The string value as the library's number, or null when empty. */
 const numberValue = computed<number | null>(() => {
     if (model.value === "" || model.value === undefined) {
         return null;

@@ -30,7 +30,7 @@ const props = withDefaults(
         hiddenLabel?: boolean;
         // The server's resolved `inlineLabel` cascade: the label takes the one third column and
         // the items the two thirds beside it from `sm` up, stacked below, through the geometry
-        // constants OrielEntryFrame draws with (lib/entryDisplay.ts).
+        // constants OrielEntryFrame draws with.
         inlineLabel?: boolean;
         // Rendered only when the collection expanded to nothing. Read here because a repeatable
         // has no frame: it has no scalar value, so its blank is the absence of children.

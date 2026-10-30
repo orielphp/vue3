@@ -121,10 +121,6 @@ function removeLabel(tag: string): string {
     return (props.translations?.remove ?? "Remove :label").replaceAll(":label", tag);
 }
 
-// The conditional-Enter handler, attached in the capture phase on the anchor so it runs before
-// reka's keydown handlers on the input: a plain Enter commits free text and stops reka taking the
-// auto-highlighted suggestion, while a roved Enter propagates so reka commits the highlight. Arrow
-// keys only mark roving, then propagate.
 const chipClass = computed(() => tagSurfaceClass(props.color));
 
 /*
@@ -181,6 +177,10 @@ useSortable(
     },
 );
 
+// The conditional-Enter handler, attached in the capture phase on the anchor so it runs before
+// reka's keydown handlers on the input: a plain Enter commits free text and stops reka taking the
+// auto-highlighted suggestion, while a roved Enter propagates so reka commits the highlight. Arrow
+// keys only mark roving, then propagate.
 function onKeydownCapture(event: KeyboardEvent): void {
     // A split key commits the typed text as Enter does, checked before the Enter branch so a field
     // declaring Enter among its keys cannot commit twice. Tab on an empty input moves focus on, a

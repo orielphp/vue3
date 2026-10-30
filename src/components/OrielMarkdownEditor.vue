@@ -335,7 +335,6 @@ function showWrite() {
     mode.value = "write";
 }
 
-// Attachments.
 
 const attaching = ref(false);
 const attachmentError = ref<string | null>(null);
@@ -431,7 +430,6 @@ async function onFileChosen(event: Event) {
               one page, since both are named "Formatting".
             -->
             <div class="oriel-markdown-field flex flex-col">
-                <!-- The write and preview switch, present only with an endpoint. -->
                 <div v-if="hasPreview" class="mb-2 flex items-center gap-1">
                     <Button
                         type="button"

@@ -82,8 +82,8 @@ const unavailable = ref(false);
 const series = computed(() => props.datasets ?? []);
 
 /**
- * A chart with nothing to plot, v5's `isEmpty()`. The server refuses a chart with no dataset, so
- * empty here is every series holding no points, what a query returning nothing produces.
+ * A chart with nothing to plot, as in v5. The server refuses a chart with no dataset, so empty
+ * here is every series holding no points, what a query returning nothing produces.
  */
 const isEmpty = computed(() => series.value.every((dataset) => (dataset.data?.length ?? 0) === 0));
 

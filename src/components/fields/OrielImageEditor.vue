@@ -40,14 +40,15 @@ import { editedFileName } from "@/lib/editedFileName";
 /**
  * The image editor's dialog, and the only module that loads cropperjs.
  *
- * cropperjs is an optional peer dependency at ^1.6 (cropperjs 2 is a rewrite to web components and is filed), externalised and imported here lazily,
- * so a page with no editor never fetches it. Nothing else names it, and what this file uses of it
- * is enumerated in `NoCropperApi`. Its stylesheet is not imported: the structural rules are
- * restated in `styles/oriel.css`, scoped to `.oriel-image-editor` and painted on the host's tokens.
+ * cropperjs is an optional peer dependency at ^1.6 (cropperjs 2 is a rewrite to web
+ * components), externalised and imported here lazily, so a page with no editor never fetches
+ * it. Nothing else names it, and what this file uses of it is enumerated in `NoCropperApi`. Its
+ * stylesheet is not imported: the structural rules are restated in `styles/oriel.css`, scoped
+ * to `.oriel-image-editor` and painted on the host's tokens.
  *
- * Cropper is pointer first, so every operation is also a real button, and the numeric inputs are
- * the keyboard path to the crop box. Its methods do nothing until the image has decoded and it is
- * ready, and the buttons are not disabled meanwhile, as v5's are not.
+ * Cropper is pointer first, so every operation is also a real button, and the numeric inputs
+ * are the keyboard path to the crop box. Its methods do nothing until the image has decoded and
+ * it is ready, and the buttons are not disabled meanwhile, as v5's are not.
  */
 interface CropData {
     x: number;

@@ -37,13 +37,12 @@ const props = defineProps<{
     class?: HTMLAttributes["class"];
 }>();
 
-// The `content` slot replaces the button's visible content: a cell action shows the cell's value,
-// as v5 wraps the cell's rendered output in the button, and the label becomes the accessible name,
-// since a date or count is often no usable name for a control. Dispatch, confirmation and modal
-// are the row action's code path.
-// The slot is named, not default: the renderer builds an action's default slot from its wire
-// children, which for a form modal are its schema fields, so a default trigger slot would render
-// the modal's form inside the button. No core node emits a `content` slot on an action.
+// The `content` slot replaces the button's visible content: a cell action shows the cell's
+// value, as v5 wraps the cell's rendered output in the button, and the label becomes the
+// accessible name, since a date or count is often no usable name for a control. The slot is
+// named, not default: the renderer builds an action's default slot from its wire children,
+// which for a form modal are its schema fields, so a default trigger slot would render the
+// modal's form inside the button.
 const slots = defineSlots<{ content?: () => unknown }>();
 const hasCustomContent = computed(() => slots.content !== undefined);
 
@@ -60,14 +59,14 @@ const modal = computed(() => actionProps.value.modal);
 // Controlled, so the trigger's own toggle, the key binding and a mount pass's answer all open it
 // through requestConfirmation(), and none of them can skip the check.
 const confirmOpen = ref(false);
-// What the confirmation draws, off its mount pass's answer once it names its row (member 5).
+// What the confirmation draws, off its mount pass's answer once it names its row.
 const confirmAnswer = ref<OrielNode | undefined>(undefined);
 const confirmSlots = computed(() => confirmationSlots(props.node as RowActionNode, confirmAnswer.value as RowActionNode | undefined));
 
 const { processing, fire } = useOrielAction(actionProps.value);
 const { open } = useOrielModals();
 const mount = useOrielMount();
-// The modal this action is drawn inside, which a modal it opens points back at (ADR-0113).
+// The modal this action is drawn inside, which a modal it opens points back at.
 const parent = inject(orielParentKey, undefined);
 
 // An action carrying `savesForm` commits its enclosing form through that form's save endpoint
@@ -76,8 +75,8 @@ const parent = inject(orielParentKey, undefined);
 // around its opener.
 const formSave = inject(orielFormSaveKey, undefined);
 const savesForm = computed(() => actionProps.value.savesForm === true && formSave !== undefined);
-// A second submit of the modal form it sits in (v5's `makeModalSubmitAction()`); core draws one
-// only in its modal's footer, which is inside that form.
+// A second submit of the modal form it sits in, as in v5; core draws one only in its modal's
+// footer, which is inside that form.
 const formSubmit = inject(orielFormSubmitKey, undefined);
 const submitsModal = computed(() => actionProps.value.submitsModal === true && formSubmit !== undefined);
 // One spinner for every path. A save's and a submit's in-flight state belong to the form, since
@@ -104,8 +103,7 @@ const surface = computed(() => {
         : withVariant;
 });
 
-// A count or short word inside the trigger, the badge vocabulary the global-search result action
-// carries. A badge with no value renders nothing rather than an empty pill.
+// A badge with no value renders nothing rather than an empty pill.
 const badge = computed(() => {
     const value = actionProps.value.badge;
 
@@ -187,7 +185,7 @@ function requestConfirmation(next: boolean): void {
         return;
     }
 
-    // One whose page judges its parent first opens only on that answer (ADR-0114).
+    // One whose page judges its parent first opens only on that answer.
     if (props.node.props?.opensAfterMount === true) {
         mount(props.node, processing, (answer) => {
             confirmAnswer.value = answer;

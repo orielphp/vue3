@@ -160,7 +160,7 @@ const tooltip = computed(() => {
     return iconOnly.value ? label.value : undefined;
 });
 
-// buttonGroup() draws the actions inline instead of this trigger and menu (ADR-0148).
+// buttonGroup() draws the actions inline instead of this trigger and menu.
 const buttonGroup = computed(() => groupProps.value.buttonGroup === true);
 
 // The confirming action awaiting its dialog. The dialog renders outside the menu content, so
@@ -192,7 +192,7 @@ function act(target: OrielActionProps): void {
 
 const { open: openModal } = useOrielModals();
 const mount = useOrielMount();
-// The modal this group is drawn inside, carried by what its items fire or open (ADR-0113).
+// The modal this group is drawn inside, carried by what its items fire or open.
 const parent = inject(orielParentKey, undefined);
 
 function actionProps(node: OrielNode): OrielActionProps {
@@ -205,7 +205,7 @@ function actionProps(node: OrielNode): OrielActionProps {
 function onSelect(node: OrielNode): void {
     const target = actionProps(node);
 
-    // One whose page judges its parent first opens only on that answer (ADR-0114).
+    // One whose page judges its parent first opens only on that answer.
     const mounts = node.props?.opensAfterMount === true;
 
     if (target.confirm === true) {

@@ -24,7 +24,7 @@ interface OrielEffect {
     // there is no data.
     name?: string;
     payload?: Record<string, unknown>;
-    // The fill-modal effect's values, by field name (ADR-0113).
+    // The fill-modal effect's values, by field name.
     values?: Record<string, unknown>;
 }
 

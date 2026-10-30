@@ -7,11 +7,11 @@ import { sliderSeed, type SliderConfig, type SliderValue } from "@/lib/slider";
 import type { OrielNode } from "@/protocol";
 
 /**
- * v5's slider: one or more handles along a track, drawn by noUiSlider through
- * `OrielSliderControl`, the one module that loads it. This adapter owns the wire: the value, the
- * frame's chrome and the names the frame hands out. A track has no single labelable element, so
- * the frame draws its label without a `for` and hands back its id, which names the group and each
- * handle, as v5's `role="group"` and `aria-labelledby` do.
+ * One or more handles along a track, drawn by noUiSlider through `OrielSliderControl`, the one
+ * module that loads it. This adapter owns the wire: the value, the frame's chrome and the names
+ * the frame hands out. A track has no single labelable element, so the frame draws its label
+ * without a `for` and hands back its id, which names the group and each handle, as v5's
+ * `role="group"` and `aria-labelledby` do.
  */
 defineOptions({ orielReceivesNode: true });
 

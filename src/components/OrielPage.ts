@@ -7,17 +7,17 @@ import type { OrielRegistry } from "@/registry";
 import OrielRenderer from "./OrielRenderer";
 
 /**
- * The ready Inertia page component. An application binds one thin wrapper page to this component
- * and forwards `envelope` (and an optional `title`) from its controller. It mounts `Head` with the
- * title beside `OrielRenderer`, and provides the envelope prop name so a nested table's state
- * composable scopes its partial reloads to it.
+ * The ready Inertia page component. An application binds one thin wrapper page to this
+ * component and forwards `envelope` (and an optional `title`) from its controller. It mounts
+ * `Head` with the title beside `OrielRenderer`, and provides the envelope prop name so a nested
+ * table's state composable scopes its partial reloads to it.
  *
  * It forwards the page's regions, optional and defaulting to an empty map, so a page declaring
- * none behaves as before and every table scopes to the envelope.
+ * none scopes every table to the envelope.
  *
  * It forwards a `registry` too: OrielRenderer provides `registryKey` unconditionally, shadowing
- * any ancestor's provide, so this prop is how an application's own node types reach the tree. With
- * none, the tree uses `defaultRegistry()`.
+ * any ancestor's provide, so this prop is how an application's own node types reach the tree.
+ * With none, the tree uses `defaultRegistry()`.
  */
 export default defineComponent({
     name: "OrielPage",

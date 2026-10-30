@@ -122,7 +122,6 @@ function commitModel(value: unknown): void {
     }
 }
 
-// The plain listbox.
 
 // Reka's SelectRoot shows the placeholder only with no value, but form state uses "" for no
 // selection, so "" maps to undefined for the control and back to "" for the form, keeping a
@@ -134,7 +133,6 @@ const selected = computed<string | number | bigint | undefined>({
     },
 });
 
-// The combobox modes.
 
 const query = ref("");
 const { contains } = useFilter({ sensitivity: "base" });
@@ -406,7 +404,7 @@ const editModalNode = computed<OrielNode>(() => {
     );
 });
 
-/** Whether an edit affordance can act, v5's `visible(fn () => filled($state))`. */
+/** Whether an edit affordance can act, as in v5. */
 const canEditOption = computed(() => props.editOption !== undefined && values.value.length === 1);
 
 function openOptionModal(node: OrielNode): void {
@@ -752,7 +750,6 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             </ComboboxContent>
         </ComboboxRoot>
 
-        <!-- The plain listbox. -->
         <Select v-else :key="`display-${displayRevision}`" v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
             <SelectTrigger
                 :id="id"
@@ -801,8 +798,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
 
             <!--
               The edit affordance, outside the anchor for the same reason. It renders only while a
-              single option is selected, v5's `visible(fn () => filled($this->getState()))`: an
-              edit modal with nothing to edit has no url.
+              single option is selected, as in v5: an edit modal with nothing to edit has no url.
             -->
             <Button
                 v-if="editOption && canEditOption"

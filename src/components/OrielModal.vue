@@ -53,9 +53,9 @@ const props = defineProps<{
     // The region the action was opened from, named on this modal's re-evaluation so the server
     // builds that scope alone.
     region?: string;
-    // The modal the opener was drawn inside (ADR-0113).
+    // The modal the opener was drawn inside.
     parent?: OrielParentLink;
-    // The mount pass's answer this modal opens drawn from (ADR-0114).
+    // The mount pass's answer this modal opens drawn from.
     mounted?: OrielNode;
 }>();
 
@@ -85,10 +85,10 @@ const answeredFields = ref<OrielNode[] | undefined>(undefined);
 const answeredWrites = ref<string[] | undefined>(undefined);
 // A row's record modal is withheld whole, so its content and footer actions arrive with its fields.
 const answeredSlots = ref<OrielNode["slots"]>(undefined);
-// A row's modal whose fields read its record opens with none: its first round trip names the row
-// and is answered with the fields drawn against that record. A content modal naming its row on its
-// mount pass says it has no form, since a record and no fields is also a withheld form's shape and
-// nothing the client holds tells the two apart (ADR-0116).
+// A row's modal whose fields read its record opens with none: its first round trip names the
+// row and is answered with the fields drawn against that record. A content modal naming its row
+// on its mount pass says it has no form, since a record and no fields is also a withheld form's
+// shape and nothing the client holds tells the two apart.
 const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
 const withheldForm = computed(() => record.value !== undefined && props.node.props?.formless !== true);
 // The outer row, for a row action of a table inside another table's row modal: named beside the row.
@@ -155,8 +155,8 @@ const submitUrl = computed(() => {
     return withPageQuery(action);
 });
 const method = computed(() => (props.node.props?.method as string | undefined) ?? "post");
-// The action's sealed arguments ride its own submit (ADR-0117). The opener's extras are handed on
-// as the same object, since a create-option opener re-mints its token in it between submits.
+// The action's sealed arguments ride its own submit. The opener's extras are handed on as the
+// same object, since a create-option opener re-mints its token in it between submits.
 const submitArguments = computed(() => (method.value !== "get" && typeof props.node.props?.arguments === "string" ? props.node.props.arguments : undefined));
 const submitLabel = computed(() => modal.value.submitLabel);
 // A form modal closes on a successful submit; keepOpen holds it for a create-another flow.
@@ -171,15 +171,15 @@ const createAnotherLabel = computed(() => (typeof modal.value.createAnotherLabel
 const slideOver = computed(() => modal.value.slideOver === true);
 
 /*
- * v5's `modalClickThrough()`. Every behaviour it turns off is reached by one prop, because reka
- * gates all of them on the root's `modal` flag: the overlay element renders only when modal, the
- * body scroll lock lives inside the overlay, and DialogContent's non-modal branch disables the
- * focus trap and skips `useHideOthers()`. No vendored file is touched.
+ * Every behaviour click-through turns off is reached by one prop, because reka gates all of
+ * them on the root's `modal` flag: the overlay element renders only when modal, the body scroll
+ * lock lives inside the overlay, and DialogContent's non-modal branch disables the focus trap
+ * and skips `useHideOthers()`. No vendored file is touched.
  *
  * Two deliberate departures from v5. reka never writes `aria-modal`, where v5 writes
- * `aria-modal="false"`; absent and false say the same thing to assistive tech. And focus restore
- * on close is suppressed through a prevented `closeAutoFocus`, since reka restores focus from
- * FocusScope regardless of trapping.
+ * `aria-modal="false"`; absent and false say the same thing to assistive tech. And focus
+ * restore on close is suppressed through a prevented `closeAutoFocus`, since reka restores
+ * focus from FocusScope regardless of trapping.
  */
 const clickThrough = computed(() => modal.value.clickThrough === true);
 
@@ -378,8 +378,8 @@ function guardCloseAutoFocus(event: Event): void {
     }
 }
 
-// This modal as a parent: an action drawn inside it reads the form's values through this link, and
-// a modal it opens points back at it (ADR-0113).
+// This modal as a parent: an action drawn inside it reads the form's values through this link,
+// and a modal it opens points back at it.
 let lentForm: OrielParentForm | undefined;
 // Raw: the stack is deep reactive, and a proxied link would not be the one the fill effect finds.
 const link: OrielParentLink = markRaw({

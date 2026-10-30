@@ -435,7 +435,7 @@ useSortable(
                   itemHeaders(false) removes this row outright, as v5 does, taking every control
                   with it. Core refuses the flag beside a declared reorder, collapsible() or
                   cloneable(), which v5 permits and leaves undrawable; the default reorder and
-                  removal go quietly. See docs/forms/repeater.mdx.
+                  removal go quietly.
                 -->
                 <div
                     v-if="itemHeaders"
@@ -754,8 +754,8 @@ useSortable(
         </p>
 
         <!--
-          The wrapper is load-bearing: the vendored fieldVariants puts `*:w-full` on the Field
-          (ui/field/index.ts), compiling to `:is(.*\:w-full > *) { width: 100% }`, which ties with
+          The wrapper is load-bearing: the vendored fieldVariants puts `*:w-full` on the Field,
+          compiling to `:is(.*\:w-full > *) { width: 100% }`, which ties with
           `.w-fit` on specificity and comes later, so a direct child of the Field would span the
           whole field and read as a primary action. One level of nesting moves `> *` onto this
           div, and the button sizes to its label.

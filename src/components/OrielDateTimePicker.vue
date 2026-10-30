@@ -50,7 +50,7 @@ const props = withDefaults(
         disabledDates?: string[];
         firstDayOfWeek?: number | null;
         locale?: string;
-        // Whether the seconds unit renders at all, mapped from v5's seconds().
+        // Whether the seconds unit renders at all.
         seconds?: boolean;
         hoursStep?: number;
         minutesStep?: number;

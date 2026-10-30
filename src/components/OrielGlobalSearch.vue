@@ -58,14 +58,13 @@ const props = withDefaults(
          */
         keyBindings?: string[];
         /**
-         * The hint drawn inside the field's trailing edge, v5's `globalSearchFieldSuffix()`.
-         * Decorative plain text; the shortcut is announced through `aria-keyshortcuts`.
+         * The hint drawn inside the field's trailing edge. Decorative plain text; the shortcut is
+         * announced through `aria-keyshortcuts`.
          */
         suffix?: string;
         /**
-         * Derives the suffix from the first key binding, v5's
-         * `globalSearchFieldKeyBindingSuffix()`. An explicit `suffix` wins, as in v5, where both
-         * write the same property and the last call survives.
+         * Derives the suffix from the first key binding. An explicit `suffix` wins, as in v5, where
+         * both write the same property and the last call survives.
          */
         keyBindingSuffix?: boolean;
         debounceMs?: number;
@@ -102,7 +101,6 @@ const panelId = useId();
 // aria-required-children violation.
 const listboxId = `${panelId}-listbox`;
 const optionId = (index: number): string => `${panelId}-option-${index}`;
-// Cell 0 is the result itself; 1..n are its action cells.
 const cellId = (row: number, cell: number): string => `${panelId}-cell-${row}-${cell}`;
 
 const { active, loading, groups, count } = useGlobalSearch({
@@ -139,7 +137,6 @@ const activeDescendant = computed<string | undefined>(() => {
  */
 const gridFocused = computed(() => activeIndex.value >= 0);
 
-/** The actions on one result; absent is the common case. */
 const actionsOf = (result: GlobalSearchResult | undefined): GlobalSearchResultAction[] => result?.actions ?? [];
 
 /**
@@ -302,7 +299,6 @@ function onKeydown(event: KeyboardEvent): void {
             event.preventDefault();
 
             if (activeCell.value > 0) {
-                // An action cell activates its action instead of the result.
                 const action = actionsOf(flat.value[activeIndex.value])[activeCell.value - 1];
 
                 if (action !== undefined) {
@@ -369,7 +365,6 @@ function isMac(): boolean {
     return /mac/i.test(platform);
 }
 
-/** One binding rendered as a reader on this machine writes it. */
 function bindingLabel(binding: string): string {
     const mac = isMac();
 

@@ -36,16 +36,15 @@ const props = defineProps<{
     surface: SurfaceColor;
     /**
      * The confirmation's content, content footer and footer actions, which v5's modal draws for a
-     * confirmation as for any modal (`action-modal.blade.php:65-79`, footer actions at `:16`).
+     * confirmation as for any modal.
      */
     slots?: OrielNode["slots"];
     /** The confirming action, whose modal an action drawn in the content or footer sits in. */
     node?: OrielNode;
 }>();
 
-// This confirmation as a parent, as a modal is one (ADR-0113): what its content and footer draw
-// carries it in their chain, its key and its sealed arguments, with no form of its own to read or
-// fill (the residue's review round one, S-F1).
+// This confirmation as a parent, as a modal is one: what its content and footer draw carries it
+// in their chain, its key and its sealed arguments, with no form of its own to read or fill.
 const parent = inject(orielParentKey, undefined);
 const region = inject(orielRegionNameKey, undefined) ?? parent?.region;
 const root = injectDialogRootContext(null);
@@ -68,8 +67,8 @@ const link: OrielParentLink = markRaw({
 
 provide(orielParentKey, link);
 
-// Open while the dialog is, as a modal's link is while the modal is mounted, so a fill effect naming
-// it finds it (review round two, R2-5); a confirmation has no fields to fill.
+// Open while the dialog is, as a modal's link is while the modal is mounted, so a fill effect
+// naming it finds it; a confirmation has no fields to fill.
 let unregister: (() => void) | undefined;
 
 watch(

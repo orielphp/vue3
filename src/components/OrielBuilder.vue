@@ -71,7 +71,6 @@ const props = withDefaults(
     reorderableWithDragAndDrop?: boolean;
     addable?: boolean;
     deletable?: boolean;
-    /** v5's blockIcons(): each block's icon beside its heading. */
     blockIcons?: boolean;
     collapsible?: boolean;
     collapsed?: boolean;
@@ -82,8 +81,8 @@ const props = withDefaults(
     addActionLabel?: string;
     addActionAlignment?: string;
     /**
-     * v5's `addBetweenAction()`: a picker between each pair of blocks. Positive only, so a builder
-     * that never asked for one is unchanged.
+     * A picker between each pair of blocks, as in v5. Positive only, so a builder that never asked
+     * for one is unchanged.
      */
     addBetween?: boolean;
     itemHeaders?: boolean;
@@ -92,7 +91,7 @@ const props = withDefaults(
     blockNumbers?: boolean;
     blockPickerColumns?: number | Record<string, number>;
     blockPickerWidth?: string;
-    /** v5's block picker search: positive only, the debounce only when non-zero. */
+    /** Block picker search, as in v5: positive only, the debounce only when non-zero. */
     searchable?: boolean;
     searchDebounce?: number;
     translations?: Partial<Translations>;
@@ -257,7 +256,6 @@ function typeAtCap(blockType: string | undefined): boolean {
     return cap !== undefined && countOf(blockType ?? "") >= cap;
 }
 
-/** At the field's own cap, at this type's cap, or disabled outright. */
 function pickerEntryDisabled(entry: { blockType: string; maxItems?: number }): boolean {
     return props.disabled === true || atMax.value || typeAtCap(entry.blockType);
 }
@@ -275,17 +273,15 @@ function addBlock(template: OrielNode): void {
     collection.addItem(template);
 }
 
-/** v5's addBetweenAction(): the same add, landing after the block it sits under. */
+/** The same add, landing after the block it sits under. */
 function addBlockAfter(position: number, template: OrielNode): void {
     collection.addItemAt(position, template);
 }
 
-/** A type the stored value carries that this schema no longer declares. */
 function isUnknown(item: CollectionItem): boolean {
     return templateFor(props.node, item.blockType ?? "") === undefined;
 }
 
-/** The column layout this block's own type asked for, if any. */
 function columnsFor(item: CollectionItem): number | Record<string, unknown> | undefined {
     const columns = templateFor(props.node, item.blockType ?? "")?.props?.columns;
 

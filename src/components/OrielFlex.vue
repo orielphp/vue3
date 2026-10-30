@@ -30,15 +30,14 @@ const items = computed(() =>
     })),
 );
 
-// The root carries `data-slot="flex"`, the stable hook for a node's own root: a `.flex` selector
-// names a class, and would match any field rendering `class="flex"` above the row.
+// The root carries `data-slot="flex"`, the stable hook for a node's own root: a `.flex`
+// selector names a class, and would match any field rendering `class="flex"` above the row.
 //
 // This note lives here rather than beside the root because a template comment there makes the
-// component multi-root, which changes `wrapper.element.children` and breaks the assertion in
-// `tests/datetime-color-hidden.test.ts`. A sticky row is two nested elements for the same reason:
-// the outer holds the row's place in the flow and is what the observers watch, the inner is the
-// row, which leaves the flow when pinned. A sibling sentinel would also make the component
-// multi-root.
+// component multi-root, which changes `wrapper.element.children`. A sticky row is two nested
+// elements for the same reason: the outer holds the row's place in the flow and is what the
+// observers watch, the inner is the row, which leaves the flow when pinned. A sibling sentinel
+// would also make the component multi-root.
 /**
  * A sticky row is pinned while its own place is off screen and released once that place scrolls
  * into view.

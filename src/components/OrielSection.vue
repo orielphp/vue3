@@ -48,9 +48,9 @@ const afterHeader = computed<OrielNode[]>(() => props.node.slots?.["after-header
 const isContained = computed(() => props.contained);
 
 /**
- * A section with no surface of its own, v5's `contained(false)`: the card's fill, ring, rounding
- * and inline padding go, leaving the heading and content stacked on the page. The card keeps its
- * vertical rhythm, so an uncontained section does not collapse onto the block above.
+ * A section with no surface of its own: the card's fill, ring, rounding and inline padding go,
+ * leaving the heading and content stacked on the page. The card keeps its vertical rhythm, so
+ * an uncontained section does not collapse onto the block above.
  */
 const cardClass = computed(() =>
     cn(
@@ -94,7 +94,6 @@ function hasStorage(): boolean {
     return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
 
-/** The declared open state, before anything stored. */
 function declaredOpen(): boolean {
     return props.collapsed !== true;
 }

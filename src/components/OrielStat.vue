@@ -75,7 +75,6 @@ const SIZES: Record<string, string> = {
 
 const descriptionBefore = computed(() => props.descriptionIconPosition === "before");
 
-// The sparkline.
 
 const canvas = useTemplateRef<HTMLCanvasElement>("canvas");
 const container = useTemplateRef<HTMLElement>("container");

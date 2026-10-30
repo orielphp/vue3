@@ -16,7 +16,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 const props = defineProps<{
     /** A CSS length for the whole placeholder, or undefined to size from the bars. */
     height?: string;
-    /** How many shimmer bars to draw. */
     lines?: number;
     /** The announced busy text, server-resolved. */
     label: string;

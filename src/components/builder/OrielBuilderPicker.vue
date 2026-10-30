@@ -34,11 +34,8 @@ const props = defineProps<{
     }>;
     /** Whether this entry may be chosen right now (the field's cap, the type's, or disabled). */
     entryDisabled: (entry: { blockType: string; maxItems?: number }) => boolean;
-    /** Whether the trigger itself is inert. */
     triggerDisabled: boolean;
-    /** The menu's own heading. */
     menuLabel: string;
-    /** The trigger's visible word, when it shows one. */
     triggerLabel?: string;
     /**
      * The trigger's accessible name, separate from the visible word because the between-item
@@ -51,7 +48,7 @@ const props = defineProps<{
     widthClass?: string;
     gridClass?: string | string[];
     triggerSlot: string;
-    /** v5's searchable(): filters the entries by label, client side, as v5's Alpine filter does. */
+    /** Filters the entries by label, client side, as v5's Alpine filter does. */
     searchable?: boolean;
     searchPrompt?: string;
     noSearchResults?: string;
@@ -97,7 +94,6 @@ function clearSearch(): void {
     query.value = "";
 }
 
-/** Every open starts unfiltered, as v5 clears on each open. */
 const open = ref(false);
 const labelId = useId();
 const listbox = ref<{ highlightedElement: HTMLElement | null } | null>(null);
@@ -118,7 +114,7 @@ watch(open, (isOpen) => {
     }
 });
 
-/** v5's handleEscape: a first Escape clears a search, the next one closes. */
+/** A first Escape clears a search, the next one closes, as in v5. */
 function onEscape(event: KeyboardEvent): void {
     if (draft.value === "") {
         return;

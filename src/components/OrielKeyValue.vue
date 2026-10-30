@@ -34,7 +34,7 @@ const props = withDefaults(
     defineProps<OrielFieldProps & {
         keyLabel?: string;
         valueLabel?: string;
-        // Unset, each column's label stands in, as before the pair existed.
+        // Unset, each column's label stands in.
         keyPlaceholder?: string;
         valuePlaceholder?: string;
         addActionLabel?: string;

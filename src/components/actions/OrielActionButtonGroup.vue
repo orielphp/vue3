@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
 
 /**
- * buttonGroup(): v5 draws the group's actions inline as `<div class="fi-btn-group">`, each in its
- * BUTTON view (ActionGroup::toEmbeddedHtml(), getActions()), so every child renders through the
- * registry as it would anywhere else, and a nested group is its own menu trigger in the run.
+ * buttonGroup(): v5 draws the group's actions inline as `<div class="fi-btn-group">`, each in
+ * its BUTTON view, so every child renders through the registry as it would anywhere else, and a
+ * nested group is its own menu trigger in the run.
  *
  * The run is a WAI-ARIA toolbar: one tab stop, with the arrow keys, Home and End moving between
- * the buttons (a roving tabindex). A plain group has no keyboard model, so arrow keys there would
- * be undiscoverable. Internal: drawn by OrielActionGroup, never registered.
+ * the buttons (a roving tabindex). A plain group has no keyboard model, so arrow keys there
+ * would be undiscoverable. Internal: drawn by OrielActionGroup, never registered.
  */
 const props = defineProps<{
     node: OrielNode;
@@ -23,10 +23,10 @@ const props = defineProps<{
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 const label = computed(() => props.node.props?.label as string | undefined);
 
-// v5 gives a gray button no colour classes, so inside the run it is a white segment (button.css
-// :61-62, ring-0 at :191-193) where Oriel's gray is a filled secondary the dividers vanish on. Scoped
-// to the run; a gray action elsewhere keeps its fill. Oriel's buttons carry no ring of their own, so
-// v5's ring-0 has nothing to remove here and the focus ring stays.
+// v5 gives a gray button no colour classes, so inside the run it is a white segment where
+// Oriel's gray is a filled secondary the dividers vanish on. Scoped to the run; a gray action
+// elsewhere keeps its fill. Oriel's buttons carry no ring of their own, so v5's ring-0 has
+// nothing to remove here and the focus ring stays.
 const GRAY_SEGMENT = "bg-background text-foreground hover:bg-muted hover:text-foreground dark:bg-white/5 dark:hover:bg-white/10";
 
 function childClass(child: OrielNode): string {

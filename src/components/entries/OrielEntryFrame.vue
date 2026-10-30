@@ -29,7 +29,7 @@ const props = defineProps<{
     wrap?: boolean;
     // url() and action() ship on an entry, as in v5, unconditionally, unlike a table cell: anchor
     // precedence exists to stop a cell anchor nesting in a row anchor, and an infolist has none.
-    // action wins when both are set, as lib/cellWrapper.ts's wrapperFor checks action first.
+    // action wins when both are set, as wrapperFor checks action first.
     url?: string;
     urlInNewTab?: boolean;
     action?: OrielNode;
@@ -100,7 +100,7 @@ const ACTION_TRIGGER_CLASS =
             <!--
               Three exclusive wrappers, chosen once, as OrielTableCellContent does for a cell: an
               action button, a link, or nothing. Each branch repeats the blank and placeholder
-              pair, following that component's precedent.
+              pair, as that component does.
             -->
             <!--
               OrielAction declares inheritAttrs:false and would drop data-slot, so the wrapping

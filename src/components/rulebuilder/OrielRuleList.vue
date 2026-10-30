@@ -42,9 +42,8 @@ const props = defineProps<{
     /** True once the tree holds `maxRules` leaves; every add-rule affordance closes. */
     atMaxRules: boolean;
     /**
-     * The constraint menu's layout, v5's `constraintPickerColumns()` and
-     * `constraintPickerWidth()`, passed down like `depth` so a nested list draws the same menu the
-     * same way.
+     * The constraint menu's layout, passed down like `depth` so a nested list draws the same menu
+     * the same way.
      */
     constraintPickerColumns?: number | Record<string, number>;
     constraintPickerWidth?: string;
@@ -151,7 +150,7 @@ function positionOf(index: number): string {
     return props.path === undefined || props.path === "" ? own : `${props.path}.${own}`;
 }
 
-/** Whether a leaf is one the client will actually submit. */
+/** Whether a leaf is one the client will not submit. */
 function incomplete(node: DraftNode): boolean {
     return !isOrGroup(node) && !ruleIsComplete(node, props.constraints);
 }
