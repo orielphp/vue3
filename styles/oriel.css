@@ -281,14 +281,10 @@
 }
 
 /*
- * ---------------------------------------------------------------------------
- * The markdown editor
- *
- * EasyMDE is an optional peer dependency, so its stylesheet is not imported here: a hard `@import`
- * would fail for every consumer without it. The consumer imports it beside this file. These rules
- * retarget EasyMDE's hardcoded `color:#000` and `background:#fff` on `.CodeMirror` onto the
- * tokens, or the editor would be black-on-white inside a dark page.
- * ---------------------------------------------------------------------------
+ * EasyMDE is an optional peer dependency, so its stylesheet is not imported here: a hard
+ * `@import` would fail for every consumer without it. The consumer imports it beside this
+ * file. These rules retarget EasyMDE's hardcoded `color:#000` and `background:#fff` on
+ * `.CodeMirror` onto the tokens, or the editor would be black-on-white inside a dark page.
  */
 
 .oriel-markdown .CodeMirror {
@@ -369,12 +365,8 @@
 }
 
 /*
- * ---------------------------------------------------------------------------
- * The rendered preview
- *
- * Server-generated and sanitized markup, so its element vocabulary is the sanitizer's allow-list.
- * These rules give it readable spacing without a typography plugin.
- * ---------------------------------------------------------------------------
+ * Server-generated and sanitized markup, so its element vocabulary is the sanitizer's
+ * allow-list. These rules give it readable spacing without a typography plugin.
  */
 
 .oriel-prose {
@@ -469,11 +461,6 @@
     border-color: var(--border);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * The rich editor and the alignment classes its content carries
- * ---------------------------------------------------------------------------
- */
 
 /*
  * The four alignment classes. Tiptap's TextAlign writes an inline `style` by default, and Filament
@@ -488,11 +475,11 @@
 .oriel-align-justify { text-align: justify; }
 
 /*
- * The tail's content classes (ADR-0128). Each is a token the server's class filter keeps on one
- * element and nothing else, so a rule here is the only thing that gives the token meaning.
+ * The tail's content classes. Each is a token the server's class filter keeps on one element
+ * and nothing else, so a rule here is the only thing that gives the token meaning.
  *
- * The colour span carries its two shades in the only style the belt admits, two custom properties,
- * and these rules read them: a reader's content can set a colour and nothing else.
+ * The colour span carries its two shades in the only style the belt admits, two custom
+ * properties, and these rules read them: a reader's content can set a colour and nothing else.
  */
 .oriel-color { color: var(--color); }
 .dark .oriel-color { color: var(--dark-color); }
@@ -744,18 +731,14 @@
 }
 
 /*
- * ---------------------------------------------------------------------------
- * The slider
- *
- * noUiSlider is an optional peer dependency whose stylesheet is not needed: the functional rules
- * (and the pip and tooltip placement) are restated below from `nouislider.css` 15.8.1, and
- * everything painted uses the host's tokens. A consumer imports nothing beside this file, and
- * nothing needs retargeting in dark mode. Every rule is scoped to `.oriel-slider`, so a host's own
- * noUiSlider elsewhere is untouched.
+ * noUiSlider is an optional peer dependency whose stylesheet is not needed: the functional
+ * rules (and the pip and tooltip placement) are restated below from `nouislider.css` 15.8.1,
+ * and everything painted uses the host's tokens. A consumer imports nothing beside this file,
+ * and nothing needs retargeting in dark mode. Every rule is scoped to `.oriel-slider`, so a
+ * host's own noUiSlider elsewhere is untouched.
  *
  * The geometry is the shadcn slider's (a 0.375rem track, a 1rem round thumb), and v5's 10rem
  * vertical track height is kept.
- * ---------------------------------------------------------------------------
  */
 
 .oriel-slider {
@@ -930,7 +913,6 @@
     opacity: 0.5;
 }
 
-/* Tooltips. */
 .oriel-slider .noUi-tooltip {
     position: absolute;
     display: block;
@@ -958,7 +940,6 @@
     transform: translate(0, -50%);
 }
 
-/* Pips. */
 .oriel-slider .noUi-pips,
 .oriel-slider .noUi-pips * {
     box-sizing: border-box;
@@ -1046,15 +1027,11 @@
 }
 
 /*
- * ---------------------------------------------------------------------------
- * The image editor
- *
- * cropperjs is an optional peer dependency whose stylesheet is not imported: the structural rules
- * are restated below from `cropper.css` 1.6.2 and everything painted uses the host's tokens, so a
- * consumer imports nothing beside this file. Every rule is scoped to `.oriel-image-editor`. The
- * geometry is cropper's untouched; only its blue, white and black are replaced, and its
- * checkerboard background (`cropper-bg`) is the muted token.
- * ---------------------------------------------------------------------------
+ * cropperjs is an optional peer dependency whose stylesheet is not imported: the structural
+ * rules are restated below from `cropper.css` 1.6.2 and everything painted uses the host's
+ * tokens, so a consumer imports nothing beside this file. Every rule is scoped to
+ * `.oriel-image-editor`. The geometry is cropper's untouched; only its blue, white and black
+ * are replaced, and its checkerboard background (`cropper-bg`) is the muted token.
  */
 
 .oriel-image-editor-stage {
