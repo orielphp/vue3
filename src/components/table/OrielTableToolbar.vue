@@ -32,9 +32,6 @@ import OrielTableGroupControl from "./OrielTableGroupControl.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 import OrielTableFilters from "./OrielTableFilters.vue";
 
-// The search and filter wire state, the active-filter count, the mutators the toolbar drives, the
-// parent's string resolver, and the toolbar actions and live selection the bulk menu acts on.
-//
 // `filters` arrives already filtered to the types this host tolerates (OrielTable.vue's
 // KNOWN_FILTER_TYPES pass), the decision OrielTable makes once for every mounter.
 //
@@ -62,7 +59,6 @@ const props = defineProps<{
     filtersFormColumns: number | Record<string, number>;
     filtersFormWidth?: string;
     setSearch: (term: string) => void;
-    /** The column manager chrome, absent on a table that set none. */
     columnManagerChrome?: Record<string, unknown>;
     commitSearch: (term: string) => void;
     tr: TableTr;
@@ -78,7 +74,6 @@ const props = defineProps<{
     reorderable: boolean;
     reorderActive: boolean;
     onToggleReorder: () => void;
-    // The toggle's icon per state, absent unless an author replaced one.
     reorderIcon?: string;
     filtersTriggerIcon?: string;
     filtersResetPosition?: string;
@@ -89,7 +84,6 @@ const props = defineProps<{
     isColumnHidden: (key: string) => boolean;
     toggleColumn: (key: string) => void;
     resetColumns: () => void;
-    // Saved views, absent on a table that declared none.
     savedViews?: TableSavedViews;
     savedViewsCanPersistColumns: boolean;
     savedViewsColumnState: () => { order: string[]; hidden: string[] };
@@ -208,7 +202,7 @@ function onTriggerClick(): void {
 
 <template>
     <div class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-toolbar" v-bind="props.extraAttributes">
-        <!-- The table's toolbar-start region, v5's TOOLBAR_START: first, ahead of the bulk menu. -->
+        <!-- The table's toolbar-start region, first, ahead of the bulk menu, as in v5. -->
         <div v-if="$slots.start" class="flex flex-wrap items-center gap-2" data-slot="table-region" data-region="toolbar-start">
             <slot name="start" />
         </div>
@@ -427,8 +421,8 @@ function onTriggerClick(): void {
             />
 
             <!--
-              The toolbar-end region, v5's TOOLBAR_END: last, inside the trailing group so it keeps
-              to the end edge however the row wraps.
+              The toolbar-end region, last as in v5, inside the trailing group so it keeps to the end edge
+              however the row wraps.
             -->
             <div v-if="$slots.end" class="flex flex-wrap items-center gap-2" data-slot="table-region" data-region="toolbar-end">
                 <slot name="end" />

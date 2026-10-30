@@ -25,7 +25,7 @@ interface TablePagination {
     total?: number;
     lastPage?: number;
     pageOptions: PageOption[];
-    /** A simple table's "there is a next page", `Paginator::hasMorePages()`. */
+    /** A simple table's "there is a next page". */
     hasMorePages?: boolean;
     /** A cursor table's two tokens, each absent where there is no page that way. */
     previousCursor?: string;
@@ -37,8 +37,7 @@ interface TablePagination {
     extremeLinks?: boolean;
 }
 
-// The pagination state, the composable's page and per-page handlers, and the table's string
-// resolver. Mounted only when there are rows, so total is at least one.
+// Mounted only when there are rows, so total is at least one.
 const props = defineProps<{
     pagination: TablePagination;
     onPage: (page: number | string) => void;
@@ -86,10 +85,11 @@ const nextTarget = computed(() => {
     return page === undefined ? nextCursor : hasMorePages === true ? page + 1 : undefined;
 });
 
-// v5's gate: the numbered pager and previous and next controls are drawn only when there is a
-// second page to reach. The per-page control sits outside that gate, as in v5, because it is the
-// only way back out of a page size the reader chose; "all" collapses every table to one page. Read
-// off lastPage, which the server resolved, including the 'all' case where perPage is a string.
+// As in v5, the numbered pager and previous and next controls are drawn only when there is a
+// second page to reach, and the per-page control sits outside that gate, because it is the
+// only way back out of a page size the reader chose; "all" collapses every table to one page.
+// Read off lastPage, which the server resolved, including the 'all' case where perPage is a
+// string.
 const hasPages = computed(() => (props.pagination.lastPage ?? 1) > 1);
 
 const summaryLabel = computed(() => {

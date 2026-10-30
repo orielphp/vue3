@@ -84,16 +84,13 @@ interface TableColumn {
     tooltip?: string;
     circular?: boolean;
     size?: string;
-    // Column manager flags and the per-column fixed() opt-out, omitted at false. Reordering is the
-    // table-level reorderableColumns flag below.
+    // Omitted at false. Reordering is the table-level reorderableColumns flag below.
     toggleable?: boolean;
     toggledHiddenByDefault?: boolean;
     fixed?: boolean;
-    // This column gets its own search input, rendered in the column-search <tr> rather than the
-    // header cell.
+    // Rendered in the column-search <tr>, not the header cell.
     individuallySearchable?: boolean;
-    // The editable block (present only when the author declared an endpoint), the select and
-    // text-input config, and the per-cell link or action.
+    // Present only when the author declared an endpoint.
     editable?: { url: string; method?: string; disabled?: boolean; name?: string };
     options?: { value: unknown; label: unknown }[];
     placeholder?: string;
@@ -103,7 +100,6 @@ interface TableColumn {
     urlInNewTab?: boolean;
     urlPerRecord?: boolean;
     action?: RowActionNode;
-    // Click to copy, on a colour swatch or a text column.
     copyable?: boolean;
     copyMessage?: string;
     // The display tuners, column-wide statics the cell reads, listed here because this interface
@@ -177,8 +173,8 @@ type TableRowData = Record<string, unknown> & {
     _label?: string;
 };
 
-// A heading over a contiguous run of the leaf columns, naming its members by key. `extraHeaderAttributes`
-// is the raw author bag of ADR-0085, bound onto the group's header cell verbatim.
+// A heading over a contiguous run of the leaf columns, naming its members by key.
+// `extraHeaderAttributes` is the raw author bag, bound onto the group's header cell verbatim.
 interface TableColumnGroup {
     label: string;
     columns: string[];
@@ -189,8 +185,8 @@ interface TableColumnGroup {
     extraHeaderAttributes?: Record<string, unknown>;
 }
 
-// The table node's wire props. OrielNodeRenderer filters incoming props to exactly these, so an
-// unknown prop never reaches the adapter.
+// Incoming props are filtered to exactly these, so an unknown prop never reaches
+// the adapter.
 const props = defineProps<{
     id?: string;
     // A flat column list in headed mode and a container tree in columns-layout mode: one wire key
@@ -222,7 +218,6 @@ const props = defineProps<{
     // A curated-registry icon above the empty-state heading, and ordinary Action nodes beneath the
     // description, each absent unless asked for.
     emptyStateIcon?: string;
-    /** The column-manager chrome, absent on a table that set none. */
     columnManager?: {
         deferred?: boolean;
         layout?: string;
@@ -244,7 +239,6 @@ const props = defineProps<{
     // The table asked for a checkbox column of its own. Absent when a bulk action already implies
     // one: an addition to the inference, not a replacement.
     selectable?: boolean;
-    // Suppresses the cross-page "Select all :total" offer.
     selectCurrentPageOnly?: boolean;
     // The group checkbox is the only cross-group selection control.
     selectGroupsOnly?: boolean;
@@ -262,7 +256,6 @@ const props = defineProps<{
      * carries an author's deliberate choice.
      */
     recordActionsAlignment?: string;
-    // Keeps the selection across a search or filter change.
     keepSelectionWhenFiltered?: boolean;
     // deferFilters(false): filters apply per change with no Apply button; omitted means the
     // deferred default.
@@ -303,7 +296,6 @@ const props = defineProps<{
     // adopts in place of its own state. Present only on the render after a handler that
     // reconciled.
     reconciledSelection?: SelectionPayload;
-    // Saved views; absent on a table that declared none.
     savedViews?: TableSavedViews;
     // Live loading, in milliseconds. Absent unless asked, and suppressed server side while the
     // reorder mode is on.
@@ -319,9 +311,8 @@ const props = defineProps<{
     withheld?: "load";
 }>();
 
-// All URL query state (sort, page, per page, search, filters) and the page reset rule live in one
-// composable. clearFilters clears the filters alone for the chip row; resetFilters clears search
-// and filters for the filtered empty state. One instance owns the state, its handlers threaded
+// clearFilters clears the filters alone for the chip row; resetFilters clears search and
+// filters for the filtered empty state. One instance owns the state, its handlers threaded
 // into the toolbar, chip row and pagination.
 const {
     regionName,
@@ -410,7 +401,6 @@ useOrielPoll(
 // The collapsible toggle draws the toolbar trigger's glyph, so it reads the same wire key.
 const filtersTriggerIconComponent = computed(() => resolveIcon(props.filtersTriggerIcon ?? "list-filter"));
 
-// A node-owned string with its English fallback.
 function tr(key: keyof TableTranslations, fallback: string): string {
     return props.translations?.[key] ?? fallback;
 }
@@ -488,14 +478,14 @@ const contentGridClasses = computed(() =>
     props.contentGrid === undefined ? undefined : ["grid gap-4 py-4", ...gridColumnsClasses(props.contentGrid, 1)],
 );
 
-// The column manager is the source of truth for column order and visibility: the header, body,
-// skeleton, colspan and manager dropdown all render from its lists. Persistence rehydrates after
-// mount, so the server render and first paint use the declared defaults.
+// The column manager is the source of truth for column order and visibility: the header,
+// body, skeleton, colspan and manager dropdown all render from its lists. Persistence
+// rehydrates after mount, so the server render and first paint use the declared defaults.
 //
-// Suppressed in columns-layout mode, as v5's initTableColumnManager() returns early. Oriel goes
-// further than v5, which still renders a trigger wired to unseeded state: the server refuses
-// toggleable() and reorderableColumns() there, and isManageable is forced false so no manager
-// chrome can reach the toolbar even from a hand-written envelope.
+// Suppressed in columns-layout mode, as in v5. Oriel goes further than v5, which still renders
+// a trigger wired to unseeded state: the server refuses toggleable() and reorderableColumns()
+// there, and isManageable is forced false so no manager chrome can reach the toolbar even from
+// a hand-written envelope.
 const columnPersistence = props.columnManager?.persist;
 
 const manager = useColumnManager(columns, tr, {
@@ -789,7 +779,6 @@ const pageSelectLabel = computed(() =>
 );
 const headerState = computed(() => selection.pageState(pageKeys.value));
 
-// Record reordering.
 
 // The mode is a query-string flag read back off the wire, never client state: a URL-bound mode is
 // shareable and survives the back button, and the toggle writes it through the same navigate()
@@ -917,7 +906,6 @@ function handleRowReorderKeydown(event: KeyboardEvent, key: string): void {
     }
 }
 
-/** The same re-acquisition after a move-up or move-down press. */
 function stepRow(key: string, direction: -1 | 1): void {
     recordReorder.step(key, direction);
     void nextTick(() => focusRowReorderHandle(key, direction));
@@ -983,8 +971,8 @@ const columnSpan = computed(
     () => visibleColumns.value.length + (hasRecordActions.value ? 1 : 0) + (hasLeadingCell.value ? 1 : 0),
 );
 
-// Column groups. The header row above the leaf headings has one cell per run of the drawn columns: a
-// group's cell spans its members still on screen and an ungrouped column gets an empty data cell.
+// The header row above the leaf headings has one cell per run of the drawn columns: a group's
+// cell spans its members still on screen and an ungrouped column gets an empty data cell.
 // Read off visibleColumns, so a group with nothing on screen has no run and draws nothing.
 const groupOfKey = computed(() => new Map(columnGroups.value.flatMap((group) => group.columns.map((key) => [key, group] as const))));
 const groupHeaderCells = computed(() => {
@@ -1008,7 +996,6 @@ const groupHeaderCells = computed(() => {
 // Not on a stacked table, whose header row is gone too.
 const hasGroupHeaderRow = computed(() => !isStacked.value && groupHeaderCells.value.some((cell) => cell.group !== undefined));
 
-// Record grouping.
 
 // The server hands over finished descriptors, so the client derives no title, boundary or collapse
 // key: a title can come from a getTitleFromRecordUsing() closure, which cannot travel. Computed
@@ -1336,7 +1323,6 @@ const filtersFormProps = computed(() => ({
     resetPosition: props.filtersResetPosition,
 }));
 
-// A region's placed filters: the shared buffer and Apply, drawn as one row.
 function placedFiltersProps(region: string) {
     return { ...filtersFormProps.value, filters: placedFilters(region), inline: true };
 }
@@ -1479,8 +1465,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
 
         <!--
-          v5's loading announcement. Present from first paint and only written into, the condition
-          for a live region to be observed.
+          As in v5: present from first paint and only written into, the condition for a live
+          region to be observed.
         -->
         <div class="sr-only" role="status" aria-live="polite" data-slot="table-loading-live">{{ isWithheld ? tr('loading', 'Loading...') : '' }}</div>
 
@@ -1629,8 +1615,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           and the pagination; footer is last of all.
         -->
         <!--
-          SavedView::shortcut(): the views as a bar of links above the content, the active one
-          marked current. Hidden while reordering, as the picker is.
+          The views as a bar of links above the content, the active one marked current. Hidden
+          while reordering, as the picker is.
         -->
         <nav
             v-if="shortcutViews.length > 0 && !isReordering"
@@ -2015,9 +2001,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :on-select="toggleGroupSelection"
                     />
                     <!--
-                      v5's fi-selected: a fill plus a start edge. The fill is the stripe's weight,
-                      not the vendored bg-muted, which takes muted-foreground text to 4.31:1 in
-                      light mode.
+                      A fill plus a start edge, as in v5's selected row. The fill is the stripe's weight, not
+                      the vendored bg-muted, which takes muted-foreground text to 4.31:1 in light mode.
                     -->
                     <TableRow
                         v-if="!isRowCollapsed(rowIndex)"

@@ -26,7 +26,6 @@ const props = defineProps<{
     // A plain selection-carrying action is always mounted, so it needs the empty-selection gate a
     // bulk action gets from not being rendered.
     disabledWhenEmpty?: boolean;
-    // Called on the success branch when the node asked for it.
     onCompleted?: () => void;
 }>();
 
@@ -36,8 +35,6 @@ const confirm = computed(() => actionProps.value.confirm === true);
 const modal = computed(() => actionProps.value.modal);
 const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 
-// The trigger chrome OrielAction draws: an icon beside the label or alone on an icon button, whose
-// label stays the accessible name and default tooltip, and a declared size.
 const iconOnly = computed(() => actionProps.value.variant === "iconButton");
 const icon = computed(() => (actionProps.value.icon === undefined ? null : resolveIcon(actionProps.value.icon)));
 const iconAfter = computed(() => actionProps.value.iconPosition === "after" && !iconOnly.value);

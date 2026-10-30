@@ -32,7 +32,6 @@ interface CellColumn {
     // The author's raw bag for each <img>, bound after the renderer's own attributes so the author's
     // key wins, as the bag rule has it.
     extraImgAttributes?: Record<string, unknown>;
-    // Click to copy, on a colour swatch or a text cell.
     copyable?: boolean;
     copyMessage?: string;
     // The text tuners, all column-wide statics; `icon` and `iconColor` can also arrive per record
@@ -69,7 +68,6 @@ function asString(value: unknown): string | undefined {
     return typeof value === "string" ? value : undefined;
 }
 
-// A structured cell is an object; a scalar cell is anything else.
 const structured = computed<Record<string, unknown> | null>(() => (isRecord(props.value) ? props.value : null));
 
 // The column type drives the renderer; an unknown type falls back to text with a development
@@ -88,7 +86,6 @@ const kind = computed<"text" | "icon" | "image" | "color">(() => {
     return "text";
 });
 
-// Rich content.
 
 /**
  * The second markup prop, after the code entry's, and the only other `v-html` here. What arrives
@@ -110,7 +107,6 @@ const richHtml = computed<string | undefined>(() => {
     return cell.html;
 });
 
-// Text.
 
 const rawText = computed<string>(() => {
     const source = structured.value ? structured.value.value : props.value;
@@ -137,7 +133,6 @@ const text = computed<string>(() => {
     return value;
 });
 
-// A per-record decoration overrides the column-wide one.
 const color = computed<string | undefined>(() => asString(structured.value?.color) ?? props.column.color);
 const isBadge = computed<boolean>(() => structured.value?.badge === true || props.column.badge === true);
 const tooltip = computed<string | undefined>(() => asString(structured.value?.tooltip) ?? props.column.tooltip);
@@ -151,7 +146,6 @@ const affixIconColor = computed<string | undefined>(
 );
 const affixIconClass = computed<string>(() => textColor(affixIconColor.value, "icon"));
 
-// Copy.
 
 const copyable = computed<boolean>(() => props.column.copyable === true);
 
@@ -197,13 +191,11 @@ const bodyProps = computed(() => ({
     iconClass: affixIconClass.value,
 }));
 
-// Icon.
 
 const iconComponent = computed(() => (structured.value ? resolveIcon(asString(structured.value.icon) ?? "") : null));
 const iconColorClass = computed<string>(() => textColor(asString(structured.value?.color), "icon column"));
 const iconLabel = computed<string>(() => (structured.value ? String(structured.value.label ?? "") : ""));
 
-// Image.
 
 const imageSrc = computed<string | undefined>(() => asString(structured.value?.value));
 const imageAlt = computed<string>(() => (structured.value ? String(structured.value.alt ?? "") : ""));
@@ -223,7 +215,6 @@ const imageStyle = computed(() =>
     ),
 );
 
-/** One stacked image: its own src and its own always-present alt. */
 interface StackedImage {
     src: string;
     alt: string;
@@ -297,7 +288,6 @@ const VisualTooltip: FunctionalComponent<{ text?: string; focusable: boolean }> 
               ]),
           );
 
-// The icon's own declared size.
 const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"));
 </script>
 
@@ -312,7 +302,6 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
             <span class="sr-only">{{ iconLabel }}</span>
         </template>
 
-        <!-- Colour cell: the swatch, its ring and its accessible name. -->
         <OrielTableColorCell
             v-else-if="kind === 'color'"
             :cell="value"
@@ -340,7 +329,6 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
             <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
         </div>
 
-        <!-- Image cell: a plain img with a required, always-present alt. -->
         <img v-else :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" v-bind="column.extraImgAttributes">
     </VisualTooltip>
 

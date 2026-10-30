@@ -43,7 +43,6 @@ const props = defineProps<{
     toggle: (key: string) => void;
     reset: () => void;
     tr: TableTr;
-    /** The manager chrome, absent on a table that set none. */
     chrome?: {
         deferred?: boolean;
         layout?: string;
@@ -153,7 +152,7 @@ const items = computed<ManagerItem[]>(() => {
     return result;
 });
 
-// v5's rule. A member that cannot be toggled stays drawn, so a group with every toggleable
+// As in v5, a member that cannot be toggled stays drawn, so a group with every toggleable
 // member off is still partly on, and reads as mixed rather than off.
 function groupState(item: ManagerItem): boolean | "indeterminate" {
     const on = item.members.filter((column) => isChecked(column.key)).length;
@@ -165,9 +164,8 @@ function groupState(item: ManagerItem): boolean | "indeterminate" {
     return on === item.members.length ? true : "indeterminate";
 }
 
-// A mixed group turns fully on, a fully on group turns off, and an off group turns on: v5's
-// toggleGroup(). Only the members that differ are toggled, so a member already there is not
-// flipped back.
+// A mixed group turns fully on, a fully on group turns off, and an off group turns on, as in
+// v5. Only the members that differ are toggled, so a member already there is not flipped back.
 function onToggleGroup(item: ManagerItem): void {
     const next = groupState(item) === "indeterminate" ? true : !item.members.some((column) => isChecked(column.key));
 

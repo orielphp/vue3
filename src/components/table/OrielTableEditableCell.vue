@@ -48,7 +48,7 @@ import { isDev } from "@/protocol";
 interface OptionPair {
     value: unknown;
     label: unknown;
-    /** v5's `disableOptionWhen()`: listed, not pickable. Positive-only. */
+    /** Listed, not pickable, as in v5. Positive-only. */
     disabled?: boolean;
 }
 
@@ -66,8 +66,8 @@ interface EditableColumn extends SwitchAppearance {
     /** The per-row options endpoint, carrying {key} where the row key goes. */
     optionsUrl?: string;
     /**
-     * Swaps the listbox for a combobox with a filter input, v5's `searchableOptions()`.
-     * Positive-only, like optionsPerRecord.
+     * Swaps the listbox for a combobox with a filter input, as in v5. Positive-only, like
+     * optionsPerRecord.
      */
     searchableOptions?: boolean;
     /** How long to wait before sending a term; absent means v5's 1000ms. */
@@ -80,13 +80,13 @@ interface EditableColumn extends SwitchAppearance {
     placeholder?: string;
     selectablePlaceholder?: boolean;
     inputType?: string;
-    /** A native `<select>`, v5's `native()`; the server sends it only when no search box wins. */
+    /** A native `<select>`, as in v5; the server sends it only when no search box wins. */
     native?: boolean;
-    /** The side the dropdown opens on, v5's `position()`; set, it no longer flips. */
+    /** The side the dropdown opens on, as in v5; set, it no longer flips. */
     position?: "top" | "bottom";
-    /** v5's `wrapOptionLabels()`; only the opt-out travels, truncating labels to the trigger. */
+    /** As in v5, only the opt-out travels, truncating labels to the trigger. */
     wrapOptionLabels?: boolean;
-    /** v5's `optionsLimit()`: how many options are drawn at once, when declared. */
+    /** How many options are drawn at once, when declared, as in v5. */
     optionsLimit?: number;
     /** v5's message strings, each overriding the table's word for one state. */
     optionsLoadingMessage?: string;
@@ -111,7 +111,6 @@ interface SelectCell {
 
 const props = defineProps<{
     column: EditableColumn;
-    /** The cell's structured `{ value }`. */
     cell: unknown;
     rowKey: string;
     /**
@@ -190,14 +189,12 @@ const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
     },
 });
 
-// Toggle.
 
 const switchValue = computed<boolean>(() => value.value === true);
 // A ToggleColumn's onIcon, offIcon, onColor and offColor, drawn as the form's toggle draws them.
 const switchIcon = computed(() => switchThumbIcon(switchValue.value, props.column));
 const switchStyle = computed(() => switchTrackStyle(switchValue.value, props.column));
 
-// Select.
 
 const selectValue = computed<string>(() => {
     const current = value.value;
@@ -233,9 +230,8 @@ const lazyOptionsUrl = computed<string | undefined>(() => {
 
 const lazy = computed<boolean>(() => lazyOptionsUrl.value !== undefined);
 
-// Searchable cells, v5's `searchableOptions()`. The combobox mode owns the filter input; the
-// listbox mode has none, so its term stays empty, the debounce never runs, and its single
-// unsearched fetch on open is the only request.
+// The combobox mode owns the filter input; the listbox mode has none, so its term stays
+// empty, the debounce never runs, and its single unsearched fetch on open is the only request.
 const searchable = computed<boolean>(() => props.column.searchableOptions === true);
 
 // Two refs, because a table is a reading surface before an editing one. `comboText` is what the
@@ -581,7 +577,6 @@ function onSelect(next: unknown): void {
     commit(next === EMPTY ? null : next);
 }
 
-// Text input.
 
 const draft = ref<string>(String(value.value ?? ""));
 const editing = ref(false);
@@ -847,7 +842,7 @@ const known = computed<boolean>(() => {
           playground suite.
         -->
         <!--
-          The native mode, v5's `native()`: the browser's own select and list. The vendored
+          The native mode, as in v5: the browser's own select and list. The vendored
           wrapper binds the attrs onto the <select> itself, so the accessible name lands on the
           control. w-auto replaces the vendored w-full, which inside the wrapper's w-fit resolves
           to nothing and let a squeezed table column crush the select below its widest option.
@@ -906,7 +901,6 @@ const known = computed<boolean>(() => {
                 :class="truncatesLabels ? 'w-(--reka-select-trigger-width)' : undefined"
                 data-slot="table-edit-select-content"
             >
-                <!-- The empty choice exists only when the column allows clearing. -->
                 <SelectItem v-if="column.selectablePlaceholder !== false" :value="EMPTY">
                     {{ column.placeholder ?? "—" }}
                 </SelectItem>

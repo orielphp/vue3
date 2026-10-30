@@ -27,7 +27,6 @@ const stacked = useStacked();
 defineProps<{
     actions: RowActionNode[];
     rowKey: string;
-    /** True when this cell sits ahead of the data cells. */
     leading?: boolean;
     /**
      * The wire's `recordActionsAlignment`, passed through, and also the cell's width gate. It is
@@ -36,9 +35,7 @@ defineProps<{
      * than `leading`.
      */
     align?: string;
-    /** The row's reserved `_hiddenActions`, passed through. */
     hiddenActions?: string[];
-    /** The row's reserved `_actionUrls`, passed through. */
     actionUrls?: Record<string, string>;
 }>();
 </script>

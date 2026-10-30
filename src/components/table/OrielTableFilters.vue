@@ -38,8 +38,7 @@ const props = defineProps<{
     // CSS Grid distributes only direct children, so the heading and the Apply and Reset row stay
     // full width in the outer flex column. Unset renders one column.
     columns?: number | Record<string, number>;
-    // Where the reset sits, v5's filtersResetActionPosition. Header is the default, so the wire
-    // carries only "footer".
+    // Header is the default, as in v5, so the wire carries only "footer".
     resetPosition?: string;
     // Placed in one of the table's regions: the controls and a full-height Apply in one wrapping
     // row, each label visually hidden and named by the empty option instead, with no heading or
@@ -49,9 +48,8 @@ const props = defineProps<{
 
 const resetInFooter = computed(() => props.resetPosition === "footer");
 
-// A filter's cell in the controls' grid, v5's columnSpan(). The server sends a span only when it
-// differs from the type's default: one cell, or the whole row for a query builder, as v5's
-// QueryBuilder::setUp() calls columnSpanFull().
+// A filter's cell in the controls' grid. The server sends a span only when it differs from
+// the type's default: one cell, or the whole row for a query builder, as in v5.
 function filterSpanClasses(filter: TableFilterState): string[] {
     if (filter.columnSpan !== undefined) {
         return columnSpanClasses(filter.columnSpan);
@@ -134,7 +132,7 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
 <template>
     <div :class="props.inline ? 'flex flex-wrap items-end gap-2' : 'flex flex-col gap-3'" data-oriel-table-filters :data-inline="props.inline ? '' : undefined">
         <!--
-          v5's header row: the heading, and the reset beside it unless the table moved it to the
+          As in v5: the heading, and the reset beside it unless the table moved it to the
           footer. The row exists without a heading too, since most placements pass none.
         -->
         <div
@@ -181,10 +179,6 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                 />
             </div>
 
-            <!--
-              The base filter: a checkbox row, or a switch row under toggle(), writing the
-              isActive field.
-            -->
             <label
                 v-else-if="filter.type === 'base'"
                 class="flex items-center gap-2 text-sm font-medium"
@@ -206,10 +200,6 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                 <span>{{ filter.label }}</span>
             </label>
 
-            <!--
-              The ternary: a three-option select over the placeholder, true and false labels,
-              reading and writing the value field.
-            -->
             <template v-else-if="filter.type === 'ternary'">
                 <label class="text-sm font-medium" :class="{ 'sr-only': props.inline }">{{ filter.label }}</label>
                 <Select
@@ -243,10 +233,6 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                 :no-options-label="props.tr('filterNoOptions', 'No options')"
             />
 
-            <!--
-              A multiple() select: a checkbox group, one row per option, writing the values field
-              as a real array.
-            -->
             <template v-else-if="filter.multiple">
                 <span class="text-sm font-medium" :class="{ 'sr-only': props.inline }">{{ filter.label }}</span>
                 <div class="flex flex-col gap-1.5" role="group" :aria-label="filter.label">
@@ -265,7 +251,6 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                 </div>
             </template>
 
-            <!-- The single select, writing the value field. -->
             <template v-else>
                 <label class="text-sm font-medium" :class="{ 'sr-only': props.inline }">{{ filter.label }}</label>
                 <Select

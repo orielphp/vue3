@@ -6,7 +6,6 @@ import type { TableSummaryEntry, TableSummaryRow } from "@/composables/orielTabl
 // One summary row, shared by the footer and the per-group rows where a group ends, so both line up
 // the same way.
 
-/** The subset of a column definition a summary row reads. */
 interface SummaryColumn {
     key: string;
     label?: string;
@@ -75,7 +74,6 @@ function sharedEntries(): TableSummaryEntry[] {
     return first === undefined || props.row.values[first.key] === undefined ? [] : entriesFor(first.key);
 }
 
-/** Normalises the scalar-or-list cell into a list for rendering. */
 function entriesFor(key: string): TableSummaryEntry[] {
     const value = props.row.values[key];
 
@@ -87,9 +85,9 @@ function entriesFor(key: string): TableSummaryEntry[] {
 }
 
 /**
- * Whether any column drawn at this width carries a value for the row. A stacked row is a block of
- * its own, so one left with only a heading would be a line of nothing; it draws nothing instead,
- * while a table row keeps its heading over the empty cells, as before.
+ * Whether any column drawn at this width carries a value for the row. A stacked row is a
+ * block of its own, so one left with only a heading would be a line of nothing; it draws
+ * nothing instead, while a table row keeps its heading over the empty cells.
  */
 function hasDrawnValue(): boolean {
     return props.columns.some((column) => props.row.values[column.key] !== undefined);

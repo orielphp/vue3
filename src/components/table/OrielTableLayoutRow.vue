@@ -44,7 +44,6 @@ const props = defineProps<{
     actionsBeforeColumns?: boolean;
     isSelected?: boolean;
     recordActions?: RowActionNode[];
-    /** The wire's `recordActionsAlignment`, passed to the actions row. */
     recordActionsAlignment?: string;
     tr: TableTr;
     onToggleSelect: (key: string) => void;

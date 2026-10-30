@@ -28,10 +28,9 @@ import { Label } from "@/components/ui/label";
 import type { TableTr } from "@/lib/tableTranslations";
 import type { SavedViewItem, TableSavedViews } from "@/composables/orielTableState";
 
-// The saved views picker: the list, the apply, the save affordance and per-view delete. Non-modal
-// for the column manager's axe reason: the trigger stays in the tab order and the overlay does not
-// aria-hide the toolbar. Every primitive is vendored; name entry is a vendored Input inside a
-// vendored Dialog.
+// Non-modal for the column manager's axe reason: the trigger stays in the tab order and the
+// overlay does not aria-hide the toolbar. Every primitive is vendored; name entry is a vendored
+// Input inside a vendored Dialog.
 const props = defineProps<{
     savedViews: TableSavedViews;
     canPersistColumns: boolean;

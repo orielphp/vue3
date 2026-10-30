@@ -8,7 +8,6 @@ import { surfaceColor } from "@/lib/colorVariant";
 import type { WireNode } from "@/lib/ruleTree";
 import type { TableTr } from "@/lib/tableTranslations";
 
-// The filter wire state and the mutators the chip row drives, plus the parent's string resolver.
 const props = defineProps<{
     filters: TableFilterState[];
     setFilter: (name: string, fields: FilterFields) => void;

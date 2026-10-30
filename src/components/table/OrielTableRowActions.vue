@@ -37,7 +37,7 @@ const props = defineProps<{
     actionUrls?: Record<string, string>;
 }>();
 
-// The outer row, when this table sits inside another table's row modal (the actions residue).
+// The outer row, when this table sits inside another table's row modal.
 const outerRow = inject(orielOuterRowKey, undefined);
 const outerKey = computed(() => outerRow?.value);
 
@@ -64,9 +64,9 @@ const visibleActions = computed<RowActionNode[]>(() => {
 });
 
 /**
- * v5's arm set: `left` folds into `start`, `right` into `end`, `justify` into `between`. It maps
- * more of `Alignment` than a column does, as the enum's contract allows: `between` is meaningless
- * on a cell's text and useful on a row of buttons.
+ * As in v5, `left` folds into `start`, `right` into `end`, `justify` into `between`. It maps
+ * more of `Alignment` than a column does, as the enum's contract allows: `between` is
+ * meaningless on a cell's text and useful on a row of buttons.
  */
 const ALIGNMENTS: Record<string, string> = {
     start: "justify-start",
@@ -93,7 +93,6 @@ function rowGroupClass(group: RowActionNode): string {
     return `${ROW_ACTION_BASE} ${ROW_ACTION_GHOST}${iconOnly ? " size-7 px-0" : ""}`;
 }
 
-// An uncoloured row action reads as a ghost; an explicit colour keeps its surface.
 function rowActionClass(action: RowActionNode): string {
     return action.props?.color === undefined ? `${ROW_ACTION_BASE} ${ROW_ACTION_GHOST}` : ROW_ACTION_BASE;
 }
