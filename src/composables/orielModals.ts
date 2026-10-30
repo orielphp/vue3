@@ -34,10 +34,10 @@ export interface OrielModalInstance {
     // The region the opener sits in, if any, so a reactive modal's re-evaluation names its
     // action's scope.
     region?: string;
-    // The modal the opener is drawn inside, whose chain this modal's requests carry (ADR-0113).
+    // The modal the opener is drawn inside, whose chain this modal's requests carry.
     parent?: OrielParentLink;
     // The mount pass's answer the modal opens drawn from, so its form sends no open pass of its
-    // own (ADR-0114).
+    // own.
     mounted?: OrielNode;
 }
 
@@ -84,7 +84,7 @@ export interface OrielModalContext {
     // cancelParentActions rides this seam.
     succeeded?: () => void;
     // The form lends the modal its values, errors and fill, so an action nested inside can read
-    // them as a parent (ADR-0113).
+    // them as a parent.
     lend?: (form: OrielParentForm) => void;
 }
 

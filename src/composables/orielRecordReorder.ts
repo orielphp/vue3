@@ -23,8 +23,8 @@ export interface RecordReorderEndpoint {
     /** True when the reader has the mode switched on (the wire's `active`). */
     active?: boolean;
     /**
-     * The mode toggle's icon per state, from `reorderRecordsTriggerAction()`. Absent unless an
-     * author replaced one; the toolbar draws v5's default pair otherwise.
+     * The mode toggle's icon per state. Absent unless an author replaced one; the toolbar draws
+     * v5's default pair otherwise.
      */
     icon?: string;
     activeIcon?: string;
@@ -46,7 +46,6 @@ export interface UseRecordReorder {
     order: Ref<string[]>;
     /** The key currently lifted by the keyboard, or null. */
     grabbedKey: Ref<string | null>;
-    /** The live-region text. */
     announcement: Ref<string>;
     /** True from a commit until that commit's response settles. */
     pending: ComputedRef<boolean>;

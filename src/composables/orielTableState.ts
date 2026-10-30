@@ -136,7 +136,7 @@ export interface TableFilterOption {
 // its own member rather than `unknown`, so every reader's branches stay type-checked.
 export type FilterFieldValue = string | string[] | null | WireNode[];
 
-// The field map a filter's wire `value` now is: one entry per Filament field
+// The field map of a filter's wire `value`: one entry per Filament field
 // name, e.g. { isActive: '1' }, { value: '0' }, { values: ['admin', 'member'] },
 // or { from: '2026-02-01', to: '2026-02-14' } for a filter with its own schema.
 export type FilterFields = Record<string, FilterFieldValue>;
@@ -178,7 +178,7 @@ export interface TableFilterState {
     indicators?: TableFilterIndicator[];
 }
 
-/** One chip, v5's Indicator: a string key absent means its default. */
+/** One chip, as in v5: a string key absent means its default. */
 export interface TableFilterIndicator {
     label: string;
     color?: string;
@@ -188,8 +188,8 @@ export interface TableFilterIndicator {
 }
 
 /**
- * The filter's contribution to the trigger's badge, v5's `getActiveCount()`: a select or ternary
- * counts once, a query builder once per rule, and any other filter once per chip, so a schema
+ * The filter's contribution to the trigger's badge, as in v5: a select or ternary counts
+ * once, a query builder once per rule, and any other filter once per chip, so a schema
  * filter with no chip counts nothing.
  */
 export function filterActiveCount(filter: TableFilterState): number {

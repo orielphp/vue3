@@ -29,8 +29,8 @@ export interface GlobalSearchResultAction {
     icon?: string;
     iconPosition?: "before" | "after";
     /**
-     * Unset resolves to `sm`, as in v5, which derives an icon size of Small from a Small button
-     * (`CanGenerateButtonHtml`), and a result action is Small.
+     * Unset resolves to `sm`, as in v5, which derives an icon size of Small from a Small button,
+     * and a result action is Small.
      */
     iconSize?: string;
     color?: string;
@@ -42,10 +42,7 @@ export interface GlobalSearchResultAction {
      * already paints extra small.
      */
     badgeSize?: string;
-    /**
-     * Unset resolves to `sm`: v5 forces `->defaultSize(Size::Small)` on every result action, and
-     * `getSize()` falls back to it.
-     */
+    /** Unset resolves to `sm`, as v5 forces a Small default size on every result action. */
     size?: string;
     weight?: string;
     tooltip?: string;

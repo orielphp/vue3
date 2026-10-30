@@ -6,12 +6,11 @@ import { onBeforeUnmount, onMounted, toValue, type MaybeRefOrGetter } from "vue"
  * No dependency: v5 binds through Alpine's `x-mousetrap.global.{binding}`, a library and a
  * directive this renderer lacks. The directive compares four modifier booleans and a key name,
  * then clicks the element, which is all the code below, smaller than a library adapter. The
- * spelling stays Mousetrap's, what v5 authors write and the server validates
- * (`Schema\Support\KeyBinding`).
+ * spelling stays Mousetrap's, what v5 authors write and the server validates.
  *
  * One document listener per mounted trigger, since a shortcut is global: `mod+s` on Save works
- * wherever focus is. It is removed on unmount, so a modal's action stops answering when the modal
- * closes.
+ * wherever focus is. It is removed on unmount, so a modal's action stops answering when the
+ * modal closes.
  */
 type Binding = {
     key: string;
@@ -133,10 +132,10 @@ function claims(declared: string[], event: KeyboardEvent): boolean {
 }
 
 /**
- * v5's `H()`: the shortcut answers only when no modal is open, or when the trigger sits inside the
- * open one, so a binding behind a modal neither fires nor stacks a second copy of its own modal.
- * A click-through modal leaves the page live, as v5's `aria-modal="false"` does, and a popover is
- * not a modal.
+ * As in v5, the shortcut answers only when no modal is open, or when the trigger sits inside
+ * the open one, so a binding behind a modal neither fires nor stacks a second copy of its own
+ * modal. A click-through modal leaves the page live, as v5's `aria-modal="false"` does, and a
+ * popover is not a modal.
  */
 function blockedByModal(trigger: HTMLElement | undefined): boolean {
     const open = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')).filter(

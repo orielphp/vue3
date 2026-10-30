@@ -35,15 +35,14 @@ export interface OrielActionModal {
     closeByEscaping?: boolean;
     // A successful submit closes this modal and its ancestors.
     cancelParentActions?: boolean;
-    // Each absent at its default.
     stickyHeader?: boolean;
     stickyFooter?: boolean;
     closeButton?: boolean;
     autofocus?: boolean;
     hidden?: boolean;
     /**
-     * Leaves the page behind the modal usable, v5's `modalClickThrough()`, which also disables
-     * closing by clicking away, as in v5.
+     * Leaves the page behind the modal usable, and also disables closing by clicking away, as in
+     * v5.
      */
     clickThrough?: boolean;
     submitAction?: boolean;
@@ -81,14 +80,14 @@ export interface OrielActionProps {
     modal?: OrielActionModal;
     confirm?: boolean;
     /**
-     * The rendered treatment, v5's button(), link() and iconButton(). Absent means the solid
-     * button; a notification stamps "link" server side, where v5 applies its LINK default.
+     * The rendered treatment. Absent means the solid button; a notification stamps "link" server
+     * side, where v5 applies its LINK default.
      */
     variant?: "button" | "link" | "iconButton";
     /** A registered icon name, drawn beside the label, or alone on an icon button. */
     icon?: string;
     iconPosition?: "before" | "after";
-    /** v5's Size, xs to xl; absent keeps the host's default. */
+    /** Size, xs to xl, as in v5; absent keeps the host's default. */
     size?: string;
     tooltip?: string;
     /**
@@ -113,11 +112,11 @@ export interface OrielActionProps {
      */
     extraAttributes?: Record<string, unknown>;
     /**
-     * The action's arguments, sealed by the server to its key (ADR-0117). Opaque here: every POST
-     * the action makes posts it back under `_oriel_arguments`, and its handler opens it.
+     * The action's arguments, sealed by the server to its key. Opaque here: every POST the
+     * action makes posts it back under `_oriel_arguments`, and its handler opens it.
      */
     arguments?: string;
-    /** A second submit of the modal form it is drawn in (v5's `makeModalSubmitAction()`). */
+    /** A second submit of the modal form it is drawn in, as in v5. */
     submitsModal?: boolean;
     /** That submit keeps the modal open for the next entry, the create-another half. */
     keepsModalOpen?: boolean;
@@ -126,7 +125,6 @@ export interface OrielActionProps {
 /** The request body member an action's sealed arguments ride, `SealedArguments::REQUEST_KEY`. */
 export const ARGUMENTS_KEY = "_oriel_arguments";
 
-/** The body member carrying `arguments`, or nothing. */
 export function argumentsPayload(sealed: unknown): Record<string, string> {
     return typeof sealed === "string" ? { [ARGUMENTS_KEY]: sealed } : {};
 }
@@ -142,7 +140,7 @@ export function argumentsPayload(sealed: unknown): Record<string, string> {
 export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>, parent?: OrielParentLink): void {
     if (props.action !== undefined) {
         const method = props.method ?? "post";
-        // An action drawn inside a modal carries its chain (ADR-0113); a GET carries nothing, since
+        // An action drawn inside a modal carries its chain; a GET carries nothing, since
         // a query string is logged.
         const links = method === "get" ? [] : keyedLinks(parent);
         const data = {

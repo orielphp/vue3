@@ -132,7 +132,6 @@ export function useColumnManager<T extends ManagerColumn>(
 
     const columnByKey = computed(() => new Map(columns.value.map((column) => [column.key, column])));
 
-    // The fixed columns in declaration order, the block pinned to the start edge.
     function fixedKeys(): string[] {
         return columns.value.filter((column) => column.fixed === true).map((column) => column.key);
     }

@@ -387,9 +387,9 @@ export function useItemCollection<TRow = Record<string, unknown>>(
     }
 
     /**
-     * The same add, landing after `position` rather than at the end, v5's `addBetweenAction()`. A
-     * position outside the list is a no-op rather than an append, since a caller that lost track
-     * of where it inserts has a bug, and silently inserting elsewhere would hide it.
+     * The same add, landing after `position` rather than at the end, as in v5. A position outside
+     * the list is a no-op rather than an append, since a caller that lost track of where it
+     * inserts has a bug, and silently inserting elsewhere would hide it.
      */
     function addItemAt(position: number, template: OrielNode | undefined, row?: TRow): void {
         if (atMax.value || options.disabled() || template === undefined) {

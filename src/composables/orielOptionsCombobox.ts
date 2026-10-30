@@ -7,7 +7,7 @@ import { computed, ref, type ComputedRef, type Ref } from "vue";
 export interface ComboOption {
     value: string | number | bigint;
     label: string;
-    /** Listed but not pickable, v5's `disableOptionWhen()`. Positive-only. */
+    /** Listed but not pickable, as in v5. Positive-only. */
     disabled?: boolean;
 }
 

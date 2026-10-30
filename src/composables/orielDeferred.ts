@@ -44,9 +44,9 @@ const reload: OrielFollowUpVisit = (options) => {
 };
 
 /**
- * The page-level memory of which deferred nodes the renderer has loaded or is asking for. v5 keeps
- * it on its Livewire component (`loadedDeferredSchemas`); a stateless Inertia server cannot, so
- * the renderer keeps and sends it.
+ * The page-level memory of which deferred nodes the renderer has loaded or is asking for. v5
+ * keeps it on its Livewire component; a stateless Inertia server cannot, so the renderer
+ * keeps and sends it.
  */
 export interface OrielDeferredRegistry {
     /**
@@ -93,14 +93,11 @@ export interface OrielDeferredRegistry {
      */
     readonly settled: Ref<number>;
     /**
-     * The page's one lane for page forms' round trips to the reactive endpoint. That endpoint is
-     * another path, which Inertia before 3.7 cancelled on any visit elsewhere, so two forms' round
-     * trips in flight at once cancelled each other and re-asked endlessly. Inertia now cancels only
-     * requests aimed at the page being left, and the lane stays for what it still guarantees: one
-     * leaves at a time, the next only once the last finished. `slot` coalesces: a queued round
-     * trip for the same owner and slot is replaced by the newer one, which reads its state when
-     * sent. A null slot never coalesces (a follow-up has its own bookkeeping). `abandon` runs for
-     * a dropped queued job.
+     * The page's one lane for page forms' round trips to the reactive endpoint: one leaves at a
+     * time, the next only once the last finished. `slot` coalesces: a queued round trip for the
+     * same owner and slot is replaced by the newer one, which reads its state when sent. A null
+     * slot never coalesces (a follow-up has its own bookkeeping). `abandon` runs for a dropped
+     * queued job.
      */
     roundTrip(owner: object, slot: string | null, send: (done: () => void) => void, abandon?: () => void): void;
     /** Drops the owner's queued round trips, all or those a filter keeps. */

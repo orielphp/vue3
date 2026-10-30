@@ -129,9 +129,9 @@ export interface OrielFormSave {
 export const orielFormSaveKey: InjectionKey<OrielFormSave> = Symbol("oriel-form-save");
 
 /**
- * What a form hands a second submit drawn in its footer, v5's `makeModalSubmitAction()`: the form's
- * own submit, with that press's body members merged last and its keep-open choice, so it posts to
- * the same handler through the same validation and differs only in what it says it is.
+ * What a form hands a second submit drawn in its footer, as in v5: the form's own submit, with
+ * that press's body members merged last and its keep-open choice, so it posts to the same
+ * handler through the same validation and differs only in what it says it is.
  */
 export interface OrielFormSubmit {
     /** Ignored while a submit is already on its way, as a second press of the form's own is. */

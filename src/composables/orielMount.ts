@@ -12,10 +12,11 @@ import { keyedLinks, orielParentKey, PARENTS_KEY, parentPayload, routeParentErro
 export type OrielMount = (node: OrielNode, processing: Ref<boolean>, open: (answer: OrielNode) => void) => void;
 
 /**
- * ADR-0114: a nested action declaring `mountUsing()` opens only on its mount pass's answer, as v5
- * opens a modal only once its mount returns. The click posts what the modal form will seed, before
- * the form exists, with the chain; the page answers the modal to open, or the errors that decline
- * it, painted on the parents. Called in the opener's setup, where its chain and region are provided.
+ * A nested action declaring `mountUsing()` opens only on its mount pass's answer, as v5 opens
+ * a modal only once its mount returns. The click posts what the modal form will seed, before
+ * the form exists, with the chain; the page answers the modal to open, or the errors that
+ * decline it, painted on the parents. Called in the opener's setup, where its chain and region
+ * are provided.
  */
 export function useOrielMount(): OrielMount {
     const parent = inject(orielParentKey, undefined);

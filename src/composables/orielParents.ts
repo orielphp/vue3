@@ -1,10 +1,10 @@
 import type { InjectionKey } from "vue";
 
 /**
- * ADR-0113: an action nested inside a modal carries what the reader has typed in the modals it is
- * drawn inside, its chain. Each open modal is one link, pointing at the modal it was opened from.
- * The chain follows the opener rather than the stack, so a modal opened beside another through a
- * click-through modal is never in its chain.
+ * An action nested inside a modal carries what the reader has typed in the modals it is
+ * drawn inside, its chain. Each open modal is one link, pointing at the modal it was opened
+ * from. The chain follows the opener rather than the stack, so a modal opened beside another
+ * through a click-through modal is never in its chain.
  */
 export interface OrielParentLink {
     // The action's key. A link without one is skipped: no request can name it.
@@ -50,8 +50,8 @@ export function keyedLinks(link: OrielParentLink | undefined): OrielParentLink[]
 }
 
 /**
- * The chain as it rides a request. Only the request path carries each parent's sealed arguments,
- * since its handler reads them; the page resolves them from its own schema (ADR-0117).
+ * The chain as it rides a request. Only the request path carries each parent's sealed
+ * arguments, since its handler reads them; the page resolves them from its own schema.
  */
 export function parentPayload(links: OrielParentLink[], withArguments = false): ParentEntry[] {
     return links.map((link) => ({
