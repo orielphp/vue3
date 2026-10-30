@@ -181,7 +181,8 @@ describe("the group header row", () => {
         const headers = wrapper.findAll('tbody [data-slot="table-group-header"]');
 
         expect(headers.map((header) => header.attributes("data-oriel-group-key"))).toEqual(["London", "Arlington"]);
-        // Each record group header still spans the leaf columns, which the column group row leaves alone.
+        // Each record group header still spans the leaf columns, which the column group row leaves
+        // alone.
         expect(headers[0]!.find("td").attributes("colspan")).toBe("5");
     });
 });

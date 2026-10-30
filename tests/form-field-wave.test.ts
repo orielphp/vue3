@@ -485,7 +485,7 @@ describe("OrielKeyValue adapter", () => {
         expect(placed.find('[aria-label="Field"]').attributes("placeholder")).toBe("e.g. role");
         expect(placed.find('[aria-label="Content"]').attributes("placeholder")).toBe("e.g. admin");
 
-        // Unset, each label stands in, as before the pair existed.
+        // Unset, each label stands in.
         const labelled = mount(OrielKeyValue, { props: { name: "metadata", keyLabel: "Field", valueLabel: "Content" }, ...withForm(context) });
 
         expect(labelled.find('[aria-label="Field"]').attributes("placeholder")).toBe("Field");

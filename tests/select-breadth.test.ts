@@ -439,7 +439,6 @@ describe("tolerance and the plain mode", () => {
     });
 });
 
-// ---- the options fetch reports its failures ----
 
 describe("async options failures (ADR-0035 Part B)", () => {
     /** Rejects the way Inertia's client rejects: an error carrying the response. */
@@ -527,10 +526,8 @@ describe("async options failures (ADR-0035 Part B)", () => {
     });
 });
 
-// ---- the lazy mode's request discipline ----
-//
-// The client decides when to ask the endpoint, and the rendered list looks identical whether the
-// page was fetched once, twice or on every open, so every assertion counts requests. Each
+// The client decides when to ask the endpoint, and the rendered list looks identical whether
+// the page was fetched once, twice or on every open, so every assertion counts requests. Each
 // suppression ships beside the control that proves the same field can fetch.
 describe("lazyOptions (ADR-0061 D1)", () => {
     afterEach(() => {
@@ -627,12 +624,11 @@ describe("lazyOptions (ADR-0061 D1)", () => {
     });
 });
 
-// ---- the multi-app duplicate-id hazard ----
-//
-// Vue's `useId()` is unique per app instance, not per document, so two Oriel apps on one page both
-// mint `v-0`. A listener resolved through `document.getElementById()` would bind to whichever
-// mount rendered first, leaving the second control inert. Requests are counted rather than open
-// state asserted, since the list looks the same whether it was fetched or not.
+// Vue's `useId()` is unique per app instance, not per document, so two Oriel apps on one page
+// both mint `v-0`. A listener resolved through `document.getElementById()` would bind to
+// whichever mount rendered first, leaving the second control inert. Requests are counted
+// rather than open state asserted, since the list looks the same whether it was fetched or
+// not.
 describe("two mounts on one page (the duplicate-id hazard)", () => {
     function mountLazyAt(url: string) {
         const { context } = makeContext();
@@ -674,12 +670,12 @@ describe("two mounts on one page (the duplicate-id hazard)", () => {
     });
 });
 
-// MorphToSelect's async key select (ADR-0092 filing): the server writes the type selector's
-// state into the optionsUrl as `type` and rebuilds the url on every type change. The client's
-// part is to send that url as given, with the search appended after the query it already
-// carries, and to follow it when the round trip replaces it. The props are the key select of
-// `nodes/morph-to-select-async.json`, which fixture-rendering.test.ts mounts from the file itself
-// (this file stays off the fixtures seam so the reduced CI lane keeps running it).
+// MorphToSelect's async key select: the server writes the type selector's state into the
+// optionsUrl as `type` and rebuilds the url on every type change. The client's part is to
+// send that url as given, with the search appended after the query it already carries, and
+// to follow it when the round trip replaces it. The props are the key select of
+// `nodes/morph-to-select-async.json`, which fixture-rendering.test.ts mounts from the file
+// itself (this file stays off the fixtures seam so the reduced CI lane keeps running it).
 describe("a discriminated optionsUrl (MorphToSelect)", () => {
     function morphKeyProps(): Record<string, unknown> {
         return { name: "assignable_id", label: "Project", hiddenLabel: true, options: [], searchable: true, optionsUrl: "/tasks/options/assignable_id?type=project", translations: chrome };

@@ -94,11 +94,9 @@ describe("striped() (ADR-0071)", () => {
     });
 });
 
-// ---- recordClasses() ----
-//
 // The server resolved the union and flattened the conditional array, so the wire carries one
-// string. The renderer owns where that string lands and what it composes with, which is what is
-// asserted.
+// string. The renderer owns where that string lands and what it composes with, which is what
+// is asserted.
 describe("recordClasses() (ADR-0071)", () => {
     it("puts the resolved classes on the row that carries them, and only that row", () => {
         const wrapper = table({

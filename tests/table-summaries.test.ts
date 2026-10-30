@@ -58,7 +58,6 @@ describe("OrielTableSummary", () => {
         expect(summary({ rows: [] }).find("tfoot").exists()).toBe(false);
     });
 
-    // ---- computed geometry: the heading's span, not its presence ----
 
     it("spans the heading across the leading run of columns carrying no summary", () => {
         // name and status carry nothing, so the heading owns both cells and the
@@ -115,7 +114,6 @@ describe("OrielTableSummary", () => {
         expect(cells[1]!.text()).toBe("");
     });
 
-    // ---- the scalar-or-list cell ----
 
     it("renders a bare scalar value", () => {
         expect(summary().findAll("[data-oriel-summary-cell]")[0]!.text()).toBe("20,400");
@@ -142,7 +140,7 @@ describe("OrielTableSummary", () => {
         expect(cell.text()).toContain("Avg");
     });
 
-    // ---- the degradation the construction guard cannot cover ----
+    // The degradation the construction guard cannot cover.
 
     it("shares the heading cell with a value when a summarized column is first visible", () => {
         // Only reachable by hiding or reordering, which the server never sees.
@@ -159,7 +157,6 @@ describe("OrielTableSummary", () => {
     });
 });
 
-// ---- the table-level wiring ----
 
 describe("OrielTable summary region", () => {
     installConsoleGuard();

@@ -157,7 +157,6 @@ describe("OrielToaster (real rendering)", () => {
     });
 });
 
-// ---- the notification fields on the rendered toast ----
 
 describe("the ADR-0035 notification fields", () => {
     it("does not auto-dismiss a persistent toast", async () => {
@@ -262,7 +261,6 @@ describe("the ADR-0035 notification fields", () => {
     });
 });
 
-// ---- actions in a toast ----
 
 describe("actions in a toast", () => {
     const viewAction = {
@@ -402,13 +400,11 @@ describe("actions in a toast", () => {
     });
 });
 
-// ---- toaster placement ----
-//
-// v5 carries two axes (`Notifications::alignment()` and `verticalAlignment()`); vue-sonner carries
-// one `position` prop with six members and no vertically centred one. The mapping is under test,
-// read off the two data attributes vue-sonner writes onto its list element, plus the authored
-// class that places the third vertical case; reading `position` off the component's props would
-// prove only that the prop was set.
+// v5 carries two axes (`Notifications::alignment()` and `verticalAlignment()`); vue-sonner
+// carries one `position` prop with six members and no vertically centred one. The mapping is
+// under test, read off the two data attributes vue-sonner writes onto its list element, plus
+// the authored class that places the third vertical case; reading `position` off the
+// component's props would prove only that the prop was set.
 describe("toaster placement (ADR-0071)", () => {
     it("defaults to v5's own defaults: right, and the top edge", async () => {
         mountToaster();

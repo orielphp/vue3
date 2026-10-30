@@ -604,7 +604,8 @@ describe("a withheld container", () => {
         const trigger = wrapper.get("button[aria-expanded]");
 
         expect(trigger.attributes("aria-expanded")).toBe("false");
-        // Hidden content is never intersecting in a browser, so the placeholder waits for the toggle.
+        // Hidden content is never intersecting in a browser, so the placeholder waits for the
+        // toggle.
         expect((wrapper.get("[data-oriel-withheld]").element.closest("[data-slot='card-content']") as HTMLElement).style.display).toBe("none");
         expect(hoisted.reload).not.toHaveBeenCalled();
 

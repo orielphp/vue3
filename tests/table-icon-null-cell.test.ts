@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import { installConsoleGuard } from "./console-guard";
 
-// A boolean icon column answers `null` for a row with no value, and that cell draws nothing: no icon
-// and no announced text, where the server used to answer a red "No".
+// A boolean icon column answers `null` for a row with no value, and that cell draws nothing:
+// no icon and no announced text.
 
 describe("an icon cell with no value", () => {
     installConsoleGuard();

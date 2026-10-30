@@ -29,9 +29,7 @@ afterEach(() => {
     document.documentElement.style.removeProperty("direction");
 });
 
-// ---------------------------------------------------------------------------
-// The thirteen clusters v5 hands noUiSlider (slider.js:32-65), one by one
-// ---------------------------------------------------------------------------
+// The thirteen clusters v5 hands noUiSlider, one by one
 
 describe("the options a slider hands noUiSlider", () => {
     it("are v5's defaults when the wire carries nothing", () => {
@@ -124,9 +122,6 @@ describe("the state a slider holds", () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// The adapter, over a real noUiSlider and a real useForm
-// ---------------------------------------------------------------------------
 
 function sliderForm(field: Record<string, unknown>, extra: Record<string, unknown> = {}): OrielNode {
     return {
@@ -297,9 +292,6 @@ describe("a slider's direction", () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// The wrap contract
-// ---------------------------------------------------------------------------
 
 function sourceFiles(directory: string): string[] {
     return readdirSync(directory).flatMap((entry) => {
@@ -359,7 +351,6 @@ describe("a live slider", () => {
     });
 });
 
-// Edge cases of the first build, each confirmed by execution.
 describe("a slider under review", () => {
     // A rebuilt node with the same options is not a new slider: comparing a fresh array every run
     // would rebuild noUiSlider on any re-render and drop the reader's focus to <body>.
@@ -425,7 +416,6 @@ describe("a slider under review", () => {
     });
 });
 
-// More edge cases.
 describe("a slider under a second review", () => {
     // noUiSlider reads a value back from a percentage, so on a track the step
     // does not divide it posts 20.000000000000004 (measured), which v5 posts as

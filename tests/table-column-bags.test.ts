@@ -97,7 +97,8 @@ describe("a column's cell bag", () => {
             expect(cell.classes()).toContain("author-class");
         }
 
-        // POSITIVE CONTROL: the sibling column's cells carry nothing, and the header bag is not the cell's.
+        // POSITIVE CONTROL: the sibling column's cells carry nothing, and the header bag is not the
+        // cell's.
         for (const cell of cells(wrapper, 1)) {
             expect(cell.attributes("data-testid")).toBeUndefined();
         }

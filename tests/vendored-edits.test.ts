@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 
 /**
- * The vendored-edit registry. Rule 2 keeps `src/components/ui/**` byte-identical to its shadcn-vue
- * source, and any unavoidable edit must be comment-marked, listed and justified: this list is the
- * listing and this file the guard. A re-vendor overwrites the file and drops the edit, so the
- * suite fails red instead.
+ * The vendored-edit registry. `src/components/ui/**` stays byte-identical to its shadcn-vue
+ * source, and any unavoidable edit must be comment-marked, listed and justified: this list is
+ * the listing and this file the guard. A re-vendor overwrites the file and drops the edit, so
+ * the suite fails red instead.
  *
  * `marker` identifies the edit; `proof` is what the edit does, because a comment can survive an
  * edit that no longer works.
@@ -74,8 +74,8 @@ describe("the vendored-edit registry", () => {
     expect(found).toEqual([...new Set(REGISTRY.map((entry) => entry.file))].sort());
   });
 
-  // A third ground, elected for the consumer trial (ADR-0149 amendment): a literal rem size, which
-  // draws at a host's root size rather than the theme's, restated in spacing steps.
+  // A third ground: a literal rem size, which draws at a host's root size rather than the
+  // theme's, restated in spacing steps.
   it("permits an edit on one of three grounds only", () => {
     for (const { ground } of REGISTRY) {
       expect(["channel", "accessibility", "host-root"]).toContain(ground);

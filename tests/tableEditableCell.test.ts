@@ -133,7 +133,6 @@ describe("select cell", () => {
         expect(wrapper.get('[data-slot="table-edit-select"]').attributes("aria-label")).toBe("Field for Apollo");
     });
 
-    // ---- per-row and lazy option sources ----
 
     it("reads a per-row list off the cell, not the column", () => {
         const wrapper = mountCell(
@@ -512,8 +511,7 @@ describe("checkbox cell", () => {
             expect(named.find('input[type="checkbox"]').attributes("name")).toBe("done");
             named.unmount();
 
-            // The control before this change, and still the default: an
-            // ARIA-emulating button with nothing to post.
+            // The default control: an ARIA-emulating button with nothing to post.
             const unnamed = inForm(type, { url: "/c" });
             expect(unnamed.find('input[type="checkbox"]').exists()).toBe(false);
             unnamed.unmount();

@@ -9,11 +9,10 @@ import { clearXsrfCookie, settle, stubXhr, type CapturedRequest } from "./xhr-st
 
 /**
  * The file upload past its basics: the panel's behaviours (open, download, preview, reorder,
- * delete, paste, parallel uploads, layouts), the belts between untrusted input and the browser
- * (ADR-0127 T3 and T4), the client image rules, and the image editor's hand-off, whose output must
- * reach the endpoint as an ordinary upload (T1). The editor itself is stubbed: its own suite
- * covers cropperjs, and here only what the field gives it and does with what it hands back is
- * under test.
+ * delete, paste, parallel uploads, layouts), the belts between untrusted input and the browser,
+ * the client image rules, and the image editor's hand-off, whose output must reach the endpoint
+ * as an ordinary upload. The editor itself is stubbed: its own suite covers cropperjs, and here
+ * only what the field gives it and does with what it hands back is under test.
  */
 
 enableAutoUnmount(afterEach);
@@ -468,8 +467,8 @@ describe("the image rules at the pick", () => {
         expect((editorProps.current!.options as { fixedRatio: number }).fixedRatio).toBeCloseTo(16 / 9, 4);
         expect(editorProps.current!.name).toBe("square.png");
 
-        // An edited file over the cap is refused here as any file is: T1, the editor's output is
-        // an ordinary upload and the same belts apply (the endpoint repeats them).
+        // An edited file over the cap is refused here as any file is: the editor's output is an
+        // ordinary upload and the same belts apply (the endpoint repeats them).
         editorEmit!("save", file("square-v1.png", "image/png", 4096));
         await flush();
 
@@ -574,7 +573,8 @@ describe("the image rules at the pick", () => {
 
         expect(editorProps.current).toBeNull();
 
-        // POSITIVE CONTROLS: a confirmed svg opens it, and so does a raster the gates never concern.
+        // POSITIVE CONTROLS: a confirmed svg opens it, and so does a raster the gates never
+        // concern.
         vi.stubGlobal("confirm", () => true);
         const { wrapper: confirmed } = mountField({ ...options, confirmSvgEditing: true });
 

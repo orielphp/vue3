@@ -1,20 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 // The non-visit seam guard: network access lives in the one sanctioned module below and nowhere
-// else in src/, so a new non-visit call is a conversation rather than an import. The calls today:
-// the modal prefill fetch, the async options fetch, the markdown preview, three upload/attachment
-// posts, and four writes (the inline cell edit, the record reorder, the non-navigating form save
-// and a table's persisted column state).
+// else in src/, so a new non-visit call is a conversation rather than an import.
 //
 // Blind spots:
 //
 // - A textual scan over comment-stripped source, not a parse: comments are where this codebase
-// talks about fetching. String literals are not stripped, so a pattern inside one still trips it,
-// the cheap direction to be wrong in.
-// - The line-comment stripper leaves `https://` alone but is not string-aware, so a `//` inside a
-// non-URL string truncates the rest of that line from the scan.
+// talks about fetching. String literals are not stripped, so a pattern inside one still
+// trips it, the cheap direction to be wrong in.
+// - The line-comment stripper leaves `https://` alone but is not string-aware, so a `//`
+// inside a non-URL string truncates the rest of that line from the scan.
 // - It cannot see indirect access: a third-party module fetching for us, a dynamic
-// `globalThis["fe" + "tch"]`, a remote `import()`, or a reka-ui primitive talking to the network.
+// `globalThis["fe" + "tch"]`, a remote `import()`, or a reka-ui primitive talking to the
+// network.
 // - It scans `src/**` only; `tests/**` may stub what it likes.
 // - Sanctioning is per file, not per call, so a sanctioned module can grow a second, worse call
 // unnoticed; review owns that.

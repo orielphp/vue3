@@ -85,8 +85,8 @@ describe("fixed edge-pinning and the reorderable region", () => {
     });
 
     it("renders a fixed column declared LAST pinned to the start edge (edge-pinning)", () => {
-        // The mutation-check target: this is exactly the demo layout where the
-        // avatar column is declared last but fixed(), so it must pin to the start.
+        // The demo layout: the avatar column is declared last but fixed(), so it must pin to the
+        // start.
         const m = manager([{ key: "name" }, { key: "email" }, { key: "avatar", fixed: true }]);
 
         expect(keys(m.orderedColumns.value)).toEqual(["avatar", "name", "email"]);

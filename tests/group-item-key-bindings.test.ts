@@ -1,9 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-// The actions residue, member 6 (the 0b review's F6): a key binding on an action group's item did
-// nothing, since the group registered no bindings, while the same binding on a button works. v5's
-// grouped action binds its own list item, which stays in the DOM while the menu is closed.
+// A key binding on an action group's item works as it does on a button. v5's grouped action
+// binds its own list item, which stays in the DOM while the menu is closed.
 const hoisted = vi.hoisted(() => ({ visit: vi.fn(), post: vi.fn() }));
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => ({
@@ -96,8 +95,8 @@ it("opens a confirming item's dialog rather than firing it unconfirmed", async (
     expect(document.body.textContent).toContain("Delete it?");
 });
 
-// Review round one, S-F5: a second item's binding pressed under an open confirmation swapped the
-// item being confirmed, so the confirm fired the other one.
+// A second item's binding pressed under an open confirmation must not swap the item being
+// confirmed, or the confirm fires the other one.
 it("keeps the confirmation it opened when another item's binding is pressed under it", async () => {
     await render(
         group([

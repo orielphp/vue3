@@ -29,7 +29,6 @@ describe("resolveCellEditUrl", () => {
 });
 
 describe("postCellEdit", () => {
-    /** Fires an edit and hands back the captured request, unanswered. */
     async function dispatch(
         url = "/tasks/cell",
         method = "post",
@@ -57,8 +56,7 @@ describe("postCellEdit", () => {
 
     it("sends the XSRF cookie back as the X-XSRF-TOKEN header, URL-decoded", async () => {
         // Laravel writes the encrypted token into the cookie URL-encoded and reads the header back
-        // through the encrypter; a still-encoded header fails to decrypt, which is a 419 (verified
-        // against the live app).
+        // through the encrypter; a still-encoded header fails to decrypt, which is a 419.
         seedXsrfCookie("eyJpdiI6ImFiYyJ9==");
 
         const { request, pending } = await dispatch();

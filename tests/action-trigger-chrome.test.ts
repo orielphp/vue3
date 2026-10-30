@@ -1,8 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The trigger chrome of D33 (API review round 3): icon(), iconPosition(), iconButton(), tooltip()
-// and size() on an action's button, a group's trigger and a menu item.
+// The trigger chrome: icon(), iconPosition(), iconButton(), tooltip() and size() on an
+// action's button, a group's trigger and a menu item.
 const visit = vi.fn();
 
 vi.mock("@inertiajs/vue3", () => ({

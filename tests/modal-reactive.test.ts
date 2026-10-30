@@ -8,8 +8,8 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 // A modal's re-evaluation is a router.post, so the request is under test: which endpoint, which
-// payload, which prop it asks the page for. The answer comes back through the post's onBeforeUpdate,
-// which the tests invoke with a page as Inertia would.
+// payload, which prop it asks the page for. The answer comes back through the post's
+// onBeforeUpdate, which the tests invoke with a page as Inertia would.
 vi.mock("@inertiajs/vue3", async () => {
     const { makeStubForm } = await import("./oriel-form-stub");
 
@@ -244,7 +244,6 @@ it("keeps a page form's re-evaluation on its own form scope, naming its form and
     expect((body as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).toMatchObject({ [REACTIVE_FORM]: "/accounts" });
 });
 
-// ---- the renderer's edge cases, each confirmed by execution ----
 
 it("names the region its action was opened from", async () => {
     await open(refundNode(), { region: "orders" });

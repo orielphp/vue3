@@ -101,7 +101,6 @@ describe("OrielModal animated close (ADR-0018 unified close amendment)", () => {
     });
 });
 
-// ---- the prefill fetch reports its failures ----
 
 describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
     async function mountFailing(status: number, headers: Record<string, string> = {}) {
@@ -444,7 +443,7 @@ describe("OrielModal author attribute bag (ADR-0085)", () => {
         expect(document.body.querySelector('[data-testid="o6"]')?.getAttribute("data-slot")).toBe("sheet-overlay");
     });
 
-    // v5 parity, not a bug: reka gates the overlay element on the dialog root's `modal` flag, so
+    // As in v5, not a bug: reka gates the overlay element on the dialog root's `modal` flag, so
     // click-through removes it and overlayAttributes has nothing to land on.
     it("applies overlayAttributes to nothing under click-through, deliberately", async () => {
         mount(OrielModal, {

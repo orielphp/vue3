@@ -96,7 +96,8 @@ describe.each(MULTI)("%s", (_name, type, props, selector) => {
             expect(control.classes()).toContain("author-class");
         }
 
-        // POSITIVE CONTROL: a field that set none draws none, and the wrapper bag stays on the frame.
+        // POSITIVE CONTROL: a field that set none draws none, and the wrapper bag stays on the
+        // frame.
         expect(field(type, props).find("[data-testid='the-control']").exists()).toBe(false);
 
         const both = field(type, { ...props, extraInputAttributes: { "data-a": "control" }, extraFieldWrapperAttributes: { "data-b": "wrapper" } });

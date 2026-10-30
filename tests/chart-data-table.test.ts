@@ -20,7 +20,6 @@ describe("the chart data table's three postures", () => {
     it("renders the table screen-reader-only with no disclosure by default", () => {
         const wrapper = mount(OrielChart, { props: numbers });
 
-        // The suppressed half.
         expect(wrapper.find("details").exists()).toBe(false);
         expect(wrapper.find("summary").exists()).toBe(false);
 
@@ -71,7 +70,6 @@ describe("the chart data table's three postures", () => {
     });
 });
 
-// ---- the chrome is server-resolved ----
 describe("the data table's chrome", () => {
     it("renders the wire's strings, so a translated app reaches every part of the table", () => {
         const wrapper = mount(OrielChart, {

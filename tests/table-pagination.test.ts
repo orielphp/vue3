@@ -174,11 +174,9 @@ describe("the all page size", () => {
     });
 });
 
-// ---- extremePaginationLinks() ----
-//
-// Pager chrome, so presence and placement are under test, plus the page each control asks for: a
-// first/last control that jumps to the wrong page passes any existence assertion, and the page it
-// asks for is all that distinguishes it from previous/next.
+// Pager chrome, so presence and placement are under test, plus the page each control asks
+// for: a first/last control that jumps to the wrong page passes any existence assertion, and
+// the page it asks for is all that distinguishes it from previous/next.
 describe("extremePaginationLinks (ADR-0071)", () => {
     function extreme(page: number) {
         return {

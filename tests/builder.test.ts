@@ -53,7 +53,6 @@ function blockItem(index: string, row: BlockRow): OrielNode {
     return row.type === "heading" ? headingItem(index, { text: row.text }) : paragraphItem(index, { body: row.body });
 }
 
-/** A stored block of a type this schema no longer declares. */
 function unknownItem(blockType: string, itemData: Record<string, unknown>): OrielNode {
     return { type: "builder-item", props: { blockType, unknown: true, itemData } };
 }
@@ -464,7 +463,6 @@ describe("the picker", () => {
      * covered by the playground's Pest browser suite instead.
      */
     it.skip("keyboard: Enter/Space opens the trigger, ArrowDown/Enter selects a template (browser-layer only, see comment above)", () => {
-        // Intentionally not implemented under happy-dom; see the comment above.
     });
 });
 
@@ -945,7 +943,6 @@ describe("the picker search", () => {
 
         expect(searchInput()).toBeNull();
         expect(status()).toBeNull();
-        // The menu, whose items are menu items.
         expect(pickerItems()).toHaveLength(2);
         expect(entries()).toEqual([]);
 
@@ -1105,7 +1102,6 @@ describe("the item-container flags", () => {
 
         expect(items(shown)[0]!.find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(true);
         expect(items(shown)[0]!.find('[data-slot="oriel-builder-item-icon"]').attributes("aria-hidden")).toBe("true");
-        // The paragraph block declares no icon, so it draws none.
         expect(items(shown)[1]!.find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(false);
         expect(withIcon({}).find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(false);
     });

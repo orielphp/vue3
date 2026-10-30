@@ -31,7 +31,10 @@ const node: OrielNode = {
     children: [{ type: "text-input", props: { name: "name", label: "Name", live: true } }],
 };
 
-/** The events, in the order they happened: each validate leaving and landing, and the submit leaving. */
+/**
+ * The events, in the order they happened: each validate leaving and landing, and the submit
+ * leaving.
+ */
 function harness() {
     const events: string[] = [];
     const answers: Array<() => void> = [];

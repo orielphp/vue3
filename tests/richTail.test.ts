@@ -51,7 +51,10 @@ function build(content: string, palette: Record<string, TextColorEntry> = PALETT
  * playground's browser suite proves the stored string) does not. The belt keeps only the exact
  * shape, so the shape is asserted there; here it is compared without the artifact.
  */
-/** The tail's own commands are not in Tiptap's `ChainedCommands` type, which is closed over its own extensions. */
+/**
+ * The tail's own commands are not in Tiptap's `ChainedCommands` type, which is closed over its own
+ * extensions.
+ */
 type TailChain = {
     run(): boolean;
     selectAll(): TailChain;
@@ -63,7 +66,10 @@ type TailChain = {
 
 const chain = (editor: Editor): TailChain => editor.chain() as unknown as TailChain;
 
-/** Tiptap's own merge writes one trailing semicolon after a style, in Chromium as here; the server's belt keeps exactly that. */
+/**
+ * Tiptap's own merge writes one trailing semicolon after a style, in Chromium as here; the server's
+ * belt keeps exactly that.
+ */
 const roundTrip = (content: string, palette?: Record<string, TextColorEntry>) => build(content, palette).getHTML();
 
 describe("text colour", () => {
@@ -117,7 +123,8 @@ describe("text colour", () => {
 
         try {
             expect(roundTrip('<p><span class="oriel-color" data-color="constructor">x</span></p>')).not.toContain("#abcdef");
-            // POSITIVE CONTROL: the pollution is live, so a read that ignored own keys would see it.
+            // POSITIVE CONTROL: the pollution is live, so a read that ignored own keys would see
+            // it.
             expect(({} as { color?: string }).color).toBe("#abcdef");
         } finally {
             delete (Object.prototype as { color?: string }).color;
@@ -281,8 +288,8 @@ describe("image attributes", () => {
 });
 
 describe("a document v5 wrote", () => {
-    // What v5's extensions write (extension-lead, -text-color, -grid, -grid-column): bare class names,
-    // and a style on the grid and its columns. Read as Oriel's, written back as Oriel's.
+    // What v5's extensions write (extension-lead, -text-color, -grid, -grid-column): bare class
+    // names, and a style on the grid and its columns. Read as Oriel's, written back as Oriel's.
     const V5_DOCUMENT =
         '<div class="lead"><p>intro</p></div>' +
         '<p><span class="color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216)">hot</span></p>' +

@@ -294,8 +294,8 @@ describe("the stepper's markup and ARIA", () => {
         expect(wrapper.find('[role="tab"]').exists()).toBe(false);
 
         // A panel is a named group, as in v5: its own step panel is role="group" named by
-        // aria-labelledby (Wizard/Step.php:177,180). tabpanel exists in v5 only at
-        // Tabs/Tab.php:165, where there is a real tablist to own it.
+        // aria-labelledby. tabpanel exists in v5 only on a tab, where there is a real tablist to
+        // own it.
         const panel = wrapper.get('[data-oriel-wizard-panel="details"]');
         expect(panel.attributes("role")).toBe("group");
         expect(panel.attributes("aria-labelledby")).toBe(wrapper.get('[data-oriel-wizard-step="details"]').attributes("id"));
@@ -424,9 +424,10 @@ describe("the footer's submit ownership (S1)", () => {
 });
 
 /*
- * The other half of the ownership rule: `Wizard.php:194-197` makes the last step's primary control
- * "the enclosing Form's submit label, OR THE MODAL'S". The modal half is the live case that makes
- * a `Wizard::submitLabel()` a third spelling of a button that already has two, so it is asserted.
+ * The other half of the ownership rule: v5 makes the last step's primary control "the
+ * enclosing Form's submit label, OR THE MODAL'S". The modal half is the live case that makes
+ * a `Wizard::submitLabel()` a third spelling of a button that already has two, so it is
+ * asserted.
  */
 describe("the wizard's own label setters (ADR-0087)", () => {
     it("shadows the enclosing FORM's submit label", async () => {

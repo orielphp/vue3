@@ -3,9 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-// ADR-0114 amendment: a nested action whose modal has no form (a confirmation, or content only)
-// posts the same mount pass on click and opens only on its answer. The harness is
-// mount-pass.test.ts's: Inertia's real useForm, visits answered by spies on core's router.
+// A nested action whose modal has no form (a confirmation, or content only) posts the same
+// mount pass on click and opens only on its answer. The harness is mount-pass.test.ts's:
+// Inertia's real useForm, visits answered by spies on core's router.
 const shared = vi.hoisted(() => ({ page: undefined as unknown as { props: { oriel: { effects: Array<Record<string, unknown>> } } } }));
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -256,8 +256,8 @@ describe("a content modal that mounts first", () => {
     });
 });
 
-// ADR-0114 amendment, the row's record: a formless action in a row modal whose mount reads the
-// record carries the row's key, only so its mount pass can name the row.
+// A formless action in a row modal whose mount reads the record carries the row's key, only
+// so its mount pass can name the row.
 describe("a formless action that names its row", () => {
     it("sends a confirmation's mount pass naming its row", async () => {
         await host(plan([archive({ ...MOUNTING, record: "7" })]));
@@ -274,10 +274,10 @@ describe("a formless action that names its row", () => {
     });
 });
 
-// ADR-0116: a content modal naming its row carries `formless`, since a record and no fields is also
-// a withheld form's shape. Two guesses from what the client holds were reverted (ADR-0114 amendment,
-// R2-1), one by the content the node carries and one by the fields its answer carries; each broke the
-// other shape. These pins are that negative spec: every one of the four readings below holds.
+// A content modal naming its row carries `formless`, since a record and no fields is also a
+// withheld form's shape. Guessing from what the client holds fails: one guess by the content
+// the node carries and one by the fields its answer carries each break the other shape. These
+// pins are that negative spec: every one of the four readings below holds.
 describe("a content modal naming its row", () => {
     function peek(extra: Record<string, unknown> = {}): OrielNode {
         return {
@@ -335,8 +335,8 @@ describe("a withheld row form whose fields are all hidden for its row", () => {
     });
 });
 
-// Review round two, R2-5, pre-existing: a confirmed action's trigger is disabled while its visit is in
-// flight, so focus returned to it as the dialog closed fell to the page body and stayed there.
+// A confirmed action's trigger is disabled while its visit is in flight; focus returned to it
+// as the dialog closes would fall to the page body and stay there.
 describe("focus after a confirmed confirmation", () => {
     function inFlight(): { finish: () => void } {
         let finish = (): void => {};
@@ -406,8 +406,8 @@ describe("focus after a confirmed confirmation", () => {
     });
 });
 
-// Found in passing, pre-existing since ADR-0015: the key binding called the click handler, which
-// had no confirmation branch, so the shortcut fired the action with no confirmation at all.
+// The key binding must not call a click handler that has no confirmation branch, or the
+// shortcut fires the action with no confirmation at all.
 describe("a confirming action's key binding", () => {
     it("opens the confirmation rather than firing the action", async () => {
         await host(plan([archive({ keyBindings: ["mod+k"] })]));
@@ -434,8 +434,8 @@ describe("an action group's item", () => {
         await settle();
     }
 
-    // Review round one, F8, pre-existing since ADR-0015: the dialog is hoisted out of the menu with
-    // no trigger of its own, so closing it left focus on the page body.
+    // The dialog is hoisted out of the menu with no trigger of its own, so closing it would leave
+    // focus on the page body.
     it("returns focus to the group's trigger once its confirmation closes", async () => {
         await host(plan([group([archive({})])]));
 
@@ -466,9 +466,8 @@ describe("an action group's item", () => {
         expect(confirmation()?.textContent).toContain("Archive this plan?");
     });
 
-    // Found in passing, pre-existing since ADR-0106: a grouped row action whose modal reads its
-    // record is withheld until its row is named, so it has no fields, and the item fired its
-    // action as a visit instead of opening the modal.
+    // A grouped row action whose modal reads its record is withheld until its row is named, so it
+    // has no fields; the item must open the modal, not fire its action as a visit.
     it("opens a withheld row modal rather than firing its action", async () => {
         const withheld: OrielNode = { type: "action", key: "rename", props: { label: "Rename", action: "/projects/7/rename", reactive: "/projects/_oriel/reactive", record: "7" } };
 
@@ -481,8 +480,8 @@ describe("an action group's item", () => {
         expect(useOrielModals().stack.value.at(-1)!.node.key).toBe("rename");
     });
 
-    // Found in passing, pre-existing: an item whose modal has content and no form fired its
-    // action as a visit, where a button opens the modal.
+    // An item whose modal has content and no form opens the modal, as a button does, rather than
+    // firing its action as a visit.
     it("opens a content modal rather than firing its action", async () => {
         const info: OrielNode = { type: "action", key: "info", props: { label: "About this plan" }, slots: { "modal-content": [{ type: "text", props: { content: "Plans roll up into projects." } }] } };
 

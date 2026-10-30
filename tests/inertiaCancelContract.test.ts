@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 /**
  * What Inertia's own router cancels when the reader navigates, pinned against the REAL core router
  * with a recording HTTP client, because the page lane, the deferred registry and the form's owed
- * re-evaluations are built on the rule and a mocked router can only repeat what its author believed.
+ * re-evaluations are built on the rule and a mocked router can only repeat what its author
+ * believed.
  *
  * Since 3.7 a visit cancels the async requests aimed at the page being left and no others. The
  * page-form reactive posts go to another path, so they survive a visit; 3.6 cancelled them.

@@ -420,12 +420,10 @@ describe("the open shortcut", () => {
     });
 });
 
-// ---- the field suffix ----
-//
-// v5's two methods write one property, so an explicit and a derived suffix share one slot and the
-// last call wins. Here they are two props, so the precedence is asserted. The derivation diverges
-// on purpose: v5 resolves the platform server side from the User-Agent and returns nothing for an
-// unrecognised one, which a renderer has no reason to reproduce.
+// v5's two methods write one property, so an explicit and a derived suffix share one slot and
+// the last call wins. Here they are two props, so the precedence is asserted. The derivation
+// diverges on purpose: v5 resolves the platform server side from the User-Agent and returns
+// nothing for an unrecognised one, which a renderer has no reason to reproduce.
 describe("the field suffix (ADR-0071)", () => {
     const platform = Object.getOwnPropertyDescriptor(window.navigator, "platform");
 
@@ -533,7 +531,6 @@ describe("the field suffix (ADR-0071)", () => {
     });
 });
 
-// ---- actions on a result ----
 
 /** The same two groups, but the users each carry a navigating and a mutating action. */
 const actionPayload = {
@@ -870,8 +867,8 @@ it("defaults the action, icon and badge sizes the way v5 resolves them", async (
     const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
 
     // Unset takes v5's resolved value. Only `size` and `iconSize` are asserted: the vendored
-    // badge's cva base already carries `text-xs` (`ui/badge/index.ts:7`), so an unset badge size
-    // cannot be told from a resolved `xs` by any assertion. A test that cannot fail is not a pin.
+    // badge's cva base already carries `text-xs`, so an unset badge size cannot be told from a
+    // resolved `xs` by any assertion. A test that cannot fail is not a pin.
     expect(controls[0]?.classes()).toContain("text-sm");
     // The icon is asserted as a width class, not a font size: a lucide icon carries width/height
     // attributes, so a `text-sm` on the <svg> would size nothing and it would paint 24x24 beside

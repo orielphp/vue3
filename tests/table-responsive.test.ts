@@ -216,8 +216,8 @@ describe("a headed table", () => {
         stubViewport(1280);
         const wide = table({ columns });
 
-        // Name is off the screen at 1280, so the anchor rides the next text column rather than a cell
-        // that paints 0 by 0. A presence assertion would pass the stranded version too.
+        // Name is off the screen at 1280, so the anchor rides the next text column rather than a
+        // cell that paints 0 by 0. A presence assertion would pass the stranded version too.
         expect(bodyLinks(wide).length).toBe(2);
         expect(bodyLinks(wide).every((link) => link.element.closest("td") !== null)).toBe(true);
         expect(bodyLinks(wide)[0]!.text()).toBe("ada@example.com");
@@ -284,7 +284,8 @@ describe("what the viewport must not leave behind", () => {
             },
         });
 
-        // useSortable imports the library on a promise, so the binding lands a few ticks after mount.
+        // useSortable imports the library on a promise, so the binding lands a few ticks after
+        // mount.
         await flushPromises();
 
         expect(Sortable.get(wrapper.find("thead tr").element as HTMLElement)).toBeTruthy();

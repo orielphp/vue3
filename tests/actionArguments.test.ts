@@ -3,11 +3,11 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-// ADR-0117 in the renderer: an action's arguments arrive sealed by the server and are opaque here.
-// Every POST the action makes posts the seal back under `_oriel_arguments`, each parent's entry in
-// the chain carries its own on the request path, and a second submit (v5's
-// `makeModalSubmitAction()`) submits its modal's form with its seal in place of the modal's. What
-// the client sends is the behaviour, so the requests are what these pins read (rule 9).
+// An action's arguments arrive sealed by the server and are opaque here. Every POST the
+// action makes posts the seal back under `_oriel_arguments`, each parent's entry in the chain
+// carries its own on the request path, and a second submit (v5's `makeModalSubmitAction()`)
+// submits its modal's form with its seal in place of the modal's. What the client sends is
+// the behaviour, so the requests are what these pins read.
 const shared = vi.hoisted(() => ({ page: undefined as unknown as { props: { oriel: { effects: Array<Record<string, unknown>> } } } }));
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -156,8 +156,8 @@ describe("an action's own request", () => {
     });
 });
 
-// Found by the whole browser run, introduced by d159f0c: the opener's extras must reach the submit
-// as the same object, since a create-option opener re-mints its token in it between two submits.
+// The opener's extras must reach the submit as the same object, since a create-option opener
+// re-mints its token in it between two submits.
 describe("an opener's extras beside the seal", () => {
     it("posts the opener's extras as they stand at each submit, and the seal beside them", async () => {
         const extras: Record<string, unknown> = { _oriel_option_token: "T1" };
@@ -285,8 +285,8 @@ describe("a second submit", () => {
         expect(modalCount()).toBe(0);
     });
 
-    // Review round two of the close-out, B-F3: a plain submit queued behind the modal's round trip
-    // keeps its own seal and closes, whatever is pressed while it waits.
+    // A plain submit queued behind the modal's round trip keeps its own seal and closes, whatever
+    // is pressed while it waits.
     it("leaves a plain submit queued behind a round trip its own, whatever is pressed while it waits", async () => {
         type Options = { onStart?: () => void; onFinish?: () => void; onSuccess?: (page: unknown) => void };
 
@@ -346,8 +346,8 @@ describe("a second submit", () => {
         expect(modalCount()).toBe(1);
     });
 
-    // Review round three of the close-out, R3-1, pre-existing: a submit queued behind the modal's round
-    // trip posted after the reader closed the modal, where a submit waiting on a validate is dropped.
+    // A submit queued behind the modal's round trip sends nothing once the reader closes the
+    // modal, as a submit waiting on a validate is dropped.
     it("sends nothing for a submit queued behind a round trip once the reader closes the modal", async () => {
         await host({ ...create([another]), props: { ...create([another]).props, reactive: "/p/_oriel/reactive", readsParent: true } });
 
@@ -374,7 +374,8 @@ describe("a second submit", () => {
     it("drops a second submit's seal with its body even when its visit never starts", async () => {
         await host(create([another]));
 
-        // The spy answers nothing, as a visit an onBefore listener prevented: no onStart, no onFinish.
+        // The spy answers nothing, as a visit an onBefore listener prevented: no onStart, no
+        // onFinish.
         button("Create another").click();
         await settle();
         button("Submit").click();

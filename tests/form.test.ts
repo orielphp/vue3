@@ -92,8 +92,8 @@ describe("OrielForm", () => {
         mount(OrielRenderer, { props: { envelope, registry } });
         const form = currentForm();
 
-        // The form consulted the host resolver: the node default (5), and the
-        // resolver fallback (3) where the node carries none. No package change.
+        // The form consulted the host resolver: the node default (5), and the resolver fallback (3)
+        // where the node carries none.
         expect(form.rating).toBe(5);
         expect(form.priority).toBe(3);
     });

@@ -175,8 +175,8 @@ it("draws the content and footer actions the page answers with the fields", asyn
     expect([...document.body.querySelectorAll("a, button")].some((element) => element.textContent?.trim() === "Peek at Apollo")).toBe(true);
 });
 
-// Pre-existing, found by ADR-0114's review: the answer's footer actions kept the row placeholder, so
-// a nested action in a row's modal posted to a literal {key}.
+// The answer's footer actions must not keep the row placeholder, or a nested action in a
+// row's modal posts to a literal {key}.
 it("names the row in the footer actions the page answers with, as it does in the modal's own", async () => {
     await open(renameNode());
 
@@ -191,7 +191,7 @@ it("names the row in the footer actions the page answers with, as it does in the
     expect(spies.visit.mock.calls[0]?.[0]).toBe("/projects/7/audit");
 });
 
-// ADR-0114 review round two, N4: the answered fields' own slot actions kept the placeholder too.
+// The answered fields' own slot actions must not keep the placeholder either.
 it("names the row in an action inside an answered field's slot", async () => {
     await open(renameNode());
 

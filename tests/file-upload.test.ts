@@ -375,9 +375,9 @@ describe("the inert-control line", () => {
         );
         await settle();
 
-        // A live-looking panel that does nothing is the inert control the
-        // doctrine says to omit. The positive control is the second half: it is
-        // absent because the field is full, not because it is broken.
+        // A live-looking panel that does nothing is the inert control, so it is omitted. The
+        // positive control is the second half: it is absent because the field is full, not because
+        // it is broken.
         expect(wrapper.find('[data-slot="oriel-file-drop"]').exists()).toBe(false);
 
         await wrapper.find("[data-state=settled] button").trigger("click");

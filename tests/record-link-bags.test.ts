@@ -73,8 +73,8 @@ describe("a table's record link bag", () => {
 
         await anchor.trigger("click");
 
-        // The click handler navigates by the row's own url, so the bag's href is what a new tab or a
-        // copied link sees and nothing a plain click follows.
+        // The click handler navigates by the row's own url, so the bag's href is what a new tab or
+        // a copied link sees and nothing a plain click follows.
         expect(hoisted.get.mock.calls.length + hoisted.visit.mock.calls.length).toBeGreaterThan(0);
         expect(JSON.stringify([...hoisted.get.mock.calls, ...hoisted.visit.mock.calls])).toContain("/people/1");
     });

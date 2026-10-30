@@ -2,9 +2,8 @@ import { router } from "@inertiajs/core";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
 
-// The actions residue, member 5 (the 0b review's F5): a confirmation drew neither its modal content
-// nor its footer actions, though core serializes both and v5's modal draws them for a confirmation
-// as for any modal (`action-modal.blade.php:65-79`, the footer actions at `:16`).
+// A confirmation draws its modal content and its footer actions, as v5's modal does for any
+// modal; core serializes both.
 vi.mock("@inertiajs/vue3", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@inertiajs/vue3")>()),
     usePage: () => ({ props: {} }),
@@ -134,8 +133,8 @@ it("draws a bulk action's confirmation content too", async () => {
     expectDrawn();
 });
 
-// Review round one, S-F1: what a confirmation's content and footer draw carries the confirmation
-// in its chain, as what a modal draws carries the modal, with the confirmation's sealed arguments.
+// What a confirmation's content and footer draw carries the confirmation in its chain, as what
+// a modal draws carries the modal, with the confirmation's sealed arguments.
 it("carries the confirmation in the chain of what its footer draws, arguments and all", async () => {
     const node = archive({ arguments: "SEAL" });
 
@@ -175,8 +174,8 @@ it("carries each group item's own confirmation in the chain, whichever item was 
     expect(JSON.stringify(call)).toContain('"_oriel_parents":[{"key":"second","state":{},"arguments":"SEAL-2"}]');
 });
 
-// Review round two, R2-5: a fill effect naming an open confirmation found no open modal, and the
-// modal host's warning fired, though a confirmation has nothing to fill.
+// A fill effect naming an open confirmation must find an open modal, or the modal host warns,
+// though a confirmation has nothing to fill.
 it("counts an open confirmation as an open modal for a fill effect naming it, and a closed one not", async () => {
     const { fillOpenModal } = await import("@/composables/orielParents");
     const node = archive();

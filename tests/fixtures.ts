@@ -8,7 +8,9 @@ export const fixturesDir = path.resolve(
     process.env.ORIEL_FIXTURES_DIR ?? "../oriel/fixtures",
 );
 
-/** Every fixture file, recursively, as paths relative to the fixtures dir (e.g. "nodes/badge.json"). */
+/**
+ * Every fixture file, recursively, as paths relative to the fixtures dir (e.g. "nodes/badge.json").
+ */
 export function fixtureFiles(): string[] {
     return readdirSync(fixturesDir, { recursive: true, encoding: "utf8" })
         .filter((entry) => entry.endsWith(".json"))

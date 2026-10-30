@@ -140,8 +140,8 @@ describe("the hint", () => {
 
 /**
  * A control-first field (checkbox, toggle) outside an inline label draws its control before the
- * label, and the four content positions used to sit only in the other branch, so they vanished.
- * v5 draws them under the label row, the inline checkbox's content being empty.
+ * label; the four content positions have to render in that branch as well. v5 draws them
+ * under the label row, the inline checkbox's content being empty.
  */
 describe("the content positions on a control-first field", () => {
     const positions = ["above-content", "before-content", "after-content", "below-content"];

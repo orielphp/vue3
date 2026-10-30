@@ -16,7 +16,7 @@ import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
 
-// ADR-0148: buttonGroup() draws the group's actions inline as one segmented toolbar, as v5's
+// buttonGroup() draws the group's actions inline as one segmented toolbar, as v5's
 // ActionGroup::toEmbeddedHtml() does, with no dropdown trigger.
 
 function buttonGroup(props: Record<string, unknown> = {}): OrielNode {

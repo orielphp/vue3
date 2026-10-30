@@ -3,10 +3,10 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-// The actions residue, member 3: a table inside a row modal names the outer row as well as its own,
-// so the page can ask the outer row action about the outer row before it answers the inner one.
-// The table's own node carries the outer placeholder as `record`, which the outer row's substitution
-// already fills, and the table hands that key to every action of its rows that names its row.
+// A table inside a row modal names the outer row as well as its own, so the page can ask the
+// outer row action about the outer row before it answers the inner one. The table's own node
+// carries the outer placeholder as `record`, which the outer row's substitution already
+// fills, and the table hands that key to every action of its rows that names its row.
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@inertiajs/vue3")>();
 

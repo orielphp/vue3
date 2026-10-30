@@ -111,8 +111,7 @@ describe("OrielCheckboxList bulk toggle scoping", () => {
         await search(wrapper, "vu");
         await findButton(wrapper, "Deselect all").trigger("click");
 
-        // vue was visible and is gone; php was hidden by the filter and stays,
-        // exactly the asymmetry the doctrine is about.
+        // vue was visible and is gone; php was hidden by the filter and stays.
         expect(values.interests).toEqual(["php"]);
     });
 

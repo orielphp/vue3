@@ -3,9 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-// ADR-0114 in the renderer: a nested action whose page judges its parent first posts a mount pass
-// on click and opens only on its answer. The harness is nested-parent-data.test.ts's: Inertia's
-// real useForm, visits answered by spies on core's router.
+// A nested action whose page judges its parent first posts a mount pass on click and opens
+// only on its answer. The harness is nested-parent-data.test.ts's: Inertia's real useForm,
+// visits answered by spies on core's router.
 const shared = vi.hoisted(() => ({ page: undefined as unknown as { props: { oriel: { effects: Array<Record<string, unknown>> } } } }));
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -248,7 +248,7 @@ describe("the mount pass", () => {
         expect(document.body.textContent).not.toContain("The title field is required.");
     });
 
-    // Review round one, F1: the answer opened an orphan modal over nothing, whose submit posted the
+    // The answer must not open an orphan modal over nothing, whose submit would post the
     // discarded parent's state.
     it("opens nothing once its parent has closed while the mount pass was in flight", async () => {
         await host(invoice([assign()]));
@@ -280,7 +280,7 @@ describe("the mount pass", () => {
         expect(useOrielModals().stack.value.map((modal) => modal.node.key)).not.toContain("assign-owner");
     });
 
-    // Review round two, N1: a row's nested action withheld until its row is named still mounts first.
+    // A row's nested action withheld until its row is named still mounts first.
     it("sends a withheld row action's mount pass naming its row, with nothing seeded", async () => {
         const withheld: OrielNode = { type: "action", key: "audit", props: { label: "Audit", action: "/projects/7/audit", reactive: "/projects/_oriel/reactive", record: "7", opensAfterMount: true } };
 
@@ -335,8 +335,8 @@ describe("an action group's item", () => {
         expect(useOrielModals().stack.value).toHaveLength(2);
     });
 
-    // Found in passing, pre-existing: an item handed its own action url to the modal as a prefill
-    // fetch whether it declared one or not, where a button fetches only when it declares prefill().
+    // An item must not hand its own action url to the modal as a prefill fetch unless it declared
+    // one; a button fetches only when it declares prefill().
     it("opens a form modal fetching no prefill it did not declare", async () => {
         const item: OrielNode = { type: "action", props: { label: "Rename", action: "/rename" }, children: [textInput("name")] };
 

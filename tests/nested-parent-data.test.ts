@@ -3,9 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type MockInstance } from "vitest";
 
-// ADR-0113 in the renderer. Inertia's REAL useForm, so a nested modal's submit body is the one it
-// would send; the visits are answered by spies on core's router, and the page's shared bag is a
-// reactive object the tests push effects into.
+// Inertia's REAL useForm, so a nested modal's submit body is the one it would send; the
+// visits are answered by spies on core's router, and the page's shared bag is a reactive
+// object the tests push effects into.
 const shared = vi.hoisted(() => ({ page: undefined as unknown as { props: { oriel: { effects: Array<Record<string, unknown>> } } } }));
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -111,8 +111,8 @@ async function type(name: string, value: string): Promise<void> {
 }
 
 describe("a footer action inside a form modal", () => {
-    // Pre-existing: the footer renders inside the parent's <form>, and a <button> with no type is a
-    // submit button, so the click also submitted the parent form, whose visit cancelled the action's.
+    // The footer renders inside the parent's <form>, and a <button> with no type is a submit
+    // button, so a click would also submit the parent form, whose visit cancels the action's.
     it("fires its own visit and does not submit the parent form", async () => {
         await host(invoice([draft]));
 
@@ -454,9 +454,9 @@ describe("the scope path", () => {
         expect(body[REACTIVE_KEY]).toMatchObject({ action: "generate-reference", parents: [{ key: "invoice", state: { title: "April", reference: "" } }] });
     });
 
-    // Pre-existing (ADR-0102): the answer was read in onSuccess, and Inertia calls onError instead
-    // when the page already holds errors under preserveErrors, so after any failed visit every
-    // modal answer was dropped. Inertia calls onBeforeUpdate either way.
+    // Inertia calls onError instead of onSuccess when the page already holds errors under
+    // preserveErrors, so an answer read in onSuccess would be dropped after any failed visit. It
+    // calls onBeforeUpdate either way.
     it("applies a modal's answer when the visit reports the page's earlier errors", async () => {
         await host(invoice([generate({ reactive: "/invoices/_oriel/reactive", readsParent: true })]));
         spies.post.mockClear();

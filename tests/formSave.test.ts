@@ -99,8 +99,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(hoisted.sent).toHaveLength(0);
     });
 
-    // Rule 9: the REQUEST is the behaviour under test, because the DOM looks
-    // identical whether a save left or not.
+    // The REQUEST is the behaviour under test, because the DOM looks identical whether a save
+    // left or not.
     it("commits to the declared endpoint with the declared verb", async () => {
         const wrapper = renderSavable();
 
@@ -177,8 +177,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(hoisted.sent[0]?.url).toBe("/settings/save");
     });
 
-    // ADR-0114 amendment, review round three, R3-4, pre-existing: the confirmation dispatched through
-    // fire(), which sends nothing for an action with no url, so a confirmed save never left.
+    // The confirmation dispatches through fire(), which sends nothing for an action with no url;
+    // a confirmed save has to leave anyway.
     it("commits from a confirming savesForm action once it is confirmed, and not before", async () => {
         const confirming: OrielNode = {
             ...SAVABLE,
@@ -204,8 +204,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
         document.body.innerHTML = "";
     });
 
-    // ADR-0114 amendment, review round four, R4-1, pre-existing: a group item went through the visit
-    // path, which sends nothing for an action with no url, so a savesForm item never saved.
+    // A group item goes through the visit path, which sends nothing for an action with no url; a
+    // savesForm item has to save anyway.
     it("commits from a savesForm item in an action group, plain and once confirmed", async () => {
         const grouped: OrielNode = {
             ...SAVABLE,

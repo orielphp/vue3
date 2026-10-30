@@ -47,7 +47,8 @@ describe("an image column's bag", () => {
         expect(img.classes()).toEqual(expect.arrayContaining(["author-class", "rounded-full"]));
         expect(img.attributes("src")).toBe("/ada.png");
 
-        // POSITIVE CONTROL for the separation: the cell wears its own bag, and the image's does not leak there.
+        // POSITIVE CONTROL for the separation: the cell wears its own bag, and the image's does not
+        // leak there.
         expect(wrapper.find('td[data-testid="avatar-cell"]').exists()).toBe(true);
         expect(wrapper.find("td").attributes("onerror")).toBeUndefined();
         expect(wrapper.find('td [data-testid="avatar-cell"]').exists()).toBe(false);
