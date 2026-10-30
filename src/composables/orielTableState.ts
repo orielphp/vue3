@@ -174,7 +174,6 @@ export interface TableFilterState {
     // One of the table's region slot names: the filter is drawn there instead of in the layout.
     placement?: string;
     value?: FilterFields;
-    // The applied filter's chips, written by the server.
     indicators?: TableFilterIndicator[];
 }
 
@@ -188,8 +187,8 @@ export interface TableFilterIndicator {
 }
 
 /**
- * The filter's contribution to the trigger's badge, as in v5: a select or ternary counts
- * once, a query builder once per rule, and any other filter once per chip, so a schema
+ * The filter's contribution to the trigger's badge, v5's `getActiveCount()`: a select or ternary
+ * counts once, a query builder once per rule, and any other filter once per chip, so a schema
  * filter with no chip counts nothing.
  */
 export function filterActiveCount(filter: TableFilterState): number {

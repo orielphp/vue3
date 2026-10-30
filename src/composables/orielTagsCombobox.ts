@@ -9,7 +9,6 @@ export interface TagsComboboxDeps {
     suggestions: () => readonly string[];
     // The shared tag model (reka's ComboboxRoot and TagsInputRoot both bind it).
     tags: Ref<string[]>;
-    // The combobox query, shared with reka's ComboboxInput.
     query: Ref<string>;
     // Whether an empty query still shows the whole list (the showSuggestionsWhenEmpty wire prop).
     showWhenEmpty: () => boolean;

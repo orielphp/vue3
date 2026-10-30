@@ -21,7 +21,6 @@ export const GLOBAL_SEARCH_DEBOUNCE_MS = 500;
  */
 export interface GlobalSearchResultAction {
     label: string;
-    /** Navigation; renders an anchor. */
     url?: string;
     /** Mutation; renders a button that posts through the non-visit seam. */
     action?: string;

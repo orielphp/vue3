@@ -80,8 +80,8 @@ export interface OrielActionProps {
     modal?: OrielActionModal;
     confirm?: boolean;
     /**
-     * The rendered treatment. Absent means the solid button; a notification stamps "link" server
-     * side, where v5 applies its LINK default.
+     * The rendered treatment, set by `button()`, `link()` or `iconButton()`. Absent means the solid
+     * button; a notification stamps "link" server side, where v5 applies its LINK default.
      */
     variant?: "button" | "link" | "iconButton";
     /** A registered icon name, drawn beside the label, or alone on an icon button. */

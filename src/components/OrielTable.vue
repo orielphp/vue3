@@ -482,10 +482,10 @@ const contentGridClasses = computed(() =>
 // body, skeleton, colspan and manager dropdown all render from its lists. Persistence
 // rehydrates after mount, so the server render and first paint use the declared defaults.
 //
-// Suppressed in columns-layout mode, as in v5. Oriel goes further than v5, which still renders
-// a trigger wired to unseeded state: the server refuses toggleable() and reorderableColumns()
-// there, and isManageable is forced false so no manager chrome can reach the toolbar even from
-// a hand-written envelope.
+// Suppressed in columns-layout mode, as v5's initTableColumnManager() returns early. Oriel goes
+// further than v5, which still renders a trigger wired to unseeded state: the server refuses
+// toggleable() and reorderableColumns() there, and isManageable is forced false so no manager
+// chrome can reach the toolbar even from a hand-written envelope.
 const columnPersistence = props.columnManager?.persist;
 
 const manager = useColumnManager(columns, tr, {
@@ -1465,8 +1465,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
 
         <!--
-          As in v5: present from first paint and only written into, the condition for a live
-          region to be observed.
+          The loading announcement, as in v5: present from first paint and only written into,
+          the condition for a live region to be observed.
         -->
         <div class="sr-only" role="status" aria-live="polite" data-slot="table-loading-live">{{ isWithheld ? tr('loading', 'Loading...') : '' }}</div>
 
@@ -2001,8 +2001,9 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         :on-select="toggleGroupSelection"
                     />
                     <!--
-                      A fill plus a start edge, as in v5's selected row. The fill is the stripe's weight, not
-                      the vendored bg-muted, which takes muted-foreground text to 4.31:1 in light mode.
+                      v5's fi-selected: a fill plus a start edge. The fill is the stripe's weight,
+                      not the vendored bg-muted, which takes muted-foreground text to 4.31:1 in
+                      light mode.
                     -->
                     <TableRow
                         v-if="!isRowCollapsed(rowIndex)"

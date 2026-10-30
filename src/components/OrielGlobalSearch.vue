@@ -58,8 +58,8 @@ const props = withDefaults(
          */
         keyBindings?: string[];
         /**
-         * The hint drawn inside the field's trailing edge. Decorative plain text; the shortcut is
-         * announced through `aria-keyshortcuts`.
+         * The hint drawn inside the field's trailing edge, v5's `globalSearchFieldSuffix()`.
+         * Decorative plain text; the shortcut is announced through `aria-keyshortcuts`.
          */
         suffix?: string;
         /**

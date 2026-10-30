@@ -48,7 +48,7 @@ import { isDev } from "@/protocol";
 interface OptionPair {
     value: unknown;
     label: unknown;
-    /** Listed, not pickable, as in v5. Positive-only. */
+    /** Set by `disableOptionWhen()`, as in v5: listed, not pickable. Positive-only. */
     disabled?: boolean;
 }
 

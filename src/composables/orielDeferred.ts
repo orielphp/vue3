@@ -94,10 +94,12 @@ export interface OrielDeferredRegistry {
     readonly settled: Ref<number>;
     /**
      * The page's one lane for page forms' round trips to the reactive endpoint: one leaves at a
-     * time, the next only once the last finished. `slot` coalesces: a queued round trip for the
-     * same owner and slot is replaced by the newer one, which reads its state when sent. A null
-     * slot never coalesces (a follow-up has its own bookkeeping). `abandon` runs for a dropped
-     * queued job.
+     * time, the next only once the last finished. That endpoint is another path, which Inertia
+     * before 3.7 (still inside the `^3` peer range) cancelled on any visit elsewhere, so two forms'
+     * round trips in flight at once cancelled each other and re-asked endlessly. `slot` coalesces:
+     * a queued round trip for the same owner and slot is replaced by the newer one, which reads its
+     * state when sent. A null slot never coalesces (a follow-up has its own bookkeeping). `abandon`
+     * runs for a dropped queued job.
      */
     roundTrip(owner: object, slot: string | null, send: (done: () => void) => void, abandon?: () => void): void;
     /** Drops the owner's queued round trips, all or those a filter keeps. */

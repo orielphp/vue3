@@ -114,7 +114,7 @@ watch(open, (isOpen) => {
     }
 });
 
-/** A first Escape clears a search, the next one closes, as in v5. */
+/** v5's handleEscape: a first Escape clears a search, the next one closes. */
 function onEscape(event: KeyboardEvent): void {
     if (draft.value === "") {
         return;

@@ -202,7 +202,7 @@ function onTriggerClick(): void {
 
 <template>
     <div class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-toolbar" v-bind="props.extraAttributes">
-        <!-- The table's toolbar-start region, first, ahead of the bulk menu, as in v5. -->
+        <!-- The toolbar-start region, v5's TOOLBAR_START: first, ahead of the bulk menu. -->
         <div v-if="$slots.start" class="flex flex-wrap items-center gap-2" data-slot="table-region" data-region="toolbar-start">
             <slot name="start" />
         </div>
@@ -421,8 +421,8 @@ function onTriggerClick(): void {
             />
 
             <!--
-              The toolbar-end region, last as in v5, inside the trailing group so it keeps to the end edge
-              however the row wraps.
+              The toolbar-end region, v5's TOOLBAR_END: last, inside the trailing group so it keeps
+              to the end edge however the row wraps.
             -->
             <div v-if="$slots.end" class="flex flex-wrap items-center gap-2" data-slot="table-region" data-region="toolbar-end">
                 <slot name="end" />

@@ -220,11 +220,6 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
         selected.value = next;
     }
 
-    // Selects every row on the page when any is unselected, and clears the page's
-    // rows when all are already selected, matching the header checkbox. In all
-    // mode this moves the page's keys in and out of the exclude set; in explicit
-    // mode it moves them in and out of the selection set. Rows on other pages are
-    // untouched.
     function togglePage(keys: string[]): void {
         // Header select-all skips rows it cannot tick, as v5's header checkbox never sees a
         // non-selectable row.
