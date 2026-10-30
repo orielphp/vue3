@@ -47,7 +47,6 @@ const props = withDefaults(
          * mentioned it.
          */
         hideSubmitAction?: boolean;
-        /** Pins the footer row while the body scrolls. */
         stickyFooter?: boolean;
         id?: string;
         resetOnSuccess?: boolean;
@@ -67,7 +66,7 @@ const props = withDefaults(
         // Extra body fields the form's opener needs on submit, merged the same way as
         // selection; never a rendered field.
         submitExtras?: Record<string, unknown>;
-        // The modal action's sealed arguments, posted with its submit (ADR-0117).
+        // The modal action's sealed arguments, posted with its submit.
         submitArguments?: string;
         // URL this form's state POSTs to for schema re-evaluation. Absent on a form
         // that cannot re-evaluate.
@@ -86,11 +85,14 @@ const props = withDefaults(
         reactiveRecord?: string;
         /** The outer row beside it, for a table inside another table's row modal. */
         reactiveOuterRecord?: string;
-        /** The modal this form's modal was opened from, whose chain its requests carry (ADR-0113). */
+        /** The modal this form's modal was opened from, whose chain its requests carry. */
         parents?: OrielParentLink;
         /** A modal whose fields read its parents re-evaluates as it opens. */
         readsParent?: boolean;
-        /** Drawn from its mount pass's answer, so the pass it would send as it opens is already answered (ADR-0114). */
+        /**
+         * Drawn from its mount pass's answer, so the pass it would send as it opens is already
+         * answered.
+         */
         mounted?: boolean;
         // URL and verb for a non-navigating commit (the same pair `editable` carries
         // on a column); absent on every form that has no non-navigating save.
@@ -317,8 +319,8 @@ function fieldBody(data: Record<string, unknown>): Record<string, unknown> {
     return shouldFilterToRenderedFields ? pickRendered(data, collectFieldNames(props.node)) : data;
 }
 
-// The keyed modals this form's modal was opened from, nearest first (ADR-0113). Fixed for the
-// form's life: a modal's opener does not change. A GET submit carries none, since a query string
+// The keyed modals this form's modal was opened from, nearest first. Fixed for the form's
+// life: a modal's opener does not change. A GET submit carries none, since a query string
 // is logged; the re-evaluation is always a POST.
 const scopeLinks = keyedLinks(props.parents);
 const parentLinks = props.method === "get" ? [] : scopeLinks;
@@ -1270,7 +1272,6 @@ const liveModifiers = computed(() => {
     return modifiers;
 });
 
-/** The save triggers, beside the live modifiers they mirror. */
 const saveTriggers = computed(() => {
     const triggers = new Map<string, { onBlur: boolean }>();
     collectSaveTriggers(props.node, triggers);
@@ -1497,8 +1498,8 @@ if (modal) {
         modal.processing.value = form.processing || waitingToSubmit.value;
     });
 
-    // What an action nested inside this modal reads of it (ADR-0113). A fill writes as a reader
-    // typing would, so a live field reacts; the server already cut it to this form's fields.
+    // What an action nested inside this modal reads of it. A fill writes as a reader typing
+    // would, so a live field reacts; the server already cut it to this form's fields.
     modal.lend?.({
         state: () => fieldBody(form.data() as Record<string, unknown>),
         setErrors: (errors) => {
@@ -1685,9 +1686,9 @@ watch(
 // never be.
 const keepOpenThisSubmit = ref(false);
 
-// A second submit in the footer (v5's `makeModalSubmitAction()`) is this form's own submit with its
-// press's extras and keep-open choice, refused while one is already on its way, a submit still
-// queued behind a round trip included.
+// A second submit in the footer, as in v5, is this form's own submit with its press's extras
+// and keep-open choice, refused while one is already on its way, a submit still queued behind
+// a round trip included.
 const submitBusy = computed(() => form.processing || holding.value || waitingToSubmit.value || submitQueued.value);
 
 provide(orielFormSubmitKey, {
@@ -1878,8 +1879,7 @@ function sendSubmit(done: () => void): void {
                 reevaluateHeldValues();
             }
 
-            // After the reset, so a reset still returns to the seeds, as it did
-            // when Inertia set the defaults after this callback.
+            // After the reset, so a reset still returns to the seeds.
             keepDefaultsFlat();
         },
     });

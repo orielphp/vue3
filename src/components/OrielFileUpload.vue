@@ -524,9 +524,9 @@ function transformOptions() {
 }
 
 /**
- * One chosen file on its way to the endpoint: refused early where the field can tell, held for the
- * editor when the field asked for a ratio it does not have, otherwise cropped and resized as asked
- * and uploaded. The endpoint validates what arrives either way (ADR-0127 T1).
+ * One chosen file on its way to the endpoint: refused early where the field can tell, held
+ * for the editor when the field asked for a ratio it does not have, otherwise cropped and
+ * resized as asked and uploaded. The endpoint validates what arrives either way.
  */
 async function prepare(file: File, placement: Placement = {}): Promise<number | undefined> {
     const edited = placement.keepOriginal === true;
@@ -801,7 +801,7 @@ const canEdit = (row: Row): boolean => props.imageEditor === true && row.state =
 
 const reorderable = computed(() => props.reorderable === true && props.multiple === true && props.disabled !== true);
 
-// Layout. The panel's vocabulary is v5's, its drawing is Oriel's.
+// The panel's vocabulary is v5's, its drawing is Oriel's.
 const layout = computed(() => props.panelLayout ?? "compact");
 const isCircle = computed(() => layout.value.includes("circle"));
 const isGrid = computed(() => layout.value === "grid");
@@ -835,8 +835,8 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
         -->
         <template #control="{ describedBy, labelledBy }">
             <!--
-              The panel: a drop zone and a list, drawn as the layout says. The default is the
-              layout this field always had; integrated, grid and circle are v5's other shapes.
+              The panel: a drop zone and a list, drawn as the layout says. Integrated, grid and
+              circle are v5's other shapes.
             -->
             <div
                 class="flex flex-col"

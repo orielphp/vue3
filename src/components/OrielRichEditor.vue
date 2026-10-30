@@ -491,7 +491,6 @@ onMounted(async () => {
         import("@tiptap/extension-details"),
     ]);
 
-    // Loaded only for a field that declares tags.
     const mergeTagExtension = hasMergeTags.value ? await loadMergeTag(core as unknown as MergeTagDependencies) : null;
 
     // The stylesheet paints the hint from `.is-editor-empty[data-placeholder]`, which only this
@@ -561,8 +560,8 @@ onMounted(async () => {
             withoutLinkClass(
                 StarterKit.configure({
                     heading: { levels: [1, 2, 3, 4, 5, 6] },
-                    // The narrowed link belt (see docs/security-audit.md), configured through
-                    // StarterKit, which provides the Link extension.
+                    // The narrowed link belt, configured through StarterKit, which provides the
+                    // Link extension.
                     link: {
                         isAllowedUri: (url: string, ctx: { defaultValidate: (candidate: string) => boolean }) =>
                             isDisplayBeltUri(url, ctx.defaultValidate),
@@ -651,7 +650,6 @@ watch(model, (next) => {
     }
 });
 
-// Commands.
 
 function run(apply: (chain: ChainLike) => ChainLike) {
     const instance = editor.value;
@@ -861,7 +859,6 @@ function closePanel() {
     editor.value?.chain().focus().run();
 }
 
-// Text colour: the palette panel, a custom pick, and removal.
 
 const hasTextColors = computed(() => groups.value.flat().includes("textColor") && Object.keys(props.textColors ?? {}).length > 0);
 
