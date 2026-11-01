@@ -1,5 +1,5 @@
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), reload: vi.fn() }));
@@ -13,7 +13,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
-import { loadFixture } from "./fixtures";
+import { describeWithFixtures, loadFixture } from "./fixtures";
 
 installConsoleGuard();
 enableAutoUnmount(afterEach);
@@ -48,7 +48,7 @@ beforeEach(() => {
     window.history.replaceState({}, "", "/tasks/1/edit?tab=details");
 });
 
-describe("the modal table select", () => {
+describeWithFixtures("the modal table select", () => {
     it("opens the action's slide-over around its table, with the value ticked", async () => {
         const wrapper = mountPicker(filled());
 
@@ -234,7 +234,7 @@ describe("the modal table select", () => {
 });
 
 
-describe("the multiple modal table select", () => {
+describeWithFixtures("the multiple modal table select", () => {
     const multiple = () => loadFixture<OrielNode>("nodes/select-modal-table-multiple.json");
     const values = (wrapper: ReturnType<typeof mountPicker>) =>
         wrapper.findAll("[data-oriel-table-select-value] [data-slot=badge]").map((badge) => badge.text());

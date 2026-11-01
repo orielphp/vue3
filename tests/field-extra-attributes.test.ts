@@ -4,14 +4,14 @@ import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { loadFixture } from "./fixtures";
+import { describeWithFixtures, loadFixture } from "./fixtures";
 
 /**
  * `extraFieldWrapperAttributes` on the sixteen field adapters, bound onto the one shared
  * `OrielFieldFrame` wrapper. This file reads the real fixture through the same `loadFixture` seam
  * as `fixture-rendering.test.ts`.
  */
-describe("extraFieldWrapperAttributes", () => {
+describeWithFixtures("extraFieldWrapperAttributes", () => {
     it("reaches the wrapper on the real fixture, by name and by value", () => {
         const node = loadFixture<OrielNode>("nodes/extra-attributes-field.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -22,7 +22,9 @@ describe("extraFieldWrapperAttributes", () => {
         // Never the control: the fixture's own text input carries neither key.
         expect(wrapper.find('[data-slot="input"]').attributes("data-testid")).toBeUndefined();
     });
+});
 
+describe("extraFieldWrapperAttributes", () => {
     // Asserted across two structurally different shapes (text input's plain
     // frame, checkbox's control-first frame) because the whole point of one
     // shared frame is that the wire path cannot drift between adapters.

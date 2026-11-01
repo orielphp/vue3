@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { flattenParams, flattenSignature } from "@/lib/filterParams";
 import {
     countRules,
@@ -11,16 +11,16 @@ import {
     type WireConstraint,
     type WireNode,
 } from "@/lib/ruleTree";
-import { loadFixture } from "./fixtures";
+import { describeWithFixtures, loadFixture } from "./fixtures";
 
 // The vocabulary the server actually sends, read from the fixture rather than
 // hand-written here: the fixture is the spec, and a hand-written copy of it is
 // the thing that goes stale without failing.
-const fixture = loadFixture<{ props: { constraints: WireConstraint[]; translations: Record<string, string> } }>(
-    "nodes/rule-builder.json",
-);
+let constraints: WireConstraint[] = [];
 
-const constraints = fixture.props.constraints;
+function loadConstraints(): void {
+    constraints = loadFixture<{ props: { constraints: WireConstraint[] } }>("nodes/rule-builder.json").props.constraints;
+}
 
 /**
  * A tree in the exact shape `RuleTree::toWire()` produces: `settings` absent on
@@ -39,7 +39,9 @@ const serverTree: WireNode[] = [
     { type: "is_featured", operator: "isTrue.inverse" },
 ];
 
-describe("the rule tree round trip", () => {
+describeWithFixtures("the rule tree round trip", () => {
+    beforeAll(loadConstraints);
+
     // THE PIN. A tree the server generated must survive the client unchanged,
     // because the client is what resubmits it: anything the round trip loses is
     // a rule the reader applied and then silently stopped applying, and anything
@@ -69,7 +71,9 @@ describe("the rule tree round trip", () => {
     });
 });
 
-describe("the incomplete rule (D4b, D2)", () => {
+describeWithFixtures("the incomplete rule (D4b, D2)", () => {
+    beforeAll(loadConstraints);
+
     it("omits a rule whose required setting is blank, and counts it", () => {
         const draft = [newRule(constraints[0] as WireConstraint)];
 

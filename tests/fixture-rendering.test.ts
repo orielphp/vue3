@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { Check, CircleX } from "@lucide/vue";
 import { computed, defineComponent, h, nextTick, type PropType } from "vue";
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { resetViewport } from "@/composables/orielViewport";
 
 // Stubbed so fixture rendering stays hermetic: OrielForm builds an Inertia form. The
@@ -52,7 +52,7 @@ import type { StubForm } from "./oriel-form-stub";
 import { activeOrielPolls } from "@/composables/orielPoll";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import { installConsoleGuard } from "./console-guard";
-import { fixtureFiles, loadFixture } from "./fixtures";
+import { describeWithFixtures, fixtureFiles, loadFixture } from "./fixtures";
 import { supportCssSupports } from "./slider-support";
 
 const consoleSpies = installConsoleGuard();
@@ -4319,7 +4319,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
     },
 };
 
-describe("fixture rendering", () => {
+describeWithFixtures("fixture rendering", () => {
     for (const [fixture, assertion] of Object.entries(fixtureAssertions)) {
         it(`renders ${fixture}`, assertion);
     }

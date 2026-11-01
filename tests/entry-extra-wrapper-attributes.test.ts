@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
-import { loadFixture } from "./fixtures";
+import { describeWithFixtures, loadFixture } from "./fixtures";
 
 // Entry side only: `extraEntryWrapperAttributes()` is a raw author attribute bag (no filtering,
 // escaping or allow-listing) that lands on the entry's wrapper and never on the value markup. Six
 // leaf entries forward it to `OrielEntryFrame`'s `<dl>`; `OrielRepeatableEntry` has no frame and
 // binds it on its own root, covered below.
 
-describe("extraEntryWrapperAttributes reaches the wrapper", () => {
+describeWithFixtures("extraEntryWrapperAttributes reaches the wrapper", () => {
     installConsoleGuard();
 
     it("lands on the leaf frame's <dl>, from the real fixture", () => {
@@ -21,6 +21,10 @@ describe("extraEntryWrapperAttributes reaches the wrapper", () => {
         // Positive control: the value itself still renders untouched.
         expect(wrapper.text()).toContain("PRJ-1042");
     });
+});
+
+describe("extraEntryWrapperAttributes reaches the wrapper", () => {
+    installConsoleGuard();
 
     it("lands on the wrapper for a second, differently-shaped entry (icon-entry)", () => {
         const node: OrielNode = {

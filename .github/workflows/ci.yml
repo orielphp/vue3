@@ -103,16 +103,22 @@ jobs:
         working-directory: oriel-vue3
         run: npm run typecheck
 
+      # The fixture blocks skip when the fixtures dir is absent, so this lane refuses to run
+      # without it rather than pass with them skipped.
       - name: Test (Oriel fixtures via the ADR-0001 ORIEL_FIXTURES_DIR seam)
         if: env.SIBLING_TOKEN != ''
         working-directory: oriel-vue3
         env:
           ORIEL_FIXTURES_DIR: ${{ github.workspace }}/oriel/fixtures
-        run: npm run test
+        run: |
+          test -d "$ORIEL_FIXTURES_DIR" || { echo "::error::No fixtures at $ORIEL_FIXTURES_DIR."; exit 1; }
+          npm run test
 
-      # The reduced lane. Only three test files read the sibling's fixtures (`tests/fixtures.ts`
-      # is imported by fixture-rendering, ruleTree and smoke, and by nothing else), so excluding
-      # them leaves every other test.
+      # The reduced lane. Eight test files read the sibling's fixtures through `tests/fixtures.ts`
+      # (fixture-rendering, ruleTree, smoke, table-select, lazy-unmount, item-actions,
+      # entry-extra-wrapper-attributes and field-extra-attributes). Their fixture blocks run
+      # under `describeWithFixtures`, which skips them when the fixtures dir is absent, so here
+      # they are skipped, not excluded, and every other test in those files still runs.
       #
       # It proves lint, typecheck, the build with its dist guards, the reka-ui externalisation
       # check, and every unit and component test that does not read a fixture. It does not prove
@@ -126,10 +132,7 @@ jobs:
         run: |
           echo "::warning::Reduced lane: no ORIEL_CHECKOUT_TOKEN in this context, so the"
           echo "::warning::private sibling was not checked out. Fixture conformance is NOT covered."
-          npm run test -- \
-            --exclude 'tests/fixture-rendering.test.ts' \
-            --exclude 'tests/ruleTree.test.ts' \
-            --exclude 'tests/smoke.test.ts'
+          npm run test
 
       # The build script also runs the dist guards (check:alias, check:classes and
       # check:externals), so a leaked @/ into dist fails here.

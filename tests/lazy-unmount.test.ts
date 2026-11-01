@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => {
     // Any property or construction answers itself, and it is not a thenable,
@@ -60,7 +60,7 @@ vi.mock("@tiptap/extension-details", () => ({ Details: hoisted.anything(), Detai
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { loadFixture } from "./fixtures";
+import { describeWithFixtures, loadFixture } from "./fixtures";
 
 afterEach(() => {
     hoisted.created.chart = 0;
@@ -75,7 +75,7 @@ afterEach(() => {
  * adapter must not build an instance on a detached element that its already-run unmount hook will
  * never destroy.
  */
-describe.each([
+describeWithFixtures.each([
     ["a chart", "nodes/chart.json", "chart"],
     ["a markdown editor", "nodes/markdown-editor.json", "easymde"],
     ["a rich editor", "nodes/rich-editor.json", "tiptap"],

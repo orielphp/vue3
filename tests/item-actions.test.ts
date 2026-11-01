@@ -41,7 +41,7 @@ import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
 import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import type { OrielNode } from "@/protocol";
 import { installConsoleGuard } from "./console-guard";
-import { loadFixture } from "./fixtures";
+import { describeWithFixtures, loadFixture } from "./fixtures";
 
 installConsoleGuard();
 
@@ -553,7 +553,7 @@ describe("an action outside an item", () => {
     });
 });
 
-describe("the shipped fixtures", () => {
+describeWithFixtures("the shipped fixtures", () => {
     it.each([
         ["nodes/repeater-item-actions.json", "Send invite", 2],
         ["nodes/builder-item-actions.json", "Pin block", 1],
