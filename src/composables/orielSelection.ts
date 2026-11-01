@@ -54,8 +54,8 @@ export interface OrielSelection {
     cap: ComputedRef<number | null>;
     /**
      * Whether ticking these keys would stay within the cap. Mirrors v5's `areRecordsToggleable()`,
-     * including its early trues for no cap and for a cap of one (v5's radio mode, where a tick
-     * replaces the selection).
+     * including its early trues for no cap and for a cap of one (where a tick replaces the
+     * selection).
      */
     canToggle: (keys: string[]) => boolean;
     isSelected: (key: string) => boolean;
