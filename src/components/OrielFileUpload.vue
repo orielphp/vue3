@@ -597,6 +597,8 @@ function remove(row: Row): void {
     commitFromRows();
 }
 
+// deletable(false) protects settled files only: an upload in flight may always be cancelled, and a
+// failed one cleared.
 const canRemove = (row: Row): boolean => row.state !== "settled" || props.deletable;
 
 // An object URL pins its blob until revoked, so the row revokes its own.

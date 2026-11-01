@@ -101,7 +101,6 @@ describe("OrielModal animated close (ADR-0018 unified close amendment)", () => {
     });
 });
 
-
 describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
     async function mountFailing(status: number, headers: Record<string, string> = {}) {
         hoisted.httpGet.mockImplementation(httpFailure(status, headers));

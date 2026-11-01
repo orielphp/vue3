@@ -1102,6 +1102,7 @@ describe("the item-container flags", () => {
 
         expect(items(shown)[0]!.find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(true);
         expect(items(shown)[0]!.find('[data-slot="oriel-builder-item-icon"]').attributes("aria-hidden")).toBe("true");
+        // The paragraph block declares no icon, so it draws none.
         expect(items(shown)[1]!.find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(false);
         expect(withIcon({}).find('[data-slot="oriel-builder-item-icon"]').exists()).toBe(false);
     });

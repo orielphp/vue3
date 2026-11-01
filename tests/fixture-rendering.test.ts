@@ -3042,7 +3042,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(rowLink).toBeDefined();
 
         // THE INVARIANT: no anchor anywhere in the row contains another anchor,
-        // and none contains a button. Filament v5 emits exactly this nesting.
+        // and none contains a button. v5's table mode nests nothing: one a, button or div per cell.
         for (const anchor of anchors) {
             expect(anchor.element.querySelector("a")).toBeNull();
             expect(anchor.element.querySelector("button")).toBeNull();

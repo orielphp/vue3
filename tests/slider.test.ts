@@ -122,7 +122,6 @@ describe("the state a slider holds", () => {
     });
 });
 
-
 function sliderForm(field: Record<string, unknown>, extra: Record<string, unknown> = {}): OrielNode {
     return {
         type: "form",
@@ -291,7 +290,6 @@ describe("a slider's direction", () => {
         rtl.unmount();
     });
 });
-
 
 function sourceFiles(directory: string): string[] {
     return readdirSync(directory).flatMap((entry) => {

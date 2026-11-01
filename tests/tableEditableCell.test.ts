@@ -133,7 +133,6 @@ describe("select cell", () => {
         expect(wrapper.get('[data-slot="table-edit-select"]').attributes("aria-label")).toBe("Field for Apollo");
     });
 
-
     it("reads a per-row list off the cell, not the column", () => {
         const wrapper = mountCell(
             {

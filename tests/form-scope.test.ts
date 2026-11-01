@@ -188,6 +188,7 @@ describe("a page form's own re-evaluation", () => {
         await type(wrapper, "Plan", "annual");
         await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
 
+        // Rule 9: the request names the form and asks for the form scope alone.
         expect(postBody(0)).toMatchObject({ [REACTIVE_FORM]: "/billing", updated: "plan", state: { plan: "annual" } });
         expect(postOptions(0)).toMatchObject({ only: [FORM_SCOPE_PROP], async: true, preserveUrl: true, preserveState: true });
 
@@ -245,6 +246,7 @@ describe("a page form's own re-evaluation", () => {
         await wrapper.find("form").trigger("submit");
         await settle();
 
+        // Rule 9: the submit has not left while the round trip is in flight.
         expect(cancel).not.toHaveBeenCalled();
         expect(hoisted.forms[0]!.submitted).toEqual([]);
 
@@ -342,6 +344,7 @@ describe("a re-evaluation someone else cancelled", () => {
         await type(wrapper, "Notify", "no");
         await settle();
 
+        // Rule 9: no round trip leaves beside the submit.
         expect(hoisted.post).not.toHaveBeenCalled();
 
         finishSubmit?.();

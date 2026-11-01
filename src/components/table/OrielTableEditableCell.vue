@@ -94,7 +94,7 @@ interface EditableColumn extends SwitchAppearance {
     noOptionsSearchResultsMessage?: string;
     optionsSearchingMessage?: string;
     /**
-     * The author's raw bag for the control, v5's `extraInputAttributes()` on the text input,
+     * The author's raw bag for the control, `extraInputAttributes()` on the text input,
      * checkbox and select columns. Bound ahead of the cell's own identity attributes
      * (`data-slot`, `data-oriel-pending`), so a bag cannot hide the pending state or the control's
      * slot from the code and tests that read them.

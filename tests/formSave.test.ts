@@ -177,8 +177,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(hoisted.sent[0]?.url).toBe("/settings/save");
     });
 
-    // The confirmation dispatches through fire(), which sends nothing for an action with no url;
-    // a confirmed save has to leave anyway.
+    // A confirmed save takes the click's path, act(), never a visit, which would send nothing for
+    // an action with no url.
     it("commits from a confirming savesForm action once it is confirmed, and not before", async () => {
         const confirming: OrielNode = {
             ...SAVABLE,
@@ -204,8 +204,8 @@ describe("the non-navigating form save (ADR-0068)", () => {
         document.body.innerHTML = "";
     });
 
-    // A group item goes through the visit path, which sends nothing for an action with no url; a
-    // savesForm item has to save anyway.
+    // A group item checks savesForm before its visit, which would send nothing for an action with
+    // no url.
     it("commits from a savesForm item in an action group, plain and once confirmed", async () => {
         const grouped: OrielNode = {
             ...SAVABLE,

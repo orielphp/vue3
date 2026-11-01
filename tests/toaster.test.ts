@@ -157,7 +157,6 @@ describe("OrielToaster (real rendering)", () => {
     });
 });
 
-
 describe("the ADR-0035 notification fields", () => {
     it("does not auto-dismiss a persistent toast", async () => {
         vi.useFakeTimers();
@@ -260,7 +259,6 @@ describe("the ADR-0035 notification fields", () => {
         wrapper.unmount();
     });
 });
-
 
 describe("actions in a toast", () => {
     const viewAction = {

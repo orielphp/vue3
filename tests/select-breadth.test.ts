@@ -439,7 +439,6 @@ describe("tolerance and the plain mode", () => {
     });
 });
 
-
 describe("async options failures (ADR-0035 Part B)", () => {
     /** Rejects the way Inertia's client rejects: an error carrying the response. */
     function httpFailure(status: number, headers: Record<string, string> = {}): () => Promise<never> {

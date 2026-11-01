@@ -244,7 +244,6 @@ it("keeps a page form's re-evaluation on its own form scope, naming its form and
     expect((body as Record<string, Record<string, unknown>>)[REACTIVE_KEY]).toMatchObject({ [REACTIVE_FORM]: "/accounts" });
 });
 
-
 it("names the region its action was opened from", async () => {
     await open(refundNode(), { region: "orders" });
     await typeReason("other");

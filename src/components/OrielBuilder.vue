@@ -561,8 +561,8 @@ useSortable(
                 </div>
 
                 <!--
-                  v5's addBetweenAction(), after every item but the last, where the bottom add
-                  control already offers that position. It stays visible while the block above is
+                  addBetweenAction(), after every item but the last, where the bottom add control
+                  already offers that position. It stays visible while the block above is
                   collapsed: where a block goes is a decision about the list, and a reader who
                   collapsed everything to see the list's shape is the one who wants to insert into
                   it.

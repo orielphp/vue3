@@ -53,8 +53,9 @@ export interface OrielSelection {
     /** The declared cap, or null on a table that set none. */
     cap: ComputedRef<number | null>;
     /**
-     * Whether ticking these keys would stay within the cap. Mirrors v5, including its early trues
-     * for no cap and for a cap of one (v5's radio mode, where a tick replaces the selection).
+     * Whether ticking these keys would stay within the cap. Mirrors v5's `areRecordsToggleable()`,
+     * including its early trues for no cap and for a cap of one (v5's radio mode, where a tick
+     * replaces the selection).
      */
     canToggle: (keys: string[]) => boolean;
     isSelected: (key: string) => boolean;

@@ -1,5 +1,5 @@
 /**
- * The paste delimiter a tags field hands the vendored component, derived from v5's `splitKeys()`.
+ * The paste delimiter a tags field hands the vendored component, derived from `splitKeys()`.
  * v5 uses one list both for the keys that commit a tag on keydown and, escaped into one
  * alternation, to split pasted text. Only the second job is the vendored component's: reka matches
  * a single `delimiter` against input data, while v5's entries are key names.

@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 /**
  * A literal rem size draws at the host's root size rather than the theme's, so on a host whose
- * root is not 16px (Bootstrap 3 sets 10px) it escapes the theme a host states in pixels.
- * Sizes are theme tokens or spacing steps.
+ * root is not 16px (Bootstrap 3 sets 10px) it escapes the theme a host states in pixels: the
+ * small button's 0.8rem text drew at 8px there. Sizes are theme tokens or spacing steps.
  */
 function grep(pattern: string): string {
     try {

@@ -58,7 +58,6 @@ describe("OrielTableSummary", () => {
         expect(summary({ rows: [] }).find("tfoot").exists()).toBe(false);
     });
 
-
     it("spans the heading across the leading run of columns carrying no summary", () => {
         // name and status carry nothing, so the heading owns both cells and the
         // number sits under budget rather than two columns to its left.
@@ -114,7 +113,6 @@ describe("OrielTableSummary", () => {
         expect(cells[1]!.text()).toBe("");
     });
 
-
     it("renders a bare scalar value", () => {
         expect(summary().findAll("[data-oriel-summary-cell]")[0]!.text()).toBe("20,400");
     });
@@ -156,7 +154,6 @@ describe("OrielTableSummary", () => {
         spies.warn.mockClear();
     });
 });
-
 
 describe("OrielTable summary region", () => {
     installConsoleGuard();

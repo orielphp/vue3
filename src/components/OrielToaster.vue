@@ -131,7 +131,8 @@ function iconFor(notification: OrielNotification): (() => unknown) | undefined {
         return undefined;
     }
 
-    // iconColor defaults to the status colour, as in v5; an unset status leaves it inherited.
+    // iconColor defaults to the status colour, v5's getBaseIconColor() ?? getStatus(); an unset
+    // status leaves it inherited.
     const colour = textColor(notification.iconColor ?? notification.status, "notification icon");
 
     return () => h(component, { class: ["size-4", colour] });

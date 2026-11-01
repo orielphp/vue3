@@ -531,7 +531,6 @@ describe("the field suffix (ADR-0071)", () => {
     });
 });
 
-
 /** The same two groups, but the users each carry a navigating and a mutating action. */
 const actionPayload = {
     groups: [
