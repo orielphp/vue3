@@ -150,7 +150,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
             return true;
         }
 
-        // v5's early true for a cap of one, its radio mode: toggle() replaces rather than adds.
+        // v5's early true for a cap of one, where a tick replaces rather than adds (v5's
+        // selectRecords() slices to one, table.js:143-147).
         if (limit === 1) {
             return true;
         }

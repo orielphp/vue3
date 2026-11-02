@@ -1129,8 +1129,8 @@ function groupSelectionKeys(groupKey: string): string[] {
 }
 
 function groupSelectState(groupKey: string): boolean | "indeterminate" | null {
-    // No group checkbox at a cap of one, v5's radio mode: one click would otherwise select a whole
-    // group the server then refuses.
+    // No group checkbox at a cap of one, where a tick replaces rather than adds: one click would
+    // otherwise select a whole group the server then refuses.
     if (!hasSelection.value || selection.cap.value === 1) {
         return null;
     }

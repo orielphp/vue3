@@ -218,6 +218,8 @@ function releaseObjectUrl(row: Row): void {
     }
 }
 
+// The wire's descriptors seed the rows, where v5's file-upload.js asks the server for the list
+// (getUploadedFilesUsing).
 const rows = ref<Row[]>((props.files ?? []).map((descriptor) => ({
     id: nextRowId++,
     name: descriptor.name,

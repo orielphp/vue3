@@ -132,6 +132,8 @@ describe("the selected row's fill (v5's fi-selected)", () => {
     });
 });
 
+// "Radio mode" is Oriel's nickname, not a v5 term: a cap of one replaces rather than adds, as v5's
+// selectRecords() slices to one (table.js:143-147).
 describe("a cap of one (v5's radio mode)", () => {
     it("unticks the first row when a second is ticked, so one row is ever selected", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 1 }) } });
