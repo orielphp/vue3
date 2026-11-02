@@ -215,9 +215,8 @@ describe("groupsOnly() (ADR-0098)", () => {
 
 // The group checkbox against the selection cap.
 describe("the group checkbox against the selection cap (ADR-0098 review)", () => {
-    // "Radio mode" is Oriel's nickname, not a v5 term: a cap of one replaces rather than adds, as
     // v5's selectRecords() slices to one (table.js:143-147).
-    it("draws no group checkbox at a cap of one, which is v5's radio mode", () => {
+    it("draws no group checkbox at a cap of one, where a tick replaces rather than adds", () => {
         expect(render({ maxSelectableRecords: 1 }).find('[data-slot="table-group-select"]').exists()).toBe(false);
         // The control: a cap of two keeps it.
         expect(render({ maxSelectableRecords: 3 }).find('[data-slot="table-group-select"]').exists()).toBe(true);
