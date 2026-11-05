@@ -1,5 +1,6 @@
-import { mount } from "@vue/test-utils";
-import { reactive } from "vue";
+import { flushPromises, mount } from "@vue/test-utils";
+import Sortable from "sortablejs";
+import { nextTick, reactive } from "vue";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
@@ -254,13 +255,40 @@ describe("reorderable", () => {
     });
 
     it("keeps a chip's text exactly prefix+tag+suffix, which is what the reorder matches on", () => {
-        // The drag cannot be driven here, so the assumption the reorder rests on is pinned: after
-        // Sortable moves the nodes, each chip is resolved back to its stored tag by comparing its
-        // text to prefix + tag + suffix. If the delete control contributed text, no chip would
-        // resolve and the reorder would silently no-op.
+        // The assumption the reorder rests on, pinned on its own: after Sortable moves the nodes,
+        // each chip is resolved back to its stored tag by comparing its text to prefix + tag +
+        // suffix. If the delete control contributed text, no chip would resolve and the reorder
+        // would silently no-op.
         const { wrapper } = tags({ tagPrefix: "#", tagSuffix: "!" }, ["alpha"]);
 
         expect(wrapper.get("[data-oriel-tag]").element.textContent?.trim()).toBe("#alpha!");
+    });
+
+    it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
+        const { wrapper, values } = tags({ reorderable: true, tagPrefix: "#" });
+
+        await flushPromises();
+
+        const list = wrapper.get("[data-oriel-tag]").element.parentElement as HTMLElement;
+        const sortable = Sortable.get(list);
+
+        expect(sortable).toBeTruthy();
+
+        const options = (sortable as unknown as { options: { onStart?: (event: unknown) => void; onUpdate: (event: unknown) => void; onEnd?: (event: unknown) => void } }).options;
+        const chips = () => Array.from(list.querySelectorAll<HTMLElement>("[data-oriel-tag]")).map((chip) => chip.textContent?.trim());
+        const moved = list.querySelectorAll<HTMLElement>("[data-oriel-tag]")[2]!;
+
+        options.onStart?.({ item: moved });
+        list.insertBefore(moved, list.querySelectorAll("[data-oriel-tag]")[0]!);
+        options.onUpdate({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+        options.onEnd?.({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+
+        expect(chips()).toEqual(["#alpha", "#beta", "#gamma"]);
+
+        await nextTick();
+
+        expect(values.skills).toEqual(["gamma", "alpha", "beta"]);
+        expect(chips()).toEqual(["#gamma", "#alpha", "#beta"]);
     });
 
     it("never offers the drag affordance on a disabled field", () => {

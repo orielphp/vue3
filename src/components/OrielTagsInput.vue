@@ -259,10 +259,12 @@ function onKeydownCapture(event: KeyboardEvent): void {
                           as-child so the sortable container is a plain element rather than a
                           component instance: reading $el off one inside a reactive getter makes Vue
                           warn about enumerating an instance's keys, and reka merges onto the child,
-                          so the DOM is identical.
+                          so the DOM is identical. The ref is a function because a string ref here
+                          is cleared after the first re-render when the template compiles outside
+                          inline mode (the dev and test builds), which left the drag unbound there.
                         -->
                         <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :add-on-paste="true" :disabled="disabled">
-                        <div ref="tagList" class="flex flex-1 flex-wrap items-center gap-1.5">
+                        <div :ref="(element) => (tagList = element as HTMLElement | null)" class="flex flex-1 flex-wrap items-center gap-1.5">
                             <TagsInputItem
                                 v-for="tag in tags"
                                 :key="tag"
