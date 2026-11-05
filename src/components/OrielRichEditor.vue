@@ -5,7 +5,7 @@ import type { OrielFieldProps } from "@/lib/fieldProps";
 import { FALLBACKS, ICONS, TABLE_TOOLS } from "@/lib/richToolbarData";
 import { useOrielRichToolbar } from "@/composables/orielRichToolbar";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
-import OrielRichGridPanel from "@/components/editor/OrielRichGridPanel.vue";
+import OrielRichGridPanel, { type GridDraft } from "@/components/editor/OrielRichGridPanel.vue";
 import { Button } from "@/components/ui/button";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import type { OrielNode } from "@/protocol";
@@ -657,6 +657,9 @@ function removeColor() {
  */
 const customPickerValue = computed(() => (/^#[0-9a-f]{6}$/i.test(currentColor.value ?? "") ? (currentColor.value as string) : "#000000"));
 
+// Columns: the panel's choices, held here so they outlive the panel between openings.
+const gridDraft = ref<GridDraft>({ preset: "", fromBreakpoint: "lg", asymmetric: false, columnCount: 2, start: 1, end: 1 });
+
 function insertGrid(options: { columns: number[]; fromBreakpoint: GridBreakpoint }) {
     run((c) => c.insertGrid(options));
     openPanel.value = null;
@@ -965,9 +968,14 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
                     </div>
                 </div>
 
-                <KeepAlive>
-                    <OrielRichGridPanel v-if="openPanel === 'grid'" :t="t" :disabled="disabled" @close="closePanel" @insert="insertGrid" />
-                </KeepAlive>
+                <OrielRichGridPanel
+                    v-if="openPanel === 'grid'"
+                    v-model:draft="gridDraft"
+                    :t="t"
+                    :disabled="disabled"
+                    @close="closePanel"
+                    @insert="insertGrid"
+                />
 
                 <div
                     v-if="showImagePanel"

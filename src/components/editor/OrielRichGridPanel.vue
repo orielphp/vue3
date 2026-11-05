@@ -1,16 +1,30 @@
+<script lang="ts">
+import type { GridBreakpoint } from "@/lib/richContentBelt";
+
+export interface GridDraft {
+    preset: string;
+    fromBreakpoint: GridBreakpoint;
+    asymmetric: boolean;
+    columnCount: number;
+    start: number;
+    end: number;
+}
+</script>
+
 <script setup lang="ts">
 import { X } from "@lucide/vue";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import { GRID_BREAKPOINTS, MAX_GRID_TRACKS } from "@/lib/richContentBelt";
-import type { GridBreakpoint } from "@/lib/richContentBelt";
 import { BREAKPOINT_LABELS, GRID_PRESETS } from "@/lib/richToolbarData";
 
 /**
- * The rich editor's columns panel. The editor keeps it alive while closed, so a half-made choice
- * survives closing and reopening the panel.
+ * The rich editor's columns panel. It works on its own copy of the six choices and hands each
+ * change back to the editor, which keeps them, so a half-made choice survives closing and
+ * reopening the panel, which unmounts this component.
  */
-defineProps<{
+const props = defineProps<{
+    draft: GridDraft;
     t: (key: string) => string;
     disabled?: boolean;
 }>();
@@ -18,16 +32,26 @@ defineProps<{
 const emit = defineEmits<{
     close: [];
     insert: [options: { columns: number[]; fromBreakpoint: GridBreakpoint }];
+    "update:draft": [draft: GridDraft];
 }>();
 
 // Columns: v5's preset list, breakpoint, count and the asymmetric pair.
 
-const gridPreset = ref("");
-const gridFromBreakpoint = ref<GridBreakpoint>("lg");
-const gridAsymmetric = ref(false);
-const gridColumnCount = ref(2);
-const gridStart = ref(1);
-const gridEnd = ref(1);
+const gridPreset = ref(props.draft.preset);
+const gridFromBreakpoint = ref<GridBreakpoint>(props.draft.fromBreakpoint);
+const gridAsymmetric = ref(props.draft.asymmetric);
+const gridColumnCount = ref(props.draft.columnCount);
+const gridStart = ref(props.draft.start);
+const gridEnd = ref(props.draft.end);
+
+// Synchronous, so the editor holds every change before anything can close the panel.
+watch(
+    [gridPreset, gridFromBreakpoint, gridAsymmetric, gridColumnCount, gridStart, gridEnd],
+    ([preset, fromBreakpoint, asymmetric, columnCount, start, end]) => {
+        emit("update:draft", { preset, fromBreakpoint, asymmetric, columnCount, start, end });
+    },
+    { flush: "sync" },
+);
 
 function applyGridPreset() {
     const preset = GRID_PRESETS[gridPreset.value];
