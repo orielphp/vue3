@@ -4,16 +4,11 @@ import { nextTick, reactive } from "vue";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
-import { vi } from "vitest";
 import { tagSurfaceClass } from "@/lib/colorVariant";
 import { tagSplitDelimiter } from "@/lib/tagSplit";
+import { installConsoleGuard } from "./console-guard";
 
-/*
- * No installConsoleGuard() here, deliberately: committing one tag logs about 60 identical Vue
- * warnings ("Avoid app logic that relies on enumerating keys on a component instance"), a defect
- * in shipped behaviour filed separately. When it is fixed, install the guard here and delete this
- * comment; the unsupported-colour assertion below uses its own local spy.
- */
+const consoleSpies = installConsoleGuard();
 
 function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });
@@ -66,12 +61,10 @@ describe("the tag chip's colour (ADR-0089)", () => {
     });
 
     it("warns and falls back on a name outside the vocabulary, rather than emitting no class", () => {
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
         expect(tagSurfaceClass("chartreuse")).toContain("bg-secondary");
-        expect(warn).toHaveBeenCalled();
+        expect(consoleSpies.warn).toHaveBeenCalled();
 
-        warn.mockRestore();
+        consoleSpies.warn.mockClear();
     });
 
     it("carries the colour onto the chip it is set on", () => {
