@@ -420,6 +420,39 @@ describe("the group row of a mounted table", () => {
         ]);
     });
 
+    it("reverts Sortable's own move on a pointer drop of a header cell and applies the new order through state", async () => {
+        const wrapper = table({ columnGroups: undefined });
+
+        await flushPromises();
+
+        const cell = wrapper.find("th[data-oriel-col-key]").element as HTMLElement;
+        const row = cell.parentElement as HTMLElement;
+        const sortable = Sortable.get(row);
+
+        expect(sortable).toBeTruthy();
+
+        const options = (sortable as unknown as { options: { onStart?: (event: unknown) => void; onUpdate: (event: unknown) => void; onEnd?: (event: unknown) => void } }).options;
+        const order = () => Array.from(row.querySelectorAll<HTMLElement>("th[data-oriel-col-key]")).map((th) => th.dataset.orielColKey);
+        const before = order();
+        const children = Array.from(row.children) as HTMLElement[];
+        const moved = children[children.length - 1]!;
+        const oldIndex = children.length - 1;
+        const earlier = children[oldIndex - 1]!;
+
+        expect(before).toEqual(["customer", "net", "tax", "city", "country"]);
+
+        options.onStart?.({ item: moved });
+        row.insertBefore(moved, earlier);
+        options.onUpdate({ from: row, item: moved, oldIndex, newIndex: oldIndex - 1 });
+        options.onEnd?.({ from: row, item: moved, oldIndex, newIndex: oldIndex - 1 });
+
+        expect(order()).toEqual(before);
+
+        await nextTick();
+
+        expect(leafHeads(wrapper)).toEqual(["customer", "net", "tax", "country", "city"]);
+    });
+
     it("pins a fixed group and offers it no grip, while the group beside it keeps its own", () => {
         const wrapper = table({
             columns: COLUMNS.map((column) => (column.key === "net" || column.key === "tax" ? { ...column, fixed: true } : column)),

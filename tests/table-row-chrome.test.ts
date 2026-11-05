@@ -1,11 +1,14 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
+import Sortable from "sortablejs";
 import { describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 
-vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn(), visit: vi.fn() } }));
+vi.mock("@inertiajs/vue3", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), router: { get: vi.fn(), visit: vi.fn() } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
+import { stubXhr } from "./xhr-stub";
 
 installConsoleGuard();
 
@@ -180,5 +183,44 @@ describe("recordClasses() (ADR-0071)", () => {
         // from the quote, which is what Vue's class binding guarantees.
         expect(row.getAttribute("onmouseover")).toBeNull();
         expect(row.getAttribute("class")).toContain('onmouseover="alert(1)');
+    });
+});
+
+describe("the row drag in reorder mode", () => {
+    it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
+        const captured = stubXhr();
+        const wrapper = table(base(3, { reorder: { url: "/order", active: true } }));
+
+        await flushPromises();
+
+        const body = wrapper.find("tbody").element as HTMLElement;
+        const sortable = Sortable.get(body);
+
+        expect(sortable).toBeTruthy();
+
+        const options = (sortable as unknown as { options: { onStart?: (event: unknown) => void; onUpdate: (event: unknown) => void; onEnd?: (event: unknown) => void } }).options;
+        const order = () => Array.from(body.querySelectorAll<HTMLElement>("[data-oriel-row-key]")).map((row) => row.dataset.orielRowKey);
+        const rows = Array.from(body.children) as HTMLElement[];
+        const moved = rows[2]!;
+
+        expect(order()).toEqual(["1", "2", "3"]);
+
+        options.onStart?.({ item: moved });
+        body.insertBefore(moved, rows[0]!);
+        options.onUpdate({ from: body, item: moved, oldIndex: 2, newIndex: 0 });
+        options.onEnd?.({ from: body, item: moved, oldIndex: 2, newIndex: 0 });
+
+        expect(order()).toEqual(["1", "2", "3"]);
+
+        await nextTick();
+
+        expect(order()).toEqual(["3", "1", "2"]);
+
+        await flushPromises();
+        captured[0]?.respond(200, {});
+        await flushPromises();
+
+        expect(order()).toEqual(["3", "1", "2"]);
+        expect(JSON.parse(String(captured[0]?.body))).toEqual({ keys: ["3", "1", "2"] });
     });
 });

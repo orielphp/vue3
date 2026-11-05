@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import Sortable from "sortablejs";
 import { describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
@@ -1117,5 +1118,41 @@ describe("the item-container flags", () => {
         const kept = mountBuilder(builderNode(rows, { reorderable: false, blockLabels: false })).wrapper;
 
         expect(kept.findAll('[data-slot="oriel-builder-item-header"]')).toHaveLength(2);
+    });
+});
+
+describe("the pointer drag", () => {
+    it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
+        const { wrapper } = mountBuilder(
+            builderNode([
+                { type: "heading", text: "A" },
+                { type: "heading", text: "B" },
+                { type: "heading", text: "C" },
+            ]),
+        );
+
+        await flushPromises();
+
+        const list = wrapper.find('[data-slot="oriel-builder-item"]').element.parentElement as HTMLElement;
+        const sortable = Sortable.get(list);
+
+        expect(sortable).toBeTruthy();
+
+        const options = (sortable as unknown as { options: { onStart?: (event: unknown) => void; onUpdate: (event: unknown) => void; onEnd?: (event: unknown) => void } }).options;
+        const ids = () => Array.from(list.querySelectorAll<HTMLElement>('[data-slot="oriel-builder-item"]')).map((item) => item.dataset.itemId);
+        const titles = () => items(wrapper).map((item) => (item.findAll("input")[0]!.element as HTMLInputElement).value);
+        const original = ids();
+        const moved = list.querySelectorAll<HTMLElement>('[data-slot="oriel-builder-item"]')[2]!;
+
+        options.onStart?.({ item: moved });
+        list.insertBefore(moved, list.querySelectorAll('[data-slot="oriel-builder-item"]')[0]!);
+        options.onUpdate({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+        options.onEnd?.({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+
+        expect(ids()).toEqual(original);
+
+        await nextTick();
+
+        expect(titles()).toEqual(["C", "A", "B"]);
     });
 });

@@ -1,4 +1,5 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
+import Sortable from "sortablejs";
 import { describe, expect, it } from "vitest";
 import { nextTick, reactive } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
@@ -576,6 +577,33 @@ describe("the guards and the chrome", () => {
         // error inside one must still be findable.
         expect(wrapper.find('[aria-label="Expand item 1"]').attributes("aria-expanded")).toBe("false");
         expect(items(wrapper)[0]!.findAll("input")).toHaveLength(2);
+    });
+
+    it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
+        const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }, { title: "C" }]));
+
+        await flushPromises();
+
+        const list = items(wrapper)[0]!.element.parentElement as HTMLElement;
+        const sortable = Sortable.get(list);
+
+        expect(sortable).toBeTruthy();
+
+        const options = (sortable as unknown as { options: { onStart?: (event: unknown) => void; onUpdate: (event: unknown) => void; onEnd?: (event: unknown) => void } }).options;
+        const ids = () => Array.from(list.querySelectorAll<HTMLElement>('[data-slot="oriel-repeater-item"]')).map((item) => item.dataset.itemId);
+        const original = ids();
+        const moved = list.querySelectorAll<HTMLElement>('[data-slot="oriel-repeater-item"]')[2]!;
+
+        options.onStart?.({ item: moved });
+        list.insertBefore(moved, list.querySelectorAll('[data-slot="oriel-repeater-item"]')[0]!);
+        options.onUpdate({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+        options.onEnd?.({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+
+        expect(ids()).toEqual(original);
+
+        await nextTick();
+
+        expect([0, 1, 2].map((position) => titleOf(wrapper, position))).toEqual(["C", "A", "B"]);
     });
 
     /**

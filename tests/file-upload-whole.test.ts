@@ -1,4 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import Sortable from "sortablejs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import OrielFileUpload from "@/components/OrielFileUpload.vue";
@@ -266,6 +267,39 @@ describe("the panel", () => {
         expect(form.state.photos).toEqual(["token-c.png", "token-a.png", "token-b.png"]);
 
         expect(mountField({ files }).wrapper.find("button[aria-label='Move a.png down']").exists()).toBe(false);
+    });
+
+    it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
+        const files = [stored("a.png"), stored("b.png"), stored("c.png")];
+        const form = stubFormContext({ photos: files.map((entry) => entry.value) });
+        const { wrapper } = mountField({ files, reorderable: true }, form);
+
+        await flushPromises();
+
+        const list = wrapper.find("li[data-state='settled']").element.parentElement as HTMLElement;
+        const sortable = Sortable.get(list);
+
+        expect(sortable).toBeTruthy();
+
+        const options = (sortable as unknown as { options: { onStart?: (event: unknown) => void; onUpdate: (event: unknown) => void; onEnd?: (event: unknown) => void } }).options;
+        const order = () => Array.from(list.querySelectorAll<HTMLElement>("li[data-row-id]")).map((item) => item.dataset.rowId);
+        const before = order();
+        const items = Array.from(list.children) as HTMLElement[];
+        const moved = items[2]!;
+
+        expect(items).toHaveLength(3);
+
+        options.onStart?.({ item: moved });
+        list.insertBefore(moved, items[0]!);
+        options.onUpdate({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+        options.onEnd?.({ from: list, item: moved, oldIndex: 2, newIndex: 0 });
+
+        expect(order()).toEqual(before);
+
+        await nextTick();
+
+        expect(form.state.photos).toEqual(["token-c.png", "token-a.png", "token-b.png"]);
+        expect(wrapper.findAll("li[data-state='settled']").map((item) => /[abc]\.png/.exec(item.text())?.[0])).toEqual(["c.png", "a.png", "b.png"]);
     });
 
     it("runs at most maxParallelUploads at a time and starts the next as one settles", async () => {
