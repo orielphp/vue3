@@ -2,10 +2,7 @@
 import { router } from "@inertiajs/vue3";
 import { toast } from "vue-sonner";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, Minus } from "@lucide/vue";
-import { unrefElement } from "@vueuse/core";
-import { useSortable } from "@vueuse/integrations/useSortable";
-import type Sortable from "sortablejs";
-import { computed, inject, nextTick, onMounted, provide, ref, watch } from "vue";
+import { computed, inject, onMounted, provide, ref, watch } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -25,11 +22,14 @@ import { type PersistedState, useColumnManager } from "@/composables/orielColumn
 import { columnStateSender } from "@/lib/columnPersistence";
 import { orielStackedKey } from "@/composables/orielStacked";
 import { useViewport } from "@/composables/orielViewport";
-import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
+import type { RecordReorderEndpoint } from "@/composables/orielRecordReorder";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
 import { orielTableSelectKey } from "@/composables/orielTableSelect";
 import { useOrielTableDeferred } from "@/composables/orielTableDeferred";
 import { useOrielTableFilterBuffer } from "@/composables/orielTableFilterBuffer";
+import { useOrielTableColumnReorder } from "@/composables/orielTableColumnReorder";
+import { useOrielTableRowReorder } from "@/composables/orielTableRowReorder";
+import { useOrielTableGroups } from "@/composables/orielTableGroups";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys } from "@/lib/breakpoints";
 import { resolveIcon } from "@/lib/iconRegistry";
@@ -455,8 +455,6 @@ const {
     announcement,
     grabbedKey,
     grabbedGroup,
-    onReorderKeydown,
-    onGroupReorderKeydown,
     toggleableColumns,
     isHidden,
     toggle,
@@ -538,121 +536,7 @@ onMounted(() => {
     }
 });
 
-// The pointer drag shares the keyboard path's reorder: SortableJS moves a reorderable header cell
-// (by its grip), we read the new order from the DOM, revert Sortable's move so Vue owns the DOM,
-// and apply the order to state, the fixed block staying put. The keyboard grab-and-move is the
-// deterministic path; this is the pointer enhancement.
-//
-// draggable is scoped to [data-oriel-reorderable], so a fixed column is neither drag source nor
-// drop target and only the contiguous reorderable run participates, matching the composable's
-// contiguous model.
-let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
-// watchElement: the header row is gone while a stacked table is below sm, and the row that comes
-// back on widening is a new element Sortable has never seen.
-useSortable(headerRowRef, [], {
-    watchElement: true,
-    handle: "[data-oriel-reorder-handle]",
-    draggable: "[data-oriel-reorderable]",
-    animation: 150,
-    onStart: onColumnDragStart,
-    onUpdate: onColumnDragUpdate,
-});
-
-// Records the dragged cell's DOM anchor so the move can be reverted without index arithmetic
-// against a child list that also holds the selection and row-action header cells.
-function onColumnDragStart(event: Sortable.SortableEvent): void {
-    dragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-}
-
-function onColumnDragUpdate(event: Sortable.SortableEvent): void {
-    const parent = event.from;
-    const sequence = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable]"))
-        .map((element) => element.dataset.orielColKey)
-        .filter((key): key is string => typeof key === "string");
-
-    // Revert Sortable's DOM mutation to the captured origin so Vue's keyed render stays the source
-    // of truth, then drive the reorder through state.
-    if (dragOrigin !== null) {
-        parent.insertBefore(dragOrigin.item, dragOrigin.nextSibling);
-        dragOrigin = null;
-    }
-
-    manager.applyReorderableOrder(sequence);
-}
-
-function reorderAria(column: TableColumn): string {
-    return reorderAriaFor(column.label ?? column.key);
-}
-
-function reorderAriaFor(label: string): string {
-    return tr("reorderColumn", "Reorder :label").replaceAll(":label", label);
-}
-
-// A group moves as one block, by the grip on its heading. Its row holds a cell for every
-// top-level stop, so the drag reads the new order of the stops from that row; the same
-// revert-then-drive-state shape as the column drag, and the manager ignores anything that is
-// not a permutation of the stops, so a group cannot be split or a column dropped by a stray
-// drop.
-let groupDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
-useSortable(groupRowRef, [], {
-    watchElement: true,
-    handle: "[data-oriel-group-reorder-handle]",
-    draggable: "[data-oriel-top-id]",
-    animation: 150,
-    onStart: (event: Sortable.SortableEvent) => {
-        groupDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-    },
-    onUpdate: (event: Sortable.SortableEvent) => {
-        const parent = event.from;
-        const ids = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-top-id]"))
-            .map((element) => element.dataset.orielTopId)
-            .filter((id): id is string => typeof id === "string");
-
-        if (groupDragOrigin !== null) {
-            parent.insertBefore(groupDragOrigin.item, groupDragOrigin.nextSibling);
-            groupDragOrigin = null;
-        }
-
-        manager.applyBlockOrder(ids);
-    },
-});
-
-function handleGroupReorderKeydown(event: KeyboardEvent, index: number): void {
-    onGroupReorderKeydown(event, index);
-
-    if (event.defaultPrevented) {
-        void nextTick(() => {
-            unrefElement(groupRowRef)
-                ?.querySelector<HTMLElement>(`[data-oriel-top-id="group:${index}"] [data-oriel-group-reorder-handle]`)
-                ?.focus();
-        });
-    }
-}
-
-// The keyboard reorder re-renders and relocates the grabbed header cell, dropping focus off its
-// grip mid-move. After any key the composable acted on (it preventDefaults those), re-acquire
-// focus on the acted column's grip once the render settles, keyed by column so focus follows the
-// moved node.
-function handleReorderKeydown(event: KeyboardEvent, key: string): void {
-    onReorderKeydown(event, key);
-
-    if (event.defaultPrevented) {
-        void nextTick(() => focusReorderHandle(key));
-    }
-}
-
-function focusReorderHandle(key: string): void {
-    // headerRowRef holds the TableRow component, so it is resolved to the <tr> (unrefElement, as
-    // useSortable resolves it) before scoping the query to this table's header.
-    const row = unrefElement(headerRowRef);
-    const handle = row?.querySelector<HTMLElement>(
-        `[data-oriel-col-key="${CSS.escape(key)}"] [data-oriel-reorder-handle]`,
-    );
-
-    handle?.focus();
-}
+const { reorderAria, reorderAriaFor, handleGroupReorderKeydown, handleReorderKeydown } = useOrielTableColumnReorder(manager, headerRowRef, groupRowRef, tr);
 
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
 const hasRecordActions = computed(() => recordActions.value.length > 0);
@@ -727,18 +611,13 @@ const pageSelectLabel = computed(() =>
 const headerState = computed(() => selection.pageState(pageKeys.value));
 
 
-// The mode is a query-string flag read back off the wire, never client state: a URL-bound mode is
-// shareable and survives the back button, and the toggle writes it through the same navigate()
-// every sort, filter and page change uses.
 const bodyRef = ref<HTMLElement | null>(null);
-const reorderEndpoint = computed<RecordReorderEndpoint | undefined>(() => props.reorder);
-const isReordering = computed(() => props.reorder?.active === true);
+const { reorderEndpoint, isReordering, hasReorderHandle, recordReorder, orderedRows, toggleReordering, handleRowReorderKeydown, stepRow, rowReorderAria } = useOrielTableRowReorder(
+    props,
+    { displayRows, identityKey, tr, setReordering },
+    bodyRef,
+);
 
-// The drag handle displaces the checkbox rather than sitting beside it, so the header, skeleton,
-// column-search row, summary footer and empty-state colspan keep counting the same number of
-// columns. The selection survives the mode toggle; only the bulk-action menu hides while it is on,
-// since a reorder is not a bulk operation on the selection.
-const hasReorderHandle = computed(() => isReordering.value);
 const hasLeadingCell = computed(() => hasReorderHandle.value || hasSelection.value);
 
 // The default is mode-derived, v5's shape: a classic table trails its actions, and a
@@ -757,127 +636,6 @@ const actionsAfterColumns = computed(() => hasRecordActions.value && actionsPosi
 const leadingCellCount = computed(
     () => (hasLeadingCell.value ? 1 : 0) + (actionsBeforeCells.value || actionsBeforeColumns.value ? 1 : 0),
 );
-
-// A row's human identity for the announcements and the handle's name: the column the row anchor
-// descends to, so the name a screen reader hears for a row is the text a sighted reader sees. An
-// empty identity falls back to the key.
-function reorderLabelFor(key: string): string {
-    const row = displayRows.value.find((candidate) => candidate._key === key);
-    const value = identityKey.value === undefined ? undefined : row?.[identityKey.value];
-    const text = typeof value === "object" && value !== null && "value" in value ? (value as { value: unknown }).value : value;
-
-    return typeof text === "string" && text !== "" ? text : key;
-}
-
-const recordReorder = useRecordReorder({
-    endpoint: () => reorderEndpoint.value,
-    serverKeys: () => displayRows.value.map((row) => row._key),
-    labelFor: reorderLabelFor,
-    tr,
-    onFailure: (failure) => {
-        if (failure.expired) {
-            toast.error(tr("editExpired", "Your session has expired. Reload the page and try again."));
-
-            return;
-        }
-
-        // The server's own Notification wins when it sent one, as for a cell edit: an app that
-        // speaks for itself is not spoken over.
-        if (failure.spokenByServer) {
-            return;
-        }
-
-        toast.error(tr("reorderRecordFailed", "Could not save the new order."), { description: failure.message });
-    },
-});
-
-// The rows in the order the reader put them, the working order while a commit is in flight and the
-// server's order otherwise. Tables that do not reorder render straight off the wire.
-const orderedRows = computed<TableRowData[]>(() => {
-    if (!isReordering.value) {
-        return displayRows.value;
-    }
-
-    const byKey = new Map(displayRows.value.map((row) => [row._key, row]));
-
-    return recordReorder.order.value
-        .map((key) => byKey.get(key))
-        .filter((row): row is TableRowData => row !== undefined);
-});
-
-/**
- * Writes the mode flag through the shared state machine, so it is namespaced like every other
- * parameter.
- */
-function toggleReordering(): void {
-    setReordering(!isReordering.value);
-}
-
-// The pointer path, through the same useSortable the column drag uses (the version v5 bundles)
-// with the same revert-then-drive-state shape: Sortable moves a <tr>, we read the key order from
-// the DOM, put the node back so Vue's keyed render stays the source of truth, and apply the order
-// to state, which commits.
-let rowDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
-useSortable(bodyRef, [], {
-    handle: "[data-oriel-row-reorder-handle]",
-    draggable: "[data-oriel-reorderable-row]",
-    animation: 150,
-    onStart: (event: Sortable.SortableEvent) => {
-        rowDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-    },
-    onUpdate: (event: Sortable.SortableEvent) => {
-        const parent = event.from;
-        const sequence = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable-row]"))
-            .map((element) => element.dataset.orielRowKey)
-            .filter((key): key is string => typeof key === "string");
-
-        if (rowDragOrigin !== null) {
-            parent.insertBefore(rowDragOrigin.item, rowDragOrigin.nextSibling);
-            rowDragOrigin = null;
-        }
-
-        recordReorder.applyOrder(sequence);
-    },
-});
-
-/**
- * Focus follows the grip, for rows. A keyboard move re-renders the body and relocates the moved
- * <tr>, dropping focus off its handle; it is re-acquired on the row's own handle, keyed by row.
- */
-function handleRowReorderKeydown(event: KeyboardEvent, key: string): void {
-    recordReorder.onReorderKeydown(event, key);
-
-    if (event.defaultPrevented) {
-        void nextTick(() => focusRowReorderHandle(key));
-    }
-}
-
-function stepRow(key: string, direction: -1 | 1): void {
-    recordReorder.step(key, direction);
-    void nextTick(() => focusRowReorderHandle(key, direction));
-}
-
-function focusRowReorderHandle(key: string, direction?: -1 | 1): void {
-    const body = unrefElement(bodyRef);
-    const row = body?.querySelector<HTMLElement>(`[data-oriel-row-key="${CSS.escape(key)}"]`);
-    const selector = direction === -1 ? "[data-oriel-row-reorder-up]" : direction === 1 ? "[data-oriel-row-reorder-down]" : "[data-oriel-row-reorder-handle]";
-
-    // A row at an edge loses the button that moved it there (now disabled), so focus falls back to
-    // the grip.
-    const target = row?.querySelector<HTMLElement>(selector);
-    const usable = target !== null && target !== undefined && !(target as HTMLButtonElement).disabled ? target : row?.querySelector<HTMLElement>("[data-oriel-row-reorder-handle]");
-
-    usable?.focus();
-}
-
-/**
- * A per-row accessible name with the row's identity: a table of identical "Reorder" buttons is
- * unusable to a screen reader, as for the editable cell.
- */
-function rowReorderAria(key: "reorderRecord" | "reorderRecordUp" | "reorderRecordDown", fallback: string, rowKey: string): string {
-    return tr(key, fallback).replaceAll(":label", reorderLabelFor(rowKey));
-}
 
 /**
  * A navigable row is clickable except while reordering: a row anchor and a drag gesture on one
@@ -944,37 +702,16 @@ const groupHeaderCells = computed(() => {
 const hasGroupHeaderRow = computed(() => !isStacked.value && groupHeaderCells.value.some((cell) => cell.group !== undefined));
 
 
-// The server hands over finished descriptors, so the client derives no title, boundary or collapse
-// key: a title can come from a getTitleFromRecordUsing() closure, which cannot travel. Computed
-// here is the inverse index the template needs, which row opens which run and which run each row
-// belongs to, from one walk of the descriptors' counts.
-const groupedRows = computed(() => {
-    const headerAt = new Map<number, TableGroupDescriptor>();
-    const keyAt = new Map<number, string>();
-    // The row index a group's summary follows, for runs the server gave one (a group continuing
-    // onto the next page has none yet).
-    const summaryAfter = new Map<number, TableGroupDescriptor>();
-
-    let index = 0;
-
-    for (const descriptor of props.groups ?? []) {
-        headerAt.set(index, descriptor);
-
-        for (let offset = 0; offset < descriptor.count; offset++) {
-            keyAt.set(index + offset, descriptor.key);
-        }
-
-        if (descriptor.summary !== undefined && descriptor.count > 0) {
-            summaryAfter.set(index + descriptor.count - 1, descriptor);
-        }
-
-        index += descriptor.count;
-    }
-
-    return { headerAt, keyAt, summaryAfter };
+const { groupedRows, isGrouped, isGroupCollapsed, toggleGroup, isRowCollapsed, groupSelectState, toggleGroupSelection, groupSelectRefusedLabel, groupsOnlyRows, hasNoRows } = useOrielTableGroups(props, {
+    isReordering,
+    orderedRows,
+    displayRows,
+    isRowSelectable,
+    hasSelection,
+    isGroupsOnly,
+    selection,
+    capReachedLabel,
 });
-
-const isGrouped = computed(() => (props.groups?.length ?? 0) > 0 && !isReordering.value);
 
 /**
  * Which rows carry the stripe, computed once per render. v5's rule: the flag starts false and
@@ -1006,100 +743,6 @@ const stripedRows = computed<Set<number>>(() => {
 
     return striped;
 });
-
-// The reader's collapse toggles, stored as the delta from what the server declared, as
-// OrielSection's persisted collapse does, so a server-side change to collapsedGroupsByDefault() is
-// not overridden by a stale absolute. In memory only, with no request: v5's is a plain Alpine
-// array too, so its collapse dies on reload.
-const collapseToggled = ref(new Set<string>());
-
-function isGroupCollapsed(key: string): boolean {
-    const toggled = collapseToggled.value.has(key);
-
-    return props.group?.collapsedByDefault === true ? !toggled : toggled;
-}
-
-function toggleGroup(key: string): void {
-    const next = new Set(collapseToggled.value);
-
-    if (next.has(key)) {
-        next.delete(key);
-    } else {
-        next.add(key);
-    }
-
-    collapseToggled.value = next;
-}
-
-// Picking a different group resets the folds, as v5 does; otherwise the toggles would survive the
-// visit (navigate() preserves component state) and an old grouping's key could collide with a new
-// one.
-watch(
-    () => props.group?.key,
-    () => {
-        collapseToggled.value = new Set();
-    },
-);
-
-function isRowCollapsed(rowIndex: number): boolean {
-    if (!isGrouped.value) {
-        return false;
-    }
-
-    const key = groupedRows.value.keyAt.get(rowIndex);
-
-    return key !== undefined && isGroupCollapsed(key);
-}
-
-// The group checkbox selects the whole group across every page, v5's default: the server sends the
-// group's keys, and they join the selection through togglePage(), into the explicit list or out of
-// the except-list, so the envelope needs no third mode. Without them (selectCurrentPageOnly(), or
-// a records() table) it covers the rows rendered here, the whole group on a single-page source.
-function groupSelectionKeys(groupKey: string): string[] {
-    const whole = props.groups?.find((descriptor) => descriptor.key === groupKey)?.keys;
-
-    if (whole !== undefined) {
-        return whole;
-    }
-
-    const keys: string[] = [];
-
-    orderedRows.value.forEach((row, index) => {
-        if (groupedRows.value.keyAt.get(index) === groupKey && isRowSelectable(row._key)) {
-            keys.push(row._key);
-        }
-    });
-
-    return keys;
-}
-
-function groupSelectState(groupKey: string): boolean | "indeterminate" | null {
-    // No group checkbox at a cap of one, where a tick replaces rather than adds: one click would
-    // otherwise select a whole group the server then refuses.
-    if (!hasSelection.value || selection.cap.value === 1) {
-        return null;
-    }
-
-    const keys = groupSelectionKeys(groupKey);
-
-    return keys.length === 0 ? null : selection.pageState(keys);
-}
-
-function toggleGroupSelection(groupKey: string): void {
-    selection.togglePage(groupSelectionKeys(groupKey));
-}
-
-// The cap message when this group's click is the one refused, v5's disabled group checkbox.
-function groupSelectRefusedLabel(groupKey: string): string | undefined {
-    return selection.canToggle(groupSelectionKeys(groupKey)) ? undefined : capReachedLabel.value;
-}
-
-// A groupsOnly() report's rows: every group the server summarized, each naming every summarized
-// column, empty where nothing came out.
-const groupsOnlyRows = computed(() =>
-    isGroupsOnly.value ? (props.groups ?? []).filter((descriptor) => descriptor.summary !== undefined) : [],
-);
-const hasNoRows = computed(() => (isGroupsOnly.value ? groupsOnlyRows.value.length === 0 : displayRows.value.length === 0));
 
 // The footer summary rows, suppressed while loading (a skeleton has no settled values) and on an
 // empty result, where a footer under nothing reads as a stray row.

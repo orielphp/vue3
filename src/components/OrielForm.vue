@@ -10,21 +10,19 @@ export default {
 <script setup lang="ts">
 import { router, useForm } from "@inertiajs/vue3";
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
-import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
 import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedErrors";
 import { orielFormKey, orielFormSaveKey, orielFormSubmitKey, orielWizardHostKey } from "@/composables/orielForm";
-import { messageFor } from "@/composables/orielErrors";
 import { useOrielFormPrecognition } from "@/composables/orielFormPrecognition";
+import { useOrielFormAutosave } from "@/composables/orielFormAutosave";
+import { useOrielFormDeferHold } from "@/composables/orielFormDeferHold";
 import { argumentsPayload } from "@/composables/orielAction";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
 import { orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { postFormSave } from "@/lib/formSave";
-import { pushInlineBag } from "@/lib/inlineBag";
 import { bareTemplateNameFor, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
@@ -700,169 +698,17 @@ function onLiveChange(name: string): void {
     );
 }
 
-/**
- * The non-navigating save.
- *
- * Coalesced rather than guarded: an in-flight guard that drops the second call
- * is fine for a poll, where a skipped refresh costs nothing, but wrong here: a
- * reader who flips two toggles quickly would have the second dropped silently.
- * A call arriving mid-flight sets a flag and re-fires once, reading the body
- * from the form's state at send time so the re-fire carries the latest values.
- */
-const saving = ref(false);
-let savePending = false;
-
-/**
- * The values the server is known to hold, so a refused change can be put back.
- *
- * Seeded from `initialData` rather than `form.data()`: `initialData` is the
- * creation-time state, prefill included, which on an edit surface is already
- * the record itself.
- *
- * Advanced only when a save is accepted. A field revealed later by a reactive
- * round trip has no entry here until its first successful save, and
- * rollBack() skips what it does not know rather than guessing a value for it.
- */
-let committed: Record<string, unknown> = { ...initialData };
-
-function saveForm(): void {
-    if (props.save === undefined) {
-        return;
-    }
-
-    sendWhenArrived(saveNow);
-}
-
-function saveNow(): void {
-    const target = props.save;
-
-    if (target === undefined) {
-        return;
-    }
-
-    if (saving.value) {
-        savePending = true;
-
-        return;
-    }
-
-    void sendSave(target);
-}
-
-async function sendSave(target: { url: string; method?: string }): Promise<void> {
-    saving.value = true;
-
-    // The same hook a submit runs: a repeater snapshots the order its rows are
-    // in at the moment the request leaves, since the server keys a per-item
-    // error by the index it received.
-    runBeforeSubmit();
-
-    const body = bodyFrom(form.data() as Record<string, unknown>);
-    const sent = fieldsIn(body);
-
-    try {
-        const response = await postFormSave(target.url, target.method ?? "post", body);
-
-        // The bag first, in every outcome: a refusal may carry its own
-        // notification, and the server's word beats the client's generic one.
-        pushInlineBag(response.oriel);
-
-        if (response.ok) {
-            committed = { ...committed, ...sent };
-
-            // An accepted save is a fresh verdict on everything it carried, so those
-            // errors are retired. Scoped to what was sent rather than clearing the
-            // bag, since clearErrors() with no arguments clears all of it and
-            // another field's failure is still true.
-            const answered = Object.keys(sent).filter((key) => key in form.errors);
-
-            if (answered.length > 0) {
-                (form.clearErrors as (...fields: string[]) => void)(...answered);
-            }
-
-            // What the server decided, written back over the named fields only.
-            // Never the whole state: the reader may have typed into another field
-            // while this was in flight, and re-asserting everything would discard
-            // those keystrokes.
-            for (const [name, value] of Object.entries(response.state ?? {})) {
-                fields[name] = value;
-            }
-
-            return;
-        }
-
-        // A 422 KEEPS the reader's input, because there is something for them to fix
-        // and taking it away would take the correction away with it. Every other
-        // failure means the change did not happen, so the screen must stop claiming
-        // it did.
-        if (response.errors !== undefined) {
-            (form.setError as (errors: Record<string, string>) => unknown)(response.errors);
-
-            return;
-        }
-
-        rollBack(sent);
-
-        // `fatal` stays silent by design.
-        const message = messageFor(
-            {
-                kind: response.expired
-                    ? "expired"
-                    : response.throttled
-                        ? "throttled"
-                        : response.forbidden
-                            ? "forbidden"
-                            : "fatal",
-            },
-            failureMessages,
-        );
-
-        if (message !== undefined) {
-            toast.warning(message);
-        }
-    } finally {
-        saving.value = false;
-
-        if (savePending) {
-            savePending = false;
-            saveNow();
-        }
-    }
-}
-
-/**
- * Puts back what the server still holds, for the fields a refused save carried.
- * A field whose current value no longer matches what was sent has been typed
- * into since the request left, and restoring it would discard those
- * keystrokes, so only the untouched ones go back.
- */
-function rollBack(sent: Record<string, unknown>): void {
-    for (const [name, value] of Object.entries(sent)) {
-        if (! (name in committed)) {
-            continue;
-        }
-
-        if (stringifyJson(fields[name]) === stringifyJson(value)) {
-            fields[name] = committed[name];
-        }
-    }
-}
-
-/**
- * What a save-triggering field's change means, the same shape onLiveChange
- * draws for `live()`: a bare `savesOnChange()` commits here, and
- * `savesOnChange(onBlur: true)` does not fire here at all, it fires from
- * validate(), called on blur.
- */
-function onSaveChange(name: string): void {
-    const trigger = saveTriggerFor(name);
-
-    if (trigger === undefined || trigger.onBlur) {
-        return;
-    }
-
-    saveForm();
-}
+const { saving, saveForm, onSaveChange } = useOrielFormAutosave(props, {
+    form,
+    fields,
+    initialData,
+    bodyFrom,
+    fieldsIn,
+    runBeforeSubmit,
+    sendWhenArrived: (send) => sendWhenArrived(send),
+    saveTriggerFor: (name) => saveTriggerFor(name),
+    failureMessages,
+});
 
 /**
  * The three-name lookup both trigger maps share, so a field inside a
@@ -1296,165 +1142,18 @@ if (modal) {
 
 const reloadScope = useOrielReloadScope();
 
-/**
- * The pre-arrival send, decided as a hold. A request carrying this form's
- * body (the submit or the non-navigating save) waits until every withheld
- * container inside the form has arrived, asking for any not yet asked, since
- * one below the fold or in a closed tab would otherwise never be. Sent early
- * it would post none of those fields, so the server's rules would fail a
- * required one the reader never saw. The server stays strict either way;
- * this only stops the client sending what it knows is incomplete.
- *
- * A follow-up that fails leaves the hold dropped with nothing sent, the
- * reader having seen Inertia's own error, and the next press asks again. One
- * that cannot be asked at all sends at once and lets the server answer.
- */
-const holding = ref(false);
-const heldSends = new Set<() => void>();
-// A submit pressed and not yet sent: held, queued behind a round trip, or on the page's lane.
-const submitQueued = ref(false);
-const askedInHold = new Set<string>();
-const unaskable = new Set<string>();
-
-function askWithheld(keys: Iterable<string>): boolean {
-    let pending = false;
-
-    for (const key of keys) {
-        askedInHold.add(key);
-
-        if (deferred !== undefined && reloadScope !== undefined && deferred.request(key, reloadScope, false, context.followUp)) {
-            pending = true;
-            unaskable.delete(key);
-        } else {
-            unaskable.add(key);
-        }
-    }
-
-    return pending;
-}
-
-function release(send: boolean): void {
-    const sends = [...heldSends];
-
-    heldSends.clear();
-    askedInHold.clear();
-    unaskable.clear();
-    holding.value = false;
-
-    if (!send) {
-        submitQueued.value = false;
-    }
-
-    if (send) {
-        for (const run of sends) {
-            run();
-        }
-    }
-}
-
-function sendWhenArrived(send: () => void): void {
-    if (workInFlight.value > 0) {
-        const stop = watch(workInFlight, (count) => {
-            if (count === 0) {
-                stop();
-                dropQueued = null;
-                sendWhenArrived(send);
-            }
-        });
-
+const { holding, submitQueued, sendWhenArrived } = useOrielFormDeferHold({
+    deferred,
+    reloadScope,
+    followUp: context.followUp,
+    workInFlight,
+    withheldKeys,
+    namesInside,
+    form,
+    setDropQueued: (stop) => {
         dropQueued = stop;
-
-        return;
-    }
-
-    if (withheldKeys.value.size === 0) {
-        send();
-
-        return;
-    }
-
-    heldSends.add(send);
-
-    if (holding.value) {
-        return;
-    }
-
-    holding.value = true;
-
-    if (!askWithheld(withheldKeys.value)) {
-        release(true);
-    }
-}
-
-// Nothing more is coming for what is still withheld: a failure drops the hold
-// (the reader saw Inertia's error), and a key that could not be asked at all
-// sends, so the server answers. A cancelled key is still coming: the visit
-// that cancelled it fills it, or the next response asks again.
-function settleHold(): void {
-    const now = [...withheldKeys.value];
-
-    if (now.some((key) => deferred?.isWaiting(key) === true || deferred?.isOwed(key) === true)) {
-        return;
-    }
-
-    release(now.every((key) => unaskable.has(key)));
-}
-
-// A response, after the render, so an arrival has already replaced its
-// placeholder. A section still withheld and owed is asked again, and so is one
-// this response revealed for the first time, a nested one among them.
-watch(
-    [withheldKeys, () => deferred?.responses.value],
-    () => {
-        if (!holding.value) {
-            return;
-        }
-
-        const now = [...withheldKeys.value];
-
-        if (now.length === 0) {
-            release(true);
-
-            return;
-        }
-
-        askWithheld(now.filter((key) => deferred?.isOwed(key) === true || !askedInHold.has(key)));
-        settleHold();
     },
-    { flush: "post" },
-);
-
-// A follow-up that finished with no response: failed, or cancelled.
-watch(
-    () => deferred?.settled.value,
-    () => {
-        if (holding.value && withheldKeys.value.size > 0) {
-            settleHold();
-        }
-    },
-    { flush: "post" },
-);
-
-// A refusal naming a parked field asks for its container at once, so the
-// message is drawn beside the field or its closed tab is marked, rather than
-// shown nowhere while a hidden panel waits for a viewport it never enters.
-watch(
-    () => [withheldKeys.value, Object.keys(form.errors as Record<string, unknown>)] as const,
-    ([keys, errorKeys]) => {
-        const wanted = [...keys].filter(
-            (key) =>
-                deferred?.isWaiting(key) !== true &&
-                (namesInside.get(key) ?? []).some((name) => errorKeys.some((errorKey) => answersFor(name, errorKey))),
-        );
-
-        for (const key of wanted) {
-            if (deferred !== undefined && reloadScope !== undefined) {
-                deferred.request(key, reloadScope, false, context.followUp);
-            }
-        }
-    },
-    { flush: "post" },
-);
+});
 
 // Which button was pressed, read by onSuccess below. A plain ref rather than
 // anything on the modal context because both ends live here: the click
