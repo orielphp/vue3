@@ -34,4 +34,28 @@ describe("the rich editor's columns panel", () => {
 
         wrapper.unmount();
     });
+
+    it("keeps an asymmetric start and end across the panel's own close button", async () => {
+        const node: OrielNode = { type: "rich-editor", props: { name: "body", label: "Body", toolbarButtons: [["grid"]] } };
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+        const columns = () => wrapper.find('[role="toolbar"] button[aria-label="Columns"]');
+        const panel = () => wrapper.find('[data-slot="rich-grid"]');
+        const spans = () => panel().findAll('input[type="number"]');
+
+        await columns().trigger("click");
+        await panel().get('input[type="checkbox"]').setValue(true);
+        await spans()[0]!.setValue("4");
+        await spans()[0]!.trigger("change");
+        await spans()[1]!.setValue("5");
+        await spans()[1]!.trigger("change");
+
+        await panel().get("button[aria-label]").trigger("click");
+        expect(panel().exists()).toBe(false);
+
+        await columns().trigger("click");
+        expect((panel().get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true);
+        expect(spans().map((input) => (input.element as HTMLInputElement).value)).toEqual(["4", "5"]);
+
+        wrapper.unmount();
+    });
 });
