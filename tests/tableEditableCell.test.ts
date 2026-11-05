@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
 import { toast } from "vue-sonner";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
+import OrielTableEditableSelect from "@/components/table/OrielTableEditableSelect.vue";
 import { Select } from "@/components/ui/select";
 import { resetInlineBag } from "@/lib/inlineBag";
 import { clearXsrfCookie, lastBody as bodyOf, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
@@ -759,13 +760,13 @@ it("keeps naming the value after a pick, not the id behind it", async () => {
     // reka calls displayValue with the newly picked value on reset; this is that
     // call, and it must answer with a label rather than "2".
     expect(
-        (wrapper.vm as unknown as { labelForComboValue: (v: unknown) => string }).labelForComboValue(2),
+        (wrapper.findComponent(OrielTableEditableSelect).vm as unknown as { labelForComboValue: (v: unknown) => string }).labelForComboValue(2),
     ).toBe("Grace Hopper");
 
     // The positive control for the fallback: a value no list explains still
     // reads as itself rather than as an empty cell.
     expect(
-        (wrapper.vm as unknown as { labelForComboValue: (v: unknown) => string }).labelForComboValue(99),
+        (wrapper.findComponent(OrielTableEditableSelect).vm as unknown as { labelForComboValue: (v: unknown) => string }).labelForComboValue(99),
     ).toBe("99");
 });
 

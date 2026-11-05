@@ -43,7 +43,6 @@ import {
     useFilter,
 } from "reka-ui";
 import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
-import { usePage } from "@inertiajs/vue3";
 import type { ComponentPublicInstance } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
@@ -53,17 +52,12 @@ import OrielTableSelect from "@/components/select/OrielTableSelect.vue";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { useOrielCreatedOptionChannel } from "@/composables/orielCreatedOptionChannel";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
 import { useOrielField } from "@/composables/orielForm";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { CreatedOptionPair } from "@/lib/optionResults";
-import {
-    CREATED_OPTION_TOKEN_KEY,
-    consumeOptionResults,
-    mintCreatedOptionToken,
-    registerOptionResult,
-    unregisterOptionResult,
-} from "@/lib/optionResults";
+import { CREATED_OPTION_TOKEN_KEY } from "@/lib/optionResults";
 import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
 
@@ -270,13 +264,6 @@ function removeLabelFor(value: string | number | bigint): string {
 
 const modals = useOrielModals();
 
-// Read defensively: a select mounted outside an Inertia page (every unit test) has no page object.
-const page = usePage() as { props?: { oriel?: { createdOptions?: unknown; updatedOptions?: unknown } } } | undefined;
-
-// The token this select waits on, held here so a second open replaces the first, and released on
-// unmount so a pair can never be written into a field that has gone.
-let pendingToken: string | undefined;
-
 // The same object open() handed to the modal, kept so a second submit in one open gets a fresh
 // token. A token is consumed on arrival (added to a module-level `seen` set and removed from the
 // handler map), so a second create reusing it would be dropped with nothing logged. `bodyFrom()`
@@ -284,31 +271,11 @@ let pendingToken: string | undefined;
 // needs no new reactive plumbing.
 let submitExtras: Record<string, string> | undefined;
 
-function mintToken(): string {
-    const token = mintCreatedOptionToken();
-
-    pendingToken = token;
-    registerOptionResult(token, { created: applyCreated, updated: applyUpdated });
-
-    return token;
-}
-
-function releaseToken(): void {
-    if (pendingToken !== undefined) {
-        unregisterOptionResult(pendingToken);
-        pendingToken = undefined;
-    }
-
-    submitExtras = undefined;
-}
-
 function applyCreated(pair: CreatedOptionPair): void {
-    pendingToken = undefined;
-
     // Re-arm for a create-another loop: the registry consumed the token that just arrived, so the
     // next create in the same open would otherwise be dropped silently.
     if (submitExtras !== undefined) {
-        submitExtras[CREATED_OPTION_TOKEN_KEY] = mintToken();
+        submitExtras[CREATED_OPTION_TOKEN_KEY] = arm();
     }
 
     // The pair is the display contract, so no fetch and no reload. It joins the option list as
@@ -331,8 +298,6 @@ function applyCreated(pair: CreatedOptionPair): void {
  * touches the field's state.
  */
 function applyUpdated(pair: CreatedOptionPair): void {
-    pendingToken = undefined;
-
     // Both halves of the display path: the combobox labels from the map, the plain listbox renders
     // the item it was given.
     learn([{ value: pair.value, label: pair.label }]);
@@ -405,11 +370,11 @@ const editModalNode = computed<OrielNode>(() => {
 const canEditOption = computed(() => props.editOption !== undefined && values.value.length === 1);
 
 function openOptionModal(node: OrielNode): void {
-    releaseToken();
+    release();
 
     // Both handlers for one token. The key the pair arrives on decides which runs, not the modal
     // opened, so a route that creates where an edit was expected appends the record it created.
-    const token = mintToken();
+    const token = arm();
 
     // The prefill url is resolved from the node, not left to the marker: `modal.prefill` is what
     // the node declares, and the host fetches the url open() hands it. A fresh token per open
@@ -436,22 +401,13 @@ function openEditModal(): void {
     openOptionModal(editModalNode.value);
 }
 
-watch(
-    () => page?.props?.oriel?.createdOptions,
-    (arrivals) => consumeOptionResults(arrivals, "created"),
-    { immediate: true },
-);
-
-// The edited half rides its own key beside the created one through the same token registry; the
-// key is the instruction, this watcher asking for the replace handler and the one above for the
-// append handler.
-watch(
-    () => page?.props?.oriel?.updatedOptions,
-    (arrivals) => consumeOptionResults(arrivals, "updated"),
-    { immediate: true },
-);
-
-onBeforeUnmount(releaseToken);
+const { arm, release } = useOrielCreatedOptionChannel({
+    created: applyCreated,
+    updated: applyUpdated,
+    onRelease: () => {
+        submitExtras = undefined;
+    },
+});
 
 const comboModel = computed<unknown>({
     get: () => (props.multiple ? values.value : (selected.value ?? null)),

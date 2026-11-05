@@ -1,0 +1,746 @@
+<script lang="ts">
+import type { CellEditEndpoint } from "@/composables/orielCellEdit";
+import type { SwitchAppearance } from "@/lib/switchAppearance";
+import type { OrielNode } from "@/protocol";
+
+export interface OptionPair {
+    value: unknown;
+    label: unknown;
+    /** Set by `disableOptionWhen()`, as in v5: listed, not pickable. Positive-only. */
+    disabled?: boolean;
+}
+
+export interface EditableColumn extends SwitchAppearance {
+    key: string;
+    label?: string;
+    type?: string;
+    editable?: CellEditEndpoint;
+    options?: OptionPair[];
+    /**
+     * This column's options resolve per row, so the list is on the cell. Positive-only, since Vue
+     * coerces an absent boolean prop to false.
+     */
+    optionsPerRecord?: boolean;
+    /** The per-row options endpoint, carrying {key} where the row key goes. */
+    optionsUrl?: string;
+    /**
+     * Swaps the listbox for a combobox with a filter input, as in v5. Positive-only, like
+     * optionsPerRecord.
+     */
+    searchableOptions?: boolean;
+    /** How long to wait before sending a term; absent means v5's 1000ms. */
+    optionsSearchDebounce?: number;
+    /**
+     * The create-option modal: where it submits, its two words and its fields, which ride the prop
+     * because a column has no slots.
+     */
+    createOption?: { url: string; label: string; heading: string; fields: OrielNode[] };
+    placeholder?: string;
+    selectablePlaceholder?: boolean;
+    inputType?: string;
+    /** A native `<select>`, as in v5; the server sends it only when no search box wins. */
+    native?: boolean;
+    /** The side the dropdown opens on, as in v5; set, it no longer flips. */
+    position?: "top" | "bottom";
+    /** As in v5, only the opt-out travels, truncating labels to the trigger. */
+    wrapOptionLabels?: boolean;
+    /** How many options are drawn at once, when declared, as in v5. */
+    optionsLimit?: number;
+    /** v5's message strings, each overriding the table's word for one state. */
+    optionsLoadingMessage?: string;
+    noOptionsMessage?: string;
+    noOptionsSearchResultsMessage?: string;
+    optionsSearchingMessage?: string;
+    /**
+     * The author's raw bag for the control, `extraInputAttributes()` on the text input,
+     * checkbox and select columns. Bound ahead of the cell's own identity attributes
+     * (`data-slot`, `data-oriel-pending`), so a bag cannot hide the pending state or the control's
+     * slot from the code and tests that read them.
+     */
+    extraInputAttributes?: Record<string, unknown>;
+}
+
+/** A per-row select cell: the value, plus the option shape its mode uses. */
+interface SelectCell {
+    value?: unknown;
+    options?: OptionPair[];
+    selectedOptions?: OptionPair[];
+}
+</script>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from "vue";
+import { ChevronDown, Plus } from "@lucide/vue";
+import {
+    ComboboxAnchor,
+    ComboboxContent,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxRoot,
+    useFilter,
+} from "reka-ui";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { useOrielCreatedOptionChannel } from "@/composables/orielCreatedOptionChannel";
+import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { useOptionsCombobox } from "@/composables/orielOptionsCombobox";
+import { resolveCellEditUrl } from "@/lib/cellEdit";
+import { CREATED_OPTION_TOKEN_KEY, type CreatedOptionPair } from "@/lib/optionResults";
+import { cn } from "@/lib/utils";
+
+/**
+ * An editable select cell: the listbox, the native select and the searchable combobox, with the
+ * create affordance beside them. The cell owns the edit (its value, pending state and commit); this
+ * owns the options and asks the cell to commit a pick.
+ */
+const props = defineProps<{
+    column: EditableColumn;
+    cell: unknown;
+    /** The cell an edit answered with, which wins over the rendered one once it exists. */
+    serverCell: unknown;
+    rowKey: string;
+    controlLabel: string;
+    value: unknown;
+    pending: boolean;
+    disabled: boolean;
+    optionsLoadingLabel: string;
+    optionsEmptyLabel: string;
+    optionsNoResultsLabel: string;
+}>();
+
+const emit = defineEmits<{
+    commit: [next: unknown];
+}>();
+
+// The empty-option sentinel: reka's Select cannot carry an empty string as an item value, so "no
+// value" rides this token and maps to null on the way out and in.
+const EMPTY = "__oriel_empty__";
+
+const selectValue = computed<string>(() => {
+    const current = props.value;
+
+    return current === null || current === undefined || current === "" ? EMPTY : String(current);
+});
+
+// Where a cell's options come from, in three modes the server chooses and this only reads:
+//
+//     table-wide   the column carries `options`, every row shares them
+//     per-row      the cell carries its own `options`, resolved for that record
+//     lazy         the column carries `optionsUrl` and the cell only the pair
+//                  for the value it holds; the list arrives on first open
+//
+// The server re-derives its whitelist from the same declaration in every mode, so nothing here
+// needs trusting for the edit to be safe.
+const selectCell = computed<SelectCell>(() => {
+    // The server's own cell wins once an edit has answered with one: a committed value can change
+    // which options the row offers, and only the server knows the new set. Until then the rendered
+    // cell is used, and a real navigation clears it.
+    const cell = props.serverCell ?? props.cell;
+
+    return typeof cell === "object" && cell !== null ? (cell as SelectCell) : {};
+});
+
+const lazyOptionsUrl = computed<string | undefined>(() => {
+    const url = props.column.optionsUrl;
+
+    // The same {key} substitution the edit endpoint uses: a per-row options url without the row
+    // key would ask every row the same question, which is why the builder refuses one.
+    return url === undefined || url === "" ? undefined : resolveCellEditUrl(url, props.rowKey);
+});
+
+const lazy = computed<boolean>(() => lazyOptionsUrl.value !== undefined);
+
+// The combobox mode owns the filter input; the listbox mode has none, so its term stays
+// empty, the debounce never runs, and its single unsearched fetch on open is the only request.
+const searchable = computed<boolean>(() => props.column.searchableOptions === true);
+
+// Two refs, because a table is a reading surface before an editing one. `comboText` is what the
+// input holds; `optionsQuery` is what the search sends. A cell must name its value while
+// untouched, and reka will not: its ComboboxInput re-runs `displayValue` only on a selection or a
+// close, never at mount, so a one-ref cell renders blank until opened.
+//
+// Holding the label in the input means the closed text must not reach the endpoint, or every lazy
+// cell would search for its own value as the table painted, the cost the lazy mode avoids. So the
+// query mirrors the text only while the surface is open.
+const comboText = ref("");
+const optionsQuery = ref("");
+
+const asyncOptions = useAsyncOptions({
+    url: () => lazyOptionsUrl.value,
+    query: optionsQuery,
+    // A listbox keeps a zero debounce: its term is frozen empty, and waiting would delay the open
+    // fetch. A combobox takes the column's debounce, defaulting to v5's 1000ms.
+    debounceMs: () => (searchable.value ? (props.column.optionsSearchDebounce ?? 1000) : 0),
+    lazy: () => lazy.value,
+});
+
+const selectOptions = computed<OptionPair[]>(() => {
+    const served = lazy.value
+        ? asyncOptions.results.value
+        : ((props.column.optionsPerRecord === true ? selectCell.value.options : props.column.options) ?? []);
+
+    const merged = [...served];
+
+    for (const option of learned.value) {
+        if (!merged.some((existing) => String(existing.value) === String(option.value))) {
+            merged.push(option);
+        }
+    }
+
+    return merged.map((option) => {
+        const label = relabelled.value.get(String(option.value));
+
+        return label === undefined ? option : { ...option, label };
+    });
+});
+
+// The column's own words win over the table's, one state each. A search in flight says the
+// loading word unless the column names its own.
+const loadingLabel = computed<string>(() => props.column.optionsLoadingMessage ?? props.optionsLoadingLabel);
+const emptyLabel = computed<string>(() => props.column.noOptionsMessage ?? props.optionsEmptyLabel);
+const noResultsLabel = computed<string>(() => props.column.noOptionsSearchResultsMessage ?? props.optionsNoResultsLabel);
+const searchingLabel = computed<string>(() => props.column.optionsSearchingMessage ?? loadingLabel.value);
+
+// optionsLimit caps what is drawn, never what names the held value: selectedLabel reads the whole
+// list.
+function capped<T>(options: T[]): T[] {
+    const limit = props.column.optionsLimit;
+
+    return limit === undefined ? options : options.slice(0, limit);
+}
+
+const drawnOptions = computed<OptionPair[]>(() => capped(selectOptions.value));
+
+// A truncated label needs a bounded list to truncate against, so the opt-out pins the listbox to
+// the trigger's width; the combobox's list already is.
+const truncatesLabels = computed<boolean>(() => props.column.wrapOptionLabels === false);
+
+// The listbox overlays its trigger by default (reka's item-aligned); a side or a trigger-wide list
+// needs the popper placement.
+const listboxPopper = computed<boolean>(() => props.column.position !== undefined || truncatesLabels.value);
+
+const native = computed<boolean>(() => props.column.native === true && !searchable.value);
+
+// The native select has no sentinel: its empty option is the empty string.
+const nativeValue = computed<string>(() => (selectValue.value === EMPTY ? "" : selectValue.value));
+
+// A held value the list does not carry still needs an option to show as, or the native select
+// would read blank.
+const nativeHeldOutside = computed<boolean>(
+    () => selectValue.value !== EMPTY && !selectOptions.value.some((option) => String(option.value) === selectValue.value),
+);
+
+function onNativeSelect(next: unknown): void {
+    emit("commit", next === "" || next === null || next === undefined ? null : String(next));
+}
+
+// Under the lazy mode the list is empty until asked for, which differs from a row offering
+// nothing: only the second deserves the empty message, once the fetch settles.
+const optionsPending = computed<boolean>(() => lazy.value && (asyncOptions.loading.value || !asyncOptions.active.value));
+
+const selectedLabel = computed<string | undefined>(() => {
+    const pairs = [...selectOptions.value, ...(selectCell.value.selectedOptions ?? [])];
+    const match = pairs.find((option) => String(option.value) === selectValue.value);
+
+    return match === undefined ? undefined : String(match.label);
+});
+
+// The listbox's open state is controlled for the create affordance: a dialog opened from inside an
+// open reka Select would sit in the region the select just marked aria-hidden, so the select
+// closes first and the modal opens after.
+const selectOpen = ref(false);
+
+function onSelectOpen(open: boolean): void {
+    selectOpen.value = open;
+
+    if (open) {
+        asyncOptions.open();
+    }
+}
+
+// The combobox mode. The decision logic is the shared useOptionsCombobox the form select and tags
+// input use, over the same {value, label} pairs the listbox mode builds; only the presentation
+// differs.
+
+const { contains } = useFilter({ sensitivity: "base" });
+
+const combo = useOptionsCombobox({
+    options: () =>
+        selectOptions.value.map((option) => ({
+            value: String(option.value),
+            label: String(option.label),
+            ...(option.disabled === true ? { disabled: true } : {}),
+        })),
+    // A single select keeps its chosen option listed and marked, so the selected set is consulted
+    // only for that marking.
+    selectedValues: () => (selectValue.value === EMPTY ? [] : [selectValue.value]),
+    query: optionsQuery,
+    showWhenEmpty: () => true,
+    contains,
+    excludeSelected: () => false,
+    asyncActive: () => asyncOptions.active.value,
+});
+
+// reka's ComboboxRoot owns the open state as the Select does above, for the same reason: the
+// create affordance must not open a dialog from inside a surface that hid the page from assistive
+// tech.
+const comboOpen = ref(false);
+
+function onComboOpen(open: boolean): void {
+    comboOpen.value = open;
+
+    if (open) {
+        // Opening browses all of the row's options rather than those matching the label shown, as
+        // the form select clears its seeded term.
+        comboText.value = "";
+        asyncOptions.open();
+
+        return;
+    }
+
+    // Closing puts the value back on display; the typed term would otherwise filter the next open
+    // and leave the cell naming a search instead of its value.
+    comboText.value = selectedLabel.value ?? "";
+}
+
+
+// Browsing without typing: reka opens a combobox on input, not click, so this reuses the form
+// select's native focus and click listeners on the input. A template ref rather than a document
+// lookup, since useId() is unique per app instance, not per page.
+const comboInputRef = ref<ComponentPublicInstance | null>(null);
+let comboInputEl: HTMLElement | null = null;
+
+function openCombo(): void {
+    if (props.disabled || props.pending) {
+        return;
+    }
+
+    onComboOpen(true);
+}
+
+// The whole anchor opens the list, so its chevron behaves like the listbox trigger's.
+function openFromAnchor(): void {
+    comboInputEl?.focus();
+    openCombo();
+}
+
+// The label for a value reka hands back, used by displayValue on every reset: the list first, then
+// the cell's seeded pair, then the raw value.
+function labelForComboValue(value: unknown): string {
+    if (value === null || value === undefined || value === "" || value === EMPTY) {
+        return "";
+    }
+
+    const text = String(value);
+    const listed = selectOptions.value.find((option) => String(option.value) === text);
+
+    if (listed !== undefined) {
+        return String(listed.label);
+    }
+
+    // selectedLabel names the value the cell holds now, so it answers for that value only; handing
+    // it back for any other would label a freshly picked option with the one it replaced.
+    return text === selectValue.value ? (selectedLabel.value ?? text) : text;
+}
+// Both watchers are created on mount rather than in setup: Vue evaluates a watch source
+// immediately, and `selectedLabel` reaches into created-option state declared later in this file,
+// which does not exist yet during setup. A cell that is not searchable returns first and creates
+// neither.
+onMounted(() => {
+    if (!searchable.value) {
+        return;
+    }
+
+    comboText.value = selectedLabel.value ?? "";
+
+    // The query is the text only while open, so a closed cell showing its value never asks the
+    // endpoint about it.
+    watch([comboText, comboOpen], ([text, open]) => {
+        optionsQuery.value = open ? text : "";
+    });
+
+    // The value at rest, kept current through an edit, a server-answered cell or a created option;
+    // skipped while open, where the text belongs to whoever is typing.
+    watch(selectedLabel, (label) => {
+        if (!comboOpen.value) {
+            comboText.value = label ?? "";
+        }
+    });
+
+    comboInputEl = (comboInputRef.value?.$el as HTMLElement | undefined) ?? null;
+    comboInputEl?.addEventListener("focus", openCombo);
+});
+
+onBeforeUnmount(() => {
+    comboInputEl?.removeEventListener("focus", openCombo);
+});
+
+const drawnComboOptions = computed(() => capped(combo.filteredOptions.value));
+
+const comboState = computed<"loading" | "searching" | "no-results" | "no-options" | "options">(() => {
+    if (asyncOptions.active.value && asyncOptions.loading.value) {
+        return optionsQuery.value.trim().length > 0 ? "searching" : "loading";
+    }
+
+    if (optionsPending.value && combo.filteredOptions.value.length === 0) {
+        return "loading";
+    }
+
+    if (combo.filteredOptions.value.length > 0) {
+        return "options";
+    }
+
+    // The two empty states are different facts: a term that matched nothing, or a row that offers
+    // nothing.
+    return optionsQuery.value.trim().length > 0 ? "no-results" : "no-options";
+});
+
+
+// The create-option surface, past v5.
+
+const modals = useOrielModals();
+
+// Options learned from the channel rather than the server's render, so a freshly created value has
+// something to render as.
+const learned = ref<OptionPair[]>([]);
+const relabelled = ref(new Map<unknown, unknown>());
+
+/**
+ * A created pair joins the list and is then committed through the cell's endpoint, which makes it
+ * an edit. The per-row whitelist still governs it: if the app created something this row does not
+ * offer, the commit is refused and the cell rolls back, rather than showing a value that looks
+ * saved.
+ */
+function applyCreated(pair: CreatedOptionPair): void {
+    if (!learned.value.some((option) => String(option.value) === String(pair.value))) {
+        learned.value = [...learned.value, { value: pair.value, label: pair.label }];
+    }
+
+    emit("commit", pair.value);
+}
+
+/**
+ * An edited pair replaces a label in place and does not re-commit: the value has not changed, so
+ * there is nothing to write. Registered beside the create handler for one token, because the key
+ * the pair arrives on is the instruction.
+ */
+function applyUpdated(pair: CreatedOptionPair): void {
+    relabelled.value = new Map(relabelled.value).set(String(pair.value), pair.label);
+}
+
+async function startCreate(): Promise<void> {
+    const chrome = props.column.createOption;
+
+    if (chrome === undefined || props.disabled || props.pending) {
+        return;
+    }
+
+    // Close first, then open; see selectOpen.
+    selectOpen.value = false;
+    await nextTick();
+
+    release();
+
+    const token = arm();
+
+    const node: OrielNode = {
+        type: "action",
+        props: {
+            label: chrome.label,
+            // The row key is substituted here too, so a create can post to a row-scoped
+            // collection.
+            action: resolveCellEditUrl(chrome.url, props.rowKey),
+            method: "post",
+            modal: { heading: chrome.heading, submitLabel: chrome.label },
+        },
+        children: chrome.fields,
+    };
+
+    modals.open(node, resolvePrefillUrl(node), undefined, { [CREATED_OPTION_TOKEN_KEY]: token });
+}
+
+const { arm, release } = useOrielCreatedOptionChannel({ created: applyCreated, updated: applyUpdated });
+
+function onSelect(next: unknown): void {
+    if (typeof next !== "string") {
+        return;
+    }
+
+    emit("commit", next === EMPTY ? null : next);
+}
+</script>
+
+<template>
+    <div class="flex min-w-0 items-center gap-1">
+    <!--
+      The combobox mode. reka's ComboboxContentImpl calls useHideOthers(parentElement) rather
+      than useHideOthers(content), so it hides nothing and this surface scans clean with the
+      ordinary axe assertion, unlike the Select beside it; assertOpenOverlayAccessible()
+      refuses to run here. The filter input lives in the anchor, never the content, keeping
+      the listbox owning only options.
+    -->
+    <ComboboxRoot
+        v-if="searchable"
+        :model-value="selectValue"
+        :open="comboOpen"
+        :ignore-filter="true"
+        :disabled="disabled || pending"
+        class="relative min-w-0 flex-1"
+        data-slot="table-edit-select-combobox"
+        @update:model-value="onSelect($event)"
+        @update:open="onComboOpen($event)"
+    >
+        <ComboboxAnchor
+            :class="
+                cn(
+                    'flex h-8 w-full min-w-0 items-center gap-1 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs transition-[color,box-shadow] outline-none',
+                    'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+                    (disabled || pending) && 'cursor-not-allowed opacity-50',
+                )
+            "
+            @click="openFromAnchor"
+        >
+            <!--
+              Both bindings, each covering what the other cannot: `v-model` puts the value on
+              display at mount, which reka never does, and `display-value` survives a
+              selection, since reka's resetSearchTerm rewrites the input on every pick and
+              close and without displayValue writes the stringified model, the raw id.
+            -->
+            <ComboboxInput
+                ref="comboInputRef"
+                v-model="comboText"
+                :display-value="(value: unknown) => labelForComboValue(value)"
+                :placeholder="column.placeholder ?? ''"
+                :aria-label="controlLabel"
+                :aria-busy="pending || undefined"
+                v-bind="column.extraInputAttributes"
+                :disabled="disabled || pending"
+                :data-oriel-pending="pending || undefined"
+                data-slot="table-edit-select-search"
+                class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+            />
+            <!-- Decorative: the accessible name and state live on the input. -->
+            <ChevronDown class="size-3.5 shrink-0 text-foreground/60" aria-hidden="true" />
+        </ComboboxAnchor>
+
+        <!--
+          Mounted unconditionally, as in the form select: reka assigns contentId at
+          ComboboxContent setup and the input reads it non-reactively for aria-controls, so a
+          v-if would leave that attribute empty, an axe critical.
+        -->
+        <ComboboxContent
+            position="popper"
+            :side="column.position ?? 'bottom'"
+            :avoid-collisions="column.position === undefined"
+            :side-offset="4"
+            :aria-label="controlLabel"
+            tabindex="0"
+            data-slot="table-edit-select-listbox"
+            :class="
+                cn(
+                    'z-50 mt-1 max-h-64 w-(--reka-combobox-trigger-width) max-w-(--reka-combobox-content-available-width) overflow-y-auto p-1',
+                    'rounded-md border bg-popover text-popover-foreground shadow-md',
+                )
+            "
+        >
+            <!--
+              A status line is the listbox's only child when the list is empty, and a listbox
+              may own only options and groups, so each takes role="option" with aria-disabled,
+              as in the form select.
+            -->
+            <div
+                v-if="comboState === 'loading'"
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                data-slot="table-edit-select-loading"
+                class="px-2 py-1.5 text-sm text-foreground/75"
+            >
+                {{ loadingLabel }}
+            </div>
+            <div
+                v-else-if="comboState === 'searching'"
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                data-slot="table-edit-select-searching"
+                class="px-2 py-1.5 text-sm text-foreground/75"
+            >
+                {{ searchingLabel }}
+            </div>
+            <div
+                v-else-if="comboState === 'no-results'"
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                data-slot="table-edit-select-no-results"
+                class="px-2 py-1.5 text-sm text-foreground/75"
+            >
+                {{ noResultsLabel }}
+            </div>
+            <div
+                v-else-if="comboState === 'no-options'"
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                data-slot="table-edit-select-empty"
+                class="px-2 py-1.5 text-sm text-foreground/75"
+            >
+                {{ emptyLabel }}
+            </div>
+
+            <!--
+              The empty choice exists only when the column allows clearing, carrying the same
+              sentinel as the listbox mode: reka refuses an empty-string item value, reserving
+              "" for the cleared model, so without it clearing cannot be offered. The model,
+              the commit and the list then share one vocabulary.
+
+              It is not gated on there being candidates: clearing is not a search result, and
+              a row offering nothing to pick can still be emptied. comboState concerns
+              candidates alone, and its status line sits beside this item.
+            -->
+            <ComboboxItem
+                v-if="column.selectablePlaceholder !== false"
+                :value="EMPTY"
+                data-slot="table-edit-select-option"
+                class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium"
+            >
+                {{ column.placeholder ?? "—" }}
+            </ComboboxItem>
+            <ComboboxItem
+                v-for="option in drawnComboOptions"
+                :key="String(option.value)"
+                :value="String(option.value)"
+                :disabled="option.disabled === true"
+                :data-slot="`table-edit-select-option`"
+                :data-oriel-option="String(option.value)"
+                class="relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+            >
+                <span :class="truncatesLabels ? 'min-w-0 truncate' : undefined" data-slot="table-edit-select-option-label">{{ option.label }}</span>
+            </ComboboxItem>
+        </ComboboxContent>
+    </ComboboxRoot>
+
+    <!--
+      No :modal="false" here: reka's SelectContentImpl calls useHideOthers(content)
+      unconditionally, so an open Select always sets aria-hidden on the rest of the page and
+      axe's aria-hidden-focus fires wherever that region holds focusable elements.
+      DropdownMenu exposes `modal`, which is why the fix works there and not here. This is
+      upstream and applies to the form Select too; see the skipped open-select axe scan in the
+      playground suite.
+    -->
+    <!--
+      The native mode, as in v5: the browser's own select and list. The vendored
+      wrapper binds the attrs onto the <select> itself, so the accessible name lands on the
+      control. w-auto replaces the vendored w-full, which inside the wrapper's w-fit resolves
+      to nothing and let a squeezed table column crush the select below its widest option.
+    -->
+    <NativeSelect
+        v-else-if="native"
+        :model-value="nativeValue"
+        :aria-label="controlLabel"
+        :aria-busy="pending || undefined"
+        v-bind="column.extraInputAttributes"
+        :disabled="disabled || pending"
+        :data-oriel-pending="pending || undefined"
+        size="sm"
+        class="w-auto"
+        @update:model-value="onNativeSelect($event)"
+    >
+        <NativeSelectOption v-if="column.selectablePlaceholder !== false" value="">
+            {{ column.placeholder ?? "—" }}
+        </NativeSelectOption>
+        <NativeSelectOption v-if="nativeHeldOutside" :value="selectValue" disabled>
+            {{ selectedLabel ?? selectValue }}
+        </NativeSelectOption>
+        <NativeSelectOption
+            v-for="option in selectOptions"
+            :key="String(option.value)"
+            :value="String(option.value)"
+            :disabled="option.disabled === true"
+        >
+            {{ String(option.label) }}
+        </NativeSelectOption>
+    </NativeSelect>
+
+    <Select
+        v-else
+        :model-value="selectValue"
+        :open="selectOpen"
+        :disabled="disabled || pending"
+        @update:model-value="onSelect($event)"
+        @update:open="onSelectOpen($event)"
+    >
+        <SelectTrigger
+            :aria-label="controlLabel"
+            :aria-busy="pending || undefined"
+            v-bind="column.extraInputAttributes"
+            :data-oriel-pending="pending || undefined"
+            data-slot="table-edit-select"
+            size="sm"
+            class="w-full min-w-0"
+        >
+            <SelectValue :placeholder="column.placeholder ?? ''">{{ selectedLabel ?? column.placeholder ?? "" }}</SelectValue>
+        </SelectTrigger>
+        <SelectContent
+            :position="listboxPopper ? 'popper' : undefined"
+            :side="column.position"
+            :avoid-collisions="column.position === undefined"
+            :class="truncatesLabels ? 'w-(--reka-select-trigger-width)' : undefined"
+            data-slot="table-edit-select-content"
+        >
+            <SelectItem v-if="column.selectablePlaceholder !== false" :value="EMPTY">
+                {{ column.placeholder ?? "—" }}
+            </SelectItem>
+            <SelectItem
+                v-for="option in drawnOptions"
+                :key="String(option.value)"
+                :value="String(option.value)"
+                :disabled="option.disabled === true"
+                :class="truncatesLabels ? '*:[span]:last:min-w-0' : undefined"
+                :data-oriel-option="String(option.value)"
+            >
+                <span :class="truncatesLabels ? 'min-w-0 truncate' : undefined" data-slot="table-edit-select-option-label">{{ String(option.label) }}</span>
+            </SelectItem>
+            <!--
+              Two states a table-wide list never reaches. Neither is an option, so a plain <p>
+              rather than a SelectItem: nothing focusable or selectable is announced for a row
+              offering nothing, and the reader is told which state they see.
+            -->
+            <p
+                v-if="optionsPending && selectOptions.length === 0"
+                class="text-muted-foreground px-2 py-1.5 text-sm"
+                data-slot="table-edit-select-loading"
+            >
+                {{ loadingLabel }}
+            </p>
+            <p
+                v-else-if="selectOptions.length === 0"
+                class="text-muted-foreground px-2 py-1.5 text-sm"
+                data-slot="table-edit-select-empty"
+            >
+                {{ emptyLabel }}
+            </p>
+        </SelectContent>
+    </Select>
+        <!--
+          A real <button> with a real accessible name rather than a bare icon, as the
+          DatePicker trigger has.
+        -->
+        <Button
+            v-if="column.createOption"
+            type="button"
+            variant="outline"
+            size="icon"
+            class="size-8 shrink-0"
+            :disabled="disabled || pending"
+            :aria-label="column.createOption.label"
+            data-slot="table-edit-select-create"
+            @click="startCreate()"
+        >
+            <Plus class="size-3.5" aria-hidden="true" />
+        </Button>
+    </div>
+</template>
