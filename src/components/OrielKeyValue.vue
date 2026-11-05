@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { GripVertical, Plus, X } from "@lucide/vue";
-import { useSortable } from "@vueuse/integrations/useSortable";
-import type Sortable from "sortablejs";
 import { computed, ref, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
+import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import type { OrielNode } from "@/protocol";
 
 // An editable key-value field whose value is an object. Rows are local state synced to the object,
@@ -184,26 +183,23 @@ const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 const rowsContainer = ref<HTMLElement | null>(null);
 
 /**
- * Bound through useSortable, like OrielRepeater, OrielBuilder and OrielTable. watchElement lets a
- * node re-rendered with reorderable turned on bind for the rest of the page.
- *
- * Unlike OrielRepeater, this does not revert Sortable's own DOM mutation before applying the
- * reorder through state: onEnd calls move() directly, overriding useSortable's default onUpdate.
+ * Bound like the repeater's: watchElement lets a node re-rendered with reorderable turned on bind
+ * for the rest of the page.
  */
-useSortable(
-    () => (props.reorderable === true ? rowsContainer.value : null),
-    [],
-    {
-        watchElement: true,
-        handle: "[data-oriel-kv-grip]",
-        animation: 150,
-        onEnd: (event: Sortable.SortableEvent) => {
-            if (event.oldIndex !== undefined && event.newIndex !== undefined) {
-                move(event.oldIndex, event.newIndex);
-            }
-        },
+useRevertingSortable(() => (props.reorderable === true ? rowsContainer.value : null), {
+    watchElement: true,
+    handle: "[data-oriel-kv-grip]",
+    draggable: "[data-oriel-kv-row]",
+    readOrder: (parent) => Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-kv-row]")).map((element) => Number(element.dataset.orielKvRow)),
+    onReorder: (ids) => {
+        const next = ids.map((id) => rows.value.find((row) => row.id === id)).filter((row): row is Row => row !== undefined);
+
+        if (next.length === rows.value.length) {
+            rows.value = next;
+            sync();
+        }
     },
-);
+});
 </script>
 
 <template>
@@ -251,7 +247,7 @@ useSortable(
                 </div>
 
                 <div ref="rowsContainer" data-slot="key-value-rows" class="flex flex-col gap-2">
-                    <div v-for="(row, index) in rows" :key="row.id" class="flex flex-col gap-1">
+                    <div v-for="(row, index) in rows" :key="row.id" :data-oriel-kv-row="row.id" class="flex flex-col gap-1">
                         <div class="flex items-center gap-2">
                             <button
                                 v-if="reorderable"

@@ -1,6 +1,7 @@
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
-import { reactive } from "vue";
+import Sortable from "sortablejs";
+import { nextTick, reactive } from "vue";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielCheckboxList, OrielDatePicker, OrielKeyValue, OrielNodeRenderer, OrielRadio, OrielTagsInput, orielFormKey } from "@/index";
@@ -543,6 +544,38 @@ describe("OrielKeyValue adapter", () => {
         await grips[0]?.trigger("keydown", { key: "ArrowDown" });
 
         expect(Object.keys(values.metadata as Record<string, string>)).toEqual(["b", "a"]);
+    });
+
+    it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
+        const { context, values } = makeContext({ metadata: { a: "1", b: "2", c: "3" } });
+        const wrapper = mount(OrielKeyValue, { props: { name: "metadata", reorderable: true }, attachTo: document.body, ...withForm(context) });
+
+        await nextTick();
+
+        const container = wrapper.find('[data-slot="key-value-rows"]').element as HTMLElement;
+        const sortable = Sortable.get(container);
+
+        expect(sortable).toBeTruthy();
+
+        const options = (sortable as unknown as { options: { onStart?: (event: unknown) => void; onUpdate: (event: unknown) => void; onEnd?: (event: unknown) => void } }).options;
+        const order = () => wrapper.findAll('[aria-label="Key"]').map((input) => (input.element as HTMLInputElement).value);
+        const rows = Array.from(container.children) as HTMLElement[];
+        const moved = rows[2]!;
+
+        expect(order()).toEqual(["a", "b", "c"]);
+
+        options.onStart?.({ item: moved });
+        container.insertBefore(moved, rows[0]!);
+        options.onUpdate({ from: container, item: moved, oldIndex: 2, newIndex: 0 });
+        options.onEnd?.({ from: container, item: moved, oldIndex: 2, newIndex: 0 });
+
+        expect(Array.from(container.querySelectorAll<HTMLInputElement>('[aria-label="Key"]')).map((input) => input.value)).toEqual(["a", "b", "c"]);
+
+        await nextTick();
+
+        expect(order()).toEqual(["c", "a", "b"]);
+        expect(Object.keys(values.metadata as Record<string, string>)).toEqual(["c", "a", "b"]);
+        wrapper.unmount();
     });
 
     it("aggregates a child-key error under the field (ADR-0027 D2)", () => {
