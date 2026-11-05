@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Copy, Plus, X } from "@lucide/vue";
-import { useSortable } from "@vueuse/integrations/useSortable";
-import type Sortable from "sortablejs";
 import { computed, inject, provide, ref, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
@@ -15,6 +13,7 @@ import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
 import { useItemActions } from "@/composables/orielItemActions";
+import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import { precognitionPatterns, rowFromNodes, simpleRowValue, templateItem, withIndex } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -358,40 +357,19 @@ const list = ref<HTMLElement | null>(null);
  * because the list sits behind a v-if: an empty repeater has no element to bind at mount, and
  * emptying a populated one would destroy it; useSortable watches its target, so both re-bind.
  * `draggable` scopes the drag to items, so nothing else becomes a drag source or drop target and
- * the index arithmetic cannot skew. The drop reverts Sortable's own DOM mutation before the
- * reorder is applied through state, so Vue's keyed render stays the source of truth.
+ * the index arithmetic cannot skew.
  */
-let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
-useSortable(
-    () => (showGrip.value && props.disabled !== true ? list.value : null),
-    [],
-    {
-        // Not the default: without it useSortable binds only once, at mount.
-        watchElement: true,
-        handle: "[data-oriel-repeater-grip]",
-        draggable: '[data-slot="oriel-repeater-item"]',
-        animation: 150,
-        onStart: (event: Sortable.SortableEvent) => {
-            dragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-        },
-        onUpdate: (event: Sortable.SortableEvent) => {
-            const parentElement = event.from;
-            const sequence = Array.from(
-                parentElement.querySelectorAll<HTMLElement>('[data-slot="oriel-repeater-item"]'),
-            )
-                .map((element) => Number(element.dataset.itemId))
-                .filter((id) => Number.isInteger(id));
-
-            if (dragOrigin !== null) {
-                parentElement.insertBefore(dragOrigin.item, dragOrigin.nextSibling);
-                dragOrigin = null;
-            }
-
-            applyOrder(sequence);
-        },
-    },
-);
+useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.value : null), {
+    // Not the default: without it useSortable binds only once, at mount.
+    watchElement: true,
+    handle: "[data-oriel-repeater-grip]",
+    draggable: '[data-slot="oriel-repeater-item"]',
+    readOrder: (parent) =>
+        Array.from(parent.querySelectorAll<HTMLElement>('[data-slot="oriel-repeater-item"]'))
+            .map((element) => Number(element.dataset.itemId))
+            .filter((id) => Number.isInteger(id)),
+    onReorder: applyOrder,
+});
 
 </script>
 

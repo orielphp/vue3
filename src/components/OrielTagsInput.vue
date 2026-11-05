@@ -17,12 +17,12 @@ import type { OrielNode } from "@/protocol";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { TagsInputItem, TagsInputItemDelete, TagsInputItemText } from "@/components/ui/tags-input";
+import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import { useTagsCombobox } from "@/composables/orielTagsCombobox";
 import { useOrielField } from "@/composables/orielForm";
 import { cn } from "@/lib/utils";
 import { tagSurfaceClass } from "@/lib/colorVariant";
 import { tagSplitDelimiter } from "@/lib/tagSplit";
-import { useSortable } from "@vueuse/integrations/useSortable";
 
 // Free-text tags with autocomplete; the value is always an array of strings. suggestions() appear
 // as a filtered listbox anchored to the input (a hand-assembled reka Combobox and TagsInput
@@ -137,45 +137,27 @@ const tagList = ref<HTMLElement | null>(null);
  * The stored array is the order, so a drag writes the field's own value.
  *
  * Bound as the Repeater binds its own: a getter returning null when reordering is off, plus
- * watchElement, since useSortable otherwise binds once at mount or never. Sortable moves the DOM
- * node, so it is put back before the order is applied through state, leaving Vue's keyed render
- * the source of truth.
+ * watchElement, since useSortable otherwise binds once at mount or never.
  */
-let tagDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
+useRevertingSortable(() => (props.reorderable === true && props.disabled !== true ? tagList.value : null), {
+    watchElement: true,
+    draggable: "[data-oriel-tag]",
+    readOrder: (parent) =>
+        Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-tag]"))
+            .map((element) => element.textContent?.trim())
+            .filter((text): text is string => text !== undefined && text !== ""),
+    onReorder: (order) => {
+        // Reordered by identity against the model rather than the DOM's text, which carries the
+        // prefix and suffix too.
+        const reordered = order
+            .map((text) => tags.value.find((tag) => text === `${props.tagPrefix ?? ""}${tag}${props.tagSuffix ?? ""}`))
+            .filter((tag): tag is string => tag !== undefined);
 
-useSortable(
-    () => (props.reorderable === true && props.disabled !== true ? tagList.value : null),
-    [],
-    {
-        watchElement: true,
-        draggable: "[data-oriel-tag]",
-        animation: 150,
-        onStart: (event: { item: HTMLElement }) => {
-            tagDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-        },
-        onUpdate: (event: { from: HTMLElement }) => {
-            const parentElement = event.from;
-            const order = Array.from(parentElement.querySelectorAll<HTMLElement>("[data-oriel-tag]"))
-                .map((element) => element.textContent?.trim())
-                .filter((text): text is string => text !== undefined && text !== "");
-
-            if (tagDragOrigin !== null) {
-                parentElement.insertBefore(tagDragOrigin.item, tagDragOrigin.nextSibling);
-                tagDragOrigin = null;
-            }
-
-            // Reordered by identity against the model rather than the DOM's text, which carries
-            // the prefix and suffix too.
-            const reordered = order
-                .map((text) => tags.value.find((tag) => text === `${props.tagPrefix ?? ""}${tag}${props.tagSuffix ?? ""}`))
-                .filter((tag): tag is string => tag !== undefined);
-
-            if (reordered.length === tags.value.length) {
-                tags.value = reordered;
-            }
-        },
+        if (reordered.length === tags.value.length) {
+            tags.value = reordered;
+        }
     },
-);
+});
 
 // The conditional-Enter handler, attached in the capture phase on the anchor so it runs before
 // reka's keydown handlers on the input: a plain Enter commits free text and stops reka taking the

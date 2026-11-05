@@ -1,9 +1,8 @@
 import { unrefElement } from "@vueuse/core";
-import { useSortable } from "@vueuse/integrations/useSortable";
-import type Sortable from "sortablejs";
 import { computed, nextTick, type ComputedRef, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
+import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import type { TableTr } from "@/lib/tableTranslations";
 
 /**
@@ -88,32 +87,16 @@ export function useOrielTableRowReorder<R extends Record<string, unknown> & { _k
         state.setReordering(!isReordering.value);
     }
 
-    // The pointer path, through the same useSortable the column drag uses (the version v5 bundles)
-    // with the same revert-then-drive-state shape: Sortable moves a <tr>, we read the key order from
-    // the DOM, put the node back so Vue's keyed render stays the source of truth, and apply the order
-    // to state, which commits.
-    let rowDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
-    useSortable(bodyRef, [], {
+    // The pointer path, through the same reverting Sortable the column drag uses: Sortable moves a
+    // <tr>, and the key order read from the DOM is applied to state, which commits.
+    useRevertingSortable(bodyRef, {
         handle: "[data-oriel-row-reorder-handle]",
         draggable: "[data-oriel-reorderable-row]",
-        animation: 150,
-        onStart: (event: Sortable.SortableEvent) => {
-            rowDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-        },
-        onUpdate: (event: Sortable.SortableEvent) => {
-            const parent = event.from;
-            const sequence = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable-row]"))
+        readOrder: (parent) =>
+            Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable-row]"))
                 .map((element) => element.dataset.orielRowKey)
-                .filter((key): key is string => typeof key === "string");
-
-            if (rowDragOrigin !== null) {
-                parent.insertBefore(rowDragOrigin.item, rowDragOrigin.nextSibling);
-                rowDragOrigin = null;
-            }
-
-            recordReorder.applyOrder(sequence);
-        },
+                .filter((key): key is string => typeof key === "string"),
+        onReorder: (sequence) => recordReorder.applyOrder(sequence),
     });
 
     /**

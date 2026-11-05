@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useSortable } from "@vueuse/integrations/useSortable";
 import { computed, inject, markRaw, onBeforeUnmount, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
 import type { OrielFieldProps } from "@/lib/fieldProps";
@@ -8,6 +7,7 @@ import OrielFileUploadRow, { type FileDescriptor, isImage, linkFor, mimeOf, type
 import OrielImageEditor, { type ImageEditorOptions } from "@/components/fields/OrielImageEditor.vue";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielFormKey, useOrielField } from "@/composables/orielForm";
+import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import { ratioOf, safeLength } from "@/lib/fileBelts";
 import { transformImage } from "@/lib/imageTransform";
 import { mismatchesRatio, refuse } from "@/lib/fileUploadRules";
@@ -540,25 +540,14 @@ function move(row: Row, direction: -1 | 1): void {
 }
 
 const listRef = ref<HTMLElement | null>(null);
-let dragOrigin: { item: HTMLElement; next: Node | null } | null = null;
 
-useSortable(listRef, [], {
+useRevertingSortable(listRef, {
     watchElement: true,
     handle: "[data-oriel-file-handle]",
     draggable: "li[data-state='settled']",
-    animation: 150,
     disabled: !(props.reorderable === true && props.multiple === true) || props.disabled === true,
-    onStart: (event) => {
-        dragOrigin = { item: event.item, next: event.item.nextSibling };
-    },
-    onUpdate: (event) => {
-        const sequence = Array.from(event.from.querySelectorAll<HTMLElement>("li[data-row-id]")).map((item) => Number(item.dataset.rowId));
-
-        if (dragOrigin !== null) {
-            event.from.insertBefore(dragOrigin.item, dragOrigin.next);
-            dragOrigin = null;
-        }
-
+    readOrder: (parent) => Array.from(parent.querySelectorAll<HTMLElement>("li[data-row-id]")).map((item) => Number(item.dataset.rowId)),
+    onReorder: (sequence) => {
         rows.value = sequence.map((id) => rows.value.find((row) => row.id === id)).filter((row): row is Row => row !== undefined);
         commitFromRows();
     },

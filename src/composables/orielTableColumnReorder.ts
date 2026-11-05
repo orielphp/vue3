@@ -1,8 +1,7 @@
 import { unrefElement } from "@vueuse/core";
-import { useSortable } from "@vueuse/integrations/useSortable";
-import type Sortable from "sortablejs";
 import { nextTick, type Ref } from "vue";
 import type { ManagerColumn, OrielColumnManager } from "@/composables/orielColumnManager";
+import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import type { TableTr } from "@/lib/tableTranslations";
 
 /**
@@ -17,47 +16,25 @@ export function useOrielTableColumnReorder(
     tr: TableTr,
 ) {
     // The pointer drag shares the keyboard path's reorder: SortableJS moves a reorderable header cell
-    // (by its grip), we read the new order from the DOM, revert Sortable's move so Vue owns the DOM,
-    // and apply the order to state, the fixed block staying put. The keyboard grab-and-move is the
-    // deterministic path; this is the pointer enhancement.
+    // (by its grip), and the new order read from the DOM is applied to state, the fixed block staying
+    // put. The keyboard grab-and-move is the deterministic path; this is the pointer enhancement.
     //
     // draggable is scoped to [data-oriel-reorderable], so a fixed column is neither drag source nor
     // drop target and only the contiguous reorderable run participates, matching the composable's
     // contiguous model.
-    let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
+    //
     // watchElement: the header row is gone while a stacked table is below sm, and the row that comes
     // back on widening is a new element Sortable has never seen.
-    useSortable(headerRowRef, [], {
+    useRevertingSortable(headerRowRef, {
         watchElement: true,
         handle: "[data-oriel-reorder-handle]",
         draggable: "[data-oriel-reorderable]",
-        animation: 150,
-        onStart: onColumnDragStart,
-        onUpdate: onColumnDragUpdate,
+        readOrder: (parent) =>
+            Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable]"))
+                .map((element) => element.dataset.orielColKey)
+                .filter((key): key is string => typeof key === "string"),
+        onReorder: (sequence) => manager.applyReorderableOrder(sequence),
     });
-
-    // Records the dragged cell's DOM anchor so the move can be reverted without index arithmetic
-    // against a child list that also holds the selection and row-action header cells.
-    function onColumnDragStart(event: Sortable.SortableEvent): void {
-        dragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-    }
-
-    function onColumnDragUpdate(event: Sortable.SortableEvent): void {
-        const parent = event.from;
-        const sequence = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-reorderable]"))
-            .map((element) => element.dataset.orielColKey)
-            .filter((key): key is string => typeof key === "string");
-
-        // Revert Sortable's DOM mutation to the captured origin so Vue's keyed render stays the source
-        // of truth, then drive the reorder through state.
-        if (dragOrigin !== null) {
-            parent.insertBefore(dragOrigin.item, dragOrigin.nextSibling);
-            dragOrigin = null;
-        }
-
-        manager.applyReorderableOrder(sequence);
-    }
 
     function reorderAria(column: { key: string; label?: string }): string {
         return reorderAriaFor(column.label ?? column.key);
@@ -68,33 +45,18 @@ export function useOrielTableColumnReorder(
     }
 
     // A group moves as one block, by the grip on its heading. Its row holds a cell for every
-    // top-level stop, so the drag reads the new order of the stops from that row; the same
-    // revert-then-drive-state shape as the column drag, and the manager ignores anything that is
-    // not a permutation of the stops, so a group cannot be split or a column dropped by a stray
-    // drop.
-    let groupDragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
-    useSortable(groupRowRef, [], {
+    // top-level stop, so the drag reads the new order of the stops from that row, and the manager
+    // ignores anything that is not a permutation of the stops, so a group cannot be split or a
+    // column dropped by a stray drop.
+    useRevertingSortable(groupRowRef, {
         watchElement: true,
         handle: "[data-oriel-group-reorder-handle]",
         draggable: "[data-oriel-top-id]",
-        animation: 150,
-        onStart: (event: Sortable.SortableEvent) => {
-            groupDragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-        },
-        onUpdate: (event: Sortable.SortableEvent) => {
-            const parent = event.from;
-            const ids = Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-top-id]"))
+        readOrder: (parent) =>
+            Array.from(parent.querySelectorAll<HTMLElement>("[data-oriel-top-id]"))
                 .map((element) => element.dataset.orielTopId)
-                .filter((id): id is string => typeof id === "string");
-
-            if (groupDragOrigin !== null) {
-                parent.insertBefore(groupDragOrigin.item, groupDragOrigin.nextSibling);
-                groupDragOrigin = null;
-            }
-
-            manager.applyBlockOrder(ids);
-        },
+                .filter((id): id is string => typeof id === "string"),
+        onReorder: (ids) => manager.applyBlockOrder(ids),
     });
 
     function handleGroupReorderKeydown(event: KeyboardEvent, index: number): void {

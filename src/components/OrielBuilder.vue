@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Copy, X } from "@lucide/vue";
-import { useSortable } from "@vueuse/integrations/useSortable";
-import type Sortable from "sortablejs";
 import { computed, inject, provide, ref, useId, watchEffect } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
@@ -16,6 +14,7 @@ import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
 import { useItemActions } from "@/composables/orielItemActions";
+import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { precognitionPatterns, rowFromNodes, templateFor, templateItems, withIndex } from "@/lib/itemFields";
@@ -373,40 +372,19 @@ defineExpose({ precognitionPatterns: () => precognitionPatterns(props.node, fiel
 const list = ref<HTMLElement | null>(null);
 
 /**
- * The pointer reorder: bound through useSortable with watchElement so an empty list re-binds,
- * scoped with `draggable` so nothing else becomes a drop target, and reverting Sortable's own DOM
- * mutation before the reorder goes through state, so Vue's keyed render stays the source of truth.
+ * The pointer reorder: watchElement so an empty list re-binds, and scoped with `draggable` so
+ * nothing else becomes a drop target.
  */
-let dragOrigin: { item: HTMLElement; nextSibling: Node | null } | null = null;
-
-useSortable(
-    () => (showGrip.value && props.disabled !== true ? list.value : null),
-    [],
-    {
-        watchElement: true,
-        handle: "[data-oriel-builder-grip]",
-        draggable: '[data-slot="oriel-builder-item"]',
-        animation: 150,
-        onStart: (event: Sortable.SortableEvent) => {
-            dragOrigin = { item: event.item, nextSibling: event.item.nextSibling };
-        },
-        onUpdate: (event: Sortable.SortableEvent) => {
-            const parentElement = event.from;
-            const sequence = Array.from(
-                parentElement.querySelectorAll<HTMLElement>('[data-slot="oriel-builder-item"]'),
-            )
-                .map((element) => Number(element.dataset.itemId))
-                .filter((id) => Number.isInteger(id));
-
-            if (dragOrigin !== null) {
-                parentElement.insertBefore(dragOrigin.item, dragOrigin.nextSibling);
-                dragOrigin = null;
-            }
-
-            applyOrder(sequence);
-        },
-    },
-);
+useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.value : null), {
+    watchElement: true,
+    handle: "[data-oriel-builder-grip]",
+    draggable: '[data-slot="oriel-builder-item"]',
+    readOrder: (parent) =>
+        Array.from(parent.querySelectorAll<HTMLElement>('[data-slot="oriel-builder-item"]'))
+            .map((element) => Number(element.dataset.itemId))
+            .filter((id) => Number.isInteger(id)),
+    onReorder: applyOrder,
+});
 
 </script>
 
