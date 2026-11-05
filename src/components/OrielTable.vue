@@ -46,6 +46,7 @@ import {
 } from "@/lib/filterFormClasses";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
+import { cellClass, DESKTOP_ROW_CLASS, headerClass, headerContentClass, STACKED_ROW_CLASS } from "@/lib/tableClasses";
 import { recordLinkAttributesKey, recordLinkColumnKey } from "@/lib/recordLink";
 import { orielOuterRowKey, type RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
@@ -1344,86 +1345,6 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
     return props.sort?.direction === "asc" ? "ascending" : "descending";
 }
 
-// Column-wide presentation: alignment and wrap ride the column definition and apply to every cell,
-// so they sit on the cell element rather than its content. This alignment is shared by a body cell
-// and its heading so the two cannot drift.
-function alignClass(column: Pick<TableColumn, "align">): string[] {
-    if (column.align === "center") {
-        return ["text-center"];
-    }
-
-    if (column.align === "end") {
-        return ["text-end"];
-    }
-
-    return [];
-}
-
-// The cross-axis placement of a cell's content. `center` is the vendored <td>'s own
-// `align-middle`, so it carries no class and no wire key.
-const VERTICAL_ALIGN: Record<string, string> = {
-    start: "align-top",
-    end: "align-bottom",
-};
-
-// A stacked row is a block of label and value pairs, so a cell is a block of its own and the
-// column's alignment, which belongs to a track, no longer applies. The selected row's edge is the
-// row's own pseudo element, since the table's inset shadow on the first cell would stop at it.
-const DESKTOP_ROW_CLASS =
-    "data-[state=selected]:bg-muted/40 data-[state=selected]:[&>td:first-child]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:[&>td:first-child]:inset-shadow-[-2px_0_0_0_var(--primary)]";
-const STACKED_ROW_CLASS =
-    "relative block py-2 data-[state=selected]:bg-muted/40 data-[state=selected]:before:absolute data-[state=selected]:before:inset-y-0 data-[state=selected]:before:start-0 data-[state=selected]:before:w-0.5 data-[state=selected]:before:bg-primary data-[state=selected]:before:content-['']";
-
-function cellClass(column: TableColumn): string[] {
-    const classes = isStacked.value ? ["block", "px-4", "py-1", "whitespace-normal", "break-words"] : alignClass(column);
-
-    if (column.wrap && !isStacked.value) {
-        classes.push("whitespace-normal", "break-words");
-    }
-
-    const vertical = column.verticalAlignment === undefined ? undefined : VERTICAL_ALIGN[column.verticalAlignment];
-
-    if (vertical !== undefined) {
-        classes.push(vertical);
-    }
-
-    return classes;
-}
-
-// A header follows its column's alignment, as v5 aligns the header cell (text-end on the cell,
-// justify-end on its sort button). The header's content is an inline-flex box; for a non-start
-// alignment it becomes a full-width flex row so the sort button's justify places the label, as in
-// v5.
-//
-// A heading wraps on its own flag, never the cell's, and vertical alignment is a cell property
-// that never reaches the heading, both as in v5.
-function headerClass(column: Pick<TableColumn, "align" | "wrapHeader">): string[] {
-    const classes = alignClass(column);
-
-    if (column.wrapHeader) {
-        classes.push("whitespace-normal", "break-words");
-    }
-
-    return classes;
-}
-
-// The sort button's -mx-2 cancels its own px-2, so the label sits on the cell's padding edge
-// however the column is aligned while the hover affordance keeps a comfortable hit area. One
-// contiguous string per branch rather than an array of tokens: the host's scan of the built dist
-// must find these literals verbatim, and an array serializes as separate quoted tokens the
-// check:classes guard cannot match.
-function headerContentClass(column: TableColumn): string {
-    if (column.align === "center") {
-        return "flex w-full justify-center";
-    }
-
-    if (column.align === "end") {
-        return "flex w-full justify-end";
-    }
-
-    return "inline-flex";
-}
-
 // Whole-row navigation. Opening in a new tab reuses the call fireOrielAction makes for a url
 // action's new-tab path, so the two navigation surfaces behave identically.
 function navigateToRecord(url: string): void {
@@ -2109,7 +2030,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         <TableCell
                             v-for="column in visibleColumns"
                             :key="column.key"
-                            :class="cellClass(column)"
+                            :class="cellClass(column, isStacked)"
                             v-bind="column.extraCellAttributes"
                             :data-oriel-editable-cell="isEditableCell(column) ? '' : undefined"
                         >
