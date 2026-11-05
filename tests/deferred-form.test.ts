@@ -417,6 +417,24 @@ describe("a submit pressed before a withheld section arrives", () => {
     });
 });
 
+describe("a submit held for a section nothing can ask for", () => {
+    it("is sent at once, without the section, so the server answers", async () => {
+        // A form outside a page has no registry to ask through, so the hold has nothing to wait
+        // for: holding would drop the submit silently and leave the reader with no answer.
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formNode(false) }, attachTo: document.body });
+
+        mounted.push(wrapper);
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(submitted()).toEqual([{ name: "Atlas" }]);
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeUndefined();
+    });
+});
+
 describe("a section withheld again by the response to a failed submit", () => {
     it("keeps its field's value and error, draws no orphan notice meanwhile, and does not re-seed it on return", async () => {
         const wrapper = mountForm(formNode(true));
