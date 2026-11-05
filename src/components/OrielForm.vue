@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
 import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedErrors";
 import { orielFormKey, orielFormSaveKey, orielFormSubmitKey, orielWizardHostKey } from "@/composables/orielForm";
-import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
+import { messageFor } from "@/composables/orielErrors";
+import { useOrielFormPrecognition } from "@/composables/orielFormPrecognition";
 import { argumentsPayload } from "@/composables/orielAction";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
@@ -27,7 +28,7 @@ import { pushInlineBag } from "@/lib/inlineBag";
 import { bareTemplateNameFor, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
-import { precognitionGuard } from "@/lib/precognition";
+import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSaveTriggers, collectWithheldKeys, type LiveModifiers, reactiveNameOf } from "@/lib/formScan";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
@@ -129,110 +130,7 @@ const deferred = useOrielDeferredRegistry();
 const injectedHold = props.reactive !== undefined && props.reactiveAction === undefined ? inject(orielNodeHoldKey, undefined) : undefined;
 const hold = injectedHold !== undefined && injectedHold.drawn() === props.node ? injectedHold : undefined;
 
-/**
- * What a re-evaluation names a form by: its key, else a non-empty action, else
- * the url of its non-navigating save. Never a position.
- */
-function reactiveNameOf(node: OrielNode): string | undefined {
-    const wire = (node.props ?? {}) as { action?: unknown; save?: { url?: unknown } };
-
-    if (node.key !== undefined) {
-        return node.key;
-    }
-
-    if (typeof wire.action === "string" && wire.action !== "") {
-        return wire.action;
-    }
-
-    return typeof wire.save?.url === "string" ? wire.save.url : undefined;
-}
 const activeRegistry = injectedRegistry?.value ?? defaultRegistry();
-
-
-/**
- * Every live field's trigger modifiers, keyed by field name, read off the same
- * walk that collects the defaults. Kept here rather than in each field adapter
- * so the trigger logic is one decision instead of one per field type.
- */
-interface LiveModifiers {
-    onBlur: boolean;
-    debounce: number | undefined;
-}
-
-/** The core accepts `500`, `'500ms'` and `'2s'`. */
-function debounceMilliseconds(raw: string): number | undefined {
-    const match = /^(\d+)(ms|s)$/.exec(raw);
-
-    if (match === null) {
-        return undefined;
-    }
-
-    return Number(match[1]) * (match[2] === "s" ? 1000 : 1);
-}
-
-function collectLiveModifiers(node: OrielNode, into: Map<string, LiveModifiers>): void {
-    const name = node.props?.name;
-
-    if (typeof name === "string" && node.props?.live === true) {
-        const raw = node.props.liveDebounce;
-        const debounce = typeof raw === "number" ? raw : typeof raw === "string" ? debounceMilliseconds(raw) : undefined;
-
-        into.set(name, {
-            onBlur: node.props.liveOnBlur === true,
-            debounce: debounce !== undefined && Number.isFinite(debounce) ? debounce : undefined,
-        });
-    }
-
-    if (node.props?.createOption !== undefined) {
-        return;
-    }
-
-    for (const child of node.children ?? []) {
-        collectLiveModifiers(child, into);
-    }
-
-    for (const region of Object.values(node.slots ?? {})) {
-        for (const child of region) {
-            collectLiveModifiers(child, into);
-        }
-    }
-}
-
-/**
- * Every field that triggers the non-navigating save, keyed by name, read off
- * the same walk. Deliberately the same shape as collectLiveModifiers above.
- */
-function collectSaveTriggers(node: OrielNode, into: Map<string, { onBlur: boolean }>): void {
-    const name = node.props?.name;
-
-    if (typeof name === "string" && node.props?.savesOnChange === true) {
-        into.set(name, { onBlur: node.props.savesOnBlur === true });
-    }
-
-    // A create-option modal is a form of its own, so its fields never trigger
-    // this form's save.
-    if (node.props?.createOption !== undefined) {
-        return;
-    }
-
-    for (const child of node.children ?? []) {
-        collectSaveTriggers(child, into);
-    }
-
-    for (const region of Object.values(node.slots ?? {})) {
-        for (const child of region) {
-            collectSaveTriggers(child, into);
-        }
-    }
-}
-
-/** Every field name the CURRENT schema renders, for the two reactive contracts below. */
-function collectFieldNames(node: OrielNode): Set<string> {
-    const names: Record<string, FieldValue> = {};
-    collectFieldData(node, activeRegistry, names);
-
-    return new Set(Object.keys(names));
-}
 
 const initialData: Record<string, FieldValue> = {};
 collectFieldData(props.node, activeRegistry, initialData);
@@ -316,7 +214,7 @@ function pickRendered(data: Record<string, unknown>, rendered: Set<string>, pref
 
 /** The fields' own part of the body: what this form posts as its values, and lends as a parent. */
 function fieldBody(data: Record<string, unknown>): Record<string, unknown> {
-    return shouldFilterToRenderedFields ? pickRendered(data, collectFieldNames(props.node)) : data;
+    return shouldFilterToRenderedFields ? pickRendered(data, collectFieldNames(props.node, activeRegistry)) : data;
 }
 
 // The keyed modals this form's modal was opened from, nearest first. Fixed for the form's
@@ -353,62 +251,7 @@ const VALIDATION_TIMEOUT = 600;
 
 form.setValidationTimeout(VALIDATION_TIMEOUT);
 
-/**
- * This form's Precognition validates on the server, counted off each request's
- * own start and finish. `form.validating` cannot be trusted for it: the validator
- * aborts a validate in flight when the debounced one leaves, and the aborted
- * request's `finally` clears `validating` while the new one is still in flight.
- */
-const validatesInFlight = ref(0);
-
-function countedGuard(): { onStart: () => void; onFinish: () => void } {
-    const guard = precognitionGuard(reportPrecognitionFailure);
-
-    return {
-        onStart: () => {
-            guard.onStart();
-            validatesInFlight.value += 1;
-        },
-        onFinish: () => {
-            guard.onFinish();
-            validatesInFlight.value = Math.max(0, validatesInFlight.value - 1);
-        },
-    };
-}
-
-// Resolved once in setup because orielErrorMessages() reads the page props
-// and cannot run from a callback.
-const failureMessages = orielErrorMessages();
-
-// A precognitive failure speaks exactly what the three non-visit surfaces speak:
-// a toast for the two a reader can act on, silence for a 500 and for a dead
-// network, and never a retry.
-function reportPrecognitionFailure(failure: Parameters<typeof messageFor>[0]): void {
-    const message = messageFor(failure, failureMessages);
-
-    if (message !== undefined) {
-        toast.error(message);
-    }
-}
-
-/**
- * Callbacks a compound field registered to run at the last moment before a
- * request leaves. A repeater snapshots the order its items are in here, since
- * the server keys each per-item error by the index it received and the reader
- * is free to reorder afterwards.
- */
-const beforeSubmit: Array<() => void> = [];
-
-/**
- * Runs before any request that can come back carrying this form's error keys,
- * not only the final submit: a Precognition round trip returns those keys too,
- * so an index-keyed error is unroutable without the repeater's snapshot.
- */
-function runBeforeSubmit(): void {
-    for (const callback of beforeSubmit) {
-        callback();
-    }
-}
+const { validatesInFlight, countedGuard, failureMessages, beforeSubmit, runBeforeSubmit } = useOrielFormPrecognition();
 
 // The form proxy is read fresh on every access: Inertia may replace the
 // whole errors object on a validation round trip, so capturing it once
@@ -1264,48 +1107,11 @@ provide(orielFormKey, context);
  * Nothing here resurrects a verdict on re-show: keys are dropped, not
  * remembered, so a field that comes back comes back clean.
  */
-const liveModifiers = computed(() => {
-    const modifiers = new Map<string, LiveModifiers>();
-    collectLiveModifiers(props.node, modifiers);
+const liveModifiers = computed(() => collectLiveModifiers(props.node));
 
-    return modifiers;
-});
+const saveTriggers = computed(() => collectSaveTriggers(props.node));
 
-const saveTriggers = computed(() => {
-    const triggers = new Map<string, { onBlur: boolean }>();
-    collectSaveTriggers(props.node, triggers);
-
-    return triggers;
-});
-
-/**
- * The keys of every withheld container inside this form, read off the node,
- * which names each one whether or not its placeholder has entered the
- * viewport. An option modal is a form of its own and keeps its own.
- */
-function collectWithheldKeys(node: OrielNode, into: Set<string>): void {
-    // A table is asked for by its id, the key its own follow-up names.
-    const key = node.type === "table" && typeof node.props?.id === "string" ? node.props.id : node.key;
-
-    if (node.props?.withheld !== undefined && key !== undefined) {
-        into.add(key);
-    }
-
-    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
-        return;
-    }
-
-    for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
-        collectWithheldKeys(child, into);
-    }
-}
-
-const withheldKeys = computed(() => {
-    const keys = new Set<string>();
-    collectWithheldKeys(props.node, keys);
-
-    return keys;
-});
+const withheldKeys = computed(() => collectWithheldKeys(props.node));
 
 /**
  * The field names each deferred container held when it last arrived. Every
@@ -1321,33 +1127,8 @@ const namesInside = shallowReactive(new Map<string, readonly string[]>());
 // recorded together, and a key withheld on this response keeps what it last
 // held: another node that happens to share it must not replace those names.
 function recordContainers(root: OrielNode): void {
-    const withheld = new Set<string>();
-    const found = new Map<string, Set<string>>();
-
-    const walk = (node: OrielNode): void => {
-        if (node.key !== undefined) {
-            if (node.props?.withheld !== undefined) {
-                withheld.add(node.key);
-            } else {
-                found.set(node.key, new Set([...(found.get(node.key) ?? []), ...collectFieldNames(node)]));
-            }
-        }
-
-        if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
-            return;
-        }
-
-        for (const child of [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]) {
-            walk(child);
-        }
-    };
-
-    walk(root);
-
-    for (const [key, names] of found) {
-        if (!withheld.has(key)) {
-            namesInside.set(key, [...names]);
-        }
+    for (const [key, names] of arrivedContainers(root, activeRegistry)) {
+        namesInside.set(key, names);
     }
 }
 
@@ -1355,14 +1136,14 @@ recordContainers(props.node);
 
 const parkedNames = computed(() => new Set([...withheldKeys.value].flatMap((key) => namesInside.get(key) ?? [])));
 
-let renderedFields = collectFieldNames(props.node);
+let renderedFields = collectFieldNames(props.node, activeRegistry);
 
 watch(
     () => props.node,
     (node) => {
         recordContainers(node);
 
-        const next = collectFieldNames(node);
+        const next = collectFieldNames(node, activeRegistry);
         const parked = parkedNames.value;
 
         const revealed: Record<string, FieldValue> = {};
@@ -1409,10 +1190,8 @@ watch(
  * appears is an arrival, not a disagreement.
  */
 function divergesFrom(next: OrielNode): boolean {
-    const names = collectFieldNames(next);
-    const withheld = new Set<string>();
-
-    collectWithheldKeys(next, withheld);
+    const names = collectFieldNames(next, activeRegistry);
+    const withheld = collectWithheldKeys(next);
 
     const parked = new Set([...withheld].flatMap((key) => namesInside.get(key) ?? []));
 

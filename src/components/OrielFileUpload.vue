@@ -11,7 +11,8 @@ import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielFormKey, useOrielField } from "@/composables/orielForm";
 import { safeDownloadName } from "@/lib/editedFileName";
 import { isActiveContent, ratioOf, safeFileUrl, safeLength } from "@/lib/fileBelts";
-import { imageRatio, transformImage } from "@/lib/imageTransform";
+import { transformImage } from "@/lib/imageTransform";
+import { mismatchesRatio, refuse } from "@/lib/fileUploadRules";
 import { sendForm, type UploadProgress } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 
@@ -286,56 +287,7 @@ function commitFromRows(): void {
     );
 }
 
-/** An accepted entry is an exact type or a family such as image/*. */
-function matchesType(accepted: string[], type: string): boolean {
-    return accepted.some((entry) => entry === type || (entry.endsWith("/*") && type.startsWith(entry.slice(0, -1))));
-}
-
-function humanSize(kilobytes: number): string {
-    return kilobytes >= 1024 ? `${Math.round((kilobytes / 1024) * 10) / 10} MB` : `${kilobytes} KB`;
-}
-
-/**
- * The pre-flight refusal, an affordance rather than the enforcement: the app's endpoint validates
- * the same constraints before storing a byte, and this only spares the reader a round trip that
- * would fail.
- */
-function refuse(file: File): string | undefined {
-    if (props.maxSize !== undefined && file.size > props.maxSize * 1024) {
-        return tr("too_large", { max: humanSize(props.maxSize) });
-    }
-
-    if (props.minSize !== undefined && file.size < props.minSize * 1024) {
-        return tr("wrong_type");
-    }
-
-    const accepted = props.acceptedFileTypes;
-
-    if (accepted && accepted.length > 0 && !matchesType(accepted, file.type)) {
-        return tr("wrong_type");
-    }
-
-    if (props.image === true && !file.type.startsWith("image/")) {
-        return tr("wrong_type");
-    }
-
-    return undefined;
-}
-
 const ratios = computed(() => (props.imageAspectRatio ?? []).map(ratioOf).filter((ratio): ratio is number => ratio !== undefined));
-
-/** v5 compares to one hundredth, so a 1920 by 1080 file is 16:9. */
-const RATIO_TOLERANCE = 0.01;
-
-async function mismatchesRatio(file: File): Promise<boolean> {
-    if (ratios.value.length === 0 || !file.type.startsWith("image/")) {
-        return false;
-    }
-
-    const actual = await imageRatio(file);
-
-    return actual !== undefined && !ratios.value.some((ratio) => Math.abs(actual - ratio) <= RATIO_TOLERANCE);
-}
 
 const cropRatio = computed(() => (props.automaticallyCropImagesToAspectRatio === true ? ratios.value[0] : undefined));
 
@@ -399,7 +351,7 @@ async function upload(file: File, placement: Placement = {}): Promise<number | u
         return undefined;
     }
 
-    const refusal = refuse(file);
+    const refusal = refuse(file, props, tr);
 
     if (refusal !== undefined) {
         rows.value = [...rows.value, { id: nextRowId++, name: file.name, state: "failed", message: refusal }];
@@ -535,7 +487,7 @@ function transformOptions() {
 async function prepare(file: File, placement: Placement = {}): Promise<number | undefined> {
     const edited = placement.keepOriginal === true;
 
-    if (refuse(file) === undefined && (await mismatchesRatio(file))) {
+    if (refuse(file, props, tr) === undefined && (await mismatchesRatio(file, ratios.value))) {
         if (!edited && props.automaticallyOpenImageEditorForAspectRatio === true && svgGate(file.type) === "open") {
             editing.value = { source: file, name: file.name, sourceType: file.type, pending: file };
 

@@ -3,6 +3,7 @@ import { X } from "@lucide/vue";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import { BREAKPOINT_LABELS, FALLBACKS, GRID_PRESETS, ICONS, TABLE_TOOLS } from "@/lib/richToolbarData";
+import { useOrielRichToolbar } from "@/composables/orielRichToolbar";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import { Button } from "@/components/ui/button";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
@@ -85,42 +86,10 @@ const hasAttachments = computed(() => typeof props.fileAttachmentsUrl === "strin
 const mergeTags = computed<Record<string, string>>(() => props.mergeTags ?? {});
 const hasMergeTags = computed(() => Object.keys(mergeTags.value).length > 0);
 
-/**
- * Mirrors RichEditor::defaultToolbarButtons(), including its attachFiles conditional. Absent means
- * the default; an empty array means no toolbar, a real state core serializes.
- */
-const groups = computed<string[][]>(() => {
-    if (props.toolbarButtons !== undefined) {
-        return props.toolbarButtons;
-    }
-
-    return [
-        ["bold", "italic", "underline", "strike", "subscript", "superscript", "link"],
-        ["h2", "h3"],
-        ["alignStart", "alignCenter", "alignEnd"],
-        ["blockquote", "codeBlock", "bulletList", "orderedList"],
-        ["table", ...(hasAttachments.value ? ["attachFiles"] : []), ...(hasMergeTags.value ? ["mergeTags"] : [])],
-        ["undo", "redo"],
-    ];
-});
-
-const buttonLabels = computed<Record<string, string>>(() =>
-    Object.fromEntries(
-        [...groups.value.flat(), ...TABLE_TOOLS].map((button) => [button, t(button)]),
-    ),
-);
-
-const canReachTable = computed(() => groups.value.flat().includes("table"));
-
-/** The buttons that open a panel, which report it with aria-expanded and never aria-pressed. */
-const expandedButtons = computed<Record<string, boolean> | undefined>(() => {
-    const panels: Record<string, boolean> = {
-        ...(hasMergeTags.value ? { mergeTags: openPanel.value === "mergeTags" } : {}),
-        ...(groups.value.flat().includes("textColor") ? { textColor: openPanel.value === "textColor" } : {}),
-        ...(groups.value.flat().includes("grid") ? { grid: openPanel.value === "grid" } : {}),
-    };
-
-    return Object.keys(panels).length === 0 ? undefined : panels;
+const { groups, buttonLabels, canReachTable, expandedButtons, hasTextColors } = useOrielRichToolbar(props, t, {
+    hasAttachments,
+    hasMergeTags,
+    openPanel: () => openPanel.value,
 });
 
 const hasPanel = computed(() => (hasMergeTags.value && panelOpen.value) || (hasTextColors.value && openPanel.value === "textColor") || openPanel.value === "grid" || showImagePanel.value);
@@ -660,9 +629,6 @@ function closePanel() {
     openPanel.value = null;
     editor.value?.chain().focus().run();
 }
-
-
-const hasTextColors = computed(() => groups.value.flat().includes("textColor") && Object.keys(props.textColors ?? {}).length > 0);
 
 function pickColor(name: string) {
     const instance = editor.value;

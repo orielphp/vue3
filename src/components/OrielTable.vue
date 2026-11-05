@@ -10,10 +10,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-    filterFields,
-    isFilterActive,
-    filterActiveCount,
-    type FilterFields,
     type TableFilterState,
     type TableGroupDescriptor,
     type TableSummaryRow,
@@ -32,18 +28,13 @@ import { useViewport } from "@/composables/orielViewport";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
 import { type SelectionPayload, useOrielSelection } from "@/composables/orielSelection";
 import { orielTableSelectKey } from "@/composables/orielTableSelect";
-import { useOrielDeferredRegistry } from "@/composables/orielDeferred";
+import { useOrielTableDeferred } from "@/composables/orielTableDeferred";
+import { useOrielTableFilterBuffer } from "@/composables/orielTableFilterBuffer";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys } from "@/lib/breakpoints";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
 import { isEditableCell } from "@/lib/cellWrapper";
-import {
-    filtersBlockWidthClass,
-    filtersVisibility,
-    resolveFiltersFormColumns,
-    resolveFiltersLayout,
-} from "@/lib/filterFormClasses";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
 import { cellClass, DESKTOP_ROW_CLASS, headerClass, headerContentClass, STACKED_ROW_CLASS } from "@/lib/tableClasses";
@@ -51,7 +42,7 @@ import { recordLinkAttributesKey, recordLinkColumnKey } from "@/lib/recordLink";
 import { orielOuterRowKey, type RowActionNode } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
-import { isDev, type OrielNode } from "@/protocol";
+import type { OrielNode } from "@/protocol";
 import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
 import OrielTableColumnSearch from "@/components/table/OrielTableColumnSearch.vue";
 import OrielTableEmptyState from "@/components/table/OrielTableEmptyState.vue";
@@ -343,54 +334,7 @@ const {
 const isWithheld = computed(() => props.withheld !== undefined);
 const bodyLoading = computed(() => loading.value || isWithheld.value);
 
-// The trigger is a watch, never onMounted: a same-page action patches this table in place with
-// preserveState, so a table withheld again by that response is not remounted. `columns` is in the
-// source because every response changing the envelope brings a new array, which is how a
-// still-withheld table learns a newer response re-drew it mid-follow-up, and renews the follow-up.
-const deferredRegistry = useOrielDeferredRegistry();
-
-watch(
-    () => [props.withheld, props.columns] as const,
-    ([withheld], previous) => {
-        const key = props.id;
-
-        if (withheld === undefined || key === undefined) {
-            if (key !== undefined) {
-                deferredRegistry?.arrived(key);
-            }
-
-            return;
-        }
-
-        const only = scopedProps();
-
-        if (deferredRegistry === undefined || only === undefined) {
-            if (isDev()) {
-                console.warn(`[oriel] The table "${key}" defers its loading outside an OrielPage, so nothing can fetch its records.`);
-            }
-
-            return;
-        }
-
-        deferredRegistry.request(key, only, previous !== undefined);
-    },
-    { immediate: true },
-);
-
-// A follow-up Inertia cancelled (a visit leaving the path cancels the async requests aimed at
-// it) is asked for again at the next response; its node may see no change of its own, since
-// Inertia keeps a deep-equal envelope's old object.
-watch(
-    () => deferredRegistry?.responses.value,
-    () => {
-        const key = props.id;
-        const only = scopedProps();
-
-        if (props.withheld !== undefined && key !== undefined && only !== undefined && deferredRegistry?.isOwed(key) === true) {
-            deferredRegistry.request(key, only);
-        }
-    },
-);
+useOrielTableDeferred(props, scopedProps);
 
 // Live loading, through the composable Stat and Chart mount, over the region the state visit
 // resolved, so a poll and a sort address the same props.
@@ -1163,174 +1107,29 @@ const summaryRows = computed<TableSummaryRow[]>(() =>
     bodyLoading.value || hasNoRows.value ? [] : (props.summaries ?? []),
 );
 
-const filters = computed<TableFilterState[]>(() => props.filters ?? []);
-// Counts active filters, not active values: a multiple() filter with three values contributes one.
-const appliedFilterCount = computed(() => filters.value.filter(isFilterActive).length);
-// The trigger's badge sums each filter's own count, as v5 does, so it agrees with the chips the
-// server wrote.
-const activeFilterCount = computed(() => filters.value.filter((filter) => filter.placement === undefined).reduce((total, filter) => total + filterActiveCount(filter), 0));
-
-// A no-results state, distinct from the true empty state: a search or filter is active and matched
-// nothing, and it offers a reset.
-const isFiltered = computed(
-    () =>
-        (props.search?.value ?? "") !== "" ||
-        appliedFilterCount.value > 0 ||
-        Object.values(props.columnSearches ?? {}).some((term) => term !== ""),
-);
-
-// The filter types every mounter of the shared filter-form body tolerates: the untyped select
-// (single or multiple), the ternary and base shapes, and the query builder. A schema-carrying
-// filter keeps its type, so it needs no entry. An unknown type is dev-warned and skipped. This
-// allowlist is the deliberate gate in front of types this renderer has never heard of: a query
-// builder renders because the renderer knows one, not because it arrived carrying a schema.
-const KNOWN_FILTER_TYPES = [undefined, "ternary", "base", "query-builder"];
-const supportedFilters = computed(() => filters.value.filter((filter) => KNOWN_FILTER_TYPES.includes(filter.type)));
-// The views drawn as shortcuts. A plain click applies through the state visit, as the picker does;
-// the href carries the same address, so a modified click opens it in a new tab.
-const shortcutViews = computed(() => (props.savedViews?.items ?? []).filter((view) => view.shortcut === true));
-
-// The address reads the live URL, which a server render does not have, so the links take it once
-// mounted and a hydrating page never disagrees with its server markup.
-const shortcutsMounted = ref(false);
-
-onMounted(() => {
-    shortcutsMounted.value = true;
-});
-
-function onShortcutClick(event: MouseEvent, key: string): void {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        return;
-    }
-
-    event.preventDefault();
-    applyView(key);
-}
-
-// A placed filter is drawn in its region rather than the layout, so the layout and its trigger
-// take only the rest.
-const panelFilters = computed(() => supportedFilters.value.filter((filter) => filter.placement === undefined));
-
-function placedFilters(region: string): TableFilterState[] {
-    return supportedFilters.value.filter((filter) => filter.placement === region);
-}
-
-
-onMounted(() => {
-    if (!isDev()) {
-        return;
-    }
-
-    for (const filter of filters.value) {
-        if (!KNOWN_FILTER_TYPES.includes(filter.type)) {
-            console.warn(`[oriel] Ignoring an unknown filter type "${filter.type}" on the filter "${filter.name}".`);
-        }
-    }
-});
-
-// The nine filter placements, resolved to a concrete layout (dropdown when absent, as in v5).
-const filtersLayout = computed(() => resolveFiltersLayout(props.filtersLayout));
-
-// One boolean serves both overlays (popover or dialog open) and the three collapsible variants
-// (block shown or hidden), since exactly one placement is active per render.
-const filtersOpen = ref(false);
-
-function setFiltersOpen(open: boolean): void {
-    filtersOpen.value = open;
-}
-
-// Whether this layout's content is visible at all; filtersVisibility folds in which layouts gate
-// their content behind filtersOpen and which render it unconditionally.
-const filtersVisible = computed(() => filtersVisibility(filtersLayout.value, filtersOpen.value));
-
-// The shared pending-filters buffer: every control writes its verdict here as a field map keyed by
-// v5's field names. Deferred mode applies the whole buffer on Apply; live mode navigates per
-// change. It lives here because several placements read and write it from outside the toolbar.
-const pendingFilters = ref<Record<string, FilterFields>>({});
-
-function seedPendingFilters(filters: TableFilterState[]): void {
-    const pending: Record<string, FilterFields> = { ...pendingFilters.value };
-
-    for (const filter of filters) {
-        pending[filter.name] = filterFields(filter);
-    }
-
-    pendingFilters.value = pending;
-}
-
-// Reseeds the layout's filters from the applied wire state whenever its content becomes
-// visible: an overlay opening, a collapsible block expanding, or once on mount for the
-// always-visible layouts. The placed filters are always drawn, so they reseed whenever their
-// applied state changes.
-watch(filtersVisible, (visible) => {
-    if (visible) {
-        seedPendingFilters(panelFilters.value);
-    }
-}, { immediate: true });
-
-// Keyed on the applied values, so a re-render that leaves them alone (a poll, another region's
-// reload) keeps what the reader has staged.
-watch(
-    () => JSON.stringify(supportedFilters.value.filter((filter) => filter.placement !== undefined).map((filter) => [filter.name, filterFields(filter)])),
-    () => seedPendingFilters(supportedFilters.value.filter((filter) => filter.placement !== undefined)),
-    { immediate: true },
-);
-
-// Rewrites one filter's whole field map, never merging, as the state composable replaces a
-// filter's whole query-string subtree, and applies it at once under live filters.
-//
-// Mutates the key in place rather than replacing pendingFilters: OrielTableFilters holds the same
-// reactive object by reference in its `pending` prop, and a wholesale replace would reach it only
-// on the next batched render, so two quick toggles of a checkbox group would read a stale prop and
-// lose the first. An in-place write is visible to the next read immediately.
-function setPendingFilter(name: string, fields: FilterFields): void {
-    pendingFilters.value[name] = fields;
-
-    if (props.liveFilters === true) {
-        setFilter(name, fields);
-    }
-}
-
-// Applies the buffer and closes the popover or dialog for the two overlay placements only; an
-// always-visible or collapsible block has no close-on-apply in v5 either.
-function onApplyFilters(): void {
-    applyFilters({ ...pendingFilters.value });
-
-    if (filtersLayout.value === "dropdown" || filtersLayout.value === "modal") {
-        filtersOpen.value = false;
-    }
-}
-
-// The filter form's Reset clears search and filters together at once; the local buffer clears with
-// it so an open or always-visible form reflects the reset immediately.
-function onResetFiltersBuffer(): void {
-    pendingFilters.value = Object.fromEntries(supportedFilters.value.map((filter) => [filter.name, {}]));
-    resetFilters();
-}
-
-const resolvedFiltersFormColumns = computed(() => resolveFiltersFormColumns(filtersLayout.value, props.filtersFormColumns));
-
-// The props every direct OrielTableFilters mount here shares; the toolbar builds its own for the
-// dropdown and modal pair.
-const filtersFormProps = computed(() => ({
-    filters: panelFilters.value,
-    pending: pendingFilters.value,
-    setPending: setPendingFilter,
-    liveFilters: props.liveFilters === true,
-    appliedFilterCount: appliedFilterCount.value,
-    onApply: onApplyFilters,
-    onReset: onResetFiltersBuffer,
-    tr,
-    columns: resolvedFiltersFormColumns.value,
-    resetPosition: props.filtersResetPosition,
-}));
-
-function placedFiltersProps(region: string) {
-    return { ...filtersFormProps.value, filters: placedFilters(region), inline: true };
-}
-
-// The before-content and after-content width bound; no class when filtersFormWidth is absent.
-const filtersBlockWidth = computed(() => filtersBlockWidthClass(props.filtersFormWidth));
+const {
+    filters,
+    appliedFilterCount,
+    activeFilterCount,
+    isFiltered,
+    shortcutViews,
+    shortcutsMounted,
+    onShortcutClick,
+    panelFilters,
+    placedFilters,
+    filtersLayout,
+    filtersOpen,
+    setFiltersOpen,
+    filtersVisible,
+    pendingFilters,
+    setPendingFilter,
+    onApplyFilters,
+    onResetFiltersBuffer,
+    resolvedFiltersFormColumns,
+    filtersFormProps,
+    placedFiltersProps,
+    filtersBlockWidth,
+} = useOrielTableFilterBuffer(props, { applyView, setFilter, applyFilters, resetFilters, tr });
 
 // The column-search row shows whenever any visible column is individuallySearchable, whether or
 // not any row matched. Columns-layout mode renders no <table>, so the row is scoped to the headed
