@@ -5,6 +5,7 @@ import { toast } from "vue-sonner";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 import OrielTableEditableSelect from "@/components/table/OrielTableEditableSelect.vue";
 import { Select } from "@/components/ui/select";
+import { useOrielModals } from "@/composables/orielModals";
 import { resetInlineBag } from "@/lib/inlineBag";
 import { clearXsrfCookie, lastBody as bodyOf, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
 
@@ -1024,7 +1025,7 @@ describe("the author's input bag (v5's extraInputAttributes on the editable colu
     });
 });
 
-describe("the editable select's empty choice", () => {
+describe("the editable select's empty choice and create url", () => {
     function mountSelect(column: Record<string, unknown>, value: unknown = "todo") {
         return mount(OrielTableEditableSelect, {
             props: {
@@ -1064,6 +1065,26 @@ describe("the editable select's empty choice", () => {
 
         expect(wrapper.emitted("commit")).toEqual([[null], ["todo"]]);
 
+        wrapper.unmount();
+    });
+
+    it("opens the create modal on the row's own url, with {key} substituted", async () => {
+        useOrielModals().stack.value.splice(0);
+
+        const wrapper = mountSelect({
+            createOption: { url: "/oriel-projects/{key}/reviewers", label: "Create reviewer", heading: "New reviewer", fields: [] },
+        });
+
+        await wrapper.get('[data-slot="table-edit-select-create"]').trigger("click");
+        await settle();
+
+        const stack = useOrielModals().stack.value;
+
+        expect(stack).toHaveLength(1);
+        expect(stack[0]!.node.props?.action).toBe("/oriel-projects/7/reviewers");
+        expect(stack[0]!.node.props?.method).toBe("post");
+
+        useOrielModals().stack.value.splice(0);
         wrapper.unmount();
     });
 });
