@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Download, ExternalLink, GripVertical, Pencil, X } from "@lucide/vue";
 import { useSortable } from "@vueuse/integrations/useSortable";
 import { computed, inject, markRaw, onBeforeUnmount, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import OrielFileUploadRow, { type FileDescriptor, isImage, linkFor, mimeOf, type Row } from "@/components/fields/OrielFileUploadRow.vue";
 import OrielImageEditor, { type ImageEditorOptions } from "@/components/fields/OrielImageEditor.vue";
-import { Button } from "@/components/ui/button";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielFormKey, useOrielField } from "@/composables/orielForm";
-import { safeDownloadName } from "@/lib/editedFileName";
-import { isActiveContent, ratioOf, safeFileUrl, safeLength } from "@/lib/fileBelts";
+import { ratioOf, safeLength } from "@/lib/fileBelts";
 import { transformImage } from "@/lib/imageTransform";
 import { mismatchesRatio, refuse } from "@/lib/fileUploadRules";
 import { sendForm, type UploadProgress } from "@/lib/nonVisit";
@@ -26,14 +24,6 @@ import type { OrielNode } from "@/protocol";
  * renders its filename with no fetch. The upload endpoint returns the same shape, so a
  * just-uploaded file and a stored one render through one path.
  */
-
-interface FileDescriptor {
-    value: string;
-    name: string;
-    size?: number;
-    mime?: string;
-    url?: string;
-}
 
 interface Translations {
     browse: string;
@@ -151,66 +141,7 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
     );
 }
 
-/**
- * A row the reader can see. `settled` rows are what the form state holds; an `uploading` or
- * `failed` row exists only here, because a file that never reached the server has no token to
- * submit.
- */
-interface Row {
-    id: number;
-    name: string;
-    state: "settled" | "uploading" | "failed";
-    descriptor?: FileDescriptor;
-    percentage?: number;
-    message?: string;
-    abort?: AbortController;
-    /** An object URL for a file picked in this page, revoked when the row goes. */
-    objectUrl?: string;
-    /** The file as this page sent it, kept so an edit starts from the reader's own bytes. */
-    file?: File;
-}
-
 let nextRowId = 0;
-
-/**
- * Whether a row is an image, and where to draw it from. The descriptor's `mime` alone decides: a
- * previewable() flag beside it would be a second source of truth for a fact the disk already
- * knows.
- *
- * A file picked on this page previews from its own bytes, so the thumbnail appears before the
- * upload finishes. A file the record held previews from its descriptor's URL, so no request asks
- * the server what it already said.
- */
-function isImage(row: Row): boolean {
-    return row.descriptor?.mime?.startsWith("image/") === true || row.objectUrl !== undefined;
-}
-
-function thumbnailFor(row: Row): string | undefined {
-    if (!isImage(row)) {
-        return undefined;
-    }
-
-    return row.objectUrl ?? safeFileUrl(row.descriptor?.url);
-}
-
-/**
- * Where a link or a download for the row points: its descriptor's URL, or its own bytes while
- * it is only in this page.
- */
-function linkFor(row: Row): string | undefined {
-    return row.descriptor?.url !== undefined ? safeFileUrl(row.descriptor.url) : row.objectUrl;
-}
-
-function mimeOf(row: Row): string | undefined {
-    return row.descriptor?.mime ?? row.file?.type;
-}
-
-const canOpen = (row: Row): boolean =>
-    props.openable === true && row.state === "settled" && linkFor(row) !== undefined && !isActiveContent(mimeOf(row));
-
-const canDownload = (row: Row): boolean => props.downloadable === true && row.state === "settled" && linkFor(row) !== undefined;
-
-const showsThumbnail = (row: Row): boolean => props.previewable && thumbnailFor(row) !== undefined;
 
 function releaseObjectUrl(row: Row): void {
     if (row.objectUrl !== undefined) {
@@ -853,145 +784,30 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
                     ]"
                     data-slot="oriel-file-list"
                 >
-                    <li
-                        v-for="row in rows"
+                    <OrielFileUploadRow
+                        v-for="(row, index) in rows"
                         :key="row.id"
-                        :data-row-id="row.id"
-                        class="text-sm"
-                        :class="[
-                            isGrid ? 'border-input flex min-w-0 flex-col gap-2 rounded-md border p-2' : isCircle ? 'flex max-w-full flex-col items-center gap-2' : isIntegrated ? 'flex items-center gap-3 px-3 py-2' : 'border-input flex items-center gap-3 rounded-md border px-3 py-2',
-                        ]"
-                        :data-state="row.state"
-                    >
-                        <!--
-                          Decorative: the filename beside it is the row's accessible name, so an alt
-                          repeating it would announce the file twice.
-                        -->
-                        <img
-                            v-if="showsThumbnail(row)"
-                            :src="thumbnailFor(row)"
-                            alt=""
-                            :class="isCircle ? 'border-input size-32 shrink-0 rounded-full border object-cover' : isGrid ? 'border-input w-full rounded border object-cover' : previewHeight !== undefined ? 'border-input w-auto max-w-40 shrink-0 rounded border object-cover' : 'border-input size-9 shrink-0 rounded border object-cover'"
-                            :style="isGrid && tileRatio !== undefined ? { aspectRatio: String(tileRatio) } : !isCircle && !isGrid && previewHeight !== undefined ? { height: previewHeight } : undefined"
-                            data-slot="oriel-file-thumbnail"
-                        >
-
-                        <span class="min-w-0 max-w-full truncate" :class="isGrid || isCircle ? '' : 'flex-1'">
-                            <a
-                                v-if="canOpen(row)"
-                                :href="linkFor(row)"
-                                class="underline underline-offset-4"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                :aria-label="tr('open', { name: row.name })"
-                                data-slot="oriel-file-open"
-                            >{{ row.name }}</a>
-                            <template v-else>{{ row.name }}</template>
-                            <span v-if="row.state === 'failed'" class="text-destructive block text-xs">{{ row.message }}</span>
-                            <span v-if="editorNotice?.id === row.id" class="text-destructive block text-xs" role="status">{{ editorNotice.message }}</span>
-                        </span>
-
-                        <span v-if="row.state === 'uploading'" class="flex items-center gap-2">
-                            <progress
-                                class="h-1 w-24"
-                                :value="row.percentage ?? 0"
-                                max="100"
-                                :aria-label="tr('uploading', { name: row.name })"
-                            />
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                :aria-label="tr('cancel', { name: row.name })"
-                                @click="remove(row)"
-                            >
-                                <X class="size-4" aria-hidden="true" />
-                            </Button>
-                        </span>
-
-                        <span
-                            v-else
-                            class="flex items-center gap-1"
-                            :class="isGrid || isCircle ? 'max-w-full flex-wrap justify-center' : 'shrink-0'"
-                            data-slot="oriel-file-actions"
-                        >
-                            <span
-                                v-if="reorderable && row.state === 'settled'"
-                                class="text-muted-foreground cursor-grab"
-                                aria-hidden="true"
-                                data-oriel-file-handle
-                            >
-                                <GripVertical class="size-4" />
-                            </span>
-                            <Button
-                                v-if="reorderable && row.state === 'settled'"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                :disabled="rows.indexOf(row) === 0"
-                                :aria-label="tr('move_up', { name: row.name })"
-                                data-slot="oriel-file-move-up"
-                                @click="move(row, -1)"
-                            >
-                                <ArrowUp class="size-4" />
-                            </Button>
-                            <Button
-                                v-if="reorderable && row.state === 'settled'"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                :disabled="rows.indexOf(row) === rows.length - 1"
-                                :aria-label="tr('move_down', { name: row.name })"
-                                data-slot="oriel-file-move-down"
-                                @click="move(row, 1)"
-                            >
-                                <ArrowDown class="size-4" />
-                            </Button>
-                            <a
-                                v-if="canOpen(row) && (isGrid || isCircle)"
-                                :href="linkFor(row)"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="text-foreground hover:bg-muted inline-flex size-8 items-center justify-center rounded-md"
-                                :aria-label="tr('open', { name: row.name })"
-                            >
-                                <ExternalLink class="size-4" />
-                            </a>
-                            <a
-                                v-if="canDownload(row)"
-                                :href="linkFor(row)"
-                                :download="safeDownloadName(row.name)"
-                                rel="noopener noreferrer"
-                                class="text-foreground hover:bg-muted inline-flex size-8 items-center justify-center rounded-md"
-                                :aria-label="tr('download', { name: row.name })"
-                                data-slot="oriel-file-download"
-                            >
-                                <Download class="size-4" />
-                            </a>
-                            <Button
-                                v-if="canEdit(row)"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                :aria-label="tr('edit', { name: row.name })"
-                                data-slot="oriel-file-edit"
-                                @click="edit(row)"
-                            >
-                                <Pencil class="size-4" />
-                            </Button>
-                            <Button
-                                v-if="canRemove(row)"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                :disabled="disabled === true"
-                                :aria-label="tr('remove', { name: row.name })"
-                                @click="remove(row)"
-                            >
-                                <X class="size-4" aria-hidden="true" />
-                            </Button>
-                        </span>
-                    </li>
+                        :row="row"
+                        :index="index"
+                        :count="rows.length"
+                        :grid="isGrid"
+                        :circle="isCircle"
+                        :integrated="isIntegrated"
+                        :preview-height="previewHeight"
+                        :tile-ratio="tileRatio"
+                        :reorderable="reorderable"
+                        :disabled="disabled === true"
+                        :openable="openable === true"
+                        :downloadable="downloadable === true"
+                        :previewable="previewable"
+                        :editable="canEdit(row)"
+                        :removable="canRemove(row)"
+                        :notice="editorNotice?.id === row.id ? editorNotice.message : undefined"
+                        :tr="tr"
+                        @remove="remove(row)"
+                        @move="(direction) => move(row, direction)"
+                        @edit="edit(row)"
+                    />
                 </ul>
             </div>
 
