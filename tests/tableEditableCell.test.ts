@@ -1023,3 +1023,47 @@ describe("the author's input bag (v5's extraInputAttributes on the editable colu
         expect(box.get('[data-slot="table-edit-checkbox"]').attributes("disabled")).toBeDefined();
     });
 });
+
+describe("the editable select's empty choice", () => {
+    function mountSelect(column: Record<string, unknown>, value: unknown = "todo") {
+        return mount(OrielTableEditableSelect, {
+            props: {
+                column: { key: "field", label: "Field", type: "select", editable: { url: "/c" }, options: [{ value: "todo", label: "To do" }], ...column },
+                cell: { value },
+                serverCell: undefined,
+                rowKey: "7",
+                controlLabel: "Field for Apollo",
+                value,
+                pending: false,
+                disabled: false,
+                optionsLoadingLabel: "Loading…",
+                optionsEmptyLabel: "No options",
+                optionsNoResultsLabel: "No results found",
+            },
+            attachTo: document.body,
+        });
+    }
+
+    it("commits null for the drawn empty choice, never its sentinel", async () => {
+        const wrapper = mountSelect({});
+
+        await wrapper.findComponent(Select).vm.$emit("update:open", true);
+        await settle();
+
+        const empty = wrapper.findAllComponents({ name: "SelectItem" }).find((item) => item.text() === "—");
+
+        expect(empty).toBeDefined();
+
+        await wrapper.findComponent(Select).vm.$emit("update:modelValue", empty!.props("value"));
+
+        expect(wrapper.emitted("commit")).toEqual([[null]]);
+        expect(JSON.stringify(wrapper.emitted())).not.toContain("__oriel_empty__");
+
+        // The positive control: a real option commits its own value through the same handler.
+        await wrapper.findComponent(Select).vm.$emit("update:modelValue", "todo");
+
+        expect(wrapper.emitted("commit")).toEqual([[null], ["todo"]]);
+
+        wrapper.unmount();
+    });
+});
