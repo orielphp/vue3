@@ -1,12 +1,12 @@
 /*
- * @oriel/vue3: the single-import theming entry for a shadcn-vue (Tailwind v4) host:
+ * @orielphp/vue3: the single-import theming entry for a shadcn-vue (Tailwind v4) host:
  *
- *     @import "@oriel/vue3/oriel.css";
+ *     @import "@orielphp/vue3/oriel.css";
  *
  * Raw authored CSS, resolved by the host's Tailwind pipeline and never by the library build. It
  * assumes the host defines the shadcn base tokens (--primary, --destructive, ...) and its own
  * `dark` variant, and adds only what is Oriel's. A host with no shadcn base imports
- * "@oriel/vue3/tokens.css" instead.
+ * "@orielphp/vue3/tokens.css" instead.
  */
 
 /*

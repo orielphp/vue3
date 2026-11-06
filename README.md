@@ -1,4 +1,4 @@
-# @oriel/vue3
+# @orielphp/vue3
 
 The Vue 3 renderer for Oriel, a server driven UI framework for Laravel. It renders the JSON component tree that the oriel PHP package serializes over Inertia.
 
@@ -13,26 +13,26 @@ The renderer is not yet published to npm; the steps below are the consumer contr
 Install the package and its runtime peers (`vue`, `@inertiajs/vue3`).
 
 ```bash
-npm install @oriel/vue3
+npm install @orielphp/vue3
 ```
 
 Add one line to the host's Tailwind CSS entry (the file that does `@import "tailwindcss"`). It is the whole theming contract: it registers the reka-nova state variants the vendored components depend on, points Tailwind's content scanner at the built renderer, adds the `success` / `warning` / `info` palette, and folds in the toaster's structural CSS.
 
 ```css
-@import "@oriel/vue3/oriel.css";
+@import "@orielphp/vue3/oriel.css";
 ```
 
 A host that does not already define the shadcn base tokens (`--primary`, `--destructive`, and so on) imports the full token set instead, which carries the base surfaces and the Oriel additions together.
 
 ```css
-@import "@oriel/vue3/tokens.css";
+@import "@orielphp/vue3/tokens.css";
 ```
 
 Mount the toaster once, near the app root, so server notifications can render. It takes the host's resolved appearance so its light and dark styling follows the page; pass `"light"`, `"dark"`, or `"system"` (the default).
 
 ```vue
 <script setup lang="ts">
-import { OrielToaster } from "@oriel/vue3";
+import { OrielToaster } from "@orielphp/vue3";
 </script>
 
 <template>

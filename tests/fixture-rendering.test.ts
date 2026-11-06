@@ -315,7 +315,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(badge.exists()).toBe(true);
         expect(badge.classes()).toContain("bg-primary");
         expect(badge.classes()).toContain("text-primary-foreground");
-        expect(badge.text()).toBe("Rendered by @oriel/vue3");
+        expect(badge.text()).toBe("Rendered by @orielphp/vue3");
     },
 
     "nodes/badge-color.json": () => {
@@ -1016,11 +1016,11 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
             expect.arrayContaining(["grid", "gap-4", "grid-cols-1"]),
         );
         expect(content.text()).toContain("Core (oriel/oriel): dev-main");
-        expect(content.text()).toContain("Renderer (@oriel/vue3): 0.0.0");
+        expect(content.text()).toContain("Renderer (@orielphp/vue3): 0.0.0");
 
         const badge = wrapper.find('[data-slot="badge"]');
         expect(badge.exists()).toBe(true);
-        expect(badge.text()).toBe("Rendered by @oriel/vue3");
+        expect(badge.text()).toBe("Rendered by @orielphp/vue3");
 
         const vnodeKeys = wrapper
             .findAllComponents(OrielNodeRenderer)

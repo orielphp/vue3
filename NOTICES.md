@@ -1,6 +1,6 @@
 # Third party notices
 
-`@oriel/vue3` is MIT licensed (see `LICENSE`). This file lists the third party software it depends on, wraps, or restates. Versions are the ones installed when this file was last updated, and each package's own licence governs it.
+`@orielphp/vue3` is MIT licensed (see `LICENSE`). This file lists the third party software it depends on, wraps, or restates. Versions are the ones installed when this file was last updated, and each package's own licence governs it.
 
 ## Runtime dependencies
 
@@ -22,7 +22,7 @@ Installed with the renderer.
 
 ## Peer dependencies
 
-Provided by the host application. Every one except `@inertiajs/vue3` and `vue` is optional and is needed only when the host uses the feature that wraps it. `chart.js`, `cropperjs`, `easymde`, `nouislider`, `vue-currency-input` and the `@tiptap/*` family are libraries the renderer wraps rather than vendors. `shadcn-vue` and `tw-animate-css` are needed only by a host that imports `@oriel/vue3/tokens.css`.
+Provided by the host application. Every one except `@inertiajs/vue3` and `vue` is optional and is needed only when the host uses the feature that wraps it. `chart.js`, `cropperjs`, `easymde`, `nouislider`, `vue-currency-input` and the `@tiptap/*` family are libraries the renderer wraps rather than vendors. `shadcn-vue` and `tw-animate-css` are needed only by a host that imports `@orielphp/vue3/tokens.css`.
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |

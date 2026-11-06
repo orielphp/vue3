@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { OrielBadge } from "@/index";
 import { describeWithFixtures, fixturesDir } from "./fixtures";
 
-describe("@oriel/vue3 smoke", () => {
+describe("@orielphp/vue3 smoke", () => {
     it("mounts OrielBadge and renders slot content", () => {
         const wrapper = mount(OrielBadge, {
             slots: { default: "Linked" },
@@ -15,7 +15,7 @@ describe("@oriel/vue3 smoke", () => {
     });
 });
 
-describeWithFixtures("@oriel/vue3 smoke", () => {
+describeWithFixtures("@orielphp/vue3 smoke", () => {
     it("finds the shared fixtures directory", () => {
         expect(existsSync(fixturesDir)).toBe(true);
     });

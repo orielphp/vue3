@@ -1,4 +1,4 @@
-# @oriel/vue3 (renderer)
+# @orielphp/vue3 (renderer)
 
 Reference Vue 3 renderer for the Oriel wire protocol. Two layers: CLI-vendored shadcn-vue sources under `src/components/ui/**`, and thin `src/components/Oriel*.vue` adapters that map wire props, children, and slots onto them. The registry maps a node `type` to an adapter.
 
@@ -73,7 +73,7 @@ CAVEAT, AND IT FALSIFIED THE SENTENCE ABOVE (2026-09-07). "With it the workflow 
 
 ## Theming (ADR-0010)
 - The vendored shadcn-vue style is pinned to `reka-nova` in `components.json` (`"style": "reka-nova"`). The playground host is deliberately `new-york-v4`, a mixed-style fixture; do not "align" them.
-- Two raw CSS entries ship from `styles/` (added to `files`, exported as `@oriel/vue3/oriel.css` and `@oriel/vue3/tokens.css`). They are authored, never built: their `@source` / `@custom-variant` / `@theme` directives are resolved by the consumer's Tailwind pipeline, so never route them through `vite build`. `oriel.css`'s `@source "../dist"` depends on `styles/` and `dist/` shipping as siblings; verify with `npm pack` after any layout change.
+- Two raw CSS entries ship from `styles/` (added to `files`, exported as `@orielphp/vue3/oriel.css` and `@orielphp/vue3/tokens.css`). They are authored, never built: their `@source` / `@custom-variant` / `@theme` directives are resolved by the consumer's Tailwind pipeline, so never route them through `vite build`. `oriel.css`'s `@source "../dist"` depends on `styles/` and `dist/` shipping as siblings; verify with `npm pack` after any layout change.
 - The extended palette (`success` / `warning` / `info`) renders as solid class overrides through the vendored `cn()` merge; the vendored `cva` stays untouched. Those class literals (`bg-success`, ...) must survive into `dist/index.js` or the host `@source` scan will not generate them.
 
 ## Notes

@@ -1,5 +1,5 @@
 {
-    "name": "@oriel/vue3",
+    "name": "@orielphp/vue3",
     "version": "1.0.0",
     "description": "Vue 3 renderer for the Oriel server driven UI framework",
     "type": "module",

@@ -212,7 +212,7 @@ async function build(element: HTMLImageElement): Promise<void> {
     try {
         Cropper = (await import("cropperjs")).default as unknown as NoCropperConstructor;
     } catch (error) {
-        console.error("[oriel] The image editor could not load cropperjs, an optional peer dependency of @oriel/vue3. If it is not installed: npm install cropperjs@^1.6", error);
+        console.error("[oriel] The image editor could not load cropperjs, an optional peer dependency of @orielphp/vue3. If it is not installed: npm install cropperjs@^1.6", error);
 
         if (mine === generation) {
             fail();

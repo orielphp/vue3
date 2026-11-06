@@ -133,7 +133,7 @@ async function create(): Promise<void> {
     } catch (error) {
         // An optional peer dependency, so say what is missing rather than leave an unhandled
         // rejection.
-        console.error("[oriel] A slider could not load noUiSlider, an optional peer dependency of @oriel/vue3. If it is not installed: npm install nouislider@^15.8", error);
+        console.error("[oriel] A slider could not load noUiSlider, an optional peer dependency of @orielphp/vue3. If it is not installed: npm install nouislider@^15.8", error);
 
         return;
     }
