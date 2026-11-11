@@ -4,6 +4,8 @@ Reference Vue 3 renderer for the Oriel wire protocol. Two layers: CLI-vendored s
 
 @../oriel/docs/agents.md
 
+If rules 1 to 13 are not loaded (worktree or clone without a sibling oriel), read the oriel repository's docs/agents.md first.
+
 ## Renderer conventions
 - **Markup sinks.** This repository owns the `v-html` sites (`OrielCodeEntry.vue`, `table/OrielTableCell.vue`) and the editors' parsers. A client-side parser is a second reading of the same stored value, so its allowlist is narrowed to the display belt's (the rich editor's link schemes match the sanitizer's three).
 - **Non-visit seam.** Network access in `src/**` happens only in `lib/nonVisit.ts` (plus `lib/precognition.ts` for Precognition's own transport), enforced by `tests/nonVisitSeam.test.ts`. A new non-visit call needs an ADR (ADR-0035 Part B failure classification).
