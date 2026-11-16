@@ -604,6 +604,34 @@ describe("lazyOptions (ADR-0061 D1)", () => {
         expect(wrapper.text()).toContain("Platform");
     });
 
+    it("lists the first page after a clear when a search overtook it in flight", async () => {
+        vi.useFakeTimers();
+        let releaseFirstPage: (() => void) | undefined;
+        hoisted.httpGet.mockImplementation((url: string) => {
+            if (!url.endsWith("search=")) {
+                return Promise.resolve([{ value: 2, label: "Design" }]);
+            }
+
+            // Only the first unsearched request is held; any later one answers at once.
+            return releaseFirstPage === undefined
+                ? new Promise((resolve) => (releaseFirstPage = () => resolve([{ value: 1, label: "Platform" }])))
+                : Promise.resolve([{ value: 1, label: "Platform" }]);
+        });
+
+        const wrapper = mountLazy(true);
+
+        await wrapper.find("input").trigger("click");
+        await type("des", wrapper);
+        // The superseded first page lands after the search answered.
+        releaseFirstPage?.();
+        await type("", wrapper);
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(wrapper.text()).toContain("Platform");
+        expect(wrapper.text()).not.toContain("Loading…");
+    });
+
     it("is the control: an async select that is NOT lazy still fetches nothing on open", async () => {
         vi.useFakeTimers();
         hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Platform" }]));

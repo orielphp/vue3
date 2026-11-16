@@ -149,6 +149,14 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
             timer = undefined;
         }
 
+        // A search that overtook the first page in flight dropped it as stale, so a clear has no
+        // primed page to restore and asks for it again.
+        if (search.length === 0 && openFetched && lazy.value && primed.value === undefined) {
+            fetchNow("");
+
+            return;
+        }
+
         if (deps.url() === undefined || search.length === 0) {
             // Back to the static options: stale in-flight responses are ignored through the
             // request id, and the last results clear so a reopened list never flashes an old
