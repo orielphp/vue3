@@ -981,6 +981,26 @@ describe("the SelectColumn tail", () => {
         expect(wrapper.find('[data-oriel-option="2"]').exists()).toBe(false);
     });
 
+    it("leaves its loading state once a failed first page settles", async () => {
+        vi.spyOn(toast, "error").mockImplementation(() => 0);
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0 },
+            { value: null },
+        );
+
+        await openCombo(wrapper);
+
+        expect(wrapper.find('[data-slot="table-edit-select-loading"]').exists()).toBe(true);
+
+        requests[0]!.respond(401, {});
+        await settle();
+        await settle();
+
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('[data-slot="table-edit-select-loading"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-edit-select-empty"]').exists()).toBe(true);
+    });
+
     it("falls back to the table's words, and to the loading word while searching", async () => {
         const wrapper = mountCell(
             { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0 },

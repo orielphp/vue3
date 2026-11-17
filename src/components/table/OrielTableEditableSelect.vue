@@ -237,8 +237,9 @@ function onNativeSelect(next: unknown): void {
 }
 
 // Under the lazy mode the list is empty until asked for, which differs from a row offering
-// nothing: only the second deserves the empty message, once the fetch settles.
-const optionsPending = computed<boolean>(() => lazy.value && (asyncOptions.loading.value || !asyncOptions.active.value));
+// nothing: only the second deserves the empty message, once the fetch settles. A failed fetch has
+// settled too, so it shows the empty message (its toast names the failure), never "Loading…".
+const optionsPending = computed<boolean>(() => lazy.value && asyncOptions.loading.value);
 
 const selectedLabel = computed<string | undefined>(() => {
     const pairs = [...selectOptions.value, ...(selectCell.value.selectedOptions ?? [])];
