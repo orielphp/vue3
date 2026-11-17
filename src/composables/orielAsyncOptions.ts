@@ -83,7 +83,9 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let requestId = 0;
     // Whether the unsearched page has been asked for, not whether it arrived: a second open during
-    // the first request must not fire again, and a failed fetch must not re-fire on every open.
+    // the first request must not fire again, and a failed fetch must not re-fire on every open. A
+    // clear does re-fire it while it is unprimed, failed or dropped as stale (see the term watch),
+    // and a failure there toasts again.
     let openFetched = false;
     // The throttle cool-off. This endpoint fires per keystroke, so it is the one non-visit call a
     // rate limiter realistically catches, and hammering it would keep the window closed. Nothing
@@ -150,8 +152,12 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
         }
 
         // A search that overtook the first page in flight dropped it as stale, so a clear has no
-        // primed page to restore and asks for it again.
+        // primed page to restore and asks for it again. A first page that failed is asked for
+        // again too, on every clear: each try is one request, and the throttle cool-off holds.
         if (search.length === 0 && openFetched && lazy.value && primed.value === undefined) {
+            // A table cell serves results under lazy whatever `active` is, so the last search's
+            // matches go now rather than when the refetch lands.
+            results.value = [];
             fetchNow("");
 
             return;

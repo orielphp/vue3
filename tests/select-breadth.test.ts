@@ -622,14 +622,44 @@ describe("lazyOptions (ADR-0061 D1)", () => {
 
         await wrapper.find("input").trigger("click");
         await type("des", wrapper);
-        // The superseded first page lands after the search answered.
+        // The superseded first page lands after the search answered, and is dropped as stale.
         releaseFirstPage?.();
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(wrapper.text()).toContain("Design");
+        expect(wrapper.text()).not.toContain("Platform");
+
         await type("", wrapper);
         await vi.runAllTimersAsync();
         await nextTick();
 
         expect(wrapper.text()).toContain("Platform");
         expect(wrapper.text()).not.toContain("Loading…");
+        expect(hoisted.httpGet.mock.calls.map(([url]) => url)).toEqual(["/teams/options?search=", "/teams/options?search=des", "/teams/options?search="]);
+    });
+
+    it("lists the first page after a clear that came before the debounce, with no search ever sent", async () => {
+        vi.useFakeTimers();
+        let releaseFirstPage: (() => void) | undefined;
+        hoisted.httpGet.mockImplementation(() =>
+            releaseFirstPage === undefined
+                ? new Promise((resolve) => (releaseFirstPage = () => resolve([{ value: 1, label: "Platform" }])))
+                : Promise.resolve([{ value: 1, label: "Platform" }]),
+        );
+
+        const wrapper = mountLazy(true);
+
+        await wrapper.find("input").trigger("click");
+        await wrapper.find("input").setValue("des");
+        await wrapper.find("input").setValue("");
+        releaseFirstPage?.();
+        await vi.runAllTimersAsync();
+        await nextTick();
+
+        expect(wrapper.text()).toContain("Platform");
+        // The clear made the first request stale, so it asked again; the debounced search never fired.
+        expect(hoisted.httpGet.mock.calls.map(([url]) => url)).toEqual(["/teams/options?search=", "/teams/options?search="]);
     });
 
     it("is the control: an async select that is NOT lazy still fetches nothing on open", async () => {

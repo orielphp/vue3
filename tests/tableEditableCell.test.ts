@@ -955,6 +955,32 @@ describe("the SelectColumn tail", () => {
         expect(wrapper.get('[data-slot="table-edit-select-no-results"]').text()).toBe("Nobody matches");
     });
 
+    it("shows its loading state, not the last search's matches, while a clear refetches an overtaken first page", async () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0 },
+            { value: null },
+        );
+
+        await openCombo(wrapper);
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("ad");
+        await debounced();
+        requests[1]!.respond(200, [{ value: 2, label: "Ada" }]);
+        // The overtaken first page lands stale and is dropped.
+        requests[0]!.respond(200, [{ value: 1, label: "Grace" }]);
+        await settle();
+        await settle();
+
+        expect(wrapper.find('[data-oriel-option="2"]').exists()).toBe(true);
+
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("");
+        await settle();
+
+        // The refetch is held: the cell is loading, and the old match is gone.
+        expect(requests.map((request) => request.url)).toEqual(["/o/7?search=", "/o/7?search=ad", "/o/7?search="]);
+        expect(wrapper.find('[data-slot="table-edit-select-loading"]').exists()).toBe(true);
+        expect(wrapper.find('[data-oriel-option="2"]').exists()).toBe(false);
+    });
+
     it("falls back to the table's words, and to the loading word while searching", async () => {
         const wrapper = mountCell(
             { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0 },
