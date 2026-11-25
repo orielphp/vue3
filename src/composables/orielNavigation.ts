@@ -8,7 +8,7 @@ export interface OrielNavigationItem {
     url: string;
     /** An icon registry name. */
     icon?: string;
-    /** No colour draws a neutral badge. The tooltip is plain text (ADR-0154 S4); the shell does not draw it yet. */
+    /** No colour draws a neutral badge. The tooltip is plain text (ADR-0154 S4). */
     badge?: { value: string; color?: "danger" | "gray" | "info" | "primary" | "success" | "warning"; tooltip?: string };
 }
 

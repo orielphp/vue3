@@ -115,6 +115,36 @@ describe("navigation", () => {
         expect(view.findAll('[data-slot="shell-item-badge"]').map((badge) => badge.text())).toEqual(["0"]);
     });
 
+    it("describes a badged item with its tooltip and draws a hover trigger on the badge, beside items whose badge has none", async () => {
+        const items = [
+            { label: "Inbox", url: "/inbox", badge: { value: "3", tooltip: "Unread messages" } },
+            { label: "Drafts", url: "/drafts", badge: { value: "2" } },
+            { label: "Sent", url: "/sent", badge: { value: "1", tooltip: "  " } },
+        ];
+        const view = shell({ navigation: [{ items }] });
+        const [inbox, drafts, sent] = view.findAll('[data-slot="shell-item"]');
+
+        expect(inbox!.attributes("aria-label")).toBe("Inbox, 3");
+        expect(document.getElementById(inbox!.attributes("aria-describedby")!)?.textContent).toBe("Unread messages");
+        expect(view.findAll('[data-slot="shell-item-badge-tooltip"]')).toHaveLength(1);
+        expect(inbox!.find('[data-slot="shell-item-badge-tooltip"]').exists()).toBe(true);
+        for (const item of [drafts!, sent!]) {
+            expect(item.attributes("aria-describedby")).toBeUndefined();
+        }
+        expect(drafts!.attributes("aria-label")).toBe("Drafts, 2");
+
+        inbox!.get('[data-slot="shell-item-badge-tooltip"]').element.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+        // The provider's open delay is 0ms, a timer.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await flushPromises();
+        expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain("Unread messages");
+
+        wrapper!.unmount();
+        // The rail hides the badge, but the description stays on the link.
+        const rail = shell({ navigation: [{ items }], defaultOpen: false }).get('[data-slot="shell-item"]');
+        expect(document.getElementById(rail.attributes("aria-describedby")!)?.textContent).toBe("Unread messages");
+    });
+
     it("tints a coloured badge and leaves an uncoloured one neutral", () => {
         const [neutral, warning] = shell().findAll('[data-slot="shell-item-badge"]');
 

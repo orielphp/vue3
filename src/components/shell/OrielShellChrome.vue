@@ -6,6 +6,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots } from "vue"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
     Sidebar,
     SidebarContent,
@@ -63,6 +64,9 @@ const ownsSearch = () => props.searchUrl !== undefined && slots.search === undef
 
 // v5 draws a badge only when it is filled(), so a blank one is no badge.
 const badgeOf = (item: OrielNavigationItem): string | undefined => (item.badge?.value.trim() ? item.badge.value : undefined);
+
+// The tooltip rides a drawn badge only (ADR-0154 S4), filled() as the value is.
+const tooltipOf = (item: OrielNavigationItem): string | undefined => (badgeOf(item) !== undefined && item.badge?.tooltip?.trim() ? item.badge.tooltip : undefined);
 
 const badgeClass = (item: OrielNavigationItem): string =>
     calloutSurface(item.badge?.color) === ""
@@ -164,12 +168,13 @@ function followed(): void {
                 <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0">
                     <SidebarGroupLabel v-if="group.label !== undefined">{{ group.label }}</SidebarGroupLabel>
                     <SidebarMenu class="gap-1">
-                        <SidebarMenuItem v-for="item in group.items" :key="item.url">
+                        <SidebarMenuItem v-for="(item, itemIndex) in group.items" :key="item.url">
                             <SidebarMenuButton as-child :is-active="item.url === activeUrl" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
                                 <Link
                                     :href="item.url"
                                     :aria-current="item.url === activeUrl ? 'page' : undefined"
                                     :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
+                                    :aria-describedby="tooltipOf(item) === undefined ? undefined : `${sidebarId}-tip-${index}-${itemIndex}`"
                                     data-slot="shell-item"
                                     @click="followed"
                                 >
@@ -183,9 +188,20 @@ function followed(): void {
                                         {{ item.label.charAt(0) }}
                                     </span>
                                     <span>{{ item.label }}</span>
+                                    <!--
+                                        The vendored badge ignores the pointer, so the hover trigger is this span over the
+                                        link's reserved trailing space: inside the link, a click on it still follows the
+                                        link and the item keeps its hover. Stopping pointermove keeps the rail tooltip's
+                                        trigger, the link, from opening and closing this one.
+                                    -->
+                                    <Tooltip v-if="tooltipOf(item) !== undefined">
+                                        <TooltipTrigger as="span" class="absolute inset-y-0 end-0 w-8 group-data-[collapsible=icon]:hidden" data-slot="shell-item-badge-tooltip" @pointermove.stop />
+                                        <TooltipContent>{{ tooltipOf(item) }}</TooltipContent>
+                                    </Tooltip>
                                 </Link>
                             </SidebarMenuButton>
                             <SidebarMenuBadge v-if="badgeOf(item) !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ badgeOf(item) }}</SidebarMenuBadge>
+                            <span v-if="tooltipOf(item) !== undefined" :id="`${sidebarId}-tip-${index}-${itemIndex}`" hidden>{{ tooltipOf(item) }}</span>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroup>
