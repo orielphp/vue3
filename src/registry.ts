@@ -23,7 +23,6 @@ import OrielIconEntry from "@/components/OrielIconEntry.vue";
 import OrielImageEntry from "@/components/OrielImageEntry.vue";
 import OrielInfolist from "@/components/OrielInfolist.vue";
 import OrielKeyValue from "@/components/OrielKeyValue.vue";
-import OrielRecordNavigation from "@/components/OrielRecordNavigation.vue";
 import OrielRepeater from "@/components/OrielRepeater.vue";
 import OrielRepeaterItem from "@/components/OrielRepeaterItem.vue";
 import OrielKeyValueEntry from "@/components/OrielKeyValueEntry.vue";
@@ -200,10 +199,6 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // A placeholder, not a container: it renders the nodes the page's `regions` prop holds
         // under its name, through the same node renderer as any other child.
         region: OrielRegion,
-        // Previous and next record inside the table's filtered, ordered set. The adapter draws a
-        // server-computed descriptor; an absent neighbour url is the edge, and the control is
-        // disabled rather than removed so the boundary stays legible beside the position readout.
-        "record-navigation": OrielRecordNavigation,
         grid: OrielGrid,
         section: OrielSection,
         // A callout's status is free-form on the wire; the server resolves the colour, the default

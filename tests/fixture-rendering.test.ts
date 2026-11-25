@@ -106,58 +106,6 @@ function regionTasksTableNode(): OrielNode {
  * fails when a fixture has no entry here.
  */
 const fixtureAssertions: Record<string, () => void | Promise<void>> = {
-    // What an absent neighbour url means: an enabled side is a real <a href> so modifier clicks
-    // work, and an edge is a real <button disabled>, not an aria-disabled anchor that a keyboard
-    // or middle click would still follow.
-    "nodes/record-navigation.json": () => {
-        const node = loadFixture<OrielNode>("nodes/record-navigation.json");
-        const wrapper = mount(OrielNodeRenderer, { props: { node } });
-
-        const nav = wrapper.find('[data-record-nav="root"]');
-        expect(nav.exists()).toBe(true);
-        expect(nav.element.tagName).toBe("NAV");
-        expect(nav.attributes("aria-label")).toBe("Record navigation");
-
-        const previous = wrapper.find('[data-record-nav="previous"]');
-        const next = wrapper.find('[data-record-nav="next"]');
-
-        expect(previous.element.tagName).toBe("A");
-        expect(previous.attributes("href")).toBe("/crew/1");
-        expect(previous.attributes("disabled")).toBeUndefined();
-        expect(previous.text()).toContain("Previous record");
-
-        expect(next.element.tagName).toBe("A");
-        expect(next.attributes("href")).toBe("/crew/3");
-        expect(next.text()).toContain("Next record");
-
-        // Interpolated client side, like the pagination summary, so the wire carries
-        // ":position of :total" and never a pre-baked sentence.
-        expect(wrapper.find('[data-record-nav="position"]').text()).toBe("2 of 3");
-        expect(wrapper.find('[data-record-nav="stale"]').exists()).toBe(false);
-    },
-
-    "nodes/record-navigation-edge.json": () => {
-        const node = loadFixture<OrielNode>("nodes/record-navigation-edge.json");
-        const wrapper = mount(OrielNodeRenderer, { props: { node } });
-
-        const previous = wrapper.find('[data-record-nav="previous"]');
-        const next = wrapper.find('[data-record-nav="next"]');
-
-        // The edge: disabled and still drawn, so the boundary is announced rather than missing.
-        expect(previous.element.tagName).toBe("BUTTON");
-        expect(previous.attributes("disabled")).toBeDefined();
-        expect(previous.attributes("href")).toBeUndefined();
-        expect(previous.text()).toContain("Previous record");
-
-        // Positive control: the other side is a live anchor on the same render, so "disabled" is
-        // the edge and not a broken component.
-        expect(next.element.tagName).toBe("A");
-        expect(next.attributes("href")).toBe("/crew/2");
-        expect(next.attributes("disabled")).toBeUndefined();
-
-        expect(wrapper.find('[data-record-nav="position"]').text()).toBe("1 of 3");
-    },
-
     // An application-owned type: Oriel owns the fixture because the holder is Oriel's class, and
     // no core registry resolves the type. Both halves: the shipped registry lands the node on the
     // tolerant fallback (pinning the notice composition); with the application's component
