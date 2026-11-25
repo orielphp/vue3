@@ -1,0 +1,497 @@
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { defineComponent, h, nextTick, reactive } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// OrielShell (ADR-0154 stage 2). happy-dom is not Chromium: focus, activation, layout and the
+// sheet's focus trap are re-proven by the playground browser tests.
+const hoisted = vi.hoisted(() => ({ page: null as unknown as { url: string; props: Record<string, unknown> } }));
+
+vi.mock("@inertiajs/vue3", async () => {
+    const { defineComponent: define, h: render } = await import("vue");
+
+    return {
+        usePage: () => hoisted.page,
+        router: { reload: () => undefined, visit: () => undefined },
+        http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: '{"groups":[]}', headers: {} }) }) },
+        // Inertia's Link draws an anchor carrying its attributes; the visit itself is not under test.
+        Link: define({ props: { href: { type: String, required: true } }, setup: (props, { slots }) => () => render("a", { href: props.href }, slots.default?.()) }),
+        Head: define({ setup: () => () => null }),
+    };
+});
+
+import { OrielShell, registerIcons } from "@/index";
+import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
+
+const navigation = {
+    groups: [
+        { items: [{ label: "Nv Dashboard", url: "/nv-dashboard", icon: "layout-dashboard" }] },
+        {
+            label: "Work",
+            items: [
+                { label: "Nv Projects", url: "/nv-projects", icon: "folder-kanban", badge: { value: "12" } },
+                { label: "Nv Clients", url: "/nv-clients", badge: { value: "3", color: "warning" } },
+                { label: "Nv Archive", url: "/nv-archive", icon: "no-such-icon" },
+            ],
+        },
+    ],
+};
+
+const trail = [{ label: "Bc Projects", url: "/bc-projects" }, { label: "Apollo", url: "/bc-projects/1" }, { label: "Edit" }];
+
+let wrapper: VueWrapper | undefined;
+
+function shell(props: Record<string, unknown> = {}, slots: Record<string, string> = {}, pageProps: Record<string, unknown> = { orielNavigation: navigation, orielBreadcrumbs: trail }, url = "/nv-projects/1/edit") {
+    hoisted.page = reactive({ url, props: pageProps });
+    wrapper = mount(OrielShell, { props, slots, attachTo: document.body });
+
+    return wrapper;
+}
+
+const sidebarState = () => document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state");
+const chord = (target: EventTarget, key = "b", init: KeyboardEventInit = { ctrlKey: true }) =>
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+const field = () => document.querySelector<HTMLInputElement>('[data-slot="global-search-input"]');
+
+beforeEach(() => {
+    document.cookie = "sidebar_state=; max-age=0; path=/";
+    registerIcons({ "layout-dashboard": defineComponent({ render: () => h("svg", { "data-icon": "layout-dashboard" }) }) });
+});
+
+afterEach(() => {
+    wrapper?.unmount();
+    wrapper = undefined;
+    document.body.innerHTML = "";
+});
+
+describe("OrielShell with no data", () => {
+    it("renders with neither prop present", () => {
+        const view = shell({}, {}, {});
+
+        expect(view.get('nav[aria-label="Main"]').findAll('[data-slot="shell-item"]')).toHaveLength(0);
+        expect(view.find('nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+        expect(view.find("main").exists()).toBe(true);
+    });
+});
+
+describe("navigation", () => {
+    it("draws groups and items in the order sent, never re-sorted", () => {
+        const view = shell();
+
+        expect(view.findAll('[data-slot="sidebar-group-label"]').map((label) => label.text())).toEqual(["Work"]);
+        expect(view.findAll('[data-slot="shell-item"]').map((item) => item.findAll("span").at(-1)!.text())).toEqual(["Nv Dashboard", "Nv Projects", "Nv Clients", "Nv Archive"]);
+    });
+
+    it("marks exactly one item current, by the longest prefix", () => {
+        const current = shell().findAll('[aria-current="page"][data-slot="shell-item"]');
+
+        expect(current).toHaveLength(1);
+        expect(current[0]!.attributes("href")).toBe("/nv-projects");
+        expect(current[0]!.attributes("data-active")).toBeDefined();
+    });
+
+    it("marks none on a page no item prefixes, beside the page above that marks one", () => {
+        expect(shell({}, {}, { orielNavigation: navigation }, "/elsewhere").findAll('[aria-current="page"][data-slot="shell-item"]')).toHaveLength(0);
+    });
+
+    it("names a badged item with its badge and leaves an unbadged one its label", () => {
+        const items = shell().findAll('[data-slot="shell-item"]');
+
+        expect(items[1]!.attributes("aria-label")).toBe("Nv Projects, 12");
+        expect(items[2]!.attributes("aria-label")).toBe("Nv Clients, 3");
+        expect(items[0]!.attributes("aria-label")).toBeUndefined();
+        expect(shell().findAll('[data-slot="shell-item-badge"]').map((badge) => badge.text())).toEqual(["12", "3"]);
+    });
+
+    it("tints a coloured badge and leaves an uncoloured one neutral", () => {
+        const [neutral, warning] = shell().findAll('[data-slot="shell-item-badge"]');
+
+        expect(neutral!.classes()).toContain("bg-sidebar-foreground/9");
+        expect(warning!.classes()).toContain("bg-warning/10");
+    });
+
+    it("resolves a registered icon and draws the label's first letter for an unknown or absent one", () => {
+        const items = shell().findAll('[data-slot="shell-item"]');
+
+        expect(items[0]!.find('[data-icon="layout-dashboard"]').exists()).toBe(true);
+        expect(items[0]!.find('[data-slot="shell-item-letter"]').exists()).toBe(false);
+        expect(items[2]!.get('[data-slot="shell-item-letter"]').text()).toBe("N");
+        expect(items[3]!.get('[data-slot="shell-item-letter"]').text()).toBe("N");
+    });
+
+    it("takes the navigation and breadcrumbs props over the page's", () => {
+        const view = shell({ navigation: [{ items: [{ label: "Own", url: "/nv-projects" }] }], breadcrumbs: [{ label: "Own crumb" }] });
+
+        expect(view.findAll('[data-slot="shell-item"]').map((item) => item.findAll("span").at(-1)!.text())).toEqual(["Own"]);
+        expect(view.get('[aria-current="page"][data-slot="shell-item"]').attributes("href")).toBe("/nv-projects");
+        expect(view.get('nav[aria-label="Breadcrumb"]').text()).toBe("Own crumb");
+    });
+});
+
+describe("breadcrumbs", () => {
+    it("links the ancestors and marks the last current", () => {
+        const crumbs = shell().get('nav[aria-label="Breadcrumb"]');
+
+        expect(crumbs.findAll("a").map((link) => [link.text(), link.attributes("href")])).toEqual([
+            ["Bc Projects", "/bc-projects"],
+            ["Apollo", "/bc-projects/1"],
+        ]);
+        expect(crumbs.get('[aria-current="page"]').text()).toBe("Edit");
+        expect(crumbs.findAll('[data-slot="breadcrumb-separator"]').every((separator) => separator.attributes("aria-hidden") === "true")).toBe(true);
+    });
+});
+
+describe("slots", () => {
+    it("renders every slot in its place", () => {
+        const view = shell(
+            { searchUrl: "/search" },
+            {
+                default: '<p data-test="content">Page</p>',
+                brand: '<span data-test="brand">B</span>',
+                search: '<div data-test="search">S</div>',
+                user: '<template #user="{ collapsed, isMobile }"><div data-test="user">{{ collapsed }} {{ isMobile }}</div></template>',
+                bell: '<button data-test="bell">Bell</button>',
+                breadcrumbs: '<template #breadcrumbs="{ breadcrumbs }"><div data-test="trail">{{ breadcrumbs.length }}</div></template>',
+            },
+        );
+
+        expect(view.get('[data-slot="shell-content"] [data-test="content"]').text()).toBe("Page");
+        expect(view.find('[data-slot="shell-brand"] [data-test="brand"]').exists()).toBe(true);
+        expect(view.find('[data-slot="sidebar-header"] [data-test="search"]').exists()).toBe(true);
+        expect(view.find('[data-slot="global-search"]').exists()).toBe(false);
+        expect(view.get('[data-slot="sidebar-footer"] [data-test="user"]').text()).toBe("false false");
+        expect(view.find('[data-slot="shell-header"] [data-test="bell"]').exists()).toBe(true);
+        expect(view.get('[data-test="trail"]').text()).toBe("3");
+        expect(view.find('nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+    });
+
+    it("draws the default brand, search and trail when their slots are empty, and no user row", () => {
+        const view = shell({ brandName: "Acme", brandSubtitle: "Admin", searchUrl: "/search" });
+
+        expect(view.get('[data-slot="shell-brand"]').text()).toContain("Acme");
+        expect(view.get('[data-slot="shell-brand"]').attributes("href")).toBe("/");
+        expect(view.find('[data-slot="global-search"]').exists()).toBe(true);
+        expect(view.find('nav[aria-label="Breadcrumb"]').exists()).toBe(true);
+        expect(view.find('[data-slot="sidebar-footer"]').exists()).toBe(false);
+    });
+
+    it("replaces the whole header row with the header slot", () => {
+        const view = shell({}, { header: '<div data-test="header">H</div>' });
+
+        expect(view.get('[data-slot="shell-header"]').text()).toBe("H");
+        expect(view.find('[data-slot="sidebar-trigger"]').exists()).toBe(false);
+    });
+
+    it("passes collapsed to the user slot in the rail", async () => {
+        const view = shell({ defaultOpen: false }, { user: '<template #user="{ collapsed }"><i data-test="user">{{ collapsed }}</i></template>' });
+
+        expect(view.get('[data-test="user"]').text()).toBe("true");
+    });
+});
+
+describe("the sidebar shortcut (D8)", () => {
+    it("runs in an environment that implements isContentEditable", () => {
+        const editable = document.createElement("div");
+        editable.contentEditable = "true";
+        document.body.append(editable);
+
+        expect(editable.isContentEditable).toBe(true);
+    });
+
+    it("toggles the sidebar on Ctrl+B from the body", async () => {
+        shell();
+        expect(sidebarState()).toBe("expanded");
+
+        chord(document.body);
+        await nextTick();
+
+        expect(sidebarState()).toBe("collapsed");
+    });
+
+    it.each([
+        ["an input", () => document.createElement("input")],
+        ["a textarea", () => document.createElement("textarea")],
+        ["a select", () => document.createElement("select")],
+        [
+            "a contenteditable",
+            () => {
+                const element = document.createElement("div");
+                element.contentEditable = "true";
+
+                return element;
+            },
+        ],
+    ])("leaves Ctrl+B and Cmd+B to %s", async (_name, create) => {
+        shell();
+        const target = create();
+        document.body.append(target);
+
+        chord(target);
+        chord(target, "b", { metaKey: true });
+        await nextTick();
+
+        expect(sidebarState()).toBe("expanded");
+    });
+
+    it("removes its listeners on unmount", () => {
+        const added = vi.spyOn(document, "addEventListener");
+        const removed = vi.spyOn(document, "removeEventListener");
+        shell();
+        const keydown = added.mock.calls.filter(([type]) => type === "keydown").map(([, listener]) => listener);
+        wrapper!.unmount();
+        wrapper = undefined;
+
+        expect(keydown.length).toBeGreaterThan(0);
+        expect(keydown.every((listener) => removed.mock.calls.some(([type, other]) => type === "keydown" && other === listener))).toBe(true);
+        added.mockRestore();
+        removed.mockRestore();
+    });
+});
+
+describe("the search shortcut (Q8 b)", () => {
+    const bindings = () => wrapper!.findComponent(OrielGlobalSearch).props("keyBindings");
+
+    it("passes Cmd+K and Ctrl+K by default, the host's own list, or none", () => {
+        shell({ searchUrl: "/search" });
+        expect(bindings()).toEqual(["meta+k", "ctrl+k"]);
+        wrapper!.unmount();
+
+        shell({ searchUrl: "/search", search: { keyBindings: ["mod+/"] } });
+        expect(bindings()).toEqual(["mod+/"]);
+        wrapper!.unmount();
+
+        shell({ searchUrl: "/search", search: { keyBindings: [] } });
+        expect(bindings()).toEqual([]);
+    });
+
+    it("draws the hint by default and passes the rest through", () => {
+        shell({ searchUrl: "/search", search: { label: "Find", placeholder: "Find…" } });
+        const search = wrapper!.findComponent(OrielGlobalSearch);
+
+        expect(search.props("keyBindingSuffix")).toBe(true);
+        expect(search.props("label")).toBe("Find");
+        expect(search.props("resultsMinWidth")).toBe("calc(var(--spacing) * 96)");
+    });
+
+    it("focuses the field on Ctrl+K while it is mounted", async () => {
+        shell({ searchUrl: "/search" });
+
+        chord(document.body, "k");
+        await nextTick();
+
+        expect(document.activeElement).toBe(field());
+    });
+
+    it("draws a rail button in place of the field, which expands the sidebar and focuses it (Q13)", async () => {
+        const view = shell({ searchUrl: "/search", defaultOpen: false });
+        expect(field()).toBeNull();
+
+        await view.get('[data-slot="shell-rail-search"]').trigger("click");
+        await flushPromises();
+        await nextTick();
+
+        expect(sidebarState()).toBe("expanded");
+        expect(document.activeElement).toBe(field());
+    });
+
+    it("expands and focuses on Ctrl+K in the rail", async () => {
+        shell({ searchUrl: "/search", defaultOpen: false });
+
+        chord(document.body, "k");
+        await flushPromises();
+        await nextTick();
+
+        expect(sidebarState()).toBe("expanded");
+        expect(document.activeElement).toBe(field());
+    });
+
+    it("stays shut in the rail when a field already used Ctrl+K, beside the open above (S1)", async () => {
+        shell({ searchUrl: "/search", defaultOpen: false });
+        const editor = document.createElement("textarea");
+        document.body.append(editor);
+        editor.addEventListener("keydown", (event) => event.preventDefault());
+
+        chord(editor, "k");
+        await flushPromises();
+
+        expect(sidebarState()).toBe("collapsed");
+        expect(field()).toBeNull();
+    });
+
+    it("claims nothing when the host clears the bindings", async () => {
+        shell({ searchUrl: "/search", defaultOpen: false, search: { keyBindings: [] } });
+
+        chord(document.body, "k");
+        await flushPromises();
+
+        expect(sidebarState()).toBe("collapsed");
+    });
+});
+
+describe("the theme toggle", () => {
+    const toggle = () => wrapper!.find('[data-slot="shell-theme-toggle"]');
+
+    it("is absent without appearance and present with it", () => {
+        shell();
+        expect(toggle().exists()).toBe(false);
+        wrapper!.unmount();
+
+        shell({ appearance: "light" });
+        expect(toggle().exists()).toBe(true);
+    });
+
+    it.each([
+        ["light", "Switch to dark theme", "dark"],
+        ["dark", "Switch to light theme", "light"],
+        ["system", "Switch to dark theme", "dark"],
+    ])("from %s is named %s and emits %s", async (appearance, name, next) => {
+        shell({ appearance });
+
+        expect(toggle().attributes("aria-label")).toBe(name);
+        await toggle().trigger("click");
+        expect(wrapper!.emitted("update:appearance")).toEqual([[next]]);
+    });
+});
+
+describe("the hosts", () => {
+    const stubs = { OrielModalHost: { name: "OrielModalHost", render: () => h("i", { "data-test": "modal-host" }) }, OrielToaster: { name: "OrielToaster", props: ["theme"], render: () => h("i", { "data-test": "toaster" }) } };
+
+    function mountWith(props: Record<string, unknown>) {
+        hoisted.page = reactive({ url: "/", props: {} });
+        wrapper = mount(OrielShell, { props, attachTo: document.body, global: { stubs } });
+
+        return wrapper;
+    }
+
+    it("mounts the modal host and toaster once by default", () => {
+        mountWith({});
+
+        expect(document.querySelectorAll('[data-test="modal-host"]')).toHaveLength(1);
+        expect(document.querySelectorAll('[data-test="toaster"]')).toHaveLength(1);
+    });
+
+    it("mounts neither with mountHosts false", () => {
+        mountWith({ mountHosts: false });
+
+        expect(document.querySelectorAll('[data-test="modal-host"], [data-test="toaster"]')).toHaveLength(0);
+    });
+
+    it("passes the resolved appearance to the toaster", () => {
+        expect(mountWith({ appearance: "dark" }).findComponent({ name: "OrielToaster" }).props("theme")).toBe("dark");
+    });
+});
+
+describe("chrome and accessibility", () => {
+    it("passes the variant to the plain sidebar", () => {
+        shell({ variant: "sidebar" });
+        expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-variant")).toBe("sidebar");
+        wrapper!.unmount();
+
+        shell();
+        expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-variant")).toBe("inset");
+    });
+
+    it("names the trigger's state and the element it controls", async () => {
+        const view = shell();
+        const trigger = view.get('[data-slot="sidebar-trigger"]');
+
+        expect(trigger.attributes("aria-expanded")).toBe("true");
+        expect(document.getElementById(trigger.attributes("aria-controls")!)?.getAttribute("data-slot")).toBe("sidebar-container");
+        await trigger.trigger("click");
+        expect(trigger.attributes("aria-expanded")).toBe("false");
+    });
+
+    it("puts the skip link first, and moves focus to main", async () => {
+        const view = shell({ brandName: "Acme" });
+        const skip = view.get('[data-slot="shell-skip-link"]');
+
+        expect(document.querySelector("a, button, input")).toBe(skip.element);
+        await skip.trigger("click");
+        expect(document.activeElement).toBe(view.get("main").element);
+    });
+
+    it("makes every item a tooltip trigger carrying its label, for the rail", () => {
+        shell();
+
+        expect([...document.querySelectorAll('[data-slot="shell-item"]')].every((item) => item.hasAttribute("data-state"))).toBe(true);
+    });
+
+    it("overrides every named string through labels", async () => {
+        const labels = { main: "Haupt", breadcrumb: "Pfad", skipToContent: "Zum Inhalt", switchToDark: "Dunkel", switchToLight: "Hell", closeSidebar: "Schliessen", search: "Suche" };
+        const view = shell({ labels, appearance: "light", searchUrl: "/search", defaultOpen: false });
+
+        expect(view.find('nav[aria-label="Haupt"]').exists()).toBe(true);
+        expect(view.find('nav[aria-label="Pfad"]').exists()).toBe(true);
+        expect(view.get('[data-slot="shell-skip-link"]').text()).toBe("Zum Inhalt");
+        expect(view.get('[data-slot="shell-theme-toggle"]').attributes("aria-label")).toBe("Dunkel");
+        expect(view.get('[data-slot="shell-rail-search"]').text()).toBe("Suche");
+        await view.setProps({ appearance: "dark" });
+        expect(view.get('[data-slot="shell-theme-toggle"]').attributes("aria-label")).toBe("Hell");
+    });
+});
+
+describe("on a phone", () => {
+    beforeEach(() => {
+        vi.stubGlobal("matchMedia", (query: string) => ({
+            matches: query.includes("max-width: 767px"),
+            media: query,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+        }));
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    const dialog = () => document.querySelector('[role="dialog"]');
+
+    it("shows the page title in place of the breadcrumbs", () => {
+        const view = shell({}, {}, { orielNavigation: navigation, orielBreadcrumbs: trail, title: "Edit Apollo" });
+
+        expect(view.get('[data-slot="shell-title"]').text()).toBe("Edit Apollo");
+        expect(view.find('nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+    });
+
+    it("opens the sheet from the trigger, flips aria-expanded, and closes it from the named close button", async () => {
+        const view = shell({ labels: { closeSidebar: "Schliessen" } });
+        const trigger = view.get('[data-slot="sidebar-trigger"]');
+        expect(trigger.attributes("aria-expanded")).toBe("false");
+        expect(trigger.attributes("aria-controls")).toBeUndefined();
+        expect(dialog()).toBeNull();
+
+        await trigger.trigger("click");
+        await flushPromises();
+
+        expect(trigger.attributes("aria-expanded")).toBe("true");
+        expect(dialog()).not.toBeNull();
+        const close = document.querySelector<HTMLButtonElement>('[data-slot="shell-close"]')!;
+        expect(close.getAttribute("aria-label")).toBe("Schliessen");
+
+        close.click();
+        await flushPromises();
+        expect(trigger.attributes("aria-expanded")).toBe("false");
+    });
+
+    it("closes the sheet when a link is followed", async () => {
+        const view = shell();
+        await view.get('[data-slot="sidebar-trigger"]').trigger("click");
+        await flushPromises();
+
+        document.querySelector<HTMLAnchorElement>('[data-slot="shell-item"]')!.click();
+        await flushPromises();
+
+        expect(view.get('[data-slot="sidebar-trigger"]').attributes("aria-expanded")).toBe("false");
+    });
+
+    it("opens the sheet and focuses the field from the header's search button (Q14)", async () => {
+        const view = shell({ searchUrl: "/search" });
+        expect(field()).toBeNull();
+
+        await view.get('[data-slot="shell-phone-search"]').trigger("click");
+        await flushPromises();
+        await nextTick();
+
+        expect(dialog()).not.toBeNull();
+        expect(document.activeElement).toBe(field());
+    });
+});

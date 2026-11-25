@@ -1,0 +1,250 @@
+<script setup lang="ts">
+import { Link } from "@inertiajs/vue3";
+import { Moon, Search, Sun, X } from "@lucide/vue";
+import { until } from "@vueuse/core";
+import { nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots } from "vue";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarGroup,
+    SidebarGroupLabel,
+    SidebarHeader,
+    SidebarInset,
+    SidebarMenu,
+    SidebarMenuBadge,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarTrigger,
+    useSidebar,
+} from "@/components/ui/sidebar";
+import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
+import { searchShortcutYields } from "@/composables/orielGlobalSearch";
+import { matchesHotkey } from "@/composables/orielHotkeys";
+import type { OrielBreadcrumb, OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";
+import { calloutSurface } from "@/lib/colorVariant";
+import { resolveIcon } from "@/lib/iconRegistry";
+import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
+
+/**
+ * OrielShell's drawing, inside the vendored SidebarProvider so it can read the sidebar's context
+ * (state, the phone sheet). Internal: never registered or exported (ADR-0016).
+ */
+const props = defineProps<{
+    variant: "inset" | "sidebar";
+    brandName?: string;
+    brandSubtitle?: string;
+    homeUrl: string;
+    searchUrl?: string;
+    search: OrielShellSearch & { keyBindings: string[] };
+    theme?: "light" | "dark";
+    groups: OrielNavigationGroup[];
+    activeUrl: string | null;
+    breadcrumbs: OrielBreadcrumb[];
+    title?: string;
+    labels: OrielShellLabels;
+}>();
+
+const emit = defineEmits<{ "toggle-theme": [] }>();
+
+const slots = useSlots();
+const { state, open, isMobile, openMobile, setOpen, setOpenMobile } = useSidebar();
+
+const sidebarId = useId();
+const mainId = useId();
+
+const field = ref<InstanceType<typeof OrielGlobalSearch> | null>(null);
+
+// The shell draws its own field, rail button and phone button only when the host left search to it.
+const ownsSearch = () => props.searchUrl !== undefined && slots.search === undefined;
+
+const badgeClass = (item: OrielNavigationItem): string =>
+    calloutSurface(item.badge?.color) === ""
+        ? "bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
+        : `ring-1 ${calloutSurface(item.badge?.color)}`;
+
+/** The field is not mounted in the rail or the closed sheet, so open the sidebar, wait, then focus it. */
+async function openSearch(): Promise<void> {
+    if (isMobile.value) {
+        setOpenMobile(true);
+    } else {
+        setOpen(true);
+    }
+
+    await until(field).toBeTruthy();
+    await nextTick();
+    field.value?.focus();
+}
+
+// The field answers its own key bindings while mounted; this answers them while it is not.
+function onSearchChord(event: KeyboardEvent): void {
+    if (!ownsSearch() || field.value !== null || searchShortcutYields(event) || !props.search.keyBindings.some((binding) => matchesHotkey(binding, event))) {
+        return;
+    }
+
+    event.preventDefault();
+    void openSearch();
+}
+
+onMounted(() => document.addEventListener("keydown", onSearchChord));
+onBeforeUnmount(() => document.removeEventListener("keydown", onSearchChord));
+
+function skipToContent(event: MouseEvent): void {
+    event.preventDefault();
+    document.getElementById(mainId)?.focus();
+}
+
+function followed(): void {
+    if (isMobile.value) {
+        setOpenMobile(false);
+    }
+}
+</script>
+
+<template>
+    <a
+        :href="`#${mainId}`"
+        class="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm font-medium text-foreground shadow-sm focus:not-sr-only focus:fixed focus:start-2 focus:top-2"
+        data-slot="shell-skip-link"
+        @click="skipToContent"
+    >
+        {{ labels.skipToContent }}
+    </a>
+
+    <Sidebar :id="isMobile ? undefined : sidebarId" :variant="variant" collapsible="icon">
+        <SidebarHeader>
+            <SidebarMenu>
+                <SidebarMenuItem class="flex items-center gap-1">
+                    <SidebarMenuButton as-child size="lg" class="gap-3">
+                        <Link :href="homeUrl" data-slot="shell-brand" @click="followed">
+                            <slot name="brand">
+                                <span class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground" aria-hidden="true">{{
+                                    brandName?.charAt(0)
+                                }}</span>
+                                <span class="grid flex-1 text-start leading-tight">
+                                    <span class="truncate font-semibold text-foreground">{{ brandName }}</span>
+                                    <span v-if="brandSubtitle !== undefined" class="truncate text-xs text-muted-foreground">{{ brandSubtitle }}</span>
+                                </span>
+                            </slot>
+                        </Link>
+                    </SidebarMenuButton>
+                    <Button v-if="isMobile" variant="ghost" size="icon" class="size-11 shrink-0" :aria-label="labels.closeSidebar" data-slot="shell-close" @click="setOpenMobile(false)">
+                        <X />
+                    </Button>
+                </SidebarMenuItem>
+            </SidebarMenu>
+
+            <slot v-if="slots.search !== undefined" name="search" />
+            <OrielGlobalSearch
+                v-else-if="searchUrl !== undefined && (state === 'expanded' || isMobile)"
+                ref="field"
+                :url="searchUrl"
+                v-bind="search"
+                results-min-width="calc(var(--spacing) * 96)"
+                class="max-w-none [&_input]:h-9 [&_input]:border-sidebar-border [&_input]:bg-background"
+            />
+            <SidebarMenu v-else-if="searchUrl !== undefined">
+                <SidebarMenuItem>
+                    <SidebarMenuButton :tooltip="labels.search" data-slot="shell-rail-search" @click="openSearch">
+                        <Search />
+                        <span>{{ labels.search }}</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarHeader>
+
+        <SidebarContent>
+            <nav :aria-label="labels.main" class="mt-2 flex flex-col gap-4" data-slot="shell-navigation">
+                <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0">
+                    <SidebarGroupLabel v-if="group.label !== undefined">{{ group.label }}</SidebarGroupLabel>
+                    <SidebarMenu class="gap-1">
+                        <SidebarMenuItem v-for="item in group.items" :key="item.url">
+                            <SidebarMenuButton as-child :is-active="item.url === activeUrl" :tooltip="item.label" :class="item.badge === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
+                                <Link
+                                    :href="item.url"
+                                    :aria-current="item.url === activeUrl ? 'page' : undefined"
+                                    :aria-label="item.badge === undefined ? undefined : `${item.label}, ${item.badge.value}`"
+                                    data-slot="shell-item"
+                                    @click="followed"
+                                >
+                                    <component :is="resolveIcon(item.icon)" v-if="item.icon !== undefined && resolveIcon(item.icon) !== null" aria-hidden="true" />
+                                    <span
+                                        v-else
+                                        class="hidden size-4 shrink-0 items-center justify-center text-xs font-medium group-data-[collapsible=icon]:flex"
+                                        aria-hidden="true"
+                                        data-slot="shell-item-letter"
+                                    >
+                                        {{ item.label.charAt(0) }}
+                                    </span>
+                                    <span>{{ item.label }}</span>
+                                </Link>
+                            </SidebarMenuButton>
+                            <SidebarMenuBadge v-if="item.badge !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ item.badge.value }}</SidebarMenuBadge>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarGroup>
+            </nav>
+        </SidebarContent>
+
+        <SidebarFooter v-if="slots.user !== undefined">
+            <slot name="user" :collapsed="state === 'collapsed' && !isMobile" :is-mobile="isMobile" />
+        </SidebarFooter>
+    </Sidebar>
+
+    <SidebarInset :id="mainId" tabindex="-1" class="outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border">
+        <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4" data-slot="shell-header">
+            <slot name="header">
+                <SidebarTrigger
+                    class="size-8 aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:size-11"
+                    :aria-expanded="isMobile ? openMobile : open"
+                    :aria-controls="isMobile ? undefined : sidebarId"
+                />
+                <Separator orientation="vertical" class="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center max-md:hidden" />
+
+                <span v-if="isMobile" class="min-w-0 truncate font-medium text-foreground" data-slot="shell-title">{{ title }}</span>
+                <slot v-else name="breadcrumbs" :breadcrumbs="breadcrumbs">
+                    <Breadcrumb v-if="breadcrumbs.length > 0" :aria-label="labels.breadcrumb" class="min-w-0">
+                        <BreadcrumbList>
+                            <template v-for="(crumb, index) in breadcrumbs" :key="index">
+                                <BreadcrumbSeparator v-if="index > 0" />
+                                <BreadcrumbItem>
+                                    <BreadcrumbPage v-if="index === breadcrumbs.length - 1" class="font-medium">{{ crumb.label }}</BreadcrumbPage>
+                                    <BreadcrumbLink v-else-if="crumb.url !== undefined" as-child>
+                                        <Link :href="crumb.url">{{ crumb.label }}</Link>
+                                    </BreadcrumbLink>
+                                    <span v-else>{{ crumb.label }}</span>
+                                </BreadcrumbItem>
+                            </template>
+                        </BreadcrumbList>
+                    </Breadcrumb>
+                </slot>
+
+                <div class="ms-auto flex shrink-0 items-center gap-2">
+                    <Button v-if="isMobile && ownsSearch()" variant="ghost" size="icon" class="size-11" :aria-label="labels.search" data-slot="shell-phone-search" @click="openSearch">
+                        <Search />
+                    </Button>
+                    <slot name="bell" />
+                    <Button
+                        v-if="theme !== undefined"
+                        variant="ghost"
+                        size="icon"
+                        class="max-md:size-11"
+                        :aria-label="theme === 'dark' ? labels.switchToLight : labels.switchToDark"
+                        data-slot="shell-theme-toggle"
+                        @click="emit('toggle-theme')"
+                    >
+                        <Sun v-if="theme === 'dark'" />
+                        <Moon v-else />
+                    </Button>
+                </div>
+            </slot>
+        </header>
+
+        <div class="flex-1 p-6" data-slot="shell-content">
+            <slot />
+        </div>
+    </SidebarInset>
+</template>

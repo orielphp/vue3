@@ -1,9 +1,9 @@
 // The export set and the registry set differ on purpose. Six components are registered but not
 // exported (OrielBuilder, OrielBuilderItem, OrielRepeater, OrielRepeaterItem, OrielRuleBuilder,
-// OrielWizard): the registry resolves them from a wire type and nothing imports them by name. Six
+// OrielWizard): the registry resolves them from a wire type and nothing imports them by name. Seven
 // are exported but not registered (OrielRenderer, OrielNodeRenderer, OrielPage, OrielToaster,
-// OrielModalHost, OrielGlobalSearch): a host mounts them in its own layout, so their props are a
-// public contract.
+// OrielModalHost, OrielGlobalSearch, OrielShell): a host mounts them in its own layout, so their
+// props are a public contract.
 //
 // One Oriel app per page. Vue's `useId()` is unique per app instance, so two Oriel apps on one
 // page mint the same ids and a `<label for>` resolves to whichever rendered first. An Oriel-wide
@@ -71,6 +71,9 @@ export { default as OrielModalHost } from "@/components/OrielModalHost.vue";
 // contract.
 export { default as OrielGlobalSearch } from "@/components/OrielGlobalSearch.vue";
 export { GLOBAL_SEARCH_DEBOUNCE_MS, tolerantGroups, useGlobalSearch } from "@/composables/orielGlobalSearch";
+// The default application shell (ADR-0154), host mounted as its persistent layout.
+export { default as OrielShell } from "@/components/OrielShell.vue";
+export type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
 export type { GlobalSearchResult } from "@/composables/orielGlobalSearch";
 export type { OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";

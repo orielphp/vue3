@@ -67,7 +67,7 @@ function parse(binding: string): Binding {
  * `n` shortcut firing while someone types a name would be unusable. A binding with a modifier
  * still fires: `mod+s` in a textarea is exactly what a save shortcut is for.
  */
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) {
         return false;
     }
