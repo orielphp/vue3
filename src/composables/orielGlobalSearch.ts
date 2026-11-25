@@ -14,10 +14,9 @@ const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
 export const GLOBAL_SEARCH_DEBOUNCE_MS = 500;
 
 /**
- * Whether the search shortcut leaves this keydown alone. Provisional (ADR-0154 S1): it yields only
- * to a field that already used the chord, as the markdown editor's link command does by preventing
- * the default. The alternatives are `isTyping(event.target)` (yield in every editable, the D8 rule)
- * and `false` (always open).
+ * Whether the search shortcut leaves this keydown alone. It yields only to a field that already used
+ * the chord, as the markdown editor's link command does by preventing the default, and opens from
+ * any other field (ADR-0154 S1).
  */
 export function searchShortcutYields(event: KeyboardEvent): boolean {
     return event.defaultPrevented;

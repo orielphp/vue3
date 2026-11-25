@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-// ADR-0154 S1 (provisional): the shell's search chord stays shut when a field already used it,
+// ADR-0154 S1: the shell's search chord stays shut when a field already used it,
 // read from the event's prevented default. The markdown editor's engine binds the same chord to
 // its link command, so this proves the real engine prevents the default for it, beside a chord it
 // does not bind (the positive control that the check can read false).

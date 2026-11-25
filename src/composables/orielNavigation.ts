@@ -8,8 +8,8 @@ export interface OrielNavigationItem {
     url: string;
     /** An icon registry name. */
     icon?: string;
-    /** No colour draws a neutral badge. */
-    badge?: { value: string; color?: "danger" | "gray" | "info" | "primary" | "success" | "warning" };
+    /** No colour draws a neutral badge. The tooltip is plain text (ADR-0154 S4); the shell does not draw it yet. */
+    badge?: { value: string; color?: "danger" | "gray" | "info" | "primary" | "success" | "warning"; tooltip?: string };
 }
 
 /** The ungrouped group comes first and has no label. */

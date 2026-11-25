@@ -421,7 +421,7 @@ describe("the open shortcut", () => {
         wrapper.unmount();
     });
 
-    // ADR-0154 S1, provisional: a field that already used the chord (the markdown editor's link
+    // ADR-0154 S1: a field that already used the chord (the markdown editor's link
     // command prevents the default) keeps it; any other target, a plain input included, opens search.
     it.each([
         [false, true],
