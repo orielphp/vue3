@@ -133,7 +133,7 @@ function followed(): void {
                                 }}</span>
                                 <span class="grid flex-1 text-start leading-tight">
                                     <span class="truncate font-semibold text-foreground">{{ brandName }}</span>
-                                    <span v-if="brandSubtitle !== undefined" class="truncate text-xs text-muted-foreground">{{ brandSubtitle }}</span>
+                                    <span v-if="brandSubtitle !== undefined" class="truncate text-xs text-muted-foreground group-hover/menu-button:text-sidebar-accent-foreground">{{ brandSubtitle }}</span>
                                 </span>
                             </slot>
                         </Link>
@@ -166,7 +166,7 @@ function followed(): void {
         <SidebarContent>
             <nav :aria-label="labels.main" class="mt-2 flex flex-col gap-4" data-slot="shell-navigation">
                 <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0">
-                    <SidebarGroupLabel v-if="group.label !== undefined">{{ group.label }}</SidebarGroupLabel>
+                    <SidebarGroupLabel v-if="group.label !== undefined" class="text-muted-foreground">{{ group.label }}</SidebarGroupLabel>
                     <SidebarMenu class="gap-1">
                         <SidebarMenuItem v-for="(item, itemIndex) in group.items" :key="item.url">
                             <SidebarMenuButton as-child :is-active="item.url === activeUrl" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">

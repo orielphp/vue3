@@ -82,6 +82,16 @@ describe("navigation", () => {
         expect(view.findAll('[data-slot="shell-item"]').map((item) => item.findAll("span").at(-1)!.text())).toEqual(["Nv Dashboard", "Nv Projects", "Nv Clients", "Nv Archive"]);
     });
 
+    // Upstream's text-sidebar-foreground/70 measured 4.26:1 on the light sidebar in the playground
+    // (axe, serious), and the brand subtitle 4.16:1 on the hovered row.
+    it("draws group labels and the brand subtitle in colours that keep 4.5:1 on the sidebar and the hovered row", () => {
+        const view = shell({ brandName: "Acme", brandSubtitle: "Admin" });
+
+        expect(view.get('[data-slot="sidebar-group-label"]').classes()).toContain("text-muted-foreground");
+        expect(view.get('[data-slot="sidebar-group-label"]').classes()).not.toContain("text-sidebar-foreground/70");
+        expect(view.get('[data-slot="shell-brand"] .text-xs').classes()).toEqual(expect.arrayContaining(["text-muted-foreground", "group-hover/menu-button:text-sidebar-accent-foreground"]));
+    });
+
     it("marks exactly one item current, by the longest prefix", () => {
         const current = shell().findAll('[aria-current="page"][data-slot="shell-item"]');
 
