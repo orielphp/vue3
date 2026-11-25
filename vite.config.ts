@@ -26,6 +26,7 @@ export default defineConfig({
                 "@inertiajs/vue3",
                 "@internationalized/date",
                 "clsx",
+                "cn",
                 "tailwind-merge",
                 "class-variance-authority",
                 /^reka-ui(\/|$)/,

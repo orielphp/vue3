@@ -15,6 +15,7 @@ Installed with the renderer.
 | `@vueuse/integrations` | 15.0.0 | MIT | https://github.com/vueuse/vueuse |
 | `class-variance-authority` | 0.7.1 | Apache-2.0 | https://github.com/joe-bell/cva |
 | `clsx` | 2.1.1 | MIT | https://github.com/lukeed/clsx |
+| `cn` | 0.5.2 | MIT | https://github.com/shadcn-ui/cn |
 | `reka-ui` | 2.10.5 | MIT | https://github.com/unovue/reka-ui |
 | `sortablejs` | 1.15.7 | MIT | https://github.com/SortableJS/Sortable |
 | `tailwind-merge` | 3.7.0 | MIT | https://github.com/dcastil/tailwind-merge |
