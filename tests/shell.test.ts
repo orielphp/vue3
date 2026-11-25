@@ -168,6 +168,12 @@ describe("navigation", () => {
         expect(warning!.classes()).toContain("bg-warning/10");
     });
 
+    it("centres both badge kinds in the sheet's 44px item", () => {
+        const badges = shell().findAll('[data-slot="shell-item-badge"]');
+
+        expect(badges.map((badge) => badge.classes().includes("max-md:peer-data-[size=default]/menu-button:top-3"))).toEqual([true, true]);
+    });
+
     it("resolves a registered icon and draws the label's first letter for an unknown or absent one", () => {
         const items = shell().findAll('[data-slot="shell-item"]');
 
@@ -196,6 +202,18 @@ describe("breadcrumbs", () => {
         ]);
         expect(crumbs.get('[aria-current="page"]').text()).toBe("Edit");
         expect(crumbs.findAll('[data-slot="breadcrumb-separator"]').every((separator) => separator.attributes("aria-hidden") === "true")).toBe(true);
+    });
+
+    it("draws the header divider only before a trail", () => {
+        expect(shell().find('[data-slot="shell-header"] [data-slot="separator"]').exists()).toBe(true);
+        wrapper!.unmount();
+
+        const empty = shell({}, {}, { orielNavigation: navigation, orielBreadcrumbs: [] });
+        expect(empty.find('[data-slot="shell-header"] [data-slot="separator"]').exists()).toBe(false);
+        wrapper!.unmount();
+
+        const slotted = shell({}, { breadcrumbs: '<span data-test="own-trail">Own</span>' }, { orielNavigation: navigation, orielBreadcrumbs: [] });
+        expect(slotted.find('[data-slot="shell-header"] [data-slot="separator"]').exists()).toBe(true);
     });
 });
 

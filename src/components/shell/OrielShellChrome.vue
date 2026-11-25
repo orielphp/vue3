@@ -68,10 +68,11 @@ const badgeOf = (item: OrielNavigationItem): string | undefined => (item.badge?.
 // The tooltip rides a drawn badge only (ADR-0154 S4), filled() as the value is.
 const tooltipOf = (item: OrielNavigationItem): string | undefined => (badgeOf(item) !== undefined && item.badge?.tooltip?.trim() ? item.badge.tooltip : undefined);
 
+// The vendored badge's top-1.5 centres it in a 32px item; top-3 centres it in the sheet's 44px one.
 const badgeClass = (item: OrielNavigationItem): string =>
     calloutSurface(item.badge?.color) === ""
-        ? "bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
-        : `ring-1 ${calloutSurface(item.badge?.color)}`;
+        ? "max-md:peer-data-[size=default]/menu-button:top-3 bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
+        : `max-md:peer-data-[size=default]/menu-button:top-3 ring-1 ${calloutSurface(item.badge?.color)}`;
 
 /** The field is not mounted in the rail or the closed sheet, so open the sidebar, wait, then focus it. */
 async function openSearch(): Promise<void> {
@@ -222,7 +223,7 @@ function followed(): void {
                     :aria-controls="isMobile ? undefined : sidebarId"
                     :aria-label="labels.toggleSidebar"
                 />
-                <Separator orientation="vertical" class="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center max-md:hidden" />
+                <Separator v-if="breadcrumbs.length > 0 || slots.breadcrumbs !== undefined" orientation="vertical" class="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center max-md:hidden" />
 
                 <span v-if="isMobile" class="min-w-0 truncate font-medium text-foreground" data-slot="shell-title">{{ title }}</span>
                 <slot v-else name="breadcrumbs" :breadcrumbs="breadcrumbs">
