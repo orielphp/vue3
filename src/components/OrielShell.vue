@@ -17,6 +17,8 @@ export interface OrielShellLabels {
     switchToDark: string;
     switchToLight: string;
     closeSidebar: string;
+    /** The sidebar trigger's name, upstream's hidden text by default. */
+    toggleSidebar: string;
     search: string;
 }
 </script>
@@ -118,6 +120,7 @@ const labels = computed<OrielShellLabels>(() => ({
     switchToDark: "Switch to dark theme",
     switchToLight: "Switch to light theme",
     closeSidebar: "Close sidebar",
+    toggleSidebar: "Toggle Sidebar",
     search: "Search",
     ...props.labels,
 }));

@@ -204,6 +204,7 @@ function followed(): void {
                     class="size-8 aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:size-11"
                     :aria-expanded="isMobile ? openMobile : open"
                     :aria-controls="isMobile ? undefined : sidebarId"
+                    :aria-label="labels.toggleSidebar"
                 />
                 <Separator orientation="vertical" class="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center max-md:hidden" />
 

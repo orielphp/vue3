@@ -451,6 +451,12 @@ describe("chrome and accessibility", () => {
         expect([...document.querySelectorAll('[data-slot="shell-item"]')].every((item) => item.hasAttribute("data-state"))).toBe(true);
     });
 
+    it("names the trigger Toggle Sidebar by default, and by the toggleSidebar label when the host gives one", () => {
+        expect(shell().get('[data-slot="sidebar-trigger"]').attributes("aria-label")).toBe("Toggle Sidebar");
+        wrapper!.unmount();
+        expect(shell({ labels: { toggleSidebar: "Seitenleiste umschalten" } }).get('[data-slot="sidebar-trigger"]').attributes("aria-label")).toBe("Seitenleiste umschalten");
+    });
+
     it("overrides every named string through labels", async () => {
         const labels = { main: "Haupt", breadcrumb: "Pfad", skipToContent: "Zum Inhalt", switchToDark: "Dunkel", switchToLight: "Hell", closeSidebar: "Schliessen", search: "Suche" };
         const view = shell({ labels, appearance: "light", searchUrl: "/search", defaultOpen: false });
