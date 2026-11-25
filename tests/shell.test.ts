@@ -102,6 +102,18 @@ describe("navigation", () => {
         expect(shell().findAll('[data-slot="shell-item-badge"]').map((badge) => badge.text())).toEqual(["12", "3"]);
     });
 
+    it("draws no badge for a blank value, as v5 asks filled(), beside a zero it draws", () => {
+        const items = [
+            { label: "Empty", url: "/empty", badge: { value: "" } },
+            { label: "Spaces", url: "/spaces", badge: { value: "  " } },
+            { label: "Zero", url: "/zero", badge: { value: "0" } },
+        ];
+        const view = shell({ navigation: [{ items }] });
+
+        expect(view.findAll('[data-slot="shell-item"]').map((item) => item.attributes("aria-label"))).toEqual([undefined, undefined, "Zero, 0"]);
+        expect(view.findAll('[data-slot="shell-item-badge"]').map((badge) => badge.text())).toEqual(["0"]);
+    });
+
     it("tints a coloured badge and leaves an uncoloured one neutral", () => {
         const [neutral, warning] = shell().findAll('[data-slot="shell-item-badge"]');
 

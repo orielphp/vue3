@@ -61,6 +61,9 @@ const field = ref<InstanceType<typeof OrielGlobalSearch> | null>(null);
 // The shell draws its own field, rail button and phone button only when the host left search to it.
 const ownsSearch = () => props.searchUrl !== undefined && slots.search === undefined;
 
+// v5 draws a badge only when it is filled(), so a blank one is no badge.
+const badgeOf = (item: OrielNavigationItem): string | undefined => (item.badge?.value.trim() ? item.badge.value : undefined);
+
 const badgeClass = (item: OrielNavigationItem): string =>
     calloutSurface(item.badge?.color) === ""
         ? "bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
@@ -162,11 +165,11 @@ function followed(): void {
                     <SidebarGroupLabel v-if="group.label !== undefined">{{ group.label }}</SidebarGroupLabel>
                     <SidebarMenu class="gap-1">
                         <SidebarMenuItem v-for="item in group.items" :key="item.url">
-                            <SidebarMenuButton as-child :is-active="item.url === activeUrl" :tooltip="item.label" :class="item.badge === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
+                            <SidebarMenuButton as-child :is-active="item.url === activeUrl" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
                                 <Link
                                     :href="item.url"
                                     :aria-current="item.url === activeUrl ? 'page' : undefined"
-                                    :aria-label="item.badge === undefined ? undefined : `${item.label}, ${item.badge.value}`"
+                                    :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
                                     data-slot="shell-item"
                                     @click="followed"
                                 >
@@ -182,7 +185,7 @@ function followed(): void {
                                     <span>{{ item.label }}</span>
                                 </Link>
                             </SidebarMenuButton>
-                            <SidebarMenuBadge v-if="item.badge !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ item.badge.value }}</SidebarMenuBadge>
+                            <SidebarMenuBadge v-if="badgeOf(item) !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ badgeOf(item) }}</SidebarMenuBadge>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroup>
