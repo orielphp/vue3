@@ -182,7 +182,7 @@ function followed(): void {
                                     <component :is="resolveIcon(item.icon)" v-if="item.icon !== undefined && resolveIcon(item.icon) !== null" aria-hidden="true" />
                                     <span
                                         v-else
-                                        class="hidden size-4 shrink-0 items-center justify-center text-xs font-medium group-data-[collapsible=icon]:flex"
+                                        class="invisible flex size-4 shrink-0 items-center justify-center text-xs font-medium group-data-[collapsible=icon]:visible"
                                         aria-hidden="true"
                                         data-slot="shell-item-letter"
                                     >

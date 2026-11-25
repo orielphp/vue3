@@ -183,6 +183,14 @@ describe("navigation", () => {
         expect(items[3]!.get('[data-slot="shell-item-letter"]').text()).toBe("N");
     });
 
+    it("keeps the iconless item's letter in the layout when expanded, so its label lines up, and shows it only in the rail", () => {
+        const letter = shell().findAll('[data-slot="shell-item"]')[2]!.get('[data-slot="shell-item-letter"]');
+
+        expect(letter.attributes("aria-hidden")).toBe("true");
+        expect(letter.classes()).toEqual(expect.arrayContaining(["flex", "size-4", "invisible", "group-data-[collapsible=icon]:visible"]));
+        expect(letter.classes()).not.toContain("hidden");
+    });
+
     it("takes the navigation and breadcrumbs props over the page's", () => {
         const view = shell({ navigation: [{ items: [{ label: "Own", url: "/nv-projects" }] }], breadcrumbs: [{ label: "Own crumb" }] });
 
