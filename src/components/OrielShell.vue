@@ -85,6 +85,19 @@ const emit = defineEmits<{
     "update:open": [open: boolean];
 }>();
 
+const slots = defineSlots<{
+    default?: () => unknown;
+    brand?: () => unknown;
+    search?: () => unknown;
+    user?: (props: { collapsed: boolean; isMobile: boolean }) => unknown;
+    header?: () => unknown;
+    breadcrumbs?: (props: { breadcrumbs: OrielBreadcrumb[] }) => unknown;
+    bell?: () => unknown;
+}>();
+
+// Only the slots the host filled are forwarded, since the chrome draws its own default for an absent one.
+const plainSlots = () => (["default", "brand", "search", "header", "bell"] as const).filter((name) => slots[name] !== undefined);
+
 const page = usePage();
 const pageNavigation = useOrielNavigation();
 const prefersDark = usePreferredDark();
@@ -145,8 +158,14 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
             :labels="labels"
             @toggle-theme="emit('update:appearance', theme === 'dark' ? 'light' : 'dark')"
         >
-            <template v-for="(_, name) in $slots" #[name]="scope">
-                <slot :name="name" v-bind="scope ?? {}" />
+            <template v-for="name in plainSlots()" #[name]>
+                <slot :name="name" />
+            </template>
+            <template v-if="slots.user !== undefined" #user="scope">
+                <slot name="user" v-bind="scope" />
+            </template>
+            <template v-if="slots.breadcrumbs !== undefined" #breadcrumbs="scope">
+                <slot name="breadcrumbs" v-bind="scope" />
             </template>
         </OrielShellChrome>
     </SidebarProvider>

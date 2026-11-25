@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent, h, nextTick, reactive } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 // OrielShell (ADR-0154 stage 2). happy-dom is not Chromium: focus, activation, layout and the
 // sheet's focus trap are re-proven by the playground browser tests.
@@ -20,6 +20,7 @@ vi.mock("@inertiajs/vue3", async () => {
 });
 
 import { OrielShell, registerIcons } from "@/index";
+import type { OrielBreadcrumb } from "@/index";
 import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
 
 const navigation = {
@@ -199,6 +200,13 @@ describe("slots", () => {
         expect(brandText({})).toBeNull();
         expect(brandText({ brandName: "Oriel" })).toContain("Oriel");
         expect(brandText({}, { brand: "<span>B</span>" })).toBe("B");
+    });
+
+    it("types the user and breadcrumbs slot props in the published contract", () => {
+        type Slots = InstanceType<typeof OrielShell>["$slots"];
+
+        expectTypeOf<Parameters<NonNullable<Slots["user"]>>[0]>().toEqualTypeOf<{ collapsed: boolean; isMobile: boolean }>();
+        expectTypeOf<Parameters<NonNullable<Slots["breadcrumbs"]>>[0]>().toEqualTypeOf<{ breadcrumbs: OrielBreadcrumb[] }>();
     });
 
     it("replaces the whole header row with the header slot", () => {
