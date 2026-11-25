@@ -64,6 +64,10 @@ describe("useOrielNavigation", () => {
         expect(navigation.isActive(active)).toBe(true);
     });
 
+    it("does not match a string prefix that crosses a segment boundary", () => {
+        expect(at("/users-archived").activeUrl.value).toBeNull();
+    });
+
     it("matches nothing for a path no item prefixes, the root item included", () => {
         const navigation = at("/settings");
 

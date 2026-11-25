@@ -41,9 +41,7 @@ export function activeNavigationUrl(groups: OrielNavigationGroup[], url: string)
     let active: string | null = null;
 
     for (const { url: candidate } of groups.flatMap((group) => group.items)) {
-        const matches = candidate === "/" ? path === "/" : path === candidate || path.startsWith(`${candidate}/`);
-
-        if (matches && candidate.length > (active?.length ?? -1)) {
+        if ((path === candidate || path.startsWith(`${candidate}/`)) && candidate.length > (active?.length ?? -1)) {
             active = candidate;
         }
     }
