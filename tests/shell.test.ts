@@ -197,11 +197,11 @@ describe("the sidebar shortcut (D8)", () => {
         expect(editable.isContentEditable).toBe(true);
     });
 
-    it("toggles the sidebar on Ctrl+B from the body", async () => {
+    it.each([{ ctrlKey: true }, { metaKey: true }])("toggles the sidebar on %o plus B from the body", async (modifier) => {
         shell();
         expect(sidebarState()).toBe("expanded");
 
-        chord(document.body);
+        chord(document.body, "b", modifier);
         await nextTick();
 
         expect(sidebarState()).toBe("collapsed");
@@ -225,11 +225,12 @@ describe("the sidebar shortcut (D8)", () => {
         const target = create();
         document.body.append(target);
 
-        chord(target);
-        chord(target, "b", { metaKey: true });
-        await nextTick();
+        for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+            chord(target, "b", modifier);
+            await nextTick();
 
-        expect(sidebarState()).toBe("expanded");
+            expect(sidebarState()).toBe("expanded");
+        }
     });
 
     it("removes its listeners on unmount", () => {
