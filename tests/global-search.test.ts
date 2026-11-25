@@ -392,6 +392,7 @@ describe("the open shortcut", () => {
         await nextTick();
 
         expect(document.activeElement).toBe(wrapper.get('[data-slot="global-search-input"]').element);
+        wrapper.unmount();
     });
 
     it.each([
@@ -417,6 +418,52 @@ describe("the open shortcut", () => {
         await nextTick();
 
         expect(document.activeElement).not.toBe(wrapper.get('[data-slot="global-search-input"]').element);
+        wrapper.unmount();
+    });
+
+    // ADR-0154 S1, provisional: a field that already used the chord (the markdown editor's link
+    // command prevents the default) keeps it; any other target, a plain input included, opens search.
+    it.each([
+        [false, true],
+        [true, false],
+    ])("with the event's default prevented %s, opens search %s", async (prevented, opens) => {
+        const wrapper = mountSearch({ keyBindings: ["ctrl+k"] });
+        const field = document.createElement("textarea");
+        document.body.append(field);
+        field.focus();
+        field.addEventListener("keydown", (event) => prevented && event.preventDefault(), { once: true });
+
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }));
+        await nextTick();
+
+        expect(document.activeElement === wrapper.get('[data-slot="global-search-input"]').element).toBe(opens);
+        field.remove();
+        wrapper.unmount();
+    });
+});
+
+// ADR-0154: two additive members for the shell, both public contract under ADR-0052 D2.
+describe("the shell's members", () => {
+    it("exposes focus(), which focuses the field", async () => {
+        const wrapper = mountSearch();
+
+        (wrapper.vm as unknown as { focus: () => void }).focus();
+        await nextTick();
+
+        expect(document.activeElement).toBe(wrapper.get('[data-slot="global-search-input"]').element);
+        wrapper.unmount();
+    });
+
+    it("sets the results panel's minimum width from resultsMinWidth, beside the default that sets none", async () => {
+        const wide = mountSearch({ resultsMinWidth: "calc(var(--spacing) * 96)" });
+        await search(wide, "nova");
+        expect(wide.get('[data-slot="global-search-results"]').attributes("style")).toContain("min-width: calc(var(--spacing) * 96)");
+        wide.unmount();
+
+        const plain = mountSearch();
+        await search(plain, "nova");
+        expect(plain.get('[data-slot="global-search-results"]').attributes("style") ?? "").not.toContain("min-width");
+        plain.unmount();
     });
 });
 

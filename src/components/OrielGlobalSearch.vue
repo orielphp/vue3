@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { Input } from "@/components/ui/input";
 import {
     GLOBAL_SEARCH_DEBOUNCE_MS,
+    searchShortcutYields,
     useGlobalSearch,
     type GlobalSearchResult,
     type GlobalSearchResultAction,
@@ -20,9 +21,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * The global search palette. A host-mounted component, like OrielToaster and OrielModalHost: the
- * application mounts it in its persistent layout, because Oriel owns no app shell and a per-page
- * search box cannot outlive its page. Everything arrives as props, which are a public contract
- * documented in `docs/`.
+ * application mounts it in its persistent layout (OrielShell mounts it in its sidebar), because a
+ * per-page search box cannot outlive its page. Everything arrives as props, which are a public
+ * contract documented in `docs/`.
  *
  * The shape is v5's: an inline input with a results panel below, not a modal palette. The panel is
  * a plain positioned element rather than the vendored Popover: a portalled focus scope inside a
@@ -70,6 +71,11 @@ const props = withDefaults(
         debounceMs?: number;
         emptyMessage?: string;
         loadingMessage?: string;
+        /**
+         * The results panel's minimum width, any CSS length. Unset, the panel takes the field's
+         * width; OrielShell widens it past its sidebar column (ADR-0154 Q6).
+         */
+        resultsMinWidth?: string;
         class?: string;
     }>(),
     {
@@ -81,6 +87,7 @@ const props = withDefaults(
         debounceMs: GLOBAL_SEARCH_DEBOUNCE_MS,
         emptyMessage: "No search results found.",
         loadingMessage: "Searching…",
+        resultsMinWidth: undefined,
         class: undefined,
     },
 );
@@ -437,14 +444,18 @@ const ariaKeyShortcuts = computed<string | undefined>(() => {
         .join(" ");
 });
 
+function focus(): void {
+    input.value?.$el.focus();
+    open.value = true;
+}
+
 function onGlobalKeydown(event: KeyboardEvent): void {
-    if (!props.keyBindings.some((binding) => matchesHotkey(binding, event))) {
+    if (searchShortcutYields(event) || !props.keyBindings.some((binding) => matchesHotkey(binding, event))) {
         return;
     }
 
     event.preventDefault();
-    input.value?.$el.focus();
-    open.value = true;
+    focus();
 }
 
 onMounted(() => {
@@ -456,6 +467,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     document.removeEventListener("keydown", onGlobalKeydown);
 });
+
+defineExpose({ focus });
 </script>
 
 <template>
@@ -503,6 +516,7 @@ onBeforeUnmount(() => {
             v-if="showPanel"
             :id="panelId"
             data-slot="global-search-results"
+            :style="props.resultsMinWidth === undefined ? undefined : { minWidth: props.resultsMinWidth }"
             class="absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
         >
             <p v-if="loading" class="px-2 py-3 text-center text-sm text-muted-foreground" data-slot="global-search-loading">

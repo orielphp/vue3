@@ -14,6 +14,16 @@ const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
 export const GLOBAL_SEARCH_DEBOUNCE_MS = 500;
 
 /**
+ * Whether the search shortcut leaves this keydown alone. Provisional (ADR-0154 S1): it yields only
+ * to a field that already used the chord, as the markdown editor's link command does by preventing
+ * the default. The alternatives are `isTyping(event.target)` (yield in every editable, the D8 rule)
+ * and `false` (always open).
+ */
+export function searchShortcutYields(event: KeyboardEvent): boolean {
+    return event.defaultPrevented;
+}
+
+/**
  * One action beside one result. The keys are `Action`'s: `url` or `action`, `method` (post when
  * absent), `color` (primary when absent), and three flags present only when true. `url` and
  * `action` are exclusive on the server, so the renderer derives the element: a navigating action
