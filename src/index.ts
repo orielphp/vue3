@@ -75,3 +75,5 @@ export type { GlobalSearchResult } from "@/composables/orielGlobalSearch";
 export type { OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";
 export { useOrielModals } from "@/composables/orielModals";
+export { useOrielNavigation } from "@/composables/orielNavigation";
+export type { OrielBreadcrumb, OrielNavigation, OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";

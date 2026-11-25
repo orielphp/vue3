@@ -1,0 +1,67 @@
+import { usePage } from "@inertiajs/vue3";
+import { computed, type ComputedRef } from "vue";
+
+/** One destination in the `orielNavigation` shared prop (ADR-0154). Absent keys are omitted on the wire. */
+export interface OrielNavigationItem {
+    label: string;
+    /** A root relative path. */
+    url: string;
+    /** An icon registry name. */
+    icon?: string;
+    /** No colour draws a neutral badge. */
+    badge?: { value: string; color?: "danger" | "gray" | "info" | "primary" | "success" | "warning" };
+}
+
+/** The ungrouped group comes first and has no label. */
+export interface OrielNavigationGroup {
+    label?: string;
+    items: OrielNavigationItem[];
+}
+
+/** One crumb of the `orielBreadcrumbs` page prop, outermost first; the current page has no url. */
+export interface OrielBreadcrumb {
+    label: string;
+    url?: string;
+}
+
+export interface OrielNavigation {
+    groups: ComputedRef<OrielNavigationGroup[]>;
+    activeUrl: ComputedRef<string | null>;
+    isActive: (url: string) => boolean;
+    breadcrumbs: ComputedRef<OrielBreadcrumb[]>;
+}
+
+/**
+ * The item whose url is the longest prefix of the path on a segment boundary, so `/users` stays
+ * active on `/users/7/edit` and not on `/users-archive`; `/` matches only itself. Computed in the
+ * client because the prop is skipped on a partial reload and a host's own chrome needs the rule.
+ */
+export function activeNavigationUrl(groups: OrielNavigationGroup[], url: string): string | null {
+    const path = url.split(/[?#]/)[0] ?? "";
+    let active: string | null = null;
+
+    for (const { url: candidate } of groups.flatMap((group) => group.items)) {
+        const matches = candidate === "/" ? path === "/" : path === candidate || path.startsWith(`${candidate}/`);
+
+        if (matches && candidate.length > (active?.length ?? -1)) {
+            active = candidate;
+        }
+    }
+
+    return active;
+}
+
+/**
+ * The shell's data without its chrome (ADR-0154 D1): the navigation as sent, already ordered, and
+ * the page's breadcrumb trail. Either prop may be absent, since the host opts into the navigation
+ * share and a plain controller sends no trail.
+ */
+export function useOrielNavigation(): OrielNavigation {
+    const page = usePage();
+
+    const groups = computed(() => (page.props.orielNavigation as { groups?: OrielNavigationGroup[] } | undefined)?.groups ?? []);
+    const activeUrl = computed(() => activeNavigationUrl(groups.value, page.url));
+    const breadcrumbs = computed(() => (page.props.orielBreadcrumbs as OrielBreadcrumb[] | undefined) ?? []);
+
+    return { groups, activeUrl, isActive: (url) => url === activeUrl.value, breadcrumbs };
+}
