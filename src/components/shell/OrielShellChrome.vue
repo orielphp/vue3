@@ -213,7 +213,7 @@ function followed(): void {
         </SidebarFooter>
     </Sidebar>
 
-    <SidebarInset :id="mainId" tabindex="-1" class="outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border">
+    <SidebarInset :id="mainId" tabindex="-1" class="min-w-0 outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border">
         <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4" data-slot="shell-header">
             <slot name="header">
                 <SidebarTrigger

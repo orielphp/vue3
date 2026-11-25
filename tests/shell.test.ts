@@ -65,6 +65,12 @@ afterEach(() => {
 });
 
 describe("OrielShell with no data", () => {
+    // A flex item's min-width is its content's by default, so a wide table grew the panel past the
+    // viewport and scrolled the whole page sideways in the playground.
+    it("lets the panel shrink below its content's width, so wide content scrolls inside it", () => {
+        expect(shell().get('[data-slot="sidebar-inset"]').classes()).toContain("min-w-0");
+    });
+
     it("renders with neither prop present", () => {
         const view = shell({}, {}, {});
 
