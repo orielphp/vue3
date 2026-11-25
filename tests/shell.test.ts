@@ -186,6 +186,21 @@ describe("slots", () => {
         expect(view.find('[data-slot="sidebar-footer"]').exists()).toBe(false);
     });
 
+    it("draws no brand link with neither a brand name nor a brand slot, beside the two that draw one", () => {
+        const brandText = (props: Record<string, unknown>, slots: Record<string, string> = {}) => {
+            const text = shell(props, slots).find('[data-slot="shell-brand"]');
+            const found = text.exists() ? text.text() : null;
+            wrapper!.unmount();
+            wrapper = undefined;
+
+            return found;
+        };
+
+        expect(brandText({})).toBeNull();
+        expect(brandText({ brandName: "Oriel" })).toContain("Oriel");
+        expect(brandText({}, { brand: "<span>B</span>" })).toBe("B");
+    });
+
     it("replaces the whole header row with the header slot", () => {
         const view = shell({}, { header: '<div data-test="header">H</div>' });
 

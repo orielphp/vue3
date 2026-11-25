@@ -121,7 +121,7 @@ function followed(): void {
         <SidebarHeader>
             <SidebarMenu>
                 <SidebarMenuItem class="flex items-center gap-1">
-                    <SidebarMenuButton as-child size="lg" class="gap-3">
+                    <SidebarMenuButton v-if="brandName !== undefined || slots.brand !== undefined" as-child size="lg" class="gap-3">
                         <Link :href="homeUrl" data-slot="shell-brand" @click="followed">
                             <slot name="brand">
                                 <span class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground" aria-hidden="true">{{
