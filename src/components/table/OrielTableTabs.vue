@@ -77,10 +77,13 @@ function onClick(event: MouseEvent, key: string): void {
             <component :is="resolveIcon(tab.icon)" v-if="tab.icon && tab.iconPosition !== 'after'" class="size-4" aria-hidden="true" />
             <span>{{ tab.label }}</span>
             <component :is="resolveIcon(tab.icon)" v-if="tab.icon && tab.iconPosition === 'after'" class="size-4" aria-hidden="true" />
-            <OrielBadge v-if="badgeOf(tab)?.label" :color="badgeOf(tab)?.color">
-                <component :is="resolveIcon(badgeOf(tab)?.icon ?? '')" v-if="badgeOf(tab)?.icon" aria-hidden="true" />
-                {{ badgeOf(tab)?.label }}
-            </OrielBadge>
+            <!-- Seated on the page background: the danger badge is a tint, and over the current or hovered tab's muted fill its text falls below 4.5 to 1. -->
+            <span v-if="badgeOf(tab)?.label" class="inline-flex rounded-4xl bg-background" data-slot="table-tab-badge">
+                <OrielBadge :color="badgeOf(tab)?.color">
+                    <component :is="resolveIcon(badgeOf(tab)?.icon ?? '')" v-if="badgeOf(tab)?.icon" aria-hidden="true" />
+                    {{ badgeOf(tab)?.label }}
+                </OrielBadge>
+            </span>
             <LoaderCircle v-else-if="tab.badgeLazy === true && lazyPending" class="size-3.5 animate-spin" aria-hidden="true" data-slot="table-tab-badge-placeholder" />
         </a>
     </nav>
