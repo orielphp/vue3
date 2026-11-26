@@ -99,6 +99,10 @@ const props = withDefaults(
         // URL and verb for a non-navigating commit (the same pair `editable` carries
         // on a column); absent on every form that has no non-navigating save.
         save?: { url: string; method?: string };
+        /** A GET form that submits itself on every change and draws no submit (v5's live filters form). */
+        live?: boolean;
+        /** A GET form's query key its fields ride under (`filters[startDate]`). */
+        statePath?: string;
     }>(),
     { submitLabel: "Submit", method: "post" },
 );
@@ -229,6 +233,10 @@ const parentLinks = props.method === "get" ? [] : scopeLinks;
 const pressExtras = ref<Record<string, unknown>>({});
 
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
+    if (props.statePath !== undefined) {
+        return { [props.statePath]: fieldBody(data) };
+    }
+
     return {
         ...fieldBody(data),
         ...(props.selection?.() ?? {}),
@@ -242,8 +250,29 @@ function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
 // A modal form always passes through it, since a second submit in its footer extends the body.
 const drawnInModal = inject(orielModalKey, null) !== null;
 
-if (props.selection !== undefined || props.submitExtras !== undefined || props.submitArguments !== undefined || drawnInModal || shouldFilterToRenderedFields || parentLinks.length > 0 || props.createAnotherLabel !== undefined) {
+if (props.statePath !== undefined || props.selection !== undefined || props.submitExtras !== undefined || props.submitArguments !== undefined || drawnInModal || shouldFilterToRenderedFields || parentLinks.length > 0 || props.createAnotherLabel !== undefined) {
     form.transform((data) => bodyFrom(data as Record<string, unknown>));
+}
+
+/**
+ * A live GET form submits itself as its values change: the visit carries them in the query and the
+ * page answers with every widget built for them. Debounced as Livewire's `wire:model.live` is, so
+ * a typed value sends once; a newer visit cancels one in flight, as any visit does.
+ */
+const LIVE_VISIT_DEBOUNCE = 150;
+const liveVisit = props.live === true && props.method === "get";
+let liveTimer: ReturnType<typeof setTimeout> | undefined;
+
+if (liveVisit) {
+    watch(
+        () => stringifyJson(form.data()),
+        () => {
+            clearTimeout(liveTimer);
+            liveTimer = setTimeout(() => submitNow(), LIVE_VISIT_DEBOUNCE);
+        },
+    );
+
+    onBeforeUnmount(() => clearTimeout(liveTimer));
 }
 
 // The one live-validation debounce for the whole form; a live field just
@@ -1354,6 +1383,9 @@ function sendSubmit(done: () => void): void {
 
     form.submit({
         preserveScroll: true,
+        // A live filters form stays as the reader left it, focus included, and each change replaces
+        // the history entry rather than stacking one per pick.
+        ...(liveVisit ? { preserveState: true, replace: true } : {}),
         onStart: () => {
             started = true;
         },
@@ -1444,7 +1476,7 @@ function sendSubmit(done: () => void): void {
             :class="stickyFooter ? 'bg-background sticky bottom-0 z-10 py-2' : ''"
             :data-oriel-sticky-footer="stickyFooter ? '' : undefined"
         >
-            <Button v-if="!props.hideSubmitAction" type="submit" class="w-fit" :disabled="form.processing || holding || waitingToSubmit">
+            <Button v-if="!props.hideSubmitAction && !liveVisit" type="submit" class="w-fit" :disabled="form.processing || holding || waitingToSubmit">
                 {{ submitLabel }}
             </Button>
             <!--
