@@ -119,7 +119,7 @@ it("draws neither a submit nor a close button when both are turned off, and both
     expect(count()).toEqual({ submits: 1, closes: 1 });
 });
 
-it("stays open on Escape when the author turned that dismissal off, and closes otherwise", async () => {
+it("stays open on Escape when the author turned that dismissal off, with its extra footer action drawn, and closes otherwise", async () => {
     const escape = () =>
         document.dispatchEvent(
             new KeyboardEvent("keydown", {
@@ -129,13 +129,24 @@ it("stays open on Escape when the author turned that dismissal off, and closes o
             }),
         );
 
+    // The playground's undismissable modal: no schema, one extra footer action.
     const guarded = mount(OrielModal, {
-        props: { node: modalNode({ closeByEscaping: false }), chrome },
+        props: {
+            node: {
+                type: "action",
+                props: { label: "Open an undismissable modal", action: "/notify", modal: { heading: "Finish this first", closeByEscaping: false } },
+                slots: { "modal-footer-actions": [{ type: "action", props: { label: "Save as draft", action: "/draft" } }] },
+            },
+            chrome,
+        },
     });
     await flushPromises();
+    const footerLabels = () => Array.from(panel()!.querySelectorAll('[data-slot="modal-footer-actions"] button'), (button) => button.textContent?.trim());
+    expect(footerLabels()).toEqual(["Save as draft"]);
     escape();
     await flushPromises();
     expect(panel()).not.toBeNull();
+    expect(footerLabels()).toEqual(["Save as draft"]);
     guarded.unmount();
     await nextTick();
 

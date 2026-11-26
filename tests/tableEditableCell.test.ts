@@ -67,6 +67,24 @@ describe("toggle cell", () => {
         expect(lastBody()).toEqual({ key: "7", column: "field", value: true });
     });
 
+    it("reads checked the moment it flips, while the request is still in flight, and after it settles", async () => {
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/tasks/cell" } }, { value: false });
+        const control = () => wrapper.get('[data-slot="table-edit-toggle"]');
+
+        expect(control().attributes("aria-checked")).toBe("false");
+
+        await control().trigger("click");
+        await settle();
+
+        expect(requests).toHaveLength(1);
+        expect(control().attributes("aria-checked")).toBe("true");
+
+        requests[0]!.respond(200, { value: true });
+        await settle();
+
+        expect(control().attributes("aria-checked")).toBe("true");
+    });
+
     it("carries the composed accessible name", () => {
         const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
 

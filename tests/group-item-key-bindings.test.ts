@@ -54,6 +54,26 @@ it("fires a group item's key binding with its menu closed, as a button's fires",
     expect(hoisted.visit.mock.calls[0]![0]).toBe("/projects/archive");
 });
 
+// The binding selects the item without drawing the menu. The positive control opens the menu by its
+// trigger, so the absent content is the binding's doing rather than a selector that never matches.
+it("leaves the menu closed when a group item's key binding fires", async () => {
+    await render(group([{ type: "action", props: { label: "Archive", url: "/projects/archive", keyBindings: ["mod+e"] } }]));
+    const trigger = document.body.querySelector<HTMLElement>('button[aria-haspopup="menu"]')!;
+
+    press("e", { metaKey: true });
+    await flushPromises();
+
+    expect(hoisted.visit).toHaveBeenCalledTimes(1);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull();
+
+    trigger.click();
+    await flushPromises();
+
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull();
+});
+
 it("fires an item in a submenu, and only the item whose binding was pressed", async () => {
     await render(
         group([

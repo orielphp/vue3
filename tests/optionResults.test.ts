@@ -13,12 +13,17 @@ import { nextTick, reactive } from "vue";
  */
 const state = vi.hoisted(() => ({ page: undefined as { props: { oriel: { createdOptions: unknown[] } } } | undefined }));
 
-vi.mock("@inertiajs/vue3", () => ({
-    usePage: () => state.page,
-    router: { visit: () => {} },
-    useForm: () => ({}),
-}));
+vi.mock("@inertiajs/vue3", async () => {
+    const { makeStubForm } = await import("./oriel-form-stub");
 
+    return {
+        usePage: () => state.page,
+        router: { visit: () => {} },
+        useForm: (method: string, url: string, data: Record<string, unknown>) => makeStubForm(method, url, data),
+    };
+});
+
+import OrielModal from "@/components/OrielModal.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import { useOrielModals } from "@/composables/orielModals";
 import { CREATED_OPTION_TOKEN_KEY, resetOptionResults } from "@/lib/optionResults";
@@ -113,6 +118,30 @@ describe("the created-option channel", () => {
 
         expect(modal?.submitLabel).toBe("Add it");
         expect(modal?.width).toBe("2xl");
+    });
+
+    // The whole chain the reader sees: the select's declared label reaches the drawn modal form's
+    // second submit, and an undeclared one draws no second submit.
+    it.each([
+        ["draws the declared create-another submit", "Create & create another", "Create & create another"],
+        ["draws no create-another submit when none is declared", undefined, null],
+    ])("%s in the create modal's form", async (_name, createAnotherLabel, drawn) => {
+        const wrapper = mountSelect({
+            createOption: { url: "/oriel-teams", label: "Create", heading: "New team", ...(createAnotherLabel ? { createAnotherLabel } : {}) },
+        });
+
+        await wrapper.find("[data-oriel-select-create]").trigger("click");
+
+        const modal = mount(OrielModal, {
+            props: { node: useOrielModals().stack.value[0]!.node, chrome: { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" } },
+        });
+        await nextTick();
+        const form = document.body.querySelector('[data-slot="dialog-content"] form');
+
+        expect(form).not.toBeNull();
+        expect(form!.querySelector('[data-slot="create-another"]')?.textContent?.trim() ?? null).toBe(drawn);
+
+        modal.unmount();
     });
 
     it("omits width entirely when none is declared, so the modal keeps its own default", async () => {

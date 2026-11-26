@@ -219,4 +219,37 @@ describe("the manager as a table feeds it", () => {
         // Only the toggleable member is listed, and it is off.
         expect([...surface().querySelectorAll('[data-slot="table-column-toggle"]')].map((node) => `${node.getAttribute("data-column-key")}:${checked(node as HTMLElement)}`)).toEqual(["net:false"]);
     });
+
+    it("reveals a hidden-by-default column once it is picked in the drawn manager and applied", async () => {
+        const wrapper = mount(OrielTable, {
+            attachTo: document.body,
+            props: {
+                id: "users",
+                columns: [
+                    { key: "name", label: "Name" },
+                    { key: "subscribed", label: "Subscribed", toggleable: true, toggledHiddenByDefault: true },
+                ],
+                rows: [{ _key: "1", name: "Ada", subscribed: true }],
+                pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] },
+            },
+        });
+
+        attached.push(wrapper);
+        const header = () => wrapper.find('th[data-oriel-col-key="subscribed"]');
+
+        expect(header().exists()).toBe(false);
+
+        const trigger = wrapper.find('[data-slot="table-column-manager-trigger"]');
+        await trigger.trigger("pointerdown", { button: 0 });
+        await trigger.trigger("click");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await click(member("subscribed"));
+
+        // Staged behind Apply, so the header has not moved yet.
+        expect(header().exists()).toBe(false);
+
+        await apply();
+
+        expect(header().text()).toBe("Subscribed");
+    });
 });

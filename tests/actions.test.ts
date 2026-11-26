@@ -141,7 +141,7 @@ describe("OrielAction confirmation", () => {
         wrapper.unmount();
     });
 
-    it("fires nothing when cancelled", async () => {
+    it("closes the dialog and fires nothing when cancelled", async () => {
         const wrapper = mount(OrielAction, { props: { node: confirmNode() }, attachTo: document.body });
 
         await wrapper.get("button").trigger("click");
@@ -150,6 +150,8 @@ describe("OrielAction confirmation", () => {
         (document.body.querySelector('[data-slot="alert-dialog-cancel"]') as HTMLElement).click();
         await flushPromises();
 
+        expect(document.body.querySelector('[data-slot="alert-dialog-content"]')).toBeNull();
+        expect(wrapper.get("button").attributes("aria-expanded")).toBe("false");
         expect(visit).not.toHaveBeenCalled();
 
         wrapper.unmount();
