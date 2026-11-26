@@ -356,6 +356,8 @@ onMounted(() => {
         <OrielConfirmDialog
             :heading="activeConfirmText.heading"
             :description="activeConfirmText.description"
+            :icon="activeConfirmText.icon"
+            :icon-color="activeConfirmText.iconColor ?? (activeConfirm ? actionProps(activeConfirm).color : undefined)"
             :submit-label="activeConfirmText.submitLabel"
             :cancel-label="activeConfirmText.cancelLabel"
             :hide-cancel-action="activeConfirmText.cancelAction === false"

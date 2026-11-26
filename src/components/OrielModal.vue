@@ -9,6 +9,7 @@ import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, 
 import { LoaderCircle, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
+import OrielModalIcon from "@/components/OrielModalIcon.vue";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
@@ -448,6 +449,7 @@ onMounted(load);
                 :class="[slideOver ? 'p-0' : '', stickyHeader ? 'bg-background sticky top-0 z-10' : '']"
                 :data-oriel-sticky-header="stickyHeader ? '' : undefined"
             >
+                <OrielModalIcon v-if="modal.icon" :icon="modal.icon" :color="modal.iconColor ?? (props.node.props?.color as string | undefined)" />
                 <component :is="slideOver ? SheetTitle : DialogTitle">{{ heading }}</component>
                 <component :is="slideOver ? SheetDescription : DialogDescription" v-if="description">{{ description }}</component>
                 <component :is="slideOver ? SheetDescription : DialogDescription" v-else class="sr-only">{{ heading }}</component>

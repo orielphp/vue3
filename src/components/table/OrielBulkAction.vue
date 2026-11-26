@@ -97,6 +97,8 @@ function fire(): void {
         <OrielConfirmDialog
             :heading="modal?.heading"
             :description="description"
+            :icon="modal?.icon"
+            :icon-color="modal?.iconColor ?? actionProps.color"
             :submit-label="modal?.submitLabel"
             :cancel-label="modal?.cancelLabel"
             :surface="surface"

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { SurfaceColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
+import OrielModalIcon from "./OrielModalIcon.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 
 // The shared confirm dialog content, mounted inside each adapter's AlertDialog shell
@@ -23,6 +24,9 @@ import OrielNodeRenderer from "./OrielNodeRenderer";
 const props = defineProps<{
     heading?: string;
     description?: string;
+    /** modalIcon() and its colour, already defaulted to the action's colour by the caller. */
+    icon?: string;
+    iconColor?: string;
     submitLabel?: string;
     cancelLabel?: string;
     /**
@@ -92,6 +96,7 @@ const emit = defineEmits<{ confirm: [] }>();
 <template>
     <AlertDialogContent>
         <AlertDialogHeader>
+            <OrielModalIcon v-if="props.icon" :icon="props.icon" :color="props.iconColor" />
             <AlertDialogTitle>{{ props.heading ?? "Are you sure?" }}</AlertDialogTitle>
             <AlertDialogDescription v-if="props.description">{{ props.description }}</AlertDialogDescription>
             <AlertDialogDescription v-else class="sr-only">Please confirm this action.</AlertDialogDescription>

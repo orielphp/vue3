@@ -21,6 +21,9 @@ export interface OrielActionModal {
     description?: string;
     submitLabel?: string;
     cancelLabel?: string;
+    // modalIcon() and modalIconColor(); the colour defaults to the action's (ADR-0160).
+    icon?: string;
+    iconColor?: string;
     width?: string;
     // prefill is a fetch marker (true fetches the action's own url, a string a custom one), and
     // keepOpen holds a form modal open after a successful submit. Both absent by default.

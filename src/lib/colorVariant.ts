@@ -195,3 +195,17 @@ export function tagSurfaceClass(color: string | undefined): string {
 
     return TAG_SURFACE_CLASS.secondary as string;
 }
+
+/**
+ * A modal icon's tinted disc (ADR-0160): the callout tint behind a coloured glyph, `primary` by
+ * default as in v5. An unknown name falls back to the muted disc with a dev-mode warning.
+ */
+export function modalIconClass(color: string | undefined): string {
+    const resolved = color ?? "primary";
+
+    if (resolved === "primary") {
+        return `${CALLOUT_CLASS.primary} text-primary`;
+    }
+
+    return `${CALLOUT_CLASS[resolved] ?? "bg-muted"} ${textColor(resolved, "modal icon")}`;
+}

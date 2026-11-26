@@ -278,6 +278,8 @@ function act(): void {
         <OrielConfirmDialog
             :heading="modal?.heading"
             :description="modal?.description"
+            :icon="modal?.icon"
+            :icon-color="modal?.iconColor ?? actionProps.color"
             :submit-label="modal?.submitLabel"
             :cancel-label="modal?.cancelLabel"
             :hide-cancel-action="modal?.cancelAction === false"
