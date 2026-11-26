@@ -526,8 +526,12 @@ onMounted(load);
                     </OrielForm>
                 </div>
 
-                <div v-else-if="footerActions.length > 0" class="flex flex-wrap items-center gap-2" data-slot="modal-footer-actions">
+                <!-- A read only body still closes from its footer, as v5's ViewAction does with Close. -->
+                <div v-else-if="footerActions.length > 0 || hasCancelAction" class="flex flex-wrap items-center gap-2" data-slot="modal-footer-actions">
                     <OrielNodeRenderer v-for="(actionNode, index) in footerActions" :key="actionNode.key ?? index" :node="actionNode" />
+                    <Button v-if="hasCancelAction" type="button" variant="outline" class="w-fit" data-slot="modal-cancel" @click="onOpenChange(false)">
+                        {{ cancelLabel }}
+                    </Button>
                 </div>
 
                 <div v-if="modalContentFooter.length > 0" class="flex flex-col gap-4" data-slot="modal-content-footer">

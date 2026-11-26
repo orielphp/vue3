@@ -95,4 +95,25 @@ describe("OrielModal form modal Cancel", () => {
         expect(cancelButton()).toBeNull();
         withWizard.unmount();
     });
+
+    it("draws the Close of a read only modal in its footer, as v5's ViewAction, and none under modalCancelAction(false)", async () => {
+        const view: OrielNode = { type: "action", props: { label: "View", modal: { submitAction: false, cancelLabel: "Close" } }, slots: { "modal-content": [{ type: "text", props: { content: "Body" } }] } };
+        const wrapper = mount(OrielModal, { props: { node: view, chrome }, attachTo: document.body });
+        await nextTick();
+
+        const close = cancelButton();
+        expect(close?.textContent?.trim()).toBe("Close");
+
+        close!.click();
+        vi.advanceTimersByTime(150);
+        await nextTick();
+
+        expect(wrapper.emitted("close")).toHaveLength(1);
+        wrapper.unmount();
+
+        const removed = mount(OrielModal, { props: { node: { ...view, props: { ...view.props, modal: { submitAction: false, cancelAction: false } } }, chrome }, attachTo: document.body });
+        await nextTick();
+        expect(cancelButton()).toBeNull();
+        removed.unmount();
+    });
 });

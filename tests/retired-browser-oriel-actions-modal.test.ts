@@ -142,11 +142,12 @@ it("stays open on Escape when the author turned that dismissal off, with its ext
     });
     await flushPromises();
     const footerLabels = () => Array.from(panel()!.querySelectorAll('[data-slot="modal-footer-actions"] button'), (button) => button.textContent?.trim());
-    expect(footerLabels()).toEqual(["Save as draft"]);
+    // Its Cancel is drawn after the extra action, as v5's footer draws it (ADR-0162).
+    expect(footerLabels()).toEqual(["Save as draft", "Cancel"]);
     escape();
     await flushPromises();
     expect(panel()).not.toBeNull();
-    expect(footerLabels()).toEqual(["Save as draft"]);
+    expect(footerLabels()).toEqual(["Save as draft", "Cancel"]);
     guarded.unmount();
     await nextTick();
 
