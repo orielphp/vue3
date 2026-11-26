@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import { computed, ref, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
@@ -61,19 +61,27 @@ const matchedDial = computed<string | undefined>(() => {
     return byLengthDescending.value.find((country) => model.value.startsWith(country.dial))?.dial;
 });
 
+/** The reader's last pick, which an empty number cannot carry in the value. */
+const picked = ref<string | undefined>();
+
 /**
- * The country the picker shows. A shared dial code resolves to `defaultCountry` when it is one of
- * the sharers, else the first in the list, the rule core applies server side.
+ * The country the picker shows. A shared dial code resolves to the reader's pick, then to
+ * `defaultCountry` when it is one of the sharers, else the first in the list, the rule core
+ * applies server side.
  */
 const selectedCountry = computed<string>({
     get() {
         const dial = matchedDial.value;
 
         if (dial === undefined) {
-            return fallbackCountry.value;
+            return picked.value ?? fallbackCountry.value;
         }
 
         const sharers = countries.value.filter((country) => country.dial === dial);
+
+        if (picked.value !== undefined && sharers.some((country) => country.value === picked.value)) {
+            return picked.value;
+        }
 
         if (props.defaultCountry !== undefined && sharers.some((country) => country.value === props.defaultCountry)) {
             return props.defaultCountry;
@@ -87,6 +95,8 @@ const selectedCountry = computed<string>({
         if (dial === undefined) {
             return;
         }
+
+        picked.value = code;
 
         // Changing the country re-dials the same national number rather than clearing it, which is
         // what correcting a wrong flag means.
