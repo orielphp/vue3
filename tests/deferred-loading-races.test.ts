@@ -71,13 +71,11 @@ beforeEach(() => {
         },
     } as never);
 
+    start({ envelope: envelopeWith(withheldTable("projects")), regions: { feed: [withheldTable("feed")] } }, simulateNodes);
+});
+
+function start(initial: Record<string, unknown>, onResponse: () => void): void {
     window.history.replaceState({}, "", "/oriel-defer-loading");
-
-    const initial = {
-        envelope: envelopeWith(withheldTable("projects")),
-        regions: { feed: [withheldTable("feed")] },
-    };
-
     current = initial;
 
     router.init({
@@ -86,10 +84,10 @@ beforeEach(() => {
         swapComponent: async ({ page }: { page: { props: Record<string, unknown> } }) => {
             current = page.props;
             registry.responded();
-            simulateNodes();
+            onResponse();
         },
     } as never);
-});
+}
 
 describe("a follow-up Inertia cancels is asked for again", () => {
     it("re-asks for a region's table after a reactive post to another path cancelled its follow-up (finding 1)", async () => {
@@ -173,4 +171,71 @@ describe("the waiting set is per scope", () => {
 
         expect(sent.map(partialData)).toEqual(["envelope", "regions.live"]);
     });
+});
+
+describe("a tab asked for while another envelope follow-up is in flight", () => {
+    // The suspected loss behind a flaky browser run: the totals section's follow-up is in flight
+    // when the chosen tab asks for its own. Each answer order still fills the tab, because an older
+    // answer that still withholds it gives the tab a new node, which renews its ask.
+    const section = (key: string, filled: boolean) =>
+        filled ? { type: "section", key, children: [{ type: "text", props: { content: key } }] } : { type: "section", key, props: { withheld: "load" } };
+    const envelope = (totals: boolean, budget: boolean) => ({ protocol: 1, schema: { type: "stack", children: [section("totals", totals), section("budget", budget)] } });
+    const isWithheld = (key: string) => JSON.stringify(current.envelope).includes(`"key":"${key}","props":{"withheld"`);
+
+    for (const order of ["older first", "newer first", "older, then newer later", "newer, then older later"]) {
+        it(`fills the tab when the answers land ${order}`, async () => {
+            // What OrielWithheldContent does on screen: a new node while still withheld renews the ask.
+            let seen: unknown;
+
+            start({ envelope: envelope(false, false) }, () => {
+                const changed = current.envelope !== seen;
+
+                seen = current.envelope;
+
+                for (const key of ["totals", "budget"]) {
+                    if (!isWithheld(key)) {
+                        registry.arrived(key);
+                    } else if (changed || registry.isOwed(key)) {
+                        registry.request(key, ["envelope"], changed);
+                    }
+                }
+            });
+            seen = current.envelope;
+
+            registry.request("totals", ["envelope"]);
+            await ticks();
+            registry.request("budget", ["envelope"]);
+            await ticks();
+
+            const [older, newer] = live("envelope");
+            const answerOlder = () => respond(older!, { envelope: envelope(true, false) });
+            const answerNewer = () => respond(newer!, { envelope: envelope(true, true) });
+
+            if (order === "older first") {
+                answerOlder();
+                answerNewer();
+            } else if (order === "newer first") {
+                answerNewer();
+                answerOlder();
+            } else if (order === "older, then newer later") {
+                answerOlder();
+                await ticks();
+                answerNewer();
+            } else {
+                answerNewer();
+                await ticks();
+                answerOlder();
+            }
+
+            await ticks();
+
+            for (const renewed of live("envelope").filter((entry) => entry !== older && entry !== newer)) {
+                respond(renewed, { envelope: envelope(true, true) });
+            }
+
+            await ticks();
+
+            expect(isWithheld("budget")).toBe(false);
+        });
+    }
 });
