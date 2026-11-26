@@ -596,9 +596,10 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
         </ul>
 
         <!--
-          Table mode: a semantic table at every viewport. v5 reshapes its rows into stacked cards
-          below xl, losing table semantics, which is also why its hiddenLabel() advice erases the
-          mobile view's labels. Oriel keeps the table and scrolls it in its own box.
+          Table mode: a table from the xl container width up and, below it, one stacked card per
+          row with each field's label shown, as v5's table repeater (`repeater.css`, the
+          `@container` block) reshapes it, so a phone sees every column rather than a sideways
+          scroll that cut them off.
         -->
         <!--
           [contain:layout] is load-bearing beside overflow-x: Chromium propagates a table's layout
@@ -608,7 +609,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
         -->
         <div
             v-else-if="renderedItems.length > 0"
-            class="text-foreground border-input overflow-x-auto rounded-lg border [contain:layout]"
+            class="text-foreground border-input @container overflow-x-auto rounded-lg border [contain:layout]"
             data-slot="oriel-repeater-table-wrap"
         >
             <!--
@@ -617,8 +618,8 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
               hold. max-content keeps every cell at its intrinsic width and hands the overflow to
               the wrapper; at desktop widths w-full wins.
             -->
-            <table class="w-full min-w-max text-sm" data-slot="oriel-repeater-table">
-                <thead>
+            <table class="block w-full text-sm @xl:table @xl:min-w-max" data-slot="oriel-repeater-table">
+                <thead class="hidden @xl:table-header-group">
                     <tr class="border-input border-b">
                         <th v-if="hasReorder" scope="col" class="w-10 p-2">
                             <span class="sr-only">{{ tr("reorder_column") }}</span>
@@ -638,11 +639,11 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                         </th>
                     </tr>
                 </thead>
-                <tbody ref="list">
+                <tbody ref="list" class="block @xl:table-row-group">
                     <tr
                         v-for="entry in renderedItems"
                         :key="entry.item.id"
-                        class="border-input border-b last:border-b-0"
+                        class="border-input grid gap-4 border-b p-4 last:border-b-0 @xl:table-row @xl:p-0"
                         data-slot="oriel-repeater-item"
                         :data-item-id="entry.item.id"
                     >
@@ -651,7 +652,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                           below their visually hidden label's row: 12px of cell padding plus an 8px
                           gap above a 32px input.
                         -->
-                        <td v-if="hasReorder" class="px-2 pt-5.5 pb-2 align-top">
+                        <td v-if="hasReorder" class="block @xl:table-cell @xl:px-2 @xl:pt-5.5 @xl:pb-2 @xl:align-top">
                             <OrielItemReorder
                                 kind="repeater"
                                 class="h-7"
@@ -674,7 +675,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                         <td
                             v-for="(cell, columnIndex) in cellsFor(entry)"
                             :key="columnIndex"
-                            class="p-3"
+                            class="block @xl:table-cell @xl:p-3 [&_[data-slot=field-label]]:not-sr-only! @xl:[&_[data-slot=field-label]]:sr-only!"
                             :class="[
                                 alignmentClass(tableColumns[columnIndex]?.alignment),
                                 cellVerticalAlignmentClass(tableColumns[columnIndex]?.verticalAlignment),
@@ -693,7 +694,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                                 />
                             </template>
                         </td>
-                        <td v-if="hasActionsColumn" class="px-2 pt-5 pb-2 align-top">
+                        <td v-if="hasActionsColumn" class="block @xl:table-cell @xl:px-2 @xl:pt-5 @xl:pb-2 @xl:align-top">
                             <div class="flex justify-end gap-1">
                                 <OrielNodeRenderer
                                     v-for="(hiddenNode, hiddenIndex) in hiddenNodesFor(entry)"

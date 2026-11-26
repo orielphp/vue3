@@ -1395,6 +1395,23 @@ describe("table mode (ADR-0064 D2)", () => {
         };
     }
 
+    // ADR-0161 member 6. happy-dom evaluates no container query, so this pins the class contract
+    // v5's repeater.css draws; the geometry at phone width is the playground browser test's.
+    it("stacks each row as a card with its labels shown below the xl container width, and is a table from it up", () => {
+        const { wrapper } = mountRepeater(tableNode([{ item: "Venue", amount: "1200" }]));
+        const classes = (selector: string) => wrapper.find(selector).classes();
+
+        expect(wrapper.find('[data-slot="oriel-repeater-table-wrap"]').classes()).toContain("@container");
+        expect(classes('[data-slot="oriel-repeater-table"]')).toEqual(expect.arrayContaining(["block", "@xl:table"]));
+        expect(classes('[data-slot="oriel-repeater-table"] thead')).toEqual(["hidden", "@xl:table-header-group"]);
+        expect(classes('[data-slot="oriel-repeater-item"]')).toEqual(expect.arrayContaining(["grid", "@xl:table-row"]));
+        expect(classes('[data-slot="oriel-repeater-cell"]')).toEqual(
+            expect.arrayContaining(["block", "@xl:table-cell", "[&_[data-slot=field-label]]:not-sr-only!", "@xl:[&_[data-slot=field-label]]:sr-only!"]),
+        );
+        // The label the card shows is the one the table hides: still in the cell, sr-only at xl.
+        expect(wrapper.find('[data-slot="oriel-repeater-cell"] [data-slot="field-label"]').classes()).toContain("sr-only");
+    });
+
     it("is submit-neutral: the committed payload matches the stacked rendering's exactly", () => {
         const rows = [
             { item: "Venue", amount: "1200" },
