@@ -24,7 +24,8 @@ import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
-import { orielFormSaveKey } from "@/composables/orielForm";
+import { orielFormKey, orielFormSaveKey } from "@/composables/orielForm";
+import { orielItemActionKey } from "@/composables/orielItemAction";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useFocusReturn } from "@/composables/orielFocusReturn";
 import { useOrielHotkeysFor } from "@/composables/orielHotkeys";
@@ -179,9 +180,23 @@ const formSave = inject(orielFormSaveKey, undefined);
 const busy = computed(() => processing.value || (formSave?.saving.value ?? false));
 const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, processing);
 
+const form = inject(orielFormKey, undefined);
+const item = inject(orielItemActionKey, undefined);
+
 function act(target: OrielActionProps): void {
     if (target.savesForm === true && formSave !== undefined) {
         formSave.save();
+
+        return;
+    }
+
+    // A state writing item is the form's round trip, as its button is (ADR-0159, ADR-0160).
+    if (target.writesState !== undefined) {
+        if (item !== undefined) {
+            item.fire(target, processing);
+        } else {
+            form?.callAction?.(target.writesState);
+        }
 
         return;
     }

@@ -141,4 +141,29 @@ describe("an action writing form state", () => {
         open.mockRestore();
         wrapper.unmount();
     });
+
+    // ADR-0160 member 8: a group item writing state takes the same round trip as a button.
+    it("sends the round trip from a state writing item in an action group, once confirmed", async () => {
+        const grouped = form();
+        grouped.children![0]!.slots = {
+            "after-header": [{ type: "action-group", props: { label: "More", translations: { openMenu: "Open menu" } }, children: [{ ...reset, props: { ...reset.props, label: "Reset items" } }] }],
+        };
+        const wrapper = mount(OrielNodeRenderer, { props: { node: grouped }, attachTo: document.body });
+        await flushPromises();
+        hoisted.post.mockClear();
+
+        buttons(wrapper, "More")[0]!.element.click();
+        await flushPromises();
+        [...document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((entry) => entry.textContent?.trim() === "Reset items")!.click();
+        await flushPromises();
+
+        expect(hoisted.post).not.toHaveBeenCalled();
+
+        [...document.body.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Confirm")!.click();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(lastBody()).toMatchObject({ [REACTIVE_CALL]: { action: "reset" } });
+        wrapper.unmount();
+    });
 });
