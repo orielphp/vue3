@@ -954,6 +954,49 @@ describe("a live field inside an item", () => {
 });
 
 /**
+ * ADR-0158: a removal changes what every other row's siblings hold, so a server-computed option
+ * state (disableOptionsWhenSelectedInSiblingRepeaterItems) would stay stale until the next pick.
+ * When anything in the field is live, the removal asks the form for a hookless re-evaluation.
+ */
+describe("removing an item from a field holding a live field", () => {
+    function liveTitles(rows: Array<Record<string, string>>): OrielNode {
+        const node = repeaterNode(rows);
+        const markLive = (item: OrielNode): void => {
+            item.children![0]!.props!.live = true;
+        };
+
+        node.children!.forEach(markLive);
+        node.slots!.template!.forEach(markLive);
+
+        return node;
+    }
+
+    it("asks the form to re-evaluate once", async () => {
+        const form = stubForm();
+        let asked = 0;
+        const { wrapper } = mountRepeater(liveTitles([{ title: "A" }, { title: "B" }]), { ...form, reevaluate: () => asked++ });
+
+        await nextTick();
+        await items(wrapper)[0]!.find('[aria-label="Remove item 1"]').trigger("click");
+
+        expect(items(wrapper)).toHaveLength(1);
+        expect(asked).toBe(1);
+    });
+
+    it("asks nothing when no field in it is live", async () => {
+        const form = stubForm();
+        let asked = 0;
+        const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]), { ...form, reevaluate: () => asked++ });
+
+        await nextTick();
+        await items(wrapper)[0]!.find('[aria-label="Remove item 1"]').trigger("click");
+
+        expect(items(wrapper)).toHaveLength(1);
+        expect(asked).toBe(0);
+    });
+});
+
+/**
  * The name a live() field in an added row is found under. The wire carries one expanded item per
  * row the server knew about plus the blank template, so an added row's field name was never
  * emitted, and the name-keyed live modifiers cannot find it without the template name.

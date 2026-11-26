@@ -801,6 +801,7 @@ const context: OrielFormContext = {
         onLiveChange(name);
         onSaveChange(name);
     },
+    reevaluate: () => reevaluate(null),
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
     // Aggregates a compound field's own error with any dotted child errors
     // Laravel emits (tags.1, settings.apiKey), so a child-key failure surfaces

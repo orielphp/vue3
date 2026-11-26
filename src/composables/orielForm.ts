@@ -18,6 +18,12 @@ export interface OrielFormContext {
      */
     liveChanged?(name: string): void;
     /**
+     * A re-evaluation no field's change caused, so no afterStateUpdated hook runs: an item
+     * collection asks for it after a removal, which changes what every remaining row's siblings
+     * hold (ADR-0158). Optional so a forwarding context need not invent one.
+     */
+    reevaluate?(): void;
+    /**
      * The field was left, by its own name. Two features want the blur and each has its own rule:
      * `live()` asks Precognition to validate, and `savesOnChange(onBlur: true)` commits the form.
      * The adapter reports the blur and the form decides what it means, as for the change event in

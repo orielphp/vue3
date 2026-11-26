@@ -2,6 +2,7 @@ import { computed, inject, type Ref, ref, watch } from "vue";
 import { orielFormKey, type OrielFormContext, useOrielField } from "@/composables/orielForm";
 import { deepCloneRow, expandedItems, orphanedErrorKeys, submittedKeyFor } from "@/lib/itemFields";
 import { stringifyJson } from "@/lib/json";
+import { collectLiveModifiers } from "@/lib/formScan";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -454,6 +455,12 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         items.value = nextItems;
         rows.value = rows.value.filter((_, index) => index !== position);
         commit();
+
+        // A removal changes every remaining row's siblings, which a live field's server-computed
+        // state may read (ADR-0158).
+        if (collectLiveModifiers(options.node()).size > 0) {
+            parent?.reevaluate?.();
+        }
     }
 
     function move(from: number, to: number): void {
