@@ -1406,10 +1406,33 @@ describe("table mode (ADR-0064 D2)", () => {
         expect(classes('[data-slot="oriel-repeater-table"] thead')).toEqual(["hidden", "@xl:table-header-group"]);
         expect(classes('[data-slot="oriel-repeater-item"]')).toEqual(expect.arrayContaining(["grid", "@xl:table-row"]));
         expect(classes('[data-slot="oriel-repeater-cell"]')).toEqual(
-            expect.arrayContaining(["block", "@xl:table-cell", "[&_[data-slot=field-label]]:not-sr-only!", "@xl:[&_[data-slot=field-label]]:sr-only!"]),
+            expect.arrayContaining(["block", "@xl:table-cell", "[&_[data-slot=field-label].sr-only]:not-sr-only!", "@xl:[&_[data-slot=field-label].sr-only]:sr-only!"]),
         );
         // The label the card shows is the one the table hides: still in the cell, sr-only at xl.
         expect(wrapper.find('[data-slot="oriel-repeater-cell"] [data-slot="field-label"]').classes()).toContain("sr-only");
+    });
+
+    // The cell's arbitrary variants reach every field-label below the cell, and a radio's option
+    // labels are field-labels too: they must stay visible in the table, so only the field's own
+    // (sr-only) label is shown on the card and hidden again at xl.
+    it("shows and hides only the cell field's own label, never a radio's option labels", () => {
+        const node = tableNode([{ item: "Venue" }], { rowNames: [["item"]] });
+        node.children![0]!.children!.push({ type: "radio", props: { name: "lines.0.kind", label: "Kind", options: [{ value: "a", label: "Alpha" }] } });
+        node.slots = { template: [{ type: "repeater-item", children: [...node.children![0]!.children!] }] };
+        node.props!.tableColumns = [{ label: "Item" }, { label: "Kind" }];
+        const { wrapper } = mountRepeater(node);
+
+        const cells = wrapper.findAll('[data-slot="oriel-repeater-cell"]');
+        const reached = cells.flatMap((cell) =>
+            cell.classes().flatMap((name) => {
+                const variant = /^(?:@xl:)?\[&_(.+)\]:(?:not-)?sr-only!$/.exec(name);
+
+                return variant === null ? [] : Array.from(cell.element.querySelectorAll(variant[1]!.replaceAll("_", " "))).map((label) => label.textContent?.trim());
+            }),
+        );
+
+        expect(reached).toContain("Kind");
+        expect(reached).not.toContain("Alpha");
     });
 
     it("is submit-neutral: the committed payload matches the stacked rendering's exactly", () => {

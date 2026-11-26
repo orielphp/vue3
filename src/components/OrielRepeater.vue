@@ -675,7 +675,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                         <td
                             v-for="(cell, columnIndex) in cellsFor(entry)"
                             :key="columnIndex"
-                            class="block @xl:table-cell @xl:p-3 [&_[data-slot=field-label]]:not-sr-only! @xl:[&_[data-slot=field-label]]:sr-only!"
+                            class="block @xl:table-cell @xl:p-3 [&_[data-slot=field-label].sr-only]:not-sr-only! @xl:[&_[data-slot=field-label].sr-only]:sr-only!"
                             :class="[
                                 alignmentClass(tableColumns[columnIndex]?.alignment),
                                 cellVerticalAlignmentClass(tableColumns[columnIndex]?.verticalAlignment),
