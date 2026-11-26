@@ -12,7 +12,7 @@ import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
-import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
+import { type CollectionItem, type ItemActionOverrides, useItemCollection } from "@/composables/orielItemCollection";
 import { useItemActions } from "@/composables/orielItemActions";
 import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import { gridColumnsClasses } from "@/lib/gridClasses";
@@ -203,7 +203,7 @@ const collection = useItemCollection({
     disabled: () => props.disabled === true,
     minItems: () => props.minItems,
     maxItems: () => props.maxItems,
-    describe: (node) => ({ nodes: node.children ?? [], label: labelOf(node), blockType: blockTypeOf(node) }),
+    describe: (node) => ({ nodes: node.children ?? [], label: labelOf(node), blockType: blockTypeOf(node), actionOverrides: node.props?.itemActions as ItemActionOverrides | undefined }),
     newRow: (template) => rowFor(template),
     seedRow: (node) => rowFor(node),
     // A prefilled modal or a reset delivers rows with no wire node, so each row's `type` picks the
@@ -215,7 +215,7 @@ const collection = useItemCollection({
 
         return template === undefined
             ? { nodes: [], blockType }
-            : { nodes: template.children ?? [], label: labelOf(template), blockType };
+            : { nodes: template.children ?? [], label: labelOf(template), blockType, actionOverrides: template.props?.itemActions as ItemActionOverrides | undefined };
     },
     removedNotice: (position, message) => {
         const heading = tr("removed_item", { position: String(position + 1) });
@@ -475,6 +475,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                             v-if="hasItemActions"
                             :actions="itemActions"
                             :position="entry.position"
+                            :overrides="entry.item.actionOverrides"
                             :disabled="disabled === true"
                             :on-fire="fireItemAction"
                         />

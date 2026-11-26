@@ -1,0 +1,144 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ post: vi.fn(), forms: [] as unknown[] }));
+
+vi.mock("@inertiajs/vue3", async () => {
+    const { makeStubForm } = await import("./oriel-form-stub");
+
+    return {
+        useForm: (method: string, url: string, data: Record<string, unknown>) => {
+            const form = makeStubForm(method, url, data);
+            hoisted.forms.push(form);
+
+            return form;
+        },
+        usePage: () => ({ props: {} }),
+        router: { post: hoisted.post, reload: vi.fn(), visit: vi.fn(), get: vi.fn() },
+    };
+});
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { REACTIVE_CALL, REACTIVE_KEY } from "@/protocol";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+/**
+ * Actions whose closure writes form state: the click is the form's reactive round trip naming the
+ * action (and, for an item action, its field and item), never a post to a route.
+ */
+
+function input(name: string, value = ""): OrielNode {
+    return { type: "text-input", props: { name, label: name, default: value } };
+}
+
+function item(index: string, product: string, itemActions?: Record<string, unknown>): OrielNode {
+    return {
+        type: "repeater-item",
+        ...(itemActions === undefined ? {} : { props: { itemActions } }),
+        children: [input(`items.${index}.product_id`, product), input(`items.${index}.unit_price`)],
+    };
+}
+
+const reset: OrielNode = {
+    type: "action",
+    key: "reset",
+    props: { label: "Reset", color: "danger", writesState: "reset", confirm: true, modal: { heading: "Are you sure?", submitLabel: "Confirm", cancelLabel: "Cancel" } },
+};
+
+function form(): OrielNode {
+    return {
+        type: "form",
+        props: { action: "/orders", reactive: "/orders/_oriel/reactive" },
+        children: [
+            {
+                type: "section",
+                props: { heading: "Order items" },
+                slots: { "after-header": [reset] },
+                children: [
+                    {
+                        type: "repeater",
+                        props: { name: "items", label: "Items", translations: {} },
+                        children: [item("0", "7", { "open-product": { url: "/products/7/edit" } }), item("1", "", { "open-product": { hidden: true } })],
+                        slots: {
+                            template: [item("*", "", { "open-product": { hidden: true } })],
+                            "item-actions": [
+                                { type: "action", key: "open-product", props: { label: "Open product", urlInNewTab: true } },
+                                { type: "action", key: "clear-price", props: { label: "Clear price", writesState: "clear-price" } },
+                            ],
+                        },
+                    },
+                ],
+            },
+        ],
+    };
+}
+
+function lastBody(): Record<string, unknown> {
+    return (hoisted.post.mock.calls.at(-1)![1] as Record<string, Record<string, unknown>>)[REACTIVE_KEY]!;
+}
+
+function buttons(wrapper: ReturnType<typeof mount>, label: string) {
+    return wrapper.findAll("button").filter((button) => button.text().trim() === label);
+}
+
+beforeEach(() => {
+    hoisted.post.mockReset();
+    hoisted.forms.length = 0;
+    document.body.innerHTML = "";
+});
+
+describe("an action writing form state", () => {
+    it("sends the form's round trip naming a section header action once it is confirmed", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: form() }, attachTo: document.body });
+        await flushPromises();
+        hoisted.post.mockClear();
+
+        await buttons(wrapper, "Reset")[0]!.trigger("click");
+        await flushPromises();
+
+        // The confirmation holds the click: nothing has left yet.
+        expect(hoisted.post).not.toHaveBeenCalled();
+
+        [...document.body.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Confirm")!.click();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(hoisted.post.mock.calls[0]![0]).toBe("/orders/_oriel/reactive");
+        expect(lastBody()).toMatchObject({ updated: null, [REACTIVE_CALL]: { action: "reset" }, state: { items: [{ product_id: "7" }, { product_id: "" }] } });
+        wrapper.unmount();
+    });
+
+    it("names the field and the item an item action was clicked in", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: form() }, attachTo: document.body });
+        await flushPromises();
+        hoisted.post.mockClear();
+
+        await buttons(wrapper, "Clear price")[1]!.trigger("click");
+        await flushPromises();
+
+        expect(lastBody()).toMatchObject({ [REACTIVE_CALL]: { action: "clear-price", field: "items", item: 1 } });
+        wrapper.unmount();
+    });
+
+    it("draws an item action where its item answers it visible, with the url that item answered", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: form() }, attachTo: document.body });
+        await flushPromises();
+
+        const actions = wrapper.findAll('[data-slot="oriel-item-actions"]');
+
+        // Row 0 draws Open product; row 1, blank, does not. Clear price is in both.
+        expect(actions[0]!.text()).toContain("Open product");
+        expect(actions[1]!.text()).not.toContain("Open product");
+        expect(actions[1]!.text()).toContain("Clear price");
+
+        const open = vi.spyOn(window, "open").mockImplementation(() => null);
+        await buttons(wrapper, "Open product")[0]!.trigger("click");
+
+        expect(open).toHaveBeenCalledWith("/products/7/edit", "_blank", "noopener");
+        open.mockRestore();
+        wrapper.unmount();
+    });
+});

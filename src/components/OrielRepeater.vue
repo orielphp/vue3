@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
-import { type CollectionItem, useItemCollection } from "@/composables/orielItemCollection";
+import { type CollectionItem, type ItemActionOverrides, useItemCollection } from "@/composables/orielItemCollection";
 import { useItemActions } from "@/composables/orielItemActions";
 import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import { precognitionPatterns, rowFromNodes, simpleRowValue, templateItem, withIndex } from "@/lib/itemFields";
@@ -183,6 +183,7 @@ const collection = useItemCollection<unknown>({
             typeof node.props?.recordKey === "string" || typeof node.props?.recordKey === "number" || typeof node.props?.recordKey === "bigint"
                 ? node.props.recordKey
                 : undefined,
+        actionOverrides: node.props?.itemActions as ItemActionOverrides | undefined,
     }),
     newRow: (template) =>
         simple.value ? simpleRow(template) : rowFromNodes(template.children ?? [], field.value, emptyValueFor),
@@ -195,6 +196,7 @@ const collection = useItemCollection<unknown>({
             : {
                   nodes: template.value.children ?? [],
                   label: typeof template.value.props?.label === "string" ? template.value.props.label : undefined,
+                  actionOverrides: template.value.props?.itemActions as ItemActionOverrides | undefined,
               },
     removedNotice: (position, message) => {
         const heading = tr("removed_item", { position: String(position + 1) });
@@ -452,6 +454,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                             v-if="hasItemActions"
                             :actions="itemActions"
                             :position="entry.position"
+                            :overrides="entry.item.actionOverrides"
                             :disabled="disabled === true"
                             :on-fire="fireItemAction"
                         />
@@ -559,6 +562,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                     class="mt-2"
                     :actions="itemActions"
                     :position="entry.position"
+                    :overrides="entry.item.actionOverrides"
                     :disabled="disabled === true"
                     :on-fire="fireItemAction"
                 />
@@ -700,6 +704,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                                     v-if="hasItemActions"
                                     :actions="itemActions"
                                     :position="entry.position"
+                                    :overrides="entry.item.actionOverrides"
                                     :disabled="disabled === true"
                                     :on-fire="fireItemAction"
                                 />

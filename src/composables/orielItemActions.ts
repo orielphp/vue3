@@ -32,6 +32,14 @@ export function useItemActions(options: {
     let inFlight = false;
 
     async function fire(props: OrielActionProps, processing: Ref<boolean>, position: number): Promise<void> {
+        if (props.writesState !== undefined) {
+            if (!options.disabled()) {
+                parent?.callAction?.(props.writesState, { field: options.field(), index: position });
+            }
+
+            return;
+        }
+
         if (inFlight || options.disabled() || props.action === undefined) {
             return;
         }

@@ -3,6 +3,7 @@ import { inject, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
+import { orielFormKey } from "./orielForm";
 import { orielItemActionKey } from "./orielItemAction";
 import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
 import type { OrielParentLink } from "./orielParents";
@@ -118,6 +119,11 @@ export interface OrielActionProps {
     arguments?: string;
     /** A second submit of the modal form it is drawn in, as in v5. */
     submitsModal?: boolean;
+    /**
+     * The action's key, when its click runs a closure that writes the enclosing form's state: it
+     * has no route, and the click is the form's reactive round trip naming it.
+     */
+    writesState?: string;
     /** That submit keeps the modal open for the next entry, the create-another half. */
     keepsModalOpen?: boolean;
 }
@@ -230,8 +236,19 @@ export function useOrielAction(props: OrielActionProps): { processing: Ref<boole
     const processing = ref(false);
     const parent = inject(orielParentKey, undefined);
     const item = inject(orielItemActionKey, undefined);
+    const form = inject(orielFormKey, undefined);
 
     function fire(): void {
+        if (props.writesState !== undefined) {
+            if (item !== undefined) {
+                item.fire(props, processing);
+            } else {
+                form?.callAction?.(props.writesState);
+            }
+
+            return;
+        }
+
         if (item !== undefined && props.action !== undefined && (props.method ?? "post") !== "get") {
             item.fire(props, processing);
 

@@ -30,7 +30,7 @@ import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSave
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -272,7 +272,7 @@ const fields = form as unknown as Record<string, unknown>;
  */
 const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-function reevaluate(name: string | null): void {
+function reevaluate(name: string | null, call?: ReactiveCall): void {
     const url = props.reactive;
 
     if (url === undefined) {
@@ -280,7 +280,7 @@ function reevaluate(name: string | null): void {
     }
 
     if (props.reactiveAction !== undefined) {
-        reevaluateModal(url, name, props.reactiveAction);
+        reevaluateModal(url, name, props.reactiveAction, call);
 
         return;
     }
@@ -289,12 +289,13 @@ function reevaluate(name: string | null): void {
     // for: it may wait behind another form's. The loaded set rides along so a
     // section this form already holds comes back filled, not withheld again.
     if (hold !== undefined) {
-        postScoped(() => reactiveBody(name), () => orielLoadedHeaders(deferred), name);
+        // shortcut: a call waits in the lane under the null field, so a later re-evaluation naming no field replaces it before it leaves; a lane key of its own fixes that if a click is ever lost.
+        postScoped(() => reactiveBody(name, call), () => orielLoadedHeaders(deferred), name);
 
         return;
     }
 
-    const body = reactiveBody(name);
+    const body = reactiveBody(name, call);
 
     const only = [enclosingRegion === undefined ? "envelope" : orielRegionPropPath(enclosingRegion)];
 
@@ -508,11 +509,12 @@ onBeforeUnmount(() => {
 // object, and the form's own state is exactly that: a map of field names to
 // whatever each field holds. Inertia serializes it correctly (it is the same
 // shape a submit sends); only the type is narrower than the runtime.
-function reactiveBody(name: string | null): Parameters<typeof router.post>[1] {
+function reactiveBody(name: string | null, call?: ReactiveCall): Parameters<typeof router.post>[1] {
     return {
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,
             updated: name,
+            ...(call === undefined ? {} : { [REACTIVE_CALL]: call }),
             // The state is this form's alone: the server hands it to the form
             // this names and to no other.
             [REACTIVE_FORM]: reactiveNameOf(props.node),
@@ -565,11 +567,12 @@ function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
  * reader can still see would lose the fields its state had revealed; asking
  * only for the action keeps the envelope exactly as it was.
  */
-function reevaluateModal(url: string, name: string | null, action: string): void {
+function reevaluateModal(url: string, name: string | null, action: string, call?: ReactiveCall): void {
     const body = {
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,
             updated: name,
+            ...(call === undefined ? {} : { [REACTIVE_CALL]: call }),
             [REACTIVE_ACTION]: action,
             ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
             ...(props.reactiveRecord === undefined ? {} : { [REACTIVE_RECORD]: props.reactiveRecord }),
@@ -802,6 +805,7 @@ const context: OrielFormContext = {
         onSaveChange(name);
     },
     reevaluate: () => reevaluate(null),
+    callAction: (action, item) => reevaluate(null, { action, ...(item === undefined ? {} : { field: item.field, item: item.index }) }),
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
     // Aggregates a compound field's own error with any dotted child errors
     // Laravel emits (tags.1, settings.apiKey), so a child-key failure surfaces

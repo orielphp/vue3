@@ -24,6 +24,12 @@ export interface OrielFormContext {
      */
     reevaluate?(): void;
     /**
+     * A click on an action whose closure writes this form's state: the form's re-evaluation naming
+     * the action, and the item (field and position) an item action was clicked in. Optional so a
+     * forwarding context need not invent one; the item collection forwards it.
+     */
+    callAction?(action: string, item?: { field: string; index: number }): void;
+    /**
      * The field was left, by its own name. Two features want the blur and each has its own rule:
      * `live()` asks Precognition to validate, and `savesOnChange(onBlur: true)` commits the form.
      * The adapter reports the blur and the form decides what it means, as for the change event in

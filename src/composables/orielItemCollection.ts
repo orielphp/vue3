@@ -49,8 +49,13 @@ export interface CollectionItem {
      * through the client id.
      */
     readonly recordKey?: string | number | bigint;
+    /** What the server answered for this item about the field's item actions, by key. */
+    readonly actionOverrides?: ItemActionOverrides;
     collapsed: boolean;
 }
+
+/** An item action hidden for one item, or the url its closure answered for that item. */
+export type ItemActionOverrides = Record<string, { hidden?: boolean; url?: string }>;
 
 /** What `describe()` reads off a wire node: an item minus the parts this owns. */
 export type ItemDescriptor = Omit<CollectionItem, "id" | "collapsed">;

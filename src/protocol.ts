@@ -72,6 +72,19 @@ export const REACTIVE_OUTER_RECORD = "outerRecord";
 export const REACTIVE_FORM = "form";
 
 /**
+ * The re-evaluation payload member naming the action whose click sent it, `{action, field?, item?}`,
+ * matching `Oriel\Oriel\Page::REACTIVE_CALL_KEY`: the server runs that action's closure, which
+ * writes form state.
+ */
+export const REACTIVE_CALL = "call";
+
+export interface ReactiveCall {
+    action: string;
+    field?: string;
+    item?: number;
+}
+
+/**
  * The payload member carrying a nested modal's chain, nearest first, matching
  * `Oriel\Oriel\Page::REACTIVE_PARENTS_KEY`. Only state rides it; the server resolves the
  * parents from its own walk.
