@@ -104,7 +104,11 @@ async function draw(values: number[]): Promise<void> {
 
         sparkline.value?.destroy();
 
-        const stroke = chartColorValue(box, props.chartColor ?? props.color);
+        // v5's defaults: gray unless the stat or its chart names a colour, a light tint below the
+        // line, and a series that never changes drawn flat along the bottom rather than mid-height
+        // over a filled block.
+        const stroke = chartColorValue(box, props.chartColor ?? props.color ?? "gray");
+        const flat = values.every((value) => value === values[0]);
 
         sparkline.value = new Chart(element, {
             type: "line",
@@ -114,7 +118,7 @@ async function draw(values: number[]): Promise<void> {
                     {
                         data: values,
                         borderColor: stroke,
-                        backgroundColor: stroke,
+                        backgroundColor: `color-mix(in srgb, ${stroke} 10%, transparent)`,
                         fill: "start",
                         tension: 0.5,
                         borderWidth: 2,
@@ -126,7 +130,7 @@ async function draw(values: number[]): Promise<void> {
                 responsive: true,
                 maintainAspectRatio: false,
                 animation: false,
-                scales: { x: { display: false }, y: { display: false } },
+                scales: { x: { display: false }, y: flat ? { display: false, min: values[0], max: (values[0] ?? 0) + 1 } : { display: false } },
                 plugins: { legend: { display: false }, tooltip: { enabled: false } },
             },
         });
