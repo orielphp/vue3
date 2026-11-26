@@ -234,7 +234,9 @@ const pressExtras = ref<Record<string, unknown>>({});
 
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
     if (props.statePath !== undefined) {
-        return { [props.statePath]: fieldBody(data) };
+        // A query string drops an empty list, so a cleared multiple select would leave no filters
+        // at all and the page would read the session's back; it goes as an empty value instead.
+        return { [props.statePath]: Object.fromEntries(Object.entries(fieldBody(data)).map(([key, value]) => [key, Array.isArray(value) && value.length === 0 ? "" : value])) };
     }
 
     return {

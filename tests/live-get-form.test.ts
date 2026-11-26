@@ -81,4 +81,12 @@ describe("a live GET form", () => {
 
         expect(current().submitted).toHaveLength(0);
     });
+
+    it("sends a cleared list as an empty value, since a query string drops an empty list and the page would read the session's filters back", () => {
+        mount(OrielNodeRenderer, { props: { node: filters({ live: true, statePath: "filters" }) } });
+
+        const body = (current().transformer as (data: Record<string, unknown>) => unknown)({ statuses: [], startDate: null, tags: ["a"] });
+
+        expect(body).toEqual({ filters: { statuses: "", startDate: null, tags: ["a"] } });
+    });
 });
