@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
@@ -7,7 +7,7 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { Select } from "@/components/ui/select";
+import { Select, SelectItem } from "@/components/ui/select";
 import OrielTableGroupControl from "@/components/table/OrielTableGroupControl.vue";
 import { installConsoleGuard } from "./console-guard";
 
@@ -64,6 +64,17 @@ function groupSelects(wrapper: ReturnType<typeof mountTable>) {
     return wrapper.getComponent(OrielTableGroupControl).findAllComponents(Select);
 }
 
+// Opens one of the group control's selects and picks the item the reader sees by its text, so the
+// value a visible option carries is what reaches the URL.
+async function pick(wrapper: ReturnType<typeof mountTable>, index: number, text: string): Promise<void> {
+    const select = groupSelects(wrapper)[index]!;
+    select.vm.$emit("update:open", true);
+    await flushPromises();
+    const item = select.findAllComponents(SelectItem).find((candidate) => candidate.text() === text);
+    expect(item).toBeDefined();
+    select.vm.$emit("update:modelValue", item!.props("value"));
+}
+
 function lastVisitUrl(): string {
     const calls = hoisted.get.mock.calls;
 
@@ -87,10 +98,10 @@ describe("the group control", () => {
         expect(mountTable(GROUPED).findAll('[data-slot="table-group-direction"]')).toHaveLength(1);
     });
 
-    it("writes the group in sort's dialect and resets the page, keeping sort and page size", () => {
+    it("writes the group in sort's dialect and resets the page, keeping sort and page size", async () => {
         const wrapper = mountTable();
 
-        groupSelects(wrapper)[0]!.vm.$emit("update:modelValue", "status");
+        await pick(wrapper, 0, "Status");
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
         const url = lastVisitUrl();
@@ -100,10 +111,10 @@ describe("the group control", () => {
         expect(url).toContain("per_page=5");
     });
 
-    it("writes the leading minus for a descending group", () => {
+    it("writes the leading minus for a descending group", async () => {
         const wrapper = mountTable(GROUPED);
 
-        groupSelects(wrapper)[1]!.vm.$emit("update:modelValue", "desc");
+        await pick(wrapper, 1, "Descending");
 
         expect(lastVisitUrl()).toContain("group=-status");
     });

@@ -13,6 +13,7 @@ const plotted = {
 it("names the canvas from its heading and description, joined as v5 joins them", () => {
     const wrapper = mount(OrielChart, { props: plotted });
 
+    expect(wrapper.get("canvas").attributes("role")).toBe("img");
     expect(wrapper.get("canvas").attributes("aria-label")).toBe("Projects created. The last six months, by month created.");
 });
 

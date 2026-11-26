@@ -104,6 +104,13 @@ describe("a failed submit with the error in a hidden tab", () => {
         expect(tab("dates").attributes("aria-selected")).toBe("true");
         expect(tab("expertise").attributes("aria-selected")).toBe("false");
         expect(tab("expertise").find("[data-oriel-tab-error]").exists()).toBe(true);
+
+        // A later change to the error bag that leaves the same tab failing, as a re-render after the
+        // switch does, must not pull the reader back.
+        bag.unrelated = "A key no field in these tabs draws.";
+        await nextTick();
+
+        expect(tab("dates").attributes("aria-selected")).toBe("true");
     });
 });
 

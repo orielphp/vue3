@@ -9,7 +9,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { Select } from "@/components/ui/select";
+import { Select, SelectItem } from "@/components/ui/select";
 import { installConsoleGuard } from "./console-guard";
 
 // Lower homes for properties the playground's OrielUsersTest browser file proved in Chromium.
@@ -48,6 +48,28 @@ function lastVisitUrl(): string {
     return decodeURIComponent(calls[calls.length - 1]![0] as string);
 }
 
+// The ternary's three choices, worded as the users page words them.
+const VERIFIED = {
+    name: "verified",
+    label: "Verified",
+    type: "ternary",
+    placeholder: "All users",
+    trueLabel: "Verified users",
+    falseLabel: "Not verified users",
+};
+
+// Opens the select and picks the item the reader sees by its text, so the value the visible
+// option carries is what reaches the URL.
+async function pickOption(wrapper: ReturnType<typeof mountTable>, text: string): Promise<void> {
+    const select = wrapper.findComponent(Select);
+    select.vm.$emit("update:open", true);
+    await flushPromises();
+    const item = select.findAllComponents(SelectItem).find((candidate) => candidate.text() === text);
+    expect(item).toBeDefined();
+    select.vm.$emit("update:modelValue", item!.props("value"));
+    await flushPromises();
+}
+
 function apply(): void {
     document.body.querySelector<HTMLElement>('[data-slot="table-filters-apply"]')!.click();
 }
@@ -81,16 +103,13 @@ describe("users filters", () => {
     });
 
     it.each([
-        ["1", "filter[verified][value]=1"],
-        ["0", "filter[verified][value]=0"],
+        ["Verified users", "filter[verified][value]=1"],
+        ["Not verified users", "filter[verified][value]=0"],
     ])("writes the ternary's %s verdict on Apply", async (choice, expected) => {
-        const wrapper = mountTable({
-            filters: [{ name: "verified", label: "Verified", type: "ternary" }],
-        });
+        const wrapper = mountTable({ filters: [VERIFIED] });
         await wrapper.find('[data-slot="table-filters-trigger"]').trigger("click");
 
-        wrapper.findComponent(Select).vm.$emit("update:modelValue", choice);
-        await flushPromises();
+        await pickOption(wrapper, choice);
         apply();
 
         expect(lastVisitUrl()).toContain(expected);
@@ -99,23 +118,14 @@ describe("users filters", () => {
     it("drops the ternary from the URL when it returns to its any option", async () => {
         window.history.replaceState({}, "", "/oriel-users?filter%5Bverified%5D%5Bvalue%5D=0");
         const wrapper = mountTable({
-            filters: [
-                {
-                    name: "verified",
-                    label: "Verified",
-                    type: "ternary",
-                    value: { value: "0" },
-                },
-            ],
+            filters: [{ ...VERIFIED, value: { value: "0" } }],
         });
         await wrapper.find('[data-slot="table-filters-trigger"]').trigger("click");
 
         const select = wrapper.findComponent(Select);
         expect(select.props("modelValue")).toBe("0");
 
-        // OrielTableFilters' any sentinel, the value of the first item the select draws.
-        select.vm.$emit("update:modelValue", "__any");
-        await flushPromises();
+        await pickOption(wrapper, "All users");
         apply();
 
         expect(lastVisitUrl()).not.toContain("filter[verified]");

@@ -15,50 +15,50 @@ import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
 
-function mountTasks(active: boolean) {
-    return mount(OrielNodeRenderer, {
+function tasksNode(active: boolean): OrielNode {
+    return {
+        type: "table",
         props: {
-            node: {
-                type: "table",
-                props: {
-                    id: "tasks",
-                    queryStringIdentifier: "tasks",
-                    columns: [{ key: "title", label: "Title", sortable: true }],
-                    rows: [
-                        { _key: "1", title: "Task 01" },
-                        { _key: "2", title: "Task 02" },
-                    ],
-                    reorder: {
-                        url: "/tasks/reorder",
-                        method: "patch",
-                        icon: "chevrons-up-down",
-                        activeIcon: "circle-check",
-                        ...(active ? { active: true } : {}),
-                    },
-                    toolbarActions: [
-                        {
-                            type: "bulk-action",
-                            props: {
-                                label: "Delete selected",
-                                action: "/tasks/bulk-destroy",
-                            },
-                        },
-                    ],
-                    pagination: {
-                        page: 1,
-                        perPage: 5,
-                        total: 2,
-                        lastPage: 1,
-                        pageOptions: [5],
-                    },
-                    translations: {
-                        reorderRecords: "Rearrange tasks",
-                        reorderRecordsDone: "Save this order",
+            id: "tasks",
+            queryStringIdentifier: "tasks",
+            columns: [{ key: "title", label: "Title", sortable: true }],
+            rows: [
+                { _key: "1", title: "Task 01" },
+                { _key: "2", title: "Task 02" },
+            ],
+            reorder: {
+                url: "/tasks/reorder",
+                method: "patch",
+                icon: "chevrons-up-down",
+                activeIcon: "circle-check",
+                ...(active ? { active: true } : {}),
+            },
+            toolbarActions: [
+                {
+                    type: "bulk-action",
+                    props: {
+                        label: "Delete selected",
+                        action: "/tasks/bulk-destroy",
                     },
                 },
-            } as OrielNode,
+            ],
+            pagination: {
+                page: 1,
+                perPage: 5,
+                total: 2,
+                lastPage: 1,
+                pageOptions: [5],
+            },
+            translations: {
+                reorderRecords: "Rearrange tasks",
+                reorderRecordsDone: "Save this order",
+            },
         },
-    });
+    } as OrielNode;
+}
+
+function mountTasks(active: boolean) {
+    return mount(OrielNodeRenderer, { props: { node: tasksNode(active) } });
 }
 
 beforeEach(() => {
@@ -94,6 +94,12 @@ describe("reorder mode", () => {
         expect(idle.find('[data-slot="table-bulk-actions"]').exists()).toBe(true);
         expect(idle.find('[data-slot="table-sort-column"]').exists()).toBe(true);
         expect(idle.find('[data-slot="table-reorder-handle"]').exists()).toBe(false);
+
+        // The same table, its row still selected, switched into the mode: the selection survives the
+        // toggle, so the bulk menu's absence is the mode and not an empty selection.
+        await idle.setProps({ node: tasksNode(true) });
+        expect(idle.find('[data-slot="table-reorder-handle"]').exists()).toBe(true);
+        expect(idle.find('[data-slot="table-bulk-actions"]').exists()).toBe(false);
 
         const active = mountTasks(true);
 

@@ -1,4 +1,4 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
@@ -10,7 +10,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { Select } from "@/components/ui/select";
+import { Select, SelectItem } from "@/components/ui/select";
 import OrielTableFilters from "@/components/table/OrielTableFilters.vue";
 import OrielTableSortControl from "@/components/table/OrielTableSortControl.vue";
 import { installConsoleGuard } from "./console-guard";
@@ -92,6 +92,17 @@ function inbox(overrides: Record<string, unknown> = {}): OrielNode {
     };
 }
 
+// Opens a select and picks the item the reader sees by its text, so the value the visible option
+// carries is what reaches the URL.
+async function pick(select: VueWrapper, text: string): Promise<void> {
+    select.vm.$emit("update:open", true);
+    await flushPromises();
+    const item = select.findAllComponents(SelectItem).find((candidate) => candidate.text() === text);
+    expect(item).toBeDefined();
+    select.vm.$emit("update:modelValue", item!.props("value"));
+    await nextTick();
+}
+
 function lastVisitUrl(): string {
     return hoisted.get.mock.calls.at(-1)![0] as string;
 }
@@ -106,8 +117,7 @@ describe("the sort control that replaced the header", () => {
     it("writes the chosen column to the URL sort", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: inbox() } });
 
-        wrapper.getComponent(OrielTableSortControl).findComponent(Select).vm.$emit("update:modelValue", "created_at");
-        await nextTick();
+        await pick(wrapper.getComponent(OrielTableSortControl).findComponent(Select), "Received");
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
         expect(new URL(lastVisitUrl(), "http://x").searchParams.get("sort")).toBe("created_at");
@@ -119,8 +129,7 @@ describe("the sort control that replaced the header", () => {
         });
 
         const [, direction] = wrapper.getComponent(OrielTableSortControl).findAllComponents(Select);
-        direction!.vm.$emit("update:modelValue", "desc");
-        await nextTick();
+        await pick(direction!, "Descending");
 
         expect(new URL(lastVisitUrl(), "http://x").searchParams.get("sort")).toBe("-read_at");
     });
@@ -143,8 +152,7 @@ describe("the read-state ternary filter", () => {
         });
 
         await wrapper.get('[data-slot="table-filters-trigger"]').trigger("click");
-        wrapper.getComponent(OrielTableFilters).findComponent(Select).vm.$emit("update:modelValue", choice);
-        await nextTick();
+        await pick(wrapper.getComponent(OrielTableFilters).findComponent(Select), choice);
         (document.body.querySelector('[data-slot="table-filters-apply"]') as HTMLElement).click();
         await nextTick();
 
@@ -152,10 +160,10 @@ describe("the read-state ternary filter", () => {
     }
 
     it("cycles true, false and any through the URL", async () => {
-        expect((await applyTernary("1")).searchParams.get("filter[read][value]")).toBe("1");
-        expect((await applyTernary("0")).searchParams.get("filter[read][value]")).toBe("0");
+        expect((await applyTernary("Already read")).searchParams.get("filter[read][value]")).toBe("1");
+        expect((await applyTernary("Still unread")).searchParams.get("filter[read][value]")).toBe("0");
 
-        const any = await applyTernary("__any", { value: "0" });
+        const any = await applyTernary("All notifications", { value: "0" });
         expect([...any.searchParams.keys()].some((key) => key.startsWith("filter[read]"))).toBe(false);
         expect(any.searchParams.get("page")).toBe("1");
     });
@@ -254,6 +262,51 @@ describe("selection on a record list", () => {
 
         expect(declined.find('[data-slot="table-select-all-matching"]').exists()).toBe(false);
         expect(offered.find('[data-slot="table-select-all-matching"]').exists()).toBe(true);
+    });
+});
+
+describe("marking selected rows read from the bulk menu", () => {
+    async function markRead(deselect: boolean): Promise<VueWrapper> {
+        const wrapper = mount(OrielNodeRenderer, {
+            attachTo: document.body,
+            props: {
+                node: inbox({
+                    toolbarActions: [
+                        {
+                            type: "bulk-action",
+                            props: {
+                                label: "Mark as read",
+                                action: "/oriel-notifications/read",
+                                deselectRecordsAfterCompletion: deselect,
+                            },
+                        },
+                    ],
+                }),
+            },
+        });
+
+        await wrapper.get('[data-slot="table-select-page"]').trigger("click");
+        expect(wrapper.get('[data-slot="table-selection-count"]').text()).toBe("2 selected");
+        await wrapper.get('[data-slot="table-bulk-actions"]').trigger("click");
+        await flushPromises();
+        Array.from(document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]'))
+            .find((item) => item.textContent?.trim() === "Mark as read")!
+            .click();
+        await flushPromises();
+
+        // Inertia's success branch, the only one that clears.
+        (hoisted.visit.mock.calls.at(-1)![1] as { onSuccess: () => void }).onSuccess();
+        await nextTick();
+
+        return wrapper;
+    }
+
+    it("clears the selection after the action succeeds, because the action asked to", async () => {
+        expect((await markRead(true)).find('[data-slot="table-selection-count"]').exists()).toBe(false);
+    });
+
+    it("keeps the selection when the action did not ask, the positive control", async () => {
+        expect((await markRead(false)).get('[data-slot="table-selection-count"]').text()).toBe("2 selected");
     });
 });
 

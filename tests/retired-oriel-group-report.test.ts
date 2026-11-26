@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
@@ -7,7 +7,7 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { Select } from "@/components/ui/select";
+import { Select, SelectItem } from "@/components/ui/select";
 import OrielTableGroupControl from "@/components/table/OrielTableGroupControl.vue";
 import { installConsoleGuard } from "./console-guard";
 
@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("No grouping on a namespaced report", () => {
-    it("writes the explicit empty group under the table's own key, and resets its page", () => {
+    it("writes the explicit empty group under the table's own key, and resets its page", async () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: {
                 node: {
@@ -43,7 +43,13 @@ describe("No grouping on a namespaced report", () => {
             },
         });
 
-        wrapper.getComponent(OrielTableGroupControl).findComponent(Select).vm.$emit("update:modelValue", "__none__");
+        // The reader's pick: open the group select and take the item that reads "No grouping".
+        const select = wrapper.getComponent(OrielTableGroupControl).findComponent(Select);
+        select.vm.$emit("update:open", true);
+        await flushPromises();
+        const none = select.findAllComponents(SelectItem).find((item) => item.text() === "No grouping");
+        expect(none).toBeDefined();
+        select.vm.$emit("update:modelValue", none!.props("value"));
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
         const params = new URL(hoisted.get.mock.calls[0]![0] as string, "http://x").searchParams;
