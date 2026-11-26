@@ -9,12 +9,13 @@ import type { RowActionNode } from "@/lib/rowActions";
  *   "cell-link"   the column's own url()      -> <a>
  *   "cell-action" the column's own action()   -> <button>
  *   "row-link"    the table's recordUrl()     -> <a>, on the eligible column
+ *   "row-action"  the table's recordAction()  -> <button>, on the same column (ADR-0160)
  *   "none"        plain content, and also what disabledClick() forces
  *
  * A column carrying a url or an action never reaches row-link, because isRecordLinkEligible
  * already excluded it from being the recordLinkKey.
  */
-export type CellWrapper = "cell-link" | "cell-action" | "row-link" | "none";
+export type CellWrapper = "cell-link" | "cell-action" | "row-link" | "row-action" | "none";
 
 export interface WrappableColumn extends RecordLinkColumn {
     key: string;
@@ -38,6 +39,8 @@ export interface WrappableRow {
     _hiddenActions?: string[];
     _actionUrls?: Record<string, string>;
     _actionProps?: Record<string, Record<string, unknown>>;
+    /** The key of the row action a click on the row fires; never beside `_url`. */
+    _recordAction?: string;
     [key: string]: unknown;
 }
 
@@ -85,6 +88,10 @@ export function wrapperFor(
 
     if (column.key === recordLinkKey && row._url !== undefined) {
         return "row-link";
+    }
+
+    if (column.key === recordLinkKey && row._recordAction !== undefined) {
+        return "row-action";
     }
 
     return "none";

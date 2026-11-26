@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { inject } from "vue";
 import { cellUrl, isEditableCell, wrapperFor, type WrappableColumn, type WrappableRow } from "@/lib/cellWrapper";
-import { recordLinkAttributesKey } from "@/lib/recordLink";
+import { recordActionNodeKey, recordLinkAttributesKey } from "@/lib/recordLink";
 import type { TableTranslations } from "@/lib/tableTranslations";
+import OrielAction from "@/components/OrielAction.vue";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import OrielTableCellAction from "@/components/table/OrielTableCellAction.vue";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
@@ -27,6 +28,11 @@ const props = defineProps<{
 
 // The table's raw bag for the row anchor, absent outside a table that set one.
 const recordLinkAttributes = inject(recordLinkAttributesKey, undefined);
+const recordActionNode = inject(recordActionNodeKey, () => undefined);
+
+// The row link's look on a real button: no surface, the cell's own text.
+const ROW_ACTION_CLASS =
+    "h-auto w-auto justify-start border-0 bg-transparent dark:bg-transparent p-0 font-normal text-inherit shadow-none hover:bg-transparent dark:hover:bg-transparent";
 
 /**
  * The row's identity for a composed accessible name: fifteen switches all announced "Featured" are
@@ -90,5 +96,14 @@ function cellAriaLabel(): string {
         data-slot="table-row-link"
         @click="onRecordLinkClick($event, row._url)"
     ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
+    <!--
+      recordAction()'s keyboard path, as the row link's anchor is recordUrl()'s: a real <button>
+      firing the row's action, named by the action's label. The row click finds this button.
+    -->
+    <span v-else-if="wrapperFor(column, row, recordLinkKey) === 'row-action' && recordActionNode(row)" data-slot="table-record-action" class="contents">
+        <OrielAction :node="recordActionNode(row)!" :class="ROW_ACTION_CLASS">
+            <template #content><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></template>
+        </OrielAction>
+    </span>
     <OrielTableCell v-else :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
 </template>

@@ -95,6 +95,19 @@ export function substituteRowActionKey(
     return result;
 }
 
+/** The action carrying `key` among a table's row actions, through groups. */
+export function findRowAction(actions: readonly RowActionNode[], key: string): RowActionNode | undefined {
+    for (const action of actions) {
+        const found = action.key === key && action.type !== "action-group" ? action : action.children === undefined ? undefined : findRowAction(action.children, key);
+
+        if (found !== undefined) {
+            return found;
+        }
+    }
+
+    return undefined;
+}
+
 /**
  * What a confirmation draws besides its question: its content, content footer and footer
  * actions, off its node, or off its mount pass's answer for one withheld until it names its

@@ -39,8 +39,8 @@ import { isEditableCell } from "@/lib/cellWrapper";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
 import { cellClass, DESKTOP_ROW_CLASS, headerClass, headerContentClass, STACKED_ROW_CLASS } from "@/lib/tableClasses";
-import { recordLinkAttributesKey, recordLinkColumnKey } from "@/lib/recordLink";
-import { orielOuterRowKey, type RowActionNode } from "@/lib/rowActions";
+import { recordActionNodeKey, recordLinkAttributesKey, recordLinkColumnKey } from "@/lib/recordLink";
+import { findRowAction, orielOuterRowKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
@@ -427,6 +427,11 @@ const offScreenSearches = computed(() =>
 const isStacked = computed(() => props.stackedOnMobile === true && !isLayoutMode.value && !viewport.reached("sm"));
 provide(orielStackedKey, isStacked);
 provide(recordLinkAttributesKey, computed(() => props.extraRecordLinkAttributes));
+provide(recordActionNodeKey, (row) => {
+    const action = row._recordAction === undefined ? undefined : findRowAction(props.recordActions ?? [], row._recordAction);
+
+    return action === undefined ? undefined : substituteRowActionKey(action, row._key, props.record, row._actionUrls, row._actionProps);
+});
 const contentGridClasses = computed(() =>
     props.contentGrid === undefined ? undefined : ["grid gap-4 py-4", ...gridColumnsClasses(props.contentGrid, 1)],
 );
@@ -671,7 +676,7 @@ function rowClass(row: TableRowData, rowIndex: number): string | undefined {
         return [...classes, ...authored].join(" ") || undefined;
     }
 
-    if (row._url !== undefined) {
+    if (row._url !== undefined || row._recordAction !== undefined) {
         classes.push("cursor-pointer", "hover:bg-muted", "dark:hover:bg-muted/50");
     }
 
@@ -824,7 +829,19 @@ function onRecordLinkClick(event: MouseEvent, url: string | undefined): void {
 // anchor, a row action, the kebab trigger, a menu item), navigates through navigateToRecord(). The
 // dropdown's content is portalled outside the row, so only its trigger reaches this guard.
 function onRowClick(event: MouseEvent, row: TableRowData): void {
-    if (isReordering.value || row._url === undefined || isInteractiveDescendant(event.target)) {
+    if (isReordering.value || isInteractiveDescendant(event.target)) {
+        return;
+    }
+
+    // The record action fires through the button its link cell draws, so the click and the
+    // keyboard take one path.
+    if (row._recordAction !== undefined && event.currentTarget instanceof Element) {
+        event.currentTarget.querySelector<HTMLElement>('[data-slot="table-record-action"] button')?.click();
+
+        return;
+    }
+
+    if (row._url === undefined) {
         return;
     }
 

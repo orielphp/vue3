@@ -1,5 +1,6 @@
 import type { ComputedRef, InjectionKey } from "vue";
-import { isEditableCell } from "@/lib/cellWrapper";
+import { isEditableCell, type WrappableRow } from "@/lib/cellWrapper";
+import type { RowActionNode } from "@/lib/rowActions";
 
 /**
  * The table's raw bag for its row anchors. Provided by the table and read by the cell content that
@@ -7,6 +8,9 @@ import { isEditableCell } from "@/lib/cellWrapper";
  * walkers) share one channel instead of each passing the same prop down.
  */
 export const recordLinkAttributesKey: InjectionKey<ComputedRef<Record<string, unknown> | undefined>> = Symbol("oriel-record-link-attributes");
+
+/** The row action a row's `_recordAction` names, filled for that row, provided by the table. */
+export const recordActionNodeKey: InjectionKey<(row: WrappableRow) => RowActionNode | undefined> = Symbol("oriel-record-action-node");
 
 export interface RecordLinkColumn {
     key: string;

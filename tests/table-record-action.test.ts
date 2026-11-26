@@ -1,0 +1,82 @@
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
+
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit } }));
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import { installConsoleGuard } from "./console-guard";
+
+installConsoleGuard();
+
+/**
+ * The reserved row key `_recordAction` (ADR-0160): a click on the row fires the named row action,
+ * and the cell that would hold the record link draws a real button firing it, for the keyboard.
+ */
+function paymentsTable(rows: Record<string, unknown>[]): OrielNode {
+    return {
+        type: "table",
+        props: {
+            id: "payments",
+            columns: [
+                { key: "reference", label: "Reference" },
+                { key: "amount", label: "Amount" },
+            ],
+            recordActions: [
+                {
+                    type: "action-group",
+                    props: {},
+                    children: [{ type: "action", key: "open", props: { label: "Open", url: "/payments/{key}" } }],
+                },
+            ],
+            rows,
+        },
+    };
+}
+
+beforeEach(() => {
+    hoisted.visit.mockReset();
+    window.history.replaceState({}, "", "/payments");
+});
+
+describe("record action", () => {
+    it("fires the named action, grouped or not, from a click anywhere in the row", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: paymentsTable([{ _key: "7", reference: "P-7", amount: "10", _recordAction: "open", _actionUrls: {} }]) },
+            attachTo: document.body,
+        });
+
+        await wrapper.findAll("td").find((cell) => cell.text() === "10")!.trigger("click");
+
+        expect(hoisted.visit).toHaveBeenCalledTimes(1);
+        expect(hoisted.visit.mock.lastCall?.[0]).toBe("/payments/7");
+        wrapper.unmount();
+    });
+
+    it("draws the link cell as a button named by the action, and leaves a row without one plain", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: paymentsTable([
+                    { _key: "7", reference: "P-7", amount: "10", _recordAction: "open" },
+                    { _key: "8", reference: "P-8", amount: "20" },
+                ]),
+            },
+        });
+
+        const triggers = wrapper.findAll('[data-slot="table-record-action"] button');
+
+        expect(triggers).toHaveLength(1);
+        expect(triggers[0]!.text()).toBe("P-7");
+        expect(triggers[0]!.attributes("aria-label")).toBe("Open");
+
+        await wrapper.findAll("td").find((cell) => cell.text() === "20")!.trigger("click");
+
+        expect(hoisted.visit).not.toHaveBeenCalled();
+
+        await triggers[0]!.trigger("click");
+
+        expect(hoisted.visit.mock.lastCall?.[0]).toBe("/payments/7");
+    });
+});
