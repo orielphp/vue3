@@ -82,4 +82,78 @@ describe("the step gate after a refused step", () => {
 
         wrapper.unmount();
     });
+    // Each response held until the test releases it, so the order is the test's, not the event loop's.
+    it.each([
+        ["the refused check answers before the second Next", false],
+        ["the second Next is pressed while the refused check is still in flight", true],
+    ])("sends the second check at once when %s", async (_order, earlyPress) => {
+        const sent: Array<(status: 204 | 422) => void> = [];
+
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => new Promise<Response>((resolve) => sent.push((status) => resolve(respond(status))))),
+        );
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+        const next = () => wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        const current = () => wrapper.get('[aria-current="step"]').attributes("data-oriel-wizard-step");
+
+        await next();
+        await flushPromises();
+        expect(sent).toHaveLength(1);
+
+        await wrapper.find("input").setValue("Grace");
+
+        if (earlyPress) {
+            await next();
+            await flushPromises();
+            expect(sent).toHaveLength(1);
+        }
+
+        sent[0]!(422);
+        await flushPromises();
+        expect(current()).toBe("details");
+
+        await next();
+        await flushPromises();
+        expect(sent).toHaveLength(2);
+
+        sent[1]!(204);
+        await flushPromises();
+        expect(current()).toBe("items");
+
+        wrapper.unmount();
+    });
+    // A live field's check is the validator's leading call, so a Next inside its window was the
+    // trailing call: it waited the window out before the fix, and a validator reset after the gate's
+    // call (rather than before) would cancel it outright.
+    it("sends the step's check at once right after a live field's own check", async () => {
+        const sent: string[] = [];
+
+        vi.stubGlobal(
+            "fetch",
+            vi.fn((_url: string, init: RequestInit) => {
+                sent.push(String(init.body));
+
+                return Promise.resolve(respond(204));
+            }),
+        );
+
+        const live: OrielNode = structuredClone(node);
+        live.children![0]!.children![0]!.children!.push({ type: "toggle", props: { name: "gift", label: "Gift", live: true } });
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node: live }, attachTo: document.body });
+
+        await wrapper.find('[role="switch"]').trigger("click");
+        await flushPromises();
+        expect(sent).toHaveLength(1);
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await flushPromises();
+
+        expect(sent).toHaveLength(2);
+        expect(wrapper.get('[aria-current="step"]').attributes("data-oriel-wizard-step")).toBe("items");
+
+        wrapper.unmount();
+    });
 });
