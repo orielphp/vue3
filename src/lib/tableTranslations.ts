@@ -48,6 +48,9 @@ export interface TableTranslations {
     savedViewFamilyColumnSearch?: string;
     savedViewFamilyFilter?: string;
     savedViewFamilyPerPage?: string;
+    savedViewFamilyTab?: string;
+    // The list tab strip's accessible name (ADR-0157).
+    tabsLabel?: string;
     toggleColumn?: string;
     reorderColumn?: string;
     reorderGrabbed?: string;

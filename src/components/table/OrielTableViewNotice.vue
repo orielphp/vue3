@@ -25,6 +25,7 @@ const FAMILY_KEYS: Record<string, keyof TableTranslations> = {
     column_search: "savedViewFamilyColumnSearch",
     filter: "savedViewFamilyFilter",
     per_page: "savedViewFamilyPerPage",
+    tab: "savedViewFamilyTab",
 };
 
 const FAMILY_FALLBACKS: Record<string, string> = {
@@ -34,6 +35,7 @@ const FAMILY_FALLBACKS: Record<string, string> = {
     column_search: "column search",
     filter: "filters",
     per_page: "page size",
+    tab: "tab",
 };
 
 const activeLabel = computed(

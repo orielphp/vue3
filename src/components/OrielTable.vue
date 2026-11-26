@@ -13,6 +13,7 @@ import {
     type TableGroupOption,
     type TableGroupState,
     type TableSavedViews,
+    type TableTab,
     type TableSearchState,
     type TableSortState,
     type RecordActionsPosition,
@@ -54,6 +55,7 @@ import OrielTableLayoutRow from "@/components/table/OrielTableLayoutRow.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
 import OrielTableHeader from "@/components/table/OrielTableHeader.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
+import OrielTableTabs from "@/components/table/OrielTableTabs.vue";
 import OrielTableGroupHeader from "@/components/table/OrielTableGroupHeader.vue";
 import OrielTableSummaryRow from "@/components/table/OrielTableSummaryRow.vue";
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
@@ -289,6 +291,9 @@ const props = defineProps<{
     // reconciled.
     reconciledSelection?: SelectionPayload;
     savedViews?: TableSavedViews;
+    // List tabs (ADR-0157): the strip above the table, and where lazy badges are asked.
+    tabs?: TableTab[];
+    tabBadgesUrl?: string;
     // Live loading, in milliseconds. Absent unless asked, and suppressed server side while the
     // reorder mode is on.
     pollingInterval?: number;
@@ -327,6 +332,8 @@ const {
     applyView,
     viewHref,
     clearView,
+    selectTab,
+    tabHref,
 } = useOrielTableState(props);
 
 // A withheld table draws its chrome and the loading body it already has for a sort, so the reader
@@ -840,6 +847,16 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           repeat the same text. Both exist from first paint and are only written into.
         -->
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-record-reorder-live">{{ recordReorder.announcement.value }}</div>
+
+        <!-- The list tabs first, above the table's own header, as v5 draws them before the table. -->
+        <OrielTableTabs
+            v-if="props.tabs !== undefined && props.tabs.length > 0"
+            :tabs="props.tabs"
+            :tab-badges-url="props.tabBadgesUrl"
+            :label="tr('tabsLabel', 'Filter records')"
+            :href="tabHref"
+            :select="selectTab"
+        />
 
         <!--
           First, above the toolbar and outside every branch below, so the region survives

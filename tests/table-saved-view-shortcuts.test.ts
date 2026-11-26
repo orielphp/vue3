@@ -36,7 +36,8 @@ const VIEWS = {
 
 beforeEach(() => {
     hoisted.get.mockReset();
-    window.history.replaceState({}, "", "/members?sort=name&filter[plan][value]=free&tab=billing");
+    // `tab` is the table's own list tab (ADR-0157), so applying a view drops it; `as` is not.
+    window.history.replaceState({}, "", "/members?sort=name&filter[plan][value]=free&tab=new&as=billing");
 });
 
 describe("the saved view shortcut bar", () => {
@@ -46,8 +47,8 @@ describe("the saved view shortcut bar", () => {
         const links = wrapper.findAll('[data-slot="table-saved-view-shortcut"]');
 
         expect(links.map((link) => [link.text(), decodeURIComponent(link.attributes("href")!)])).toEqual([
-            ["Pro members", "/members?tab=billing&view=pro"],
-            ["Compact", "/members?tab=billing&view=compact"],
+            ["Pro members", "/members?as=billing&view=pro"],
+            ["Compact", "/members?as=billing&view=compact"],
         ]);
     });
 
@@ -66,7 +67,7 @@ describe("the saved view shortcut bar", () => {
         await mountTable(VIEWS).find('[data-slot="table-saved-view-shortcut"]').trigger("click", { button: 0 });
 
         expect(hoisted.get).toHaveBeenCalledTimes(1);
-        expect(decodeURIComponent(hoisted.get.mock.calls[0]![0] as string)).toBe("/members?tab=billing&view=pro");
+        expect(decodeURIComponent(hoisted.get.mock.calls[0]![0] as string)).toBe("/members?as=billing&view=pro");
     });
 
     it("leaves a modified click to the browser, for a new tab", async () => {

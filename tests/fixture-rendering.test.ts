@@ -2161,6 +2161,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="table-saved-view-shortcut"]').map((link) => link.text())).toEqual(["Pro members", "Compact"]);
     },
 
+    "nodes/table-tabs.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-tabs.json") } });
+
+        // The strip in declaration order, the default tab current, the eager badges drawn and the
+        // lazy one's place held while it is asked (ADR-0157; the request is table-tabs.test.ts's).
+        const links = wrapper.findAll('[data-slot="table-tab"]');
+        expect(wrapper.find('nav[data-slot="table-tabs"]').attributes("aria-label")).toBe("Filter records");
+        expect(links.map((link) => link.attributes("data-tab-key"))).toEqual(["", "new", "cancelled"]);
+        expect(links.map((link) => link.attributes("aria-current"))).toEqual(["true", undefined, undefined]);
+        expect(links.map((link) => link.find('[data-slot="badge"]').exists() ? link.find('[data-slot="badge"]').text() : null)).toEqual(["3", "2", null]);
+        expect(links[2]!.find('[data-slot="table-tab-badge-placeholder"]').exists()).toBe(true);
+    },
+
     "nodes/table-column-persistence.json": () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-column-persistence.json") } });
 

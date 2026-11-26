@@ -1,6 +1,6 @@
 import { computed, type ComputedRef, ref, watch } from "vue";
 import { flattenSignature } from "@/lib/filterParams";
-import type { TableFilterState, TableSearchState } from "./orielTableState";
+import type { TableFilterState, TableSearchState, TableTab } from "./orielTableState";
 
 // The reactive table props the selection reads: search and filters to know when
 // to clear itself, and the pagination total to size the all-matching mode.
@@ -10,6 +10,7 @@ interface SelectionProps {
     // The applied per-column search terms. A column search is query state like the global term, so
     // it belongs in the signature below; v5 clears the selection on one too.
     columnSearches?: Record<string, string>;
+    tabs?: TableTab[];
     pagination?: { total?: number };
     // The rendered rows, read only to count matching records on a table that carries no pagination
     // block (see `total` below).
@@ -91,7 +92,8 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
      * writer, so a new value shape is never new to only one of them.
      */
     function querySignature(): string {
-        const parts = [props.search?.value ?? ""];
+        // The active list tab too: a switch changes the matching set as a filter does (ADR-0157).
+        const parts = [props.search?.value ?? "", `tab:${props.tabs?.find((tab) => tab.active === true)?.key ?? ""}`];
 
         for (const filter of props.filters ?? []) {
             parts.push(`${filter.name}:${flattenSignature("", filter.value ?? {})}`);

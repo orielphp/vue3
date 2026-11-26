@@ -116,6 +116,24 @@ export interface TableSavedViews {
     unknown?: string;
 }
 
+/** A list tab's badge (ADR-0157): drawn as sent, or answered later at `tabBadgesUrl`. */
+export interface TableTabBadge {
+    label: string;
+    color?: string;
+    icon?: string;
+}
+
+/** One list tab. `key` is the `tab` parameter's value; the empty string is the unscoped tab. */
+export interface TableTab {
+    key: string;
+    label: string;
+    icon?: string;
+    iconPosition?: "after";
+    badge?: TableTabBadge;
+    badgeLazy?: true;
+    active?: true;
+}
+
 export interface TableSearchState {
     enabled: boolean;
     value?: string;
@@ -461,7 +479,7 @@ export function useOrielTableState(props: TableStateProps) {
      * navigate() patches the live URL: another table's namespace and the playground's `?as=` are
      * untouched by construction.
      */
-    const OWNED_PARAMETERS = ["sort", "group", "search", "column_search", "filter", "per_page", "page", "reordering", "view"] as const;
+    const OWNED_PARAMETERS = ["sort", "group", "search", "column_search", "filter", "per_page", "tab", "page", "reordering", "view"] as const;
 
     /**
      * Applies a saved view: drop this table's state, then name the view. The stored parameters are
@@ -494,6 +512,24 @@ export function useOrielTableState(props: TableStateProps) {
      */
     function clearView(): void {
         navigate({}, OWNED_PARAMETERS.map(paramName));
+    }
+
+    /**
+     * The list tab, written even when empty (`tab=`) so the unscoped tab stays reachable when the
+     * default is another; the page is dropped, v5's resetPage().
+     */
+    function selectTab(key: string): void {
+        navigate({ tab: key, page: null });
+    }
+
+    /** The address selectTab() visits, for a link a reader can also open in a new tab. */
+    function tabHref(key: string): string {
+        const url = new URL(window.location.href);
+
+        url.searchParams.set(paramName("tab"), key);
+        url.searchParams.delete(paramName("page"));
+
+        return url.pathname + url.search;
     }
 
     // A number on the numbered and simple pagers; on a cursor table, the opaque token on the same
@@ -677,5 +713,7 @@ export function useOrielTableState(props: TableStateProps) {
         applyView,
         viewHref,
         clearView,
+        selectTab,
+        tabHref,
     };
 }
