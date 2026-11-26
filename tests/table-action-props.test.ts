@@ -54,3 +54,15 @@ describe("per-row action props", () => {
         expect(group.children[0]!.props).toEqual({ label: "Ship", action: "/s/{key}" });
     });
 });
+
+describe("a row's modal text", () => {
+    it("merges a row's modal text over the node's modal, keeping what the row does not name", async () => {
+        const { substituteRowActionKey } = await import("@/lib/rowActions");
+        const node = { type: "action", key: "cancel", props: { label: "Cancel", action: "/orders/{key}/cancel", modal: { heading: "Are you sure?", submitLabel: "Cancel order" } } };
+
+        const row = substituteRowActionKey(node, "1", undefined, undefined, { cancel: { modal: { heading: "Cancel OR-1" } } });
+
+        expect(row.props?.modal).toEqual({ heading: "Cancel OR-1", submitLabel: "Cancel order" });
+        expect(substituteRowActionKey(node, "2").props?.modal).toEqual({ heading: "Are you sure?", submitLabel: "Cancel order" });
+    });
+});

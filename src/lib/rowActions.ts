@@ -52,7 +52,13 @@ export function substituteRowActionKey(
     actionProps?: Record<string, Record<string, unknown>>,
 ): RowActionNode {
     const encoded = encodeURIComponent(key);
-    const props = { ...action.props, ...(action.key === undefined ? undefined : actionProps?.[action.key]) };
+    const own = action.key === undefined ? undefined : actionProps?.[action.key];
+    const props = { ...action.props, ...own };
+
+    // The modal's text a row resolves (its heading naming the record) merges over the node's.
+    if (own?.modal !== undefined) {
+        props.modal = { ...(action.props?.modal as Record<string, unknown> | undefined), ...(own.modal as Record<string, unknown>) };
+    }
 
     // A url the server resolved for this row from its record, by the action's key, already filled.
     const resolved = action.key === undefined ? undefined : actionUrls?.[action.key];
