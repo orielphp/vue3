@@ -135,6 +135,18 @@ describe("useRecordReorder", () => {
     // produces the same rows either way, so a DOM assertion would pass on a feature that never
     // posts.
 
+    it("carries the page's query string, which scopes the claim to the reader's tab and filters", async () => {
+        window.history.replaceState(null, "", "/rows?tab=cancelled&filter%5Bdone%5D=1");
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+
+        window.history.replaceState(null, "", "/");
+        expect(captured[0]!.url).toBe("/rows/reorder?tab=cancelled&filter%5Bdone%5D=1");
+    });
+
     it("commits the whole new order when a BUTTON moves a row down", async () => {
         const captured = stubXhr();
         const { reorder } = harness();

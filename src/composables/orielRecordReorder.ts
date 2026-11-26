@@ -1,4 +1,5 @@
 import { computed, type ComputedRef, ref, type Ref, watch } from "vue";
+import { withPageQuery } from "@/lib/bulkActions";
 import { postRecordReorder } from "@/lib/recordReorder";
 import { pushInlineBag } from "@/lib/inlineBag";
 import type { TableTr } from "@/lib/tableTranslations";
@@ -182,7 +183,7 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
 
         inFlight.value += 1;
 
-        void postRecordReorder(endpoint.url, endpoint.method ?? "post", { keys: claimed }).then((response) => {
+        void postRecordReorder(withPageQuery(endpoint.url), endpoint.method ?? "post", { keys: claimed }).then((response) => {
             inFlight.value -= 1;
 
             // A stale response never touches the order, but its notifications still speak: the
