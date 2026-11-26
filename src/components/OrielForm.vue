@@ -23,7 +23,7 @@ import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors
 import type { OrielParentLink } from "@/composables/orielParents";
 import { orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { bareTemplateNameFor, templateNameFor } from "@/lib/itemFields";
+import { bareTemplateNameFor, rowsWithItemWrite, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSaveTriggers, collectWithheldKeys, type LiveModifiers, reactiveNameOf } from "@/lib/formScan";
@@ -1006,6 +1006,14 @@ watch(
         for (const path of props.reactiveWrites ?? []) {
             if (Object.prototype.hasOwnProperty.call(revealed, path)) {
                 fields[path] = revealed[path] as FieldValue;
+
+                continue;
+            }
+
+            const item = rowsWithItemWrite(path, revealed, (name) => fields[name]);
+
+            if (item !== undefined) {
+                fields[item.owner] = item.rows;
             }
         }
 

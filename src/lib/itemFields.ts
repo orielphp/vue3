@@ -363,6 +363,46 @@ function collectNames(nodes: readonly OrielNode[], field: string, into: Set<stri
     }
 }
 
+/**
+ * A `$set` on one field inside an item (`items.1.unit_price`, `content.0.data.text`, `tags.0`) as
+ * the collection's next rows. The collection is one key of the form's state, so the written path is
+ * never a key of its own: the value is read off the rows the answer arrived with and written into
+ * the rows the form holds at the same place, leaving every other cell as the reader has it. Answers
+ * undefined when no collection in the answer owns the path.
+ */
+export function rowsWithItemWrite(
+    path: string,
+    answered: Record<string, unknown>,
+    held: (name: string) => unknown,
+): { owner: string; rows: unknown[] } | undefined {
+    const segments = path.split(".");
+
+    for (let length = segments.length - 1; length > 0; length--) {
+        const owner = segments.slice(0, length).join(".");
+        const source = answered[owner];
+
+        if (!Array.isArray(source)) {
+            continue;
+        }
+
+        const rest = segments.slice(length);
+        let value: unknown = source;
+
+        for (const segment of rest) {
+            value = typeof value === "object" && value !== null ? (value as Record<string, unknown>)[segment] : undefined;
+        }
+
+        const current = held(owner);
+        const rows = deepCloneRow(Array.isArray(current) ? current : source);
+
+        writeInto(rows as unknown as Record<string, unknown>, rest, deepCloneRow(value));
+
+        return { owner, rows };
+    }
+
+    return undefined;
+}
+
 function writeInto(into: Record<string, unknown>, path: readonly string[], value: unknown): void {
     let current: Record<string, unknown> = into;
 
