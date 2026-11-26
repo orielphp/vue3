@@ -128,15 +128,17 @@ const COLOR_TOKENS: Record<string, string> = {
 /** The palette a multi-series chart cycles through when no series names a colour. */
 export const CHART_SERIES_COLORS = ["primary", "info", "success", "warning", "danger", "gray"] as const;
 
-/** The foreground and grid colours the axes and legend paint in. */
-export function chartChromeColors(element: Element): { text: string; grid: string } {
+/** The foreground and grid colours the axes and legend paint in, and the card surface behind the chart. */
+export function chartChromeColors(element: Element): { text: string; grid: string; surface: string } {
     const style = getComputedStyle(element);
     const text = style.getPropertyValue("--muted-foreground").trim();
     const grid = style.getPropertyValue("--border").trim();
+    const surface = style.getPropertyValue("--card").trim();
 
     return {
         text: text === "" ? "currentColor" : text,
         grid: grid === "" ? "currentColor" : grid,
+        surface: surface === "" ? "transparent" : surface,
     };
 }
 

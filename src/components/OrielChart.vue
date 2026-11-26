@@ -166,7 +166,9 @@ async function draw(): Promise<void> {
                 ...dataset.options,
                 label: dataset.label,
                 data: dataset.data,
-                borderColor: fills[index],
+                // As v5: the series' own outline, else slices parted by the card behind them, else
+                // the series' fill, never the primary colour drawn round someone else's fill.
+                borderColor: dataset.options?.borderColor ?? (sliced ? chrome.surface : (dataset.options?.backgroundColor ?? fills[index])),
                 backgroundColor: dataset.options?.backgroundColor ?? fills[index],
             })),
         },
@@ -176,7 +178,8 @@ async function draw(): Promise<void> {
             // The canvas is decorative beside the table, so hover affordances stay but nothing
             // here is the only route to a number.
             plugins: {
-                legend: { display: series.value.length > 1, labels: { color: chrome.text } },
+                // v5 draws the legend for every chart, one series and every slice chart included, below it.
+                legend: { display: true, position: "bottom", labels: { color: chrome.text } },
                 tooltip: { enabled: true },
             },
             scales: plotsPoints.value || sliced

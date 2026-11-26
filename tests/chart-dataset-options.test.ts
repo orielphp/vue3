@@ -2,7 +2,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import OrielChart from "@/components/OrielChart.vue";
 
-const hoisted = vi.hoisted(() => ({ configs: [] as Array<{ data: { datasets: Array<Record<string, unknown>> } }> }));
+type DrawnConfig = { data: { datasets: Array<Record<string, unknown>> }; options: { plugins: { legend: Record<string, unknown> } } };
+
+const hoisted = vi.hoisted(() => ({ configs: [] as DrawnConfig[] }));
 
 vi.mock("@/lib/chart", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/chart")>()),
@@ -12,7 +14,7 @@ vi.mock("@/lib/chart", async (importOriginal) => ({
     loadChart: () =>
         Promise.resolve(
             class {
-                constructor(_canvas: unknown, config: { data: { datasets: Array<Record<string, unknown>> } }) {
+                constructor(_canvas: unknown, config: DrawnConfig) {
                     hoisted.configs.push(config);
                 }
 
@@ -47,12 +49,11 @@ describe("chart dataset options", () => {
 
     it("lets the mapped keys win over an option of the same name", async () => {
         const drawn = (await drawnDatasets([
-            { label: "Mapped", data: [1, 2], options: { label: "Overridden", data: [9, 9], borderColor: "red", borderWidth: 5 } },
+            { label: "Mapped", data: [1, 2], options: { label: "Overridden", data: [9, 9], borderWidth: 5 } },
         ]))[0] ?? {};
 
         expect(drawn.label).toBe("Mapped");
         expect(drawn.data).toEqual([1, 2]);
-        expect(drawn.borderColor).not.toBe("red");
         // Not a mapped key: the renderer's default is only a default.
         expect(drawn.borderWidth).toBe(5);
     });
@@ -61,6 +62,40 @@ describe("chart dataset options", () => {
         const [drawn] = await drawnDatasets([{ label: "Plain", data: [1, 2] }]);
 
         expect(drawn).toMatchObject({ borderWidth: 2, tension: 0.3 });
+    });
+});
+
+describe("a dataset's outline (ADR-0161 member 2)", () => {
+    it("keeps the series' own borderColor, as v5 does", async () => {
+        const [drawn] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { borderColor: "#123456" } }]);
+
+        expect(drawn!.borderColor).toBe("#123456");
+    });
+
+    it("outlines a series in its own backgroundColor, not the primary colour", async () => {
+        const [drawn] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { backgroundColor: "#abcdef" } }]);
+
+        expect(drawn!.borderColor).toBe("#abcdef");
+    });
+
+    it("outlines slices in the surface colour behind them, as v5 does, and a bar series in its own colour, the positive control", async () => {
+        const [slices] = await drawnDatasets([{ label: "Share", data: [5, 3] }], "doughnut");
+        const [bars] = await drawnDatasets([{ label: "Revenue", data: [5, 3] }]);
+
+        expect(slices!.borderColor).not.toEqual(slices!.backgroundColor);
+        expect(bars!.borderColor).toBe("token:primary");
+    });
+});
+
+describe("the legend (ADR-0161 member 2)", () => {
+    it.each([
+        ["a single series bar chart", "bar"],
+        ["a doughnut", "doughnut"],
+        ["a pie", "pie"],
+    ])("is drawn below %s, as v5 draws it", async (_name, type) => {
+        await drawnDatasets([{ label: "Revenue", data: [5, 3] }], type);
+
+        expect(hoisted.configs[0]!.options.plugins.legend).toMatchObject({ display: true, position: "bottom" });
     });
 });
 
