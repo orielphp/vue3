@@ -35,6 +35,8 @@ import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 const props = defineProps<{
     node: OrielNode;
     class?: HTMLAttributes["class"];
+    /** The accessible name over custom content, in place of the label alone. */
+    contentName?: string;
 }>();
 
 // The `content` slot replaces the button's visible content: a cell action shows the cell's
@@ -259,7 +261,7 @@ function act(): void {
                     :class="buttonClass"
                     :disabled="(disabled && !softDisabled) || busy"
                     :aria-disabled="softDisabled ? 'true' : undefined"
-                    :aria-label="hasCustomContent ? label : undefined"
+                    :aria-label="hasCustomContent ? (contentName ?? label) : undefined"
                     v-bind="extraAttributes"
                 >
                     <LoaderCircle v-if="busy" class="size-4 animate-spin" />
@@ -303,7 +305,7 @@ function act(): void {
             :class="buttonClass"
             :disabled="(disabled && !softDisabled) || busy"
             :aria-disabled="softDisabled ? 'true' : undefined"
-            :aria-label="hasCustomContent ? label : undefined"
+            :aria-label="hasCustomContent ? (contentName ?? label) : undefined"
             v-bind="extraAttributes"
             @click="onClick"
         >

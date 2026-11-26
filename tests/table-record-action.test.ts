@@ -55,7 +55,7 @@ describe("record action", () => {
         wrapper.unmount();
     });
 
-    it("draws the link cell as a button named by the action, and leaves a row without one plain", async () => {
+    it("draws the link cell as a button named by the action and the row, and leaves a row without one plain", async () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: {
                 node: paymentsTable([
@@ -69,7 +69,9 @@ describe("record action", () => {
 
         expect(triggers).toHaveLength(1);
         expect(triggers[0]!.text()).toBe("P-7");
-        expect(triggers[0]!.attributes("aria-label")).toBe("Open");
+        // The action and the row it opens, so "Open" on every row is told apart, and the visible
+        // text is in the name (WCAG 2.5.3).
+        expect(triggers[0]!.attributes("aria-label")).toBe("Open, P-7");
 
         await wrapper.findAll("td").find((cell) => cell.text() === "20")!.trigger("click");
 
@@ -78,5 +80,17 @@ describe("record action", () => {
         await triggers[0]!.trigger("click");
 
         expect(hoisted.visit.mock.lastCall?.[0]).toBe("/payments/7");
+    });
+
+    it("names a cell action by its label and the cell it shows, unless the label already holds it", () => {
+        const table = (label: string): OrielNode => ({
+            type: "table",
+            props: { id: "payments", columns: [{ key: "amount", label: "Amount", action: { type: "action", props: { label, action: "/payments/{key}/refund" } } }], rows: [{ _key: "7", amount: "10" }] },
+        });
+
+        const named = (label: string) => mount(OrielNodeRenderer, { props: { node: table(label) } }).find('[data-slot="table-cell-action"] button').attributes("aria-label");
+
+        expect(named("Refund")).toBe("Refund, 10");
+        expect(named("Refund 10")).toBe("Refund 10");
     });
 });

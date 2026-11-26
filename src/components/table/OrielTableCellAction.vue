@@ -16,6 +16,7 @@ import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 const props = defineProps<{
     action: RowActionNode;
     rowKey: string;
+    contentName?: string;
 }>();
 
 // {key} is substituted per row as for a row action.
@@ -49,7 +50,7 @@ const cellActionClass = computed<string>(
       drop it. display:contents adds no box.
     -->
     <span data-slot="table-cell-action" class="contents">
-        <OrielAction :node="node()" :class="cellActionClass">
+        <OrielAction :node="node()" :class="cellActionClass" :content-name="contentName">
             <template #content><slot /></template>
         </OrielAction>
     </span>

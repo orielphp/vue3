@@ -45,6 +45,23 @@ function rowIdentity(): string {
     return raw === null || raw === undefined || raw === "" ? props.row._key : String(raw);
 }
 
+/**
+ * A button over a cell is named by its action and the text it shows, so "View" on every row is
+ * told apart and the visible text is in the name (WCAG 2.5.3); a label that already holds it
+ * stands alone.
+ */
+function actionName(label: unknown): string | undefined {
+    const cell = props.row[props.column.key];
+    const raw = typeof cell === "object" && cell !== null && "value" in cell ? (cell as { value: unknown }).value : cell;
+    const text = raw === null || raw === undefined ? "" : String(raw);
+
+    if (typeof label !== "string") {
+        return undefined;
+    }
+
+    return text === "" || label.includes(text) ? label : `${label}, ${text}`;
+}
+
 function cellAriaLabel(): string {
     return props
         .tr("editCell", ":label for :record")
@@ -77,13 +94,14 @@ function cellAriaLabel(): string {
     ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
     <!--
       A real <button>: focusability, Enter and Space and the announced role come from the
-      platform. The action's label is the accessible name, since the cell's text (a date, a
-      number) often is not one; the visible content stays the cell's value, as in v5.
+      platform. The action's label and the cell's text are the accessible name, since the cell's
+      text (a date, a number) alone often is not one; the visible content stays the cell's value.
     -->
     <OrielTableCellAction
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'cell-action'"
         :action="column.action!"
         :row-key="row._key"
+        :content-name="actionName(column.action!.props?.label)"
     >
         <OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
     </OrielTableCellAction>
@@ -98,10 +116,11 @@ function cellAriaLabel(): string {
     ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
     <!--
       recordAction()'s keyboard path, as the row link's anchor is recordUrl()'s: a real <button>
-      firing the row's action, named by the action's label. The row click finds this button.
+      firing the row's action, named by the action's label and the cell's text. The row click finds
+      this button.
     -->
     <span v-else-if="wrapperFor(column, row, recordLinkKey) === 'row-action' && recordActionNode(row)" data-slot="table-record-action" class="contents">
-        <OrielAction :node="recordActionNode(row)!" :class="ROW_ACTION_CLASS">
+        <OrielAction :node="recordActionNode(row)!" :class="ROW_ACTION_CLASS" :content-name="actionName(recordActionNode(row)!.props?.label)">
             <template #content><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></template>
         </OrielAction>
     </span>
