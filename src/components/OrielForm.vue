@@ -30,7 +30,7 @@ import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSave
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
+import { ACTION_SCOPE_PROP, ANOTHER_KEY, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -52,6 +52,9 @@ const props = withDefaults(
         // Label for a second submit that keeps an enclosing modal open for another
         // entry. Absent means no such button.
         createAnotherLabel?: string;
+        // A page form's Cancel link (v5's form Cancel action), its url and word. Absent means none.
+        cancelUrl?: string;
+        cancelLabel?: string;
         // Always present on the wire; the fallback is a tolerance for an older core
         // that may not send an orphan-errors key.
         translations?: { orphanErrors?: string };
@@ -239,7 +242,7 @@ function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
 // A modal form always passes through it, since a second submit in its footer extends the body.
 const drawnInModal = inject(orielModalKey, null) !== null;
 
-if (props.selection !== undefined || props.submitExtras !== undefined || props.submitArguments !== undefined || drawnInModal || shouldFilterToRenderedFields || parentLinks.length > 0) {
+if (props.selection !== undefined || props.submitExtras !== undefined || props.submitArguments !== undefined || drawnInModal || shouldFilterToRenderedFields || parentLinks.length > 0 || props.createAnotherLabel !== undefined) {
     form.transform((data) => bodyFrom(data as Record<string, unknown>));
 }
 
@@ -1194,6 +1197,26 @@ provide(orielFormSubmitKey, {
     },
 });
 
+// A page form's create-another names itself in the body, so the page answering it returns to an
+// empty create form; in a modal the modal itself stays open (ADR-0160).
+function pressCreateAnother(): void {
+    keepOpenThisSubmit.value = true;
+
+    if (!drawnInModal) {
+        pressExtras.value = { [ANOTHER_KEY]: true };
+    }
+}
+
+// An Inertia visit, leaving a modified or middle click to the browser.
+function cancel(event: MouseEvent): void {
+    if (props.cancelUrl === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+        return;
+    }
+
+    event.preventDefault();
+    router.visit(props.cancelUrl);
+}
+
 function onSubmit(): void {
     submitQueued.value = true;
     supersedeReevaluations();
@@ -1430,9 +1453,12 @@ function sendSubmit(done: () => void): void {
                 class="w-fit"
                 :disabled="form.processing || holding || waitingToSubmit"
                 data-slot="create-another"
-                @click="keepOpenThisSubmit = true"
+                @click="pressCreateAnother"
             >
                 {{ createAnotherLabel }}
+            </Button>
+            <Button v-if="cancelUrl !== undefined" variant="outline" class="w-fit" as-child>
+                <a :href="cancelUrl" data-slot="form-cancel" @click="cancel">{{ cancelLabel }}</a>
             </Button>
             <slot name="footer" />
         </div>

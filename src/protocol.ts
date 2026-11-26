@@ -25,6 +25,8 @@ export const SUPPORTED_PROTOCOL = 1;
  * the constant the client sends.
  */
 export const REACTIVE_KEY = "_oriel_reactive";
+// A page form's "create another" submit (ADR-0160).
+export const ANOTHER_KEY = "_oriel_another";
 
 /**
  * The page prop a modal's re-evaluation is answered under, matching
