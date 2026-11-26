@@ -122,6 +122,20 @@ describe("a $set into an item field", () => {
         expect(current().tags).toEqual(["b"]);
     });
 
+    it("lands in a row of a repeater with a dotted name", async () => {
+        const dotted = (price: string): OrielNode => ({
+            type: "repeater",
+            props: { name: "order.items", label: "Items", translations: {} },
+            children: [{ type: "repeater-item", children: [input("order.items.0.product", "p1"), input("order.items.0.unit_price", price)] }],
+            slots: { template: [{ type: "repeater-item", children: [input("order.items.*.product"), input("order.items.*.unit_price")] }] },
+        });
+        const wrapper = mount(OrielNodeRenderer, { props: { node: form(dotted("1")) } });
+
+        await wrapper.setProps({ node: form(dotted("8"), ["order.items.0.unit_price"]) });
+
+        expect((current() as unknown as Record<string, unknown>)["order.items"]).toEqual([{ product: "p1", unit_price: "8" }]);
+    });
+
     it("leaves the rows alone when no item path was written, the positive control's pair", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: form(repeater([line("0", "p1", "1")])) } });
         current().items = [{ product: "typed", unit_price: "1" }];
