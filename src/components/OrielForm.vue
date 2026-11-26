@@ -916,6 +916,12 @@ const context: OrielFormContext = {
 
         runBeforeSubmit();
 
+        // A click is not a keystroke: inside the debounce window of an earlier check (the refused
+        // step's own) the gate would be the trailing call and wait the window out. A fresh
+        // validator makes it the leading call, which leaves at once; its `only` covers whatever
+        // blur check it drops.
+        form.setValidationTimeout(VALIDATION_TIMEOUT);
+
         form.validate({
             only: [...patterns],
             onStart: guard.onStart,
