@@ -163,6 +163,7 @@ type TableRowData = Record<string, unknown> & {
      */
     _hiddenActions?: string[];
     _actionUrls?: Record<string, string>;
+    _actionProps?: Record<string, Record<string, unknown>>;
     /** A ModalTableSelect's table only: the label a pick writes into its field. */
     _label?: string;
 };
@@ -1411,6 +1412,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :row-key="row._key"
                             :hidden-actions="row._hiddenActions"
                             :action-urls="row._actionUrls"
+                            :action-props="row._actionProps"
                         />
                         <TableCell v-if="hasReorderHandle" :class="isStacked ? 'block px-4' : 'w-10'" @click.stop>
                             <!--
@@ -1479,6 +1481,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :row-key="row._key"
                             :hidden-actions="row._hiddenActions"
                             :action-urls="row._actionUrls"
+                            :action-props="row._actionProps"
                         />
                         <!--
                           One wrapper per cell, chosen by wrapperFor(), the only place the
@@ -1513,6 +1516,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :row-key="row._key"
                             :hidden-actions="row._hiddenActions"
                             :action-urls="row._actionUrls"
+                            :action-props="row._actionProps"
                         />
                     </TableRow>
                     <!--

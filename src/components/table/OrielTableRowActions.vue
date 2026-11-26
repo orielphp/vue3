@@ -35,6 +35,8 @@ const props = defineProps<{
     hiddenActions?: string[];
     /** The urls this row's record resolves, off its reserved `_actionUrls`, by action key. */
     actionUrls?: Record<string, string>;
+    /** The props this row's record resolves, off its reserved `_actionProps`, by action key. */
+    actionProps?: Record<string, Record<string, unknown>>;
 }>();
 
 // The outer row, when this table sits inside another table's row modal.
@@ -111,13 +113,13 @@ function rowItemClass(child: OrielNode): string {
         <template v-for="(action, index) in visibleActions" :key="index">
             <OrielActionGroup
                 v-if="action.type === 'action-group'"
-                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls)"
+                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls, props.actionProps)"
                 :class="rowGroupClass(action)"
                 :item-class="rowItemClass"
             />
             <OrielAction
                 v-else
-                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls)"
+                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls, props.actionProps)"
                 :class="rowActionClass(action)"
             />
         </template>

@@ -131,6 +131,7 @@ function columnOf(node: LayoutNode) {
                     :align="recordActionsAlignment"
                     :hidden-actions="row._hiddenActions"
                     :action-urls="row._actionUrls"
+                    :action-props="row._actionProps"
                 />
             </div>
 
@@ -172,6 +173,7 @@ function columnOf(node: LayoutNode) {
                     :align="recordActionsAlignment"
                     :hidden-actions="row._hiddenActions"
                     :action-urls="row._actionUrls"
+                    :action-props="row._actionProps"
                 />
                 <!--
                   text-foreground, not text-muted-foreground: this is a control, and the muted

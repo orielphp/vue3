@@ -37,6 +37,7 @@ export interface WrappableRow {
      */
     _hiddenActions?: string[];
     _actionUrls?: Record<string, string>;
+    _actionProps?: Record<string, Record<string, unknown>>;
     [key: string]: unknown;
 }
 

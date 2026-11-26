@@ -37,6 +37,7 @@ defineProps<{
     align?: string;
     hiddenActions?: string[];
     actionUrls?: Record<string, string>;
+    actionProps?: Record<string, Record<string, unknown>>;
 }>();
 </script>
 
@@ -45,6 +46,6 @@ defineProps<{
         data-slot="table-row-actions"
         :class="stacked ? 'block px-4 py-2' : align === undefined ? 'w-0 whitespace-nowrap' : undefined"
     >
-        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" :hidden-actions="hiddenActions" :action-urls="actionUrls" />
+        <OrielTableRowActions :actions="actions" :row-key="rowKey" :leading="leading" :align="align" :hidden-actions="hiddenActions" :action-urls="actionUrls" :action-props="actionProps" />
     </TableCell>
 </template>
