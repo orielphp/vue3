@@ -117,6 +117,24 @@ describe("an on demand component", () => {
         resolve();
     });
 
+    it("waits until it is drawn for a chunk that opts out of preloading, so a modal nobody opened costs nothing at paint", async () => {
+        const { loader, resolve } = chunk(OrielTextInput);
+        const defaults = createDefaultRegistry();
+        const registry = createDefaultRegistry({ "text-input": { component: lazyComponent(loader, lineFieldPlaceholder(), { preload: false }), fieldDefault: defaults.fieldDefault("text-input") } });
+
+        draw({ type: "stack", children: [{ type: "action", props: { label: "Rename", action: "/posts/1" }, children: [title()] }] }, registry);
+
+        expect(loader).not.toHaveBeenCalled();
+
+        // The modal opening draws the field, which asks for its chunk then.
+        const drawn = draw(title(), registry);
+
+        expect(loader).toHaveBeenCalledTimes(1);
+        resolve();
+        await flushPromises();
+        expect(drawn.find("input").exists()).toBe(true);
+    });
+
     it("leaves an accessible error in place of the control when the chunk fails, keeps the page, and retries with the next tree", async () => {
         const { loader, reject, resolve } = chunk(OrielTextInput);
         const registry = lazyRegistry("text-input", loader);
@@ -273,6 +291,12 @@ describe("the default registry", () => {
         }
 
         expect((registry.resolve("text-input") as { name?: string }).name).not.toBe("OrielLazy");
+    });
+
+    it("leaves only the rich editor, whose chunk carries Tiptap, out of the paint time preload", () => {
+        const registry = createDefaultRegistry();
+
+        expect(LAZY_TYPES.filter((type) => lazyState(registry.resolve(type))?.preload === false)).toEqual(["rich-editor"]);
     });
 });
 

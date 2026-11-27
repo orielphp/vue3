@@ -19,14 +19,28 @@ import { MAX_ALT_LENGTH, MAX_DIMENSION } from "@/lib/richContentBelt";
 import type { GridBreakpoint } from "@/lib/richContentBelt";
 import { createGrid, createLead, createSmall, createTextColor, imageAttributes } from "@/lib/richTail";
 import type { TailDependencies, TextColorEntry } from "@/lib/richTail";
+import * as core from "@tiptap/core";
+import { StarterKit } from "@tiptap/starter-kit";
+import * as subscript from "@tiptap/extension-subscript";
+import * as superscript from "@tiptap/extension-superscript";
+import * as textAlign from "@tiptap/extension-text-align";
+import * as image from "@tiptap/extension-image";
+import * as table from "@tiptap/extension-table";
+import * as highlight from "@tiptap/extension-highlight";
+import * as details from "@tiptap/extension-details";
+import { Placeholder } from "@tiptap/extensions";
+import { Suggestion } from "@tiptap/suggestion";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 
 /**
  * The rich text editor.
  *
- * The widget is Tiptap, loaded lazily, because this field's semantics are a document model: nested
- * nodes, marks and cell-level table operations, which is why v5's editor is ProseMirror too. It is
- * the heaviest dependency here (about 660 KB raw, 180 KB gzipped), so the import is dynamic and
- * every package is an optional peer: a consumer with no rich field downloads none of it.
+ * The widget is Tiptap, because this field's semantics are a document model: nested nodes, marks
+ * and cell-level table operations, which is why v5's editor is ProseMirror too. It is the heaviest
+ * dependency here (about 660 KB raw, 180 KB gzipped). The registry loads this component on demand,
+ * and Tiptap is imported statically inside it, so it arrives in that same chunk rather than a
+ * second chain of imports started after mount; every package is an optional peer, and a consumer
+ * with no rich field downloads none of it.
  *
  * The state is an HTML string, v5's default: what leaves is `editor.getHTML()`, and nothing
  * converts it on the server, so Oriel needs no PHP document model.
@@ -173,7 +187,6 @@ interface EditorLike {
  * nothing. Tiptap's own Vue binding uses a shallowRef for this reason.
  */
 const editor = shallowRef<EditorLike | null>(null);
-let unmounted = false;
 const inTable = ref(false);
 const inGrid = ref(false);
 const imageSelected = ref(false);
@@ -246,34 +259,16 @@ function readActiveState() {
     }
 }
 
-onMounted(async () => {
+onMounted(() => {
     if (surface.value === null) {
         return;
     }
 
-    const [core, { StarterKit }, subscript, superscript, textAlign, image, table, highlight, details] = await Promise.all([
-        import("@tiptap/core"),
-        import("@tiptap/starter-kit"),
-        import("@tiptap/extension-subscript"),
-        import("@tiptap/extension-superscript"),
-        import("@tiptap/extension-text-align"),
-        import("@tiptap/extension-image"),
-        import("@tiptap/extension-table"),
-        import("@tiptap/extension-highlight"),
-        import("@tiptap/extension-details"),
-    ]);
-
-    const mergeTagExtension = hasMergeTags.value ? await loadMergeTag(core as unknown as MergeTagDependencies) : null;
+    const mergeTagExtension = hasMergeTags.value ? mergeTag() : null;
 
     // The stylesheet paints the hint from `.is-editor-empty[data-placeholder]`, which only this
     // extension writes; StarterKit does not include it.
-    const placeholderExtension =
-        props.placeholder === undefined ? null : (await import("@tiptap/extensions")).Placeholder.configure({ placeholder: props.placeholder });
-
-    // Unmounted while Tiptap loaded, so there is nothing to attach to.
-    if (unmounted) {
-        return;
-    }
+    const placeholderExtension = props.placeholder === undefined ? null : Placeholder.configure({ placeholder: props.placeholder });
 
     /**
      * TextAlign, re-declared to render a class rather than an inline style. The values are the CSS
@@ -392,7 +387,6 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-    unmounted = true;
     unmountSuggestion?.();
     editor.value?.destroy();
     editor.value = null;
@@ -603,12 +597,7 @@ async function onFileChosen(event: Event) {
 
 // Merge tags: v5's panel, its `{{` list and its drag.
 
-async function loadMergeTag(core: MergeTagDependencies): Promise<unknown> {
-    const [{ Suggestion }, { Plugin, PluginKey }] = await Promise.all([
-        import("@tiptap/suggestion"),
-        import("@tiptap/pm/state"),
-    ]);
-
+function mergeTag(): unknown {
     return createMergeTag(
         { Node: core.Node, mergeAttributes: core.mergeAttributes, Plugin, PluginKey, Suggestion } as unknown as MergeTagDependencies,
         () => mergeTags.value,

@@ -61,7 +61,7 @@ import type { OrielNode } from "./protocol";
  * whose final box their props predict, each in its own chunk with a placeholder of that box. Module
  * level, so every registry shares one load.
  */
-const OrielRichEditor = lazyComponent(() => import("@/components/OrielRichEditor.vue"), richEditorPlaceholder());
+const OrielRichEditor = lazyComponent(() => import("@/components/OrielRichEditor.vue"), richEditorPlaceholder(), { preload: false });
 const OrielDatePicker = lazyComponent(() => import("@/components/OrielDatePicker.vue"), lineFieldPlaceholder());
 const OrielDateTimePicker = lazyComponent(() => import("@/components/OrielDateTimePicker.vue"), lineFieldPlaceholder());
 const OrielTimePicker = lazyComponent(() => import("@/components/OrielTimePicker.vue"), lineFieldPlaceholder());

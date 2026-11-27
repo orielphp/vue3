@@ -17,7 +17,7 @@ const hoisted = vi.hoisted(() => {
         return proxy;
     }
 
-    const created = { chart: 0, easymde: 0, tiptap: 0, slider: 0 };
+    const created = { chart: 0, easymde: 0, slider: 0 };
 
     return {
         anything,
@@ -48,15 +48,6 @@ vi.mock("nouislider", () => ({
         },
     },
 }));
-vi.mock("@tiptap/core", () => ({ Editor: hoisted.Instance("tiptap", "false"), Node: hoisted.anything(), Mark: hoisted.anything(), mergeAttributes: hoisted.anything() }));
-vi.mock("@tiptap/starter-kit", () => ({ StarterKit: hoisted.anything() }));
-vi.mock("@tiptap/extension-subscript", () => ({ Subscript: hoisted.anything() }));
-vi.mock("@tiptap/extension-superscript", () => ({ Superscript: hoisted.anything() }));
-vi.mock("@tiptap/extension-text-align", () => ({ TextAlign: hoisted.anything() }));
-vi.mock("@tiptap/extension-image", () => ({ Image: hoisted.anything() }));
-vi.mock("@tiptap/extension-table", () => ({ TableKit: hoisted.anything() }));
-vi.mock("@tiptap/extension-highlight", () => ({ Highlight: hoisted.anything() }));
-vi.mock("@tiptap/extension-details", () => ({ Details: hoisted.anything(), DetailsSummary: hoisted.anything(), DetailsContent: hoisted.anything() }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
@@ -65,7 +56,6 @@ import { describeWithFixtures, loadFixture } from "./fixtures";
 afterEach(() => {
     hoisted.created.chart = 0;
     hoisted.created.easymde = 0;
-    hoisted.created.tiptap = 0;
     hoisted.created.slider = 0;
 });
 
@@ -73,12 +63,12 @@ afterEach(() => {
  * The adapters that load their library lazily build it after an await. Unmounted while the chunk
  * loads (a page left mid-load, a modal closed, a reactive answer that dropped the field), an
  * adapter must not build an instance on a detached element that its already-run unmount hook will
- * never destroy.
+ * never destroy. The rich editor is not here: Tiptap arrives in the editor's own chunk, so it builds
+ * as it mounts, and a page left while that chunk loads never mounts it (lazyComponent).
  */
 describeWithFixtures.each([
     ["a chart", "nodes/chart.json", "chart"],
     ["a markdown editor", "nodes/markdown-editor.json", "easymde"],
-    ["a rich editor", "nodes/rich-editor.json", "tiptap"],
     ["a slider", "nodes/slider-range.json", "slider"],
 ] as const)("%s loaded lazily", (_label, fixture, kind) => {
     // Nor throws: a continuation that ran on and failed on a detached element

@@ -11,6 +11,8 @@ export interface OrielLazyState {
     loaded: ShallowRef<Component | undefined>;
     failed: ShallowRef<boolean>;
     placeholder: OrielLazyPlaceholder;
+    /** False for a chunk too heavy to fetch before it is drawn (see preloadTree()). */
+    preload: boolean;
 }
 
 const lazyStates = new WeakMap<object, OrielLazyState>();
@@ -30,7 +32,7 @@ export async function lazyLoadsSettled(): Promise<void> {
  * resolves to the real component, so prop filtering and `orielReceivesNode` see the real one and a
  * second use draws synchronously.
  */
-export function lazyComponent(loader: () => Promise<{ default: Component }>, placeholder: OrielLazyPlaceholder): Component {
+export function lazyComponent(loader: () => Promise<{ default: Component }>, placeholder: OrielLazyPlaceholder, { preload = true } = {}): Component {
     const loaded = shallowRef<Component | undefined>();
     const failed = shallowRef(false);
     let pending: Promise<void> | undefined;
@@ -73,7 +75,7 @@ export function lazyComponent(loader: () => Promise<{ default: Component }>, pla
         },
     });
 
-    lazyStates.set(component, { load, loaded, failed, placeholder });
+    lazyStates.set(component, { load, loaded, failed, placeholder, preload });
 
     return component;
 }
@@ -86,8 +88,10 @@ const walked = new WeakSet<object>();
 
 /**
  * Requests the chunk of every lazy type in a tree the moment the tree is known, so a node in a
- * closed modal, an inactive tab or a later wizard step is ready when it is drawn. Each object is
- * walked once, so a subtree already seen costs nothing when its own renderer draws.
+ * closed modal, an inactive tab or a later wizard step is ready when it is drawn. A type that opts
+ * out (the rich editor, whose chunk carries Tiptap) loads when it is drawn instead, so a page whose
+ * editor sits in a modal nobody opened does not fetch it at paint. Each object is walked once, so
+ * a subtree already seen costs nothing when its own renderer draws.
  */
 export function preloadTree(value: unknown, resolve: (type: string) => Component | undefined): void {
     if (typeof value !== "object" || value === null || walked.has(value)) {
@@ -106,8 +110,10 @@ export function preloadTree(value: unknown, resolve: (type: string) => Component
 
     const type = (value as { type?: unknown }).type;
 
-    if (typeof type === "string") {
-        void lazyState(resolve(type))?.load();
+    const state = typeof type === "string" ? lazyState(resolve(type)) : undefined;
+
+    if (state?.preload === true) {
+        void state.load();
     }
 
     for (const child of Object.values(value)) {
