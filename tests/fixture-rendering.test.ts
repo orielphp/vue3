@@ -1915,7 +1915,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         });
 
         // A band of stats waits as one skeleton per stat on the band's own columns (ADR-0163
-        // amendment 5), announced once; a hidden stat draws none.
+        // amendment 8), announced once; a hidden stat draws none.
         const band = wrapper.get('[data-slot="region-skeleton"]');
         expect(band.attributes("data-shape")).toBe("grid");
         expect(band.classes()).toEqual(expect.arrayContaining(["grid", "gap-4", "grid-cols-1", "md:grid-cols-2", "xl:grid-cols-4"]));
