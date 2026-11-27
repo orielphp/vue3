@@ -8,6 +8,8 @@ import {
     CircleQuestionMark,
     CircleX,
     Columns3,
+    Copy,
+    Eye,
     Funnel,
     Hash,
     Inbox,
@@ -15,13 +17,16 @@ import {
     ListFilter,
     Mail,
     OctagonX,
+    Plus,
     SlidersHorizontal,
+    SquarePen,
     Trash2,
     TrendingDown,
     TrendingUp,
     TriangleAlert,
     Type,
     Undo2,
+    Upload,
     Waypoints,
     X,
 } from "@lucide/vue";
@@ -85,6 +90,13 @@ const registry: Record<string, Component> = {
     "trash-2": Trash2,
     "undo-2": Undo2,
     x: X,
+    // The trigger glyphs of v5's built in actions (ADR-0163 amendment 4): view's Eye, edit's
+    // PencilSquare, replicate's Square2Stack, create's Plus and import's ArrowUpTray in a menu.
+    eye: Eye,
+    "square-pen": SquarePen,
+    copy: Copy,
+    plus: Plus,
+    upload: Upload,
 };
 
 /**

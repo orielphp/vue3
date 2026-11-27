@@ -202,3 +202,13 @@ describe("a standalone bulk action's chrome", () => {
         expect(labelled.classes()).toContain("h-7");
     });
 });
+
+// The trigger glyphs of core's built in actions (ADR-0163 amendment 4): view, edit, delete and
+// force delete, restore, replicate, detach and dissociate, create and import in a menu.
+it.each(["eye", "square-pen", "trash-2", "undo-2", "copy", "x", "plus", "upload"])("draws the %s glyph a built in action's trigger sends", (icon) => {
+    const wrapper = mountAction({ label: "Act", action: "/act", icon });
+
+    expect(wrapper.find('[data-slot="action-icon"]').exists()).toBe(true);
+
+    wrapper.unmount();
+});
