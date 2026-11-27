@@ -32,6 +32,12 @@ const REGISTRY = [
     proof: ['overlayAttributes?: Record<string, unknown>', '<SheetOverlay v-bind="overlayAttributes" />'],
   },
   {
+    file: "src/components/ui/native-select/NativeSelect.vue",
+    marker: "oriel edit (ADR-0085)",
+    ground: "channel",
+    proof: ['class="group/native-select relative w-fit has-[select:disabled]:opacity-50"', "disabled:cursor-not-allowed', props.class)\""],
+  },
+  {
     file: "src/components/ui/button/index.ts",
     marker: "oriel edit (ADR-0149 amendment)",
     ground: "host-root",

@@ -4,10 +4,10 @@ import type { HTMLAttributes, Ref } from 'vue'
 import type { LayoutTypes } from '.'
 import { getLocalTimeZone, today } from '@internationalized/date'
 import { createReusableTemplate, reactiveOmit, useVModel } from '@vueuse/core'
-import { CalendarRoot, useDateFormatter, useForwardPropsEmits } from 'reka-ui'
+import { cn } from 'cn'
+import { CalendarRoot, useDateFormatter, useForwardPropsEmits, useLocale } from 'reka-ui'
 import { createYear, createYearRange, toDate } from 'reka-ui/date'
-import { computed, toRaw } from 'vue'
-import { cn } from '@/lib/utils'
+import { computed, toRaw, toRef, watch } from 'vue'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNextButton, CalendarPrevButton } from '.'
 
@@ -24,7 +24,9 @@ const placeholder = useVModel(props, 'placeholder', emits, {
   defaultValue: props.defaultPlaceholder ?? today(getLocalTimeZone()),
 }) as Ref<DateValue>
 
-const formatter = useDateFormatter(props.locale ?? 'en')
+const locale = useLocale(toRef(() => props.locale))
+const formatter = useDateFormatter(locale.value)
+watch(locale, value => formatter.setLocale(value))
 
 const yearRange = computed(() => {
   return props.yearRange ?? createYearRange({
@@ -47,7 +49,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     <div class="**:data-[slot=native-select-icon]:right-1">
       <div class="relative">
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
-          {{ formatter.custom(toDate(date), { month: 'short' }) }}
+          {{ formatter.custom(toDate(date), { month: 'short', calendar: date.calendar.identifier }) }}
         </div>
         <!-- oriel edit (ADR-0027 date amendment): aria-label so the caption
              month select has an accessible name. The vendored shadcn calendar
@@ -65,7 +67,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           }"
         >
           <NativeSelectOption v-for="(month) in createYear({ dateObj: date })" :key="month.toString()" :value="month.month" :selected="date.month === month.month">
-            {{ formatter.custom(toDate(month), { month: 'short' }) }}
+            {{ formatter.custom(toDate(month), { month: 'short', calendar: month.calendar.identifier }) }}
           </NativeSelectOption>
         </NativeSelect>
       </div>
@@ -76,7 +78,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     <div class="**:data-[slot=native-select-icon]:right-1">
       <div class="relative">
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
-          {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
+          {{ formatter.custom(toDate(date), { year: 'numeric', calendar: date.calendar.identifier }) }}
         </div>
         <!-- oriel edit (ADR-0027 date amendment): aria-label so the caption year
              select has an accessible name (see the month select above). -->
@@ -90,7 +92,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           }"
         >
           <NativeSelectOption v-for="(year) in yearRange" :key="year.toString()" :value="year.year" :selected="date.year === year.year">
-            {{ formatter.custom(toDate(year), { year: 'numeric' }) }}
+            {{ formatter.custom(toDate(year), { year: 'numeric', calendar: year.calendar.identifier }) }}
           </NativeSelectOption>
         </NativeSelect>
       </div>
@@ -114,15 +116,6 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     :class="cn('p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)] group/calendar bg-background in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent', props.class)"
   >
     <CalendarHeader class="pt-0">
-      <nav class="flex items-center gap-1 absolute top-0 inset-x-0 justify-between">
-        <CalendarPrevButton>
-          <slot name="calendar-prev-icon" />
-        </CalendarPrevButton>
-        <CalendarNextButton>
-          <slot name="calendar-next-icon" />
-        </CalendarNextButton>
-      </nav>
-
       <slot name="calendar-heading" :date="date" :month="ReuseMonthTemplate" :year="ReuseYearTemplate">
         <template v-if="layout === 'month-and-year'">
           <div class="flex items-center justify-center gap-1">
@@ -133,12 +126,12 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         <template v-else-if="layout === 'month-only'">
           <div class="flex items-center justify-center gap-1">
             <ReuseMonthTemplate :date="date" />
-            {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
+            {{ formatter.custom(toDate(date), { year: 'numeric', calendar: date.calendar.identifier }) }}
           </div>
         </template>
         <template v-else-if="layout === 'year-only'">
           <div class="flex items-center justify-center gap-1">
-            {{ formatter.custom(toDate(date), { month: 'short' }) }}
+            {{ formatter.custom(toDate(date), { month: 'short', calendar: date.calendar.identifier }) }}
             <ReuseYearTemplate :date="date" />
           </div>
         </template>
@@ -146,6 +139,15 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           <CalendarHeading />
         </template>
       </slot>
+
+      <nav class="pointer-events-none flex items-center gap-1 absolute top-0 inset-x-0 justify-between">
+        <CalendarPrevButton>
+          <slot name="calendar-prev-icon" />
+        </CalendarPrevButton>
+        <CalendarNextButton>
+          <slot name="calendar-next-icon" />
+        </CalendarNextButton>
+      </nav>
     </CalendarHeader>
 
     <div class="flex flex-col gap-y-4 mt-4 sm:flex-row sm:gap-x-4 sm:gap-y-0">
