@@ -162,6 +162,43 @@ describe("an on demand component", () => {
 
         expect((wrapper.get("input").element as HTMLInputElement).value).toBe("Draft");
     });
+
+    it("keeps what was typed into a sibling while a lazy field's chunk was in flight", async () => {
+        const { loader, resolve } = chunk(OrielTextInput);
+        const form: OrielNode = {
+            type: "form",
+            props: { action: "/posts" },
+            children: [
+                { type: "textarea", props: { name: "body", label: "Body" } },
+                { type: "text-input", props: { name: "title", label: "Title" } },
+            ],
+        };
+
+        const wrapper = draw(form, lazyRegistry("text-input", loader));
+        await wrapper.get("textarea").setValue("Typed early");
+
+        resolve();
+        await flushPromises();
+
+        expect((wrapper.get("textarea").element as HTMLTextAreaElement).value).toBe("Typed early");
+        expect((hoisted.forms.at(-1) as StubForm).body).toBe("Typed early");
+        expect(wrapper.find("input").exists()).toBe(true);
+    });
+
+    it("draws a validation error that arrived while its chunk was in flight once the field lands", async () => {
+        const { loader, resolve } = chunk(OrielTextInput);
+        const form: OrielNode = { type: "form", props: { action: "/posts" }, children: [title()] };
+
+        const wrapper = draw(form, lazyRegistry("text-input", loader));
+        (hoisted.forms.at(-1) as StubForm).setError({ title: "The title is required." });
+        await nextTick();
+
+        resolve();
+        await flushPromises();
+
+        expect(wrapper.get("input").attributes("aria-invalid")).toBe("true");
+        expect(wrapper.text()).toContain("The title is required.");
+    });
 });
 
 describe("a modal whose first field is on demand", () => {
