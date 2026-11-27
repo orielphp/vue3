@@ -64,6 +64,16 @@ describe("selection without a bulk action (ADR-0040 S1)", () => {
         expect(wrapper.find('[data-slot="table-select-page"]').exists()).toBe(true);
     });
 
+    it("keeps the header checkbox's end padding, so a sort button's bleed stays clear of its 24px target", () => {
+        // The vendored head drops a checkbox cell's end padding; the neighbouring sort button's
+        // -mx-2 then touches the 16px box, failing target-size's spacing exception.
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode() } });
+        const head = wrapper.get('[data-slot="table-select-page"]').element.closest("th")!;
+
+        expect(head.className).toContain("[&:has([role=checkbox])]:pr-2");
+        expect(head.className).not.toContain("[&:has([role=checkbox])]:pr-0");
+    });
+
     it("draws no checkbox column when the table asked for neither selection nor a bulk action", () => {
         // The positive control for the assertion above: the same table minus
         // selectable() renders no selection column at all.
