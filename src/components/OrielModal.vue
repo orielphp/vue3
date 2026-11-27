@@ -292,13 +292,19 @@ function focusFirstField(): void {
     nextTick(async () => {
         let field = firstField();
 
+        let focusMoved = () => false;
+
         if (field && isPending(field)) {
+            // A reader who moved focus while the field was loading keeps it there.
+            const before = document.activeElement;
+            focusMoved = () => document.activeElement !== before;
+
             await lazyLoadsSettled();
             await nextTick();
             field = firstField();
         }
 
-        if (field && !isPending(field)) {
+        if (field && !isPending(field) && !focusMoved()) {
             focusQuietly(field);
         }
     });

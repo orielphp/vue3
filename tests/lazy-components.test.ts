@@ -220,7 +220,9 @@ describe("a modal whose first field is on demand", () => {
         await flushPromises();
         await nextTick();
 
-        expect(document.activeElement).not.toBe(document.querySelector('input[name="amount"]'));
+        // The second field is drawn while the first is pending, so focus could have landed on it.
+        const amount = document.querySelectorAll('form [data-slot="field"]')[1]!.querySelector<HTMLInputElement>("input")!;
+        expect(document.activeElement).not.toBe(amount);
 
         resolve();
         await flushPromises();
@@ -230,6 +232,35 @@ describe("a modal whose first field is on demand", () => {
 
         expect(document.activeElement).toBe(input);
         expect(input?.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("leaves focus where the reader moved it while the field was loading", async () => {
+        const { loader, resolve } = chunk(OrielSelect);
+        const node: OrielNode = {
+            type: "action",
+            props: { label: "Create", action: "/payments" },
+            children: [
+                { type: "select", props: { name: "method", searchable: true, options: [{ value: "card", label: "Card" }] } },
+                { type: "text-input", props: { name: "amount" } },
+            ],
+        };
+        mount(OrielModal, {
+            props: { node, chrome: { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" } },
+            global: { provide: { [registryKey as symbol]: ref(lazyRegistry("select", loader)) } },
+            attachTo: document.body,
+        });
+        await flushPromises();
+        await nextTick();
+
+        const amount = document.querySelectorAll('form [data-slot="field"]')[1]!.querySelector<HTMLInputElement>("input")!;
+        amount.focus();
+
+        resolve();
+        await flushPromises();
+        await nextTick();
+
+        expect(document.querySelector('[data-oriel-select="method"] input')).not.toBeNull();
+        expect(document.activeElement).toBe(amount);
     });
 });
 
