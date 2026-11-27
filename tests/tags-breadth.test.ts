@@ -298,7 +298,8 @@ describe("pasting into the tags input", () => {
 
         input.dispatchEvent(event);
         input.value = text;
-        input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
+        // As Chromium sends it: a paste into a text input carries the pasted text as its data.
+        input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: text }));
 
         return event;
     }

@@ -132,6 +132,13 @@ const chipClass = computed(() => tagSurfaceClass(props.color));
  */
 const splitPattern = computed(() => tagSplitDelimiter(props.splitKeys));
 
+/*
+ * reka commits the field when an input event's data matches its delimiter, and a paste's data is
+ * the whole pasted text, so an unanchored pattern let reka take a paste as one tag with its first
+ * delimiter removed before onPasted could split it. Anchored, it matches a single typed key only.
+ */
+const rekaDelimiter = computed(() => (typeof splitPattern.value === "string" ? splitPattern.value : new RegExp(`^(?:${splitPattern.value.source})$`)));
+
 const tagList = ref<HTMLElement | null>(null);
 
 /*
@@ -266,7 +273,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
                           is cleared after the first re-render when the template compiles outside
                           inline mode (the dev and test builds), which left the drag unbound there.
                         -->
-                        <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :disabled="disabled">
+                        <TagsInputRoot v-model="tags" as-child :delimiter="rekaDelimiter" :disabled="disabled">
                         <div :ref="(element) => (tagList = element as HTMLElement | null)" class="flex flex-1 flex-wrap items-center gap-1.5">
                             <TagsInputItem
                                 v-for="tag in tags"
