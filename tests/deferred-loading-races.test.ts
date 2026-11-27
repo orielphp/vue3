@@ -161,6 +161,23 @@ describe("a follow-up Inertia cancels is asked for again", () => {
         expect(current.envelope).toBe(before);
         expect(live("envelope")).toHaveLength(1);
     });
+
+    it("never lands a table follow-up's older answer after an action answering with the same page", async () => {
+        registry.request("projects", ["envelope"]);
+        await ticks();
+        const followUp = live("envelope")[0]!;
+
+        router.visit("/oriel-defer-loading/archive", { method: "post", preserveScroll: true });
+        await ticks();
+        respond(sent.at(-1)!, { envelope: envelopeWith(filledTable("fresh")), regions: current.regions });
+        await ticks();
+
+        // The follow-up was asked before the action wrote, so its answer is stale.
+        respond(followUp, { envelope: envelopeWith(filledTable("stale")) });
+        await ticks();
+
+        expect(JSON.stringify(current.envelope)).toContain('"id":"fresh"');
+    });
 });
 
 describe("the waiting set is per scope", () => {

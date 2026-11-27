@@ -88,6 +88,21 @@ describe("a visit to another path", () => {
         expect(cancelled).toEqual([]);
     });
 
+    it("leaves the renderer's follow-up running when a prefetch of another path starts", async () => {
+        router.reload(orielFollowUp({ only: ["region"] }));
+        await sent();
+
+        router.prefetch("/c");
+        await sent();
+
+        // Positive control: the prefetch was sent, so its start ran.
+        expect(aimedAt("/c")).toHaveLength(1);
+        expect(cancelled).toEqual([]);
+
+        aimedAt("/c")[0]!.settle({ status: 200, data: JSON.stringify(page("/c")), headers: { "x-inertia": "true" } });
+        await sent();
+    });
+
     // The library fact the renderer stopped relying on: a plain async reload is cancelled when the
     // visit starts before 3.10, and only once the visit's response replaces the page from 3.10.
     it(`cancels a plain async reload of the page being left ${cancelsAtStart ? "when the visit starts" : "only when the visit's page replaces it"}`, async () => {
