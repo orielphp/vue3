@@ -24,6 +24,8 @@ const props = defineProps<{
      * for any other widget at v5's 8rem.
      */
     shape?: "stat" | "chart" | "card";
+    /** A stat's sparkline, which the stat draws below its lines. */
+    chart?: boolean;
     /** The announced busy text, server-resolved. */
     label: string;
 }>();
@@ -55,6 +57,7 @@ const barHeight = computed<string>(() => (props.height === undefined ? "h-4" : "
                 <div data-slot="skeleton-line" class="text-sm font-medium"><Skeleton class="h-[1lh] w-24" /></div>
                 <div data-slot="skeleton-line" class="mt-1 text-3xl"><Skeleton class="h-[1lh] w-20" /></div>
                 <div v-if="(lines ?? 2) >= 3" data-slot="skeleton-line" class="mt-1 text-xs"><Skeleton class="h-[1lh] w-32" /></div>
+                <Skeleton v-if="chart" data-slot="skeleton-chart" class="mt-3 h-10 w-full" />
             </CardContent>
         </Card>
         <Card v-else-if="shape === 'chart'" class="gap-0" :style="cardStyle" aria-hidden="true">

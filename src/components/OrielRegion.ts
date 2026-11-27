@@ -39,7 +39,7 @@ export default defineComponent({
          */
         deferred: { type: String as PropType<"load" | "visible">, default: undefined },
         skeleton: {
-            type: Object as PropType<{ height?: string; lines?: number; shape?: "stat" | "chart" | "card" }>,
+            type: Object as PropType<{ height?: string; lines?: number; shape?: "stat" | "chart" | "card"; chart?: boolean }>,
             default: undefined,
         },
     },
@@ -90,6 +90,7 @@ export default defineComponent({
                 height: props.skeleton?.height,
                 lines: props.skeleton?.lines,
                 shape: props.skeleton?.shape,
+                chart: props.skeleton?.chart,
                 label: chrome.value.loading,
             });
         }
