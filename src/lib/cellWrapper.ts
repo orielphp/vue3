@@ -32,6 +32,8 @@ export interface WrappableColumn extends RecordLinkColumn {
 export interface WrappableRow {
     _key: string;
     _url?: string;
+    /** The row's name, a resource list's record title, for a row link drawn over a blank cell. */
+    _label?: string;
     /**
      * The keys of the row actions this row hides. Declared explicitly because the columns-layout
      * row reads it, and the index signature's `unknown` would force a cast.

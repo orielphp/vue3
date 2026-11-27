@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inject } from "vue";
+import { isBlank } from "@/lib/entryDisplay";
 import { cellUrl, isEditableCell, wrapperFor, type WrappableColumn, type WrappableRow } from "@/lib/cellWrapper";
 import { recordActionNodeKey, recordLinkAttributesKey } from "@/lib/recordLink";
 import type { TableTranslations } from "@/lib/tableTranslations";
@@ -92,6 +93,7 @@ function cellAriaLabel(): string {
         :href="row._url"
         :target="openInNewTab ? '_blank' : undefined"
         :rel="openInNewTab ? 'noopener noreferrer' : undefined"
+        :aria-label="isBlank(row[column.key]) ? row._label : undefined"
         v-bind="recordLinkAttributes"
         data-slot="table-row-link"
         @click="onRecordLinkClick($event, row._url)"
