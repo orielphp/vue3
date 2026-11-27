@@ -39,7 +39,7 @@ export default defineComponent({
          */
         deferred: { type: String as PropType<"load" | "visible">, default: undefined },
         skeleton: {
-            type: Object as PropType<{ height?: string; lines?: number }>,
+            type: Object as PropType<{ height?: string; lines?: number; shape?: "stat" | "chart" | "card" }>,
             default: undefined,
         },
     },
@@ -89,6 +89,7 @@ export default defineComponent({
             return h(OrielRegionSkeleton, {
                 height: props.skeleton?.height,
                 lines: props.skeleton?.lines,
+                shape: props.skeleton?.shape,
                 label: chrome.value.loading,
             });
         }

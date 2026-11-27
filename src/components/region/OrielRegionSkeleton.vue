@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -17,6 +18,12 @@ const props = defineProps<{
     /** A CSS length for the whole placeholder, or undefined to size from the bars. */
     height?: string;
     lines?: number;
+    /**
+     * A lazy widget's kind, so the placeholder draws that widget's own card and nothing below
+     * moves when it fills: `stat` (with `lines` 3 when it has a description), `chart`, or `card`
+     * for any other widget at v5's 8rem.
+     */
+    shape?: "stat" | "chart" | "card";
     /** The announced busy text, server-resolved. */
     label: string;
 }>();
@@ -33,11 +40,35 @@ const style = computed(() => (props.height === undefined ? undefined : { height:
 // clumped at the top of a tall box read as half-drawn, and spread apart they read as separate
 // rules. v5 draws one block of the declared height, so a segmented version of that block is the
 // honest generalisation, and at a table's proportions the segments read as its rows.
+// A card shape takes v5's 8rem when nothing else sizes it.
+const cardStyle = computed(() => ({ height: props.height ?? (props.shape === "card" ? "8rem" : undefined) }));
+
 const barHeight = computed<string>(() => (props.height === undefined ? "h-4" : "min-h-4 flex-1"));
 </script>
 
 <template>
+    <!-- The widget's own box, line for line in its type sizes, so its height is the widget's. -->
+    <div v-if="shape !== undefined" role="status" aria-busy="true" data-slot="region-skeleton" :data-shape="shape" class="h-full">
+        <span class="sr-only">{{ label }}</span>
+        <Card v-if="shape === 'stat'" class="h-full gap-0 py-4" :style="cardStyle" aria-hidden="true">
+            <CardContent class="px-4">
+                <div data-slot="skeleton-line" class="text-sm font-medium"><Skeleton class="h-[1lh] w-24" /></div>
+                <div data-slot="skeleton-line" class="mt-1 text-3xl"><Skeleton class="h-[1lh] w-20" /></div>
+                <div v-if="(lines ?? 2) >= 3" data-slot="skeleton-line" class="mt-1 text-xs"><Skeleton class="h-[1lh] w-32" /></div>
+            </CardContent>
+        </Card>
+        <Card v-else-if="shape === 'chart'" class="gap-0" :style="cardStyle" aria-hidden="true">
+            <CardHeader>
+                <CardTitle><Skeleton class="h-[1lh] w-32" /></CardTitle>
+            </CardHeader>
+            <CardContent>
+                <Skeleton data-slot="skeleton-body" class="w-full" :style="{ height: '16rem' }" />
+            </CardContent>
+        </Card>
+        <Card v-else :style="cardStyle" aria-hidden="true" />
+    </div>
     <div
+        v-else
         role="status"
         aria-busy="true"
         data-slot="region-skeleton"

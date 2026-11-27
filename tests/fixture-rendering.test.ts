@@ -1875,6 +1875,37 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Write the ADR");
     },
 
+    "pages/page-with-lazy-widgets.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/page-with-lazy-widgets.json");
+        const wrapper = mount(OrielRenderer, {
+            props: { envelope },
+            global: { provide: { [orielRegionsKey as symbol]: computed(() => ({})) } },
+        });
+
+        const skeletons = wrapper.findAll('[data-slot="region-skeleton"]');
+        expect(skeletons).toHaveLength(3);
+
+        // Each placeholder is the card of the widget it stands for, so nothing below moves when
+        // it fills (ADR-0163 amendment): a stat's card with its label, value and description
+        // lines in the stat's own type sizes, a chart's card with its heading and 16rem body, and
+        // v5's 8rem card for any other widget, at the declared height here.
+        type Skeleton = (typeof skeletons)[number];
+        const [stat, chart, card] = skeletons as [Skeleton, Skeleton, Skeleton];
+        expect(stat.find('[data-slot="card"]').classes()).toEqual(expect.arrayContaining(["h-full", "gap-0", "py-4"]));
+        expect(stat.attributes("data-shape")).toBe("stat");
+        expect(stat.findAll('[data-slot="skeleton-line"]').map((line) => line.classes().find((c) => c.startsWith("text-")))).toEqual(["text-sm", "text-3xl", "text-xs"]);
+        expect(chart.attributes("data-shape")).toBe("chart");
+        expect(chart.find('[data-slot="skeleton-body"]').attributes("style")).toContain("height: 16rem");
+        expect(card.attributes("data-shape")).toBe("card");
+        expect(card.find('[data-slot="card"]').attributes("style")).toContain("height: 20rem");
+
+        for (const skeleton of skeletons) {
+            expect(skeleton.attributes("role")).toBe("status");
+            expect(skeleton.attributes("aria-busy")).toBe("true");
+            expect(skeleton.find(".sr-only").text()).toBe("Loading…");
+        }
+    },
+
     "pages/page-with-deferred-region.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/page-with-deferred-region.json");
 
