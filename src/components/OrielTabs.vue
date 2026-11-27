@@ -149,7 +149,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
         :class="contained ? 'rounded-xl border bg-card p-4 text-card-foreground' : undefined"
     >
         <!--
-          Three adapter-level overrides of vendored geometry for the scroll container `scrollable`
+          Four adapter-level overrides of vendored geometry for the scroll container `scrollable`
           opens.
 
           The underline: the vendored trigger carries a line-variant underline at
@@ -165,6 +165,10 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
           triggers; scrolling stays available by wheel, trackpad and arrow keys. `scrollbar-width`
           is written as an arbitrary property, since it is not a core utility on every Tailwind v4
           minor, and the webkit pseudo-element covers older Safari.
+
+          The start edge: the vendored list centres its triggers, and a centred row that overflows
+          spills past its start edge, where no scroll reaches (the first tab drew clipped at 390
+          wide). Safe centring falls back to the start edge once the triggers overflow.
         -->
         <TabsList
             ref="listRef"
@@ -172,7 +176,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             :aria-label="label"
             :class="
                 scrollable
-                    ? 'max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_[data-slot=tabs-trigger]]:after:hidden'
+                    ? 'max-w-full justify-center-safe overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_[data-slot=tabs-trigger]]:after:hidden'
                     : 'flex-wrap'
             "
         >

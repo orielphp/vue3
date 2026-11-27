@@ -460,6 +460,16 @@ describe("OrielTabs scroll axis", () => {
         );
     });
 
+    it("keeps the first tab reachable when the strip overflows", () => {
+        // The vendored list centres its triggers, and a centred flex row that overflows spills
+        // past its start edge, where no scroll reaches: the first tab drew clipped ("rsonal") at
+        // 390 wide. Safe centring falls back to the start edge once the triggers overflow.
+        const classes = mount(OrielNodeRenderer, { props: { node: tabsNode() } }).find('[data-slot="tabs-list"]').classes();
+
+        expect(classes).toContain("justify-center-safe");
+        expect(classes).not.toContain("justify-center");
+    });
+
     it("carries no scroll or scrollbar classes at all when scrollable is off", () => {
         const node = tabsNode();
         node.props = { ...node.props, scrollable: false };
