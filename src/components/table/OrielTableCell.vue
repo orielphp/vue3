@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isBlank } from "@/lib/entryDisplay";
 import type { FunctionalComponent } from "vue";
 import { computed, h } from "vue";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -16,6 +17,8 @@ import { isDev } from "@/protocol";
 interface CellColumn {
     key: string;
     label?: string;
+    /** v5's TextColumn placeholder, drawn muted in a blank cell. */
+    placeholder?: string;
     type?: string;
     align?: string;
     wrap?: boolean;
@@ -69,6 +72,9 @@ function asString(value: unknown): string | undefined {
 }
 
 const structured = computed<Record<string, unknown> | null>(() => (isRecord(props.value) ? props.value : null));
+
+// The cell's state stays blank on the wire, so a sort or an export never reads the placeholder.
+const placeholderShown = computed(() => props.column.placeholder !== undefined && isBlank(props.value));
 
 // The column type drives the renderer; an unknown type falls back to text with a development
 // warning.
@@ -293,7 +299,9 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
 </script>
 
 <template>
-    <VisualTooltip v-if="visualCell" :text="visualTooltip" :focusable="!(kind === 'color' && copyable)">
+    <span v-if="placeholderShown" class="text-muted-foreground" data-slot="table-cell-placeholder">{{ column.placeholder }}</span>
+
+    <VisualTooltip v-else-if="visualCell" :text="visualTooltip" :focusable="!(kind === 'color' && copyable)">
         <!--
           Icon cell: the icon is decorative and the label is announced through an sr-only span, so a
           screen reader hears the state whatever the icon library's aria defaults.

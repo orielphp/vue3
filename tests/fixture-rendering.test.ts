@@ -4117,6 +4117,18 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("[data-oriel-select-clear]").exists()).toBe(false);
     },
 
+    "nodes/text-column-placeholder.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-column-placeholder.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const placeholders = wrapper.findAll('[data-slot="table-cell-placeholder"]');
+
+        // v5's placeholder, muted, in the blank cell only: "0" is a value (ADR-0164).
+        expect(placeholders).toHaveLength(1);
+        expect(placeholders[0]!.text()).toBe("No notes.");
+        expect(placeholders[0]!.classes()).toContain("text-muted-foreground");
+        expect(wrapper.text()).toContain("0");
+    },
+
     "nodes/text-column-tuners.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-column-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
