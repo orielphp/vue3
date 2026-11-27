@@ -120,6 +120,54 @@ describe("the loaded-set registry", () => {
         expect(orielLoadedHeaders(undefined)).toEqual({});
     });
 
+    // Laravel saves the whole session when a request ends, so a follow-up on the server beside a
+    // page submit, started before the submit flashed its errors and ending after, writes them away.
+    it("sends a page submit only once the follow-up in flight has landed", async () => {
+        const registry = createOrielDeferredRegistry();
+        const submit = vi.fn();
+
+        registry.request("tasks", ["regions.tasks"]);
+        await Promise.resolve();
+        registry.roundTrip({}, "submit", submit);
+
+        expect(submit).not.toHaveBeenCalled();
+
+        land(0);
+
+        expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends a round trip beside a follow-up in flight, since it flashes nothing (positive control)", async () => {
+        const registry = createOrielDeferredRegistry();
+        const roundTrip = vi.fn();
+
+        registry.request("tasks", ["regions.tasks"]);
+        await Promise.resolve();
+        registry.roundTrip({}, "field:scope", roundTrip);
+
+        expect(roundTrip).toHaveBeenCalledTimes(1);
+    });
+
+    it("holds a follow-up asked while a page submit is on the server until it is done", async () => {
+        const registry = createOrielDeferredRegistry();
+        let done = (): void => {};
+
+        registry.roundTrip({}, "submit", (finish) => {
+            done = finish;
+        });
+        registry.request("tasks", ["regions.tasks"]);
+        await Promise.resolve();
+
+        expect(hoisted.reload).not.toHaveBeenCalled();
+
+        done();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await Promise.resolve();
+
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        expect(reloadCall(0).only).toEqual(["regions.tasks"]);
+    });
+
     it("does not ask twice for a key whose follow-up is in flight", async () => {
         const registry = createOrielDeferredRegistry();
 
