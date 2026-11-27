@@ -4,13 +4,13 @@ import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
+import { formatMasked } from "@/lib/mask";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 
 /**
- * The affixes and the HTML-attribute tuners. There is no `mask`: v5's masking is an Alpine
- * directive, and this renderer has no behaviour layer to host one (see the refusal on the PHP
- * builder).
+ * The affixes and the HTML-attribute tuners. `mask` is v5's plain pattern mask, shaping what is
+ * typed as Alpine's `x-mask` does; the field holds and submits the masked text, as v5's does.
  *
  * `maxLength` and `minLength` are the browser's `maxlength` and `minlength`, constraining typing
  * only; the FormRequest stays the validation authority, as in v5.
@@ -30,10 +30,28 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     minValue?: number | string;
     maxValue?: number | string;
     inputType?: string;
+    mask?: string;
     node?: OrielNode;}>();
 
 const id = useId();
 const { model, error, errors, blurred } = useOrielField<string | number>(() => props.name, props.default ?? "");
+
+// Alpine's rule: a single character deleted is left alone, so a trailing literal can be erased.
+let lastMasked = "";
+
+function onMaskedInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+
+    if (props.mask === undefined || input.value.length === lastMasked.length - 1) {
+        lastMasked = input.value;
+
+        return;
+    }
+
+    input.value = formatMasked(props.mask, input.value);
+    lastMasked = input.value;
+    model.value = input.value;
+}
 </script>
 
 <template>
@@ -65,7 +83,7 @@ const { model, error, errors, blurred } = useOrielField<string | number>(() => p
                 <Input
                     :id="id"
                     v-model="model"
-                    :type="inputType"
+                    :type="mask === undefined ? inputType : 'text'"
                     :placeholder="placeholder"
                     :disabled="disabled"
                     :maxlength="maxLength"
@@ -78,6 +96,7 @@ const { model, error, errors, blurred } = useOrielField<string | number>(() => p
                     :aria-invalid="error ? true : undefined"
                     :aria-describedby="describedBy"
                     v-bind="extraInputAttributes"
+                    @input="onMaskedInput"
                     @blur="blurred()"
                 />
             </OrielAffixes>

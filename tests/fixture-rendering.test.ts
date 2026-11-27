@@ -4097,6 +4097,17 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(input.attributes("step")).toBe("1");
     },
 
+    "nodes/text-input-mask.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/text-input-mask.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const input = wrapper.find("input");
+
+        // v5's plain pattern mask: what is typed is shaped to it (ADR-0164).
+        await input.setValue("5551234567");
+
+        expect((input.element as HTMLInputElement).value).toBe("(555) 123-4567");
+    },
+
     "nodes/text-column-tuners.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-column-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
