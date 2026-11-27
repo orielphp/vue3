@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, inject, provide, type PropType, type VNode } from "vue";
+import { computed, defineComponent, h, inject, onUnmounted, provide, ref, type PropType, type Ref, type VNode } from "vue";
 import { Deferred, usePage, WhenVisible } from "@inertiajs/vue3";
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
 import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
@@ -29,6 +29,9 @@ import OrielNodeRenderer from "./OrielNodeRenderer";
  * would otherwise re-implement. `WhenVisible` has no rescue slot, so the visible mode switches on
  * `rescuedProps` here: both props are rescued server side, so both modes fail the same way.
  */
+/** Each lazy widget band's region paths in document order, while they are mounted. */
+const bands = new Map<string, Ref<string[]>>();
+
 export default defineComponent({
     name: "OrielRegion",
     props: {
@@ -43,6 +46,12 @@ export default defineComponent({
             type: Object as PropType<OrielRegionSkeletonShape>,
             default: undefined,
         },
+        /**
+         * The lazy widget band a visible region belongs to. A band loads in one request when it
+         * comes into view, as v5's lazy widgets wait for the viewport: its first region watches
+         * the viewport and asks for every region of the band, the others wait for that answer.
+         */
+        band: { type: String as PropType<string>, default: undefined },
     },
     setup(props) {
         const regions = inject(orielRegionsKey, undefined);
@@ -51,6 +60,22 @@ export default defineComponent({
         provide(orielRegionNameKey, props.name);
 
         const path = computed<string>(() => orielRegionPropPath(props.name));
+        const band = props.band;
+        let members: Ref<string[]> | undefined;
+
+        if (band !== undefined) {
+            members = bands.get(band) ?? ref<string[]>([]);
+            bands.set(band, members);
+            members.value = [...members.value, path.value];
+
+            onUnmounted(() => {
+                members!.value = members!.value.filter((member) => member !== path.value);
+
+                if (members!.value.length === 0) {
+                    bands.delete(band);
+                }
+            });
+        }
 
         // Server-resolved per locale under `oriel.regions`, as the modal host's chrome is:
         // identical on every instance, riding `always()` so a partial cannot filter it out, since
@@ -108,11 +133,22 @@ export default defineComponent({
                     return failure();
                 }
 
-                // `data` makes the observer request this region only; without it WhenVisible would
-                // reload the page. `params` marks the load a background read (ADR-0163 amendment 6).
+                if (members !== undefined) {
+                    if (regions?.value[props.name] !== undefined) {
+                        return content();
+                    }
+
+                    if (members.value[0] !== path.value) {
+                        return skeleton();
+                    }
+                }
+
+                // `data` makes the observer request this region (or its band) only; without it
+                // WhenVisible would reload the page. `params` marks the load a background read
+                // (ADR-0163 amendment 6).
                 return h(
                     WhenVisible,
-                    { data: path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } },
+                    { data: members?.value ?? path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } },
                     { default: content, fallback: skeleton },
                 );
             }
