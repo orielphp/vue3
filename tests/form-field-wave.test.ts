@@ -281,6 +281,13 @@ describe("OrielCheckboxList adapter", () => {
         expect(single.className).toContain("grid");
     });
 
+    it("flows more than four columns per breakpoint, as v5's columns(5) from lg does", () => {
+        const { context } = makeContext();
+        const group = mount(OrielCheckboxList, { props: { name: "interests", label: "Interests", options, columns: { lg: 5, "2xl": 12 } }, ...withForm(context) }).get('[role="group"][aria-labelledby]').element as HTMLElement;
+
+        expect([...group.classList]).toEqual(expect.arrayContaining(["columns-1", "lg:columns-5", "2xl:columns-12"]));
+    });
+
     it("draws each option's description under its label and names the checkbox by it", () => {
         const { context } = makeContext();
         const wrapper = mount(OrielCheckboxList, {

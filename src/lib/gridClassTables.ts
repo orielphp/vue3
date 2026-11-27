@@ -540,13 +540,13 @@ export const COL_START: Record<Breakpoint, Record<StartKey, string>> = {
 
 /**
  * CSS multi-column counts, for content that flows down each column and then across: a bulleted
- * list, a checkbox list. Four is where v5's examples stop.
+ * list, a checkbox list. Up to twelve per breakpoint, as Grid's tables.
  */
 export const CSS_COLUMNS: Record<Breakpoint, Record<number, string>> = {
-    "default": { 1: "columns-1", 2: "columns-2", 3: "columns-3", 4: "columns-4" },
-    "sm": { 1: "sm:columns-1", 2: "sm:columns-2", 3: "sm:columns-3", 4: "sm:columns-4" },
-    "md": { 1: "md:columns-1", 2: "md:columns-2", 3: "md:columns-3", 4: "md:columns-4" },
-    "lg": { 1: "lg:columns-1", 2: "lg:columns-2", 3: "lg:columns-3", 4: "lg:columns-4" },
-    "xl": { 1: "xl:columns-1", 2: "xl:columns-2", 3: "xl:columns-3", 4: "xl:columns-4" },
-    "2xl": { 1: "2xl:columns-1", 2: "2xl:columns-2", 3: "2xl:columns-3", 4: "2xl:columns-4" },
+    "default": { 1: "columns-1", 2: "columns-2", 3: "columns-3", 4: "columns-4", 5: "columns-5", 6: "columns-6", 7: "columns-7", 8: "columns-8", 9: "columns-9", 10: "columns-10", 11: "columns-11", 12: "columns-12" },
+    "sm": { 1: "sm:columns-1", 2: "sm:columns-2", 3: "sm:columns-3", 4: "sm:columns-4", 5: "sm:columns-5", 6: "sm:columns-6", 7: "sm:columns-7", 8: "sm:columns-8", 9: "sm:columns-9", 10: "sm:columns-10", 11: "sm:columns-11", 12: "sm:columns-12" },
+    "md": { 1: "md:columns-1", 2: "md:columns-2", 3: "md:columns-3", 4: "md:columns-4", 5: "md:columns-5", 6: "md:columns-6", 7: "md:columns-7", 8: "md:columns-8", 9: "md:columns-9", 10: "md:columns-10", 11: "md:columns-11", 12: "md:columns-12" },
+    "lg": { 1: "lg:columns-1", 2: "lg:columns-2", 3: "lg:columns-3", 4: "lg:columns-4", 5: "lg:columns-5", 6: "lg:columns-6", 7: "lg:columns-7", 8: "lg:columns-8", 9: "lg:columns-9", 10: "lg:columns-10", 11: "lg:columns-11", 12: "lg:columns-12" },
+    "xl": { 1: "xl:columns-1", 2: "xl:columns-2", 3: "xl:columns-3", 4: "xl:columns-4", 5: "xl:columns-5", 6: "xl:columns-6", 7: "xl:columns-7", 8: "xl:columns-8", 9: "xl:columns-9", 10: "xl:columns-10", 11: "xl:columns-11", 12: "xl:columns-12" },
+    "2xl": { 1: "2xl:columns-1", 2: "2xl:columns-2", 3: "2xl:columns-3", 4: "2xl:columns-4", 5: "2xl:columns-5", 6: "2xl:columns-6", 7: "2xl:columns-7", 8: "2xl:columns-8", 9: "2xl:columns-9", 10: "2xl:columns-10", 11: "2xl:columns-11", 12: "2xl:columns-12" },
 };
