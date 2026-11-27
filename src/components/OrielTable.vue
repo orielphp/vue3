@@ -21,6 +21,7 @@ import {
 } from "@/composables/orielTableState";
 import { type PersistedState, useColumnManager } from "@/composables/orielColumnManager";
 import { columnStateSender } from "@/lib/columnPersistence";
+import { orielModalKey } from "@/composables/orielModals";
 import { orielStackedKey } from "@/composables/orielStacked";
 import { useViewport } from "@/composables/orielViewport";
 import type { RecordReorderEndpoint } from "@/composables/orielRecordReorder";
@@ -509,6 +510,9 @@ const stackedSortableColumns = computed(() =>
 
 // The cell carrying a navigable row's real <a>: the first visible text column, not index 0, which
 // is a pinned avatar once a column is fixed(). Reactive to hide and reorder.
+// v5's root heading level is 2, and an action modal's table gets 3 (rootHeadingLevel(3)), under the
+// modal's own h2 title.
+const headingLevel = inject(orielModalKey, undefined) === undefined ? 2 : 3;
 const recordLinkKey = computed<string | undefined>(() => recordLinkColumnKey(visibleColumns.value));
 
 /**
@@ -886,6 +890,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <OrielTableHeader
             v-if="heading !== undefined || description !== undefined || headerActions.length > 0"
             :heading="heading"
+            :heading-tag="`h${headingLevel}`"
             :description="description"
             :actions="headerActions"
             :actions-position="headerActionsPosition"
@@ -1390,6 +1395,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <OrielTableGroupHeader
                         v-if="isGrouped && groupedRows.headerAt.get(rowIndex) !== undefined"
                         :descriptor="groupedRows.headerAt.get(rowIndex)!"
+                        :heading-tag="`h${heading === undefined ? headingLevel : headingLevel + 1}`"
                         :colspan="columnSpan - leadingCellCount"
                         :has-leading-cell="hasLeadingCell"
                         :actions-before-cells="actionsBeforeCells"

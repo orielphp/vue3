@@ -7,6 +7,7 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import { orielModalKey } from "@/composables/orielModals";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -59,8 +60,19 @@ describe("the table header region", () => {
         const heading = wrapper.find('[data-slot="table-heading"]');
 
         expect(heading.text()).toBe("Team members");
-        expect(heading.element.tagName).toBe("H3");
+        // v5's root heading level: an h2 under the page's h1 (Lighthouse heading-order).
+        expect(heading.element.tagName).toBe("H2");
         expect(wrapper.find('[data-slot="table-description"]').text()).toBe("Everyone with access to this workspace.");
+    });
+
+    it("drops the heading one level inside a modal, under the modal's h2 title", () => {
+        // v5 gives a table inside an action modal rootHeadingLevel(3).
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: headerTableNode() },
+            global: { provide: { [orielModalKey as symbol]: {} } },
+        });
+
+        expect(wrapper.get('[data-slot="table-heading"]').element.tagName).toBe("H3");
     });
 
     it("renders a description with no heading, and a heading with no description", () => {

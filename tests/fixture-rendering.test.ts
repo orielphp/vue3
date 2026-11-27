@@ -3416,9 +3416,11 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         );
         expect(headers[2]!.find('[data-slot="table-group-description"]').exists()).toBe(false);
 
-        // The heading is a real heading element one level below the table's own
-        // h3, so the grouping is navigable rather than only visible.
-        expect(headers[0]!.get('[data-slot="table-group-heading"]').element.tagName).toBe("H4");
+        // The heading is a real heading element, so the grouping is navigable rather than only
+        // visible: v5's second level, one below the table's heading when it has one.
+        expect(headers[0]!.get('[data-slot="table-group-heading"]').element.tagName).toBe(
+            wrapper.find('[data-slot="table-heading"]').exists() ? "H3" : "H2",
+        );
 
         // collapsible() plus collapsedGroupsByDefault() starts every run folded, so no body row
         // renders under the headers, and the toggle says so through aria-expanded.

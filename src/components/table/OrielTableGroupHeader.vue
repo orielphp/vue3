@@ -25,6 +25,8 @@ import type { TableTr } from "@/lib/tableTranslations";
  */
 const props = defineProps<{
     descriptor: TableGroupDescriptor;
+    /** v5's second level heading: one below the table's heading, or the table's own level without one. */
+    headingTag: string;
     colspan: number;
     hasLeadingCell: boolean;
     // A group header's cells mirror the body row's, so a moved actions cell moves this spacer too;
@@ -92,9 +94,9 @@ const selectLabel = computed(() =>
         <TableCell :colspan="colspan" :class="stacked ? 'min-w-0 flex-1 px-0' : undefined">
             <div class="flex items-center gap-3">
                 <div class="flex min-w-0 flex-col gap-0.5">
-                    <h4 data-slot="table-group-heading" class="truncate text-sm font-medium text-foreground">
+                    <component :is="headingTag" data-slot="table-group-heading" class="truncate text-sm font-medium text-foreground">
                         {{ title }}
-                    </h4>
+                    </component>
                     <p
                         v-if="descriptor.description !== undefined"
                         data-slot="table-group-description"

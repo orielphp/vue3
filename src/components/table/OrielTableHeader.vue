@@ -21,6 +21,8 @@ import type { OrielNode } from "@/protocol";
  */
 const props = defineProps<{
     heading?: string;
+    /** `h2`, or `h3` inside a modal: the table works the level out from where it sits. */
+    headingTag: string;
     description?: string;
     actions: OrielNode[];
     // "bottom" keeps the actions under the heading at every width; absent is v5's Adaptive, beside
@@ -44,9 +46,9 @@ const isBottom = computed(() => props.actionsPosition === "bottom");
         :class="{ 'sm:flex-row sm:items-center': !isBottom }"
     >
         <div v-if="props.heading !== undefined || props.description !== undefined" class="flex flex-col gap-1">
-            <h3 v-if="props.heading !== undefined" data-slot="table-heading" class="text-base font-semibold text-foreground">
+            <component :is="props.headingTag" v-if="props.heading !== undefined" data-slot="table-heading" class="text-base font-semibold text-foreground">
                 {{ props.heading }}
-            </h3>
+            </component>
 
             <p v-if="props.description !== undefined" data-slot="table-description" class="text-sm text-muted-foreground">
                 {{ props.description }}
