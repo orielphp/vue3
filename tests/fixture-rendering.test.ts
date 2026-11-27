@@ -4085,6 +4085,18 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="checkbox"]')).toHaveLength(3);
     },
 
+    "nodes/text-input-bounds.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-input-bounds.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const input = wrapper.find("input");
+
+        // v5's minValue() and maxValue() are the input's own min and max (ADR-0164).
+        expect(input.attributes("type")).toBe("number");
+        expect(input.attributes("min")).toBe("1");
+        expect(input.attributes("max")).toBe("99");
+        expect(input.attributes("step")).toBe("1");
+    },
+
     "nodes/text-column-tuners.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-column-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

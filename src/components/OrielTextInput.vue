@@ -27,6 +27,8 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     minLength?: number;
     inputMode?: string;
     step?: number | string;
+    minValue?: number | string;
+    maxValue?: number | string;
     inputType?: string;
     node?: OrielNode;}>();
 
@@ -70,6 +72,8 @@ const { model, error, errors, blurred } = useOrielField<string | number>(() => p
                     :minlength="minLength"
                     :inputmode="inputMode"
                     :step="step"
+                    :min="minValue"
+                    :max="maxValue"
                     :aria-required="required || undefined"
                     :aria-invalid="error ? true : undefined"
                     :aria-describedby="describedBy"
