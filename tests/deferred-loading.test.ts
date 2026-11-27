@@ -666,3 +666,40 @@ describe("a withheld container", () => {
         expect(wrapper.find("[data-oriel-withheld]").exists()).toBe(false);
     });
 });
+
+describe("a table withheld until it is visible (ADR-0163)", () => {
+    let observers: { callback: IntersectionObserverCallback }[] = [];
+
+    beforeEach(() => {
+        observers = [];
+        vi.stubGlobal("IntersectionObserver", class {
+            constructor(callback: IntersectionObserverCallback) {
+                observers.push({ callback });
+            }
+
+            observe(): void {}
+
+            disconnect(): void {}
+        });
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("asks for its records only once it enters the viewport, where a load table asks at once", async () => {
+        const registry = createOrielDeferredRegistry();
+
+        mountInPage(withheldTable({ withheld: "visible" }), registry);
+        await Promise.resolve();
+
+        expect(hoisted.reload).not.toHaveBeenCalled();
+
+        observers[0]!.callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+        await Promise.resolve();
+
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders" });
+    });
+});
+

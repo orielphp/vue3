@@ -304,9 +304,10 @@ const props = defineProps<{
     hiddenFilterIndicators?: boolean;
     // Only "footer" rides; absent means v5's header.
     filtersResetPosition?: string;
-    // The records are withheld on this response and follow on load. A string rather than a
+    // The records are withheld on this response and follow on load, or once the table is on
+    // screen ("visible", a lazy relation manager). A string rather than a
     // boolean, the trigger vocabulary a container's marker and a region's `deferred` share.
-    withheld?: "load";
+    withheld?: "load" | "visible";
 }>();
 
 // clearFilters clears the filters alone for the chip row; resetFilters clears search and
@@ -342,7 +343,9 @@ const {
 const isWithheld = computed(() => props.withheld !== undefined);
 const bodyLoading = computed(() => loading.value || isWithheld.value);
 
-useOrielTableDeferred(props, scopedProps);
+const root = ref<HTMLElement | null>(null);
+
+useOrielTableDeferred(props, scopedProps, () => root.value ?? undefined);
 
 // Live loading, through the composable Stat and Chart mount, over the region the state visit
 // resolved, so a poll and a sort address the same props.
@@ -850,7 +853,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 </script>
 
 <template>
-    <div :aria-busy="bodyLoading || undefined" v-bind="props.extraAttributes">
+    <div ref="root" :aria-busy="bodyLoading || undefined" v-bind="props.extraAttributes">
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
 
         <!--

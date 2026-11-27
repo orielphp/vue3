@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
 import OrielRegionSkeleton from "@/components/region/OrielRegionSkeleton.vue";
 import { useOrielDeferredRegistry, useOrielReloadScope } from "@/composables/orielDeferred";
 import { orielFormKey } from "@/composables/orielForm";
+import { useOrielOnScreen } from "@/composables/orielOnScreen";
 import { isDev, type OrielNode } from "@/protocol";
 
 /**
  * What a withheld container draws in place of its content: the deferred region's skeleton,
  * announced the same way, asking for the content once it enters the viewport, as v5's schema
  * deferral does.
- *
- * Its own IntersectionObserver rather than Inertia's WhenVisible, which disconnects in `onFinish`
- * even when the request failed. This one keeps observing, so leaving the viewport and returning
- * retries, v5's rule.
  */
 const props = defineProps<{
     /**
@@ -37,9 +34,6 @@ const label = computed<string>(() => {
     return shared?.regions?.loading ?? "Loading…";
 });
 
-let observer: IntersectionObserver | undefined;
-let onScreen = false;
-
 function ask(renew: boolean): void {
     const key = props.node.key;
 
@@ -54,23 +48,7 @@ function ask(renew: boolean): void {
     registry.request(key, scope, renew, form?.followUp);
 }
 
-onMounted(() => {
-    const element = skeleton.value?.$el as Element | undefined;
-
-    if (element === undefined) {
-        return;
-    }
-
-    observer = new IntersectionObserver((entries) => {
-        onScreen = entries.some((entry) => entry.isIntersecting);
-
-        if (onScreen) {
-            ask(false);
-        }
-    });
-
-    observer.observe(element);
-});
+const onScreen = useOrielOnScreen(() => skeleton.value?.$el as Element | undefined, () => ask(false));
 
 // A newer response that still withholds this container while it is on screen: the observer does
 // not fire again for a box that never left the viewport, so the ask is renewed here, replacing a
@@ -78,7 +56,7 @@ onMounted(() => {
 watch(
     () => props.node,
     () => {
-        if (onScreen) {
+        if (onScreen()) {
             ask(true);
         }
     },
@@ -91,15 +69,13 @@ watch(
     () => {
         const key = props.node.key;
 
-        if (onScreen && key !== undefined && registry?.isOwed(key) === true) {
+        if (onScreen() && key !== undefined && registry?.isOwed(key) === true) {
             ask(false);
         }
     },
 );
 
 onBeforeUnmount(() => {
-    observer?.disconnect();
-
     if (props.node.key !== undefined) {
         registry?.arrived(props.node.key);
     }
