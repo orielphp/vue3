@@ -21,6 +21,10 @@ export default defineConfig({
         },
         sourcemap: true,
         rolldownOptions: {
+            // One file per module, so a consumer's bundler splits the renderer as finely as its own
+            // code: a component the registry loads on demand lands in that consumer's on demand
+            // chunk, and an export nobody imports is shaken out.
+            output: { preserveModules: true, preserveModulesRoot: "src", entryFileNames: "[name].js" },
             external: [
                 "vue",
                 "@inertiajs/vue3",

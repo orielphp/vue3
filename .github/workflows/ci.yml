@@ -141,17 +141,18 @@ jobs:
         run: npm run build
 
       # Runtime deps stay external, never bundled into dist. reka-ui is the sentinel, subpaths
-      # included (reka-ui/date, used by the calendar). A bundled module shows as a
-      # "node_modules/reka-ui" region marker in dist, an external one only as a bare import
-      # specifier, so counting import lines is brittle once more than one reka-ui entry point
-      # is imported; assert instead that no reka-ui source was bundled.
+      # included (reka-ui/date, used by the calendar). dist is one file per module, so every emitted
+      # file is read: a bundled module shows as a "node_modules/reka-ui" path (an emitted file's
+      # import or its source map), an external one only as a bare import specifier, so counting
+      # import lines is brittle once more than one reka-ui entry point is imported; assert instead
+      # that no reka-ui source was bundled.
       - name: Externalisation check
         working-directory: oriel-vue3
         run: |
-          if grep -q 'node_modules/reka-ui' dist/index.js; then
+          if grep -rq 'node_modules/reka-ui' dist; then
             echo "reka-ui was bundled into dist (externalisation broken):"
-            grep -n 'node_modules/reka-ui' dist/index.js
+            grep -rln 'node_modules/reka-ui' dist
             exit 1
           fi
-          grep -Eq 'from ?"reka-ui"' dist/index.js || { echo "reka-ui import missing from dist"; exit 1; }
+          grep -rEq --include='*.js' 'from ?"reka-ui' dist || { echo "reka-ui import missing from dist"; exit 1; }
           echo "reka-ui externalisation intact"
