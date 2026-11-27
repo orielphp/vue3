@@ -542,7 +542,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         const icon = wrapper.find('[data-slot="alert"] svg');
         expect(icon.attributes("aria-hidden")).toBe("true");
-        expect(icon.classes()).toContain("text-warning!");
+        expect(icon.classes()).toContain("text-warning-text!");
     },
 
     "nodes/callout-regions.json": () => {

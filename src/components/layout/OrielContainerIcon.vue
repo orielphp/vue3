@@ -29,7 +29,7 @@ const COLOR_CLASS: Record<string, string> = {
     gray: "text-muted-foreground!",
     danger: "text-destructive!",
     success: "text-success!",
-    warning: "text-warning!",
+    warning: "text-warning-text!",
     info: "text-info!",
 };
 

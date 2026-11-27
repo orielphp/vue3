@@ -48,7 +48,7 @@ describe("textColor", () => {
         expect(textColor("gray", "text")).toBe("text-muted-foreground");
         expect(textColor("danger", "text")).toBe("text-destructive");
         expect(textColor("success", "text")).toBe("text-success");
-        expect(textColor("warning", "text")).toBe("text-warning");
+        expect(textColor("warning", "text")).toBe("text-warning-text");
         expect(textColor("info", "text")).toBe("text-info");
     });
 
