@@ -184,7 +184,7 @@ describe("the refresh effect", () => {
 
         shallowMount(OrielModalHost);
 
-        expect(reload).toHaveBeenCalledWith({ only: ["regions.tasks"], headers: { "X-Oriel-Background": "1" }, preserveErrors: true });
+        expect(reload).toHaveBeenCalledWith({ only: ["regions.tasks"], headers: { "X-Oriel-Background": "1" }, preserveErrors: true, onCancelToken: expect.any(Function), onFinish: expect.any(Function) });
     });
 
     it("dev-warns and fires no visit for a region the page does not declare", () => {
@@ -233,7 +233,7 @@ describe("the refresh effect", () => {
 
         shallowMount(OrielModalHost);
 
-        expect(reload).toHaveBeenCalledWith({ only: ["regions.tasks"], headers: { "X-Oriel-Background": "1" }, preserveErrors: true });
+        expect(reload).toHaveBeenCalledWith({ only: ["regions.tasks"], headers: { "X-Oriel-Background": "1" }, preserveErrors: true, onCancelToken: expect.any(Function), onFinish: expect.any(Function) });
         expect(modals.stack.value).toHaveLength(1);
     });
 });

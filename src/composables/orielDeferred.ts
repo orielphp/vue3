@@ -1,4 +1,4 @@
-import type { GlobalEvent } from "@inertiajs/core";
+import type { GlobalEvent, ReloadOptions } from "@inertiajs/core";
 import { router } from "@inertiajs/vue3";
 import { hasInjectionContext, inject, ref, type InjectionKey, type Ref } from "vue";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
@@ -26,6 +26,52 @@ export function markOrielVisit(event: GlobalEvent<"before">): void {
     if (visit.headers[ORIEL_BACKGROUND_HEADER] === undefined) {
         visit.headers = { ...visit.headers, [ORIEL_BACKGROUND_HEADER]: visit.deferredProps === true ? "1" : "0" };
     }
+}
+
+const followUps = new Set<() => void>();
+let leaving: (() => void) | undefined;
+
+const withoutHash = (url: URL): string => url.href.split("#")[0]!;
+
+function cancelFollowUpsLeaving(event: GlobalEvent<"start">): void {
+    const visit = event.detail.visit;
+    const page = new URL(window.location.href);
+    const partial = visit.only.length > 0 || visit.except.length > 0 || visit.reset.length > 0;
+    const samePage = partial ? visit.url.origin === page.origin && visit.url.pathname === page.pathname : withoutHash(visit.url) === withoutHash(page);
+
+    if (!visit.prefetch && !samePage) {
+        [...followUps].forEach((followUp) => followUp());
+    }
+}
+
+/**
+ * Inertia before 3.10 cancelled, when a visit started that left the page (another path, or for a
+ * full visit another query), the async requests aimed at that page; 3.10 (inertiajs/inertia#3333
+ * and #3344) waits until that visit replaces the page, so an action or a reactive post answering
+ * with the same page no longer cancels a follow-up sent before it, whose older answer then lands
+ * after. The renderer keeps the old rule for its own async reloads (deferred follow-ups, polls,
+ * region refreshes and retries) on every version: this wraps one's options so a starting visit
+ * that leaves the page cancels it. An application's own async requests follow its Inertia's rule.
+ */
+export function orielFollowUp(options: ReloadOptions): ReloadOptions {
+    let cancel: (() => void) | undefined;
+
+    return {
+        ...options,
+        onCancelToken: (token) => {
+            cancel = token.cancel;
+            followUps.add(cancel);
+            leaving ??= router.on("start", cancelFollowUpsLeaving);
+            options.onCancelToken?.(token);
+        },
+        onFinish: (visit) => {
+            if (cancel !== undefined) {
+                followUps.delete(cancel);
+            }
+
+            options.onFinish?.(visit);
+        },
+    };
 }
 
 /** The headers of a background read: the loaded set and the marker. */
@@ -59,7 +105,7 @@ export type OrielFollowUpVisit = (options: {
 const reload: OrielFollowUpVisit = (options) => {
     // Async, so it never interrupts a visit the reader started, with the table visit's failure
     // posture: Inertia's own error handling, the node left on its loader.
-    router.reload({
+    router.reload(orielFollowUp({
         ...options,
         headers: { ...options.headers, [ORIEL_BACKGROUND_HEADER]: "1" },
         // The errors bag rides every partial; see orielTableState.
@@ -68,7 +114,7 @@ const reload: OrielFollowUpVisit = (options) => {
         // (another scope's sort) would take that visit's query off the address bar; a follow-up
         // never moves the URL.
         preserveUrl: true,
-    });
+    }));
 };
 
 /**

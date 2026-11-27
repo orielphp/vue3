@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import { ref } from "vue";
-import { orielLoadedHeaders, useOrielDeferredRegistry } from "@/composables/orielDeferred";
+import { orielFollowUp, orielLoadedHeaders, useOrielDeferredRegistry } from "@/composables/orielDeferred";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -35,13 +35,13 @@ function retry(): void {
 
     retrying.value = true;
 
-    router.reload({
+    router.reload(orielFollowUp({
         only: [props.path],
         ...orielLoadedHeaders(deferred),
         onFinish: () => {
             retrying.value = false;
         },
-    });
+    }));
 }
 </script>
 

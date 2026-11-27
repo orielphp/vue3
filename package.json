@@ -43,7 +43,7 @@
         "lint": "eslint ."
     },
     "peerDependencies": {
-        "@inertiajs/vue3": ">=3.7.0 <3.10.0",
+        "@inertiajs/vue3": "^3.7.0",
         "@tiptap/core": "^3.31.2",
         "@tiptap/extension-details": "^3.31.2",
         "@tiptap/extension-highlight": "^3.31.2",
@@ -67,7 +67,7 @@
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@inertiajs/vue3": "~3.9.1",
+        "@inertiajs/vue3": "~3.11.0",
         "@tiptap/core": "^3.35.0",
         "@tiptap/extension-details": "^3.35.0",
         "@tiptap/extension-highlight": "^3.35.0",

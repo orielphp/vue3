@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { HttpCancelledError, http, router } from "@inertiajs/core";
 import type { HttpRequestConfig, HttpResponse } from "@inertiajs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { orielFollowUp } from "@/composables/orielDeferred";
 
 /**
  * What Inertia's own router cancels when the reader navigates, pinned against the REAL core router
@@ -9,8 +12,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * believed.
  *
  * Since 3.7 a visit cancels the async requests aimed at the page being left and no others. The
- * page-form reactive posts go to another path, so they survive a visit; 3.6 cancelled them.
+ * page-form reactive posts go to another path, so they survive a visit; 3.6 cancelled them. Before
+ * 3.10 it cancelled them when the visit started; from 3.10 (inertiajs/inertia#3333 and #3344) only
+ * when its response replaces the page, so the renderer cancels its own follow-ups at the start
+ * itself (`orielFollowUp`), which these tests assert on every version.
  */
+
+const { version } = JSON.parse(readFileSync(resolve(__dirname, "../node_modules/@inertiajs/core/package.json"), "utf8")) as { version: string };
+const minor = Number(version.split(".")[1]);
+const cancelsAtStart = minor < 10;
 
 type Pending = { config: HttpRequestConfig; settle: (response: HttpResponse) => void };
 
@@ -57,8 +67,8 @@ const sent = () => new Promise((resolve) => setTimeout(resolve, 0));
 const aimedAt = (path: string) => pending.filter((entry) => new URL(entry.config.url, "http://localhost").pathname === path);
 
 describe("a visit to another path", () => {
-    it("cancels an async reload of the page being left", async () => {
-        router.reload({ only: ["region"] });
+    it("cancels the renderer's follow-up of the page being left when it starts", async () => {
+        router.reload(orielFollowUp({ only: ["region"] }));
         await sent();
         expect(aimedAt("/a")).toHaveLength(1);
 
@@ -66,6 +76,33 @@ describe("a visit to another path", () => {
         await sent();
 
         expect(cancelled.map((url) => new URL(url, "http://localhost").pathname)).toContain("/a");
+    });
+
+    it("leaves the renderer's follow-up running when a partial reload of the same page starts", async () => {
+        router.reload(orielFollowUp({ only: ["region"] }));
+        await sent();
+
+        router.reload({ only: ["other"] });
+        await sent();
+
+        expect(cancelled).toEqual([]);
+    });
+
+    // The library fact the renderer stopped relying on: a plain async reload is cancelled when the
+    // visit starts before 3.10, and only once the visit's response replaces the page from 3.10.
+    it(`cancels a plain async reload of the page being left ${cancelsAtStart ? "when the visit starts" : "only when the visit's page replaces it"}`, async () => {
+        router.reload({ only: ["region"] });
+        await sent();
+
+        router.visit("/b");
+        await sent();
+
+        expect(cancelled.map((url) => new URL(url, "http://localhost").pathname)).toEqual(cancelsAtStart ? ["/a"] : []);
+
+        aimedAt("/b")[0]!.settle({ status: 200, data: JSON.stringify(page("/b")), headers: { "x-inertia": "true" } });
+        await sent();
+
+        expect(cancelled.map((url) => new URL(url, "http://localhost").pathname)).toEqual(["/a"]);
     });
 
     it("leaves an async post to a different path running, which is how the reactive endpoint's round trips behave", async () => {
@@ -80,14 +117,26 @@ describe("a visit to another path", () => {
         expect(cancelled.map((url) => new URL(url, "http://localhost").pathname)).not.toContain("/a/reactive");
     });
 
-    it("cancels an async reload of the page when a post to another path starts, which is how a reactive round trip still owes the follow-ups", async () => {
-        router.reload({ only: ["region"] });
+    it("cancels the renderer's follow-up when a post to another path starts, which is how a reactive round trip still owes the follow-ups", async () => {
+        router.reload(orielFollowUp({ only: ["region"] }));
         await sent();
 
         router.post("/a/reactive", {}, { async: true, only: ["region"] });
         await sent();
 
         expect(cancelled.map((url) => new URL(url, "http://localhost").pathname)).toEqual(["/a"]);
+    });
+
+    it(`${cancelsAtStart ? "cancels" : "no longer cancels"} a plain async reload when a post to another path answers with the same page`, async () => {
+        router.reload({ only: ["region"] });
+        await sent();
+
+        router.post("/a/reactive", {}, { async: true, only: ["region"], preserveUrl: true });
+        await sent();
+        aimedAt("/a/reactive")[0]!.settle({ status: 200, data: JSON.stringify(page("/a")), headers: { "x-inertia": "true" } });
+        await sent();
+
+        expect(cancelled.map((url) => new URL(url, "http://localhost").pathname)).toEqual(cancelsAtStart ? ["/a"] : []);
     });
 });
 

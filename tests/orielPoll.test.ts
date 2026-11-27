@@ -7,7 +7,7 @@ const hoisted = vi.hoisted(() => ({
     reload: vi.fn<(options: Record<string, unknown>) => void>(),
 }));
 
-vi.mock("@inertiajs/vue3", () => ({ router: { reload: hoisted.reload } }));
+vi.mock("@inertiajs/vue3", () => ({ router: { reload: hoisted.reload, on: () => () => undefined } }));
 
 const { activeOrielPolls, supersedeOrielPolls, useOrielPoll } = await import("@/composables/orielPoll");
 

@@ -5,7 +5,7 @@ import { defineComponent, h, nextTick, ref } from "vue";
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), reload: vi.fn(), post: vi.fn(), page: { props: {} as Record<string, unknown> } }));
 
 vi.mock("@inertiajs/vue3", () => ({
-    router: { get: hoisted.get, reload: hoisted.reload, post: hoisted.post },
+    router: { get: hoisted.get, reload: hoisted.reload, post: hoisted.post, on: () => () => undefined },
     usePage: () => hoisted.page,
 }));
 

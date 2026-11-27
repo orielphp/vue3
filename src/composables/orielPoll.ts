@@ -1,6 +1,6 @@
 import { onScopeDispose, watch, type Ref } from "vue";
 import { router } from "@inertiajs/vue3";
-import { activeOrielDeferredRegistry, orielBackgroundHeaders } from "@/composables/orielDeferred";
+import { activeOrielDeferredRegistry, orielBackgroundHeaders, orielFollowUp } from "@/composables/orielDeferred";
 import { orielRegionPropPath } from "@/composables/orielPage";
 import { isDev } from "@/protocol";
 
@@ -112,7 +112,7 @@ function fire(name: string, poll: RegionPoll): void {
     poll.skipped = 0;
     poll.inFlight = true;
 
-    router.reload({
+    router.reload(orielFollowUp({
         only: [orielRegionPropPath(name)],
         // A tick re-renders the region, so it names what is loaded there, or a loaded deferred
         // node would fall back to its loader. It is a background read, whose answer carries no
@@ -145,7 +145,7 @@ function fire(name: string, poll: RegionPoll): void {
             poll.inFlight = false;
             poll.cancel = undefined;
         },
-    });
+    }));
 }
 
 function schedule(name: string, poll: RegionPoll): void {
