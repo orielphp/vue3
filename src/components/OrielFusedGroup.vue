@@ -73,14 +73,14 @@ const FusedScope = defineComponent({
         :errors="failing"
         :slots="node.slots"
     >
-        <template #control="{ describedBy, labelledBy }">
-            <FusedScope :described-by="describedBy" :shown-message="failing[0]">
+        <template #control="{ describedBy: errorId, labelledBy }">
+            <FusedScope :described-by="errorId" :shown-message="failing[0]">
                 <div
                     role="group"
                     data-slot="fused-group"
                     :class="GROUP"
                     :aria-labelledby="labelledBy"
-                    :aria-describedby="describedBy"
+                    :aria-describedby="errorId"
                     :aria-invalid="failing.length > 0 ? true : undefined"
                 >
                     <OrielGridContext :nodes="children" :columns="columns" :default-columns="1" fused />
