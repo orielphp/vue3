@@ -69,10 +69,10 @@ const cellColumn = computed(() => ({
     copyMessage: props.copyMessage,
 }));
 
-// An array renders as a list only under one of the two list treatments; otherwise OrielTableCell
-// stringifies it like any other scalar.
+// An array renders as a list under one of the two list treatments, or as v5's badge per item;
+// otherwise OrielTableCell stringifies it like any other scalar.
 const asList = computed(
-    () => Array.isArray(props.value) && (props.listWithLineBreaks === true || props.bulleted === true),
+    () => Array.isArray(props.value) && (props.listWithLineBreaks === true || props.bulleted === true || props.badge === true),
 );
 
 const items = computed<string[]>(() => (Array.isArray(props.value) ? props.value.map((item) => String(item)) : []));
@@ -122,8 +122,15 @@ function toggle(): void {
         >
             <template v-if="asList">
                 <ul v-if="bulleted" class="list-disc space-y-1 ps-5" data-slot="entry-list">
-                    <li v-for="(item, index) in visibleItems" :key="index">{{ item }}</li>
+                    <li v-for="(item, index) in visibleItems" :key="index">
+                        <OrielTableCell v-if="badge" :column="cellColumn" :value="item" />
+                        <template v-else>{{ item }}</template>
+                    </li>
                 </ul>
+                <!-- Badges without a line break treatment wrap inline, as v5's do. -->
+                <div v-else-if="badge" :class="listWithLineBreaks ? 'flex flex-col items-start gap-1' : 'flex flex-wrap gap-1.5'" data-slot="entry-list">
+                    <OrielTableCell v-for="(item, index) in visibleItems" :key="index" :column="cellColumn" :value="item" />
+                </div>
                 <!-- listWithLineBreaks without bulleted: plain lines, no markers. -->
                 <div v-else class="flex flex-col" data-slot="entry-list">
                     <span v-for="(item, index) in visibleItems" :key="index">{{ item }}</span>

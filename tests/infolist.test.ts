@@ -119,6 +119,21 @@ describe("OrielTextEntry", () => {
             expect(lines).toEqual(["red", "green"]);
         });
 
+        // v5 draws a badge per item of a list state; one pill for the whole list drew empty.
+        it("draws one badge per item of a list state", () => {
+            const wrapper = mount(OrielNodeRenderer, {
+                props: { node: entry({ label: "Tags", value: ["news", "tips"], badge: true, color: "primary" }) },
+            });
+
+            expect(wrapper.findAll('[data-slot="badge"]').map((badge) => badge.text())).toEqual(["news", "tips"]);
+        });
+
+        it("draws a single state's badge alone (positive control)", () => {
+            const wrapper = mount(OrielNodeRenderer, { props: { node: entry({ label: "Status", value: "Draft", badge: true }) } });
+
+            expect(wrapper.findAll('[data-slot="badge"]').map((badge) => badge.text())).toEqual(["Draft"]);
+        });
+
         it("truncates to limitList with no way to see the rest when not expandable", () => {
             const wrapper = mount(OrielNodeRenderer, {
                 props: {
