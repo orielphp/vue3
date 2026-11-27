@@ -9,13 +9,14 @@ import { describe, expect, it } from "vitest";
  * lands after it (inertiaCancelContract and deferred-loading-races findings 1 and 3 go red on 3.11).
  * Inertia's public API offers no way to cancel another request's async visit by URL (the router's
  * cancelAsyncRequestsFor is protected), so the peer range stops below 3.10 until the renderer owns
- * that rule.
+ * that rule. The floor is 3.7.0, the first release whose visits leave an async post to another path
+ * running: on 3.0.0 to 3.6.1 inertiaCancelContract goes red.
  */
 const read = (path: string) => JSON.parse(readFileSync(resolve(__dirname, "..", path), "utf8")) as { version: string; peerDependencies: Record<string, string> };
 
 describe("the Inertia peer range", () => {
     it("admits no Inertia whose visits stopped cancelling the page's async requests", () => {
-        expect(read("package.json").peerDependencies["@inertiajs/vue3"]).toBe(">=3.0.0 <3.10.0");
+        expect(read("package.json").peerDependencies["@inertiajs/vue3"]).toBe(">=3.7.0 <3.10.0");
     });
 
     it("develops against an Inertia inside it", () => {
