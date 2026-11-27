@@ -13,7 +13,8 @@ vi.mock("@inertiajs/vue3", () => ({
     router: { get: vi.fn(), reload: (...args: unknown[]) => reload(...args) },
     usePage: () => page,
     WhenVisible: defineComponent({
-        props: { data: { type: String, required: true } },
+        name: "WhenVisible",
+        props: { data: { type: String, required: true }, params: { type: Object, default: undefined } },
         setup(_, { slots }) {
             return () => h("div", { "data-testid": "when-visible" }, slots.fallback?.());
         },
@@ -58,6 +59,13 @@ describe("a rescued visible-triggered region", () => {
 
         expect(wrapper.find("[data-testid=when-visible]").exists()).toBe(true);
         expect(wrapper.find("[data-slot=region-error]").exists()).toBe(false);
+    });
+
+    it("asks its observer to load the region as a background read (rule 9)", () => {
+        const observer = mountRegion("visible").findComponent({ name: "WhenVisible" });
+
+        expect(observer.props("data")).toBe("regions.cards");
+        expect(observer.props("params")).toEqual({ headers: { "X-Oriel-Background": "1" } });
     });
 
     it("retries with the partial its observer would have sent", async () => {

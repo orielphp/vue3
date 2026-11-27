@@ -1,3 +1,4 @@
+import type { GlobalEvent } from "@inertiajs/core";
 import { router } from "@inertiajs/vue3";
 import { getCurrentInstance, inject, ref, type InjectionKey, type Ref } from "vue";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
@@ -12,6 +13,20 @@ export const ORIEL_LOADED_HEADER = "X-Oriel-Loaded";
  * concurrent write (`SkipUnchangedSessionWrite::BACKGROUND_HEADER`, ADR-0163 amendment 3).
  */
 export const ORIEL_BACKGROUND_HEADER = "X-Oriel-Background";
+
+/**
+ * The `before` listener `OrielPage` registers, so core never guesses (ADR-0163 amendment 6): every
+ * visit carries the marker, `1` for Inertia's own deferred load and `0` for anything unmarked, which
+ * is a visit the reader made. `WhenVisible` and the renderer's own reads set `1` themselves.
+ * `deferredProps` is typed internal by Inertia; `backgroundMarker.test.ts` pins it.
+ */
+export function markOrielVisit(event: GlobalEvent<"before">): void {
+    const visit = event.detail.visit as typeof event.detail.visit & { deferredProps?: boolean };
+
+    if (visit.headers[ORIEL_BACKGROUND_HEADER] === undefined) {
+        visit.headers = { ...visit.headers, [ORIEL_BACKGROUND_HEADER]: visit.deferredProps === true ? "1" : "0" };
+    }
+}
 
 /** The headers of a background read: the loaded set and the marker. */
 export function orielBackgroundHeaders(registry: OrielDeferredRegistry | undefined): Record<string, string> {

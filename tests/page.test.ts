@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const hoisted = vi.hoisted(() => ({
     headProps: [] as Array<Record<string, unknown>>,
     get: vi.fn(),
+    on: vi.fn(() => () => undefined),
 }));
 
 // OrielPage mounts Inertia's Head, and for the integration test a nested table drives visits
@@ -18,13 +19,14 @@ vi.mock("@inertiajs/vue3", () => ({
             return () => null;
         },
     },
-    router: { get: hoisted.get },
+    router: { get: hoisted.get, on: hoisted.on },
     usePage: () => ({ props: {} }),
 }));
 
 import { defineComponent, h, toRaw } from "vue";
 import type { OrielEnvelope } from "@/index";
 import OrielPage from "@/components/OrielPage";
+import { markOrielVisit } from "@/composables/orielDeferred";
 import OrielRenderer from "@/components/OrielRenderer";
 import { createDefaultRegistry } from "@/registry";
 import { installConsoleGuard } from "./console-guard";
@@ -63,6 +65,19 @@ describe("OrielPage", () => {
         expect(renderer.exists()).toBe(true);
         expect(renderer.props("envelope")).toEqual(TEXT_ENVELOPE);
         expect(wrapper.text()).toContain("Hi there");
+    });
+
+    it("marks every Inertia visit for the server while mounted, and stops on unmount (ADR-0163 amendment 6)", () => {
+        const off = vi.fn();
+        hoisted.on.mockReturnValueOnce(off);
+
+        const wrapper = mount(OrielPage, { props: { envelope: TEXT_ENVELOPE } });
+
+        expect(hoisted.on).toHaveBeenCalledWith("before", markOrielVisit);
+
+        wrapper.unmount();
+
+        expect(off).toHaveBeenCalledTimes(1);
     });
 
     it("renders Head carrying the given title", () => {

@@ -1,6 +1,6 @@
-import { Head, usePage } from "@inertiajs/vue3";
+import { Head, router, usePage } from "@inertiajs/vue3";
 import { computed, defineComponent, h, onUnmounted, provide, watch, type PropType } from "vue";
-import { activateOrielDeferredRegistry, createOrielDeferredRegistry, orielDeferredKey } from "@/composables/orielDeferred";
+import { activateOrielDeferredRegistry, createOrielDeferredRegistry, markOrielVisit, orielDeferredKey } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
@@ -49,6 +49,8 @@ export default defineComponent({
 
         provide(orielDeferredKey, deferred);
         onUnmounted(activateOrielDeferredRegistry(deferred));
+        // In setup, not on mount: Inertia sends the page's deferred loads once its first render is done.
+        onUnmounted(router.on("before", markOrielVisit));
 
         // Every page response is told to the registry, watched on the page's props object, which
         // Inertia replaces on every response even when it keeps a deep-equal prop's old value, so

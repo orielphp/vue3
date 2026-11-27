@@ -1,6 +1,7 @@
 import { computed, defineComponent, h, inject, provide, type PropType, type VNode } from "vue";
 import { Deferred, usePage, WhenVisible } from "@inertiajs/vue3";
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
+import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielRegionError from "@/components/region/OrielRegionError.vue";
 import OrielRegionSkeleton from "@/components/region/OrielRegionSkeleton.vue";
@@ -114,10 +115,10 @@ export default defineComponent({
                 }
 
                 // `data` makes the observer request this region only; without it WhenVisible would
-                // reload the page.
+                // reload the page. `params` marks the load a background read (ADR-0163 amendment 6).
                 return h(
                     WhenVisible,
-                    { data: path.value },
+                    { data: path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } },
                     { default: content, fallback: skeleton },
                 );
             }
