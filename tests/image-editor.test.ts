@@ -19,11 +19,12 @@ const fake = vi.hoisted(() => {
         calls: Call[] = [];
         data: Record<string, number | undefined> = { x: 1, y: 2, width: 3, height: 4, rotate: 0 };
         destroyed = false;
+        image: HTMLImageElement;
+        options: Record<string, unknown>;
 
-        constructor(
-            public image: HTMLImageElement,
-            public options: Record<string, unknown>,
-        ) {
+        constructor(image: HTMLImageElement, options: Record<string, unknown>) {
+            this.image = image;
+            this.options = options;
             state.instances.push(this);
         }
 
