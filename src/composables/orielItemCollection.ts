@@ -654,14 +654,9 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         // follows.
         validate: () => validate(),
         // Forwarded with the child's absolute name, as liveChanged is: the form's trigger maps are
-        // keyed by the name the wire emitted or its template's wildcard.
-        blurred: (name) => {
-            const key = liveKeyFor(name);
-
-            if (key !== undefined) {
-                parent?.blurred?.(key);
-            }
-        },
+        // keyed by the name the wire emitted or its template's wildcard. Not through liveKeyFor,
+        // the error bag's namespace, which has no key for a row added since the last submit.
+        blurred: (name) => parent?.blurred?.(name),
         validateOnly: (patterns, outcome) => parent?.validateOnly(patterns, outcome),
         onBeforeSubmit: (callback) => parent?.onBeforeSubmit?.(callback),
         trackWork: () => parent?.trackWork?.() ?? (() => {}),
