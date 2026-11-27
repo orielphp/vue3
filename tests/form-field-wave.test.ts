@@ -272,11 +272,11 @@ describe("OrielCheckboxList adapter", () => {
         const across = group({ columns: 2, gridDirection: "row" });
         const single = group({});
 
-        expect(down.getAttribute("style")).toContain("column-count: 2");
-        expect(down.getAttribute("style")).not.toContain("grid-template-columns");
+        // A bare count applies from lg, as v5's columns(2) is ['lg' => 2] (ADR-0163 amendment 13).
+        expect([...down.classList]).toEqual(expect.arrayContaining(["columns-1", "lg:columns-2"]));
         expect(down.className).not.toContain("grid");
-        expect(across.getAttribute("style")).toContain("grid-template-columns: repeat(2");
-        expect(across.getAttribute("style")).not.toContain("column-count");
+        expect([...across.classList]).toEqual(expect.arrayContaining(["grid", "grid-cols-1", "lg:grid-cols-2"]));
+        expect(across.className).not.toContain("columns-");
         expect(single.getAttribute("style")).toBeNull();
         expect(single.className).toContain("grid");
     });

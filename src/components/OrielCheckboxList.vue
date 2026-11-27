@@ -58,21 +58,14 @@ const { model, errors, validate } = useOrielField<OptionValue[]>(() => props.nam
 const displayErrors = computed(() => (errors.value.length > 0 ? errors.value : undefined));
 const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 
-// v5's per breakpoint columns arrive as Grid's breakpoint object, drawn with Grid's classes, or
-// as CSS columns while the options flow down each column.
-const perBreakpoint = computed(() => (typeof props.columns === "object" ? props.columns : undefined));
-const multiColumn = computed(() => perBreakpoint.value !== undefined || ((props.columns as number | undefined) ?? 1) > 1);
+// v5's per breakpoint columns arrive as Grid's breakpoint object, and a bare count as Grid's does,
+// from lg up (v5's columns(3) is ['lg' => 3]); drawn with Grid's classes, or as CSS columns while
+// the options flow down each column.
+const perBreakpoint = computed(() =>
+    typeof props.columns === "object" ? props.columns : (props.columns ?? 1) > 1 ? { lg: props.columns as number } : undefined,
+);
+const multiColumn = computed(() => perBreakpoint.value !== undefined);
 const flowsDown = computed(() => multiColumn.value && props.gridDirection !== "row");
-
-const groupStyle = computed(() => {
-    if (!multiColumn.value || perBreakpoint.value !== undefined) {
-        return undefined;
-    }
-
-    return flowsDown.value
-        ? { columnCount: props.columns as number, columnGap: "0.5rem" }
-        : { gridTemplateColumns: `repeat(${props.columns as number}, minmax(0, 1fr))` };
-});
 
 const groupColumnClasses = computed<string[]>(() => {
     const columns = perBreakpoint.value;
@@ -243,7 +236,6 @@ function deselectAll(): void {
             :aria-describedby="describedBy"
             :aria-invalid="invalid"
             :class="['text-foreground', flowsDown ? 'block' : 'grid gap-2', ...groupColumnClasses]"
-            :style="groupStyle"
         >
             <p
                 v-if="searchable && filteredOptions.length === 0"

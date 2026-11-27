@@ -3675,7 +3675,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const group = wrapper.get('[role="group"][aria-labelledby]');
         const options = wrapper.findAll('[data-slot="checkbox-list-option"]');
 
-        expect(group.attributes("style")).toContain("grid-template-columns: repeat(2");
+        // A bare count applies from lg, as v5's columns(2) is ['lg' => 2] (ADR-0163 amendment 13).
+        expect(group.classes()).toEqual(expect.arrayContaining(["grid", "grid-cols-1", "lg:grid-cols-2"]));
         expect(options.map((option) => option.get('[data-slot="field-description"]').text())).toEqual(["Project #1", "Project #2", "Project #3"]);
         expect(options[1]!.get('[role="checkbox"]').attributes("data-state")).toBe("checked");
         expect(options[0]!.get('[role="checkbox"]').attributes("data-state")).toBe("unchecked");
