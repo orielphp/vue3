@@ -299,3 +299,23 @@ describe("the rich editor's placeholder", () => {
         expect(placeholder.get(".oriel-prose").classes()).toEqual(["oriel-prose", "min-h-40", "px-3", "py-2"]);
     });
 });
+
+describe("the rule builder's placeholder", () => {
+    // An empty builder draws its empty note and, below it, the row of add buttons; a placeholder of
+    // the note alone let the table under a filter form move down by the row when the builder landed.
+    it("draws the empty note's line and the add buttons' row the empty builder draws, a gap apart", async () => {
+        const node: OrielNode = { type: "rule-builder", props: { name: "rules", label: "Rules", constraints: [] } };
+        const state = lazyState(createDefaultRegistry().resolve("rule-builder"))!;
+        const placeholder = mount(defineComponent({ setup: () => () => state.placeholder(node) }), { attachTo: document.body });
+        const builder = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+        await flushPromises();
+
+        const control = placeholder.get('[data-slot="oriel-lazy-control"]');
+        const lines = control.findAll(":scope > *").map((line) => line.classes().find((name) => /^h-\d+$/.test(name)));
+
+        expect(builder.find('[data-slot="oriel-rule-builder-empty"]').exists()).toBe(true);
+        expect(builder.get('[data-slot="oriel-rule-add"]').classes()).toContain("h-7");
+        expect(control.classes()).toContain("gap-2");
+        expect(lines).toEqual(["h-5", "h-7"]);
+    });
+});

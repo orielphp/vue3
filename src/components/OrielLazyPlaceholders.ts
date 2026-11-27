@@ -44,9 +44,15 @@ export function lineFieldPlaceholder(): OrielLazyPlaceholder {
     return (node) => frame(node, () => h(Skeleton, { ...busy, class: "h-8 w-full rounded-md" }));
 }
 
-/** The rule builder's empty state line: its rules arrive with it, and it mostly sits in a closed filter panel. */
+/**
+ * The empty rule builder: its empty note's line over its row of small add buttons, a field gap
+ * apart. Its rules arrive with it, and it mostly sits in a closed filter panel.
+ */
 export function ruleBuilderPlaceholder(): OrielLazyPlaceholder {
-    return (node) => frame(node, () => h(Skeleton, { ...busy, class: "h-5 w-full rounded-md" }));
+    return (node) =>
+        frame(node, () =>
+            h("div", { ...busy, class: "flex flex-col gap-2" }, [h(Skeleton, { class: "h-5 w-full rounded-md" }), h(Skeleton, { class: "h-7 w-48 rounded-md" })]),
+        );
 }
 
 /**
