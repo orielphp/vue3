@@ -47,9 +47,9 @@ useOrielPoll(
 const iconComponent = computed(() => (props.icon === undefined ? null : resolveIcon(props.icon)));
 const descriptionIconComponent = computed(() => (props.descriptionIcon === undefined ? null : resolveIcon(props.descriptionIcon)));
 
-const valueColorClass = computed(() => textColor(props.color, "stat"));
-const iconColorClass = computed(() => textColor(props.iconColor ?? props.color, "stat icon"));
-const descriptionColorClass = computed(() => textColor(props.descriptionColor, "stat description"));
+// v5's color() reaches the description and the sparkline only, never the value or the icon.
+const iconColorClass = computed(() => textColor(props.iconColor, "stat icon"));
+const descriptionColorClass = computed(() => textColor(props.descriptionColor ?? props.color, "stat description"));
 
 const weightClass = computed(() => WEIGHTS[props.weight ?? ""] ?? "font-semibold");
 const sizeClass = computed(() => SIZES[props.size ?? ""] ?? "text-3xl");
@@ -205,7 +205,6 @@ onUnmounted(() => {
                             'mt-1 block truncate tabular-nums',
                             sizeClass,
                             weightClass,
-                            valueColorClass,
                             url !== undefined ? 'underline-offset-4 hover:underline' : '',
                             badge ? 'w-fit rounded-md px-2 py-0.5 ring-1 ring-border ring-inset' : '',
                         ]"
