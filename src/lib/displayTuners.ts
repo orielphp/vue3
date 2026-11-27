@@ -178,6 +178,11 @@ export function limitWords(value: string, words: unknown): string {
  */
 const IMAGE_LENGTH_DEFAULT = "2.5rem";
 
+/** v5's ImageEntry height, 2.5rem stacked, where its column draws 2.5rem and 2rem. */
+const IMAGE_ENTRY_HEIGHT_DEFAULT = "8rem";
+
+const IMAGE_ENTRY_HEIGHT_DEFAULT_STACKED = "2.5rem";
+
 const IMAGE_LENGTH_DEFAULT_STACKED = "2rem";
 
 /** A CSS length the renderer is willing to put in a style; anything else is ignored. */
@@ -194,15 +199,20 @@ function imageLength(value: unknown): string | undefined {
  * `size` is the one length both axes share, the shape imageSize() writes. When only one axis is
  * declared (`imageWidth` or `imageHeight`, which the server sends separately when they differ) v5's
  * rule applies: the height falls back to the default, and an undeclared width is the height on a
- * circular image and automatic otherwise, so a wide crop keeps its aspect ratio.
+ * circular image and automatic otherwise, so a wide crop keeps its aspect ratio. An entry with
+ * nothing declared takes v5's ImageEntry default by the same rule (`entry`); a column keeps its
+ * square default.
  */
 export function imageLengthStyle(
     size: unknown,
     stacked = false,
     axes: { width?: unknown; height?: unknown } = {},
     circular = false,
+    entry = false,
 ): Record<string, string> {
-    const fallback = stacked ? IMAGE_LENGTH_DEFAULT_STACKED : IMAGE_LENGTH_DEFAULT;
+    const fallback = entry
+        ? (stacked ? IMAGE_ENTRY_HEIGHT_DEFAULT_STACKED : IMAGE_ENTRY_HEIGHT_DEFAULT)
+        : (stacked ? IMAGE_LENGTH_DEFAULT_STACKED : IMAGE_LENGTH_DEFAULT);
     const declaredWidth = imageLength(axes.width);
     const declaredHeight = imageLength(axes.height);
 
@@ -212,7 +222,7 @@ export function imageLengthStyle(
         }
     }
 
-    if (declaredWidth !== undefined || declaredHeight !== undefined) {
+    if (declaredWidth !== undefined || declaredHeight !== undefined || (entry && imageLength(size) === undefined)) {
         const height = declaredHeight ?? fallback;
         const width = declaredWidth ?? (circular ? height : undefined);
 

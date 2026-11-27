@@ -56,6 +56,6 @@ const blank = computed(() => isBlank(props.value));
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
-        <OrielTableCell :column="{ key: label, type: 'image', circular, size, imageWidth, imageHeight, tooltip, extraImgAttributes, stacked, overlap, ring }" :value="value" />
+        <OrielTableCell :column="{ key: label, type: 'image', entry: true, circular, size, imageWidth, imageHeight, tooltip, extraImgAttributes, stacked, overlap, ring }" :value="value" />
     </OrielEntryFrame>
 </template>

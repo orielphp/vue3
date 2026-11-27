@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
+import OrielImageEntry from "@/components/OrielImageEntry.vue";
 import { imageLengthStyle } from "@/lib/displayTuners";
 import { installConsoleGuard } from "./console-guard";
 
@@ -73,5 +74,29 @@ describe("image cell axes", () => {
             expect(entry).toContain("width: 5rem");
             expect(entry).toContain("height: 3rem");
         }
+    });
+});
+
+describe("an image entry's default size", () => {
+    // v5's ImageEntry draws 8rem high (2.5rem stacked) with an automatic width unless circular or
+    // square (ImageEntry::toEmbeddedHtml()); its column keeps 2.5rem (2rem stacked).
+    function entryStyle(props: Record<string, unknown> = {}): string {
+        return mount(OrielImageEntry, { props: { label: "Photo", value: IMAGE, ...props } }).get("img").attributes("style") ?? "";
+    }
+
+    it("draws 8rem high with an automatic width", () => {
+        expect(entryStyle()).toContain("height: 8rem");
+        expect(entryStyle()).not.toContain("width");
+    });
+
+    it("draws 8rem square when circular", () => {
+        expect(entryStyle({ circular: true })).toContain("width: 8rem");
+        expect(entryStyle({ circular: true })).toContain("height: 8rem");
+    });
+
+    it("keeps an author's size, and the column's own default (positive controls)", () => {
+        expect(entryStyle({ size: "3rem" })).toContain("height: 3rem");
+        expect(style({})).toContain("height: 2.5rem");
+        expect(style({})).toContain("width: 2.5rem");
     });
 });

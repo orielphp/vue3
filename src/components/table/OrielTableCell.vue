@@ -33,6 +33,8 @@ interface CellColumn {
     // both share.
     imageWidth?: string;
     imageHeight?: string;
+    /** An image entry's cell, which takes v5's ImageEntry default size rather than the column's. */
+    entry?: boolean;
     // The author's raw bag for each <img>, bound after the renderer's own attributes so the
     // author's key wins, as the bag rule has it.
     extraImgAttributes?: Record<string, unknown>;
@@ -225,6 +227,7 @@ const imageStyle = computed(() =>
         props.column.stacked === true,
         { width: props.column.imageWidth, height: props.column.imageHeight },
         props.column.circular === true,
+        props.column.entry === true,
     ),
 );
 
