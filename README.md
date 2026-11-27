@@ -16,7 +16,7 @@ Install the package and its runtime peers (`vue`, `@inertiajs/vue3`).
 npm install @orielphp/vue3
 ```
 
-Add one line to the host's Tailwind CSS entry (the file that does `@import "tailwindcss"`). It is the whole theming contract: it registers the reka-nova state variants the vendored components depend on, points Tailwind's content scanner at the built renderer, adds the `success` / `warning` / `info` palette, and folds in the toaster's structural CSS.
+Add one line to the host's Tailwind CSS entry (the file that does `@import "tailwindcss"`). It is the whole theming contract: it registers the reka-nova state variants the vendored components depend on, points Tailwind's content scanner at the built renderer, adds the `success` / `warning` / `info` palette, and folds in the toaster's structural CSS. It also gives every enabled button and button like role (tab, switch, checkbox, radio, menu item, option) the pointer cursor in the base layer, as Filament v5 does, leaving disabled ones on the default cursor; a cursor utility on an element still wins.
 
 ```css
 @import "@orielphp/vue3/oriel.css";

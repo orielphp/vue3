@@ -22,6 +22,18 @@
 @source "../dist";
 
 /*
+ * Tailwind 4's preflight gives a button the default cursor. Filament v5's base layer gives every
+ * enabled button the pointer and leaves a disabled one on the default; this does the same, widened
+ * to the roles reka gives its non-button triggers. In the base layer, so a cursor utility (a drag
+ * handle's cursor-grab, a vendored menu item's cursor-default) still wins.
+ */
+@layer base {
+    :is(button, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+        cursor: pointer;
+    }
+}
+
+/*
  * reka-nova state variants. The vendored components use the data-checked / data-open shorthand
  * variants (a switch track is transparent until data-checked:bg-primary applies), and the package
  * ships class names only, so the definitions ship here. Verbatim from shadcn-vue's reka-nova
