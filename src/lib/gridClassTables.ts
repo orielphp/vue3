@@ -537,3 +537,16 @@ export const COL_START: Record<Breakpoint, Record<StartKey, string>> = {
         auto: "2xl:col-start-auto",
     },
 };
+
+/**
+ * CSS multi-column counts, for content that flows down each column and then across: a bulleted
+ * list, a checkbox list. Four is where v5's examples stop.
+ */
+export const CSS_COLUMNS: Record<Breakpoint, Record<number, string>> = {
+    "default": { 1: "columns-1", 2: "columns-2", 3: "columns-3", 4: "columns-4" },
+    "sm": { 1: "sm:columns-1", 2: "sm:columns-2", 3: "sm:columns-3", 4: "sm:columns-4" },
+    "md": { 1: "md:columns-1", 2: "md:columns-2", 3: "md:columns-3", 4: "md:columns-4" },
+    "lg": { 1: "lg:columns-1", 2: "lg:columns-2", 3: "lg:columns-3", 4: "lg:columns-4" },
+    "xl": { 1: "xl:columns-1", 2: "xl:columns-2", 3: "xl:columns-3", 4: "xl:columns-4" },
+    "2xl": { 1: "2xl:columns-1", 2: "2xl:columns-2", 3: "2xl:columns-3", 4: "2xl:columns-4" },
+};

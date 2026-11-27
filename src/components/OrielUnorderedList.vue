@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { type Breakpoint, CSS_COLUMNS } from "@/lib/gridClassTables";
 import { computed } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { sizeClass } from "@/lib/displayTuners";
@@ -24,25 +25,13 @@ const props = defineProps<{
 
 const children = computed<OrielNode[]>(() => props.node.children ?? []);
 
-/**
- * Spelled out per breakpoint and count, since the host scans the built `dist` and a composed name
- * is never generated. Four columns is where v5's examples stop.
- */
-const COLUMN_CLASS: Record<string, Record<number, string>> = {
-    default: { 1: "columns-1", 2: "columns-2", 3: "columns-3", 4: "columns-4" },
-    sm: { 1: "sm:columns-1", 2: "sm:columns-2", 3: "sm:columns-3", 4: "sm:columns-4" },
-    md: { 1: "md:columns-1", 2: "md:columns-2", 3: "md:columns-3", 4: "md:columns-4" },
-    lg: { 1: "lg:columns-1", 2: "lg:columns-2", 3: "lg:columns-3", 4: "lg:columns-4" },
-    xl: { 1: "xl:columns-1", 2: "xl:columns-2", 3: "xl:columns-3", 4: "xl:columns-4" },
-};
-
 const columnClasses = computed<string[]>(() => {
     // v5's default for this component.
     const declared = props.columns ?? { sm: 2 };
     const perBreakpoint = typeof declared === "number" ? { default: declared } : declared;
 
     return Object.entries(perBreakpoint)
-        .map(([breakpoint, count]) => COLUMN_CLASS[breakpoint]?.[Number(count)] ?? "")
+        .map(([breakpoint, count]) => CSS_COLUMNS[breakpoint as Breakpoint]?.[Number(count)] ?? "")
         .filter(Boolean);
 });
 

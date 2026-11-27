@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { type Breakpoint, CSS_COLUMNS } from "@/lib/gridClassTables";
+import { gridColumnsClasses } from "@/lib/gridClasses";
 import { computed, ref, useId } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
@@ -38,7 +40,7 @@ defineOptions({ orielReceivesNode: true });
 
 const props = defineProps<OrielFieldProps & {
     options?: CheckboxOption[];
-    columns?: number;
+    columns?: number | Record<string, number>;
     gridDirection?: "row" | "column";
     descriptions?: Record<string, string>;
     default?: OptionValue[];
@@ -56,17 +58,36 @@ const { model, errors, validate } = useOrielField<OptionValue[]>(() => props.nam
 const displayErrors = computed(() => (errors.value.length > 0 ? errors.value : undefined));
 const invalid = computed(() => (errors.value.length > 0 ? true : undefined));
 
-const multiColumn = computed(() => (props.columns ?? 1) > 1);
+// v5's per breakpoint columns arrive as Grid's breakpoint object, drawn with Grid's classes, or
+// as CSS columns while the options flow down each column.
+const perBreakpoint = computed(() => (typeof props.columns === "object" ? props.columns : undefined));
+const multiColumn = computed(() => perBreakpoint.value !== undefined || ((props.columns as number | undefined) ?? 1) > 1);
 const flowsDown = computed(() => multiColumn.value && props.gridDirection !== "row");
 
 const groupStyle = computed(() => {
-    if (!multiColumn.value) {
+    if (!multiColumn.value || perBreakpoint.value !== undefined) {
         return undefined;
     }
 
     return flowsDown.value
-        ? { columnCount: props.columns, columnGap: "0.5rem" }
-        : { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` };
+        ? { columnCount: props.columns as number, columnGap: "0.5rem" }
+        : { gridTemplateColumns: `repeat(${props.columns as number}, minmax(0, 1fr))` };
+});
+
+const groupColumnClasses = computed<string[]>(() => {
+    const columns = perBreakpoint.value;
+
+    if (columns === undefined) {
+        return [];
+    }
+
+    if (!flowsDown.value) {
+        return gridColumnsClasses(columns, 1);
+    }
+
+    const tiers = Object.entries({ default: 1, ...columns }) as Array<[Breakpoint, number]>;
+
+    return ["gap-x-2", ...tiers.map(([breakpoint, count]) => CSS_COLUMNS[breakpoint]?.[count] ?? "").filter(Boolean)];
 });
 
 function describe(value: OptionValue): string | undefined {
@@ -221,7 +242,7 @@ function deselectAll(): void {
             :aria-labelledby="labelledBy"
             :aria-describedby="describedBy"
             :aria-invalid="invalid"
-            :class="['text-foreground', flowsDown ? 'block' : 'grid gap-2']"
+            :class="['text-foreground', flowsDown ? 'block' : 'grid gap-2', ...groupColumnClasses]"
             :style="groupStyle"
         >
             <p

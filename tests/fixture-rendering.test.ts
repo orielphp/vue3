@@ -4139,6 +4139,17 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(prose.text()).toContain("Ada Lovelace wrote the first published algorithm");
     },
 
+    "nodes/checkbox-list-responsive.json": () => {
+        const node = loadFixture<OrielNode>("nodes/checkbox-list-responsive.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const group = wrapper.find('[data-slot="checkbox-list-option"]').element.parentElement!;
+
+        // v5's per breakpoint columns, flowing down each column by default (ADR-0164): one
+        // column below sm, two from sm, four from lg.
+        expect([...group.classList]).toEqual(expect.arrayContaining(["columns-1", "sm:columns-2", "lg:columns-4"]));
+        expect(group.getAttribute("style")).toBeNull();
+    },
+
     "nodes/text-column-tuners.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-column-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
