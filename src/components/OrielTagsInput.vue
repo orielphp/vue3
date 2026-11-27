@@ -11,7 +11,7 @@ import {
     useFilter,
 } from "reka-ui";
 import type { ComponentPublicInstance } from "vue";
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
@@ -160,6 +160,26 @@ useRevertingSortable(() => (props.reorderable === true && props.disabled !== tru
     },
 });
 
+/*
+ * v5 lets a paste land and then splits the field's text into tags. reka's addOnPaste cancels the
+ * paste event instead, which blocks paste for anything checking it (Lighthouse's
+ * paste-preventing-inputs). The split waits a tick so the combobox has taken the pasted text first.
+ */
+async function onPasted(event: Event): Promise<void> {
+    if ((event as InputEvent).inputType !== "insertFromPaste") {
+        return;
+    }
+
+    const pasted = (event.target as HTMLInputElement).value;
+
+    await nextTick();
+
+    for (const part of pasted.split(splitPattern.value)) {
+        query.value = part;
+        combo.commitFreeText();
+    }
+}
+
 // The conditional-Enter handler, attached in the capture phase on the anchor so it runs before
 // reka's keydown handlers on the input: a plain Enter commits free text and stops reka taking the
 // auto-highlighted suggestion, while a roved Enter propagates so reka commits the highlight. Arrow
@@ -246,7 +266,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
                           is cleared after the first re-render when the template compiles outside
                           inline mode (the dev and test builds), which left the drag unbound there.
                         -->
-                        <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :add-on-paste="true" :disabled="disabled">
+                        <TagsInputRoot v-model="tags" as-child :delimiter="splitPattern" :disabled="disabled">
                         <div :ref="(element) => (tagList = element as HTMLElement | null)" class="flex flex-1 flex-wrap items-center gap-1.5">
                             <TagsInputItem
                                 v-for="tag in tags"
@@ -275,6 +295,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
                                     :aria-describedby="describedBy"
                                     v-bind="extraInputAttributes"
                                     class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                                    @input="onPasted"
                                 />
                             </ComboboxInput>
                         </div>

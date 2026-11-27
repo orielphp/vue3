@@ -288,3 +288,40 @@ describe("reorderable", () => {
         expect(tags({ reorderable: true, disabled: true }).wrapper.get("[data-oriel-tag]").classes()).not.toContain("cursor-grab");
     });
 });
+
+// v5 lets a paste land and splits the field's text afterwards. Cancelling the paste event, as
+// reka's addOnPaste does, is what Lighthouse reports as an input that prevents pasting.
+describe("pasting into the tags input", () => {
+    function paste(wrapper: ReturnType<typeof tags>["wrapper"], text: string) {
+        const input = wrapper.get("input").element as HTMLInputElement;
+        const event = new Event("paste", { bubbles: true, cancelable: true });
+
+        input.dispatchEvent(event);
+        input.value = text;
+        input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
+
+        return event;
+    }
+
+    it("leaves the paste to the browser and splits what landed on the delimiter", async () => {
+        const { wrapper, values } = tags({}, ["alpha"]);
+        const event = paste(wrapper, "beta, gamma,,alpha");
+
+        await flushPromises();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(values.skills).toEqual(["alpha", "beta", "gamma"]);
+        expect((wrapper.get("input").element as HTMLInputElement).value).toBe("");
+    });
+
+    it("splits on the declared split keys, and takes a paste with none of them whole", async () => {
+        const { wrapper, values } = tags({ splitKeys: ["Tab", ";"] }, []);
+
+        paste(wrapper, "one;two");
+        await flushPromises();
+        paste(wrapper, "three, four");
+        await flushPromises();
+
+        expect(values.skills).toEqual(["one", "two", "three, four"]);
+    });
+});
