@@ -46,6 +46,8 @@ No separate import of `vue-sonner/style.css` is needed; `oriel.css` folds it in.
 
 The palette's fallback values clear WCAG AA (4.5:1) for normal text in both light and dark modes, and the playground browser suite gates every page on axe at the serious level (ADR-0009, amended). A host that overrides a token owns its own contrast; the shipped fallbacks are a floor, not a ceiling.
 
+A button that draws custom content (a copyable cell, a cell or record action, an entry action) is named by its label in a visually hidden span followed by the content it draws, so its accessible name always holds its visible text. `OrielAction`'s `contentName` prop, which set that name directly, was removed for this on 2026-11-27, a day after it was added; nothing documented used it.
+
 ## Local development / linked packages
 
 This package is developed through a local link from the oriel-playground application, which consumes the built `dist` output via the npm `file:` protocol while `npm run dev` keeps rebuilding it. Consumers use the built `dist`, never `src`, so a source change is only visible after a rebuild (`npm run build`, or `npm run dev` for watch). When the package's own dependencies change, the linked host re-runs `npm install` so the `file:` link re-resolves. The playground's `vite.config.ts` dedupes the shared runtime singletons (`vue`, `reka-ui`, `@inertiajs/vue3`, `vue-sonner`) across the app and the linked renderer; a second copy of any of them breaks Inertia's page context or drops toasts.
