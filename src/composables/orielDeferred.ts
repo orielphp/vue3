@@ -1,6 +1,6 @@
 import type { GlobalEvent } from "@inertiajs/core";
 import { router } from "@inertiajs/vue3";
-import { getCurrentInstance, inject, ref, type InjectionKey, type Ref } from "vue";
+import { hasInjectionContext, inject, ref, type InjectionKey, type Ref } from "vue";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import { isDev } from "@/protocol";
 
@@ -405,7 +405,7 @@ export function activeOrielDeferredRegistry(): OrielDeferredRegistry | undefined
  * to reload and so cannot defer.
  */
 export function useOrielDeferredRegistry(): OrielDeferredRegistry | undefined {
-    return getCurrentInstance() ? inject(orielDeferredKey, undefined) : undefined;
+    return hasInjectionContext() ? inject(orielDeferredKey, undefined) : undefined;
 }
 
 /**
@@ -423,7 +423,7 @@ export function orielLoadedHeaders(registry: OrielDeferredRegistry | undefined):
  * for a table's state visit.
  */
 export function useOrielReloadScope(): string[] | undefined {
-    if (!getCurrentInstance()) {
+    if (!hasInjectionContext()) {
         return undefined;
     }
 

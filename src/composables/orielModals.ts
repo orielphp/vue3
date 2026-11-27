@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from "vue";
-import { getCurrentInstance, inject, ref } from "vue";
+import { hasInjectionContext, inject, ref } from "vue";
 import { withPageQuery } from "@/lib/bulkActions";
 import type { OrielNode } from "@/protocol";
 import { orielRegionNameKey } from "./orielPage";
@@ -187,7 +187,7 @@ export function resolveBulkPrefillUrl(node: OrielNode, selection: SelectionPaylo
 export function useOrielModals(): OrielModals {
     // Read once, in the opener's setup, where its region is provided: the host that draws the
     // modal sits outside every region.
-    const region = getCurrentInstance() ? inject(orielRegionNameKey, undefined) : undefined;
+    const region = hasInjectionContext() ? inject(orielRegionNameKey, undefined) : undefined;
 
     function open(
         node: OrielNode,

@@ -1,6 +1,6 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
-import { getCurrentInstance, inject, ref } from "vue";
+import { hasInjectionContext, inject, ref } from "vue";
 import { orielTableSelectKey } from "./orielTableSelect";
 import { type FilterParamValue, flattenParams } from "@/lib/filterParams";
 import { countWireRules, type WireNode } from "@/lib/ruleTree";
@@ -289,14 +289,14 @@ export function useOrielTableState(props: TableStateProps) {
     const loading = ref(false);
 
     // Resolved once: an explicit override wins, otherwise the envelope prop name OrielPage
-    // provides. getCurrentInstance() guards inject() because a few unit tests call this outside a
+    // provides. hasInjectionContext() guards inject() because a few unit tests call this outside a
     // component, where the visit falls back to unscoped.
-    const propName = props.envelopePropName ?? (getCurrentInstance() ? inject(orielEnvelopePropKey, undefined) : undefined);
+    const propName = props.envelopePropName ?? (hasInjectionContext() ? inject(orielEnvelopePropKey, undefined) : undefined);
 
     // The enclosing region's name, if this table sits in one, guarded the same way. An explicit
     // envelopePropName wins over a region: it is the documented escape hatch for a hand-wired
     // mount.
-    const regionName = props.envelopePropName === undefined && getCurrentInstance()
+    const regionName = props.envelopePropName === undefined && hasInjectionContext()
         ? inject(orielRegionNameKey, undefined)
         : undefined;
 
@@ -305,7 +305,7 @@ export function useOrielTableState(props: TableStateProps) {
 
     // A ModalTableSelect's table keeps its own parameters on the field and never writes the
     // address bar.
-    const tableSelect = getCurrentInstance() ? inject(orielTableSelectKey, null) : null;
+    const tableSelect = hasInjectionContext() ? inject(orielTableSelectKey, null) : null;
 
     /**
      * What this table's state visit fetches: inside a region, just that region's prop, so no
