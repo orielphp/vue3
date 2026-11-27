@@ -82,6 +82,20 @@ describe("item control confirmations", () => {
         expect(form.state.items).toEqual([{ title: "B" }]);
     });
 
+    it("fills a heading defaulted to the control's label with the item's position and draws its glyph (ADR-0163)", async () => {
+        const { wrapper } = mountRepeater(
+            repeaterNode({
+                deleteConfirmation: { heading: "Remove item :position", description: "Are you sure you would like to do this?", submitLabel: "Confirm", icon: "triangle-alert", color: "danger" },
+            }),
+        );
+
+        await wrapper.find('[aria-label="Remove item 2"]').trigger("click");
+        await nextTick();
+
+        expect(document.body.querySelector('[data-slot="alert-dialog-title"]')?.textContent).toBe("Remove item 2");
+        expect(document.body.querySelector('[data-slot="modal-icon"]')).not.toBeNull();
+    });
+
     it("removes at once without a confirmation", async () => {
         const { form, wrapper } = mountRepeater(repeaterNode());
 

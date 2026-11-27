@@ -16,11 +16,14 @@ import {
     Mail,
     OctagonX,
     SlidersHorizontal,
+    Trash2,
     TrendingDown,
     TrendingUp,
     TriangleAlert,
     Type,
+    Undo2,
     Waypoints,
+    X,
 } from "@lucide/vue";
 import type { Component } from "vue";
 import { isDev } from "@/protocol";
@@ -77,6 +80,11 @@ const registry: Record<string, Component> = {
     // The filters trigger's default glyph, and `funnel`, v5's own glyph for it.
     "list-filter": ListFilter,
     funnel: Funnel,
+    // The confirmation glyphs of v5's built in actions: delete and force delete, restore, and
+    // detach and dissociate (ADR-0163).
+    "trash-2": Trash2,
+    "undo-2": Undo2,
+    x: X,
 };
 
 /**

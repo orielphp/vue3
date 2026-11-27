@@ -499,7 +499,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                             size="icon"
                             :disabled="disabled === true || atMax || typeAtCap(entry.item.blockType)"
                             :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                            @click="guard(cloneConfirmation, () => duplicateBlock(entry.position))"
+                            @click="guard(cloneConfirmation, () => duplicateBlock(entry.position), entry.position + 1)"
                         >
                             <Copy class="size-4" aria-hidden="true" />
                         </Button>
@@ -511,7 +511,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                             size="icon"
                             :disabled="disabled === true || atMin"
                             :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                            @click="guard(deleteConfirmation, () => removeItem(entry.position))"
+                            @click="guard(deleteConfirmation, () => removeItem(entry.position), entry.position + 1)"
                         >
                             <X class="size-4" aria-hidden="true" />
                         </Button>
@@ -611,6 +611,8 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                 :description="confirmChrome.description"
                 :submit-label="confirmChrome.submitLabel"
                 :cancel-label="confirmChrome.cancelLabel"
+                :icon="confirmChrome.icon"
+                :icon-color="confirmChrome.iconColor ?? confirmChrome.color"
                 :surface="confirmSurface"
                 @confirm="confirm"
             />

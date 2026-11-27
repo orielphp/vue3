@@ -7,6 +7,8 @@ export interface ItemConfirmation {
     description?: string;
     submitLabel?: string;
     cancelLabel?: string;
+    icon?: string;
+    iconColor?: string;
     color?: string;
 }
 
@@ -23,14 +25,20 @@ export function useItemConfirmation() {
     const chrome = computed<ItemConfirmation>(() => pending.value?.chrome ?? {});
     const surface = computed<SurfaceColor>(() => surfaceColor(pending.value?.chrome.color, "action"));
 
-    function guard(confirmation: ItemConfirmation | undefined, run: () => void): void {
+    /**
+     * `position` (1-based) fills a heading that defaulted to the control's label, "Remove item
+     * :position", as the label itself is filled.
+     */
+    function guard(confirmation: ItemConfirmation | undefined, run: () => void, position?: number): void {
         if (confirmation === undefined) {
             run();
 
             return;
         }
 
-        pending.value = { chrome: confirmation, run };
+        const heading = position === undefined ? confirmation.heading : confirmation.heading?.replaceAll(":position", String(position));
+
+        pending.value = { chrome: { ...confirmation, heading }, run };
         open.value = true;
     }
 
