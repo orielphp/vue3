@@ -35,13 +35,12 @@ import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 const props = defineProps<{
     node: OrielNode;
     class?: HTMLAttributes["class"];
-    /** The accessible name over custom content, in place of the label alone. */
-    contentName?: string;
 }>();
 
 // The `content` slot replaces the button's visible content: a cell action shows the cell's
-// value, as v5 wraps the cell's rendered output in the button, and the label becomes the
-// accessible name, since a date or count is often no usable name for a control. The slot is
+// value, as v5 wraps the cell's rendered output in the button, and a visually hidden label leads
+// the accessible name, since a date or count is often no usable name for a control. The name is
+// then the label and the drawn content, so it always holds the visible text (WCAG 2.5.3). The slot is
 // named, not default: the renderer builds an action's default slot from its wire children,
 // which for a form modal are its schema fields, so a default trigger slot would render the
 // modal's form inside the button.
@@ -261,12 +260,11 @@ function act(): void {
                     :class="buttonClass"
                     :disabled="(disabled && !softDisabled) || busy"
                     :aria-disabled="softDisabled ? 'true' : undefined"
-                    :aria-label="hasCustomContent ? (contentName ?? label) : undefined"
                     v-bind="extraAttributes"
                 >
                     <LoaderCircle v-if="busy" class="size-4 animate-spin" />
                     <component :is="icon" v-else-if="icon && !iconAfter" aria-hidden="true" data-slot="action-icon" />
-                    <slot name="content"><span v-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template></slot>
+                    <template v-if="hasCustomContent"><span class="sr-only">{{ `${label}, ` }}</span><slot name="content" /></template><span v-else-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template>
                     <component :is="icon" v-if="icon && iconAfter && !busy" aria-hidden="true" data-slot="action-icon" />
                     <!--
                       The explicit space is load-bearing: Vue strips whitespace containing a newline
@@ -305,7 +303,6 @@ function act(): void {
             :class="buttonClass"
             :disabled="(disabled && !softDisabled) || busy"
             :aria-disabled="softDisabled ? 'true' : undefined"
-            :aria-label="hasCustomContent ? (contentName ?? label) : undefined"
             v-bind="extraAttributes"
             @click="onClick"
         >
@@ -315,7 +312,7 @@ function act(): void {
               The trigger slot belongs on both paths, so a cell action without requiresConfirmation
               also shows the cell's value rather than the action's label.
             -->
-            <slot name="content"><span v-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template></slot>
+            <template v-if="hasCustomContent"><span class="sr-only">{{ `${label}, ` }}</span><slot name="content" /></template><span v-else-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template>
             <component :is="icon" v-if="icon && iconAfter && !busy" aria-hidden="true" data-slot="action-icon" />
             <template v-if="badge">{{ ' ' }}<Badge :variant="badgeSurface.variant" :class="badgeClass" data-slot="action-badge">{{ badge }}</Badge></template>
         </Button>

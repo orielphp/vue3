@@ -7,6 +7,7 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import { accessibleName, visibleText } from "./accessible-name";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -68,10 +69,10 @@ describe("record action", () => {
         const triggers = wrapper.findAll('[data-slot="table-record-action"] button');
 
         expect(triggers).toHaveLength(1);
-        expect(triggers[0]!.text()).toBe("P-7");
+        expect(visibleText(triggers[0]!.element)).toBe("P-7");
         // The action and the row it opens, so "Open" on every row is told apart, and the visible
         // text is in the name (WCAG 2.5.3).
-        expect(triggers[0]!.attributes("aria-label")).toBe("Open, P-7");
+        expect(accessibleName(triggers[0]!.element)).toBe("Open, P-7");
 
         await wrapper.findAll("td").find((cell) => cell.text() === "20")!.trigger("click");
 
@@ -82,15 +83,18 @@ describe("record action", () => {
         expect(hoisted.visit.mock.lastCall?.[0]).toBe("/payments/7");
     });
 
-    it("names a cell action by its label and the cell it shows, unless the label already holds it", () => {
+    it("names a cell action by its label and the cell it shows", () => {
         const table = (label: string): OrielNode => ({
             type: "table",
             props: { id: "payments", columns: [{ key: "amount", label: "Amount", action: { type: "action", props: { label, action: "/payments/{key}/refund" } } }], rows: [{ _key: "7", amount: "10" }] },
         });
 
-        const named = (label: string) => mount(OrielNodeRenderer, { props: { node: table(label) } }).find('[data-slot="table-cell-action"] button').attributes("aria-label");
+        const named = (label: string) => mount(OrielNodeRenderer, { props: { node: table(label) } }).get('[data-slot="table-cell-action"] button').element;
 
-        expect(named("Refund")).toBe("Refund, 10");
-        expect(named("Refund 10")).toBe("Refund 10");
+        expect(accessibleName(named("Refund"))).toBe("Refund, 10");
+        // The name is the hidden label and the drawn content, so it holds the visible text even
+        // where the label repeats it.
+        expect(accessibleName(named("Refund 10"))).toBe("Refund 10, 10");
+        expect(visibleText(named("Refund"))).toBe("10");
     });
 });

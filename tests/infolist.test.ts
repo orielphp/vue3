@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import { accessibleName, visibleText } from "./accessible-name";
 import { installConsoleGuard } from "./console-guard";
 
 // Infolist entries, a column outside a table. Every kind-entry delegates its resolved value to the
@@ -208,8 +209,8 @@ describe("OrielTextEntry", () => {
             expect(wrapper.find('[data-slot="entry-link"]').exists()).toBe(false);
             const action = wrapper.find('[data-slot="entry-action"]');
             expect(action.exists()).toBe(true);
-            expect(action.find("button").attributes("aria-label")).toBe("View profile");
-            expect(action.text()).toBe("Ada");
+            expect(accessibleName(action.find("button").element)).toBe("View profile, Ada");
+            expect(visibleText(action.element)).toBe("Ada");
         });
 
         // Positive control: without url or action, the value renders unwrapped,

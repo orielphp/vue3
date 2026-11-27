@@ -159,8 +159,8 @@ const copyLabelTemplate = computed<string>(() => props.copyLabel ?? "Copy :label
 const copyFailedText = computed<string>(() => props.copyFailedLabel ?? "Could not copy to the clipboard.");
 
 /**
- * The trigger's accessible name, composed as the colour cell's is: the visible text is often
- * truncated, so the column names what gets copied.
+ * Leads the trigger's accessible name, visually hidden, so the name names what gets copied (the
+ * visible text is often truncated) and still holds the visible text (WCAG 2.5.3).
  */
 const copyTriggerLabel = computed<string>(() =>
     copyLabelTemplate.value.replace(":label", props.column.label ?? props.column.key),
@@ -369,7 +369,6 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
                 :as="copyable ? 'button' : 'span'"
                 :type="copyable ? 'button' : undefined"
                 :tabindex="copyable ? undefined : 0"
-                :aria-label="copyable ? copyTriggerLabel : undefined"
                 :class="[
                     'rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     copyable ? 'cursor-pointer' : undefined,
@@ -377,6 +376,7 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
                 data-slot="table-cell-tooltip"
                 v-on="copyable ? { click: onCopy } : {}"
             >
+                <span v-if="copyable" class="sr-only">{{ `${copyTriggerLabel}, ` }}</span>
                 <OrielTableTextBody v-bind="bodyProps" />
             </TooltipTrigger>
             <TooltipContent>{{ tooltip }}</TooltipContent>
@@ -391,10 +391,10 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
         v-else-if="copyable"
         type="button"
         class="cursor-pointer rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        :aria-label="copyTriggerLabel"
         data-slot="table-cell-copy"
         @click="onCopy"
     >
+        <span class="sr-only">{{ `${copyTriggerLabel}, ` }}</span>
         <OrielTableTextBody v-bind="bodyProps" />
     </button>
 

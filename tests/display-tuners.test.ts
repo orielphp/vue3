@@ -6,6 +6,7 @@ import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { actionSizeClass, limitWords, overlapClass, ringClass, sizeClass, weightClass } from "@/lib/displayTuners";
+import { accessibleName, visibleText } from "./accessible-name";
 import { installConsoleGuard } from "./console-guard";
 
 // The display tuners. The class lookups are literal tables (an interpolated class does not survive
@@ -190,7 +191,9 @@ describe("OrielTableCell copyable text", () => {
 
         expect(button.exists()).toBe(true);
         expect(button.attributes("type")).toBe("button");
-        expect(button.attributes("aria-label")).toBe("Copy Name");
+        // The column names what gets copied, and the visible text stays in the name (WCAG 2.5.3).
+        expect(accessibleName(button.element)).toBe("Copy Name, Atlas");
+        expect(visibleText(button.element)).toBe("Atlas");
     });
 
     it("copies the RAW value, not the truncated display text", async () => {
@@ -202,7 +205,7 @@ describe("OrielTableCell copyable text", () => {
             "A long running platform migration effort",
         );
 
-        expect(wrapper.text()).toBe("A long…");
+        expect(visibleText(wrapper.element)).toBe("A long…");
 
         await wrapper.find("button").trigger("click");
 
@@ -261,7 +264,7 @@ describe("OrielTableCell copyable text", () => {
         const trigger = wrapper.find('[data-slot="table-cell-tooltip"]');
 
         expect(trigger.element.tagName).toBe("BUTTON");
-        expect(trigger.attributes("aria-label")).toBe("Copy Name");
+        expect(accessibleName(trigger.element)).toBe("Copy Name, Atlas");
         // Exactly one focus stop: no button inside the trigger span, no span
         // wrapping the button.
         expect(wrapper.findAll("button")).toHaveLength(1);
@@ -370,7 +373,7 @@ describe("OrielTextEntry tuners", () => {
         expect(body.classes()).toContain("text-lg");
         expect(wrapper.find("svg").exists()).toBe(true);
         // The entry has no column key, so its label names the copy trigger.
-        expect(wrapper.find("button").attributes("aria-label")).toBe("Copy Email");
+        expect(accessibleName(wrapper.find("button").element)).toMatch(/^Copy Email, /);
     });
 
     it("truncates an entry to N words", () => {

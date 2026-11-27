@@ -51,6 +51,7 @@ import { useOrielField } from "@/index";
 import type { StubForm } from "./oriel-form-stub";
 import { activeOrielPolls } from "@/composables/orielPoll";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
+import { accessibleName, visibleText } from "./accessible-name";
 import { installConsoleGuard } from "./console-guard";
 import { describeWithFixtures, fixtureFiles, loadFixture } from "./fixtures";
 import { supportCssSupports } from "./slider-support";
@@ -3045,9 +3046,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(rows[2]!.findAll("a").some((a) => a.attributes("href")?.startsWith("/people"))).toBe(false);
 
         // The cell action is a real <button> showing the cell's content, named by the action's
-        // label.
-        const actionButton = firstDataRow.findAll("button").find((b) => b.text() === "Archive")!;
-        expect(actionButton.attributes("aria-label")).toBe("Archive this document");
+        // label and that content.
+        const actionButton = firstDataRow.findAll("button").find((b) => visibleText(b.element) === "Archive")!;
+        expect(accessibleName(actionButton.element)).toBe("Archive this document, Archive");
     },
 
     "pages/contact-form.json": () => {
@@ -4173,8 +4174,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("Short brief");
 
         const copyLabels = wrapper.findAll("button")
-            .map((button) => button.attributes("aria-label"))
-            .filter((label) => label !== undefined && label.startsWith("Copy "));
+            .map((button) => accessibleName(button.element))
+            .filter((label) => label.startsWith("Copy "))
+            .map((label) => label.split(",")[0]);
 
         expect(copyLabels).toEqual(["Copy Name", "Copy Email", "Copy Name", "Copy Email"]);
 
@@ -4202,7 +4204,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(bodies[0]!.classes()).toContain("font-semibold");
         expect(bodies[0]!.classes()).toContain("text-lg");
         expect(wrapper.find("svg").exists()).toBe(true);
-        expect(wrapper.find("button").attributes("aria-label")).toBe("Copy Email");
+        expect(accessibleName(wrapper.find("button").element)).toMatch(/^Copy Email, /);
         expect(wrapper.text()).toContain("A long running…");
         expect(wrapper.text()).toContain("2 hours ago");
 
