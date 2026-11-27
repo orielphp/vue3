@@ -497,4 +497,25 @@ describe("OrielModal autofocus on a select", () => {
 
         wrapper.unmount();
     });
+
+    it("focuses a first tags input with suggestions without opening its list", async () => {
+        const node: OrielNode = {
+            type: "action",
+            props: { label: "Create", action: "/posts" },
+            children: [
+                { type: "tags-input", props: { name: "tags", suggestions: ["PHP", "Vue"] } },
+                { type: "text-input", props: { name: "title" } },
+            ],
+        };
+        const wrapper = mount(OrielModal, { props: { node, chrome }, attachTo: document.body });
+        await flushPromises();
+        await nextTick();
+
+        const input = document.activeElement as HTMLInputElement | null;
+
+        expect(input?.tagName).toBe("INPUT");
+        expect(input?.getAttribute("aria-expanded")).toBe("false");
+
+        wrapper.unmount();
+    });
 });

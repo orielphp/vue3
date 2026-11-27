@@ -21,6 +21,7 @@ import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import { useTagsCombobox } from "@/composables/orielTagsCombobox";
 import { useOrielField } from "@/composables/orielForm";
 import { cn } from "@/lib/utils";
+import { isQuietFocus } from "@/lib/quietFocus";
 import { tagSurfaceClass } from "@/lib/colorVariant";
 import { tagSplitDelimiter } from "@/lib/tagSplit";
 
@@ -78,8 +79,8 @@ const { contains } = useFilter({ sensitivity: "base" });
 // @update:open, so its blur-race carve-out and close-on-select and Escape are kept.
 const isOpen = ref(false);
 
-function openWhenBrowseAll(): void {
-    if (combo.hasSuggestions.value && props.showSuggestionsWhenEmpty) {
+function openWhenBrowseAll(event: Event): void {
+    if (combo.hasSuggestions.value && props.showSuggestionsWhenEmpty && !isQuietFocus(event)) {
         isOpen.value = true;
     }
 }
