@@ -21,7 +21,9 @@ import { textColor } from "@/lib/colorVariant";
  * affix would give one field two names; v5's affix icons are decorative too. Affix text is not
  * hidden: a currency symbol or a unit is content a reader needs.
  */
-const props = defineProps<OrielAffixProps>();
+// `inline` is an entry's composition: the affixes follow the value as v5's formatted state reads
+// ("1.0 days") instead of holding the box's edges around a stretched control.
+const props = defineProps<OrielAffixProps & { inline?: boolean }>();
 
 const leadingIcon = computed(() => (props.prefixIcon === undefined ? null : resolveIcon(props.prefixIcon)));
 const trailingIcon = computed(() => (props.suffixIcon === undefined ? null : resolveIcon(props.suffixIcon)));
@@ -43,7 +45,7 @@ const trailingColor = computed(() => textColor(props.suffixIconColor ?? "gray", 
 <template>
     <slot v-if="!affixed" />
 
-    <div v-else data-slot="affixes" class="flex w-full items-center gap-2">
+    <div v-else data-slot="affixes" class="items-center gap-2" :class="inline ? 'inline-flex max-w-full' : 'flex w-full'">
         <span v-if="prefix !== undefined" data-slot="affix-prefix" class="text-muted-foreground shrink-0 text-sm">
             {{ prefix }}
         </span>
@@ -57,7 +59,7 @@ const trailingColor = computed(() => textColor(props.suffixIconColor ?? "gray", 
             :class="leadingColor"
         />
 
-        <div class="min-w-0 flex-1"><slot /></div>
+        <div class="min-w-0" :class="{ 'flex-1': !inline }"><slot /></div>
 
         <component
             :is="trailingIcon"

@@ -91,6 +91,7 @@ function toggle(): void {
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
         <OrielAffixes
+            inline
             :prefix="prefix"
             :suffix="suffix"
             :prefix-icon="prefixIcon"
