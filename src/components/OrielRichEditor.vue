@@ -1034,7 +1034,10 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
                 ref="surface"
                 class="oriel-rich-editor rounded-b-md border border-input"
                 :data-invalid="error ? true : undefined"
-            />
+            >
+                <!-- Holds the editor's minimum box until Tiptap, loaded on demand, mounts beside it. -->
+                <div v-if="editor === null" class="oriel-prose min-h-40 px-3 py-2" data-slot="rich-editor-pending" aria-hidden="true" />
+            </div>
 
             <div
                 v-if="suggestion"

@@ -45,3 +45,23 @@ describe("the rich editor's placeholder", () => {
         expect(root.querySelector(".is-editor-empty")).toBeNull();
     });
 });
+
+// Tiptap loads on demand, and until it mounts the surface is an empty bordered box, so the
+// editor's 10rem minimum arriving later pushed everything below it down (Lighthouse CLS on the
+// post edit page). The pending box holds that minimum.
+describe("the rich editor before Tiptap mounts", () => {
+    it("holds the editor's minimum box, and drops it once the editor is in", async () => {
+        mount(OrielNodeRenderer, { props: { node: editor({}) }, attachTo: document.body });
+
+        const pending = document.body.querySelector<HTMLElement>('[data-slot="rich-editor-pending"]');
+        expect(pending).not.toBeNull();
+        expect(pending!.className).toBe("oriel-prose min-h-40 px-3 py-2");
+        expect(pending!.getAttribute("aria-hidden")).toBe("true");
+
+        await vi.waitFor(() => expect(document.body.querySelector(".ProseMirror")).not.toBeNull());
+        await flushPromises();
+
+        expect(document.body.querySelector('[data-slot="rich-editor-pending"]')).toBeNull();
+        expect(document.body.querySelector(".ProseMirror")!.className).toContain("oriel-prose min-h-40 px-3 py-2");
+    });
+});
