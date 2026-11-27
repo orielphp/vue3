@@ -61,6 +61,17 @@ describe("a select's placeholder", () => {
         }
     });
 
+    it("draws the clear inside the control, as v5 does, so the control keeps its row's width", () => {
+        for (const searchable of [false, true]) {
+            const { wrapper } = select({ searchable }, { status: "live" });
+            const clear = wrapper.find('button[aria-label="Clear selection"]').element;
+            const control = wrapper.find(searchable ? "[data-oriel-select-combobox]" : '[data-slot="select-trigger"]').element;
+            const box = clear.parentElement!;
+
+            expect([searchable, box.classList.contains("relative"), box.contains(control), box.parentElement!.children.length]).toEqual([searchable, true, true, 1]);
+        }
+    });
+
     it("offers no clear under selectablePlaceholder(false), nor with nothing held, nor on a multiple select", () => {
         expect(select({ selectablePlaceholder: false }, { status: "live" }).wrapper.find('button[aria-label="Clear selection"]').exists()).toBe(false);
         expect(select({}).wrapper.find('button[aria-label="Clear selection"]').exists()).toBe(false);

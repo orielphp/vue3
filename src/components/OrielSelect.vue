@@ -630,7 +630,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     :aria-invalid="hasError ? true : undefined"
                     :aria-describedby="describedBy"
                     v-bind="extraInputAttributes"
-                    class="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                    :class="cn('min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed', canClear && 'me-6')"
                 />
 
                 <!-- Decorative: the accessible name and state live on the combobox input. -->
@@ -713,13 +713,25 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     {{ option.label }}
                 </ComboboxItem>
             </ComboboxContent>
+            <!-- v5's clear button, drawn inside the control before the chevron as v5's is, so the row keeps its width. -->
+            <button
+                v-if="canClear"
+                type="button"
+                :aria-label="clearLabel"
+                data-oriel-select-clear
+                class="absolute end-7 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                @click="commitModel('')"
+            >
+                <X class="size-4" aria-hidden="true" />
+            </button>
         </ComboboxRoot>
 
-        <Select v-else :key="`display-${displayRevision}`" v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
+        <div v-else class="relative min-w-0 flex-1">
+        <Select :key="`display-${displayRevision}`" v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
             <SelectTrigger
                 :id="id"
                 :data-oriel-select="name"
-                class="w-full min-w-0 flex-1"
+                :class="cn('w-full min-w-0', canClear && '*:data-[slot=select-value]:me-6')"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="describedBy"
                 v-bind="extraInputAttributes"
@@ -737,6 +749,18 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 </SelectItem>
             </SelectContent>
         </Select>
+            <!-- v5's clear button, drawn inside the control before the chevron as v5's is, so the row keeps its width. -->
+            <button
+                v-if="canClear"
+                type="button"
+                :aria-label="clearLabel"
+                data-oriel-select-clear
+                class="absolute end-7 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                @click="commitModel('')"
+            >
+                <X class="size-4" aria-hidden="true" />
+            </button>
+        </div>
 
             <!--
               The affordance's size follows the control it serves: the plain listbox trigger is
@@ -759,19 +783,6 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 @click="openCreateModal()"
             >
                 <Plus class="size-4" aria-hidden="true" />
-            </Button>
-
-            <!-- v5's clear button: a single select's value back to the placeholder, the empty choice. -->
-            <Button
-                v-if="canClear"
-                type="button"
-                variant="outline"
-                :size="combobox ? 'icon-lg' : 'icon'"
-                :aria-label="clearLabel"
-                data-oriel-select-clear
-                @click="commitModel('')"
-            >
-                <X class="size-4" aria-hidden="true" />
             </Button>
 
             <!--
