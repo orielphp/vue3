@@ -1297,6 +1297,20 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     </TableHead>
                 </TableRow>
                 <!--
+                  Stacked, the header row's controls sit above the body and each cell draws its
+                  column's label, so the header row is drawn for assistive technology only: one
+                  <th> over each cell of the row, controls left out, so every data cell keeps its
+                  header (axe td-has-header) without a focusable control nobody sees.
+                -->
+                <TableRow v-else class="sr-only" data-slot="table-stacked-header-row">
+                    <TableHead v-if="actionsBeforeCells" scope="col">{{ tr('actions', 'Actions') }}</TableHead>
+                    <TableHead v-if="hasReorderHandle" />
+                    <TableHead v-else-if="hasSelection" scope="col">{{ pageSelectLabel }}</TableHead>
+                    <TableHead v-if="actionsBeforeColumns" scope="col">{{ tr('actions', 'Actions') }}</TableHead>
+                    <TableHead v-for="column in visibleColumns" :key="column.key" scope="col">{{ column.label ?? column.key }}</TableHead>
+                    <TableHead v-if="actionsAfterColumns" scope="col">{{ tr('actions', 'Actions') }}</TableHead>
+                </TableRow>
+                <!--
                   The per-column search row, one cell per rendered column, rendered even with zero
                   rows so a search matching nothing keeps its inputs.
 

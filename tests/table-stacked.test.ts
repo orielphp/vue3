@@ -66,11 +66,17 @@ beforeEach(() => {
 });
 
 describe("below the sm breakpoint", () => {
-    it("draws no header row and labels every cell with its column", () => {
+    it("draws no visible header row and labels every cell with its column", () => {
         stubViewport(390);
         const wrapper = table();
 
-        expect(wrapper.findAll("th").length).toBe(0);
+        // A header row only screen readers and axe's td-has-header see, one <th scope="col"> over
+        // each cell, with no control in it: the sort and selection controls sit above the body.
+        const header = wrapper.get('[data-slot="table-stacked-header-row"]');
+
+        expect(header.classes()).toContain("sr-only");
+        expect(header.findAll('th[scope="col"]').map((cell) => cell.text())).toEqual(["Name", "Email", "Plan"]);
+        expect(header.findAll("button, [role=checkbox]").length).toBe(0);
 
         const bodyRows = wrapper.findAll('tbody [data-slot="table-row"]');
 
@@ -78,6 +84,21 @@ describe("below the sm breakpoint", () => {
         expect(labelsOf(bodyRows[0]!)).toEqual(["Name", "Email", "Plan"]);
         expect(bodyRows[0]!.classes()).toContain("block");
         expect(bodyRows[0]!.findAll("td").every((cell) => cell.classes().includes("block"))).toBe(true);
+    });
+
+    it("gives every data cell a header in its own column, the selection and actions cells included", () => {
+        stubViewport(390);
+        const wrapper = table({
+            toolbarActions: [{ type: "bulk-action", props: { label: "Archive", action: "/members/archive" } }],
+            recordActions: [{ type: "action", props: { label: "Edit", url: "/members/{key}/edit" } }],
+        });
+        const headers = wrapper.get('[data-slot="table-stacked-header-row"]').findAll("th");
+
+        for (const row of wrapper.findAll('tbody [data-slot="table-row"]')) {
+            expect(row.findAll("td").length).toBe(headers.length);
+        }
+
+        expect(headers.at(-1)!.text()).toBe("Actions");
     });
 
     it("moves the sort choice above the body, listing every sortable column", () => {
@@ -205,13 +226,15 @@ describe("the switch", () => {
         resize(390);
         await nextTick();
 
-        expect(wrapper.findAll("th").length).toBe(0);
+        expect(wrapper.findAll('th button[data-slot="table-sort-column"]').length).toBe(0);
+        expect(wrapper.find('[data-slot="table-stacked-header-row"]').exists()).toBe(true);
         expect(wrapper.findAll('[data-slot="table-cell-label"]').length).toBe(6);
 
         resize(1280);
         await nextTick();
 
         expect(wrapper.findAll("th").length).toBe(3);
+        expect(wrapper.find('[data-slot="table-stacked-header-row"]').exists()).toBe(false);
         expect(wrapper.findAll('[data-slot="table-cell-label"]').length).toBe(0);
     });
 
