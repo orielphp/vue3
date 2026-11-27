@@ -188,11 +188,11 @@ async function onCopy(event: MouseEvent): Promise<void> {
 const bodyProps = computed(() => ({
     text: text.value,
     textClass: textClass.value,
-    badge: isBadge.value,
+    // Around and beside a state only, as v5's: a blank cell draws no pill and no icon.
+    badge: isBadge.value && text.value !== "",
     color: color.value,
     weight: props.column.weight,
     size: props.column.size,
-    // Beside a state only, as v5's: a blank cell draws no icon.
     icon: text.value === "" ? undefined : affixIcon.value,
     iconPosition: props.column.iconPosition,
     iconClass: affixIconClass.value,

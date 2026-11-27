@@ -40,3 +40,18 @@ describe("a text cell with a static icon and no value", () => {
         expect(cell("ada@example.com").find("svg").exists()).toBe(true);
     });
 });
+
+// v5 draws a badge column's pill around a state only, so a blank cell draws no empty pill.
+describe("a badge cell with no value", () => {
+    installConsoleGuard();
+
+    const cell = (value: unknown) => mount(OrielTableCell, { props: { column: { key: "status", type: "text", badge: true, color: "success" }, value } });
+
+    it.each([null, "", { value: "", color: "danger", badge: true }])("draws no pill for %j", (value) => {
+        expect(cell(value).find('[data-slot="badge"]').exists()).toBe(false);
+    });
+
+    it("draws the pill around a value (positive control)", () => {
+        expect(cell("Paid").find('[data-slot="badge"]').text()).toBe("Paid");
+    });
+});
