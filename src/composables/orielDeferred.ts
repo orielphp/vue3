@@ -3,11 +3,20 @@ import { getCurrentInstance, inject, ref, type InjectionKey, type Ref } from "vu
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import { isDev } from "@/protocol";
 
-/** The lane slot a page form's submit takes, the one lane job that flashes to the session. */
-export const SUBMIT_SLOT = "submit";
-
 /** The header the page reads its loaded set from, matching `Page::LOADED_HEADER` in core. */
 export const ORIEL_LOADED_HEADER = "X-Oriel-Loaded";
+
+/**
+ * Marks a read the renderer starts on its own (a follow-up, a poll, a refresh), which core keeps
+ * neutral to the session: it neither delivers nor ages a flash and writes nothing back over a
+ * concurrent write (`SkipUnchangedSessionWrite::BACKGROUND_HEADER`, ADR-0163 amendment 3).
+ */
+export const ORIEL_BACKGROUND_HEADER = "X-Oriel-Background";
+
+/** The headers of a background read: the loaded set and the marker. */
+export function orielBackgroundHeaders(registry: OrielDeferredRegistry | undefined): Record<string, string> {
+    return { ...registry?.headers(), [ORIEL_BACKGROUND_HEADER]: "1" };
+}
 
 /**
  * How many follow-ups naming one node may land without it arriving before the registry stops
@@ -37,6 +46,7 @@ const reload: OrielFollowUpVisit = (options) => {
     // posture: Inertia's own error handling, the node left on its loader.
     router.reload({
         ...options,
+        headers: { ...options.headers, [ORIEL_BACKGROUND_HEADER]: "1" },
         // The errors bag rides every partial; see orielTableState.
         preserveErrors: true,
         // Inertia writes a response's URL on arrival, so a follow-up landing after a newer visit
@@ -159,24 +169,10 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
         entry?.cancel?.();
     }
 
-    // A follow-up reloading its scope must not be on the server beside a page form's submit:
-    // Laravel saves the whole session when a request ends, so one started before the submit
-    // flashed its errors and ending after writes them away. A form's own follow-up already rides
-    // the lane, and a round trip flashes nothing, so neither waits.
-    let submitting = false;
-    const laneHolds = (): boolean => submitting || lane.some((job) => job.slot === SUBMIT_SLOT);
-    const reloadsInFlight = (): boolean => [...inFlight.values()].some((entry) => entry.visit === undefined);
-
     function flush(): void {
         scheduled = false;
 
         for (const [id, { only, scope, keys, visit }] of queued) {
-            if (visit === undefined && laneHolds()) {
-                continue;
-            }
-
-            queued.delete(id);
-
             const entry: { scope: string; keys: Set<string>; visit?: OrielFollowUpVisit; cancel?: () => void; renewed?: boolean } = { scope, keys, visit };
 
             inFlight.set(id, entry);
@@ -217,10 +213,11 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
                     }
 
                     settled.value += 1;
-                    pump();
                 },
             });
         }
+
+        queued.clear();
     }
 
     function schedule(only: string[], key: string, visit?: OrielFollowUpVisit): void {
@@ -239,7 +236,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
     }
 
     function pump(): void {
-        if (laneBusy || (lane[0]?.slot === SUBMIT_SLOT && reloadsInFlight())) {
+        if (laneBusy) {
             return;
         }
 
@@ -250,7 +247,6 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
         }
 
         laneBusy = true;
-        submitting = job.slot === SUBMIT_SLOT;
 
         let finished = false;
 
@@ -265,13 +261,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
             // started in the same tick would still find and cancel it.
             setTimeout(() => {
                 laneBusy = false;
-                submitting = false;
                 pump();
-
-                if (!laneHolds() && queued.size > 0 && !scheduled) {
-                    scheduled = true;
-                    queueMicrotask(flush);
-                }
             }, 0);
         });
     }

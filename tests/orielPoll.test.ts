@@ -93,6 +93,18 @@ describe("useOrielPoll", () => {
         wrapper.unmount();
     });
 
+    // A tick is a background read: the server keeps it off the session and its answer carries no
+    // errors, so it must not replace the ones on screen.
+    it("marks a tick as a background read that keeps the errors on screen", () => {
+        const { wrapper } = mountPoller("live", 5000);
+
+        vi.advanceTimersByTime(5000);
+
+        expect(hoisted.reload.mock.calls[0]![0]).toMatchObject({ headers: { "X-Oriel-Background": "1" }, preserveErrors: true });
+
+        wrapper.unmount();
+    });
+
     it("reloads only its own region's prop, on the declared cadence", () => {
         const { wrapper } = mountPoller("live", 5000);
 

@@ -27,7 +27,7 @@ import { bareTemplateNameFor, rowsWithItemWrite, templateNameFor } from "@/lib/i
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSaveTriggers, collectWithheldKeys, type LiveModifiers, reactiveNameOf } from "@/lib/formScan";
-import { orielLoadedHeaders, SUBMIT_SLOT, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
+import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import type { OrielNode } from "@/protocol";
 import { ACTION_SCOPE_PROP, ANOTHER_KEY, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
@@ -1274,7 +1274,7 @@ function submitAfterRoundTrips(): void {
     supersedeReevaluations();
 
     if (hold !== undefined && deferred !== undefined) {
-        deferred.roundTrip(laneOwner, SUBMIT_SLOT, submitNow, () => {
+        deferred.roundTrip(laneOwner, "submit", submitNow, () => {
             submitQueued.value = false;
         });
 

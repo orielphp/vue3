@@ -1,6 +1,6 @@
 import { onScopeDispose, watch, type Ref } from "vue";
 import { router } from "@inertiajs/vue3";
-import { activeOrielDeferredRegistry, orielLoadedHeaders } from "@/composables/orielDeferred";
+import { activeOrielDeferredRegistry, orielBackgroundHeaders } from "@/composables/orielDeferred";
 import { orielRegionPropPath } from "@/composables/orielPage";
 import { isDev } from "@/protocol";
 
@@ -115,8 +115,10 @@ function fire(name: string, poll: RegionPoll): void {
     router.reload({
         only: [orielRegionPropPath(name)],
         // A tick re-renders the region, so it names what is loaded there, or a loaded deferred
-        // node would fall back to its loader.
-        ...orielLoadedHeaders(activeOrielDeferredRegistry()),
+        // node would fall back to its loader. It is a background read, whose answer carries no
+        // errors, so it keeps the ones on screen.
+        headers: orielBackgroundHeaders(activeOrielDeferredRegistry()),
+        preserveErrors: true,
         // A tick is async and nothing supersedes it, so one sent before a sort can land after it,
         // and Inertia would then write the tick's older URL.
         preserveUrl: true,

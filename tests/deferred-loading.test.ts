@@ -100,7 +100,7 @@ describe("the loaded-set registry", () => {
         expect(hoisted.reload).toHaveBeenCalledTimes(2);
         expect(reloadCall(0).only).toEqual(["envelope"]);
         expect(reloadCall(1).only).toEqual(["regions.live"]);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders,activity,live-feed" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders,activity,live-feed", "X-Oriel-Background": "1" });
         // A follow-up landing after another scope's sort must not take the sort off the address
         // bar.
         expect(reloadCall(0)).toHaveProperty("preserveUrl", true);
@@ -120,9 +120,10 @@ describe("the loaded-set registry", () => {
         expect(orielLoadedHeaders(undefined)).toEqual({});
     });
 
-    // Laravel saves the whole session when a request ends, so a follow-up on the server beside a
-    // page submit, started before the submit flashed its errors and ending after, writes them away.
-    it("sends a page submit only once the follow-up in flight has landed", async () => {
+    // The server keeps a follow-up neutral to the session (core ADR-0163 amendment 3), so a page
+    // submit no longer waits for one: a hold here would last as long as a follow-up that never
+    // answers.
+    it("sends a page submit while a follow-up is in flight", async () => {
         const registry = createOrielDeferredRegistry();
         const submit = vi.fn();
 
@@ -130,11 +131,16 @@ describe("the loaded-set registry", () => {
         await Promise.resolve();
         registry.roundTrip({}, "submit", submit);
 
-        expect(submit).not.toHaveBeenCalled();
-
-        land(0);
-
         expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks a follow-up as a background read, so the server keeps it off the session", async () => {
+        const registry = createOrielDeferredRegistry();
+
+        registry.request("tasks", ["regions.tasks"]);
+        await Promise.resolve();
+
+        expect(reloadCall(0).headers).toMatchObject({ "X-Oriel-Background": "1" });
     });
 
     it("sends a round trip beside a follow-up in flight, since it flashes nothing (positive control)", async () => {
@@ -148,20 +154,11 @@ describe("the loaded-set registry", () => {
         expect(roundTrip).toHaveBeenCalledTimes(1);
     });
 
-    it("holds a follow-up asked while a page submit is on the server until it is done", async () => {
+    it("sends a follow-up asked while a page submit is on the server", async () => {
         const registry = createOrielDeferredRegistry();
-        let done = (): void => {};
 
-        registry.roundTrip({}, "submit", (finish) => {
-            done = finish;
-        });
+        registry.roundTrip({}, "submit", () => {});
         registry.request("tasks", ["regions.tasks"]);
-        await Promise.resolve();
-
-        expect(hoisted.reload).not.toHaveBeenCalled();
-
-        done();
-        await new Promise((resolve) => setTimeout(resolve, 0));
         await Promise.resolve();
 
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
@@ -352,7 +349,7 @@ describe("a withheld table", () => {
 
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
         expect(reloadCall(0).only).toEqual(["envelope"]);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders", "X-Oriel-Background": "1" });
     });
 
     it("asks through its region when it sits inside one", async () => {
@@ -543,7 +540,7 @@ describe("a poll on a page with deferred nodes", () => {
         vi.advanceTimersByTime(5000);
 
         expect(reloadCall(0).only).toEqual(["regions.live"]);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders", "X-Oriel-Background": "1" });
 
         wrapper.unmount();
         release();
@@ -595,7 +592,7 @@ describe("a withheld container", () => {
         await Promise.resolve();
 
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "activity" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "activity", "X-Oriel-Background": "1" });
     });
 
     it("retries on re-entry after a failed follow-up, as v5's observer does", async () => {
@@ -747,7 +744,7 @@ describe("a table withheld until it is visible (ADR-0163)", () => {
         await Promise.resolve();
 
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders", "X-Oriel-Background": "1" });
     });
 });
 

@@ -5,7 +5,7 @@ import { isDev } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { fillOpenModal } from "@/composables/orielParents";
-import { activeOrielDeferredRegistry, orielLoadedHeaders } from "@/composables/orielDeferred";
+import { activeOrielDeferredRegistry, orielBackgroundHeaders } from "@/composables/orielDeferred";
 import { orielRegionPropPath } from "@/composables/orielPage";
 import { shouldConsumeEffect } from "@/lib/effects";
 import { inlineEffects } from "@/lib/inlineBag";
@@ -98,7 +98,8 @@ function refreshRegion(region: string | undefined): void {
 
     router.reload({
         only: [orielRegionPropPath(region)],
-        ...orielLoadedHeaders(activeOrielDeferredRegistry()),
+        headers: orielBackgroundHeaders(activeOrielDeferredRegistry()),
+        preserveErrors: true,
     });
 }
 
