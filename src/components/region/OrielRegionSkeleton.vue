@@ -2,6 +2,16 @@
 import { computed } from "vue";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { gridColumnsClasses } from "@/lib/gridClasses";
+
+export type OrielRegionSkeletonShape = {
+    height?: string;
+    lines?: number;
+    shape?: "stat" | "chart" | "card" | "grid";
+    chart?: boolean;
+    columns?: number | Record<string, unknown>;
+    items?: OrielRegionSkeletonShape[];
+};
 
 /**
  * What a deferred region's space looks like while its content is in flight.
@@ -23,11 +33,20 @@ const props = defineProps<{
      * moves when it fills: `stat` (with `lines` 3 when it has a description), `chart`, or `card`
      * for any other widget at v5's 8rem.
      */
-    shape?: "stat" | "chart" | "card";
+    shape?: "stat" | "chart" | "card" | "grid";
     /** A stat's sparkline, which the stat draws below its lines. */
     chart?: boolean;
+    /**
+     * A `grid` shape is a band of widgets: one skeleton per member in `items`, laid out by the
+     * band's own `columns` (a Grid's wire value, its default 2 when absent), so it holds the band's
+     * box at every breakpoint.
+     */
+    columns?: number | Record<string, unknown>;
+    items?: OrielRegionSkeletonShape[];
     /** The announced busy text, server-resolved. */
     label: string;
+    /** A member of a band, which the band's status announces. */
+    nested?: boolean;
 }>();
 
 // A hint about shape, never a promise about what lands, as OrielTable's row skeleton is. Two bars
@@ -49,9 +68,21 @@ const barHeight = computed<string>(() => (props.height === undefined ? "h-4" : "
 </script>
 
 <template>
-    <!-- The widget's own box, line for line in its type sizes, so its height is the widget's. -->
-    <div v-if="shape !== undefined" role="status" aria-busy="true" data-slot="region-skeleton" :data-shape="shape" class="h-full">
+    <!-- The band's grid, as OrielGridContext lays the widgets out. -->
+    <div v-if="shape === 'grid'" role="status" aria-busy="true" data-slot="region-skeleton" data-shape="grid" :class="['grid gap-4', ...gridColumnsClasses(columns, 2)]">
         <span class="sr-only">{{ label }}</span>
+        <OrielRegionSkeleton v-for="(item, index) in items ?? []" :key="index" v-bind="item" label="" nested />
+    </div>
+    <!-- The widget's own box, line for line in its type sizes, so its height is the widget's. -->
+    <div
+        v-else-if="shape !== undefined"
+        :role="nested ? undefined : 'status'"
+        :aria-busy="nested ? undefined : 'true'"
+        :data-slot="nested ? 'region-skeleton-item' : 'region-skeleton'"
+        :data-shape="shape"
+        class="h-full"
+    >
+        <span v-if="!nested" class="sr-only">{{ label }}</span>
         <Card v-if="shape === 'stat'" class="h-full gap-0 py-4" :style="cardStyle" aria-hidden="true">
             <CardContent class="px-4">
                 <div data-slot="skeleton-line" class="text-sm font-medium"><Skeleton class="h-[1lh] w-24" /></div>

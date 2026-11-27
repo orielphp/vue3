@@ -4,7 +4,7 @@ import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/comp
 import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielRegionError from "@/components/region/OrielRegionError.vue";
-import OrielRegionSkeleton from "@/components/region/OrielRegionSkeleton.vue";
+import OrielRegionSkeleton, { type OrielRegionSkeletonShape } from "@/components/region/OrielRegionSkeleton.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 
 /**
@@ -40,7 +40,7 @@ export default defineComponent({
          */
         deferred: { type: String as PropType<"load" | "visible">, default: undefined },
         skeleton: {
-            type: Object as PropType<{ height?: string; lines?: number; shape?: "stat" | "chart" | "card"; chart?: boolean }>,
+            type: Object as PropType<OrielRegionSkeletonShape>,
             default: undefined,
         },
     },
@@ -87,13 +87,7 @@ export default defineComponent({
         }
 
         function skeleton(): VNode {
-            return h(OrielRegionSkeleton, {
-                height: props.skeleton?.height,
-                lines: props.skeleton?.lines,
-                shape: props.skeleton?.shape,
-                chart: props.skeleton?.chart,
-                label: chrome.value.loading,
-            });
+            return h(OrielRegionSkeleton, { ...props.skeleton, label: chrome.value.loading });
         }
 
         function failure(): VNode {

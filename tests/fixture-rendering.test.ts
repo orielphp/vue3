@@ -1907,6 +1907,24 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         }
     },
 
+    "pages/page-with-lazy-widget-band.json": () => {
+        const envelope = loadFixture<OrielEnvelope>("pages/page-with-lazy-widget-band.json");
+        const wrapper = mount(OrielRenderer, {
+            props: { envelope },
+            global: { provide: { [orielRegionsKey as symbol]: computed(() => ({})) } },
+        });
+
+        // A band of stats waits as one skeleton per stat on the band's own columns (ADR-0163
+        // amendment 5), announced once; a hidden stat draws none.
+        const band = wrapper.get('[data-slot="region-skeleton"]');
+        expect(band.attributes("data-shape")).toBe("grid");
+        expect(band.classes()).toEqual(expect.arrayContaining(["grid", "gap-4", "grid-cols-1", "md:grid-cols-2", "xl:grid-cols-4"]));
+        expect(band.findAll('[data-slot="region-skeleton-item"]').map((item) => item.findAll('[data-slot="skeleton-line"]').length)).toEqual([3, 2, 2]);
+        expect(band.findAll('[data-slot="skeleton-chart"]')).toHaveLength(1);
+        expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
+        expect(band.find(".sr-only").text()).toBe("Loading…");
+    },
+
     "pages/page-with-deferred-region.json": () => {
         const envelope = loadFixture<OrielEnvelope>("pages/page-with-deferred-region.json");
 
