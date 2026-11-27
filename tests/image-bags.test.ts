@@ -103,3 +103,28 @@ describe("an image entry's bag", () => {
         expect(wrapper.find('[data-slot="entry"]').attributes("onerror")).toBeUndefined();
     });
 });
+
+// A list's thumbnails mostly sit below the fold, so a table image loads lazily and decodes off the
+// main thread; an entry or a bare image may be the page's largest paint, so it stays eager.
+describe("image loading hints", () => {
+    it("loads a table image lazily and decodes it asynchronously, stacked images too", () => {
+        expect(table({}, { value: "/ada.png", alt: "Ada" }).find("img").attributes()).toMatchObject({ loading: "lazy", decoding: "async" });
+
+        const stack = table({ stacked: true }, { images: [{ value: "/a.png", alt: "A" }], overflow: 0 }).find("img");
+        expect(stack.attributes()).toMatchObject({ loading: "lazy", decoding: "async" });
+    });
+
+    it("lets the author's bag make a table image eager", () => {
+        expect(table({ extraImgAttributes: { loading: "eager", fetchpriority: "high" } }, { value: "/ada.png", alt: "Ada" }).find("img").attributes()).toMatchObject({ loading: "eager", fetchpriority: "high" });
+    });
+
+    it("keeps an entry image and a bare image eager, decoding asynchronously", () => {
+        const entry = mount(OrielNodeRenderer, { props: { node: { type: "image-entry", props: { label: "Cover", value: { value: "/c.png", alt: "Cover" } } } } }).find("img");
+        const bare = mount(OrielNodeRenderer, { props: { node: { type: "image", props: { url: "/b.png", alt: "Banner" } } } }).find("img");
+
+        for (const img of [entry, bare]) {
+            expect(img.attributes("loading")).toBeUndefined();
+            expect(img.attributes("decoding")).toBe("async");
+        }
+    });
+});

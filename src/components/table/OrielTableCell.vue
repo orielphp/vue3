@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { isBlank } from "@/lib/entryDisplay";
 import type { FunctionalComponent } from "vue";
-import { computed, h } from "vue";
+import { computed, h, inject } from "vue";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import OrielTableColorCell from "@/components/table/OrielTableColorCell.vue";
 import OrielTableTextBody from "@/components/table/OrielTableTextBody.vue";
 import { useOrielClipboard } from "@/composables/orielClipboard";
+import { orielStackedKey } from "@/composables/orielStacked";
 import { useOrielRelativeTime } from "@/composables/orielRelativeTime";
 import { textColor } from "@/lib/colorVariant";
 import { iconSizeClass, imageLengthStyle, limitWords, overlapClass, ringClass } from "@/lib/displayTuners";
@@ -213,6 +214,11 @@ const imageClass = computed<string[]>(() => [
     props.column.circular ? "rounded-full" : "rounded-md",
 ]);
 
+// A table's thumbnails mostly sit below the fold, so they load lazily; an entry's image may be the
+// page's largest paint, so it stays eager. Only a table provides the stacked flag. The author's bag
+// is bound after, so it can make either eager or give it fetchpriority.
+const imageLoading = inject(orielStackedKey, undefined) === undefined ? undefined : "lazy";
+
 const imageStyle = computed(() =>
     imageLengthStyle(
         props.column.size,
@@ -334,12 +340,14 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
                 :alt="image.alt"
                 :class="stackImageClass"
                 :style="imageStyle"
+                :loading="imageLoading"
+                decoding="async"
                 v-bind="column.extraImgAttributes"
             >
             <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
         </div>
 
-        <img v-else :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" v-bind="column.extraImgAttributes">
+        <img v-else :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" :loading="imageLoading" decoding="async" v-bind="column.extraImgAttributes">
     </VisualTooltip>
 
     <!--

@@ -47,11 +47,11 @@ const rowClass = computed(() =>
         <TooltipProvider v-if="tooltip !== undefined">
             <Tooltip>
                 <TooltipTrigger as="span" tabindex="0" class="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    <img :src="url" :alt="alt" :style="style" class="max-w-full rounded-md object-cover">
+                    <img :src="url" :alt="alt" :style="style" class="max-w-full rounded-md object-cover" decoding="async">
                 </TooltipTrigger>
                 <TooltipContent>{{ tooltip }}</TooltipContent>
             </Tooltip>
         </TooltipProvider>
-        <img v-else :src="url" :alt="alt" :style="style" class="max-w-full rounded-md object-cover">
+        <img v-else :src="url" :alt="alt" :style="style" class="max-w-full rounded-md object-cover" decoding="async">
     </div>
 </template>
