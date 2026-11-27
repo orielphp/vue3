@@ -34,6 +34,7 @@ export interface OptionModalChrome {
 </script>
 
 <script setup lang="ts">
+import { isQuietFocus } from "@/lib/quietFocus";
 import {
     ComboboxAnchor,
     ComboboxContent,
@@ -443,8 +444,8 @@ function onKeydown(event: KeyboardEvent): void {
 const inputRef = ref<ComponentPublicInstance | null>(null);
 let inputEl: HTMLElement | null = null;
 
-function openList(): void {
-    if (props.disabled) {
+function openList(event: Event): void {
+    if (props.disabled || isQuietFocus(event)) {
         return;
     }
 

@@ -5,6 +5,7 @@ export default { inheritAttrs: false };
 </script>
 
 <script setup lang="ts">
+import { focusQuietly } from "@/lib/quietFocus";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { LoaderCircle, X } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -277,10 +278,29 @@ function load(): void {
 
 const formArea = ref<HTMLElement | null>(null);
 
+const firstField = (): HTMLElement | null | undefined => formArea.value?.querySelector<HTMLElement>("input, textarea, select, [role=\"combobox\"]");
+
+// Quietly, as v5 focuses a modal's first field and opens nothing: a searchable select would
+// otherwise open its list over the fields below it.
 function focusFirstField(): void {
     nextTick(() => {
-        formArea.value?.querySelector<HTMLElement>("input, textarea, select, [role=\"combobox\"]")?.focus();
+        const field = firstField();
+
+        if (field) {
+            focusQuietly(field);
+        }
     });
+}
+
+// reka focuses the first tabbable on open, before the field focus above, so it takes that focus
+// over when there is a field to focus.
+function onOpenAutoFocus(event: Event): void {
+    const field = firstField();
+
+    if (autofocus.value && field) {
+        event.preventDefault();
+        focusQuietly(field);
+    }
 }
 
 // Focus the first field once the form renders. immediate covers a modal that opens ready (a
@@ -442,6 +462,7 @@ onMounted(load);
             v-bind="windowAttributes"
             @escape-key-down="guardEscape"
             @interact-outside="guardClickAway"
+            @open-auto-focus="onOpenAutoFocus"
             @close-auto-focus="guardCloseAutoFocus"
         >
             <component

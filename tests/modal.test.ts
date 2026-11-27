@@ -469,3 +469,32 @@ describe("OrielModal author attribute bag (ADR-0085)", () => {
         expect(without).toBe(withEmptyBag);
     });
 });
+describe("OrielModal autofocus on a select", () => {
+    // v5 focuses a create modal's first field and opens nothing; a searchable select that opened
+    // its list on that focus covered the fields below it.
+    it("focuses a first searchable select without opening its list, which a click still opens", async () => {
+        const node: OrielNode = {
+            type: "action",
+            props: { label: "Create", action: "/payments" },
+            children: [
+                { type: "select", props: { name: "method", searchable: true, options: [{ value: "card", label: "Card" }, { value: "cash", label: "Cash" }] } },
+                { type: "text-input", props: { name: "amount" } },
+            ],
+        };
+        const wrapper = mount(OrielModal, { props: { node, chrome }, attachTo: document.body });
+        await flushPromises();
+        await nextTick();
+
+        const input = document.querySelector<HTMLInputElement>('[data-oriel-select="method"] input');
+
+        expect(document.activeElement).toBe(input);
+        expect(input?.getAttribute("aria-expanded")).toBe("false");
+
+        input?.click();
+        await nextTick();
+
+        expect(input?.getAttribute("aria-expanded")).toBe("true");
+
+        wrapper.unmount();
+    });
+});
