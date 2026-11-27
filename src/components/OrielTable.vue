@@ -1121,7 +1121,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     :nodes="drawnNodes"
                     :card="props.contentGrid !== undefined"
                     :row="row"
-                    :record-link-key="recordLinkKey"
+                    :record-link-key="recordLinkColumnKey(visibleColumns, row)"
                     :identity-key="identityKey"
                     :open-in-new-tab="recordUrlOpensInNewTab"
                     :has-selection="hasSelection && row._selectable !== false"
@@ -1522,7 +1522,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             <OrielTableCellContent
                                 :column="column"
                                 :row="row"
-                                :record-link-key="recordLinkKey"
+                                :record-link-key="recordLinkColumnKey(visibleColumns, row)"
                                 :identity-key="identityKey"
                                 :open-in-new-tab="recordUrlOpensInNewTab"
                                 :tr="tr"

@@ -1,5 +1,6 @@
 import type { ComputedRef, InjectionKey } from "vue";
 import { isEditableCell, type WrappableRow } from "@/lib/cellWrapper";
+import { isBlank } from "@/lib/entryDisplay";
 import type { RowActionNode } from "@/lib/rowActions";
 
 /**
@@ -27,6 +28,8 @@ export interface RecordLinkColumn {
      * too, as v5 folds the record url into the same guard.
      */
     disabledClick?: boolean;
+    /** Drawn in a blank cell, which then is not empty. */
+    placeholder?: string;
 }
 
 
@@ -70,14 +73,17 @@ export function isRecordLinkEligible(column: RecordLinkColumn): boolean {
  * The caller passes visible columns, so hiding or reordering through the column manager moves the
  * anchor for free.
  */
-export function recordLinkColumnKey(columns: readonly RecordLinkColumn[]): string | undefined {
+export function recordLinkColumnKey(columns: readonly RecordLinkColumn[], row?: WrappableRow): string | undefined {
     const eligible = columns.filter(isRecordLinkEligible);
 
     if (eligible.length === 0) {
         return undefined;
     }
 
-    const firstText = eligible.find((column) => (column.type ?? "text") === "text");
+    const isText = (column: RecordLinkColumn) => (column.type ?? "text") === "text";
+    const ordered = [...eligible.filter(isText), ...eligible.filter((column) => !isText(column))];
+    // Given a row, a blank cell would draw an empty, nameless <a>, so that row's anchor moves on.
+    const drawn = row === undefined ? undefined : ordered.find((column) => column.placeholder !== undefined || !isBlank(row[column.key]));
 
-    return (firstText ?? eligible[0]!).key;
+    return (drawn ?? ordered[0]!).key;
 }

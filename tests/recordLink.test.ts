@@ -143,3 +143,23 @@ describe("wrapperFor with disabledClick", () => {
         expect(wrapperFor({ key: "name", action: { type: "action" } as never }, row, "name")).toBe("cell-action");
     });
 });
+
+// A row whose link cell is blank would draw an empty, nameless <a> (Lighthouse link-name): the
+// row's anchor moves to its first eligible column that has content.
+describe("the row anchor on a blank cell", () => {
+    const columns = [{ key: "number", copyable: true }, { key: "customer" }, { key: "status" }];
+
+    it("rides the next eligible column whose cell has content", () => {
+        expect(recordLinkColumnKey(columns, { _key: "1", number: "A1", customer: null, status: "new" })).toBe("status");
+        expect(recordLinkColumnKey(columns, { _key: "1", number: "A1", customer: "", status: "new" })).toBe("status");
+    });
+
+    it("keeps the table's column when that cell has content or a placeholder", () => {
+        expect(recordLinkColumnKey(columns, { _key: "1", number: "A1", customer: "Ada", status: "new" })).toBe("customer");
+        expect(recordLinkColumnKey([{ key: "customer", placeholder: "None" }, { key: "status" }], { _key: "1", customer: null, status: "new" })).toBe("customer");
+    });
+
+    it("keeps the table's column when every eligible cell is blank", () => {
+        expect(recordLinkColumnKey(columns, { _key: "1", number: "A1", customer: null, status: null })).toBe("customer");
+    });
+});
