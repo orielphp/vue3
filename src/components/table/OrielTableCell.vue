@@ -299,7 +299,7 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
 </script>
 
 <template>
-    <span v-if="placeholderShown" class="text-muted-foreground" data-slot="table-cell-placeholder">{{ column.placeholder }}</span>
+    <span v-if="placeholderShown" class="text-foreground/75" data-slot="table-cell-placeholder">{{ column.placeholder }}</span>
 
     <VisualTooltip v-else-if="visualCell" :text="visualTooltip" :focusable="!(kind === 'color' && copyable)">
         <!--

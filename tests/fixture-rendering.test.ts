@@ -4122,10 +4122,10 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
         const placeholders = wrapper.findAll('[data-slot="table-cell-placeholder"]');
 
-        // v5's placeholder, muted, in the blank cell only: "0" is a value (ADR-0164).
+        // v5's placeholder, muted (at foreground/75, which holds contrast on a tinted row), in the blank cell only: "0" is a value (ADR-0164).
         expect(placeholders).toHaveLength(1);
         expect(placeholders[0]!.text()).toBe("No notes.");
-        expect(placeholders[0]!.classes()).toContain("text-muted-foreground");
+        expect(placeholders[0]!.classes()).toEqual(["text-foreground/75"]);
         expect(wrapper.text()).toContain("0");
     },
 
