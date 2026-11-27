@@ -42,6 +42,10 @@ describe("a select's placeholder", () => {
         expect(select({ placeholder: "Pick a status" }).wrapper.find('[data-slot="select-trigger"]').text()).toBe("Pick a status");
     });
 
+    it("shows no default placeholder on a disabled select, as v5's does", () => {
+        expect(select({ disabled: true }).wrapper.find('[data-slot="select-trigger"]').text()).toBe("");
+    });
+
     it("clears a held value back to the empty choice, in the plain and the searchable select", async () => {
         for (const searchable of [false, true]) {
             const { wrapper, values } = select({ searchable }, { status: "live" });

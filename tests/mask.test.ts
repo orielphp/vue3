@@ -14,6 +14,7 @@ describe("formatMasked", () => {
         expect(formatMasked("***-***", "a1b2c3d4")).toBe("a1b-2c3");
         expect(formatMasked("99/99", "12/3")).toBe("12/3");
         expect(formatMasked("99/99", "")).toBe("");
+        expect(formatMasked("99-99", "9090")).toBe("90-90");
     });
 });
 
@@ -30,5 +31,16 @@ describe("a masked text input", () => {
         await input.setValue("(555) 123-456x");
 
         expect((input.element as HTMLInputElement).value).toBe("(555) 123-456");
+    });
+
+    it("lets a single deleted character stand, so a trailing literal can be erased, as Alpine's does", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: { type: "text-input", props: { name: "phone", mask: "(999) 999-9999" } } } });
+        const input = wrapper.find("input");
+
+        await input.setValue("555");
+        expect((input.element as HTMLInputElement).value).toBe("(555) ");
+
+        await input.setValue("(555)");
+        expect((input.element as HTMLInputElement).value).toBe("(555)");
     });
 });
