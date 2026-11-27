@@ -7,12 +7,8 @@ import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielCodeEntry from "@/components/OrielCodeEntry.vue";
 import OrielColorEntry from "@/components/OrielColorEntry.vue";
-import OrielColorPicker from "@/components/OrielColorPicker.vue";
 import OrielCurrency from "@/components/OrielCurrency.vue";
-import OrielDatePicker from "@/components/OrielDatePicker.vue";
-import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
 import OrielHidden from "@/components/OrielHidden.vue";
-import OrielTimePicker from "@/components/OrielTimePicker.vue";
 import OrielFieldset from "@/components/OrielFieldset.vue";
 import OrielFusedGroup from "@/components/OrielFusedGroup.vue";
 import OrielFlex from "@/components/OrielFlex.vue";
@@ -49,16 +45,28 @@ import OrielText from "@/components/OrielText.vue";
 import OrielMarkdownEditor from "@/components/OrielMarkdownEditor.vue";
 import OrielSlider from "@/components/OrielSlider.vue";
 import { sliderSeed, type SliderConfig } from "@/lib/slider";
-import OrielRichEditor from "@/components/OrielRichEditor.vue";
 import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import OrielBuilder from "@/components/OrielBuilder.vue";
 import OrielBuilderItem from "@/components/OrielBuilderItem.vue";
-import OrielRuleBuilder from "@/components/OrielRuleBuilder.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import { expandedItems, rowFromNodes, simpleRowValue } from "@/lib/itemFields";
+import { lazyComponent } from "@/lib/lazyComponent";
+import { lineFieldPlaceholder, richEditorPlaceholder, ruleBuilderPlaceholder } from "@/components/OrielLazyPlaceholders";
 import type { OrielNode } from "./protocol";
+
+/*
+ * The components a page pays for only when its tree carries them: the heaviest adapters
+ * whose final box their props predict, each in its own chunk with a placeholder of that box. Module
+ * level, so every registry shares one load.
+ */
+const OrielRichEditor = lazyComponent(() => import("@/components/OrielRichEditor.vue"), richEditorPlaceholder());
+const OrielDatePicker = lazyComponent(() => import("@/components/OrielDatePicker.vue"), lineFieldPlaceholder());
+const OrielDateTimePicker = lazyComponent(() => import("@/components/OrielDateTimePicker.vue"), lineFieldPlaceholder());
+const OrielTimePicker = lazyComponent(() => import("@/components/OrielTimePicker.vue"), lineFieldPlaceholder());
+const OrielColorPicker = lazyComponent(() => import("@/components/OrielColorPicker.vue"), lineFieldPlaceholder());
+const OrielRuleBuilder = lazyComponent(() => import("@/components/OrielRuleBuilder.vue"), ruleBuilderPlaceholder());
 
 /**
  * Resolves a field type's initial value from its wire node, which OrielForm seeds when it walks

@@ -5,6 +5,7 @@ export default { inheritAttrs: false };
 </script>
 
 <script setup lang="ts">
+import { lazyLoadsSettled } from "@/lib/lazyComponent";
 import { focusQuietly } from "@/lib/quietFocus";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { LoaderCircle, X } from "@lucide/vue";
@@ -278,15 +279,26 @@ function load(): void {
 
 const formArea = ref<HTMLElement | null>(null);
 
-const firstField = (): HTMLElement | null | undefined => formArea.value?.querySelector<HTMLElement>("input, textarea, select, [role=\"combobox\"]");
+// An on demand field still in flight draws its placeholder, which counts as the first field, so
+// focus waits for it rather than landing on the field after it.
+const firstField = (): HTMLElement | null | undefined =>
+    formArea.value?.querySelector<HTMLElement>("input, textarea, select, [role=\"combobox\"], [data-oriel-lazy]");
+
+const isPending = (field: HTMLElement) => field.matches("[data-oriel-lazy]");
 
 // Quietly, as v5 focuses a modal's first field and opens nothing: a searchable select would
 // otherwise open its list over the fields below it.
 function focusFirstField(): void {
-    nextTick(() => {
-        const field = firstField();
+    nextTick(async () => {
+        let field = firstField();
 
-        if (field) {
+        if (field && isPending(field)) {
+            await lazyLoadsSettled();
+            await nextTick();
+            field = firstField();
+        }
+
+        if (field && !isPending(field)) {
             focusQuietly(field);
         }
     });
@@ -299,7 +311,12 @@ function onOpenAutoFocus(event: Event): void {
 
     if (autofocus.value && field) {
         event.preventDefault();
-        focusQuietly(field);
+
+        if (isPending(field)) {
+            focusFirstField();
+        } else {
+            focusQuietly(field);
+        }
     }
 }
 

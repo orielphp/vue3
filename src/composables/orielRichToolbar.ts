@@ -1,5 +1,6 @@
 import { computed, type ComputedRef } from "vue";
 import { TABLE_TOOLS } from "@/lib/richToolbarData";
+import { richToolbarGroups } from "@/lib/richToolbarGroups";
 
 /** What the rich editor's toolbar reads from its props. */
 export interface RichToolbarProps {
@@ -16,24 +17,9 @@ export interface RichToolbarState {
 
 /** The rich editor's toolbar groups, button labels, panel flags and the table and colour gates. */
 export function useOrielRichToolbar(props: RichToolbarProps, t: (key: string) => string, state: RichToolbarState) {
-    /**
-     * Mirrors RichEditor::defaultToolbarButtons(), including its attachFiles conditional. Absent means
-     * the default; an empty array means no toolbar, a real state core serializes.
-     */
-    const groups = computed<string[][]>(() => {
-        if (props.toolbarButtons !== undefined) {
-            return props.toolbarButtons;
-        }
-
-        return [
-            ["bold", "italic", "underline", "strike", "subscript", "superscript", "link"],
-            ["h2", "h3"],
-            ["alignStart", "alignCenter", "alignEnd"],
-            ["blockquote", "codeBlock", "bulletList", "orderedList"],
-            ["table", ...(state.hasAttachments.value ? ["attachFiles"] : []), ...(state.hasMergeTags.value ? ["mergeTags"] : [])],
-            ["undo", "redo"],
-        ];
-    });
+    const groups = computed<string[][]>(() =>
+        richToolbarGroups(props.toolbarButtons, state.hasAttachments.value, state.hasMergeTags.value),
+    );
 
     const buttonLabels = computed<Record<string, string>>(() =>
         Object.fromEntries(

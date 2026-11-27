@@ -1,6 +1,7 @@
 import type { Component, PropType, VNodeChild } from "vue";
 import { defineComponent, h, inject, provide, shallowRef, watch } from "vue";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
+import { lazyState, preloadTree } from "@/lib/lazyComponent";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
@@ -59,6 +60,12 @@ const OrielNodeRenderer = defineComponent({
     setup(props) {
         const injected = inject(registryKey, undefined);
 
+        const registry = () => injected?.value ?? defaultRegistry();
+        // The chunks for every lazy type in the tree are requested as soon as the tree is known.
+        const preload = (node: OrielNode) => preloadTree(node, (type) => registry().resolve(type));
+
+        preload(props.node);
+
         const shown = shallowRef<OrielNode | null>(null);
         let decide: ((next: OrielNode, previous: OrielNode) => boolean) | null = null;
 
@@ -67,6 +74,8 @@ const OrielNodeRenderer = defineComponent({
         watch(
             () => props.node,
             (next, previous) => {
+                preload(next);
+
                 const current = shown.value ?? previous;
 
                 shown.value = decide !== null && decide(next, previous) ? current : null;
@@ -87,7 +96,7 @@ const OrielNodeRenderer = defineComponent({
         });
 
         // .value is read inside the render function so a swapped registry re-renders the tree.
-        return () => renderNode(shown.value ?? props.node, injected?.value ?? defaultRegistry());
+        return () => renderNode(shown.value ?? props.node, registry());
     },
 });
 
@@ -98,7 +107,27 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
         return null;
     }
 
-    const component = registry.resolve(node.type);
+    let component = registry.resolve(node.type);
+    const lazy = lazyState(component);
+
+    if (lazy !== undefined) {
+        // Read inside the render function, so every position drawing the type redraws when it lands.
+        const loaded = lazy.loaded.value;
+
+        if (loaded === undefined) {
+            if (lazy.failed.value) {
+                // The chunk failed (offline, or a deploy replaced it): the same notice as an unknown
+                // type, in place of the control, and the rest of the page stands.
+                return h("div", { role: "alert", class: UNRENDERABLE_CLASS, "data-slot": "oriel-unloadable-node" }, UNRENDERABLE_MESSAGE);
+            }
+
+            void lazy.load();
+
+            return lazy.placeholder(node);
+        }
+
+        component = loaded;
+    }
 
     if (component === undefined) {
         // Development shows a visible fallback and production logs; production also shows a
