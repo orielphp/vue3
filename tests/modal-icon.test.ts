@@ -62,3 +62,11 @@ it("draws no icon box without an icon", async () => {
     expect(dialog.querySelector('[role="alertdialog"] h2, h2')).not.toBeNull();
     expect(dialog.querySelector('[data-slot="modal-icon"]')).toBeNull();
 });
+
+// The glyphs core's built in confirmations send (ADR-0163): delete and force delete, restore, and
+// detach and dissociate.
+it.each(["trash-2", "undo-2", "x"])("draws the %s glyph a built in confirmation sends", async (icon) => {
+    const dialog = await open({ type: "action", props: { label: "Delete", action: "/p/7", confirm: true, modal: { icon } } });
+
+    expect(dialog.querySelector('[data-slot="modal-icon"] svg')).not.toBeNull();
+});
