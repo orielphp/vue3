@@ -4129,6 +4129,16 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("0");
     },
 
+    "nodes/text-entry-prose.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-entry-prose.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const prose = wrapper.find(".oriel-prose");
+
+        // v5's prose(): the typographic treatment markdown already gets (ADR-0164).
+        expect(prose.exists()).toBe(true);
+        expect(prose.text()).toContain("Ada Lovelace wrote the first published algorithm");
+    },
+
     "nodes/text-column-tuners.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-column-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

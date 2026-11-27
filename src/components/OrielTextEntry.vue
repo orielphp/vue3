@@ -44,9 +44,30 @@ const props = defineProps<OrielAffixProps & {
     listWithLineBreaks?: boolean;
     bulleted?: boolean;
     limitList?: number;
-    expandableLimitedList?: boolean;}>();
+    expandableLimitedList?: boolean;
+    /** v5's prose(): long text in the typographic treatment a markdown entry gets. */
+    prose?: boolean;}>();
 
 const blank = computed(() => isBlank(props.value));
+
+// The label doubles as the cell's key, which names a copy trigger ("Copy Email"), since an entry
+// has no column key.
+const cellColumn = computed(() => ({
+    key: props.label,
+    type: "text",
+    badge: props.badge,
+    color: props.color,
+    limit: props.limit,
+    tooltip: props.tooltip,
+    weight: props.weight,
+    size: props.size,
+    icon: props.icon,
+    iconPosition: props.iconPosition,
+    iconColor: props.iconColor,
+    words: props.words,
+    copyable: props.copyable,
+    copyMessage: props.copyMessage,
+}));
 
 // An array renders as a list only under one of the two list treatments; otherwise OrielTableCell
 // stringifies it like any other scalar.
@@ -123,28 +144,12 @@ function toggle(): void {
                     {{ expanded ? "Show less" : `Show ${hiddenCount} more` }}
                 </button>
             </template>
-            <!--
-              The label doubles as the cell's key, which names a copy trigger ("Copy Email"),
-              since an entry has no column key.
-            -->
+            <div v-else-if="prose" class="oriel-prose" data-slot="entry-prose">
+                <OrielTableCell :column="cellColumn" :value="value" />
+            </div>
             <OrielTableCell
                 v-else
-                :column="{
-                    key: label,
-                    type: 'text',
-                    badge,
-                    color,
-                    limit,
-                    tooltip,
-                    weight,
-                    size,
-                    icon,
-                    iconPosition,
-                    iconColor,
-                    words,
-                    copyable,
-                    copyMessage,
-                }"
+                :column="cellColumn"
                 :value="value"
             />
         </OrielAffixes>
