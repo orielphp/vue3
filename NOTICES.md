@@ -10,7 +10,6 @@ Installed with the renderer.
 | --- | --- | --- | --- |
 | `@internationalized/date` | 3.12.4 | Apache-2.0 | https://github.com/adobe/react-spectrum/tree/main/packages/@internationalized/date |
 | `@lucide/vue` | 1.51.0 | ISC | https://github.com/lucide-icons/lucide |
-| `@tanstack/vue-table` | 8.21.3 | MIT | https://github.com/TanStack/table |
 | `@vueuse/core` | 15.0.0 | MIT | https://github.com/vueuse/vueuse |
 | `@vueuse/integrations` | 15.0.0 | MIT | https://github.com/vueuse/vueuse |
 | `class-variance-authority` | 0.7.1 | Apache-2.0 | https://github.com/joe-bell/cva |

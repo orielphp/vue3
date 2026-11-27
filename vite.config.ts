@@ -34,7 +34,6 @@ export default defineConfig({
                 /^@vueuse\/integrations/,
                 "sortablejs",
                 "@lucide/vue",
-                "@tanstack/vue-table",
                 "vue-sonner",
                 // The standing-rule-2 exceptions (chart.js, easymde, nouislider, cropperjs,
                 // vue-currency-input and the tiptap family). External so each adapter's dynamic
