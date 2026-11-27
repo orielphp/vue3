@@ -161,6 +161,31 @@ describe("OrielActionGroup menu", () => {
         wrapper.unmount();
     });
 
+    // v5 tints a grouped item by its action's colour, text and icon together; the icon inherits the
+    // item's colour. An item with no colour, or gray, keeps the menu's foreground, as v5's gray item.
+    it("tints a success, warning or info item by its colour", async () => {
+        const wrapper = mountGroup(
+            groupNode([
+                { type: "action", props: { label: "Publish", action: "/a", color: "success", icon: "check" } },
+                { type: "action", props: { label: "Hold", action: "/b", color: "warning" } },
+                { type: "action", props: { label: "Inspect", action: "/c", color: "info" } },
+                { type: "action", props: { label: "Plain", action: "/d", color: "gray" } },
+                { type: "action", props: { label: "Default", action: "/e" } },
+            ]),
+        );
+
+        await openMenu(wrapper);
+
+        expect(menuItem("Publish").classList).toContain("text-success");
+        expect(menuItem("Publish").querySelector("svg")?.getAttribute("class") ?? "").not.toMatch(/text-/);
+        expect(menuItem("Hold").classList).toContain("text-warning-text");
+        expect(menuItem("Inspect").classList).toContain("text-info");
+        expect([...menuItem("Plain").classList].some((name) => name.startsWith("text-muted"))).toBe(false);
+        expect(menuItem("Default").getAttribute("data-variant")).toBe("default");
+
+        wrapper.unmount();
+    });
+
     // A nested group renders as a submenu: the trigger appears at this level and the items live
     // behind it. A stray label here would mean a labelled-section reading survived.
     it("renders a nested group as a submenu trigger, not a labelled section", async () => {

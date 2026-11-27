@@ -8,6 +8,7 @@ import {
     DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { OrielActionProps } from "@/composables/orielAction";
+import { textColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 import OrielActionTooltip from "./OrielActionTooltip.vue";
@@ -51,6 +52,15 @@ function iconOf(node: OrielNode) {
 
 function itemVariant(node: OrielNode): "default" | "destructive" {
     return actionProps(node).color === "danger" ? "destructive" : "default";
+}
+
+// v5 tints a grouped item by its colour; the icon inherits it. Gray and an unset colour keep the
+// menu's foreground (v5's gray item), and danger rides the destructive variant. Focus inks the item
+// with the accent foreground, as for any item.
+function itemTint(node: OrielNode): string | undefined {
+    const color = actionProps(node).color;
+
+    return color === "success" || color === "warning" || color === "info" ? textColor(color, "menu item") : undefined;
 }
 
 function isGroup(node: OrielNode): boolean {
@@ -116,7 +126,7 @@ function children(node: OrielNode): OrielNode[] {
 
         <OrielActionTooltip v-else-if="node.type === props.leafType" :text="actionProps(node).tooltip">
             <DropdownMenuItem
-                class="whitespace-nowrap"
+                :class="['whitespace-nowrap', itemTint(node)]"
                 :variant="itemVariant(node)"
                 :disabled="Boolean(actionProps(node).disabled)"
                 @select="emit('select', node)"
