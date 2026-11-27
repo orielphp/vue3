@@ -20,7 +20,7 @@ export default defineConfig({
             fileName: "index",
         },
         sourcemap: true,
-        rollupOptions: {
+        rolldownOptions: {
             external: [
                 "vue",
                 "@inertiajs/vue3",
