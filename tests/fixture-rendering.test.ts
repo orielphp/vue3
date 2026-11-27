@@ -4108,6 +4108,15 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((input.element as HTMLInputElement).value).toBe("(555) 123-4567");
     },
 
+    "nodes/select-placeholder.json": () => {
+        const node = loadFixture<OrielNode>("nodes/select-placeholder.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The author's placeholder, and no clear button under selectablePlaceholder(false) (ADR-0164).
+        expect(wrapper.find('[data-slot="select-trigger"]').text()).toBe("Pick a status");
+        expect(wrapper.find("[data-oriel-select-clear]").exists()).toBe(false);
+    },
+
     "nodes/text-column-tuners.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-column-tuners.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

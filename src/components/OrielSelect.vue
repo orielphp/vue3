@@ -56,6 +56,7 @@ import { useAsyncOptions } from "@/composables/orielAsyncOptions";
 import { useOrielCreatedOptionChannel } from "@/composables/orielCreatedOptionChannel";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
 import { useOrielField } from "@/composables/orielForm";
+import { usePage } from "@inertiajs/vue3";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { CreatedOptionPair } from "@/lib/optionResults";
 import { CREATED_OPTION_TOKEN_KEY } from "@/lib/optionResults";
@@ -69,7 +70,7 @@ import type { OrielNode } from "@/protocol";
 // queries through useAsyncOptions (debounced, min one character, read-only). selectedOptions
 // carries the current value's pair when the options miss it, so a prefilled form renders its label
 // with no fetch; an unresolvable value falls back to its raw string.
-const props = defineProps<OrielFieldProps & OrielAffixProps & {
+const props = withDefaults(defineProps<OrielFieldProps & OrielAffixProps & {
     placeholder?: string;
     options?: SelectOption[];
     selectedOptions?: SelectOption[];
@@ -87,9 +88,18 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     // A ModalTableSelect's value badge, drawn in its collapsed state.
     badge?: boolean;
     badgeColor?: string;
-    node?: OrielNode;}>();
+    /** v5's selectablePlaceholder(); only false arrives, which hides the clear button. */
+    selectablePlaceholder?: boolean;
+    node?: OrielNode;}>(), { selectablePlaceholder: true });
 
 const id = useId();
+
+// v5's default placeholder and its clear button's name, shared once by core; a disabled select
+// shows no placeholder, as v5's does.
+const sharedForms = (usePage() as { props?: { oriel?: { forms?: { selectPlaceholder?: string; selectClear?: string } } } } | undefined)?.props?.oriel?.forms;
+const shownPlaceholder = computed(() => props.placeholder ?? (props.disabled ? undefined : (sharedForms?.selectPlaceholder ?? "Select an option")));
+const clearLabel = sharedForms?.selectClear ?? "Clear";
+
 const combobox = computed(() => (props.multiple ?? false) || (props.searchable ?? false) || props.optionsUrl !== undefined);
 
 // A ModalTableSelect: the select action in its slot opens a table, and the field draws no list.
@@ -410,6 +420,8 @@ const { arm, release } = useOrielCreatedOptionChannel({
     },
 });
 
+const canClear = computed(() => !props.multiple && props.selectablePlaceholder && !props.disabled && selectAction.value === undefined && selected.value !== undefined);
+
 const comboModel = computed<unknown>({
     get: () => (props.multiple ? values.value : (selected.value ?? null)),
     set: (value) => {
@@ -548,7 +560,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             :values="values"
             :label-for="labelFor"
             :multiple="multiple"
-            :placeholder="placeholder"
+            :placeholder="shownPlaceholder"
             :badge="badge"
             :badge-color="badgeColor"
             :disabled="disabled"
@@ -612,7 +624,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     ref="inputRef"
                     v-model="query"
                     :display-value="multiple ? () => '' : (value: unknown) => (value === null || value === undefined || value === '' ? '' : labelFor(value as string | number | bigint))"
-                    :placeholder="values.length === 0 ? placeholder : undefined"
+                    :placeholder="values.length === 0 ? shownPlaceholder : undefined"
                     :disabled="disabled"
                     :aria-required="required || undefined"
                     :aria-invalid="hasError ? true : undefined"
@@ -712,7 +724,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 :aria-describedby="describedBy"
                 v-bind="extraInputAttributes"
             >
-                <SelectValue :placeholder="placeholder" />
+                <SelectValue :placeholder="shownPlaceholder" />
             </SelectTrigger>
             <SelectContent>
                 <SelectItem
@@ -747,6 +759,19 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                 @click="openCreateModal()"
             >
                 <Plus class="size-4" aria-hidden="true" />
+            </Button>
+
+            <!-- v5's clear button: a single select's value back to the placeholder, the empty choice. -->
+            <Button
+                v-if="canClear"
+                type="button"
+                variant="outline"
+                :size="combobox ? 'icon-lg' : 'icon'"
+                :aria-label="clearLabel"
+                data-oriel-select-clear
+                @click="commitModel('')"
+            >
+                <X class="size-4" aria-hidden="true" />
             </Button>
 
             <!--
