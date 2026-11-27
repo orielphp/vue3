@@ -25,3 +25,18 @@ describe("an icon cell with no value", () => {
         expect(wrapper.text()).toBe("No");
     });
 });
+
+// v5 draws a text column's icon() beside its state only, so a blank cell stays blank.
+describe("a text cell with a static icon and no value", () => {
+    installConsoleGuard();
+
+    const cell = (value: unknown) => mount(OrielTableCell, { props: { column: { key: "email", type: "text", icon: "mail" }, value } });
+
+    it.each([null, ""])("draws no icon for %j", (value) => {
+        expect(cell(value).find("svg").exists()).toBe(false);
+    });
+
+    it("draws the icon beside a value (positive control)", () => {
+        expect(cell("ada@example.com").find("svg").exists()).toBe(true);
+    });
+});

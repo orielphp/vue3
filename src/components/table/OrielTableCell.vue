@@ -192,7 +192,8 @@ const bodyProps = computed(() => ({
     color: color.value,
     weight: props.column.weight,
     size: props.column.size,
-    icon: affixIcon.value,
+    // Beside a state only, as v5's: a blank cell draws no icon.
+    icon: text.value === "" ? undefined : affixIcon.value,
     iconPosition: props.column.iconPosition,
     iconClass: affixIconClass.value,
 }));
