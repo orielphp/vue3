@@ -98,7 +98,7 @@ const id = useId();
 // shows no placeholder, as v5's does.
 const sharedForms = (usePage() as { props?: { oriel?: { forms?: { selectPlaceholder?: string; selectClear?: string } } } } | undefined)?.props?.oriel?.forms;
 const shownPlaceholder = computed(() => props.placeholder ?? (props.disabled ? undefined : (sharedForms?.selectPlaceholder ?? "Select an option")));
-const clearLabel = sharedForms?.selectClear ?? "Clear";
+const clearLabel = sharedForms?.selectClear ?? "Clear selection";
 
 const combobox = computed(() => (props.multiple ?? false) || (props.searchable ?? false) || props.optionsUrl !== undefined);
 

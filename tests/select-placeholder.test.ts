@@ -45,7 +45,7 @@ describe("a select's placeholder", () => {
     it("clears a held value back to the empty choice, in the plain and the searchable select", async () => {
         for (const searchable of [false, true]) {
             const { wrapper, values } = select({ searchable }, { status: "live" });
-            const clear = wrapper.find('button[aria-label="Clear"]');
+            const clear = wrapper.find('button[aria-label="Clear selection"]');
 
             expect([searchable, clear.exists()]).toEqual([searchable, true]);
 
@@ -53,13 +53,13 @@ describe("a select's placeholder", () => {
             await nextTick();
 
             expect(values.status).toBe("");
-            expect(wrapper.find('button[aria-label="Clear"]').exists()).toBe(false);
+            expect(wrapper.find('button[aria-label="Clear selection"]').exists()).toBe(false);
         }
     });
 
     it("offers no clear under selectablePlaceholder(false), nor with nothing held, nor on a multiple select", () => {
-        expect(select({ selectablePlaceholder: false }, { status: "live" }).wrapper.find('button[aria-label="Clear"]').exists()).toBe(false);
-        expect(select({}).wrapper.find('button[aria-label="Clear"]').exists()).toBe(false);
-        expect(select({ multiple: true }, { status: ["live"] }).wrapper.find('button[aria-label="Clear"]').exists()).toBe(false);
+        expect(select({ selectablePlaceholder: false }, { status: "live" }).wrapper.find('button[aria-label="Clear selection"]').exists()).toBe(false);
+        expect(select({}).wrapper.find('button[aria-label="Clear selection"]').exists()).toBe(false);
+        expect(select({ multiple: true }, { status: ["live"] }).wrapper.find('button[aria-label="Clear selection"]').exists()).toBe(false);
     });
 });
