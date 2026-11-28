@@ -28,6 +28,8 @@ interface CellColumn {
     color?: string;
     tooltip?: string;
     circular?: boolean;
+    /** v5's square(): with no width set, the width is the height. */
+    square?: boolean;
     size?: string;
     // The two axes of an image whose width and height differ, as CSS lengths; `size` is the shape
     // both share.
@@ -226,7 +228,7 @@ const imageStyle = computed(() =>
         props.column.size,
         props.column.stacked === true,
         { width: props.column.imageWidth, height: props.column.imageHeight },
-        props.column.circular === true,
+        props.column.circular === true || props.column.square === true,
         props.column.entry === true,
     ),
 );

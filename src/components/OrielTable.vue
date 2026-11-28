@@ -80,6 +80,8 @@ interface TableColumn {
     color?: string;
     tooltip?: string;
     circular?: boolean;
+    /** v5's square(): with no width set, the width is the height. */
+    square?: boolean;
     size?: string;
     // Omitted at false. Reordering is the table-level reorderableColumns flag below.
     toggleable?: boolean;

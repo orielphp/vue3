@@ -2188,6 +2188,18 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
+    "nodes/table-image-square.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-image-square.json") } });
+        const img = wrapper.find("img");
+
+        // v5's square(): the declared height is the width too, and the corners stay rounded, not round.
+        expect(img.attributes("style")).toContain("width: 48px");
+        expect(img.attributes("style")).toContain("height: 48px");
+        expect(img.classes()).toContain("rounded-md");
+
+        wrapper.unmount();
+    },
+
     "nodes/table-image-bags.json": () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-image-bags.json") } });
         const img = wrapper.find("img");

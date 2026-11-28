@@ -26,6 +26,8 @@ const props = defineProps<{
     /** Forwarded to `OrielEntryFrame`'s `<dl>`; see its doc comment. */
     extraEntryWrapperAttributes?: Record<string, unknown>;
     circular?: boolean;
+    /** v5's square(): with no width set, the width is the height. */
+    square?: boolean;
     size?: string;
     /** One side alone, set when the two sides differ; `size` carries equal sides. */
     imageWidth?: string;
@@ -56,6 +58,6 @@ const blank = computed(() => isBlank(props.value));
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
     >
-        <OrielTableCell :column="{ key: label, type: 'image', entry: true, circular, size, imageWidth, imageHeight, tooltip, extraImgAttributes, stacked, overlap, ring }" :value="value" />
+        <OrielTableCell :column="{ key: label, type: 'image', entry: true, circular, square, size, imageWidth, imageHeight, tooltip, extraImgAttributes, stacked, overlap, ring }" :value="value" />
     </OrielEntryFrame>
 </template>
