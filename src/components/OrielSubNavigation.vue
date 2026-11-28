@@ -47,8 +47,8 @@ const items = computed(() => props.items ?? []);
                     <Link
                         :href="item.url"
                         :aria-current="item.active === true ? 'page' : undefined"
-                        class="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] aria-[current=page]:text-foreground"
-                        :class="position === 'top' ? 'aria-[current=page]:bg-background aria-[current=page]:shadow-sm' : 'aria-[current=page]:bg-muted'"
+                        class="hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] aria-[current=page]:text-foreground"
+                        :class="position === 'top' ? 'text-foreground/60 dark:text-muted-foreground aria-[current=page]:bg-background aria-[current=page]:shadow-sm' : 'text-muted-foreground aria-[current=page]:bg-muted'"
                         data-slot="sub-navigation-item"
                     >
                         <component :is="resolveIcon(item.icon)" v-if="item.icon !== undefined && resolveIcon(item.icon) !== null" class="size-4 shrink-0" aria-hidden="true" />
