@@ -660,6 +660,17 @@ describe("the user menu (ADR-0169)", () => {
         expect(hoisted.post).toHaveBeenCalledWith("/logout");
     });
 
+    it("labels the theme radio group by its Theme label, an id that exists", async () => {
+        shell({ appearance: "dark", user: ada });
+        await openMenu();
+
+        const group = document.querySelector('[data-slot="shell-user-menu"] [role="group"]')!;
+        const label = document.getElementById(group.getAttribute("aria-labelledby") ?? "");
+
+        expect(label?.textContent?.trim()).toBe("Theme");
+        expect(group.querySelectorAll('[role="menuitemradio"]')).toHaveLength(3);
+    });
+
     it("draws no sign out without a url", async () => {
         shell({ user: { name: "Ada" } });
         await openMenu();
@@ -708,6 +719,16 @@ describe("the database notifications panel (ADR-0169)", () => {
 
         expect(hoisted.post).toHaveBeenCalledWith(urls.markAllAsRead, {}, expect.objectContaining({ preserveState: true }));
         expect(hoisted.delete.mock.calls.map((call) => call[0])).toEqual([urls.clear, "/oriel/notifications/a%2F1"]);
+    });
+
+    it("describes the panel by an element that exists, with notifications and without", async () => {
+        for (const notifications of [[{ id: "a", title: "Order created", date: "1 minute ago" }], []]) {
+            shell({}, {}, stored(notifications, 0));
+            const panel = await openPanel();
+
+            expect(document.getElementById(panel.getAttribute("aria-describedby") ?? "")).not.toBeNull();
+            wrapper!.unmount();
+        }
     });
 
     it("draws v5's empty state with no notifications", async () => {

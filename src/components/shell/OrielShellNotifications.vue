@@ -116,6 +116,8 @@ function close(id: string): void {
                     {{ props.labels.notifications }}
                     <Badge v-if="unread > 0" variant="secondary" class="tabular-nums">{{ unread }}</Badge>
                 </SheetTitle>
+                <!-- reka names a description on the panel; the empty state draws its own. -->
+                <SheetDescription v-if="notifications.length > 0" class="sr-only">{{ props.labels.notifications }}</SheetDescription>
                 <div v-if="notifications.length > 0" class="flex gap-3 text-sm">
                     <Button v-if="unread > 0" variant="link" class="h-auto p-0" data-slot="shell-notifications-mark-all" @click="markAllAsRead">{{ props.labels.markAllAsRead }}</Button>
                     <Button variant="link" class="text-destructive h-auto p-0" data-slot="shell-notifications-clear" @click="clear">{{ props.labels.clear }}</Button>

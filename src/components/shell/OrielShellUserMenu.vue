@@ -76,8 +76,9 @@ function signOut(): void {
             <DropdownMenuLabel class="truncate">{{ user.name }}</DropdownMenuLabel>
             <template v-if="appearance !== undefined">
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel class="text-muted-foreground text-xs font-normal">{{ labels.theme }}</DropdownMenuLabel>
                 <DropdownMenuRadioGroup :model-value="appearance" @update:model-value="choose">
+                    <!-- Inside the group, so reka gives it the id the group's aria-labelledby names. -->
+                    <DropdownMenuLabel class="text-muted-foreground text-xs font-normal">{{ labels.theme }}</DropdownMenuLabel>
                     <DropdownMenuRadioItem v-for="theme in themes" :key="theme.value" :value="theme.value" :data-appearance="theme.value">
                         <component :is="theme.icon" aria-hidden="true" />
                         {{ labels[theme.value] }}
