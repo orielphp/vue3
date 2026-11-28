@@ -1351,20 +1351,24 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             </TableHeader>
             <TableBody ref="bodyRef" :class="isStacked ? 'block whitespace-normal' : undefined">
                 <template v-if="bodyLoading">
+                    <!--
+                      Stacked, the selection and actions cells are drawn visually hidden, so each
+                      header of the hidden header row keeps a cell in its column (axe th-has-data-cells).
+                    -->
                     <TableRow v-for="n in skeletonRowCount" :key="`skeleton-${n}`" :class="isStacked ? 'block py-2' : undefined">
-                        <TableCell v-if="actionsBeforeCells && !isStacked" class="w-0">
+                        <TableCell v-if="actionsBeforeCells" :class="isStacked ? 'sr-only' : 'w-0'">
                             <Skeleton class="h-4 w-10" />
                         </TableCell>
-                        <TableCell v-if="hasLeadingCell && !isStacked">
+                        <TableCell v-if="hasLeadingCell" :class="isStacked ? 'sr-only' : undefined">
                             <Skeleton class="h-4 w-4" />
                         </TableCell>
-                        <TableCell v-if="actionsBeforeColumns && !isStacked" class="w-0">
+                        <TableCell v-if="actionsBeforeColumns" :class="isStacked ? 'sr-only' : 'w-0'">
                             <Skeleton class="h-4 w-10" />
                         </TableCell>
                         <TableCell v-for="column in visibleColumns" :key="column.key" :class="isStacked ? 'block px-4 py-1' : undefined">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
-                        <TableCell v-if="actionsAfterColumns && !isStacked">
+                        <TableCell v-if="actionsAfterColumns" :class="isStacked ? 'sr-only' : undefined">
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
                     </TableRow>

@@ -101,6 +101,25 @@ describe("below the sm breakpoint", () => {
         expect(headers.at(-1)!.text()).toBe("Actions");
     });
 
+    it("gives every loading row a cell under each header, so a withheld table's headers keep their columns", () => {
+        stubViewport(390);
+        const wrapper = table({
+            withheld: "visible",
+            toolbarActions: [{ type: "bulk-action", props: { label: "Archive", action: "/members/archive" } }],
+            recordActions: [{ type: "action", props: { label: "Edit", url: "/members/{key}/edit" } }],
+        });
+        const headers = wrapper.get('[data-slot="table-stacked-header-row"]').findAll("th");
+        const rows = wrapper.findAll('tbody [data-slot="table-row"]');
+
+        expect(rows.length).toBeGreaterThan(0);
+
+        for (const row of rows) {
+            expect(row.findAll("td").length).toBe(headers.length);
+            // Only the column cells draw a bar; the selection and actions cells are drawn for the header model alone.
+            expect(row.findAll("td:not(.sr-only)").length).toBe(3);
+        }
+    });
+
     it("moves the sort choice above the body, listing every sortable column", () => {
         stubViewport(390);
         const wrapper = table();
