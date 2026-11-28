@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from "@inertiajs/vue3";
-import { Moon, Search, Sun, X } from "@lucide/vue";
+import { Search, X } from "@lucide/vue";
 import { until } from "@vueuse/core";
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots } from "vue";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -29,6 +29,9 @@ import type { OrielBreadcrumb, OrielNavigationGroup, OrielNavigationItem } from 
 import { calloutSurface } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
+import OrielShellNotifications from "@/components/shell/OrielShellNotifications.vue";
+import OrielShellThemeSwitcher from "@/components/shell/OrielShellThemeSwitcher.vue";
+import OrielShellUserMenu, { type OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
 
 /**
  * OrielShell's drawing, inside the vendored SidebarProvider so it can read the sidebar's context
@@ -41,7 +44,8 @@ const props = defineProps<{
     homeUrl: string;
     searchUrl?: string;
     search: OrielShellSearch & { keyBindings: string[] };
-    theme?: "light" | "dark";
+    appearance?: "light" | "dark" | "system";
+    user?: OrielShellUser;
     groups: OrielNavigationGroup[];
     activeUrl: string | null;
     breadcrumbs: OrielBreadcrumb[];
@@ -49,7 +53,7 @@ const props = defineProps<{
     labels: OrielShellLabels;
 }>();
 
-const emit = defineEmits<{ "toggle-theme": [] }>();
+const emit = defineEmits<{ appearance: [appearance: "light" | "dark" | "system"] }>();
 
 const slots = useSlots();
 const { state, open, isMobile, openMobile, setOpen, setOpenMobile } = useSidebar();
@@ -247,19 +251,12 @@ function followed(): void {
                     <Button v-if="isMobile && ownsSearch()" variant="ghost" size="icon" class="size-11" :aria-label="labels.search" data-slot="shell-phone-search" @click="openSearch">
                         <Search />
                     </Button>
-                    <slot name="bell" />
-                    <Button
-                        v-if="theme !== undefined"
-                        variant="ghost"
-                        size="icon"
-                        class="max-md:size-11"
-                        :aria-label="theme === 'dark' ? labels.switchToLight : labels.switchToDark"
-                        data-slot="shell-theme-toggle"
-                        @click="emit('toggle-theme')"
-                    >
-                        <Sun v-if="theme === 'dark'" />
-                        <Moon v-else />
-                    </Button>
+                    <slot name="bell">
+                        <OrielShellNotifications :labels="labels" />
+                    </slot>
+                    <!-- v5's user menu carries the theme choice; a guest draws the three radios alone. -->
+                    <OrielShellUserMenu v-if="user !== undefined" :user="user" :appearance="appearance" :labels="labels" @select="emit('appearance', $event)" />
+                    <OrielShellThemeSwitcher v-else-if="appearance !== undefined" :appearance="appearance" :labels="labels" @select="emit('appearance', $event)" />
                 </div>
             </slot>
         </header>

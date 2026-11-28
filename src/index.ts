@@ -73,6 +73,7 @@ export { GLOBAL_SEARCH_DEBOUNCE_MS, tolerantGroups, useGlobalSearch } from "@/co
 // The default application shell (ADR-0154), host mounted as its persistent layout.
 export { default as OrielShell } from "@/components/OrielShell.vue";
 export type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
+export type { OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
 export type { GlobalSearchResult } from "@/composables/orielGlobalSearch";
 export type { OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";

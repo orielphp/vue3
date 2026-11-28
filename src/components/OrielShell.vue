@@ -14,8 +14,24 @@ export interface OrielShellLabels {
     main: string;
     breadcrumb: string;
     skipToContent: string;
+    /** @deprecated Unused since the three way theme choice (ADR-0169); kept so a host's labels still type. */
     switchToDark: string;
+    /** @deprecated As switchToDark. */
     switchToLight: string;
+    /** The theme radio group's name and its three options, v5's light, dark and system. */
+    theme: string;
+    light: string;
+    dark: string;
+    system: string;
+    userMenu: string;
+    signOut: string;
+    notifications: string;
+    markAllAsRead: string;
+    clear: string;
+    closeNotification: string;
+    /** v5's empty state, "No notifications" and "Please check again later.". */
+    empty: string;
+    emptyDescription: string;
     closeSidebar: string;
     /** The sidebar trigger's name, upstream's hidden text by default. */
     toggleSidebar: string;
@@ -31,6 +47,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import OrielModalHost from "@/components/OrielModalHost.vue";
 import OrielToaster from "@/components/OrielToaster.vue";
 import OrielShellChrome from "@/components/shell/OrielShellChrome.vue";
+import type { OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
 import { isTyping } from "@/composables/orielHotkeys";
 import { activeNavigationUrl, useOrielNavigation, type OrielBreadcrumb, type OrielNavigationGroup } from "@/composables/orielNavigation";
 
@@ -52,8 +69,10 @@ const props = withDefaults(
         /** OrielSearch::routes()'s endpoint; absent draws no search. */
         searchUrl?: string;
         search?: OrielShellSearch;
-        /** Bound with v-model:appearance; unbound draws no theme toggle. */
+        /** Bound with v-model:appearance; unbound draws no theme choice. */
         appearance?: "light" | "dark" | "system";
+        /** The signed in reader: draws v5's user menu with the theme choice, items and sign out. */
+        user?: OrielShellUser;
         /** The host's reading of the sidebar_state cookie, for a server rendered first paint. */
         defaultOpen?: boolean;
         open?: boolean;
@@ -71,6 +90,7 @@ const props = withDefaults(
         searchUrl: undefined,
         search: () => ({}),
         appearance: undefined,
+        user: undefined,
         // Unset rather than false, so the vendored provider reads its cookie and stays uncontrolled.
         defaultOpen: undefined,
         open: undefined,
@@ -83,7 +103,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-    "update:appearance": [appearance: "light" | "dark"];
+    "update:appearance": [appearance: "light" | "dark" | "system"];
     "update:open": [open: boolean];
 }>();
 
@@ -119,6 +139,18 @@ const labels = computed<OrielShellLabels>(() => ({
     skipToContent: "Skip to content",
     switchToDark: "Switch to dark theme",
     switchToLight: "Switch to light theme",
+    theme: "Theme",
+    light: "Enable light theme",
+    dark: "Enable dark theme",
+    system: "Enable system theme",
+    userMenu: "User menu",
+    signOut: "Sign out",
+    notifications: "Notifications",
+    markAllAsRead: "Mark all as read",
+    clear: "Clear",
+    closeNotification: "Close",
+    empty: "No notifications",
+    emptyDescription: "Please check again later.",
     closeSidebar: "Close sidebar",
     toggleSidebar: "Toggle Sidebar",
     search: "Search",
@@ -153,13 +185,14 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
             :home-url="homeUrl"
             :search-url="searchUrl"
             :search="search"
-            :theme="theme"
+            :appearance="appearance"
+            :user="user"
             :groups="groups"
             :active-url="activeUrl"
             :breadcrumbs="breadcrumbs"
             :title="title"
             :labels="labels"
-            @toggle-theme="emit('update:appearance', theme === 'dark' ? 'light' : 'dark')"
+            @appearance="emit('update:appearance', $event)"
         >
             <template v-for="name in plainSlots()" #[name]>
                 <slot :name="name" />

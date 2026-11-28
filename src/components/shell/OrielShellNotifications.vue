@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import { router, usePage } from "@inertiajs/vue3";
+import { Bell, X } from "@lucide/vue";
+import { computed, onBeforeUnmount, watch } from "vue";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { resolveIcon } from "@/lib/iconRegistry";
+
+/** One stored notification as core's `DatabaseNotifications::share()` sends it. */
+interface StoredNotification {
+    id: string;
+    title?: string;
+    body?: string;
+    status?: string;
+    icon?: string;
+    unread?: true;
+    date: string;
+}
+
+interface SharedNotifications {
+    unread: number;
+    notifications: StoredNotification[];
+    polling?: string;
+    urls: { markAllAsRead: string; clear: string; close: string };
+}
+
+/**
+ * v5's database notifications slide over (core ADR-0169): the bell with its unread count, the
+ * panel with Mark all as read and Clear, a close button per notification, the empty state, and
+ * polling as the server configures it. Read from the `orielDatabaseNotifications` shared prop;
+ * the shell draws it when that prop is present.
+ */
+const props = defineProps<{
+    labels: {
+        notifications: string;
+        markAllAsRead: string;
+        clear: string;
+        closeNotification: string;
+        empty: string;
+        emptyDescription: string;
+    };
+}>();
+
+const PROP = "orielDatabaseNotifications";
+const page = usePage();
+const shared = computed(() => page.props[PROP] as SharedNotifications | null | undefined);
+const notifications = computed(() => shared.value?.notifications ?? []);
+const unread = computed(() => shared.value?.unread ?? 0);
+
+const STATUS_CLASSES: Record<string, string> = {
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-destructive",
+    info: "text-info",
+};
+
+/** v5's interval strings, `30s` or `500ms`; anything else polls never. */
+function milliseconds(interval: string | undefined): number | undefined {
+    const match = interval?.match(/^(\d+)(ms|s)$/);
+
+    return match === null || match === undefined ? undefined : Number(match[1]) * (match[2] === "s" ? 1000 : 1);
+}
+
+let timer: ReturnType<typeof setInterval> | undefined;
+
+watch(
+    () => milliseconds(shared.value?.polling),
+    (interval) => {
+        clearInterval(timer);
+        timer = interval === undefined ? undefined : setInterval(() => router.reload({ only: [PROP] }), interval);
+    },
+    { immediate: true },
+);
+
+onBeforeUnmount(() => clearInterval(timer));
+
+const visit = { preserveScroll: true, preserveState: true } as const;
+
+function markAllAsRead(): void {
+    if (shared.value !== null && shared.value !== undefined) {
+        router.post(shared.value.urls.markAllAsRead, {}, visit);
+    }
+}
+
+function clear(): void {
+    if (shared.value !== null && shared.value !== undefined) {
+        router.delete(shared.value.urls.clear, visit);
+    }
+}
+
+function close(id: string): void {
+    if (shared.value !== null && shared.value !== undefined) {
+        router.delete(shared.value.urls.close.replace("{id}", encodeURIComponent(id)), visit);
+    }
+}
+</script>
+
+<template>
+    <Sheet v-if="shared !== null && shared !== undefined">
+        <SheetTrigger as-child>
+            <Button
+                variant="ghost"
+                size="icon"
+                class="relative size-9"
+                :aria-label="unread > 0 ? `${props.labels.notifications}, ${unread}` : props.labels.notifications"
+                data-slot="shell-notifications-trigger"
+            >
+                <Bell aria-hidden="true" />
+                <Badge v-if="unread > 0" class="absolute -end-1 -top-1 h-5 min-w-5 px-1 tabular-nums" aria-hidden="true" data-slot="shell-notifications-badge">{{ unread }}</Badge>
+            </Button>
+        </SheetTrigger>
+        <SheetContent side="right" class="flex flex-col gap-0" data-slot="shell-notifications">
+            <SheetHeader class="border-border border-b">
+                <SheetTitle class="flex items-center gap-2">
+                    {{ props.labels.notifications }}
+                    <Badge v-if="unread > 0" variant="secondary" class="tabular-nums">{{ unread }}</Badge>
+                </SheetTitle>
+                <div v-if="notifications.length > 0" class="flex gap-3 text-sm">
+                    <Button v-if="unread > 0" variant="link" class="h-auto p-0" data-slot="shell-notifications-mark-all" @click="markAllAsRead">{{ props.labels.markAllAsRead }}</Button>
+                    <Button variant="link" class="text-destructive h-auto p-0" data-slot="shell-notifications-clear" @click="clear">{{ props.labels.clear }}</Button>
+                </div>
+            </SheetHeader>
+            <div v-if="notifications.length === 0" class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center" data-slot="shell-notifications-empty">
+                <div class="bg-muted rounded-full p-3"><Bell class="text-muted-foreground size-6" aria-hidden="true" /></div>
+                <SheetDescription class="text-foreground text-base font-medium">{{ props.labels.empty }}</SheetDescription>
+                <p class="text-muted-foreground text-sm">{{ props.labels.emptyDescription }}</p>
+            </div>
+            <ul v-else class="divide-border flex-1 divide-y overflow-y-auto" data-slot="shell-notifications-list">
+                <li
+                    v-for="item in notifications"
+                    :key="item.id"
+                    class="flex items-start gap-3 p-4"
+                    :class="item.unread === true ? 'bg-muted/40' : ''"
+                    :data-unread="item.unread === true ? '' : undefined"
+                    data-slot="shell-notification"
+                >
+                    <component
+                        :is="resolveIcon(item.icon)"
+                        v-if="item.icon !== undefined && resolveIcon(item.icon) !== null"
+                        class="mt-0.5 size-5 shrink-0"
+                        :class="item.status === undefined ? '' : STATUS_CLASSES[item.status]"
+                        aria-hidden="true"
+                    />
+                    <div class="flex min-w-0 flex-1 flex-col gap-1">
+                        <p v-if="item.title !== undefined" class="text-sm font-medium">{{ item.title }}</p>
+                        <p v-if="item.body !== undefined" class="text-muted-foreground text-sm">{{ item.body }}</p>
+                        <p class="text-muted-foreground text-xs">{{ item.date }}</p>
+                    </div>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="size-7 shrink-0"
+                        :aria-label="item.title === undefined ? props.labels.closeNotification : `${props.labels.closeNotification}: ${item.title}`"
+                        data-slot="shell-notification-close"
+                        @click="close(item.id)"
+                    >
+                        <X aria-hidden="true" />
+                    </Button>
+                </li>
+            </ul>
+        </SheetContent>
+    </Sheet>
+</template>

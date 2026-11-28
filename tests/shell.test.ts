@@ -4,14 +4,19 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "v
 
 // OrielShell (ADR-0154 stage 2). happy-dom is not Chromium: focus, activation, layout and the
 // sheet's focus trap are re-proven by the playground browser tests.
-const hoisted = vi.hoisted(() => ({ page: null as unknown as { url: string; props: Record<string, unknown> } }));
+const hoisted = vi.hoisted(() => ({
+    page: null as unknown as { url: string; props: Record<string, unknown> },
+    post: vi.fn(),
+    delete: vi.fn(),
+    reload: vi.fn(),
+}));
 
 vi.mock("@inertiajs/vue3", async () => {
     const { defineComponent: define, h: render } = await import("vue");
 
     return {
         usePage: () => hoisted.page,
-        router: { reload: () => undefined, visit: () => undefined },
+        router: { reload: hoisted.reload, visit: () => undefined, post: hoisted.post, delete: hoisted.delete },
         http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: '{"groups":[]}', headers: {} }) }) },
         // Inertia's Link draws an anchor carrying its attributes; the visit itself is not under test.
         Link: define({ props: { href: { type: String, required: true } }, setup: (props, { slots }) => () => render("a", { href: props.href }, slots.default?.()) }),
@@ -22,6 +27,7 @@ vi.mock("@inertiajs/vue3", async () => {
 import { OrielShell, registerIcons } from "@/index";
 import type { OrielBreadcrumb } from "@/index";
 import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 const navigation = {
     groups: [
@@ -435,30 +441,32 @@ describe("the search shortcut (Q8 b)", () => {
     });
 });
 
-describe("the theme toggle", () => {
-    const toggle = () => wrapper!.find('[data-slot="shell-theme-toggle"]');
+describe("the theme choice (ADR-0169)", () => {
+    const radios = () => wrapper!.findAll('[data-slot="shell-theme-switcher"] input[type="radio"]');
 
-    it("is absent without appearance and present with it", () => {
+    it("is absent without appearance, and three named radios in one radiogroup with it", () => {
         shell();
-        expect(toggle().exists()).toBe(false);
+        expect(wrapper!.find('[data-slot="shell-theme-switcher"]').exists()).toBe(false);
         wrapper!.unmount();
 
         shell({ appearance: "light" });
-        expect(toggle().exists()).toBe(true);
+        expect(wrapper!.get('[data-slot="shell-theme-switcher"]').attributes()).toMatchObject({ role: "radiogroup", "aria-label": "Theme" });
+        expect(radios().map((radio) => radio.attributes("aria-label"))).toEqual(["Enable light theme", "Enable dark theme", "Enable system theme"]);
+        expect(new Set(radios().map((radio) => radio.attributes("name"))).size).toBe(1);
     });
 
-    it.each([
-        ["light", "Switch to dark theme", "dark"],
-        ["dark", "Switch to light theme", "light"],
-        ["system", "Switch to dark theme", "dark"],
-    ])("from %s is named %s and emits %s", async (appearance, name, next) => {
+    it.each(["light", "dark", "system"] as const)("checks %s and emits the radio the reader picks", async (appearance) => {
         shell({ appearance });
 
-        expect(toggle().attributes("aria-label")).toBe(name);
-        await toggle().trigger("click");
-        expect(wrapper!.emitted("update:appearance")).toEqual([[next]]);
+        expect(radios().map((radio) => (radio.element as HTMLInputElement).checked)).toEqual(["light", "dark", "system"].map((value) => value === appearance));
+
+        const pick = appearance === "system" ? 0 : 2;
+
+        await radios()[pick]!.setValue(true);
+        expect(wrapper!.emitted("update:appearance")).toEqual([[pick === 0 ? "light" : "system"]]);
     });
 });
+
 
 describe("the hosts", () => {
     const stubs = { OrielModalHost: { name: "OrielModalHost", render: () => h("i", { "data-test": "modal-host" }) }, OrielToaster: { name: "OrielToaster", props: ["theme"], render: () => h("i", { "data-test": "toaster" }) } };
@@ -530,16 +538,15 @@ describe("chrome and accessibility", () => {
     });
 
     it("overrides every named string through labels", async () => {
-        const labels = { main: "Haupt", breadcrumb: "Pfad", skipToContent: "Zum Inhalt", switchToDark: "Dunkel", switchToLight: "Hell", closeSidebar: "Schliessen", search: "Suche" };
+        const labels = { main: "Haupt", breadcrumb: "Pfad", skipToContent: "Zum Inhalt", theme: "Farbschema", dark: "Dunkel", closeSidebar: "Schliessen", search: "Suche" };
         const view = shell({ labels, appearance: "light", searchUrl: "/search", defaultOpen: false });
 
         expect(view.find('nav[aria-label="Haupt"]').exists()).toBe(true);
         expect(view.find('nav[aria-label="Pfad"]').exists()).toBe(true);
         expect(view.get('[data-slot="shell-skip-link"]').text()).toBe("Zum Inhalt");
-        expect(view.get('[data-slot="shell-theme-toggle"]').attributes("aria-label")).toBe("Dunkel");
+        expect(view.get('[data-slot="shell-theme-switcher"]').attributes("aria-label")).toBe("Farbschema");
+        expect(view.findAll('[data-slot="shell-theme-switcher"] input')[1]!.attributes("aria-label")).toBe("Dunkel");
         expect(view.get('[data-slot="shell-rail-search"]').text()).toBe("Suche");
-        await view.setProps({ appearance: "dark" });
-        expect(view.get('[data-slot="shell-theme-toggle"]').attributes("aria-label")).toBe("Hell");
     });
 });
 
@@ -607,5 +614,121 @@ describe("on a phone", () => {
 
         expect(dialog()).not.toBeNull();
         expect(document.activeElement).toBe(field());
+    });
+});
+
+describe("the user menu (ADR-0169)", () => {
+    const ada = { name: "Ada Lovelace", items: [{ label: "Profile", url: "/profile" }], signOutUrl: "/logout" };
+
+    // reka's trigger does not open on a synthetic pointerdown under happy-dom, so the menu's own
+    // open model is set as the trigger sets it; the browser proof is owed.
+    async function openMenu(): Promise<void> {
+        await wrapper!.findComponent(DropdownMenu).vm.$emit("update:open", true);
+        await flushPromises();
+    }
+
+
+    it("is drawn only for a signed in reader, named by the user and showing initials, and replaces the inline radios", () => {
+        shell({ appearance: "light" });
+        expect(wrapper!.find('[data-slot="shell-user-menu-trigger"]').exists()).toBe(false);
+        wrapper!.unmount();
+
+        shell({ appearance: "light", user: ada });
+        expect(wrapper!.get('[data-slot="shell-user-menu-trigger"]').attributes("aria-label")).toBe("User menu: Ada Lovelace");
+        expect(wrapper!.get('[data-slot="shell-user-initials"]').text()).toBe("AL");
+        expect(wrapper!.find('[data-slot="shell-theme-switcher"]').exists()).toBe(false);
+    });
+
+    it("holds the three theme radios as menu radio items, the application's items and sign out, which posts", async () => {
+        shell({ appearance: "dark", user: ada });
+        await openMenu();
+
+        const menu = document.querySelector('[data-slot="shell-user-menu"]')!;
+        const themes = [...menu.querySelectorAll('[role="menuitemradio"]')];
+
+        expect(themes.map((item) => item.textContent?.trim())).toEqual(["Enable light theme", "Enable dark theme", "Enable system theme"]);
+        expect(themes.map((item) => item.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+        expect(menu.querySelector('a[href="/profile"]')?.textContent?.trim()).toBe("Profile");
+
+        (themes[2] as HTMLElement).click();
+        await flushPromises();
+        expect(wrapper!.emitted("update:appearance")).toEqual([["system"]]);
+
+        await openMenu();
+        (document.querySelector('[data-slot="shell-sign-out"]') as HTMLElement).click();
+        await flushPromises();
+        expect(hoisted.post).toHaveBeenCalledWith("/logout");
+    });
+
+    it("draws no sign out without a url", async () => {
+        shell({ user: { name: "Ada" } });
+        await openMenu();
+
+        expect(document.querySelector('[data-slot="shell-user-menu"]')).not.toBeNull();
+        expect(document.querySelector('[data-slot="shell-sign-out"]')).toBeNull();
+    });
+});
+
+describe("the database notifications panel (ADR-0169)", () => {
+    const urls = { markAllAsRead: "/oriel/notifications/mark-all-as-read", clear: "/oriel/notifications", close: "/oriel/notifications/{id}" };
+    const stored = (notifications: unknown[], unread: number, polling?: string) => ({ orielNavigation: navigation, orielDatabaseNotifications: { unread, notifications, urls, ...(polling === undefined ? {} : { polling }) } });
+
+    beforeEach(() => {
+        hoisted.post.mockClear();
+        hoisted.delete.mockClear();
+        hoisted.reload.mockClear();
+    });
+
+    async function openPanel(): Promise<Element> {
+        await wrapper!.get('[data-slot="shell-notifications-trigger"]').trigger("click");
+        await flushPromises();
+
+        return document.querySelector('[data-slot="shell-notifications"]')!;
+    }
+
+    it("draws no bell without the shared prop, and a bell naming the unread count with it", () => {
+        shell();
+        expect(wrapper!.find('[data-slot="shell-notifications-trigger"]').exists()).toBe(false);
+        wrapper!.unmount();
+
+        shell({}, {}, stored([{ id: "a", title: "Order created", unread: true, date: "1 minute ago" }], 1));
+        expect(wrapper!.get('[data-slot="shell-notifications-trigger"]').attributes("aria-label")).toBe("Notifications, 1");
+        expect(wrapper!.get('[data-slot="shell-notifications-badge"]').text()).toBe("1");
+    });
+
+    it("lists the notifications, and marks all read, clears and closes one through their urls", async () => {
+        shell({}, {}, stored([{ id: "a/1", title: "Order created", body: "OR-1", unread: true, date: "1 minute ago" }, { id: "b", title: "Backup", date: "2 days ago" }], 1));
+        const panel = await openPanel();
+
+        expect([...panel.querySelectorAll('[data-slot="shell-notification"]')].map((item) => item.hasAttribute("data-unread"))).toEqual([true, false]);
+
+        (panel.querySelector('[data-slot="shell-notifications-mark-all"]') as HTMLElement).click();
+        (panel.querySelector('[data-slot="shell-notifications-clear"]') as HTMLElement).click();
+        (panel.querySelector('[aria-label="Close: Order created"]') as HTMLElement).click();
+
+        expect(hoisted.post).toHaveBeenCalledWith(urls.markAllAsRead, {}, expect.objectContaining({ preserveState: true }));
+        expect(hoisted.delete.mock.calls.map((call) => call[0])).toEqual([urls.clear, "/oriel/notifications/a%2F1"]);
+    });
+
+    it("draws v5's empty state with no notifications", async () => {
+        shell({}, {}, stored([], 0));
+        const panel = await openPanel();
+
+        expect(panel.querySelector('[data-slot="shell-notifications-empty"]')?.textContent).toContain("No notifications");
+        expect(panel.querySelector('[data-slot="shell-notifications-empty"]')?.textContent).toContain("Please check again later.");
+        expect(panel.querySelector('[data-slot="shell-notifications-clear"]')).toBeNull();
+    });
+
+    it("polls the shared prop alone at the server's interval", async () => {
+        vi.useFakeTimers();
+
+        try {
+            shell({}, {}, stored([], 0, "30s"));
+            vi.advanceTimersByTime(30_000);
+
+            expect(hoisted.reload).toHaveBeenCalledWith({ only: ["orielDatabaseNotifications"] });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
