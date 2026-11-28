@@ -33,6 +33,7 @@ import { useOrielTableColumnReorder } from "@/composables/orielTableColumnReorde
 import { useOrielTableRowReorder } from "@/composables/orielTableRowReorder";
 import { useOrielTableGroups } from "@/composables/orielTableGroups";
 import { useOrielPoll } from "@/composables/orielPoll";
+import { type MountedRecordAction, useOrielTableMountedAction } from "@/composables/orielTableMountedAction";
 import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys } from "@/lib/breakpoints";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
@@ -199,6 +200,8 @@ const props = defineProps<{
     search?: TableSearchState;
     filters?: TableFilterState[];
     recordActions?: RowActionNode[];
+    /** A row action the address opens for a record (v5's `?tableAction=`), answered by the server. */
+    mountedRecordAction?: MountedRecordAction;
     /** The outer row, inside another table's row modal, filled by that row's substitution. */
     record?: string;
     toolbarActions?: OrielNode[];
@@ -559,6 +562,7 @@ onMounted(() => {
 const { reorderAria, reorderAriaFor, handleGroupReorderKeydown, handleReorderKeydown } = useOrielTableColumnReorder(manager, headerRowRef, groupRowRef, tr);
 
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
+useOrielTableMountedAction(() => props.mountedRecordAction, () => recordActions.value, () => props.record);
 const hasRecordActions = computed(() => recordActions.value.length > 0);
 
 // The selection checkbox column is injected by the renderer when the toolbar carries a bulk
