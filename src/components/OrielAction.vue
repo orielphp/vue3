@@ -9,7 +9,7 @@ export default {
 
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
-import { computed, inject, ref } from "vue";
+import { computed, inject, onMounted, ref, watch } from "vue";
 import { LoaderCircle } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,8 @@ import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 const props = defineProps<{
     node: OrielNode;
     class?: HTMLAttributes["class"];
+    /** Opens its confirmation on mount, as the address that names it does (core ADR-0168). */
+    opened?: boolean;
 }>();
 
 // The `content` slot replaces the button's visible content: a cell action shows the cell's
@@ -49,7 +51,7 @@ const hasCustomContent = computed(() => slots.content !== undefined);
 
 // Emitted when this action actually dispatches, after any confirmation, not when its trigger is
 // clicked. A toast listens to dismiss itself.
-const emit = defineEmits<{ dispatched: [] }>();
+const emit = defineEmits<{ dispatched: []; confirmationClosed: [] }>();
 
 const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
 const label = computed(() => actionProps.value.label);
@@ -197,6 +199,18 @@ function requestConfirmation(next: boolean): void {
 
     confirmOpen.value = true;
 }
+
+onMounted(() => {
+    if (props.opened === true && confirm.value) {
+        requestConfirmation(true);
+    }
+});
+
+watch(confirmOpen, (open, was) => {
+    if (was && !open) {
+        emit("confirmationClosed");
+    }
+});
 
 // A form modal opens on click and fetches its prefill only when the action declares one, so a
 // create modal opens with no request. Every other action fires its visit.

@@ -49,7 +49,7 @@ import { orielEnvelopePropKey, orielRegionNameKey, orielRegionsKey } from "@/com
 import { orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { ref as vueRef } from "vue";
 import { createDefaultRegistry, registryKey } from "@/registry";
-import { useOrielField } from "@/index";
+import { useOrielField, useOrielModals } from "@/index";
 import type { StubForm } from "./oriel-form-stub";
 import { activeOrielPolls } from "@/composables/orielPoll";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
@@ -1781,6 +1781,19 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
     // The two modes that skip the count, from the server's own output. The simple fixture is page
     // one with more to come; the cursor one is mid-set, so both of its controls ask for a token.
+    "nodes/table-mounted-record-action.json": () => {
+        const node = loadFixture<OrielNode>("nodes/table-mounted-record-action.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const { stack, closeAll } = useOrielModals();
+
+        expect(wrapper.text()).toContain("Gemini");
+        expect(stack.value).toHaveLength(1);
+        expect(stack.value[0]?.node.key).toBe("view");
+        expect(stack.value[0]?.node.slots?.["modal-content"]?.[0]?.props?.content).toBe("Project details");
+        closeAll();
+        wrapper.unmount();
+    },
+
     "nodes/table-pagination-simple.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-pagination-simple.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

@@ -402,3 +402,22 @@ describe("a second submit", () => {
         expect(spies.post).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("a confirmation opened by its host", () => {
+    it("opens its dialog on mount when told, says when it closes, and posts on confirm as a click's would", async () => {
+        const closed = vi.fn();
+        mounted.push(mount(OrielNodeRenderer, { props: { node: { type: "action", props: { label: "Ping", action: "/ping/7", confirm: true, modal: { heading: "Ping?", submitLabel: "Yes" } } } }, attachTo: document.body }));
+        await settle();
+        expect(document.body.textContent).not.toContain("Ping?");
+
+        const { default: OrielAction } = await import("@/components/OrielAction.vue");
+        mounted.push(mount(OrielAction, { props: { node: { type: "action", props: { label: "Ping", action: "/ping/7", confirm: true, modal: { heading: "Ping?", submitLabel: "Yes" } } }, opened: true, onConfirmationClosed: closed }, attachTo: document.body }));
+        await settle();
+        expect(document.body.textContent).toContain("Ping?");
+
+        button("Yes").click();
+        await settle();
+        expect(lastVisit()).toEqual({ url: "/ping/7", method: "post", data: undefined });
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+});

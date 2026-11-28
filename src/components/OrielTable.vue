@@ -56,6 +56,7 @@ import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue"
 import OrielTableLayoutRow from "@/components/table/OrielTableLayoutRow.vue";
 import OrielTableRowActionsCell from "@/components/table/OrielTableRowActionsCell.vue";
 import OrielTableHeader from "@/components/table/OrielTableHeader.vue";
+import OrielAction from "@/components/OrielAction.vue";
 import OrielTableSelectionBanner from "@/components/table/OrielTableSelectionBanner.vue";
 import OrielTableTabs from "@/components/table/OrielTableTabs.vue";
 import OrielTableGroupHeader from "@/components/table/OrielTableGroupHeader.vue";
@@ -562,7 +563,8 @@ onMounted(() => {
 const { reorderAria, reorderAriaFor, handleGroupReorderKeydown, handleReorderKeydown } = useOrielTableColumnReorder(manager, headerRowRef, groupRowRef, tr);
 
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
-useOrielTableMountedAction(() => props.mountedRecordAction, () => recordActions.value, () => props.record);
+const addressed = useOrielTableMountedAction(() => props.mountedRecordAction, () => recordActions.value, () => props.record);
+const addressedConfirmation = addressed.confirming;
 const hasRecordActions = computed(() => recordActions.value.length > 0);
 
 // The selection checkbox column is injected by the renderer when the toolbar carries a bulk
@@ -863,6 +865,11 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 <template>
     <div ref="root" :aria-busy="bodyLoading || undefined" v-bind="props.extraAttributes">
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
+
+        <!-- The confirmation the address opens: its trigger is not drawn, its dialog portals out. -->
+        <div v-if="addressedConfirmation !== undefined" hidden data-slot="table-addressed-confirmation">
+            <OrielAction :node="addressedConfirmation" opened @confirmation-closed="addressed.confirmationClosed" />
+        </div>
 
         <!--
           The loading announcement, as in v5: present from first paint and only written into,

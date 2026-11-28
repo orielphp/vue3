@@ -265,3 +265,32 @@ describe("a row action group's trigger size", () => {
         expect(groupTrigger({ label: "Manage", variant: "iconButton" }).classes()).toContain("size-7");
     });
 });
+
+describe("a confirmation the address names (core ADR-0168)", () => {
+    it("draws the row's confirmation opened, with no trigger in view, and drops it when it closes", async () => {
+        window.history.replaceState(null, "", "/departments?tableAction=ping&tableActionRecord=7");
+        const node: OrielNode = {
+            type: "table",
+            props: {
+                id: "departments",
+                columns: [{ key: "name", label: "Name" }],
+                rows: [{ _key: "7", name: "Sales" }],
+                recordActions: [{ type: "action", key: "ping", props: { label: "Ping", action: "/ping/{key}", confirm: true, modal: { heading: "Ping Sales?", submitLabel: "Yes", cancelLabel: "No" } } }],
+                mountedRecordAction: { action: "ping", row: { _key: "7", name: "Sales" } },
+            },
+        };
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(wrapper.get('[data-slot="table-addressed-confirmation"]').attributes()).toHaveProperty("hidden");
+        expect(document.body.textContent).toContain("Ping Sales?");
+
+        [...document.querySelectorAll<HTMLElement>("button")].find((button) => button.textContent?.trim() === "No")!.click();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(wrapper.find('[data-slot="table-addressed-confirmation"]').exists()).toBe(false);
+        expect(window.location.search).toBe("");
+        wrapper.unmount();
+        window.history.replaceState(null, "", "/");
+    });
+});

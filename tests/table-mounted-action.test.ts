@@ -24,17 +24,18 @@ const ping: RowActionNode = { type: "action", key: "ping", props: { label: "Ping
 
 function host(answer: MountedRecordAction | undefined) {
     const mounted = ref(answer);
+    let opened: ReturnType<typeof useOrielTableMountedAction> | undefined;
     const wrapper = mount(
         defineComponent({
             setup() {
-                useOrielTableMountedAction(() => mounted.value, () => [view, viewAfterMount, ping], () => undefined);
+                opened = useOrielTableMountedAction(() => mounted.value, () => [view, viewAfterMount, ping], () => undefined);
 
                 return () => h("div");
             },
         }),
     );
 
-    return { mounted, wrapper };
+    return { mounted, wrapper, opened: opened! };
 }
 
 afterEach(() => {
@@ -79,12 +80,25 @@ describe("a row action the address opens", () => {
         expect(stack.value[0]?.mounted).toEqual(answer);
     });
 
-    it("opens nothing for no answer, an action without a modal, or a key it does not draw", () => {
-        host(undefined);
-        host({ action: "ping", row: { _key: "7" } });
-        host({ action: "missing", row: { _key: "7" } });
+    it("opens nothing for no answer or a key it does not draw", () => {
+        expect(host(undefined).opened.confirming.value).toBeUndefined();
+        expect(host({ action: "missing", row: { _key: "7" } }).opened.confirming.value).toBeUndefined();
 
         expect(useOrielModals().stack.value).toHaveLength(0);
+    });
+
+    it("hands a confirmation to the table to draw for the answered row, as v5 mounts its modal, and takes the address off when it closes", () => {
+        window.history.replaceState({ page: 1 }, "", "/departments?tableAction=ping&tableActionRecord=7");
+        const { opened } = host({ action: "ping", row: { _key: "7" } });
+
+        expect(useOrielModals().stack.value).toHaveLength(0);
+        expect(opened.confirming.value?.props.action).toBe("/ping/7");
+
+        opened.confirmationClosed();
+
+        expect(opened.confirming.value).toBeUndefined();
+        expect(window.location.search).toBe("");
+        expect(window.history.state).toEqual({ page: 1 });
     });
 
     it("takes tableAction and tableActionRecord off the address when the modal closes, without a visit", async () => {
