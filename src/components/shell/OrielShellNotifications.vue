@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { resolveIcon } from "@/lib/iconRegistry";
+import type { OrielNode } from "@/protocol";
+import OrielAction from "@/components/OrielAction.vue";
 
 /** One stored notification as core's `DatabaseNotifications::share()` sends it. */
 interface StoredNotification {
@@ -16,13 +18,15 @@ interface StoredNotification {
     icon?: string;
     unread?: true;
     date: string;
+    /** Stored action nodes: a url, v5's close, markAsRead and markAsUnread, written when sent. */
+    actions?: OrielNode[];
 }
 
 interface SharedNotifications {
     unread: number;
     notifications: StoredNotification[];
     polling?: string;
-    urls: { markAllAsRead: string; clear: string; close: string };
+    urls: { markAllAsRead: string; clear: string; close: string; markAsRead: string; markAsUnread: string };
 }
 
 /**
@@ -89,10 +93,53 @@ function clear(): void {
     }
 }
 
-function close(id: string): void {
+function close(id: string, onFinish?: () => void): void {
     if (shared.value !== null && shared.value !== undefined) {
-        router.delete(shared.value.urls.close.replace("{id}", encodeURIComponent(id)), visit);
+        router.delete(shared.value.urls.close.replace("{id}", encodeURIComponent(id)), { ...visit, ...(onFinish === undefined ? {} : { onFinish }) });
     }
+}
+
+type StoredActionProps = { url?: string; urlInNewTab?: boolean; close?: boolean; markAsRead?: boolean; markAsUnread?: boolean };
+
+const writes = (node: OrielNode) => {
+    const props = (node.props ?? {}) as StoredActionProps;
+
+    return props.close === true || props.markAsRead === true || props.markAsUnread === true;
+};
+
+// A same tab url waits for the write, so the visit cannot cancel it; OrielAction then fires nothing.
+// A new tab opens inside the click, from OrielAction.
+function drawn(node: OrielNode): OrielNode {
+    const props = (node.props ?? {}) as StoredActionProps;
+
+    if (!writes(node) || props.url === undefined || props.urlInNewTab === true) {
+        return node;
+    }
+
+    const { url: _url, ...rest } = node.props ?? {};
+
+    return { ...node, props: rest };
+}
+
+// v5's `getAlpineClickHandler()` order: close, then markAsRead, then markAsUnread.
+function runStored(id: string, node: OrielNode): void {
+    const props = (node.props ?? {}) as StoredActionProps;
+
+    if (!writes(node) || shared.value === null || shared.value === undefined) {
+        return;
+    }
+
+    const url = props.url;
+    const onFinish = url === undefined || props.urlInNewTab === true ? undefined : () => router.visit(url);
+
+    if (props.close === true) {
+        close(id, onFinish);
+
+        return;
+    }
+
+    const target = props.markAsRead === true ? shared.value.urls.markAsRead : shared.value.urls.markAsUnread;
+    router.post(target.replace("{id}", encodeURIComponent(id)), {}, { ...visit, ...(onFinish === undefined ? {} : { onFinish }) });
 }
 </script>
 
@@ -148,6 +195,9 @@ function close(id: string): void {
                         <p v-if="item.title !== undefined" class="text-sm font-medium">{{ item.title }}</p>
                         <p v-if="item.body !== undefined" class="text-muted-foreground text-sm">{{ item.body }}</p>
                         <p class="text-muted-foreground text-xs">{{ item.date }}</p>
+                        <div v-if="item.actions !== undefined" class="flex flex-wrap items-center gap-3 text-sm" data-slot="shell-notification-actions">
+                            <OrielAction v-for="(action, index) in item.actions" :key="action.key ?? index" :node="drawn(action)" class="h-auto p-0" @dispatched="runStored(item.id, action)" />
+                        </div>
                     </div>
                     <Button
                         variant="ghost"

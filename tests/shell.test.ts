@@ -9,6 +9,7 @@ const hoisted = vi.hoisted(() => ({
     post: vi.fn(),
     delete: vi.fn(),
     reload: vi.fn(),
+    visit: vi.fn(),
 }));
 
 vi.mock("@inertiajs/vue3", async () => {
@@ -16,7 +17,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
     return {
         usePage: () => hoisted.page,
-        router: { reload: hoisted.reload, visit: () => undefined, post: hoisted.post, delete: hoisted.delete },
+        router: { reload: hoisted.reload, visit: hoisted.visit, post: hoisted.post, delete: hoisted.delete },
         http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: '{"groups":[]}', headers: {} }) }) },
         // Inertia's Link draws an anchor carrying its attributes; the visit itself is not under test.
         Link: define({ props: { href: { type: String, required: true } }, setup: (props, { slots }) => () => render("a", { href: props.href }, slots.default?.()) }),
@@ -681,13 +682,20 @@ describe("the user menu (ADR-0169)", () => {
 });
 
 describe("the database notifications panel (ADR-0169)", () => {
-    const urls = { markAllAsRead: "/oriel/notifications/mark-all-as-read", clear: "/oriel/notifications", close: "/oriel/notifications/{id}" };
+    const urls = {
+        markAllAsRead: "/oriel/notifications/mark-all-as-read",
+        clear: "/oriel/notifications",
+        close: "/oriel/notifications/{id}",
+        markAsRead: "/oriel/notifications/{id}/mark-as-read",
+        markAsUnread: "/oriel/notifications/{id}/mark-as-unread",
+    };
     const stored = (notifications: unknown[], unread: number, polling?: string) => ({ orielNavigation: navigation, orielDatabaseNotifications: { unread, notifications, urls, ...(polling === undefined ? {} : { polling }) } });
 
     beforeEach(() => {
         hoisted.post.mockClear();
         hoisted.delete.mockClear();
         hoisted.reload.mockClear();
+        hoisted.visit.mockClear();
     });
 
     async function openPanel(): Promise<Element> {
@@ -738,6 +746,51 @@ describe("the database notifications panel (ADR-0169)", () => {
         expect(panel.querySelector('[data-slot="shell-notifications-empty"]')?.textContent).toContain("No notifications");
         expect(panel.querySelector('[data-slot="shell-notifications-empty"]')?.textContent).toContain("Please check again later.");
         expect(panel.querySelector('[data-slot="shell-notifications-clear"]')).toBeNull();
+    });
+
+    it("draws a stored notification's actions and runs v5's close, markAsRead and markAsUnread through the reader's own routes", async () => {
+        const action = (label: string, props: Record<string, unknown>) => ({ type: "action", props: { label, variant: "link", ...props } });
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+        shell({}, {}, stored([{
+            id: "n1",
+            title: "New order",
+            unread: true,
+            date: "now",
+            actions: [
+                action("View", { url: "/shop/orders/1", markAsRead: true }),
+                action("Hide", { close: true, markAsRead: true }),
+                action("Unread", { markAsUnread: true }),
+                action("Open", { url: "/shop/orders/1" }),
+                action("Tab", { url: "/files/1", urlInNewTab: true, markAsRead: true }),
+            ],
+        }], 1));
+        const panel = await openPanel();
+        const button = (label: string) => [...panel.querySelectorAll<HTMLElement>('[data-slot="shell-notification-actions"] button')].find((element) => element.textContent?.trim() === label)!;
+
+        button("View").click();
+        expect(hoisted.post).toHaveBeenLastCalledWith("/oriel/notifications/n1/mark-as-read", {}, expect.objectContaining({ preserveState: true }));
+        expect(hoisted.visit).not.toHaveBeenCalled();
+        (hoisted.post.mock.lastCall![2] as { onFinish: () => void }).onFinish();
+        expect(hoisted.visit).toHaveBeenCalledWith("/shop/orders/1");
+
+        // v5's click handler: close wins over markAsRead, and closing deletes the row.
+        button("Hide").click();
+        expect(hoisted.delete).toHaveBeenLastCalledWith("/oriel/notifications/n1", expect.objectContaining({ preserveState: true }));
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+
+        button("Unread").click();
+        expect(hoisted.post).toHaveBeenLastCalledWith("/oriel/notifications/n1/mark-as-unread", {}, expect.anything());
+
+        hoisted.visit.mockClear();
+        button("Open").click();
+        expect(hoisted.visit).toHaveBeenCalledWith("/shop/orders/1");
+        expect(hoisted.post).toHaveBeenCalledTimes(2);
+
+        // A new tab opens inside the click, so no blocker eats it, and the write runs beside it.
+        button("Tab").click();
+        expect(open).toHaveBeenCalledWith("/files/1", "_blank", "noopener");
+        expect(hoisted.post).toHaveBeenLastCalledWith("/oriel/notifications/n1/mark-as-read", {}, expect.not.objectContaining({ onFinish: expect.anything() }));
+        open.mockRestore();
     });
 
     it("polls the shared prop alone at the server's interval", async () => {
