@@ -177,8 +177,10 @@ describe("below the sm breakpoint", () => {
 
     it("keeps each summary value under its own header, the columns it has no value for drawn hidden", () => {
         stubViewport(390);
+        // Seats has no value between two that do, so a dropped cell would move Plan's value under Seats.
         const wrapper = table({
-            summaries: [{ heading: "Total", values: { plan: "2" } }],
+            columns: [{ key: "name", label: "Name" }, { key: "email", label: "Email" }, { key: "seats", label: "Seats" }, { key: "plan", label: "Plan" }],
+            summaries: [{ heading: "Total", values: { email: "3", plan: "2" } }],
             toolbarActions: [{ type: "bulk-action", props: { label: "Archive", action: "/members/archive" } }],
             recordActions: [{ type: "action", props: { label: "Edit", url: "/members/{key}/edit" } }],
         });
@@ -200,6 +202,7 @@ describe("below the sm breakpoint", () => {
         };
 
         expect(cells.reduce((total, cell) => total + Number(cell.attributes("colspan") ?? 1), 0)).toBe(headers.length);
+        expect(headers[columnOf(wrapper.get('tfoot [data-oriel-summary-key="email"]').element)]).toBe("Email");
         expect(headers[columnOf(wrapper.get('tfoot [data-oriel-summary-key="plan"]').element)]).toBe("Plan");
     });
 
