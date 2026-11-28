@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils";
 import { defineComponent, h, nextTick, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
+const hoisted = vi.hoisted(() => ({ forms: [] as unknown[], page: { props: {} as Record<string, unknown> } }));
 
 vi.mock("@inertiajs/vue3", async () => {
     const { makeStubForm } = await import("./oriel-form-stub");
@@ -17,7 +17,7 @@ vi.mock("@inertiajs/vue3", async () => {
         // The form resolves the shared failure messages in setup, so a form mounted outside a real
         // Inertia page still needs a page object (orielErrorMessages falls back to the English
         // defaults when the bag is absent).
-        usePage: () => ({ props: {} }),
+        usePage: () => hoisted.page,
     };
 });
 
@@ -51,6 +51,7 @@ function currentForm(): StubForm {
 
 beforeEach(() => {
     hoisted.forms.length = 0;
+    hoisted.page.props = {};
 });
 
 describe("OrielForm", () => {
@@ -222,6 +223,31 @@ describe("OrielForm inside a modal", () => {
         await wrapper.find("form").trigger("submit");
 
         expect(context.close).not.toHaveBeenCalled();
+    });
+
+    // An action lifecycle hook's halt() answers on the success branch with `oriel.halted`
+    // (ADR-0166): the modal stays open with what the reader typed, and reports no success.
+    it("keeps the modal open, unreset and unreported, when the response follows a halt", async () => {
+        const context = { ...makeContext(), succeeded: vi.fn() };
+        const wrapper = renderModalForm(context, {
+            type: "form",
+            props: { action: "/x", resetOnSuccess: true },
+            children: [{ type: "text-input", props: { name: "name", default: "Ada" } }],
+        });
+        const form = currentForm();
+        form.name = "Grace";
+        hoisted.page.props = { oriel: { halted: true } };
+
+        await wrapper.find("form").trigger("submit");
+
+        expect(context.close).not.toHaveBeenCalled();
+        expect(context.succeeded).not.toHaveBeenCalled();
+        expect(form.name).toBe("Grace");
+
+        hoisted.page.props = {};
+        await wrapper.find("form").trigger("submit");
+
+        expect(context.close).toHaveBeenCalledOnce();
     });
 
     it("keeps the modal open when the submit fails validation", async () => {

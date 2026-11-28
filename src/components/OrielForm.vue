@@ -8,7 +8,7 @@ export default {
 </script>
 
 <script setup lang="ts">
-import { router, useForm } from "@inertiajs/vue3";
+import { router, useForm, usePage } from "@inertiajs/vue3";
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -1215,6 +1215,7 @@ const { holding, submitQueued, sendWhenArrived } = useOrielFormDeferHold({
 // modal itself (all-or-nothing); this is the per-submit sibling it could
 // never be.
 const keepOpenThisSubmit = ref(false);
+const page = usePage();
 
 // A second submit in the footer, as in v5, is this form's own submit with its press's extras
 // and keep-open choice, refused while one is already on its way, a submit still queued behind
@@ -1410,6 +1411,11 @@ function sendSubmit(done: () => void): void {
 
             const another = keepOpenThisSubmit.value;
             keepOpenThisSubmit.value = false;
+
+            // An action hook's halt() (ADR-0166): v5 keeps the modal open and reports no success.
+            if ((page.props.oriel as { halted?: boolean } | undefined)?.halted === true) {
+                return;
+            }
 
             // Reported before the close decision so it runs under keepOpen too:
             // a create-another loop that also deselects still deselects, and
