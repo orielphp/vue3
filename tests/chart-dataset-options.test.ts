@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import OrielChart from "@/components/OrielChart.vue";
 
@@ -31,7 +31,8 @@ vi.mock("@/lib/chart", async (importOriginal) => ({
 async function drawnDatasets(datasets: unknown[], type = "bar", labels = ["A", "B"]): Promise<Array<Record<string, unknown>>> {
     hoisted.configs.length = 0;
     mount(OrielChart, { props: { heading: "Revenue", type, labels, datasets: datasets as never } });
-    await flushPromises();
+    // The draw awaits chart.js' colour helpers, a real dynamic import, beside the mocked constructor.
+    await vi.waitUntil(() => hoisted.configs.length > 0);
 
     return hoisted.configs[0]?.data.datasets ?? [];
 }
@@ -72,10 +73,36 @@ describe("a dataset's outline (ADR-0161 member 2)", () => {
         expect(drawn!.borderColor).toBe("#123456");
     });
 
-    it("outlines a series in its own backgroundColor, not the primary colour", async () => {
-        const [drawn] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { backgroundColor: "#abcdef" } }]);
+    // v5's normalizeDatasets: a bar darkens its own fill, a scatter copies it, and any other type keeps the
+    // series colour, so a translucent area fill never thins the line drawn over it.
+    it.each([
+        ["bar", "rgb(171, 205, 239)", "rgb(102, 164, 226)", "rgb(68, 144, 219)"],
+        ["scatter", "rgb(171, 205, 239)", "rgb(171, 205, 239)", undefined],
+        ["line", "rgba(59, 130, 246, 0.1)", "token:primary", undefined],
+        ["radar", "rgba(59, 130, 246, 0.1)", "token:primary", undefined],
+        ["bubble", "rgba(59, 130, 246, 0.1)", "token:primary", undefined],
+    ])("outlines a %s series given only a backgroundColor as v5 does", async (type, backgroundColor, borderColor, hoverBorderColor) => {
+        const [drawn] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { backgroundColor } }], type);
 
-        expect(drawn!.borderColor).toBe("#abcdef");
+        expect(drawn!.backgroundColor).toBe(backgroundColor);
+        expect(drawn!.borderColor).toBe(borderColor);
+        expect(drawn!.hoverBorderColor).toBe(hoverBorderColor);
+    });
+
+    it("darkens each of a bar series' own fills", async () => {
+        const [drawn] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { backgroundColor: ["rgb(171, 205, 239)", "rgb(171, 205, 239)"] } }]);
+
+        expect(drawn!.borderColor).toEqual(["rgb(102, 164, 226)", "rgb(102, 164, 226)"]);
+    });
+
+    it.each(["line", "scatter"])("fills a %s series' points with its outline, and keeps the series' own", async (type) => {
+        const [plain] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { borderColor: "#123456" } }], type);
+        const [own] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { borderColor: "#123456", pointBackgroundColor: "#654321" } }], type);
+        const [bars] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { borderColor: "#123456" } }]);
+
+        expect(plain!.pointBackgroundColor).toBe("#123456");
+        expect(own!.pointBackgroundColor).toBe("#654321");
+        expect(bars).not.toHaveProperty("pointBackgroundColor");
     });
 
     it("outlines slices in the surface colour behind them, as v5 does, and a bar series in its own colour, the positive control", async () => {

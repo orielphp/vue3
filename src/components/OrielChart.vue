@@ -126,12 +126,13 @@ async function draw(): Promise<void> {
     }
 
     let Chart;
+    let color;
 
     try {
         // Guarded around the whole construction, not only the import: a throw inside an async
         // draw() is an unhandled rejection, and a silently blank canvas passes presence, axe and
         // the data table alike.
-        Chart = await loadChart();
+        [Chart, { color }] = await Promise.all([loadChart(), import("chart.js/helpers")]);
     } catch {
         // chart.js is an optional peer dependency; without it the table remains.
         unavailable.value = true;
@@ -156,21 +157,42 @@ async function draw(): Promise<void> {
             : chartColorValue(box, dataset.color ?? CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length]),
     );
 
+    const type = props.type ?? "bar";
+    const darken = (value: unknown, amount: number): unknown => {
+        if (Array.isArray(value)) {
+            return value.map((entry) => darken(entry, amount));
+        }
+
+        const parsed = typeof value === "string" ? color(value) : undefined;
+
+        return parsed?.valid === true ? parsed.darken(amount).rgbString() : value;
+    };
+
     chart.value = new Chart(element, {
-        type: props.type ?? "bar",
+        type,
         data: {
             labels: props.labels,
-            datasets: series.value.map((dataset, index) => ({
-                borderWidth: 2,
-                tension: 0.3,
-                ...dataset.options,
-                label: dataset.label,
-                data: dataset.data,
-                // As v5: the series' own outline, else slices parted by the card behind them, else
-                // the series' fill, never the primary colour drawn round someone else's fill.
-                borderColor: dataset.options?.borderColor ?? (sliced ? chrome.surface : (dataset.options?.backgroundColor ?? fills[index])),
-                backgroundColor: dataset.options?.backgroundColor ?? fills[index],
-            })),
+            datasets: series.value.map((dataset, index) => {
+                const fill = dataset.options?.backgroundColor;
+                // As v5's normalizeDatasets: the series' own outline, else a bar's own fill darkened
+                // and a scatter's copied, else slices parted by the card behind them, else the
+                // series colour, so a translucent area fill never thins its line.
+                const borderColor = dataset.options?.borderColor ?? (fill !== undefined && type === "bar"
+                    ? darken(fill, 0.2)
+                    : fill !== undefined && type === "scatter" ? fill : (sliced ? chrome.surface : fills[index]));
+
+                return {
+                    borderWidth: 2,
+                    tension: 0.3,
+                    ...(fill !== undefined && type === "bar" ? { hoverBorderColor: darken(fill, 0.3) } : {}),
+                    ...(type === "line" || type === "scatter" ? { pointBackgroundColor: borderColor } : {}),
+                    ...dataset.options,
+                    label: dataset.label,
+                    data: dataset.data,
+                    borderColor,
+                    backgroundColor: fill ?? fills[index],
+                };
+            }),
         },
         options: {
             responsive: true,

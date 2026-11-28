@@ -44,7 +44,7 @@ export default defineConfig({
                 // `import()` stays a bare specifier the host bundler splits into its own chunk,
                 // and optional peers, so a consumer that renders none of these fields installs and
                 // downloads none of them.
-                "chart.js",
+                /^chart\.js(\/|$)/,
                 "easymde",
                 "nouislider",
                 "cropperjs",
