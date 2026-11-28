@@ -1,6 +1,7 @@
+import { router } from "@inertiajs/core";
 import { mount } from "@vue/test-utils";
 import { defineComponent, h, nextTick, ref } from "vue";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useOrielModals } from "@/composables/orielModals";
 import { type MountedRecordAction, useOrielTableMountedAction } from "@/composables/orielTableMountedAction";
 import type { RowActionNode } from "@/lib/rowActions";
@@ -13,6 +14,12 @@ const view: RowActionNode = {
     props: { label: "View", record: "{key}" },
     children: [{ type: "text-entry", props: { name: "name" } }],
 };
+// The core ViewAction reads its record on a mount pass, so it opens only on that pass's answer.
+const viewAfterMount: RowActionNode = {
+    type: "action",
+    key: "read",
+    props: { label: "View", record: "{key}", reactive: "/categories/_oriel/reactive", opensAfterMount: true },
+};
 const ping: RowActionNode = { type: "action", key: "ping", props: { label: "Ping", action: "/ping/{key}", confirm: true } };
 
 function host(answer: MountedRecordAction | undefined) {
@@ -20,7 +27,7 @@ function host(answer: MountedRecordAction | undefined) {
     const wrapper = mount(
         defineComponent({
             setup() {
-                useOrielTableMountedAction(() => mounted.value, () => [view, ping], () => undefined);
+                useOrielTableMountedAction(() => mounted.value, () => [view, viewAfterMount, ping], () => undefined);
 
                 return () => h("div");
             },
@@ -31,6 +38,7 @@ function host(answer: MountedRecordAction | undefined) {
 }
 
 afterEach(() => {
+    vi.restoreAllMocks();
     useOrielModals().closeAll();
     window.history.replaceState(null, "", "/");
 });
@@ -47,6 +55,28 @@ describe("a row action the address opens", () => {
         await nextTick();
 
         expect(stack.value).toHaveLength(1);
+    });
+
+    it("opens an action that reads its record on a mount pass with that pass's answer, as its click does", () => {
+        const post = vi.spyOn(router, "post").mockImplementation(() => {});
+
+        host({ action: "read", row: { _key: "7" } });
+        const { stack } = useOrielModals();
+
+        expect(stack.value).toHaveLength(0);
+        expect(post).toHaveBeenCalledTimes(1);
+
+        const [url, body, options] = post.mock.calls[0] as unknown as [string, Record<string, Record<string, unknown>>, { onBeforeUpdate: (page: unknown) => void; onFinish: () => void }];
+        const answer = { type: "action", key: "read", props: { label: "View", record: "7" }, children: [{ type: "text-entry", props: { name: "name" } }] };
+
+        expect(url).toBe("/categories/_oriel/reactive");
+        expect(Object.values(body)[0]).toMatchObject({ action: "read", record: "7" });
+
+        options.onBeforeUpdate({ props: { actionScope: answer } });
+        options.onFinish();
+
+        expect(stack.value).toHaveLength(1);
+        expect(stack.value[0]?.mounted).toEqual(answer);
     });
 
     it("opens nothing for no answer, an action without a modal, or a key it does not draw", () => {

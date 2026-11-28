@@ -1,5 +1,6 @@
-import { watch, type WatchSource } from "vue";
+import { ref, watch, type WatchSource } from "vue";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
+import { useOrielMount } from "@/composables/orielMount";
 import { findRowAction, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 
 /** The table's `mountedRecordAction`: v5's `?tableAction=` and `?tableActionRecord=`, answered by the server. */
@@ -14,8 +15,9 @@ export const MOUNTED_ACTION_PARAMETERS = ["tableAction", "tableActionRecord"] as
 /**
  * Opens the row action the address names for its record, once per answer, as v5 mounts it on load
  * (core ADR-0168). The server has already refused a missing record, a hidden or disabled action and
- * one without a modal, so the open is the click's. Closing the modal takes the two parameters out
- * of the address with replaceState, not a visit, so a reload does not reopen it.
+ * one without a modal, so the open is the click's, after its mount pass for an action that reads its
+ * record on one (the core ViewAction). Closing the modal takes the two parameters out of the address
+ * with replaceState, not a visit, so a reload does not reopen it.
  */
 export function useOrielTableMountedAction(
     mounted: WatchSource<MountedRecordAction | undefined>,
@@ -23,6 +25,8 @@ export function useOrielTableMountedAction(
     outerRecord: () => string | undefined,
 ): void {
     const modals = useOrielModals();
+    const mount = useOrielMount();
+    const processing = ref(false);
     let opened: string | undefined;
 
     watch(
@@ -39,26 +43,35 @@ export function useOrielTableMountedAction(
             const action = findRowAction(actions(), answer.action);
             const node = action === undefined ? undefined : substituteRowActionKey(action, answer.row._key, outerRecord(), answer.row._actionUrls, answer.row._actionProps);
 
-            if (node === undefined || !opensModal(node) || node.props.opensAfterMount === true) {
+            if (node === undefined || !opensModal(node)) {
                 return;
             }
 
-            const id = modals.open(node, resolvePrefillUrl(node));
-            const stop = watch(
-                () => modals.stack.value.some((modal) => modal.id === id),
-                (open) => {
-                    if (open) {
-                        return;
-                    }
+            if (node.props.opensAfterMount === true) {
+                mount(node, processing, (mountAnswer) => clearOnClose(modals.open(node, undefined, undefined, undefined, undefined, mountAnswer)));
 
-                    stop();
+                return;
+            }
 
-                    const url = new URL(window.location.href);
-                    MOUNTED_ACTION_PARAMETERS.forEach((name) => url.searchParams.delete(name));
-                    window.history.replaceState(window.history.state, "", url.toString());
-                },
-            );
+            clearOnClose(modals.open(node, resolvePrefillUrl(node)));
         },
         { immediate: true },
     );
+
+    function clearOnClose(id: string): void {
+        const stop = watch(
+            () => modals.stack.value.some((modal) => modal.id === id),
+            (open) => {
+                if (open) {
+                    return;
+                }
+
+                stop();
+
+                const url = new URL(window.location.href);
+                MOUNTED_ACTION_PARAMETERS.forEach((name) => url.searchParams.delete(name));
+                window.history.replaceState(window.history.state, "", url.toString());
+            },
+        );
+    }
 }
