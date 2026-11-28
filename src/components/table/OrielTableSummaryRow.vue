@@ -54,12 +54,11 @@ function headingSpan(): number {
 
 /**
  * The columns that render their own summary cell: everything after the heading's span. One with no
- * value renders an empty cell, which is what absence on the wire means.
+ * value renders an empty cell, which is what absence on the wire means; stacked, it is drawn hidden,
+ * so each value keeps the header of its own column.
  */
 function tailColumns(): SummaryColumn[] {
-    const tail = props.columns.slice(headingSpan());
-
-    return stacked.value ? tail.filter((column) => entriesFor(column.key).length > 0) : tail;
+    return props.columns.slice(headingSpan());
 }
 
 /**
@@ -107,11 +106,12 @@ function alignClass(column: SummaryColumn): string[] {
     <TableRow v-if="!stacked || hasDrawnValue()" class="hover:bg-transparent" :class="stacked ? 'block px-4 py-2' : undefined">
         <!--
           The selection and row-action cells mirror the body's so the columns line up. Empty
-          rather than absent: a missing cell would shift every summary one column left.
+          rather than absent: a missing cell would shift every summary one column left, under the
+          stacked table's hidden header row too, where they are drawn hidden.
         -->
-        <TableCell v-if="actionsBeforeCells && !stacked" class="w-0" />
-        <TableCell v-if="hasSelection && !stacked" class="w-10" />
-        <TableCell v-if="actionsBeforeColumns && !stacked" class="w-0" />
+        <TableCell v-if="actionsBeforeCells" :class="stacked ? 'sr-only' : 'w-0'" />
+        <TableCell v-if="hasSelection" :class="stacked ? 'sr-only' : 'w-10'" />
+        <TableCell v-if="actionsBeforeColumns" :class="stacked ? 'sr-only' : 'w-0'" />
         <th
             v-if="headingIsRowHeader"
             scope="row"
@@ -141,17 +141,17 @@ function alignClass(column: SummaryColumn): string[] {
         <TableCell
             v-for="column in tailColumns()"
             :key="column.key"
-            :class="stacked ? 'block px-0 py-1' : alignClass(column)"
+            :class="stacked ? (entriesFor(column.key).length > 0 ? 'block px-0 py-1' : 'sr-only') : alignClass(column)"
             data-oriel-summary-cell
             :data-oriel-summary-key="column.key"
         >
-            <div v-if="stacked" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
+            <div v-if="stacked && entriesFor(column.key).length > 0" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
                 {{ column.label ?? column.key }}
             </div>
             <div v-for="entry in entriesFor(column.key)" :key="entry.label ?? entry.value">
                 <span v-if="entry.label" class="text-muted-foreground mr-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </TableCell>
-        <TableCell v-if="hasRecordActions && !actionsBeforeCells && !actionsBeforeColumns && !stacked" />
+        <TableCell v-if="hasRecordActions && !actionsBeforeCells && !actionsBeforeColumns" :class="stacked ? 'sr-only' : undefined" />
     </TableRow>
 </template>

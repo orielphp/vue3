@@ -172,7 +172,35 @@ describe("below the sm breakpoint", () => {
         const footer = wrapper.find("tfoot");
 
         expect([...footer.findAll('[data-slot="table-cell-label"]')].map((label) => label.text())).toEqual(["Plan"]);
-        expect(footer.findAll("[data-oriel-summary-cell]").length).toBe(1);
+        expect(footer.findAll("[data-oriel-summary-cell]:not(.sr-only)").length).toBe(1);
+    });
+
+    it("keeps each summary value under its own header, the columns it has no value for drawn hidden", () => {
+        stubViewport(390);
+        const wrapper = table({
+            summaries: [{ heading: "Total", values: { plan: "2" } }],
+            toolbarActions: [{ type: "bulk-action", props: { label: "Archive", action: "/members/archive" } }],
+            recordActions: [{ type: "action", props: { label: "Edit", url: "/members/{key}/edit" } }],
+        });
+        const headers = wrapper.get('[data-slot="table-stacked-header-row"]').findAll("th").map((cell) => cell.text());
+        const cells = wrapper.get("tfoot tr").findAll("td, th");
+        // Each cell's column is where its colspan run starts, as the table model counts it.
+        const columnOf = (target: Element): number => {
+            let column = 0;
+
+            for (const cell of cells) {
+                if (cell.element === target) {
+                    return column;
+                }
+
+                column += Number(cell.attributes("colspan") ?? 1);
+            }
+
+            return -1;
+        };
+
+        expect(cells.reduce((total, cell) => total + Number(cell.attributes("colspan") ?? 1), 0)).toBe(headers.length);
+        expect(headers[columnOf(wrapper.get('tfoot [data-oriel-summary-key="plan"]').element)]).toBe("Plan");
     });
 
     it("draws no summary row whose every value sits in a column that is not drawn, and draws it from the width that has one", () => {
