@@ -22,7 +22,8 @@ export interface OrielFormContext {
      * collection asks for it after a removal, which changes what every remaining row's siblings
      * hold (ADR-0158). Optional so a forwarding context need not invent one.
      */
-    reevaluate?(): void;
+    /** A round trip naming `name` as the field that changed, or naming none. */
+    reevaluate?(name?: string): void;
     /**
      * A click on an action whose closure writes this form's state: the form's re-evaluation naming
      * the action, and the item (field and position) an item action was clicked in. Optional so a

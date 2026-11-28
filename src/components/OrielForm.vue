@@ -838,7 +838,7 @@ const context: OrielFormContext = {
         onLiveChange(name);
         onSaveChange(name);
     },
-    reevaluate: () => reevaluate(null),
+    reevaluate: (name) => reevaluate(name ?? null),
     callAction: (action, item) => reevaluate(null, { action, ...(item === undefined ? {} : { field: item.field, item: item.index }) }),
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
     // Aggregates a compound field's own error with any dotted child errors

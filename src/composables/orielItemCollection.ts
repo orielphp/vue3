@@ -192,6 +192,22 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         model.value = committedRows();
     }
 
+    /**
+     * An add, clone, delete or reorder: v5 runs these as server actions that call the field's
+     * afterStateUpdated(), so a field marked `liveItems` sends its own round trip after each.
+     */
+    function commitItems(): boolean {
+        commit();
+
+        if (options.node().props?.liveItems !== true) {
+            return false;
+        }
+
+        parent?.reevaluate?.(field.value);
+
+        return true;
+    }
+
     function snapshot(): void {
         submittedOrder.value = items.value.map((item) => item.id);
         // The notices name items that are gone, so the next response cannot speak for them and
@@ -392,7 +408,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
         items.value = [...items.value, itemFrom(template, false)];
         rows.value = [...rows.value, row ?? options.newRow(template)];
-        commit();
+        commitItems();
     }
 
     /**
@@ -419,7 +435,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
             row ?? options.newRow(template),
             ...rows.value.slice(position + 1),
         ];
-        commit();
+        commitItems();
     }
 
     function duplicateItem(position: number): void {
@@ -444,7 +460,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         // Deep, not shallow: a shallow copy would leave a duplicated Builder block sharing its
         // `data` object with the original, so editing the copy rewrote it (see deepCloneRow).
         rows.value = [...rows.value.slice(0, position + 1), deepCloneRow(row), ...rows.value.slice(position + 1)];
-        commit();
+        commitItems();
     }
 
     function removeItem(position: number): void {
@@ -459,11 +475,10 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         claimOrphans(nextItems);
         items.value = nextItems;
         rows.value = rows.value.filter((_, index) => index !== position);
-        commit();
 
         // A removal changes every remaining row's siblings, which a live field's server-computed
-        // state may read (ADR-0158).
-        if (collectLiveModifiers(options.node()).size > 0) {
+        // state may read (ADR-0158); the field's own round trip already re-evaluates them.
+        if (!commitItems() && collectLiveModifiers(options.node()).size > 0) {
             parent?.reevaluate?.();
         }
     }
@@ -486,7 +501,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         nextRows.splice(to, 0, row);
         items.value = nextItems;
         rows.value = nextRows;
-        commit();
+        commitItems();
     }
 
     /** The reorder itself, driven by item id so it never reads a DOM position. */
@@ -506,7 +521,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
 
         items.value = ordered.map((position) => items.value[position]!);
         rows.value = ordered.map((position) => rows.value[position]!);
-        commit();
+        commitItems();
     }
 
     /**

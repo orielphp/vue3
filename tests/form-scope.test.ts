@@ -722,3 +722,55 @@ describe("a form a host mounted by hand", () => {
         expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual" }]);
     });
 });
+
+// v5 runs a repeater's afterStateUpdated() from its add, clone, delete and reorder actions (core
+// RepeaterStateHookTest); a live repeater's round trip names the repeater on each.
+describe("a repeater's own round trip on add and delete", () => {
+    function repeaterForm(flag: Record<string, boolean> = { liveItems: true }): OrielNode {
+        const item = (title: string): OrielNode => ({
+            type: "repeater-item",
+            children: [{ type: "text-input", props: { name: "items.*.title", label: "Title", default: title } }],
+        });
+
+        return {
+            type: "form",
+            props: { action: "/expenses", reactive: PLAN_URL, submitLabel: "Save" },
+            children: [
+                {
+                    type: "repeater",
+                    props: { name: "items", label: "Items", ...flag, addActionLabel: "Add item", default: [{ title: "A" }, { title: "B" }], translations: { remove: "Remove item :position" } },
+                    slots: { template: [item("")] },
+                    children: [item("A"), item("B")],
+                },
+                { type: "text-input", props: { name: "total", label: "Total" } },
+            ],
+        };
+    }
+
+    it("sends nothing for a repeater with no afterStateUpdated", async () => {
+        const wrapper = mountTree(page([repeaterForm({})]));
+
+        await wrapper.findAll("button").find((button) => button.text() === "Add item")!.trigger("click");
+        await settle();
+
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(wrapper.findAll('button[aria-label^="Remove item"]')).toHaveLength(3);
+    });
+
+    it("names the repeater when a row is added, and again when one is deleted", async () => {
+        const wrapper = mountTree(page([repeaterForm()]));
+
+        await wrapper.findAll("button").find((button) => button.text() === "Add item")!.trigger("click");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+        expect(postBody(0)).toMatchObject({ updated: "items" });
+        expect((postBody(0).state as { items: unknown[] }).items).toHaveLength(3);
+
+        await answer(0, null);
+        await wrapper.find('button[aria-label="Remove item 1"]').trigger("click");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(2));
+
+        expect(postBody(1)).toMatchObject({ updated: "items" });
+        expect((postBody(1).state as { items: unknown[] }).items).toHaveLength(2);
+    });
+});

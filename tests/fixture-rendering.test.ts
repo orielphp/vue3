@@ -612,6 +612,13 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.findAll('[data-slot="sub-navigation-item"]')).toHaveLength(3);
         expect(wrapper.findAll('[aria-current="page"]').map((link) => link.text())).toEqual(["Edit"]);
     },
+    "nodes/repeater-live-items.json": () => {
+        // liveItems changes no drawing: the add, delete, clone and reorder send the field's own
+        // round trip, asserted in form-scope.test.ts.
+        const wrapper = mount(OrielNodeRenderer, { props: { node: { type: "form", props: { action: "/x" }, children: [loadFixture<OrielNode>("nodes/repeater-live-items.json")] } } });
+
+        expect(wrapper.findAll("button").some((button) => button.text() === "Add item")).toBe(true);
+    },
     "nodes/section-uncontained.json": () => {
         const node = loadFixture<OrielNode>("nodes/section-uncontained.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
