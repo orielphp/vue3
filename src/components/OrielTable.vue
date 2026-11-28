@@ -1326,19 +1326,21 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                   header row, with no column scope.
 
                   The leading selection cell and trailing actions cell mirror the data row's
-                  counts, so the row stays aligned. Columns-layout mode never reaches this
-                  template.
+                  counts, so the row stays aligned. Stacked, they and the cells of columns with no
+                  search are drawn visually hidden, so each cell stays under its column's header
+                  in the hidden header row (axe th-has-data-cells). Columns-layout mode never
+                  reaches this template.
                 -->
                 <TableRow v-if="hasColumnSearch" data-slot="table-column-search-row" :class="isStacked ? 'block px-4 py-2' : undefined">
-                    <TableCell v-if="actionsBeforeCells && !isStacked" class="w-0" />
-                    <TableCell v-if="hasLeadingCell && !isStacked" class="w-10" />
-                    <TableCell v-if="actionsBeforeColumns && !isStacked" class="w-0" />
+                    <TableCell v-if="actionsBeforeCells" :class="isStacked ? 'sr-only' : 'w-0'" />
+                    <TableCell v-if="hasLeadingCell" :class="isStacked ? 'sr-only' : 'w-10'" />
+                    <TableCell v-if="actionsBeforeColumns" :class="isStacked ? 'sr-only' : 'w-0'" />
                     <TableCell
-                        v-for="column in visibleColumns.filter((column) => !isStacked || column.individuallySearchable)"
+                        v-for="column in visibleColumns"
                         :key="`search-${column.key}`"
-                        :class="isStacked ? 'block p-0 pb-2' : undefined"
+                        :class="isStacked ? (column.individuallySearchable ? 'block p-0 pb-2' : 'sr-only') : undefined"
                     >
-                        <div v-if="isStacked" class="pb-1 text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
+                        <div v-if="isStacked && column.individuallySearchable" class="pb-1 text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
                             {{ column.label ?? column.key }}
                         </div>
                         <OrielTableColumnSearch
@@ -1350,7 +1352,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :set-column-search="setColumnSearch"
                         />
                     </TableCell>
-                    <TableCell v-if="actionsAfterColumns && !isStacked" />
+                    <TableCell v-if="actionsAfterColumns" :class="isStacked ? 'sr-only' : undefined" />
                 </TableRow>
             </TableHeader>
             <TableBody ref="bodyRef" :class="isStacked ? 'block whitespace-normal' : undefined">

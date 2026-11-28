@@ -236,15 +236,18 @@ describe("below the sm breakpoint", () => {
         expect(labelsOf(wrapper.findAll('tbody [data-slot="table-row"]')[0]!)).toEqual(["Name", "Plan"]);
     });
 
-    it("draws the stacked search row with a label per input and no spacer cells", () => {
+    it("draws the stacked search row with a label per input, its other cells visually hidden so each keeps its column's header", () => {
         stubViewport(390);
         const wrapper = table({
             columns: [{ key: "name", label: "Name", searchable: true, individuallySearchable: true }, { key: "email", label: "Email" }],
+            bulkActions: [{ type: "action", props: { label: "Delete", key: "delete" } }],
+            recordActions: [{ type: "action", props: { label: "Edit", key: "edit" } }],
         });
         const searchRow = wrapper.find('[data-slot="table-column-search-row"]');
+        const cells = searchRow.findAll("td");
 
-        expect(searchRow.findAll("td").length).toBe(1);
-        expect(searchRow.find('[data-slot="table-cell-label"]').text()).toBe("Name");
+        expect(cells.length).toBe(wrapper.findAll('[data-slot="table-stacked-header-row"] th').length);
+        expect(cells.filter((cell) => !cell.classes().includes("sr-only")).map((cell) => cell.find('[data-slot="table-cell-label"]').text())).toEqual(["Name"]);
     });
 });
 
