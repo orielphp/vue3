@@ -27,6 +27,7 @@ import OrielRadio from "@/components/OrielRadio.vue";
 import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielCallout from "@/components/OrielCallout.vue";
+import OrielSubNavigation from "@/components/OrielSubNavigation.vue";
 import OrielEmptyState from "@/components/OrielEmptyState.vue";
 import OrielIcon from "@/components/OrielIcon.vue";
 import OrielImage from "@/components/OrielImage.vue";
@@ -214,6 +215,8 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // A callout's status is free-form on the wire; the server resolves the colour, the default
         // icon and the announcement.
         callout: OrielCallout,
+        // A record page's sibling pages around its content (v5's record sub navigation).
+        "sub-navigation": OrielSubNavigation,
         // Not the table's empty state, which is chrome on the table and knows whether it is
         // filtered; this one is a node an author places.
         "empty-state": OrielEmptyState,

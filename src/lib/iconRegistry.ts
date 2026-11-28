@@ -14,6 +14,7 @@ import {
     Hash,
     Inbox,
     Info,
+    Layers,
     ListFilter,
     Mail,
     OctagonX,
@@ -97,6 +98,8 @@ const registry: Record<string, Component> = {
     copy: Copy,
     plus: Plus,
     upload: Upload,
+    // A related records page's default glyph in a record's sub navigation, v5's RectangleStack.
+    layers: Layers,
 };
 
 /**

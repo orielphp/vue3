@@ -26,6 +26,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
         // with no Inertia app, the not-arrived state of a first paint.
         Deferred: actual.Deferred,
         WhenVisible: actual.WhenVisible,
+        // The real Link: a sub navigation's items are anchors it draws.
+        Link: actual.Link,
         useForm: (method: string, url: string, data: Record<string, unknown>) => {
             const form = makeStubForm(method, url, data);
             hoisted.forms.push(form);
@@ -589,6 +591,27 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(grid.classes()).not.toContain("gap-4");
     },
 
+    "nodes/sub-navigation.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/sub-navigation.json") } });
+
+        expect(wrapper.find('[data-slot="sub-navigation"]').attributes("data-position")).toBe("start");
+        expect(wrapper.findAll('[data-slot="sub-navigation-item"]')).toHaveLength(3);
+        expect(wrapper.findAll('[aria-current="page"]').map((link) => link.text())).toEqual(["Edit"]);
+    },
+    "nodes/sub-navigation-top.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/sub-navigation-top.json") } });
+
+        expect(wrapper.find('[data-slot="sub-navigation"]').attributes("data-position")).toBe("top");
+        expect(wrapper.findAll('[data-slot="sub-navigation-item"]')).toHaveLength(3);
+        expect(wrapper.findAll('[aria-current="page"]').map((link) => link.text())).toEqual(["Edit"]);
+    },
+    "nodes/sub-navigation-end.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/sub-navigation-end.json") } });
+
+        expect(wrapper.find('[data-slot="sub-navigation"]').attributes("data-position")).toBe("end");
+        expect(wrapper.findAll('[data-slot="sub-navigation-item"]')).toHaveLength(3);
+        expect(wrapper.findAll('[aria-current="page"]').map((link) => link.text())).toEqual(["Edit"]);
+    },
     "nodes/section-uncontained.json": () => {
         const node = loadFixture<OrielNode>("nodes/section-uncontained.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
