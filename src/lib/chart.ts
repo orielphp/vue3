@@ -46,7 +46,7 @@ export function registerChartPlugins(...additions: unknown[]): void {
  * one import and one registration.
  */
 export function loadChart(): Promise<ChartConstructor> {
-    loading ??= import("chart.js").then((module) => {
+    loading ??= import("@/lib/chartRuntime").then((module) => {
         const {
             Chart,
             BarController,

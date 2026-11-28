@@ -132,7 +132,7 @@ async function draw(): Promise<void> {
         // Guarded around the whole construction, not only the import: a throw inside an async
         // draw() is an unhandled rejection, and a silently blank canvas passes presence, axe and
         // the data table alike.
-        [Chart, { color }] = await Promise.all([loadChart(), import("chart.js/helpers")]);
+        [Chart, { color }] = await Promise.all([loadChart(), import("@/lib/chartRuntime")]);
     } catch {
         // chart.js is an optional peer dependency; without it the table remains.
         unavailable.value = true;

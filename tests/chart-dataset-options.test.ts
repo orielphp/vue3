@@ -89,6 +89,27 @@ describe("a dataset's outline (ADR-0161 member 2)", () => {
         expect(drawn!.hoverBorderColor).toBe(hoverBorderColor);
     });
 
+    // v5's own helper does the darkening, so every format it parses gets v5's result; the values are
+    // what chart.js/helpers' color() gives. A token is resolved to its value at draw time, as the
+    // playground's hsl() palette is; an unresolved var() is left as it is, as v5 leaves it.
+    it.each([
+        ["three digit hex", "#fff", "rgb(204, 204, 204)", "rgb(179, 179, 179)"],
+        ["six digit hex", "#3b82f6", "rgb(11, 96, 233)", "rgb(9, 84, 204)"],
+        ["eight digit hex", "#3b82f680", "rgba(11, 96, 233, 0.5)", "rgba(9, 84, 204, 0.5)"],
+        ["rgb", "rgb(59, 130, 246)", "rgb(11, 96, 233)", "rgb(9, 84, 204)"],
+        ["rgba", "rgba(59, 130, 246, 0.1)", "rgba(11, 96, 233, 0.1)", "rgba(9, 84, 204, 0.1)"],
+        ["space separated rgb", "rgb(59 130 246 / 10%)", "rgba(11, 96, 233, 0.1)", "rgba(9, 84, 204, 0.1)"],
+        ["hsl", "hsl(217, 91%, 60%)", "rgb(11, 96, 234)", "rgb(9, 84, 205)"],
+        ["hsla", "hsla(217, 91%, 60%, 0.5)", "rgba(11, 96, 234, 0.5)", "rgba(9, 84, 205, 0.5)"],
+        ["a resolved hsl token", "hsl(0 0% 9%)", "rgb(18, 18, 18)", "rgb(16, 16, 16)"],
+        ["a resolved oklch token", "oklch(0.623 0.214 259.815)", "rgb(0, 95, 238)", "rgb(0, 83, 209)"],
+        ["an unresolved var()", "var(--chart-1)", "var(--chart-1)", "var(--chart-1)"],
+    ])("darkens a bar's %s fill as v5 does", async (_format, backgroundColor, borderColor, hoverBorderColor) => {
+        const [drawn] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { backgroundColor } }]);
+
+        expect([drawn!.borderColor, drawn!.hoverBorderColor]).toEqual([borderColor, hoverBorderColor]);
+    });
+
     it("darkens each of a bar series' own fills", async () => {
         const [drawn] = await drawnDatasets([{ label: "Revenue", data: [1, 2], options: { backgroundColor: ["rgb(171, 205, 239)", "rgb(171, 205, 239)"] } }]);
 
