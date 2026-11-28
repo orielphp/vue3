@@ -293,6 +293,12 @@ describe("the default registry", () => {
         expect((registry.resolve("text-input") as { name?: string }).name).not.toBe("OrielLazy");
     });
 
+    it("exports OrielRichEditor as the registry's on demand wrapper, so the entry never imports Tiptap", async () => {
+        const { OrielRichEditor } = await import("@/index");
+
+        expect(OrielRichEditor).toBe(createDefaultRegistry().resolve("rich-editor"));
+    });
+
     it("leaves only the rich editor, whose chunk carries Tiptap, out of the paint time preload", () => {
         const registry = createDefaultRegistry();
 

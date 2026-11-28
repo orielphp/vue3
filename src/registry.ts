@@ -61,7 +61,9 @@ import type { OrielNode } from "./protocol";
  * whose final box their props predict, each in its own chunk with a placeholder of that box. Module
  * level, so every registry shares one load.
  */
-const OrielRichEditor = lazyComponent(() => import("@/components/OrielRichEditor.vue"), richEditorPlaceholder(), { preload: false });
+// Also the public `OrielRichEditor` export, so the entry's static graph never reaches Tiptap. Typed as
+// the editor it draws, which receives every prop through the wrapper.
+export const OrielRichEditor = lazyComponent(() => import("@/components/OrielRichEditor.vue"), richEditorPlaceholder(), { preload: false }) as typeof import("@/components/OrielRichEditor.vue").default;
 const OrielDatePicker = lazyComponent(() => import("@/components/OrielDatePicker.vue"), lineFieldPlaceholder());
 const OrielDateTimePicker = lazyComponent(() => import("@/components/OrielDateTimePicker.vue"), lineFieldPlaceholder());
 const OrielTimePicker = lazyComponent(() => import("@/components/OrielTimePicker.vue"), lineFieldPlaceholder());
