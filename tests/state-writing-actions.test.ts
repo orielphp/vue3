@@ -288,3 +288,46 @@ describe("an action writing form state", () => {
     wrapper.unmount();
   });
 });
+
+describe("a field's own prefix, suffix and hint actions (core ADR-0060 and ADR-0081 amendments)", () => {
+  const copy: OrielNode = { type: "action", key: "copy-cost", props: { label: "Copy to price", writesState: "copy-cost" } };
+  const halve: OrielNode = { type: "action", key: "halve", props: { label: "Halve", writesState: "halve" } };
+  const generate: OrielNode = { type: "action", key: "generate-sku", props: { label: "Generate", writesState: "generate-sku" } };
+  const affixed: OrielNode = {
+    type: "form",
+    props: { action: "/products", reactive: "/products/_oriel/reactive" },
+    children: [
+      { type: "text-input", props: { name: "cost", label: "Cost", default: "12.50", prefix: "$" }, slots: { "prefix-actions": [halve], "suffix-actions": [copy] } },
+      { type: "text-input", props: { name: "price", label: "Price", default: "" } },
+      { type: "text-input", props: { name: "sku", label: "SKU", default: "" }, slots: { "after-label": [generate] } },
+    ],
+  };
+
+  it("draws the affix actions on each side of the control and sends each click as the form's round trip", async () => {
+    const wrapper = mount(OrielNodeRenderer, { props: { node: affixed }, attachTo: document.body });
+    await flushPromises();
+    hoisted.post.mockClear();
+
+    const row = wrapper.get('[data-slot="affixes"]');
+    const order = [...row.element.children].map((child) => child.getAttribute("data-slot") ?? child.tagName);
+    // v5's wrapper puts the actions outermost: prefix actions first, suffix actions last.
+    expect(order).toEqual(["affix-prefix-actions", "affix-prefix", "DIV", "affix-suffix-actions"]);
+
+    for (const [label, key] of [["Copy to price", "copy-cost"], ["Halve", "halve"], ["Generate", "generate-sku"]] as const) {
+      await buttons(wrapper, label)[0]!.trigger("click");
+      await flushPromises();
+      expect(lastBody()).toMatchObject({ updated: null, [REACTIVE_CALL]: { action: key }, state: { cost: "12.50" } });
+    }
+
+    expect(hoisted.post).toHaveBeenCalledTimes(3);
+    wrapper.unmount();
+  });
+
+  it("draws an untuned field's control bare, with no affix row", async () => {
+    const wrapper = mount(OrielNodeRenderer, { props: { node: affixed }, attachTo: document.body });
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-slot="affixes"]')).toHaveLength(1);
+    wrapper.unmount();
+  });
+});

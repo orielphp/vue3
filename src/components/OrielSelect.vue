@@ -547,6 +547,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
           is the only flex child and its geometry is unchanged.
         -->
         <OrielAffixes
+            :slots="node?.slots"
             :prefix="prefix"
             :suffix="suffix"
             :prefix-icon="prefixIcon"

@@ -238,6 +238,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
     >
         <template #control="{ describedBy }">
             <OrielAffixes
+                :slots="node?.slots"
                 :prefix="prefix"
                 :suffix="suffix"
                 :prefix-icon="prefixIcon"
