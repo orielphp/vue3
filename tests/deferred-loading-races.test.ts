@@ -256,3 +256,44 @@ describe("a tab asked for while another envelope follow-up is in flight", () => 
         });
     }
 });
+
+describe("a node asking while its follow-up's answer is being applied", () => {
+    // A table's viewport observer fires on its own clock. Inertia calls onBeforeUpdate, then resolves
+    // the component and writes history before the page swaps, so a first intersection can land in
+    // between, while the table still draws its loader.
+    it("does not send a second follow-up for a key its landing answer fills", async () => {
+        const off = router.on("beforeUpdate", () => {
+            registry.request("projects", ["envelope"]);
+        });
+
+        registry.request("projects", ["envelope"]);
+        await ticks();
+        respond(live("envelope")[0]!, { envelope: envelopeWith(filledTable("projects")) });
+        await ticks();
+        off();
+
+        expect(JSON.stringify(current.envelope)).toContain('"rows"');
+        expect(sent.filter((entry) => partialData(entry) === "envelope")).toHaveLength(1);
+    });
+
+    it("still asks again when the landing answer withheld the key once more", async () => {
+        let seen = current.envelope;
+
+        start(current, () => {
+            const changed = current.envelope !== seen;
+
+            seen = current.envelope;
+
+            if (changed && JSON.stringify(current.envelope).includes('"withheld":"load"')) {
+                registry.request("projects", ["envelope"], true);
+            }
+        });
+
+        registry.request("projects", ["envelope"]);
+        await ticks();
+        respond(live("envelope")[0]!, { envelope: envelopeWith({ ...withheldTable("projects"), key: "again" }) });
+        await ticks();
+
+        expect(sent.filter((entry) => partialData(entry) === "envelope")).toHaveLength(2);
+    });
+});

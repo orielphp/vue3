@@ -191,7 +191,10 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
     // One follow-up per scope and transport: a form's re-evaluation carries that form's state
     // alone, so two forms' sections never share one.
     const queued = new Map<string, { only: string[]; scope: string; keys: Set<string>; visit?: OrielFollowUpVisit }>();
-    const inFlight = new Map<string, { scope: string; keys: Set<string>; visit?: OrielFollowUpVisit; cancel?: () => void; renewed?: boolean }>();
+    // An entry whose answer is being applied is `landing` until it finishes: it still holds its keys
+    // against a plain ask, since a node may ask again before the page swaps, but no longer against a
+    // renew, which is that answer withholding the key once more.
+    const inFlight = new Map<string, { scope: string; keys: Set<string>; visit?: OrielFollowUpVisit; cancel?: () => void; renewed?: boolean; landing?: boolean }>();
     const transports = new Map<OrielFollowUpVisit, number>();
     let scheduled = false;
     const lane: Array<{ owner: object; slot: string | null; send: (done: () => void) => void; abandon?: () => void }> = [];
@@ -219,8 +222,8 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
 
     // Per scope: one key may be deferred in the envelope and in a region at once, and each scope's
     // node must be asked for on its own reload.
-    function isWaiting(key: string, scope: string): boolean {
-        return [...queued.values(), ...inFlight.values()].some((entry) => entry.scope === scope && entry.keys.has(key));
+    function isWaiting(key: string, scope: string, landing: boolean): boolean {
+        return [...queued.values(), ...inFlight.values()].some((entry) => entry.scope === scope && entry.keys.has(key) && (landing || !("landing" in entry && entry.landing === true)));
     }
 
     function cancel(id: string): void {
@@ -234,7 +237,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
         scheduled = false;
 
         for (const [id, { only, scope, keys, visit }] of queued) {
-            const entry: { scope: string; keys: Set<string>; visit?: OrielFollowUpVisit; cancel?: () => void; renewed?: boolean } = { scope, keys, visit };
+            const entry: { scope: string; keys: Set<string>; visit?: OrielFollowUpVisit; cancel?: () => void; renewed?: boolean; landing?: boolean } = { scope, keys, visit };
 
             inFlight.set(id, entry);
 
@@ -260,9 +263,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
                 // Before the page updates, so a node reading its own arrival never mistakes this
                 // response for a newer visit's and renews.
                 onBeforeUpdate: () => {
-                    if (inFlight.get(id) === entry) {
-                        inFlight.delete(id);
-                    }
+                    entry.landing = true;
 
                     for (const key of keys) {
                         attempts.set(key, (attempts.get(key) ?? 0) + 1);
@@ -351,7 +352,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
         request(key, only, renew = false, visit) {
             const scope = scopeId(only);
 
-            if (isWaiting(key, scope)) {
+            if (isWaiting(key, scope, !renew)) {
                 if (!renew) {
                     return true;
                 }
@@ -359,7 +360,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
                 // The follow-up holding this key is resent through its own transport, and no other
                 // is touched.
                 for (const [id, stale] of [...inFlight]) {
-                    if (stale.scope === scope && stale.keys.has(key)) {
+                    if (stale.scope === scope && stale.keys.has(key) && stale.landing !== true) {
                         stale.renewed = true;
                         cancel(id);
 
@@ -386,7 +387,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
             return true;
         },
         isWaiting(key) {
-            return [...queued.values(), ...inFlight.values()].some((entry) => entry.keys.has(key));
+            return [...queued.values(), ...inFlight.values()].some((entry) => entry.keys.has(key) && !("landing" in entry && entry.landing === true));
         },
         // Named from then on, however it arrived: a section a hook wrote into is sent unasked, and
         // the next partial must not withhold it.
