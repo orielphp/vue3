@@ -55,7 +55,7 @@ describe("OrielAction adapter", () => {
 
         const nav = mount(OrielAction, { props: { node: actionNode({ label: "Docs", url: "/docs" }) } });
         await nav.get("button").trigger("click");
-        expect(visit).toHaveBeenCalledWith("/docs");
+        expect(visit).toHaveBeenCalledWith("/docs", expect.objectContaining({ onHttpException: expect.any(Function) }));
 
         visit.mockClear();
         const newTab = mount(OrielAction, { props: { node: actionNode({ label: "Docs", url: "/docs", urlInNewTab: true }) } });
@@ -64,6 +64,36 @@ describe("OrielAction adapter", () => {
         expect(open).toHaveBeenCalledWith("/docs", "_blank", "noopener");
 
         open.mockRestore();
+    });
+
+    // v5 draws a url action as an href, which the browser follows wherever it points. A visit cannot
+    // reach another origin (it would carry the XSRF header and fail on CORS), and a same origin url
+    // that answers with no Inertia page (a download, a plain route) would draw Inertia's error dialog.
+    it("follows a same tab url as an href would when it leaves the origin or answers with no Inertia page", async () => {
+        const assign = vi.fn();
+        const location = window.location;
+        Object.defineProperty(window, "location", { configurable: true, value: { ...location, href: location.href, origin: location.origin, assign } });
+
+        try {
+            const away = mount(OrielAction, { props: { node: actionNode({ label: "Docs", url: "https://docs.example.com/x" }) } });
+            await away.get("button").trigger("click");
+            expect(visit).not.toHaveBeenCalled();
+            expect(assign).toHaveBeenCalledWith("https://docs.example.com/x");
+
+            assign.mockClear();
+            const home = mount(OrielAction, { props: { node: actionNode({ label: "File", url: "/files/1" }) } });
+            await home.get("button").trigger("click");
+            const options = visit.mock.calls[0]![1] as { onHttpException: (response: { status: number; headers: Record<string, string> }) => boolean | void };
+
+            // An Inertia error page stays Inertia's to draw.
+            expect(options.onHttpException({ status: 403, headers: { "x-inertia": "true" } })).not.toBe(false);
+            expect(assign).not.toHaveBeenCalled();
+
+            expect(options.onHttpException({ status: 200, headers: { "content-type": "text/csv" } })).toBe(false);
+            expect(assign).toHaveBeenCalledWith("/files/1");
+        } finally {
+            Object.defineProperty(window, "location", { configurable: true, value: location });
+        }
     });
 
     it("does not fire while disabled", async () => {

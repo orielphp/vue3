@@ -190,7 +190,41 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
         return;
     }
 
-    router.visit(props.url);
+    followUrl(props.url);
+}
+
+/**
+ * v5 draws a url action as an href. A url on another origin is followed as one, since a visit
+ * would send the XSRF header and fail on CORS; a same origin url is visited, and followed as an
+ * href when it answers with no Inertia page (a download, a plain route), which a visit would draw
+ * as Inertia's error dialog. That url is requested twice, once by the visit and once by the browser.
+ */
+function followUrl(url: string): void {
+    let leaves: boolean;
+
+    try {
+        leaves = new URL(url, window.location.href).origin !== window.location.origin;
+    } catch {
+        leaves = false;
+    }
+
+    if (leaves) {
+        window.location.assign(url);
+
+        return;
+    }
+
+    router.visit(url, {
+        onHttpException: (response) => {
+            if (response.headers["x-inertia"] !== undefined) {
+                return;
+            }
+
+            window.location.assign(url);
+
+            return false;
+        },
+    });
 }
 
 /**

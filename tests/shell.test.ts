@@ -787,7 +787,7 @@ describe("the database notifications panel (ADR-0169)", () => {
 
         hoisted.visit.mockClear();
         button("Open").click();
-        expect(hoisted.visit).toHaveBeenCalledWith("/shop/orders/1");
+        expect(hoisted.visit).toHaveBeenCalledWith("/shop/orders/1", expect.objectContaining({ onHttpException: expect.any(Function) }));
         expect(hoisted.post).toHaveBeenCalledTimes(2);
 
         // A new tab opens inside the click, so no blocker eats it, and the write runs beside it.

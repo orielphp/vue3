@@ -111,7 +111,7 @@ describe("OrielTable record url", () => {
         await rowActionButton.trigger("click");
 
         expect(hoisted.visit).toHaveBeenCalledTimes(1);
-        expect(hoisted.visit).toHaveBeenCalledWith("/members/1");
+        expect(hoisted.visit).toHaveBeenCalledWith("/members/1", expect.objectContaining({ onHttpException: expect.any(Function) }));
     });
 
     it("opens in a new tab via window.open instead of the router when recordUrlOpensInNewTab is set", async () => {

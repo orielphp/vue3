@@ -137,10 +137,10 @@ describe("OrielTable record actions", () => {
         const cells = wrapper.findAll('[data-slot="table-row-actions"]');
 
         await cells[0]!.get("button").trigger("click");
-        expect(hoisted.visit).toHaveBeenLastCalledWith("/members/7");
+        expect(hoisted.visit).toHaveBeenLastCalledWith("/members/7", expect.objectContaining({ onHttpException: expect.any(Function) }));
 
         await cells[1]!.get("button").trigger("click");
-        expect(hoisted.visit).toHaveBeenLastCalledWith("/members/9");
+        expect(hoisted.visit).toHaveBeenLastCalledWith("/members/9", expect.objectContaining({ onHttpException: expect.any(Function) }));
     });
 
     it("renders a compact action button", () => {

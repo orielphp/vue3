@@ -107,7 +107,7 @@ describe("OrielActionGroup menu", () => {
         menuItem("View").click();
         await flushPromises();
 
-        expect(visit).toHaveBeenCalledWith("/members/7");
+        expect(visit).toHaveBeenCalledWith("/members/7", expect.objectContaining({ onHttpException: expect.any(Function) }));
 
         wrapper.unmount();
     });
