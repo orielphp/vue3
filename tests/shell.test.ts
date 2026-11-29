@@ -793,6 +793,23 @@ describe("the database notifications panel (ADR-0169)", () => {
         open.mockRestore();
     });
 
+    it("closes the panel when a stored action leaves for a same tab url, as v5's page change does, and keeps it for a new tab", async () => {
+        const action = (label: string, props: Record<string, unknown>) => ({ type: "action", props: { label, variant: "link", ...props } });
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+
+        for (const [props, closes] of [[{ url: "/shop/orders/1", markAsRead: true }, true], [{ url: "/shop/orders/1" }, true], [{ url: "/files/1", urlInNewTab: true }, false], [{ markAsUnread: true }, false]] as const) {
+            shell({}, {}, stored([{ id: "n1", title: "New order", unread: true, date: "now", actions: [action("Go", props)] }], 1));
+            const panel = await openPanel();
+            panel.querySelector<HTMLElement>('[data-slot="shell-notification-actions"] button')!.click();
+            await flushPromises();
+
+            expect(document.querySelector('[data-slot="shell-notifications"]') === null, JSON.stringify(props)).toBe(closes);
+            wrapper!.unmount();
+        }
+
+        open.mockRestore();
+    });
+
     it("polls the shared prop alone at the server's interval", async () => {
         vi.useFakeTimers();
 

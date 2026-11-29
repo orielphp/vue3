@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
 import { Bell, X } from "@lucide/vue";
-import { computed, onBeforeUnmount, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -81,6 +81,9 @@ onBeforeUnmount(() => clearInterval(timer));
 
 const visit = { preserveScroll: true, preserveState: true } as const;
 
+// The shell outlives a visit, so the panel closes itself where v5's page change would unmount it.
+const opened = ref(false);
+
 function markAllAsRead(): void {
     if (shared.value !== null && shared.value !== undefined) {
         router.post(shared.value.urls.markAllAsRead, {}, visit);
@@ -125,6 +128,10 @@ function drawn(node: OrielNode): OrielNode {
 function runStored(id: string, node: OrielNode): void {
     const props = (node.props ?? {}) as StoredActionProps;
 
+    if (props.url !== undefined && props.urlInNewTab !== true) {
+        opened.value = false;
+    }
+
     if (!writes(node) || shared.value === null || shared.value === undefined) {
         return;
     }
@@ -144,7 +151,7 @@ function runStored(id: string, node: OrielNode): void {
 </script>
 
 <template>
-    <Sheet v-if="shared !== null && shared !== undefined">
+    <Sheet v-if="shared !== null && shared !== undefined" v-model:open="opened">
         <SheetTrigger as-child>
             <Button
                 variant="ghost"
