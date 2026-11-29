@@ -7,6 +7,8 @@ import { findRowAction, type RowActionNode, substituteRowActionKey } from "@/lib
 export interface MountedRecordAction {
     action: string;
     row: Record<string, unknown> & { _key: string; _actionUrls?: Record<string, string>; _actionProps?: Record<string, Record<string, unknown>> };
+    /** The link's `tableActionArguments` merged over the declared ones, sealed to the action's request (core ADR-0168 amendment 3). */
+    arguments?: string;
 }
 
 /** The query parameters the address names a row action by, v5's. */
@@ -43,7 +45,8 @@ export function useOrielTableMountedAction(
             opened = marker;
 
             const action = findRowAction(actions(), answer.action);
-            const node = action === undefined ? undefined : substituteRowActionKey(action, answer.row._key, outerRecord(), answer.row._actionUrls, answer.row._actionProps);
+            const substituted = action === undefined ? undefined : substituteRowActionKey(action, answer.row._key, outerRecord(), answer.row._actionUrls, answer.row._actionProps);
+            const node = substituted === undefined || answer.arguments === undefined ? substituted : { ...substituted, props: { ...substituted.props, arguments: answer.arguments } };
 
             if (node !== undefined && node.props.confirm === true) {
                 confirming.value = node;

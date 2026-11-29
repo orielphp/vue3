@@ -80,6 +80,21 @@ describe("a row action the address opens", () => {
         expect(stack.value[0]?.mounted).toEqual(answer);
     });
 
+    // Core ADR-0168 amendment 3: the link's tableActionArguments, sealed by the server, ride the opened action's request.
+    it("carries the link's sealed arguments on the action it opens, a modal or a confirmation", () => {
+        host({ action: "view", row: { _key: "7" }, arguments: "sealed-link" });
+
+        expect(useOrielModals().stack.value[0]?.node.props?.arguments).toBe("sealed-link");
+
+        useOrielModals().closeAll();
+
+        const { opened } = host({ action: "ping", row: { _key: "7" }, arguments: "sealed-link" });
+
+        expect(opened.confirming.value?.props.arguments).toBe("sealed-link");
+        expect(view.props.arguments).toBeUndefined();
+        expect(ping.props.arguments).toBeUndefined();
+    });
+
     it("opens nothing for no answer or a key it does not draw", () => {
         expect(host(undefined).opened.confirming.value).toBeUndefined();
         expect(host({ action: "missing", row: { _key: "7" } }).opened.confirming.value).toBeUndefined();
