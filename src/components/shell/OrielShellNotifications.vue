@@ -187,7 +187,7 @@ function runStored(id: string, node: OrielNode): void {
                     v-for="item in notifications"
                     :key="item.id"
                     class="flex items-start gap-3 p-4"
-                    :class="item.unread === true ? 'before:bg-primary relative before:absolute before:inset-y-0 before:start-0 before:w-0.5' : ''"
+                    :class="item.unread === true ? 'inset-shadow-[2px_0_0_0_var(--primary)] rtl:inset-shadow-[-2px_0_0_0_var(--primary)]' : ''"
                     :data-unread="item.unread === true ? '' : undefined"
                     data-slot="shell-notification"
                 >

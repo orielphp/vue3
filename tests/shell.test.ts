@@ -720,8 +720,9 @@ describe("the database notifications panel (ADR-0169)", () => {
         const panel = await openPanel();
 
         expect([...panel.querySelectorAll('[data-slot="shell-notification"]')].map((item) => item.hasAttribute("data-unread"))).toEqual([true, false]);
-        // v5's `fi-no-notification-unread-ctn`: a primary bar at the start edge, no background.
-        expect([...panel.querySelectorAll('[data-slot="shell-notification"]')].map((item) => item.classList.contains("before:bg-primary") && !item.className.includes("bg-muted"))).toEqual([true, false]);
+        // v5's `fi-no-notification-unread-ctn`: a primary bar at the start edge, no background. An inset
+        // shadow, as a selected table row draws it, since a pseudo element hides the row's background from axe.
+        expect([...panel.querySelectorAll('[data-slot="shell-notification"]')].map((item) => item.classList.contains("inset-shadow-[2px_0_0_0_var(--primary)]") && !item.className.includes("bg-muted"))).toEqual([true, false]);
 
         (panel.querySelector('[data-slot="shell-notifications-mark-all"]') as HTMLElement).click();
         (panel.querySelector('[data-slot="shell-notifications-clear"]') as HTMLElement).click();
