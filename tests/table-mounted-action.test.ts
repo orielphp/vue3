@@ -87,8 +87,8 @@ describe("a row action the address opens", () => {
         expect(useOrielModals().stack.value).toHaveLength(0);
     });
 
-    it("hands a confirmation to the table to draw for the answered row, as v5 mounts its modal, and takes the address off when it closes", () => {
-        window.history.replaceState({ page: 1 }, "", "/departments?tableAction=ping&tableActionRecord=7");
+    it("hands a confirmation to the table to draw for the answered row, as v5 mounts its modal, and takes the address off when it closes, its arguments included", () => {
+        window.history.replaceState({ page: 1 }, "", "/departments?tableAction=ping&tableActionRecord=7&tableActionArguments[color]=red");
         const { opened } = host({ action: "ping", row: { _key: "7" } });
 
         expect(useOrielModals().stack.value).toHaveLength(0);

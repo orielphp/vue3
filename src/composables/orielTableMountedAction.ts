@@ -69,6 +69,7 @@ export function useOrielTableMountedAction(
     function clearAddress(): void {
         const url = new URL(window.location.href);
         MOUNTED_ACTION_PARAMETERS.forEach((name) => url.searchParams.delete(name));
+        [...url.searchParams.keys()].filter((name) => name.startsWith("tableActionArguments")).forEach((name) => url.searchParams.delete(name));
         window.history.replaceState(window.history.state, "", url.toString());
     }
 
