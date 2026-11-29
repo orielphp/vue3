@@ -141,28 +141,31 @@ function pressedFor(button: string): boolean | undefined {
                 aria-hidden="true"
                 class="mx-0.5 h-5 w-px shrink-0 bg-border"
             />
-            <Button
-                v-for="button in group"
-                :key="button"
-                :ref="setRef(button)"
-                type="button"
-                variant="ghost"
-                size="icon"
-                class="size-7 text-muted-foreground hover:text-foreground"
-                :class="[pressedFor(button) ? 'bg-accent text-foreground' : undefined, inactive?.[button] ? 'opacity-50' : undefined]"
-                :aria-disabled="inactive?.[button] ? true : undefined"
-                :disabled="disabled"
-                :tabindex="tabIndexFor(button)"
-                :aria-label="labels[button] ?? button"
-                :aria-pressed="pressedFor(button)"
-                :aria-expanded="expanded?.[button]"
-                :title="labels[button] ?? button"
-                @mousedown.prevent
-                @click="onActivate(button)"
-                @keydown="onKeydown($event, button)"
-            >
-                <component :is="icons[button]" v-if="icons[button]" class="size-4" aria-hidden="true" />
-            </Button>
+            <!-- One box per group, as v5's .fi-fo-rich-editor-toolbar-group, so a wrap moves the whole group. -->
+            <div class="flex shrink-0 items-center gap-0.5">
+                <Button
+                    v-for="button in group"
+                    :key="button"
+                    :ref="setRef(button)"
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="size-7 text-muted-foreground hover:text-foreground"
+                    :class="[pressedFor(button) ? 'bg-accent text-foreground' : undefined, inactive?.[button] ? 'opacity-50' : undefined]"
+                    :aria-disabled="inactive?.[button] ? true : undefined"
+                    :disabled="disabled"
+                    :tabindex="tabIndexFor(button)"
+                    :aria-label="labels[button] ?? button"
+                    :aria-pressed="pressedFor(button)"
+                    :aria-expanded="expanded?.[button]"
+                    :title="labels[button] ?? button"
+                    @mousedown.prevent
+                    @click="onActivate(button)"
+                    @keydown="onKeydown($event, button)"
+                >
+                    <component :is="icons[button]" v-if="icons[button]" class="size-4" aria-hidden="true" />
+                </Button>
+            </div>
         </template>
     </div>
 </template>
