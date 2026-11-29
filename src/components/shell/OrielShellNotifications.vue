@@ -18,7 +18,7 @@ interface StoredNotification {
     icon?: string;
     unread?: true;
     date: string;
-    /** Stored action nodes: a url, v5's close, markAsRead and markAsUnread, written when sent. */
+    /** Stored action nodes: a url, v5's close, markAsRead, markAsUnread, postToUrl and dispatch, written when sent. */
     actions?: OrielNode[];
 }
 
@@ -26,7 +26,7 @@ interface SharedNotifications {
     unread: number;
     notifications: StoredNotification[];
     polling?: string;
-    urls: { markAllAsRead: string; clear: string; close: string; markAsRead: string; markAsUnread: string };
+    urls: { markAllAsRead: string; clear: string; close: string; markAsRead: string; markAsUnread: string; post: string };
 }
 
 /**
@@ -102,7 +102,7 @@ function close(id: string, onFinish?: () => void): void {
     }
 }
 
-type StoredActionProps = { url?: string; urlInNewTab?: boolean; close?: boolean; markAsRead?: boolean; markAsUnread?: boolean };
+type StoredActionProps = { url?: string; urlInNewTab?: boolean; close?: boolean; markAsRead?: boolean; markAsUnread?: boolean; postToUrl?: boolean; event?: string; eventData?: unknown };
 
 const writes = (node: OrielNode) => {
     const props = (node.props ?? {}) as StoredActionProps;
@@ -115,7 +115,7 @@ const writes = (node: OrielNode) => {
 function drawn(node: OrielNode): OrielNode {
     const props = (node.props ?? {}) as StoredActionProps;
 
-    if (!writes(node) || props.url === undefined || props.urlInNewTab === true) {
+    if (props.postToUrl !== true && (!writes(node) || props.url === undefined || props.urlInNewTab === true)) {
         return node;
     }
 
@@ -125,11 +125,24 @@ function drawn(node: OrielNode): OrielNode {
 }
 
 // v5's `getAlpineClickHandler()` order: close, then markAsRead, then markAsUnread.
-function runStored(id: string, node: OrielNode): void {
+function runStored(id: string, index: number, node: OrielNode): void {
     const props = (node.props ?? {}) as StoredActionProps;
+
+    // v5's `dispatch()`: a window event, as the `event` effect fires one (OrielModalHost).
+    if (props.event !== undefined && props.event !== "") {
+        window.dispatchEvent(new CustomEvent(props.event, { detail: props.eventData ?? {} }));
+    }
 
     if (props.url !== undefined && props.urlInNewTab !== true) {
         opened.value = false;
+    }
+
+    // v5's `postToUrl()`: the server reads the url from the reader's own row, runs the action's
+    // write and forwards this post there, so the panel never sends the url it was shown.
+    if (props.postToUrl === true && shared.value !== null && shared.value !== undefined) {
+        router.post(shared.value.urls.post.replace("{id}", encodeURIComponent(id)).replace("{action}", String(index)), {}, visit);
+
+        return;
     }
 
     if (!writes(node) || shared.value === null || shared.value === undefined) {
@@ -203,7 +216,7 @@ function runStored(id: string, node: OrielNode): void {
                         <p v-if="item.body !== undefined" class="text-muted-foreground text-sm">{{ item.body }}</p>
                         <p class="text-muted-foreground text-xs">{{ item.date }}</p>
                         <div v-if="item.actions !== undefined" class="flex flex-wrap items-center gap-3 text-sm" data-slot="shell-notification-actions">
-                            <OrielAction v-for="(action, index) in item.actions" :key="action.key ?? index" :node="drawn(action)" class="h-auto p-0" @dispatched="runStored(item.id, action)" />
+                            <OrielAction v-for="(action, index) in item.actions" :key="action.key ?? index" :node="drawn(action)" class="h-auto p-0" @dispatched="runStored(item.id, index, action)" />
                         </div>
                     </div>
                     <Button

@@ -688,6 +688,7 @@ describe("the database notifications panel (ADR-0169)", () => {
         close: "/oriel/notifications/{id}",
         markAsRead: "/oriel/notifications/{id}/mark-as-read",
         markAsUnread: "/oriel/notifications/{id}/mark-as-unread",
+        post: "/oriel/notifications/{id}/actions/{action}",
     };
     const stored = (notifications: unknown[], unread: number, polling?: string) => ({ orielNavigation: navigation, orielDatabaseNotifications: { unread, notifications, urls, ...(polling === undefined ? {} : { polling }) } });
 
@@ -811,6 +812,42 @@ describe("the database notifications panel (ADR-0169)", () => {
         }
 
         open.mockRestore();
+    });
+
+    it("fires a stored action's browser event on window with its data, beside its write, and keeps the panel open", async () => {
+        const action = (label: string, props: Record<string, unknown>) => ({ type: "action", props: { label, variant: "link", ...props } });
+        const heard: unknown[] = [];
+        const listener = (event: Event) => heard.push((event as CustomEvent).detail);
+        window.addEventListener("export-shown", listener);
+        shell({}, {}, stored([{ id: "n1", title: "Export", unread: true, date: "now", actions: [action("Show", { event: "export-shown", eventData: { id: 7 }, markAsRead: true }), action("Ping", { event: "export-shown" })] }], 1));
+        const panel = await openPanel();
+        const button = (label: string) => [...panel.querySelectorAll<HTMLElement>('[data-slot="shell-notification-actions"] button')].find((element) => element.textContent?.trim() === label)!;
+
+        button("Show").click();
+        button("Ping").click();
+        await flushPromises();
+        window.removeEventListener("export-shown", listener);
+
+        expect(heard).toEqual([{ id: 7 }, {}]);
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(hoisted.post).toHaveBeenLastCalledWith("/oriel/notifications/n1/mark-as-read", {}, expect.objectContaining({ preserveState: true }));
+        expect(hoisted.visit).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-slot="shell-notifications"]')).not.toBeNull();
+    });
+
+    it("posts a stored postToUrl action through the reader's own row by its index, never to the url it carries, and closes the panel", async () => {
+        const action = (label: string, props: Record<string, unknown>) => ({ type: "action", props: { label, variant: "link", ...props } });
+        shell({}, {}, stored([{ id: "a/1", title: "Export failed", unread: true, date: "now", actions: [action("View", { url: "/exports/7" }), action("Retry", { url: "/exports/7/retry", postToUrl: true, markAsRead: true })] }], 1));
+        const panel = await openPanel();
+        const retry = [...panel.querySelectorAll<HTMLElement>('[data-slot="shell-notification-actions"] button')].find((element) => element.textContent?.trim() === "Retry")!;
+
+        retry.click();
+        await flushPromises();
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(hoisted.post).toHaveBeenLastCalledWith("/oriel/notifications/a%2F1/actions/1", {}, expect.objectContaining({ preserveScroll: true }));
+        expect(hoisted.visit).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-slot="shell-notifications"]')).toBeNull();
     });
 
     it("polls the shared prop alone at the server's interval", async () => {
