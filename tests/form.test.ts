@@ -720,3 +720,49 @@ describe("OrielForm and an error it can place on no field", () => {
         expect(notice(wrapper).text()).toContain("not shown beside any field on this page");
     });
 });
+
+/**
+ * v5's schemas script (schemas/resources/js/index.js handleFormValidationError()): after a failed
+ * submit, the first field showing an error is scrolled into view, its concealing containers having
+ * been expanded, with no focus move.
+ */
+describe("OrielForm scrolling to the first error after a failed submit", () => {
+    const FORM: OrielNode = {
+        type: "form",
+        props: { action: "/account", submitLabel: "Save" },
+        children: [
+            { type: "text-input", props: { name: "first", label: "First" } },
+            { type: "text-input", props: { name: "second", label: "Second" } },
+        ],
+    };
+
+    it("scrolls the first invalid field's wrapper into view, and none on a pass", async () => {
+        const scrolled: Element[] = [];
+        const spy = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+            scrolled.push(this);
+        });
+
+        try {
+            const wrapper = mount(OrielRenderer, { props: { envelope: { protocol: 1, schema: FORM } as unknown as OrielEnvelope }, attachTo: document.body });
+            const form = hoisted.forms.at(-1) as StubForm;
+            // Earlier tests' failed submits may still scroll their own detached forms.
+            const mine = () => scrolled.filter((element) => wrapper.element.contains(element));
+
+            await wrapper.find("form").trigger("submit");
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            expect(mine()).toHaveLength(0);
+
+            form.setError({ second: "The second field is required." });
+            form.failNextSubmit = true;
+            await wrapper.find("form").trigger("submit");
+            await vi.waitFor(() => expect(mine()).toHaveLength(1));
+
+            expect(mine()[0]!.getAttribute("data-slot")).toBe("field");
+            expect(mine()[0]!.textContent).toContain("Second");
+            expect(spy).toHaveBeenCalledWith({ behavior: "smooth", block: "start", inline: "start" });
+            wrapper.unmount();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+});

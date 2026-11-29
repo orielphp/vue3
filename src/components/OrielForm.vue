@@ -9,7 +9,7 @@ export default {
 
 <script setup lang="ts">
 import { router, useForm, usePage } from "@inertiajs/vue3";
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
 import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedErrors";
@@ -1370,6 +1370,23 @@ function submitNow(done: () => void = () => {}): void {
     );
 }
 
+const formElement = ref<HTMLFormElement | null>(null);
+
+/**
+ * v5's `handleFormValidationError()` (schemas/resources/js/index.js): once the concealing tabs and
+ * sections have revealed the error (orielConcealedErrors), the first invalid field's wrapper is
+ * scrolled into view after v5's 200ms for their expansion. Focus stays where it was, as in v5.
+ */
+function scrollToFirstError(): void {
+    void nextTick(() => {
+        setTimeout(() => {
+            const invalid = formElement.value?.querySelector('[aria-invalid="true"]');
+
+            (invalid?.closest('[data-slot="field"]') ?? invalid)?.scrollIntoView({ behavior: "smooth", block: "start", inline: "start" });
+        }, 200);
+    });
+}
+
 function sendSubmit(done: () => void): void {
     runBeforeSubmit();
 
@@ -1398,6 +1415,7 @@ function sendSubmit(done: () => void): void {
         onError: (errors) => {
             answeredOwnSubmit.value = true;
             keepOpenThisSubmit.value = false;
+            scrollToFirstError();
 
             // A parent's failures belong on the parent's fields; the summary stays here.
             const routed = parentLinks.length > 0 ? routeParentErrors(errors ?? {}, parentLinks) : [];
@@ -1455,7 +1473,7 @@ function sendSubmit(done: () => void): void {
 </script>
 
 <template>
-    <form :id="id" class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
+    <form :id="id" ref="formElement" class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
         <slot />
         <!--
           The footer row: the form's own submit, then whatever the consumer puts
