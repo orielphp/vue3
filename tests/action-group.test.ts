@@ -163,7 +163,7 @@ describe("OrielActionGroup menu", () => {
 
     // v5 tints a grouped item by its action's colour, text and icon together; the icon inherits the
     // item's colour. An item with no colour, or gray, keeps the menu's foreground, as v5's gray item.
-    it("tints a success, warning or info item by its colour", async () => {
+    it("tints a primary, success, warning or info item by its colour", async () => {
         const wrapper = mountGroup(
             groupNode([
                 { type: "action", props: { label: "Publish", action: "/a", color: "success", icon: "check" } },
@@ -171,6 +171,7 @@ describe("OrielActionGroup menu", () => {
                 { type: "action", props: { label: "Inspect", action: "/c", color: "info" } },
                 { type: "action", props: { label: "Plain", action: "/d", color: "gray" } },
                 { type: "action", props: { label: "Default", action: "/e" } },
+                { type: "action", props: { label: "Feature", action: "/f", color: "primary" } },
             ]),
         );
 
@@ -182,6 +183,9 @@ describe("OrielActionGroup menu", () => {
         expect(menuItem("Inspect").classList).toContain("text-info");
         expect([...menuItem("Plain").classList].some((name) => name.startsWith("text-muted"))).toBe(false);
         expect(menuItem("Default").getAttribute("data-variant")).toBe("default");
+        expect([...menuItem("Default").classList].some((name) => name === "text-primary")).toBe(false);
+        // v5's item takes an explicit primary as any other colour; core sends it only for a grouped item.
+        expect(menuItem("Feature").classList).toContain("text-primary");
 
         wrapper.unmount();
     });

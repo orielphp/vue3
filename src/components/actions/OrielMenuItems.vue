@@ -60,6 +60,11 @@ function itemVariant(node: OrielNode): "default" | "destructive" {
 function itemTint(node: OrielNode): string | undefined {
     const color = actionProps(node).color;
 
+    // An explicit primary reaches a menu item only (core sends it for a grouped action); elsewhere primary is the default and inherits.
+    if (color === "primary") {
+        return "text-primary";
+    }
+
     return color === "success" || color === "warning" || color === "info" ? textColor(color, "menu item") : undefined;
 }
 
