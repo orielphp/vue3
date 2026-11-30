@@ -667,3 +667,80 @@ describe("a deferred step (ADR-0120)", () => {
         expect(wrapper.get('[data-oriel-wizard-step="billing"]').find("[data-oriel-wizard-step-error]").exists()).toBe(true);
     });
 });
+
+/** The playground's wizard: a People step whose repeater rows are named tasks.0.name. */
+function repeaterSteps(): OrielNode[] {
+    const row = (index: string): OrielNode => ({
+        type: "repeater-item",
+        children: [{ type: "text-input", props: { name: `tasks.${index}.name`, label: "Task", placeholder: "Name the task" } }],
+    });
+
+    return [
+        { type: "step", key: "details", props: { label: "Details" }, children: [{ type: "text-input", props: { name: "name", label: "Name" } }] },
+        {
+            type: "step",
+            key: "people",
+            props: { label: "People" },
+            children: [{
+                type: "repeater",
+                props: { name: "tasks", label: "Tasks", addActionLabel: "Add task", translations: { remove: "Remove item :position", add_first: "No tasks yet." } },
+                children: [row("0")],
+                slots: { template: [row("*")] },
+            }],
+        },
+        { type: "step", key: "review", props: { label: "Review" }, children: [{ type: "text-input", props: { name: "owner", label: "Owner" } }] },
+    ];
+}
+
+describe("a step holding a repeater", () => {
+    async function onPeople() {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({}, repeaterSteps()) } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+        expect(wrapper.get('[data-oriel-wizard-step="people"]').attributes("aria-current")).toBe("step");
+        validateCalls.length = 0;
+
+        return wrapper;
+    }
+
+    /** OrielWizardTest "gates a step on a repeater row inside it, not just on the fields beside it". */
+    it("gates the step on its repeater's rows, holding it with the row's message on the row, and lets a valid row through", async () => {
+        const wrapper = await onPeople();
+
+        outcome = "invalid";
+        errors["tasks.0.name"] = "The tasks.0.name field must be at least 3 characters.";
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        // The rule key tasks.0.name is reached through the repeater's own name.* pattern.
+        expect(validateCalls[0]?.only).toEqual(expect.arrayContaining(["tasks", "tasks.*"]));
+        expect(validateCalls[0]?.only).not.toContain("owner");
+        expect(wrapper.get('[data-oriel-wizard-step="people"]').attributes("aria-current")).toBe("step");
+        expect(wrapper.get('[data-slot="oriel-repeater-item"] [data-slot="field-error"]').text()).toBe("The tasks.0.name field must be at least 3 characters.");
+        expect(wrapper.find('[data-slot="wizard-unavailable"]').exists()).toBe(false);
+
+        outcome = "valid";
+        delete errors["tasks.0.name"];
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="review"]').attributes("aria-current")).toBe("step");
+    });
+
+    /** OrielWizardTest "reveals the step holding a repeater when the final submit names one of its rows". */
+    it("goes back to the step holding the repeater when the final submit names one of its rows", async () => {
+        const wrapper = await onPeople();
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+        expect(wrapper.get('[data-oriel-wizard-step="review"]').attributes("aria-current")).toBe("step");
+
+        errors["tasks.0.name"] = "The tasks.0.name field must be at least 3 characters.";
+        await nextTick();
+        await nextTick();
+
+        expect(wrapper.get('[data-oriel-wizard-step="people"]').attributes("aria-current")).toBe("step");
+        expect(wrapper.text()).toContain("The tasks.0.name field must be at least 3 characters.");
+    });
+});
