@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useSlots } from "vue";
 import type { OrielAffixProps } from "@/lib/fieldProps";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { textColor } from "@/lib/colorVariant";
@@ -39,7 +39,9 @@ const leadingIcon = computed(() => (props.prefixIcon === undefined ? null : reso
 const trailingIcon = computed(() => (props.suffixIcon === undefined ? null : resolveIcon(props.suffixIcon)));
 
 const hasPrefix = computed(() => props.prefix !== undefined || leadingIcon.value !== null || prefixActions.value.length > 0);
-const hasSuffix = computed(() => props.suffix !== undefined || trailingIcon.value !== null || suffixActions.value.length > 0);
+// `control` is a field's own trailing button (the password reveal), drawn where v5 draws its suffix actions.
+const ownSlots = useSlots();
+const hasSuffix = computed(() => props.suffix !== undefined || trailingIcon.value !== null || suffixActions.value.length > 0 || ownSlots.control !== undefined);
 const affixed = computed(() => hasPrefix.value || hasSuffix.value);
 
 // Complete literals, so Tailwind sees them and `check:classes` can grep them from the bundle. Each
@@ -99,7 +101,8 @@ const trailingColor = computed(() => textColor(props.suffixIconColor ?? "gray", 
                 {{ suffix }}
             </span>
 
-            <div v-if="suffixActions.length > 0" data-slot="affix-suffix-actions" class="flex shrink-0 items-center gap-1">
+            <div v-if="suffixActions.length > 0 || $slots.control" data-slot="affix-suffix-actions" class="flex shrink-0 items-center gap-1">
+                <slot name="control" />
                 <OrielNodeRenderer v-for="(action, index) in suffixActions" :key="action.key ?? index" :node="action" />
             </div>
         </div>

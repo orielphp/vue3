@@ -1,7 +1,7 @@
 // The export set and the registry set differ on purpose. Six components are registered but not
 // exported (OrielBuilder, OrielBuilderItem, OrielRepeater, OrielRepeaterItem, OrielRuleBuilder,
-// OrielWizard): the registry resolves them from a wire type and nothing imports them by name. Seven
-// are exported but not registered (OrielRenderer, OrielNodeRenderer, OrielPage, OrielToaster,
+// OrielWizard): the registry resolves them from a wire type and nothing imports them by name. Eight
+// are exported but not registered (OrielRenderer, OrielNodeRenderer, OrielPage, OrielSimplePage, OrielToaster,
 // OrielModalHost, OrielGlobalSearch, OrielShell): a host mounts them in its own layout, so their
 // props are a public contract.
 //
@@ -20,6 +20,7 @@ export { registerChartPlugins } from "@/lib/chart";
 export { default as OrielRenderer } from "@/components/OrielRenderer";
 export { default as OrielNodeRenderer } from "@/components/OrielNodeRenderer";
 export { default as OrielPage } from "@/components/OrielPage";
+export { default as OrielSimplePage } from "@/components/OrielSimplePage.vue";
 export { default as OrielRegion } from "@/components/OrielRegion";
 export { default as OrielStack } from "@/components/OrielStack.vue";
 export { default as OrielSection } from "@/components/OrielSection.vue";

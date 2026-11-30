@@ -3,6 +3,7 @@ import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielChart from "@/components/OrielChart.vue";
+import OrielAccountWidget from "@/components/OrielAccountWidget.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielCodeEntry from "@/components/OrielCodeEntry.vue";
@@ -234,6 +235,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         // Two types and no widget container: a stats overview is a Grid of these.
         stat: OrielStat,
         chart: OrielChart,
+        "account-widget": OrielAccountWidget,
 
         text: OrielText,
         badge: OrielBadge,

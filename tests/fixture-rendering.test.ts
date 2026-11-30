@@ -4237,6 +4237,47 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect((input.element as HTMLInputElement).value).toBe("(555) 123-4567");
     },
 
+    "nodes/text-input-revealable.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/text-input-revealable.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const input = wrapper.find("input");
+        const toggle = () => wrapper.find("[data-oriel-password-toggle]");
+
+        // v5's ShowPasswordAction and HidePasswordAction: one button inside the box, named for what it does next (ADR-0171).
+        expect(input.attributes("type")).toBe("password");
+        expect(toggle().attributes("type")).toBe("button");
+        expect(toggle().attributes("aria-label")).toBe("Show password");
+        expect(wrapper.find('[data-slot="affixes"]').exists()).toBe(true);
+
+        await toggle().trigger("click");
+
+        expect(input.attributes("type")).toBe("text");
+        expect(toggle().attributes("aria-label")).toBe("Hide password");
+
+        await toggle().trigger("click");
+
+        expect(input.attributes("type")).toBe("password");
+    },
+
+    "nodes/account-widget.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/account-widget.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // v5's account widget: the initials, "Welcome" as the heading, the name, and Sign out posting to the application's url (ADR-0171).
+        expect(wrapper.find('[data-slot="account-widget-initials"]').text()).toBe("DH");
+        expect(wrapper.find("h2").text()).toBe("Welcome");
+        expect(wrapper.find('[data-slot="account-widget-name"]').text()).toBe("Dan Harrin");
+
+        const button = wrapper.find('[data-slot="account-widget-logout"]');
+        expect(button.text()).toBe("Sign out");
+        expect(button.attributes("type")).toBe("button");
+
+        hoisted.post.mockClear();
+        await button.trigger("click");
+
+        expect(hoisted.post).toHaveBeenCalledWith("/logout");
+    },
+
     "nodes/select-placeholder.json": () => {
         const node = loadFixture<OrielNode>("nodes/select-placeholder.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useId } from "vue";
+import { Eye, EyeOff } from "@lucide/vue";
+import { computed, ref, useId } from "vue";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Input } from "@/components/ui/input";
@@ -31,10 +32,16 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     maxValue?: number | string;
     inputType?: string;
     mask?: string;
+    revealable?: boolean;
+    translations?: { show_password?: string; hide_password?: string };
     node?: OrielNode;}>();
 
 const id = useId();
 const { model, error, errors, blurred } = useOrielField<string | number>(() => props.name, props.default ?? "");
+
+// v5's ShowPasswordAction and HidePasswordAction as one button named for what it does next.
+const revealed = ref(false);
+const drawnType = computed(() => (props.mask !== undefined ? "text" : props.revealable && revealed.value ? "text" : props.inputType));
 
 // Alpine's rule: a single character deleted is left alone, so a trailing literal can be erased.
 let lastMasked = "";
@@ -84,7 +91,7 @@ function onMaskedInput(event: Event): void {
                 <Input
                     :id="id"
                     v-model="model"
-                    :type="mask === undefined ? inputType : 'text'"
+                    :type="drawnType"
                     :placeholder="placeholder"
                     :disabled="disabled"
                     :maxlength="maxLength"
@@ -100,6 +107,19 @@ function onMaskedInput(event: Event): void {
                     @input="onMaskedInput"
                     @blur="blurred()"
                 />
+                <template v-if="revealable" #control>
+                    <button
+                        type="button"
+                        data-oriel-password-toggle
+                        :aria-label="revealed ? (translations?.hide_password ?? 'Hide password') : (translations?.show_password ?? 'Show password')"
+                        :disabled="disabled"
+                        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 items-center justify-center rounded-md outline-hidden focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50"
+                        @click="revealed = !revealed"
+                    >
+                        <EyeOff v-if="revealed" aria-hidden="true" class="size-4" />
+                        <Eye v-else aria-hidden="true" class="size-4" />
+                    </button>
+                </template>
             </OrielAffixes>
         </template>
     </OrielFieldFrame>
