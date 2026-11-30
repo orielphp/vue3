@@ -93,3 +93,48 @@ describe("a modal wizard's first-step cancel", () => {
         wrapper.unmount();
     });
 });
+
+/** OrielWizardTest "walks the multi-step modal end to end", the renderer half (the submit route is the server's). */
+describe("a modal wizard walked to its end", () => {
+    it("owns the footer, steps through its gates and submits the modal's action from the last step", async () => {
+        vi.useRealTimers();
+        const node = wizardModal();
+        const steps = (node.children![0]!.children as OrielNode[]);
+        steps.splice(1, 0, { type: "step", key: "people", props: { label: "People" }, children: [{ type: "text-input", props: { name: "lead" } }] });
+
+        const wrapper = mount(OrielModal, { props: { node, chrome }, attachTo: document.body });
+        await nextTick();
+
+        const form = hoisted.forms[0] as unknown as { validate: (config: Record<string, () => void>) => void; submitted: unknown[]; url: string };
+        form.validate = (config) => {
+            config.onPrecognitionSuccess!();
+            config.onFinish!();
+        };
+
+        const q = (selector: string) => document.body.querySelector<HTMLElement>(selector);
+        const current = () => q('[aria-current="step"]')?.dataset.orielWizardStep;
+
+        // The wizard draws Next in the form, and neither its submit nor the modal's own yet.
+        expect(q('form [data-slot="wizard-next"]')).not.toBeNull();
+        expect(q('form [data-slot="wizard-submit"]')).toBeNull();
+        expect(current()).toBe("team");
+
+        q('form [data-slot="wizard-next"]')!.click();
+        await nextTick();
+        expect(current()).toBe("people");
+
+        q('form [data-slot="wizard-next"]')!.click();
+        await nextTick();
+        expect(current()).toBe("plan");
+        expect(q('form [data-slot="wizard-next"]')).toBeNull();
+        expect(q('form [data-slot="wizard-submit"]')).not.toBeNull();
+        expect(form.submitted).toEqual([]);
+
+        q('form [data-slot="wizard-submit"]')!.click();
+        await nextTick();
+
+        expect(form.url).toBe("/teams");
+        expect(form.submitted).toHaveLength(1);
+        wrapper.unmount();
+    });
+});

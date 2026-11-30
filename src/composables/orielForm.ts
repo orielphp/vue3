@@ -121,7 +121,6 @@ export interface OrielWizardHost {
     ownsSubmit: ComputedRef<boolean>;
     submitLabel: ComputedRef<string>;
     processing: ComputedRef<boolean>;
-    submit: () => void;
 }
 
 export const orielWizardHostKey: InjectionKey<OrielWizardHost> = Symbol("oriel-wizard-host");

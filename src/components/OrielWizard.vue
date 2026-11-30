@@ -364,7 +364,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
               this wizard is that form's whole body. A wizard beside other content leaves the
               form's own submit where it was.
             -->
-            <Button v-if="isLast && ownsSubmit" type="submit" :disabled="host?.processing.value" data-slot="wizard-submit" @click="host?.submit">
+            <Button v-if="isLast && ownsSubmit" type="submit" :disabled="host?.processing.value" data-slot="wizard-submit">
                 {{ submitLabel }}
             </Button>
             <!--

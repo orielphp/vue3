@@ -1153,9 +1153,6 @@ provide(orielWizardHostKey, {
     ownsSubmit: wizardOwnsSubmit,
     submitLabel: computed(() => props.submitLabel),
     processing: computed(() => form.processing || waitingToSubmit.value || holding.value),
-    submit: () => {
-        onSubmit();
-    },
 });
 
 // When this form owns a modal's schema it drives the modal's lifecycle: the
