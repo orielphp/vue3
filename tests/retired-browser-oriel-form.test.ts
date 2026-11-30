@@ -18,8 +18,8 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import type { OrielNode } from "@/index";
-import { OrielNodeRenderer } from "@/index";
+import type { OrielEnvelope, OrielNode } from "@/index";
+import { OrielNodeRenderer, OrielRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
 
@@ -66,5 +66,47 @@ describe("a contact form's valid submit", () => {
         expect(name().value).toBe("");
         expect((wrapper.get('[placeholder="ada@example.com"]').element as HTMLInputElement).value).toBe("");
         expect(wrapper.find('[data-slot="field-error"]').exists()).toBe(false);
+    });
+});
+
+/** OrielProjectTasksTest "keeps the parent form dirty state through a nested table pagination", the renderer half. */
+describe("a page form under a re-serialized envelope", () => {
+    function envelope(page: number): OrielEnvelope {
+        return {
+            protocol: 1,
+            schema: {
+                type: "stack",
+                children: [
+                    {
+                        type: "form",
+                        props: { action: "/oriel-projects/1", method: "put", submitLabel: "Save" },
+                        children: [{ type: "text-input", props: { name: "name", label: "Name", placeholder: "Project name", default: "Apollo" } }],
+                    },
+                    {
+                        type: "table",
+                        props: {
+                            id: "tasks",
+                            columns: [{ key: "title", label: "Title" }],
+                            rows: [{ _key: String(page), title: `Task 0${page}` }],
+                            pagination: { page, perPage: 5, total: 10, lastPage: 2, pageOptions: [5] },
+                        },
+                    },
+                ],
+            },
+        } as unknown as OrielEnvelope;
+    }
+
+    it("keeps what was typed when a table beside it pages and the whole envelope comes back", async () => {
+        const wrapper = mount(OrielRenderer, { props: { envelope: envelope(1) } });
+        const input = () => wrapper.get('[placeholder="Project name"]').element as HTMLInputElement;
+        const formsBefore = hoisted.forms.length;
+
+        await wrapper.get('[placeholder="Project name"]').setValue("Edited but not saved");
+        await wrapper.setProps({ envelope: envelope(2) });
+        await nextTick();
+
+        expect(wrapper.text()).toContain("Task 02");
+        expect(input().value).toBe("Edited but not saved");
+        expect(hoisted.forms.length).toBe(formsBefore);
     });
 });
