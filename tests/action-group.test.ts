@@ -161,6 +161,23 @@ describe("OrielActionGroup menu", () => {
         wrapper.unmount();
     });
 
+    // Playground HrDepartmentsTest "deactivates a department at once from the row menu, with no confirmation".
+    it("posts a menu item without a confirmation at once, opening no dialog", async () => {
+        const wrapper = mountGroup(groupNode([{ type: "action", props: { label: "Deactivate", action: "/departments/1/deactivate" } }]));
+
+        await openMenu(wrapper);
+        menuItem("Deactivate").click();
+        await flushPromises();
+
+        expect(visit).toHaveBeenCalledOnce();
+        expect(visit.mock.calls[0]?.[0]).toBe("/departments/1/deactivate");
+        expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: "post" });
+        expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
+
+        wrapper.unmount();
+    });
+
     // v5 tints a grouped item by its action's colour, text and icon together; the icon inherits the
     // item's colour. An item with no colour, or gray, keeps the menu's foreground, as v5's gray item.
     it("tints a primary, success, warning or info item by its colour", async () => {

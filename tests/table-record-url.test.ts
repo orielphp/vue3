@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn(), open: vi.fn() }));
 
-vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit } }));
+vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit }, usePage: () => ({ props: {} }) }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
@@ -112,6 +112,45 @@ describe("OrielTable record url", () => {
 
         expect(hoisted.visit).toHaveBeenCalledTimes(1);
         expect(hoisted.visit).toHaveBeenCalledWith("/members/1", expect.objectContaining({ onHttpException: expect.any(Function) }));
+    });
+
+    // Playground OrielUsersTest "does not navigate the row when clicking the row-actions kebab trigger".
+    it("does not navigate the row when its row actions menu trigger is clicked", async () => {
+        const wrapper = renderTable({
+            ...RECORD_URL_TABLE,
+            recordActions: [{ type: "action-group", props: { translations: { openMenu: "Open menu" } }, children: [{ type: "action", props: { label: "Send reminder", action: "/remind/{key}" } }] }],
+        });
+        const trigger = wrapper.findAll('[data-slot="table-row"]')[1]!.get('[aria-label="Open menu"]');
+
+        await trigger.trigger("click");
+
+        expect(trigger.attributes("aria-haspopup")).toBe("menu");
+        expect(hoisted.visit).not.toHaveBeenCalled();
+    });
+
+    // Playground OrielProjectsTest "does not navigate the row when an editable cell is clicked".
+    it("does not navigate the row when an editable text cell or toggle cell is clicked", async () => {
+        const wrapper = renderTable({
+            ...RECORD_URL_TABLE,
+            columns: [
+                { key: "name", label: "Name" },
+                { key: "estimate", label: "Estimate", type: "text-input", editable: { url: "/members/{key}/cell" } },
+                { key: "active", label: "Active", type: "toggle", editable: { url: "/members/cell" } },
+            ],
+            rows: [{ _key: "1", name: "Ada Lovelace", estimate: { value: "3" }, active: { value: true }, _url: "/members/1" }],
+        });
+        const row = wrapper.findAll('[data-slot="table-row"]')[1]!;
+
+        await row.get('[data-slot="table-edit-input"]').trigger("click");
+        await row.get('[data-slot="table-edit-toggle"]').trigger("click");
+
+        expect(hoisted.visit).not.toHaveBeenCalledWith("/members/1");
+        expect(hoisted.visit).not.toHaveBeenCalledWith("/members/1", expect.anything());
+
+        // The positive control: a plain cell in the same row navigates.
+        await row.findAll("td").find((cell) => cell.text().includes("Ada Lovelace"))!.trigger("click");
+
+        expect(hoisted.visit).toHaveBeenCalledWith("/members/1");
     });
 
     it("opens in a new tab via window.open instead of the router when recordUrlOpensInNewTab is set", async () => {
