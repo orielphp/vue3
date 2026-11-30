@@ -23,7 +23,7 @@ import type { OrielParentLink } from "@/composables/orielParents";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
 import { modalWidthClass } from "@/lib/modalWidth";
-import { substituteRowActionKey, type RowActionNode } from "@/lib/rowActions";
+import { substituteOuterRows, substituteRowActionKey, type RowActionNode } from "@/lib/rowActions";
 import { getJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
@@ -97,6 +97,8 @@ const withheldForm = computed(() => record.value !== undefined && props.node.pro
 // The outer row, for a row action of a table inside another table's row modal: named beside
 // the row.
 const outerRecord = computed(() => (typeof props.node.props?.outerRecord === "string" ? props.node.props.outerRecord : undefined));
+// Every row on the path to the action's table inside row modals, which its answer's calls name.
+const outerRows = computed<readonly string[]>(() => (Array.isArray(props.node.props?.outerRecords) ? (props.node.props.outerRecords as string[]) : []));
 const awaitingRecord = computed(() => withheldForm.value && answeredFields.value === undefined);
 const recordFailed = ref(false);
 // Remounts the form, whose mount sends the round trip again.
@@ -119,7 +121,7 @@ function onReevaluated(answer: OrielNode | null): void {
     }
 
     // A row's modal is answered with the table's template, placeholder and all.
-    const named = record.value === undefined ? answer : (substituteRowActionKey({ ...answer, props: {} } as RowActionNode, record.value, outerRecord.value) as OrielNode);
+    const named = record.value === undefined ? substituteOuterRows(answer, outerRows.value) : (substituteRowActionKey({ ...answer, props: {} } as RowActionNode, record.value, outerRecord.value, undefined, undefined, outerRows.value) as OrielNode);
 
     answeredFields.value = named.children ?? [];
     answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;

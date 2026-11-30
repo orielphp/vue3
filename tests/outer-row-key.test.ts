@@ -96,7 +96,8 @@ describe("substituteRowActionKey with the outer row's key", () => {
     it("fills a table's own outer placeholder as the row's key, handing the table no outer key of its own", () => {
         const table: RowActionNode = { type: "table", props: { id: "tasks", record: "{key}" } };
 
-        expect(substituteRowActionKey(table, "3", "1").props).toEqual({ id: "tasks", record: "3" });
+        // Its path of rows (core ADR-0170) is the row it is drawn for, not an outer key.
+        expect(substituteRowActionKey(table, "3", "1").props).toEqual({ id: "tasks", record: "3", outerRecords: ["3"] });
     });
 });
 

@@ -42,7 +42,7 @@ import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/l
 import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
 import { cellClass, DESKTOP_ROW_CLASS, headerClass, headerContentClass, STACKED_ROW_CLASS } from "@/lib/tableClasses";
 import { recordActionNodeKey, recordLinkAttributesKey, recordLinkColumnKey } from "@/lib/recordLink";
-import { findRowAction, orielOuterRowKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
+import { findRowAction, orielOuterRowKey, orielOuterRowsKey, type RowActionNode, substituteOuterRows, substituteRowActionKey } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
@@ -207,6 +207,8 @@ const props = defineProps<{
     mountedRecordAction?: MountedRecordAction;
     /** The outer row, inside another table's row modal, filled by that row's substitution. */
     record?: string;
+    /** Every row on the path to this table inside row modals, outermost first, filled the same way. */
+    outerRecords?: string[];
     toolbarActions?: OrielNode[];
     // The header region: chrome above the toolbar and outside the row model, each key absent
     // unless declared.
@@ -440,7 +442,7 @@ provide(recordLinkAttributesKey, computed(() => props.extraRecordLinkAttributes)
 provide(recordActionNodeKey, (row) => {
     const action = row._recordAction === undefined ? undefined : findRowAction(props.recordActions ?? [], row._recordAction);
 
-    return action === undefined ? undefined : substituteRowActionKey(action, row._key, props.record, row._actionUrls, row._actionProps);
+    return action === undefined ? undefined : substituteRowActionKey(action, row._key, props.record, row._actionUrls, row._actionProps, outerRows.value);
 });
 const contentGridClasses = computed(() =>
     props.contentGrid === undefined ? undefined : ["grid gap-4 py-4", ...gridColumnsClasses(props.contentGrid, 1)],
@@ -565,15 +567,17 @@ onMounted(() => {
 const { reorderAria, reorderAriaFor, handleGroupReorderKeydown, handleReorderKeydown } = useOrielTableColumnReorder(manager, headerRowRef, groupRowRef, tr);
 
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
-const addressed = useOrielTableMountedAction(() => props.mountedRecordAction, () => recordActions.value, () => props.record);
+const outerRows = computed<readonly string[]>(() => props.outerRecords ?? []);
+const addressed = useOrielTableMountedAction(() => props.mountedRecordAction, () => recordActions.value, () => props.record, () => outerRows.value);
 const addressedConfirmation = addressed.confirming;
 const hasRecordActions = computed(() => recordActions.value.length > 0);
 
 // The selection checkbox column is injected by the renderer when the toolbar carries a bulk
 // action, never authored. The selection is a set of reserved _key values; it persists across
 // pagination through preserveState and clears on a search or filter change.
-const toolbarActions = computed<OrielNode[]>(() => props.toolbarActions ?? []);
-const headerActions = computed<OrielNode[]>(() => props.headerActions ?? []);
+const toolbarActions = computed<OrielNode[]>(() => (props.toolbarActions ?? []).map((node) => substituteOuterRows(node, outerRows.value)));
+const headerActions = computed<OrielNode[]>(() => (props.headerActions ?? []).map((node) => substituteOuterRows(node, outerRows.value)));
+const emptyStateActions = computed<OrielNode[] | undefined>(() => props.emptyStateActions?.map((node) => substituteOuterRows(node, outerRows.value)));
 const hasBulkActions = computed(() => toolbarActions.value.some(nodeHasBulkAction));
 
 // A checkbox column has two independent reasons: the bulk-action inference, and selectable() for a
@@ -603,6 +607,7 @@ const selection = useOrielSelection(props, isRowSelectable);
 const tableSelect = inject(orielTableSelectKey, null);
 
 provide(orielOuterRowKey, computed(() => props.record));
+provide(orielOuterRowsKey, outerRows);
 
 if (tableSelect !== null) {
     selection.replaceWith({ mode: "explicit", records: tableSelect.initialKeys() });

@@ -13,12 +13,64 @@ export interface RowActionNode {
 
 const KEY_PLACEHOLDER = "{key}";
 
+// Filled in a call url with the key of every row on the path, outermost first (core ADR-0170).
+const OUTER_PLACEHOLDER = "{outer}";
+
 /**
  * The outer row a table inside another table's row modal is drawn for, its node's own `record`,
  * handed to its rows' actions. Every table provides one, undefined when it names none, so a table
  * inside another's subtree never reads the outer one's.
  */
 export const orielOuterRowKey: InjectionKey<ComputedRef<string | undefined>> = Symbol("oriel-outer-row");
+
+/**
+ * Every row on the path to a table drawn inside row modals, outermost first, its node's own
+ * `outerRecords`: what fills `{outer}` in the calls of every action the table holds.
+ */
+export const orielOuterRowsKey: InjectionKey<ComputedRef<readonly string[]>> = Symbol("oriel-outer-rows");
+
+function outerRowsOf(props: Record<string, unknown>): readonly string[] {
+    return Array.isArray(props.outerRecords) ? (props.outerRecords as string[]) : [];
+}
+
+/** Fills `{outer}` in an action's call url and hands the action its path, for its modal's answers. */
+function fillOuterRows(props: Record<string, unknown>, type: string, outerRows: readonly string[]): void {
+    if (outerRows.length === 0 || type === "table") {
+        return;
+    }
+
+    if (typeof props.action === "string") {
+        props.action = props.action.replaceAll(OUTER_PLACEHOLDER, encodeURIComponent(JSON.stringify(outerRows)));
+    }
+
+    props.outerRecords = outerRows;
+}
+
+/**
+ * A copy of an action the table holds outside its rows (a header, toolbar or empty state action),
+ * or of a modal's answer, with `{outer}` filled through its groups and slots. A table it draws
+ * passes through no row, so it is handed the same path.
+ */
+export function substituteOuterRows<T extends { type: string; props?: Record<string, unknown>; children?: T[]; slots?: Record<string, T[]> }>(node: T, outerRows: readonly string[]): T {
+    if (outerRows.length === 0) {
+        return node;
+    }
+
+    if (node.type === "table") {
+        return { ...node, props: { ...node.props, outerRecords: outerRows } };
+    }
+
+    const props = { ...node.props };
+
+    fillOuterRows(props, node.type, outerRows);
+
+    return {
+        ...node,
+        props,
+        ...(node.children === undefined ? {} : { children: node.children.map((child) => substituteOuterRows(child, outerRows)) }),
+        ...(node.slots === undefined ? {} : { slots: Object.fromEntries(Object.entries(node.slots).map(([name, nodes]) => [name, nodes.map((child) => substituteOuterRows(child, outerRows))])) }),
+    };
+}
 
 /**
  * Narrows an action's props.modal (unknown under the index signature) to an
@@ -42,7 +94,9 @@ function hasStringPrefill(modal: unknown): modal is { prefill: string } {
  *
  * `outerKey` is the outer row of a table inside another table's row modal: every action
  * naming its row names that one too. `actionUrls` is the row's reserved `_actionUrls`, and
- * `actionProps` its `_actionProps`, merged over an action's props by its key.
+ * `actionProps` its `_actionProps`, merged over an action's props by its key. `outerRows` is every
+ * row on the path to the action's table, outermost first: it fills `{outer}`, and a table the
+ * modal draws is handed it with this row appended.
  */
 export function substituteRowActionKey(
     action: RowActionNode,
@@ -50,6 +104,7 @@ export function substituteRowActionKey(
     outerKey?: string,
     actionUrls?: Record<string, string>,
     actionProps?: Record<string, Record<string, unknown>>,
+    outerRows: readonly string[] = outerRowsOf(action.props),
 ): RowActionNode {
     const encoded = encodeURIComponent(key);
     const own = action.key === undefined ? undefined : actionProps?.[action.key];
@@ -73,6 +128,13 @@ export function substituteRowActionKey(
         props.action = props.action.replaceAll(KEY_PLACEHOLDER, encoded);
     }
 
+    fillOuterRows(props, action.type, outerRows);
+
+    // A table the modal draws is called with this row too.
+    if (action.type === "table") {
+        props.outerRecords = [...outerRows, key];
+    }
+
     if (hasStringPrefill(props.modal)) {
         props.modal = { ...props.modal, prefill: props.modal.prefill.replaceAll(KEY_PLACEHOLDER, encoded) };
     }
@@ -90,12 +152,12 @@ export function substituteRowActionKey(
     const result: RowActionNode = { ...action, props };
 
     if (action.children !== undefined) {
-        result.children = action.children.map((child) => substituteRowActionKey(child, key, outerKey, actionUrls, actionProps));
+        result.children = action.children.map((child) => substituteRowActionKey(child, key, outerKey, actionUrls, actionProps, outerRows));
     }
 
     // The modal's footer and content actions belong to the same row.
     if (action.slots !== undefined) {
-        result.slots = Object.fromEntries(Object.entries(action.slots).map(([name, nodes]) => [name, nodes.map((node) => substituteRowActionKey(node, key, outerKey))]));
+        result.slots = Object.fromEntries(Object.entries(action.slots).map(([name, nodes]) => [name, nodes.map((node) => substituteRowActionKey(node, key, outerKey, undefined, undefined, outerRows))]));
     }
 
     return result;
@@ -128,5 +190,5 @@ export function confirmationSlots(node: RowActionNode, answer?: RowActionNode): 
 
     const outer = node.props.outerRecord;
 
-    return substituteRowActionKey({ ...answer, props: {} }, record, typeof outer === "string" ? outer : undefined).slots;
+    return substituteRowActionKey({ ...answer, props: {} }, record, typeof outer === "string" ? outer : undefined, undefined, undefined, outerRowsOf(node.props)).slots;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
-import { orielOuterRowKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
+import { orielOuterRowKey, orielOuterRowsKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import type { OrielNode } from "@/protocol";
@@ -42,6 +42,7 @@ const props = defineProps<{
 // The outer row, when this table sits inside another table's row modal.
 const outerRow = inject(orielOuterRowKey, undefined);
 const outerKey = computed(() => outerRow?.value);
+const outerRows = inject(orielOuterRowsKey, undefined);
 
 /**
  * The actions this row draws. Matching is by the node's own `key`, never index or label: an index
@@ -113,13 +114,13 @@ function rowItemClass(child: OrielNode): string {
         <template v-for="(action, index) in visibleActions" :key="index">
             <OrielActionGroup
                 v-if="action.type === 'action-group'"
-                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls, props.actionProps)"
+                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls, props.actionProps, outerRows)"
                 :class="rowGroupClass(action)"
                 :item-class="rowItemClass"
             />
             <OrielAction
                 v-else
-                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls, props.actionProps)"
+                :node="substituteRowActionKey(action, props.rowKey, outerKey, props.actionUrls, props.actionProps, outerRows)"
                 :class="rowActionClass(action)"
             />
         </template>

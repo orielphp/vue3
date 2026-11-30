@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject } from "vue";
 import OrielAction from "@/components/OrielAction.vue";
 import { textColor } from "@/lib/colorVariant";
-import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
+import { orielOuterRowsKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 
 /**
  * A cell whose click fires an action. Deliberately thin: dispatch, pending state, the hoisted
@@ -18,8 +18,9 @@ const props = defineProps<{
     rowKey: string;
 }>();
 
-// {key} is substituted per row as for a row action.
-const node = () => substituteRowActionKey(props.action, props.rowKey);
+// {key} is substituted per row as for a row action, {outer} as for one inside row modals.
+const outerRows = inject(orielOuterRowsKey, undefined);
+const node = () => substituteRowActionKey(props.action, props.rowKey, undefined, undefined, undefined, outerRows?.value);
 
 // The button surface stripped back to a link affordance while keeping the real element; the danger
 // colour reads through, since the vendored destructive treatment is already a soft text colour.
