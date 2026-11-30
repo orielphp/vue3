@@ -108,4 +108,31 @@ describe("a halt inside a confirmation", () => {
         expect(dialog()).not.toBeNull();
         expect(completed).not.toHaveBeenCalled();
     });
+
+    it("reopens a bulk menu item's confirmation on the halt's answer and skips the deselect a completion asks", async () => {
+        const { default: OrielTableBulkActionsMenu } = await import("@/components/table/OrielTableBulkActionsMenu.vue");
+        const completed = vi.fn();
+
+        const wrapper = mount(OrielTableBulkActionsMenu, {
+            props: {
+                nodes: [{ type: "bulk-action", props: { ...confirming, deselectRecordsAfterCompletion: true } }],
+                payload: () => ({ mode: "explicit", records: ["7"] }) as never,
+                count: 1,
+                label: "Bulk actions",
+                onCompleted: completed,
+            },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-slot="table-bulk-actions"]').trigger("click");
+        await flushPromises();
+        (Array.from(document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')).find((item) => item.textContent?.trim() === "Submit") as HTMLElement).click();
+        await flushPromises();
+
+        await confirmAndAnswer(HALTED);
+
+        expect(dialog()).not.toBeNull();
+        expect(document.body.querySelector('[data-slot="alert-dialog-title"]')?.textContent).toContain("Submit it?");
+        expect(completed).not.toHaveBeenCalled();
+    });
 });
