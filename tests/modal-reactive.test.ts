@@ -375,3 +375,30 @@ it("reads a seconds debounce in seconds, so '2s' waits two seconds rather than t
         vi.useRealTimers();
     }
 });
+
+/** OrielExportTest "disables a column's label when its box is cleared, from the page's round trip", the renderer half. */
+it("draws a column's label disabled once the answer to clearing its box arrives", async () => {
+    const exportNode = (enabled: boolean): OrielNode => ({
+        type: "action",
+        key: "export",
+        props: { label: "Export", action: "/projects/export", reactive: "/projects/_oriel/reactive" },
+        children: [
+            { type: "checkbox", props: { name: "columnMap.status.isEnabled", label: "Status enabled", default: true, live: true } },
+            { type: "text-input", props: { name: "columnMap.status.label", label: "Status label", placeholder: "Status", disabled: !enabled } },
+        ],
+    });
+
+    await open(exportNode(true));
+    const label = () => document.body.querySelector<HTMLInputElement>('input[placeholder="Status"]')!;
+    expect(label().disabled).toBe(false);
+
+    document.body.querySelector<HTMLElement>('[role="checkbox"]')!.click();
+    await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+    expect((hoisted.post.mock.calls[0]![1] as Record<string, { updated: string }>)[REACTIVE_KEY]!.updated).toBe("columnMap.status.isEnabled");
+
+    respond(exportNode(false));
+    await nextTick();
+    await flushPromises();
+
+    expect(label().disabled).toBe(true);
+});
