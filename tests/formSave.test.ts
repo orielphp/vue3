@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { computed, defineComponent, h, nextTick, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
@@ -9,6 +9,7 @@ const hoisted = vi.hoisted(() => ({
     // stage a 403 or a 422 without knowing anything about axios.
     results: [] as unknown[],
     toastWarning: vi.fn(),
+    router: { post: vi.fn(), reload: vi.fn(), visit: vi.fn(), get: vi.fn() },
 }));
 
 vi.mock("@inertiajs/vue3", async () => {
@@ -22,7 +23,7 @@ vi.mock("@inertiajs/vue3", async () => {
             return form;
         },
         usePage: () => ({ props: {} }),
-        router: { post: vi.fn(), reload: vi.fn(), visit: vi.fn() },
+        router: hoisted.router,
     };
 });
 
@@ -45,7 +46,8 @@ vi.mock("@/lib/nonVisit", async (importOriginal) => {
 vi.mock("vue-sonner", () => ({ toast: { warning: hoisted.toastWarning, error: vi.fn(), success: vi.fn() } }));
 
 import type { OrielNode } from "@/index";
-import { OrielNodeRenderer } from "@/index";
+import { OrielNodeRenderer, OrielRegion } from "@/index";
+import { orielRegionsKey } from "@/composables/orielPage";
 import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
@@ -470,5 +472,24 @@ describe("the non-navigating form save (ADR-0068)", () => {
         await settle();
 
         expect(hoisted.sent).toHaveLength(0);
+    });
+});
+
+/** OrielDeferredRegionTest "saves without navigating from a form inside a deferred region". */
+describe("a savable form that arrives in a deferred region", () => {
+    it("saves through the non-visit seam once it has arrived, and sends no visit", async () => {
+        const regions = ref<Record<string, OrielNode[]>>({ settings: [{ type: "text", props: { content: "Loading" } }] });
+        const Tree = defineComponent({ setup: () => () => h("div", [h(OrielRegion, { name: "settings" })]) });
+        const wrapper = mount(Tree, { global: { provide: { [orielRegionsKey as symbol]: computed(() => regions.value) } } });
+
+        regions.value = { settings: [SAVABLE] };
+        await nextTick();
+        Object.values(hoisted.router).forEach((spy) => spy.mockClear());
+
+        await wrapper.get('[data-slot="switch"]').trigger("click");
+        await settle();
+
+        expect(hoisted.sent).toEqual([{ method: "patch", url: "/settings/save", data: expect.objectContaining({ notifications_enabled: true }) }]);
+        Object.values(hoisted.router).forEach((spy) => expect(spy).not.toHaveBeenCalled());
     });
 });
