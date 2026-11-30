@@ -44,12 +44,15 @@ const affixed = computed(() => hasPrefix.value || hasSuffix.value);
 
 // Complete literals, so Tailwind sees them and `check:classes` can grep them from the bundle. Each
 // box class is gated on the vendored Input being inside, which is the one control it strips.
+// h-8 with the border inside it, the plain Input's own height, so an affixed field lines up with a
+// plain one; the control fills what the border leaves.
 const BOX =
-    "group/affixes flex w-full has-[[data-slot=input]]:items-stretch has-[[data-slot=input]]:gap-0 has-[[data-slot=input]]:rounded-lg has-[[data-slot=input]]:border has-[[data-slot=input]]:border-input has-[[data-slot=input]]:bg-transparent dark:has-[[data-slot=input]]:bg-input/30 has-[[data-slot=input]]:transition-colors has-[[data-slot=input]:focus-visible]:border-ring has-[[data-slot=input]:focus-visible]:ring-3 has-[[data-slot=input]:focus-visible]:ring-ring/50 has-[[data-slot=input][aria-invalid=true]]:border-destructive has-[[data-slot=input][aria-invalid=true]]:ring-3 has-[[data-slot=input][aria-invalid=true]]:ring-destructive/20";
+    "group/affixes flex w-full has-[[data-slot=input]]:h-8 has-[[data-slot=input]]:items-stretch has-[[data-slot=input]]:gap-0 has-[[data-slot=input]]:rounded-lg has-[[data-slot=input]]:border has-[[data-slot=input]]:border-input has-[[data-slot=input]]:bg-transparent dark:has-[[data-slot=input]]:bg-input/30 has-[[data-slot=input]]:transition-colors has-[[data-slot=input]:focus-visible]:border-ring has-[[data-slot=input]:focus-visible]:ring-3 has-[[data-slot=input]:focus-visible]:ring-ring/50 has-[[data-slot=input][aria-invalid=true]]:border-destructive has-[[data-slot=input][aria-invalid=true]]:ring-3 has-[[data-slot=input][aria-invalid=true]]:ring-destructive/20";
 const PREFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-e group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3";
 const SUFFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-s group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3";
+// A colour swatch inside the box loses its own border too, as v5 draws the preview inside the wrapper.
 const CONTENT =
-    "flex-1 [&_[data-slot=input]]:rounded-none! [&_[data-slot=input]]:border-0! [&_[data-slot=input]]:bg-transparent! [&_[data-slot=input]]:shadow-none! [&_[data-slot=input]]:ring-0!";
+    "flex-1 [&_[data-slot=input]]:h-full! [&_[data-slot=input]]:rounded-none! [&_[data-slot=input]]:border-0! [&_[data-slot=input]]:bg-transparent! [&_[data-slot=input]]:shadow-none! [&_[data-slot=input]]:ring-0! [&_[data-slot=color-swatch]]:h-full! [&_[data-slot=color-swatch]]:border-0!";
 
 // `gray` is the omitted default, so an unset colour resolves to the affix text's muted foreground
 // rather than inherited colour.

@@ -98,7 +98,7 @@ function onSwatch(event: Event): void {
                 :prefix-icon-color="prefixIconColor"
                 :suffix-icon-color="suffixIconColor"
             >
-                <div class="flex items-center gap-2">
+                <div class="flex h-full items-center gap-2">
                     <!--
                       A raw element, since the vendored registry has no colour input. The
                       pseudo-element utilities strip the UA swatch's padding and border so it

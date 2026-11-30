@@ -87,3 +87,26 @@ describe("an empty colour picker (v5 .fi-fo-color-picker-preview.fi-empty)", () 
         expect(filled.get('[data-slot="color-swatch"]').attributes("data-empty")).toBeUndefined();
     });
 });
+
+describe("an affixed control's box (round 16 visual review)", () => {
+    it("is exactly the plain control's height: the box is h-8 with its border, the input fills it", async () => {
+        const wrapper = await draw({ type: "text-input", props: { name: "budget", label: "Budget", prefix: "$" } });
+        const box = wrapper.get('[data-slot="affixes"]');
+        const content = box.get('[data-slot="input"]').element.parentElement!;
+
+        expect(box.classes()).toContain("has-[[data-slot=input]]:h-8");
+        expect(content.className).toContain("[&_[data-slot=input]]:h-full!");
+    });
+
+    it("strips the colour swatch's own border inside the box, and keeps it without affixes", async () => {
+        const affixed = await draw({ type: "color-picker", props: { name: "tint", label: "Tint", prefix: "#" } });
+        const content = affixed.get('[data-slot="color-swatch"]').element.closest('[data-slot="affixes"] > div.min-w-0')!;
+
+        expect(content.className).toContain("[&_[data-slot=color-swatch]]:border-0!");
+
+        const plain = await draw({ type: "color-picker", props: { name: "tint", label: "Tint" } });
+
+        expect(plain.find('[data-slot="affixes"]').exists()).toBe(false);
+        expect(plain.get('[data-slot="color-swatch"]').classes()).toContain("border");
+    });
+});
