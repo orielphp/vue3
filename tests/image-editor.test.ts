@@ -3,54 +3,90 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+/**
+ * cropperjs 2's elements need a decoded image and real layout, which happy-dom has neither of,
+ * so the fake parses the editor's own template into the page exactly where cropperjs puts it and
+ * gives the three elements the methods the editor calls, recording each call.
+ */
 const fake = vi.hoisted(() => {
     interface Call {
         method: string;
         args: unknown[];
     }
 
+    interface Box {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    }
+
     const state = {
         instances: [] as FakeCropper[],
         missing: false,
         canvas: null as unknown,
+        matrix: [1, 0, 0, 1, 0, 0] as number[],
+        canvasRect: { x: 0, y: 0, width: 400, height: 300 } as Box,
+        imageRect: { x: 0, y: 0, width: 400, height: 300 } as Box,
     };
+
+    const rect = (box: Box) => ({ ...box, top: box.y, left: box.x, right: box.x + box.width, bottom: box.y + box.height, toJSON: () => box }) as DOMRect;
 
     class FakeCropper {
         calls: Call[] = [];
-        data: Record<string, number | undefined> = { x: 1, y: 2, width: 3, height: 4, rotate: 0 };
         destroyed = false;
         image: HTMLImageElement;
-        options: Record<string, unknown>;
+        options: { template: string };
+        canvas: HTMLElement;
+        cropperImage: HTMLElement;
+        selection: HTMLElement & Box & { aspectRatio: number };
 
-        constructor(image: HTMLImageElement, options: Record<string, unknown>) {
+        constructor(image: HTMLImageElement, options: { template: string }) {
             this.image = image;
             this.options = options;
+
+            const template = document.createElement("template");
+            template.innerHTML = options.template;
+            image.parentElement!.insertBefore(template.content, image.nextSibling);
+            this.canvas = image.parentElement!.querySelector("cropper-canvas")!;
+            this.cropperImage = this.canvas.querySelector("cropper-image")!;
+            this.selection = this.canvas.querySelector("cropper-selection") as never;
+
+            const record = (method: string) => (...args: unknown[]) => {
+                this.calls.push({ method, args });
+            };
+
+            this.canvas.getBoundingClientRect = () => rect(state.canvasRect);
+            Object.assign(this.cropperImage, {
+                getBoundingClientRect: () => rect(state.imageRect),
+                $getTransform: () => state.matrix.slice(),
+                $zoom: record("$zoom"),
+                $move: record("$move"),
+                $rotate: record("$rotate"),
+                $scale: record("$scale"),
+            });
+            Object.assign(this.selection, {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+                aspectRatio: Number.NaN,
+                $change: record("$change"),
+                $toCanvas: (options: unknown) => {
+                    this.calls.push({ method: "$toCanvas", args: [options] });
+
+                    return state.canvas instanceof Error ? Promise.reject(state.canvas) : Promise.resolve(state.canvas);
+                },
+            });
             state.instances.push(this);
         }
 
-        record(method: string, args: unknown[]): this {
-            this.calls.push({ method, args });
-
-            return this;
-        }
-
-        zoom(...args: unknown[]) { return this.record("zoom", args); }
-        zoomTo(...args: unknown[]) { return this.record("zoomTo", args); }
-        move(...args: unknown[]) { return this.record("move", args); }
-        rotate(...args: unknown[]) { return this.record("rotate", args); }
-        scaleX(...args: unknown[]) { return this.record("scaleX", args); }
-        scaleY(...args: unknown[]) { return this.record("scaleY", args); }
-        setDragMode(...args: unknown[]) { return this.record("setDragMode", args); }
-        setAspectRatio(...args: unknown[]) { return this.record("setAspectRatio", args); }
-        setData(...args: unknown[]) { return this.record("setData", args); }
-        getData() { return this.data; }
-        getCroppedCanvas(...args: unknown[]) {
-            this.record("getCroppedCanvas", args);
-
-            return state.canvas;
-        }
+        getCropperCanvas() { return this.canvas; }
+        getCropperImage() { return this.cropperImage; }
+        getCropperSelection() { return this.selection; }
         destroy() {
             this.destroyed = true;
+            this.canvas.remove();
         }
     }
 
@@ -98,6 +134,9 @@ beforeEach(() => {
     fake.state.instances = [];
     fake.state.missing = false;
     fake.state.canvas = null;
+    fake.state.matrix = [1, 0, 0, 1, 0, 0];
+    fake.state.canvasRect = { x: 0, y: 0, width: 400, height: 300 };
+    fake.state.imageRect = { x: 0, y: 0, width: 400, height: 300 };
     revoked = [];
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:oriel-test");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
@@ -148,47 +187,62 @@ function ratioButtons(): HTMLButtonElement[] {
     return [...document.body.querySelectorAll<HTMLButtonElement>('[data-slot="oriel-editor-ratio"]')];
 }
 
+function element(selector: string): HTMLElement {
+    return document.body.querySelector<HTMLElement>(selector)!;
+}
+
 describe("the editor's construction", () => {
-    it("opens a labelled dialog and hands cropper v5's options", async () => {
+    it("opens a labelled dialog and builds cropper's elements with v5's options", async () => {
         const { cropper } = await open();
 
         expect(document.body.querySelector('[data-slot="oriel-image-editor"]')).not.toBeNull();
         expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Edit image");
         expect(cropper.image.getAttribute("src")).toBe("blob:oriel-test");
-        expect(cropper.options).toMatchObject({
-            autoCropArea: 1,
-            center: true,
-            cropBoxResizable: true,
-            guides: true,
-            highlight: true,
-            responsive: true,
-            toggleDragModeOnDblclick: true,
-            viewMode: 1,
-            wheelZoomRatio: 0.02,
-        });
-        expect(cropper.options.aspectRatio).toBeNaN();
+        expect(element(".oriel-image-editor-stage > cropper-canvas")).toBe(cropper.canvas);
+        // wheelZoomRatio 0.02
+        expect(cropper.canvas.getAttribute("scale-step")).toBe("0.02");
+        expect(["rotatable", "scalable", "translatable"].every((name) => cropper.cropperImage.hasAttribute(name))).toBe(true);
+        expect(cropper.cropperImage.hasAttribute("min-fit")).toBe(false);
+        // autoCropArea 1, cropBoxResizable
+        expect(cropper.selection.getAttribute("initial-coverage")).toBe("1");
+        expect(["movable", "resizable", "outlined"].every((name) => cropper.selection.hasAttribute(name))).toBe(true);
+        expect(cropper.selection.hasAttribute("aspect-ratio")).toBe(false);
+        // guides, center, highlight
+        expect(cropper.selection.querySelector("cropper-grid")).not.toBeNull();
+        expect(cropper.selection.querySelector("cropper-grid")!.hasAttribute("role")).toBe(false);
+        expect(cropper.selection.querySelector("cropper-crosshair[centered]")).not.toBeNull();
+        expect(cropper.selection.querySelectorAll('cropper-handle[action$="-resize"]')).toHaveLength(8);
+        expect(cropper.canvas.querySelector(':scope > cropper-handle[action="select"]')).not.toBeNull();
     });
 
-    it.each<[string, ImageEditorOptions, number]>([
+    it("paints cropper's elements in the host's tokens", async () => {
+        const { cropper } = await open();
+        const colours = [...cropper.canvas.querySelectorAll("[theme-color]")].map((node) => node.getAttribute("theme-color")!);
+
+        expect(colours.length).toBeGreaterThan(0);
+        colours.forEach((colour) => expect(colour).toMatch(/var\(--(primary|background)\)/));
+        expect(cropper.selection.getAttribute("theme-color")).toBe("var(--primary)");
+    });
+
+    it.each<[string, ImageEditorOptions, number | null]>([
         ["a viewport", { viewportWidth: 16, viewportHeight: 9 }, 16 / 9],
         ["a fixed ratio over a viewport", { viewportWidth: 16, viewportHeight: 9, fixedRatio: 1.5 }, 1.5],
-        ["one viewport side only", { viewportWidth: 16 }, Number.NaN],
+        ["one viewport side only", { viewportWidth: 16 }, null],
     ])("derives the aspect ratio from %s", async (_label, options, expected) => {
         const { cropper } = await open(options);
 
-        expect(cropper.options.aspectRatio).toBe(expected);
+        expect(cropper.selection.getAttribute("aspect-ratio")).toBe(expected === null ? null : String(expected));
     });
 
-    it("takes the view mode from the options", async () => {
-        const { cropper } = await open({ mode: 3 });
+    it.each<[1 | 2 | 3, string | null]>([[1, null], [2, "contain"], [3, "cover"]])("keeps view mode %s's least canvas size", async (mode, fit) => {
+        const { cropper } = await open({ mode });
 
-        expect(cropper.options.viewMode).toBe(3);
+        expect(cropper.cropperImage.getAttribute("min-fit")).toBe(fit);
     });
 
-    it("only reports the crop when the manual inputs are shown", async () => {
-        const { cropper } = await open();
+    it("leaves the numeric inputs out when the manual inputs are not asked for", async () => {
+        await open();
 
-        expect(cropper.options.crop).toBeUndefined();
         expect(field("x")).toBeNull();
     });
 
@@ -198,6 +252,34 @@ describe("the editor's construction", () => {
         expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Bild bearbeiten");
         expect(action("zoom-in").getAttribute("aria-label")).toBe("Vergroessern");
         expect(action("zoom-out").getAttribute("aria-label")).toBe("Zoom out");
+    });
+});
+
+describe("the view mode's bounds", () => {
+    function change(cropper: InstanceType<typeof fake.FakeCropper>, detail: object): boolean {
+        return cropper.selection.dispatchEvent(new CustomEvent("change", { detail, cancelable: true }));
+    }
+
+    it("refuses a selection that leaves the image, and keeps one inside it", async () => {
+        fake.state.canvasRect = { x: 100, y: 50, width: 400, height: 300 };
+        fake.state.imageRect = { x: 150, y: 50, width: 300, height: 300 };
+        const { cropper } = await open();
+
+        expect(change(cropper, { x: 50, y: 0, width: 300, height: 300 })).toBe(true);
+        expect(change(cropper, { x: 40, y: 0, width: 300, height: 300 })).toBe(false);
+        expect(change(cropper, { x: 60, y: 10, width: 300, height: 10 })).toBe(false);
+        expect(change(cropper, { x: 0, y: 0, width: 0, height: 0 })).toBe(true);
+    });
+
+    it("pulls the selection back inside an image that moved or shrank, keeping its ratio", async () => {
+        const { cropper } = await open();
+
+        Object.assign(cropper.selection, { x: 0, y: 0, width: 400, height: 200 });
+        fake.state.imageRect = { x: 50, y: 25, width: 200, height: 250 };
+        cropper.cropperImage.dispatchEvent(new CustomEvent("transform"));
+        await flushPromises();
+
+        expect(cropper.calls).toEqual([{ method: "$change", args: [50, 25, 200, 100] }]);
     });
 });
 
@@ -220,18 +302,17 @@ describe("the toolbar", () => {
     });
 
     it.each([
-        ["drag-move", "setDragMode", ["move"]],
-        ["drag-crop", "setDragMode", ["crop"]],
-        ["zoom-in", "zoom", [0.1]],
-        ["zoom-out", "zoom", [-0.1]],
-        ["zoom-100", "zoomTo", [1]],
-        ["move-left", "move", [-10, 0]],
-        ["move-right", "move", [10, 0]],
-        ["move-up", "move", [0, -10]],
-        ["move-down", "move", [0, 10]],
-        ["rotate-left", "rotate", [-90]],
-        ["rotate-right", "rotate", [90]],
-    ])("%s calls %s with v5's arguments", async (name, method, args) => {
+        ["zoom-in", "$zoom", [0.1]],
+        ["zoom-out", "$zoom", [-0.1]],
+        ["move-left", "$move", [-10, 0]],
+        ["move-right", "$move", [10, 0]],
+        ["move-up", "$move", [0, -10]],
+        ["move-down", "$move", [0, 10]],
+        ["rotate-left", "$rotate", ["-90deg"]],
+        ["rotate-right", "$rotate", ["90deg"]],
+        ["flip-horizontal", "$scale", [-1, 1]],
+        ["flip-vertical", "$scale", [1, -1]],
+    ])("%s calls %s as v5's button does", async (name, method, args) => {
         const { cropper } = await open();
 
         action(name).click();
@@ -239,26 +320,28 @@ describe("the toolbar", () => {
         expect(cropper.calls).toEqual([{ method, args }]);
     });
 
-    it("flips from the current scale, as v5 does", async () => {
+    it("zooms to the image's own pixels from whatever zoom it is at", async () => {
+        fake.state.matrix = [0, 0.25, -0.25, 0, 3, 4];
         const { cropper } = await open();
 
-        action("flip-horizontal").click();
-        action("flip-vertical").click();
-        cropper.data.scaleX = -1;
-        cropper.data.scaleY = 1;
-        action("flip-horizontal").click();
-        action("flip-vertical").click();
+        action("zoom-100").click();
 
-        expect(cropper.calls).toEqual([
-            { method: "scaleX", args: [-1] },
-            { method: "scaleY", args: [-1] },
-            { method: "scaleX", args: [1] },
-            { method: "scaleY", args: [-1] },
-        ]);
+        expect(cropper.calls).toEqual([{ method: "$scale", args: [4] }]);
     });
 
-    it("says which drag mode is on", async () => {
-        const { wrapper } = await open();
+    it("turns a flipped image clockwise on screen, as cropperjs 1 does", async () => {
+        fake.state.matrix = [-1, 0, 0, 1, 0, 0];
+        const { cropper } = await open();
+
+        action("rotate-right").click();
+        action("rotate-left").click();
+
+        expect(cropper.calls).toEqual([{ method: "$rotate", args: ["-90deg"] }, { method: "$rotate", args: ["90deg"] }]);
+    });
+
+    it("switches the canvas's drag between drawing a selection and moving the image, and says which is on", async () => {
+        const { wrapper, cropper } = await open();
+        const handle = cropper.canvas.querySelector(":scope > cropper-handle")!;
 
         expect(action("drag-crop").getAttribute("aria-pressed")).toBe("true");
         expect(action("drag-move").getAttribute("aria-pressed")).toBe("false");
@@ -266,8 +349,25 @@ describe("the toolbar", () => {
         action("drag-move").click();
         await wrapper.vm.$nextTick();
 
+        expect(handle.getAttribute("action")).toBe("move");
         expect(action("drag-move").getAttribute("aria-pressed")).toBe("true");
         expect(action("drag-crop").getAttribute("aria-pressed")).toBe("false");
+
+        action("drag-crop").click();
+        expect(handle.getAttribute("action")).toBe("select");
+    });
+
+    it("toggles the drag mode on a double click, as toggleDragModeOnDblclick did", async () => {
+        const { wrapper, cropper } = await open();
+        const handle = cropper.canvas.querySelector(":scope > cropper-handle")!;
+
+        cropper.canvas.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+        await wrapper.vm.$nextTick();
+        expect(handle.getAttribute("action")).toBe("move");
+        expect(action("drag-move").getAttribute("aria-pressed")).toBe("true");
+
+        cropper.canvas.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+        expect(handle.getAttribute("action")).toBe("select");
     });
 });
 
@@ -282,7 +382,7 @@ describe("the aspect ratio buttons", () => {
         expect(ratioButtons()).toHaveLength(0);
     });
 
-    it("set the ratio, NaN for free, and aria-pressed follows", async () => {
+    it("set the selection's ratio, NaN for free, and aria-pressed follows", async () => {
         const { wrapper, cropper } = await open({ aspectRatios: ["16:9", "4:3", null] });
 
         expect(ratioButtons().map((button) => button.textContent?.trim())).toEqual(["16:9", "4:3", "Free"]);
@@ -291,14 +391,12 @@ describe("the aspect ratio buttons", () => {
         ratioButtons()[1]!.click();
         await wrapper.vm.$nextTick();
         expect(ratioButtons().map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+        expect(cropper.selection.aspectRatio).toBe(4 / 3);
 
         ratioButtons()[2]!.click();
         await wrapper.vm.$nextTick();
         expect(ratioButtons().map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
-
-        expect(cropper.calls[0]).toEqual({ method: "setAspectRatio", args: [4 / 3] });
-        expect(cropper.calls[1]!.method).toBe("setAspectRatio");
-        expect(cropper.calls[1]!.args[0]).toBeNaN();
+        expect(cropper.selection.aspectRatio).toBeNaN();
     });
 
     it("starts with the entry that matches the viewport", async () => {
@@ -309,18 +407,38 @@ describe("the aspect ratio buttons", () => {
 });
 
 describe("the manual inputs", () => {
-    it("write setData and follow the crop event, rounded, guarding NaN", async () => {
+    beforeEach(() => {
+        fake.state.canvasRect = { x: 100, y: 100, width: 400, height: 300 };
+        fake.state.imageRect = { x: 110, y: 120, width: 200, height: 100 };
+        fake.state.matrix = [0.5, 0, 0, 0.5, 0, 0];
+    });
+
+    it("show the selection in the image's own pixels, rounded, as cropperjs 1's crop event did", async () => {
         const { wrapper, cropper } = await open({ manualInputs: true });
-        const crop = cropper.options.crop as (event: { detail: object }) => void;
 
-        crop({ detail: { x: 10.4, y: 20.6, width: 300.2, height: 150.5, rotate: 90 } });
+        Object.assign(cropper.selection, { x: 30.2, y: 40, width: 100, height: 50.4 });
+        cropper.selection.dispatchEvent(new CustomEvent("change", { detail: { x: 30.2, y: 40, width: 100, height: 50.4 } }));
+        await flushPromises();
         await wrapper.vm.$nextTick();
 
-        expect(["x", "y", "width", "height", "rotate"].map((name) => field(name).value)).toEqual(["10", "21", "300", "151", "90"]);
+        expect(["x", "y", "width", "height", "rotate"].map((name) => field(name).value)).toEqual(["40", "40", "200", "101", "0"]);
+    });
 
-        crop({ detail: { x: Number.NaN, y: 1, width: 2, height: 3, rotate: 0 } });
+    it("read the rotation from the transform, flipped or not", async () => {
+        fake.state.matrix = [0, -0.5, -0.5, 0, 0, 0];
+        const { wrapper, cropper } = await open({ manualInputs: true });
+
+        cropper.cropperImage.dispatchEvent(new CustomEvent("transform"));
+        await flushPromises();
         await wrapper.vm.$nextTick();
-        expect(field("x").value).toBe("");
+
+        expect(field("rotate").value).toBe("90");
+    });
+
+    it("write the selection back in the canvas's pixels, turn by the rotation's difference, and skip a blank", async () => {
+        const { cropper } = await open({ manualInputs: true });
+
+        Object.assign(cropper.selection, { x: 30, y: 40, width: 100, height: 50 });
 
         field("width").value = "120";
         field("width").dispatchEvent(new Event("change", { bubbles: true }));
@@ -330,8 +448,8 @@ describe("the manual inputs", () => {
         field("height").dispatchEvent(new Event("change", { bubbles: true }));
 
         expect(cropper.calls).toEqual([
-            { method: "setData", args: [{ width: 120 }] },
-            { method: "setData", args: [{ rotate: 45 }] },
+            { method: "$change", args: [30, 40, 60, 50] },
+            { method: "$rotate", args: ["45deg"] },
         ]);
     });
 });
@@ -341,36 +459,67 @@ describe("saving", () => {
         return (wrapper.emitted("save") ?? []).map(([file]) => file as File);
     }
 
-    function press(): void {
+    async function press(): Promise<void> {
         document.body.querySelector<HTMLButtonElement>('[data-slot="oriel-editor-save"]')!.click();
+        await flushPromises();
     }
 
-    it("builds a new file named {stem}-v{n}, in the source's type, and closes", async () => {
+    function toCanvasOptions(cropper: InstanceType<typeof fake.FakeCropper>): { width?: number; height?: number; beforeDraw: (context: object, canvas: object) => void } {
+        return cropper.calls.find((call) => call.method === "$toCanvas")!.args[0] as never;
+    }
+
+    it("builds a new file named {stem}-v{n}, in the source's type, at the resize size, and closes", async () => {
         const { wrapper, cropper } = await open({ emptyFillColor: "#fff", resizeWidth: 64, resizeHeight: 32 });
         const canvas = canvasYielding(new Blob(["y"], { type: "image/jpeg" }));
         fake.state.canvas = canvas;
 
-        press();
+        await press();
 
-        expect(cropper.calls).toEqual([
-            {
-                method: "getCroppedCanvas",
-                args: [{ fillColor: "#fff", width: 64, height: 32, imageSmoothingEnabled: true, imageSmoothingQuality: "high" }],
-            },
-        ]);
+        expect(toCanvasOptions(cropper)).toMatchObject({ width: 64, height: 32 });
         expect(canvas.requestedType).toBe("image/jpeg");
         expect(saved(wrapper).map((file) => [file.name, file.type])).toEqual([["photo-v1.jpg", "image/jpeg"]]);
         expect(wrapper.emitted("update:open")).toEqual([[false]]);
         expect(wrapper.emitted("failed")).toBeUndefined();
     });
 
+    it("fills the empty area and smooths the image before cropper draws", async () => {
+        const { cropper } = await open({ emptyFillColor: "#fff" });
+        fake.state.canvas = canvasYielding(new Blob(["y"], { type: "image/jpeg" }));
+
+        await press();
+
+        const context: Record<string, unknown> = { fillRect: vi.fn() };
+        toCanvasOptions(cropper).beforeDraw(context, { width: 7, height: 5 });
+
+        expect(context).toMatchObject({ fillStyle: "#fff", imageSmoothingEnabled: true, imageSmoothingQuality: "high" });
+        expect(context.fillRect).toHaveBeenCalledWith(0, 0, 7, 5);
+    });
+
+    it.each<[string, ImageEditorOptions, { width?: number; height?: number }]>([
+        ["no resize: the image's own pixels", {}, { width: 200, height: 100 }],
+        ["a width alone", { resizeWidth: 64 }, { width: 64, height: undefined }],
+        ["a height alone", { resizeHeight: 32 }, { width: undefined, height: 32 }],
+    ])("sizes the output for %s", async (_label, options, size) => {
+        fake.state.matrix = [0, 0.5, -0.5, 0, 0, 0];
+        const { cropper } = await open(options);
+        Object.assign(cropper.selection, { width: 100, height: 50 });
+        fake.state.canvas = canvasYielding(new Blob(["y"], { type: "image/jpeg" }));
+
+        await press();
+
+        const { width, height } = toCanvasOptions(cropper);
+        expect({ width, height }).toEqual(size);
+    });
+
     it("fills with transparent unless told otherwise, and bumps a version", async () => {
         const { wrapper, cropper } = await open({}, { name: "photo-v4.jpg" });
         fake.state.canvas = canvasYielding(new Blob(["y"], { type: "image/jpeg" }));
 
-        press();
+        await press();
 
-        expect(cropper.calls[0]!.args).toEqual([expect.objectContaining({ fillColor: "transparent", width: undefined, height: undefined })]);
+        const context: Record<string, unknown> = { fillRect: () => {} };
+        toCanvasOptions(cropper).beforeDraw(context, { width: 1, height: 1 });
+        expect(context.fillStyle).toBe("transparent");
         expect(saved(wrapper)[0]!.name).toBe("photo-v5.jpg");
     });
 
@@ -379,7 +528,7 @@ describe("saving", () => {
         const canvas = canvasYielding(new Blob(["y"], { type: "image/png" }));
         fake.state.canvas = canvas;
 
-        press();
+        await press();
 
         expect(canvas.requestedType).toBe("image/png");
         expect(saved(wrapper).map((file) => [file.name, file.type])).toEqual([["logo-v1.png", "image/png"]]);
@@ -402,7 +551,7 @@ describe("saving", () => {
         };
         fake.state.canvas = { width: 40, height: 20, toBlob: () => {} };
 
-        press();
+        await press();
 
         expect(calls).toEqual(["drawImage", "beginPath", "ellipse 20,10,20,10,0,0,6.283185307179586", "fill"]);
         expect(requested).toBe("image/png");
@@ -413,17 +562,17 @@ describe("saving", () => {
         const { wrapper } = await open();
         fake.state.canvas = canvasYielding(null);
 
-        press();
+        await press();
 
         expect(wrapper.emitted("failed")).toHaveLength(1);
         expect(saved(wrapper)).toEqual([]);
     });
 
-    it("emits failed when cropper yields no canvas", async () => {
+    it("emits failed when cropper cannot draw the selection", async () => {
         const { wrapper } = await open();
-        fake.state.canvas = null;
+        fake.state.canvas = new Error("The current element is not connected to the DOM.");
 
-        press();
+        await press();
 
         expect(wrapper.emitted("failed")).toHaveLength(1);
         expect(saved(wrapper)).toEqual([]);
@@ -442,7 +591,7 @@ describe("saving", () => {
         wrapper.setProps({ options: { circle: true } });
         await wrapper.vm.$nextTick();
 
-        press();
+        await press();
 
         expect(wrapper.emitted("failed")).toHaveLength(1);
     });
@@ -479,6 +628,7 @@ describe("a URL source", () => {
             fake.state.canvas = canvas;
 
             document.body.querySelector<HTMLButtonElement>('[data-slot="oriel-editor-save"]')!.click();
+            await flushPromises();
 
             types.push(`${canvas.requestedType} ${(wrapper.emitted("save")![0]![0] as File).name}`);
             wrapper.unmount();
@@ -498,22 +648,23 @@ describe("a URL source", () => {
     });
 
     it.each([
-        ["getCroppedCanvas", () => { throw new DOMException("tainted", "SecurityError"); }, undefined],
+        ["$toCanvas", new DOMException("tainted", "SecurityError"), undefined],
         [
             "toBlob",
             undefined,
             () => { throw new DOMException("tainted", "SecurityError"); },
         ],
     ])("fails, not rejects, when %s raises a SecurityError", async (_where, onCrop, onBlob) => {
-        const { wrapper, cropper } = await open({}, { source: "https://cdn.example.com/a.png", sourceType: "image/png" });
+        const { wrapper } = await open({}, { source: "https://cdn.example.com/a.png", sourceType: "image/png" });
 
         if (onCrop !== undefined) {
-            cropper.getCroppedCanvas = onCrop as never;
+            fake.state.canvas = onCrop;
         } else {
             fake.state.canvas = { width: 1, height: 1, toBlob: onBlob };
         }
 
         document.body.querySelector<HTMLButtonElement>('[data-slot="oriel-editor-save"]')!.click();
+        await flushPromises();
 
         expect(wrapper.emitted("failed")).toHaveLength(1);
         expect(wrapper.emitted("save")).toBeUndefined();
@@ -577,7 +728,7 @@ describe("a host without cropperjs", () => {
 
         expect(wrapper.emitted("update:open")).toEqual([[false]]);
         expect(spies.error).toHaveBeenCalledTimes(1);
-        expect(String(spies.error.mock.calls[0]![0])).toContain("npm install cropperjs@^1.6");
+        expect(String(spies.error.mock.calls[0]![0])).toContain("npm install cropperjs@^2.3");
         spies.error.mockClear();
     });
 });

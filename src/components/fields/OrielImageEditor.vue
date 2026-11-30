@@ -36,19 +36,21 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { editedFileName } from "@/lib/editedFileName";
+import type Cropper from "cropperjs";
+import type { CropperCanvas, CropperImage, CropperSelection } from "cropperjs";
 
 /**
  * The image editor's dialog, and the only module that loads cropperjs.
  *
- * cropperjs is an optional peer dependency at ^1.6 (cropperjs 2 is a rewrite to web
- * components), externalised and imported here lazily, so a page with no editor never fetches
- * it. Nothing else names it, and what this file uses of it is enumerated in `NoCropperApi`. Its
- * stylesheet is not imported: the structural rules are restated in `styles/oriel.css`, scoped
- * to `.oriel-image-editor` and painted on the host's tokens.
+ * cropperjs is an optional peer dependency at ^2.3 (custom elements: `cropper-canvas`,
+ * `cropper-image`, `cropper-selection`), externalised and imported here lazily, so a page with
+ * no editor never fetches it. Nothing else names it. The elements paint themselves in their
+ * shadow roots; their colours are the host's tokens, handed in through `theme-color`.
  *
- * Cropper is pointer first, so every operation is also a real button, and the numeric inputs
- * are the keyboard path to the crop box. Its methods do nothing until the image has decoded and
- * it is ready, and the buttons are not disabled meanwhile, as v5's are not.
+ * v5 drives cropperjs 1, whose crop data is in the image's own pixels. v2 works in the canvas's
+ * pixels, so the numeric inputs, the 100% zoom and the output size are converted through the
+ * image's transform. Every operation is also a real button, and the numeric inputs are the
+ * keyboard path to the selection.
  */
 interface CropData {
     x: number;
@@ -56,26 +58,22 @@ interface CropData {
     width: number;
     height: number;
     rotate: number;
-    scaleX?: number;
-    scaleY?: number;
 }
 
-interface NoCropperApi {
-    zoom(ratio: number): unknown;
-    zoomTo(ratio: number): unknown;
-    move(x: number, y: number): unknown;
-    rotate(degree: number): unknown;
-    scaleX(scale: number): unknown;
-    scaleY(scale: number): unknown;
-    setDragMode(mode: "move" | "crop"): unknown;
-    setAspectRatio(ratio: number): unknown;
-    getData(rounded?: boolean): CropData;
-    setData(data: Partial<CropData>): unknown;
-    getCroppedCanvas(options: object): HTMLCanvasElement | null;
-    destroy(): unknown;
+interface Rect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
 }
 
-type NoCropperConstructor = new (image: HTMLImageElement, options: object) => NoCropperApi;
+interface Editor {
+    cropper: Cropper;
+    canvas: CropperCanvas;
+    image: CropperImage;
+    selection: CropperSelection;
+    handle: Element;
+}
 
 const props = defineProps<{
     open: boolean;
@@ -101,7 +99,7 @@ const fields = reactive<Record<"x" | "y" | "width" | "height" | "rotate", number
 const dragMode = ref<"move" | "crop">("crop");
 const activeRatio = ref<number | null>(null);
 
-let cropper: NoCropperApi | null = null;
+let editor: Editor | null = null;
 let generation = 0;
 
 const text = (key: string, fallback: string): string => props.translations[key] ?? fallback;
@@ -136,29 +134,29 @@ interface Tool {
     action: string;
     label: string;
     icon: Component;
-    run: (editor: NoCropperApi) => void;
+    run: (editor: Editor) => void;
     pressed?: () => boolean;
 }
 
 const groups = computed<Tool[][]>(() => [
     [
-        { action: "drag-move", label: text("editor_drag_move", "Drag to move"), icon: Move, run: (e) => { e.setDragMode("move"); dragMode.value = "move"; }, pressed: () => dragMode.value === "move" },
-        { action: "drag-crop", label: text("editor_drag_crop", "Drag to crop"), icon: Crop, run: (e) => { e.setDragMode("crop"); dragMode.value = "crop"; }, pressed: () => dragMode.value === "crop" },
-        { action: "zoom-in", label: text("editor_zoom_in", "Zoom in"), icon: ZoomIn, run: (e) => e.zoom(0.1) },
-        { action: "zoom-out", label: text("editor_zoom_out", "Zoom out"), icon: ZoomOut, run: (e) => e.zoom(-0.1) },
-        { action: "zoom-100", label: text("editor_zoom_100", "Zoom to 100%"), icon: Scan, run: (e) => e.zoomTo(1) },
+        { action: "drag-move", label: text("editor_drag_move", "Drag to move"), icon: Move, run: (e) => setDragMode(e, "move"), pressed: () => dragMode.value === "move" },
+        { action: "drag-crop", label: text("editor_drag_crop", "Drag to crop"), icon: Crop, run: (e) => setDragMode(e, "crop"), pressed: () => dragMode.value === "crop" },
+        { action: "zoom-in", label: text("editor_zoom_in", "Zoom in"), icon: ZoomIn, run: (e) => e.image.$zoom(0.1) },
+        { action: "zoom-out", label: text("editor_zoom_out", "Zoom out"), icon: ZoomOut, run: (e) => e.image.$zoom(-0.1) },
+        { action: "zoom-100", label: text("editor_zoom_100", "Zoom to 100%"), icon: Scan, run: (e) => e.image.$scale(1 / scaleOf(e.image.$getTransform())) },
     ],
     [
-        { action: "move-left", label: text("editor_move_left", "Move left"), icon: ArrowLeft, run: (e) => e.move(-10, 0) },
-        { action: "move-right", label: text("editor_move_right", "Move right"), icon: ArrowRight, run: (e) => e.move(10, 0) },
-        { action: "move-up", label: text("editor_move_up", "Move up"), icon: ArrowUp, run: (e) => e.move(0, -10) },
-        { action: "move-down", label: text("editor_move_down", "Move down"), icon: ArrowDown, run: (e) => e.move(0, 10) },
+        { action: "move-left", label: text("editor_move_left", "Move left"), icon: ArrowLeft, run: (e) => e.image.$move(-10, 0) },
+        { action: "move-right", label: text("editor_move_right", "Move right"), icon: ArrowRight, run: (e) => e.image.$move(10, 0) },
+        { action: "move-up", label: text("editor_move_up", "Move up"), icon: ArrowUp, run: (e) => e.image.$move(0, -10) },
+        { action: "move-down", label: text("editor_move_down", "Move down"), icon: ArrowDown, run: (e) => e.image.$move(0, 10) },
     ],
     [
-        { action: "rotate-left", label: text("editor_rotate_left", "Rotate left"), icon: RotateCcw, run: (e) => e.rotate(-90) },
-        { action: "rotate-right", label: text("editor_rotate_right", "Rotate right"), icon: RotateCw, run: (e) => e.rotate(90) },
-        { action: "flip-horizontal", label: text("editor_flip_horizontal", "Flip horizontal"), icon: FlipHorizontal, run: (e) => e.scaleX(-(e.getData().scaleX ?? 0) || -1) },
-        { action: "flip-vertical", label: text("editor_flip_vertical", "Flip vertical"), icon: FlipVertical, run: (e) => e.scaleY(-(e.getData().scaleY ?? 0) || -1) },
+        { action: "rotate-left", label: text("editor_rotate_left", "Rotate left"), icon: RotateCcw, run: (e) => turn(e, -90) },
+        { action: "rotate-right", label: text("editor_rotate_right", "Rotate right"), icon: RotateCw, run: (e) => turn(e, 90) },
+        { action: "flip-horizontal", label: text("editor_flip_horizontal", "Flip horizontal"), icon: FlipHorizontal, run: (e) => e.image.$scale(-1, 1) },
+        { action: "flip-vertical", label: text("editor_flip_vertical", "Flip vertical"), icon: FlipVertical, run: (e) => e.image.$scale(1, -1) },
     ],
 ]);
 
@@ -174,30 +172,121 @@ function round(value: number | undefined): number | "" {
     return typeof value === "number" && Number.isFinite(value) ? Math.round(value) : "";
 }
 
-function onCrop(event: { detail: CropData }): void {
-    const { x, y, width, height, rotate } = event.detail;
+function scaleOf(matrix: number[]): number {
+    return Math.hypot(matrix[0]!, matrix[1]!);
+}
 
-    fields.x = round(x);
-    fields.y = round(y);
-    fields.width = round(width);
-    fields.height = round(height);
-    fields.rotate = round(rotate);
+function isFlipped(matrix: number[]): boolean {
+    return matrix[0]! * matrix[3]! - matrix[1]! * matrix[2]! < 0;
+}
+
+function setDragMode(e: Editor, mode: "move" | "crop"): void {
+    e.handle.setAttribute("action", mode === "move" ? "move" : "select");
+    dragMode.value = mode;
+}
+
+function toggleDragMode(): void {
+    if (editor !== null) {
+        setDragMode(editor, dragMode.value === "crop" ? "move" : "crop");
+    }
+}
+
+/** Turns the image clockwise on screen; under a flip the image's own axes turn the other way. */
+function turn(e: Editor, degrees: number): void {
+    e.image.$rotate(`${isFlipped(e.image.$getTransform()) ? -degrees : degrees}deg`);
+}
+
+/** The image's drawn box, rotated and scaled, in the canvas's pixels. */
+function imageRect(e: Editor): Rect {
+    const canvas = e.canvas.getBoundingClientRect();
+    const drawn = e.image.getBoundingClientRect();
+
+    return { x: drawn.x - canvas.x, y: drawn.y - canvas.y, width: drawn.width, height: drawn.height };
+}
+
+/** cropperjs 1's getData(): the selection in the image's own pixels, and the rotation in degrees. */
+function readData(e: Editor): CropData {
+    const matrix = e.image.$getTransform();
+    const scale = scaleOf(matrix);
+    const box = imageRect(e);
+    const sign = isFlipped(matrix) ? -1 : 1;
+    const { x, y, width, height } = e.selection;
+
+    return {
+        x: (x - box.x) / scale,
+        y: (y - box.y) / scale,
+        width: width / scale,
+        height: height / scale,
+        rotate: (Math.atan2(sign * matrix[1]!, sign * matrix[0]!) * 180) / Math.PI,
+    };
+}
+
+function writeData(e: Editor, key: keyof CropData, value: number): void {
+    if (key === "rotate") {
+        turn(e, value - readData(e).rotate);
+
+        return;
+    }
+
+    const data = { ...readData(e), [key]: value };
+    const scale = scaleOf(e.image.$getTransform());
+    const box = imageRect(e);
+
+    e.selection.$change(box.x + data.x * scale, box.y + data.y * scale, data.width * scale, data.height * scale);
+}
+
+function contains(outer: Rect, inner: Rect): boolean {
+    const slack = 1;
+
+    return (inner.width === 0 && inner.height === 0)
+        || (inner.x >= outer.x - slack && inner.y >= outer.y - slack
+            && inner.x + inner.width <= outer.x + outer.width + slack
+            && inner.y + inner.height <= outer.y + outer.height + slack);
+}
+
+/** cropperjs 1's view modes 1 to 3, the only ones v5 takes, keep the crop box on the image: a moved or zoomed image pulls the selection inside it. */
+function clampSelection(e: Editor): void {
+    const box = imageRect(e);
+    const { x, y, width, height } = e.selection;
+
+    if (contains(box, { x, y, width, height })) {
+        return;
+    }
+
+    const shrink = Math.min(1, box.width / width, box.height / height);
+    const w = width * shrink;
+    const h = height * shrink;
+
+    e.selection.$change(Math.min(Math.max(x, box.x), box.x + box.width - w), Math.min(Math.max(y, box.y), box.y + box.height - h), w, h);
+}
+
+function sync(e: Editor): void {
+    const data = readData(e);
+
+    fields.x = round(data.x);
+    fields.y = round(data.y);
+    fields.width = round(data.width);
+    fields.height = round(data.height);
+    fields.rotate = round(data.rotate);
 }
 
 function onField(key: keyof typeof fields, event: Event): void {
     const raw = (event.target as HTMLInputElement).value.trim();
     const value = Number(raw);
 
-    if (cropper === null || raw === "" || !Number.isFinite(value)) {
+    if (editor === null || raw === "" || !Number.isFinite(value)) {
         return;
     }
 
-    cropper.setData({ [key]: value });
+    writeData(editor, key, value);
 }
 
 function chooseRatio(index: number): void {
     activeRatio.value = index;
-    cropper?.setAspectRatio(ratios.value[index]!.value);
+
+    if (editor !== null) {
+        editor.selection.aspectRatio = ratios.value[index]!.value;
+    }
 }
 
 function fail(): void {
@@ -205,14 +294,31 @@ function fail(): void {
     emit("update:open", false);
 }
 
+function template(): string {
+    const mode = props.options.mode ?? 1;
+    const fit = mode === 2 ? ' min-fit="contain"' : mode === 3 ? ' min-fit="cover"' : "";
+    const ratio = initialRatio.value;
+
+    return '<cropper-canvas scale-step="0.02">'
+        + `<cropper-image rotatable scalable translatable${fit}></cropper-image>`
+        + '<cropper-shade hidden theme-color="color-mix(in oklab, var(--background) 50%, transparent)"></cropper-shade>'
+        + '<cropper-handle action="select" plain></cropper-handle>'
+        + `<cropper-selection initial-coverage="1" movable resizable outlined theme-color="var(--primary)"${Number.isFinite(ratio) ? ` aspect-ratio="${ratio}"` : ""}>`
+        + '<cropper-grid bordered covered theme-color="color-mix(in oklab, var(--primary) 50%, transparent)"></cropper-grid>'
+        + '<cropper-crosshair centered theme-color="color-mix(in oklab, var(--primary) 75%, transparent)"></cropper-crosshair>'
+        + '<cropper-handle action="move" theme-color="color-mix(in oklab, var(--background) 10%, transparent)"></cropper-handle>'
+        + ["n", "e", "s", "w", "ne", "nw", "se", "sw"].map((edge) => `<cropper-handle action="${edge}-resize" theme-color="var(--primary)"></cropper-handle>`).join("")
+        + "</cropper-selection></cropper-canvas>";
+}
+
 async function build(element: HTMLImageElement): Promise<void> {
     const mine = ++generation;
-    let Cropper: NoCropperConstructor;
+    let CropperClass: typeof Cropper;
 
     try {
-        Cropper = (await import("cropperjs")).default as unknown as NoCropperConstructor;
+        CropperClass = (await import("cropperjs")).default;
     } catch (error) {
-        console.error("[oriel] The image editor could not load cropperjs, an optional peer dependency of @orielphp/vue3. If it is not installed: npm install cropperjs@^1.6", error);
+        console.error("[oriel] The image editor could not load cropperjs, an optional peer dependency of @orielphp/vue3. If it is not installed: npm install cropperjs@^2.3", error);
 
         if (mine === generation) {
             fail();
@@ -233,27 +339,49 @@ async function build(element: HTMLImageElement): Promise<void> {
         activeRatio.value = null;
     }
 
-    cropper = new Cropper(element, {
-        aspectRatio,
-        autoCropArea: 1,
-        center: true,
-        checkCrossOrigin: false,
-        checkOrientation: false,
-        cropBoxResizable: true,
-        guides: true,
-        highlight: true,
-        responsive: true,
-        toggleDragModeOnDblclick: true,
-        viewMode: props.options.mode ?? 1,
-        wheelZoomRatio: 0.02,
-        ...(props.options.manualInputs === true ? { crop: onCrop } : {}),
+    const cropper = new CropperClass(element, { template: template() });
+    const canvas = cropper.getCropperCanvas();
+    const cropperImage = cropper.getCropperImage();
+    const selection = cropper.getCropperSelection();
+    const handle = canvas?.querySelector(":scope > cropper-handle") ?? null;
+
+    if (canvas === null || cropperImage === null || selection === null || handle === null) {
+        cropper.destroy();
+        fail();
+
+        return;
+    }
+
+    const e: Editor = { cropper, canvas, image: cropperImage, selection, handle };
+    const settle = (): void => {
+        queueMicrotask(() => {
+            if (editor !== e) {
+                return;
+            }
+
+            clampSelection(e);
+
+            if (props.options.manualInputs === true) {
+                sync(e);
+            }
+        });
+    };
+
+    selection.addEventListener("change", (event) => {
+        if (!contains(imageRect(e), (event as CustomEvent<Rect>).detail)) {
+            event.preventDefault();
+        }
     });
+
+    selection.addEventListener("change", settle);
+    cropperImage.addEventListener("transform", settle);
+    editor = e;
 }
 
 function destroy(): void {
     generation++;
-    cropper?.destroy();
-    cropper = null;
+    editor?.cropper.destroy();
+    editor = null;
 }
 
 function releaseUrl(): void {
@@ -347,30 +475,29 @@ function roundedCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
     return canvas;
 }
 
-function save(): void {
-    if (cropper === null) {
+async function save(): Promise<void> {
+    if (editor === null) {
         return;
     }
 
-    const circle = props.options.circle === true;
+    const { image: cropperImage, selection } = editor;
+    const { resizeWidth, resizeHeight, emptyFillColor } = props.options;
+    const scale = scaleOf(cropperImage.$getTransform());
     const type = outputType();
 
     try {
-        let canvas = cropper.getCroppedCanvas({
-            fillColor: props.options.emptyFillColor ?? "transparent",
-            width: props.options.resizeWidth,
-            height: props.options.resizeHeight,
-            imageSmoothingEnabled: true,
-            imageSmoothingQuality: "high",
+        let canvas = await selection.$toCanvas({
+            width: resizeWidth ?? (resizeHeight === undefined ? selection.width / scale : undefined),
+            height: resizeHeight ?? (resizeWidth === undefined ? selection.height / scale : undefined),
+            beforeDraw: (context, target) => {
+                context.imageSmoothingEnabled = true;
+                context.imageSmoothingQuality = "high";
+                context.fillStyle = emptyFillColor ?? "transparent";
+                context.fillRect(0, 0, target.width, target.height);
+            },
         });
 
-        if (canvas === null) {
-            fail();
-
-            return;
-        }
-
-        if (circle) {
+        if (props.options.circle === true) {
             canvas = roundedCanvas(canvas);
         }
 
@@ -401,7 +528,7 @@ function save(): void {
             </DialogHeader>
 
             <div class="oriel-image-editor">
-                <div class="oriel-image-editor-stage">
+                <div class="oriel-image-editor-stage" @dblclick="toggleDragMode">
                     <img v-if="url !== null" ref="image" :src="url" :crossorigin="crossOrigin" alt="" @error="onImageError">
                 </div>
             </div>
@@ -419,7 +546,7 @@ function save(): void {
                         :aria-label="tool.label"
                         :title="tool.label"
                         :aria-pressed="tool.pressed === undefined ? undefined : tool.pressed()"
-                        @click="cropper !== null && tool.run(cropper)"
+                        @click="editor !== null && tool.run(editor)"
                     >
                         <component :is="tool.icon" aria-hidden="true" />
                     </Button>
@@ -450,7 +577,7 @@ function save(): void {
 
             <DialogFooter>
                 <Button type="button" variant="outline" data-slot="oriel-editor-cancel" @click="emit('update:open', false)">{{ text("editor_cancel", "Cancel") }}</Button>
-                <Button type="button" data-slot="oriel-editor-save" @click="save">{{ text("editor_save", "Save") }}</Button>
+                <Button type="button" data-slot="oriel-editor-save" @click="void save()">{{ text("editor_save", "Save") }}</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
