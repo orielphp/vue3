@@ -53,6 +53,14 @@ describe("per-row action props", () => {
         expect(substituted.children?.[0]?.props).toEqual({ label: "Ship", action: "/s/7", color: "success", tooltip: "Ship 7" });
         expect(group.children[0]!.props).toEqual({ label: "Ship", action: "/s/{key}" });
     });
+
+    it("posts to the url a row's record resolved for url()->postToUrl(), the node carrying none", () => {
+        const archive = { type: "action", key: "archive", props: { label: "Archive", modal: { confirm: true } } };
+
+        const substituted = substituteRowActionKey(archive, "1", undefined, undefined, { archive: { action: "/things/alpha/archive" } });
+
+        expect(substituted.props).toEqual({ label: "Archive", modal: { confirm: true }, action: "/things/alpha/archive" });
+    });
 });
 
 describe("a row's modal text", () => {
