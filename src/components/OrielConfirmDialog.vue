@@ -13,6 +13,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { SurfaceColor } from "@/lib/colorVariant";
+import { confirmationWidthClass } from "@/lib/modalWidth";
 import type { OrielNode } from "@/protocol";
 import OrielModalIcon from "./OrielModalIcon.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
@@ -29,6 +30,8 @@ const props = defineProps<{
     iconColor?: string;
     submitLabel?: string;
     cancelLabel?: string;
+    /** modalWidth(), read from the confirming node when not passed (v5: md by default). */
+    width?: string;
     /**
      * modalCancelAction(false) removes the decline control. Escape and the backdrop still dismiss,
      * so only the visible way to say no goes.
@@ -71,6 +74,12 @@ const link: OrielParentLink = markRaw({
 
 provide(orielParentKey, link);
 
+const widthClass = computed(() => {
+    const modal = props.node?.props?.modal as { width?: unknown } | undefined;
+
+    return confirmationWidthClass(props.width ?? (typeof modal?.width === "string" ? modal.width : undefined));
+});
+
 // Open while the dialog is, as a modal's link is while the modal is mounted, so a fill effect
 // naming it finds it; a confirmation has no fields to fill.
 let unregister: (() => void) | undefined;
@@ -94,7 +103,7 @@ const emit = defineEmits<{ confirm: [] }>();
 </script>
 
 <template>
-    <AlertDialogContent>
+    <AlertDialogContent :class="widthClass">
         <AlertDialogHeader>
             <OrielModalIcon v-if="props.icon" :icon="props.icon" :color="props.iconColor" />
             <AlertDialogTitle>{{ props.heading ?? "Are you sure?" }}</AlertDialogTitle>

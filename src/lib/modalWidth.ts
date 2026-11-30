@@ -45,3 +45,27 @@ export function modalWidthClass(width: string | undefined, slideOver: boolean): 
 
     return (width ? WIDTHS[width] : undefined) ?? "sm:max-w-4xl";
 }
+
+/**
+ * The vendored AlertDialogContent pins its width behind `data-[size=default]`, so a confirmation's
+ * tokens carry that variant, as the sheet's do theirs.
+ */
+const CONFIRM_WIDTHS: Record<string, string> = {
+    xs: "data-[size=default]:sm:max-w-xs",
+    sm: "data-[size=default]:sm:max-w-sm",
+    md: "data-[size=default]:sm:max-w-md",
+    lg: "data-[size=default]:sm:max-w-lg",
+    xl: "data-[size=default]:sm:max-w-xl",
+    "2xl": "data-[size=default]:sm:max-w-2xl",
+    "3xl": "data-[size=default]:sm:max-w-3xl",
+    "4xl": "data-[size=default]:sm:max-w-4xl",
+    "5xl": "data-[size=default]:sm:max-w-5xl",
+    "6xl": "data-[size=default]:sm:max-w-6xl",
+    "7xl": "data-[size=default]:sm:max-w-7xl",
+    screen: "data-[size=default]:sm:max-w-[calc(100vw-2rem)]",
+};
+
+/** A confirmation's max-width: its own `modal.width`, else v5's md for a confirmation. */
+export function confirmationWidthClass(width: string | undefined): string {
+    return (width ? CONFIRM_WIDTHS[width] : undefined) ?? "data-[size=default]:sm:max-w-md";
+}
