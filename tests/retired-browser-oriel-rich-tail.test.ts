@@ -382,6 +382,27 @@ describe("the rich editor's image panel (OrielRichTailTest)", () => {
     });
 });
 
+describe("the displayed rich content (OrielRichTailTest)", () => {
+    it("opens and closes a displayed details block natively", async () => {
+        const node: OrielNode = {
+            type: "text-entry",
+            props: { label: "Saved content", value: { html: '<details><summary>More</summary><div data-type="detailsContent"><p>secret</p></div></details>' } },
+        };
+        mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+        await flushPromises();
+
+        const details = document.body.querySelector<HTMLDetailsElement>(".oriel-prose:not(.ProseMirror) details")!;
+
+        expect(details).toBeInstanceOf(HTMLDetailsElement);
+        expect(details.open).toBe(false);
+
+        details.querySelector<HTMLElement>(":scope > summary")!.click();
+        await flushPromises();
+
+        expect(details.open).toBe(true);
+    });
+});
+
 describe("the rich editor's toolbar with the tail tools (OrielRichTailTest)", () => {
     it("stays one tab stop with the new buttons, and the arrow keys rove across them", async () => {
         await mountEditor();
