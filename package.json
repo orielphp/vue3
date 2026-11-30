@@ -175,5 +175,10 @@
         "tw-animate-css": {
             "optional": true
         }
+    },
+    "overrides": {
+        "glob": "^14.0.2",
+        "minimatch": "^11.0.1",
+        "stylus": "^0.64.0"
     }
 }
