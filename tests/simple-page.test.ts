@@ -10,6 +10,7 @@ vi.mock("@inertiajs/vue3", () => ({
 import { h } from "vue";
 import { OrielSimplePage, type OrielEnvelope } from "@/index";
 import { installConsoleGuard } from "./console-guard";
+import { loadFixture } from "./fixtures";
 
 installConsoleGuard();
 
@@ -45,5 +46,18 @@ describe("OrielSimplePage (ADR-0171)", () => {
         const bare = mount(OrielSimplePage, { props: { envelope: ENVELOPE, heading: "Sign in", brandName: "Oriel", hasLogo: false } });
         expect(bare.find('[data-slot="simple-brand"]').exists()).toBe(false);
         expect(bare.get("h1").text()).toBe("Sign in");
+    });
+
+    it("draws no shell: one main landmark, one level one heading, and the page's fields labelled", () => {
+        const field = loadFixture<OrielEnvelope["schema"]>("nodes/text-input-revealable.json");
+        const wrapper = mount(OrielSimplePage, { props: { envelope: { protocol: 1, schema: field }, heading: "Sign in", brandName: "Oriel" }, attachTo: document.body });
+
+        expect(document.querySelectorAll("main, [role=main]")).toHaveLength(1);
+        expect(document.querySelectorAll("h1")).toHaveLength(1);
+        expect(document.querySelectorAll("nav, aside, [data-slot=sidebar], [role=banner], [role=navigation]")).toHaveLength(0);
+
+        const input = wrapper.get("input");
+        expect(document.querySelector(`label[for="${input.attributes("id")}"]`)?.textContent?.trim()).toBe("Password");
+        wrapper.unmount();
     });
 });
