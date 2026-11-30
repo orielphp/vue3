@@ -16,9 +16,10 @@ import type { OrielNode } from "@/protocol";
  *
  * The composition is v5's non-inline one (`support/resources/css/components/input/wrapper.css`):
  * the border belongs to the wrapper, the affixes sit inside it, each side divided from the input
- * by a rule, and the input itself draws no border of its own. It applies where the control is the
- * vendored Input (text, date, time, date time and colour fields); the select and tags input keep
- * their own bordered anchor, so their affixes still sit beside it. v5's `inlinePrefix()` toggles
+ * by a rule, and the control itself draws no border of its own. The vendored Input (text, date,
+ * time, date time and colour fields) is found by its slot; the select's trigger and the select's
+ * and tags input's combobox anchors mark themselves `data-affix-control`, `fixed` for the trigger
+ * of a set height, `grow` for an anchor that wraps its chips. v5's `inlinePrefix()` toggles
  * between its two CSS compositions; Oriel draws one, so the inline setters are refused.
  *
  * The icons are decorative and `aria-hidden`: the control is named by its label, and an announced
@@ -49,12 +50,17 @@ const affixed = computed(() => hasPrefix.value || hasSuffix.value);
 // h-8 with the border inside it, the plain Input's own height, so an affixed field lines up with a
 // plain one; the control fills what the border leaves.
 const BOX =
-    "group/affixes flex w-full has-[[data-slot=input]]:h-8 has-[[data-slot=input]]:items-stretch has-[[data-slot=input]]:gap-0 has-[[data-slot=input]]:rounded-lg has-[[data-slot=input]]:border has-[[data-slot=input]]:border-input has-[[data-slot=input]]:bg-transparent dark:has-[[data-slot=input]]:bg-input/30 has-[[data-slot=input]]:transition-colors has-[[data-slot=input]:focus-visible]:border-ring has-[[data-slot=input]:focus-visible]:ring-3 has-[[data-slot=input]:focus-visible]:ring-ring/50 has-[[data-slot=input][aria-invalid=true]]:border-destructive has-[[data-slot=input][aria-invalid=true]]:ring-3 has-[[data-slot=input][aria-invalid=true]]:ring-destructive/20";
-const PREFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-e group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3";
-const SUFFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-s group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3";
+    "group/affixes flex w-full has-[[data-slot=input]]:h-8 has-[[data-slot=input]]:items-stretch has-[[data-slot=input]]:gap-0 has-[[data-slot=input]]:rounded-lg has-[[data-slot=input]]:border has-[[data-slot=input]]:border-input has-[[data-slot=input]]:bg-transparent dark:has-[[data-slot=input]]:bg-input/30 has-[[data-slot=input]]:transition-colors has-[[data-slot=input]:focus-visible]:border-ring has-[[data-slot=input]:focus-visible]:ring-3 has-[[data-slot=input]:focus-visible]:ring-ring/50 has-[[data-slot=input][aria-invalid=true]]:border-destructive has-[[data-slot=input][aria-invalid=true]]:ring-3 has-[[data-slot=input][aria-invalid=true]]:ring-destructive/20"
+    // A marked control: focus and the invalid state sit on the trigger itself, or on the input inside an anchor.
+    + " has-[[data-affix-control]]:items-stretch has-[[data-affix-control]]:gap-0 has-[[data-affix-control]]:rounded-lg has-[[data-affix-control]]:border has-[[data-affix-control]]:border-input has-[[data-affix-control]]:bg-transparent dark:has-[[data-affix-control]]:bg-input/30 has-[[data-affix-control]]:transition-colors has-[[data-affix-control]:focus-visible]:border-ring has-[[data-affix-control]:focus-visible]:ring-3 has-[[data-affix-control]:focus-visible]:ring-ring/50 has-[[data-affix-control]_:focus-visible]:border-ring has-[[data-affix-control]_:focus-visible]:ring-3 has-[[data-affix-control]_:focus-visible]:ring-ring/50 has-[[data-affix-control][aria-invalid=true]]:border-destructive has-[[data-affix-control][aria-invalid=true]]:ring-3 has-[[data-affix-control][aria-invalid=true]]:ring-destructive/20 has-[[data-affix-control]_[aria-invalid=true]]:border-destructive has-[[data-affix-control]_[aria-invalid=true]]:ring-3 has-[[data-affix-control]_[aria-invalid=true]]:ring-destructive/20";
+const PREFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-e group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3 group-has-[[data-affix-control]]/affixes:gap-3 group-has-[[data-affix-control]]/affixes:border-e group-has-[[data-affix-control]]/affixes:border-input group-has-[[data-affix-control]]/affixes:px-3";
+const SUFFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-s group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3 group-has-[[data-affix-control]]/affixes:gap-3 group-has-[[data-affix-control]]/affixes:border-s group-has-[[data-affix-control]]/affixes:border-input group-has-[[data-affix-control]]/affixes:px-3";
 // A colour swatch inside the box loses its own border too, as v5 draws the preview inside the wrapper.
+// A marked control is held at its plain height less the box's 1px border on each side: the fixed
+// trigger's h-8 less 2px, a growing anchor's py-1.5 less 1px.
 const CONTENT =
-    "flex-1 [&_[data-slot=input]]:h-full! [&_[data-slot=input]]:rounded-none! [&_[data-slot=input]]:border-0! [&_[data-slot=input]]:bg-transparent! [&_[data-slot=input]]:shadow-none! [&_[data-slot=input]]:ring-0! [&_[data-slot=color-swatch]]:h-full! [&_[data-slot=color-swatch]]:border-0!";
+    "flex-1 [&_[data-slot=input]]:h-full! [&_[data-slot=input]]:rounded-none! [&_[data-slot=input]]:border-0! [&_[data-slot=input]]:bg-transparent! [&_[data-slot=input]]:shadow-none! [&_[data-slot=input]]:ring-0! [&_[data-slot=color-swatch]]:h-full! [&_[data-slot=color-swatch]]:border-0!"
+    + " [&_[data-affix-control]]:rounded-none! [&_[data-affix-control]]:border-0! [&_[data-affix-control]]:bg-transparent! [&_[data-affix-control]]:shadow-none! [&_[data-affix-control]]:ring-0! [&_[data-affix-control=fixed]]:h-[calc(var(--spacing)*8-2px)]! [&_[data-affix-control=grow]]:py-[calc(var(--spacing)*1.5-1px)]!";
 
 // `gray` is the omitted default, so an unset colour resolves to the affix text's muted foreground
 // rather than inherited colour.

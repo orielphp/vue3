@@ -256,6 +256,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
                     @update:open="(value: boolean) => (isOpen = value)"
                 >
                     <ComboboxAnchor
+                        data-affix-control="grow"
                         :class="
                             cn(
                                 'flex flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',

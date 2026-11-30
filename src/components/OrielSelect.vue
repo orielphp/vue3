@@ -590,6 +590,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
             @update:open="(value: boolean) => (isOpen = value)"
         >
             <ComboboxAnchor
+                data-affix-control="grow"
                 :class="
                     cn(
                         'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none',
@@ -731,6 +732,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         <Select :key="`display-${displayRevision}`" v-model="selected" :disabled="disabled" :required="required" @update:model-value="live && validate()">
             <SelectTrigger
                 :id="id"
+                data-affix-control="fixed"
                 :data-oriel-select="name"
                 :class="cn('w-full min-w-0', canClear && '*:data-[slot=select-value]:me-6')"
                 :aria-invalid="error ? true : undefined"

@@ -110,3 +110,55 @@ describe("an affixed control's box (round 16 visual review)", () => {
         expect(plain.get('[data-slot="color-swatch"]').classes()).toContain("border");
     });
 });
+
+// v5 draws every affixed control inside one wrapper (support/resources/css/components/input/wrapper.css):
+// the select and the tags input lose their own border inside the box, as the Input does.
+describe("an affixed select or tags input, inside the box's border", () => {
+    const options = [{ value: "us", label: "United States" }];
+
+    async function boxed(node: OrielNode, mark: "fixed" | "grow") {
+        const wrapper = await draw(node);
+        const box = wrapper.get('[data-slot="affixes"]');
+        const control = box.get(`[data-affix-control="${mark}"]`);
+        const content = box.get('[data-slot="affix-prefix-region"]').element.nextElementSibling!;
+
+        expect(box.classes()).toEqual(expect.arrayContaining([
+            "has-[[data-affix-control]]:border",
+            "has-[[data-affix-control]]:rounded-lg",
+            "has-[[data-affix-control]]:border-input",
+            "has-[[data-affix-control]]:items-stretch",
+            "has-[[data-affix-control]:focus-visible]:ring-3",
+            "has-[[data-affix-control]_:focus-visible]:ring-3",
+            "has-[[data-affix-control][aria-invalid=true]]:border-destructive",
+            "has-[[data-affix-control]_[aria-invalid=true]]:border-destructive",
+        ]));
+        expect(box.get('[data-slot="affix-prefix-region"]').classes()).toContain("group-has-[[data-affix-control]]/affixes:border-e");
+        expect(content.className).toContain("[&_[data-affix-control]]:border-0!");
+        expect(content.className).toContain("[&_[data-affix-control]]:ring-0!");
+        expect(content.contains(control.element)).toBe(true);
+
+        return { wrapper, content };
+    }
+
+    it("strips the select trigger's border and holds it at the plain trigger's height less the box's border", async () => {
+        const { content } = await boxed({ type: "select", props: { name: "country", label: "Country", options, prefix: "To" } }, "fixed");
+
+        expect(content.className).toContain("[&_[data-affix-control=fixed]]:h-[calc(var(--spacing)*8-2px)]!");
+    });
+
+    it.each<[string, OrielNode]>([
+        ["a searchable select", { type: "select", props: { name: "country", label: "Country", options, searchable: true, prefix: "To" } }],
+        ["a tags input", { type: "tags-input", props: { name: "tags", label: "Tags", prefix: "#" } }],
+    ])("strips %s's anchor and takes the box's border off its padding", async (_label, node) => {
+        const { content } = await boxed(node, "grow");
+
+        expect(content.className).toContain("[&_[data-affix-control=grow]]:py-[calc(var(--spacing)*1.5-1px)]!");
+    });
+
+    it("draws no box for a select without affixes, its trigger keeping its own border", async () => {
+        const wrapper = await draw({ type: "select", props: { name: "country", label: "Country", options } });
+
+        expect(wrapper.find('[data-slot="affixes"]').exists()).toBe(false);
+        expect(wrapper.get('[data-slot="select-trigger"]').classes()).toContain("border");
+    });
+});
