@@ -1821,7 +1821,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         expect(wrapper.find("[aria-busy]").attributes("aria-busy")).toBe("true");
         expect(wrapper.findAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
-        expect(wrapper.text()).not.toContain("No records");
+        expect(wrapper.text()).not.toContain((node.props as { emptyStateHeading: string }).emptyStateHeading);
 
         const live = wrapper.find('[data-slot="table-loading-live"]');
         expect(live.attributes("role")).toBe("status");
