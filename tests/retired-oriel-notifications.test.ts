@@ -295,7 +295,7 @@ describe("marking selected rows read from the bulk menu", () => {
         await flushPromises();
 
         // Inertia's success branch, the only one that clears.
-        (hoisted.visit.mock.calls.at(-1)![1] as { onSuccess: () => void }).onSuccess();
+        (hoisted.visit.mock.calls.at(-1)![1] as { onSuccess: (page: unknown) => void }).onSuccess({ props: {} });
         await nextTick();
 
         return wrapper;

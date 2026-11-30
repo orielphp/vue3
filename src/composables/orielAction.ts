@@ -139,6 +139,14 @@ export function argumentsPayload(sealed: unknown): Record<string, string> {
 }
 
 /**
+ * Whether a visit's answer follows a hook's or the closure's halt() (core ADR-0166, ADR-0170): v5
+ * returns without unmounting the action, so its modal stays, and the page keeps its state for it.
+ */
+function halted(page: { props: Record<string, unknown> }): boolean {
+    return (page.props.oriel as { halted?: boolean } | undefined)?.halted === true;
+}
+
+/**
  * Fires an action through the Inertia router: one of action or url carries the behaviour, action
  * winning if both are set. An action() posts and tracks the pending flag through the router
  * callbacks; a url() navigates, or opens a new tab when asked. Pending is client state and never
@@ -146,7 +154,7 @@ export function argumentsPayload(sealed: unknown): Record<string, string> {
  * group can fire a confirmed item against its own pending flag after the menu closed. A form modal
  * is opened rather than fired, so it never reaches here.
  */
-export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>, parent?: OrielParentLink): void {
+export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>, parent?: OrielParentLink, onHalted?: () => void): void {
     if (props.action !== undefined) {
         const method = props.method ?? "post";
         // An action drawn inside a modal carries its chain; a GET carries nothing, since
@@ -163,8 +171,14 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
             method,
             ...(Object.keys(data).length > 0 ? { data: data as unknown as Record<string, string> } : {}),
             preserveScroll: true,
+            preserveState: halted,
             onStart: () => {
                 processing.value = true;
+            },
+            onSuccess: (page) => {
+                if (halted(page)) {
+                    onHalted?.();
+                }
             },
             onFinish: () => {
                 processing.value = false;
@@ -243,6 +257,7 @@ export function fireOrielBulkAction(
     selection: SelectionPayload,
     processing: Ref<boolean>,
     onSuccess?: () => void,
+    onHalted?: () => void,
 ): void {
     if (props.action === undefined) {
         return;
@@ -258,7 +273,7 @@ export function fireOrielBulkAction(
         onStart: () => {
             processing.value = true;
         },
-        onSuccess: () => onSuccess?.(),
+        onSuccess: (page) => (halted(page) ? onHalted?.() : onSuccess?.()),
         onFinish: () => {
             processing.value = false;
         },
@@ -269,13 +284,13 @@ export function fireOrielBulkAction(
  * Owns a single action's fire and pending state. OrielAction is a button presentation over this
  * and a dropdown menu item a second; both call fire() and disable their trigger while processing.
  */
-export function useOrielAction(props: OrielActionProps): { processing: Ref<boolean>; fire: () => void } {
+export function useOrielAction(props: OrielActionProps): { processing: Ref<boolean>; fire: (onHalted?: () => void) => void } {
     const processing = ref(false);
     const parent = inject(orielParentKey, undefined);
     const item = inject(orielItemActionKey, undefined);
     const form = inject(orielFormKey, undefined);
 
-    function fire(): void {
+    function fire(onHalted?: () => void): void {
         if (props.writesState !== undefined) {
             if (item !== undefined) {
                 item.fire(props, processing);
@@ -292,7 +307,7 @@ export function useOrielAction(props: OrielActionProps): { processing: Ref<boole
             return;
         }
 
-        fireOrielAction(props, processing, parent);
+        fireOrielAction(props, processing, parent, onHalted);
     }
 
     return { processing, fire };

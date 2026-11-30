@@ -77,8 +77,14 @@ function onSelect(node: OrielNode): void {
 function confirmActive(): void {
     dialogOpen.value = false;
 
-    if (activeConfirm.value !== null) {
-        fireOrielBulkAction(actionProps(activeConfirm.value), props.payload(), processing, completedFor(activeConfirm.value));
+    const confirming = activeConfirm.value;
+
+    if (confirming !== null) {
+        // A halt keeps the confirmation, as v5 keeps the mounted action.
+        fireOrielBulkAction(actionProps(confirming), props.payload(), processing, completedFor(confirming), () => {
+            activeConfirm.value = confirming;
+            dialogOpen.value = true;
+        });
     }
 }
 

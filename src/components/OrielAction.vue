@@ -153,7 +153,10 @@ const { returnFocus: returnConfirmFocus, afterDispatch } = useFocusReturn(() => 
 
 function confirmed(): void {
     afterDispatch();
-    act();
+    // A halt keeps the confirmation, as v5 keeps the mounted action.
+    act(() => {
+        confirmOpen.value = true;
+    });
 }
 
 // Raw, v-bound last on both Buttons so the author's key wins a name collision (`class` is the
@@ -171,9 +174,9 @@ useOrielHotkeys(
 
 // One dispatch path for the plain and the confirmed button, so the dispatched signal cannot be
 // raised on one and missed on the other.
-function dispatch(): void {
+function dispatch(onHalted?: () => void): void {
     emit("dispatched");
-    fire();
+    fire(onHalted);
 }
 
 function requestConfirmation(next: boolean): void {
@@ -242,7 +245,7 @@ function onClick(): void {
 
 // What the action does once nothing is left to open, shared by the click and the confirmation so a
 // confirmed save commits as an unconfirmed one does.
-function act(): void {
+function act(onHalted?: () => void): void {
     // Before dispatch(): a save is not a visit, so falling through would emit `dispatched` and
     // then do nothing.
     if (savesForm.value) {
@@ -259,7 +262,7 @@ function act(): void {
         return;
     }
 
-    dispatch();
+    dispatch(onHalted);
 }
 </script>
 

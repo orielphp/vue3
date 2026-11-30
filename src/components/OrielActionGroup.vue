@@ -183,7 +183,7 @@ const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, 
 const form = inject(orielFormKey, undefined);
 const item = inject(orielItemActionKey, undefined);
 
-function act(target: OrielActionProps): void {
+function act(target: OrielActionProps, onHalted?: () => void): void {
     if (target.savesForm === true && formSave !== undefined) {
         formSave.save();
 
@@ -201,7 +201,7 @@ function act(target: OrielActionProps): void {
         return;
     }
 
-    fireOrielAction(target, processing, parent);
+    fireOrielAction(target, processing, parent, onHalted);
 }
 
 const { open: openModal } = useOrielModals();
@@ -276,9 +276,15 @@ useOrielHotkeysFor(
 function confirmActive(): void {
     dialogOpen.value = false;
 
-    if (activeConfirm.value !== null) {
+    const confirming = activeConfirm.value;
+
+    if (confirming !== null) {
         afterDispatch();
-        act(actionProps(activeConfirm.value));
+        // A halt keeps the confirmation, as v5 keeps the mounted action.
+        act(actionProps(confirming), () => {
+            activeConfirm.value = confirming;
+            dialogOpen.value = true;
+        });
     }
 }
 

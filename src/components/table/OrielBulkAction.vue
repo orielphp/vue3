@@ -52,6 +52,7 @@ const hasForm = computed(() => (props.node.children?.length ?? 0) > 0);
 const { open } = useOrielModals();
 
 const processing = ref(false);
+const confirmOpen = ref(false);
 
 // deselectRecordsAfterCompletion(), read here so both wire shapes honour it through one path.
 const deselectAfterCompletion = computed(() => props.node.props?.deselectRecordsAfterCompletion === true);
@@ -78,12 +79,15 @@ function fire(): void {
         return;
     }
 
-    fireOrielBulkAction(actionProps.value, props.payload(), processing, notifyCompleted);
+    // A halt keeps the confirmation, as v5 keeps the mounted action.
+    fireOrielBulkAction(actionProps.value, props.payload(), processing, notifyCompleted, confirm.value ? () => {
+        confirmOpen.value = true;
+    } : undefined);
 }
 </script>
 
 <template>
-    <AlertDialog v-if="confirm">
+    <AlertDialog v-if="confirm" v-model:open="confirmOpen">
         <OrielActionTooltip :text="tooltip">
             <AlertDialogTrigger as-child>
                 <Button :variant="triggerSurface.variant" :class="buttonClass" :disabled="disabled" data-slot="bulk-action">

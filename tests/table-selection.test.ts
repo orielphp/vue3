@@ -328,8 +328,8 @@ describe("the two selection flags (ADR-0040 T2)", () => {
 
         // Drive Inertia's success branch, the only one that clears: a failure leaves the selection
         // to retry with, where v5 deselects in a finally.
-        const options = hoisted.visit.mock.calls[0]![1] as { onSuccess: () => void };
-        options.onSuccess();
+        const options = hoisted.visit.mock.calls[0]![1] as { onSuccess: (page: unknown) => void };
+        options.onSuccess({ props: {} });
         await nextTick();
 
         expect(wrapper.text()).not.toContain("1 selected");
@@ -344,8 +344,8 @@ describe("the two selection flags (ADR-0040 T2)", () => {
         await nextTick();
         await wrapper.get('[data-slot="bulk-action"]').trigger("click");
 
-        const options = hoisted.visit.mock.calls[0]![1] as { onSuccess: () => void };
-        options.onSuccess();
+        const options = hoisted.visit.mock.calls[0]![1] as { onSuccess: (page: unknown) => void };
+        options.onSuccess({ props: {} });
         await nextTick();
 
         expect(wrapper.text()).toContain("1 selected");
