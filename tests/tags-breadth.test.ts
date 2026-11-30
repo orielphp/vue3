@@ -326,3 +326,26 @@ describe("pasting into the tags input", () => {
         expect(values.skills).toEqual(["one", "two", "three, four"]);
     });
 });
+
+describe("the combobox state with nothing to suggest", () => {
+    it("keeps aria-expanded false while typing a tag when no suggestions exist, and true once a list is drawn", async () => {
+        const plain = tags({}, []);
+        const input = plain.wrapper.get("input");
+        await input.trigger("focus");
+        await input.setValue("o");
+        await flushPromises();
+
+        expect(input.attributes("aria-expanded")).toBe("false");
+
+        // POSITIVE CONTROL: with a suggestion that matches, the list is drawn and announced.
+        const suggesting = tags({ suggestions: ["oriel"] }, []);
+        const other = suggesting.wrapper.get("input");
+        await other.trigger("focus");
+        await other.setValue("o");
+        await flushPromises();
+
+        expect(other.attributes("aria-expanded")).toBe("true");
+        plain.wrapper.unmount();
+        suggesting.wrapper.unmount();
+    });
+});

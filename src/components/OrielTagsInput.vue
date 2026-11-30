@@ -248,7 +248,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
             >
                 <ComboboxRoot
                     v-model="tags"
-                    :open="isOpen"
+                    :open="isOpen && combo.listVisible.value"
                     :multiple="true"
                     :ignore-filter="true"
                     :disabled="disabled"
