@@ -53,3 +53,47 @@ describe("an applied saved view", () => {
         expect(url).toContain("as=owner@example.com");
     });
 });
+
+describe("the open saved views picker", () => {
+    it("resolves every idref the open picker renders (the dangling-idref regression)", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            attachTo: document.body,
+            props: {
+                node: {
+                    type: "table",
+                    props: {
+                        id: "members",
+                        columns: [{ key: "name", label: "Name", sortable: true }],
+                        rows: [{ _key: "1", name: "Ada" }],
+                        savedViews: {
+                            items: [
+                                { key: "1", label: "Admins only" },
+                                { key: "3", label: "Legacy scoring view" },
+                                { key: "4", label: "Team-wide review", shared: true },
+                            ],
+                            active: "3",
+                            save: { url: "/saved-views" },
+                            delete: { url: "/saved-views/{key}" },
+                        },
+                        pagination: { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] },
+                    },
+                } as OrielNode,
+            },
+        });
+
+        const trigger = wrapper.get('[data-slot="table-saved-views-trigger"]');
+        await trigger.trigger("pointerdown", { button: 0 });
+        await trigger.trigger("click");
+        await vi.waitFor(() => expect(document.querySelector('[data-slot="table-saved-views"]')).not.toBeNull());
+
+        const labelled = Array.from(document.querySelectorAll('[data-slot="table-saved-views"] [aria-labelledby], [data-slot="table-saved-views"][aria-labelledby]'));
+        const dangling = labelled.flatMap((el) =>
+            (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean).filter((id) => document.getElementById(id) === null).map((id) => `${el.getAttribute("data-slot")} -> ${id}`),
+        );
+
+        expect(labelled.length).toBeGreaterThan(0);
+        expect(dangling).toEqual([]);
+
+        wrapper.unmount();
+    });
+});
