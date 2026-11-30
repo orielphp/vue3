@@ -6,7 +6,7 @@ import { resetViewport } from "@/composables/orielViewport";
 
 // Stubbed so fixture rendering stays hermetic: OrielForm builds an Inertia form. The
 // custom-field assertion reads the form the field wrote into, so each stub is captured.
-const hoisted = vi.hoisted(() => ({ forms: [] as unknown[], visit: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ forms: [] as unknown[], visit: vi.fn(), post: vi.fn() }));
 
 // chart.js needs a 2D canvas context, which happy-dom lacks, so an imported chart would log
 // "Failed to create chart" into whichever test was running. These tests assert everything
@@ -39,12 +39,13 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
         http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
         usePage: () => ({ props: {} }),
         // A row action's click visits; the per-row url fixture reads the visit it makes.
-        router: { visit: hoisted.visit },
+        router: { visit: hoisted.visit, post: hoisted.post },
     };
 });
 
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
+import OrielToastActions from "@/components/toast/OrielToastActions.vue";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
 import { orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { ref as vueRef } from "vue";
@@ -1088,6 +1089,21 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(input.attributes("step")).toBe("0.01");
     },
 
+    // A field's own actions: the prefix actions before the control, the suffix actions after it,
+    // and the hint action in the label row.
+    "nodes/text-input-affix-actions.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-input-affix-actions.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.get('[data-slot="affix-prefix-actions"]').text()).toBe("Scan");
+        expect(wrapper.get('[data-slot="affix-suffix-actions"]').text()).toBe("Copy");
+
+        const html = wrapper.html();
+        expect(html.indexOf("Scan")).toBeLessThan(html.indexOf('data-slot="input"'));
+        expect(html.indexOf('data-slot="input"')).toBeLessThan(html.indexOf("Copy"));
+        expect(wrapper.get('[data-slot="field-label"]').element.parentElement?.textContent).toContain("Help");
+    },
+
     "nodes/textarea.json": () => {
         const node = loadFixture<OrielNode>("nodes/textarea.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -1729,6 +1745,42 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const trigger = wrapper.get("button");
         expect(trigger.attributes("aria-haspopup")).toBe("menu");
         expect(trigger.attributes("aria-label")).toBe("Open menu");
+    },
+
+    // An explicit primary on a grouped item tints it; the item beside it keeps the menu's foreground.
+    "nodes/action-group-primary-item.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/action-group-primary-item.json");
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node } });
+
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+
+        const item = (label: string) => Array.from(document.body.querySelectorAll('[data-slot="dropdown-menu-item"]')).find((element) => element.textContent?.trim() === label)!;
+        expect(item("Feature").classList).toContain("text-primary");
+        expect(item("Archive").classList).not.toContain("text-primary");
+
+        wrapper.unmount();
+    },
+
+    // A notification's action that fires a window event with its data and posts to its url.
+    "nodes/notification-action-event-post.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/notification-action-event-post.json");
+        const heard: unknown[] = [];
+        const listener = (event: Event) => heard.push((event as CustomEvent).detail);
+        window.addEventListener("export-retried", listener);
+        hoisted.post.mockClear();
+        hoisted.visit.mockClear();
+
+        const wrapper = mount(OrielToastActions, { props: { toastId: "fixture", actions: [node] } });
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+
+        expect(heard).toEqual([{ id: 7 }]);
+        expect(hoisted.post).toHaveBeenCalledWith("/exports/7/retry");
+        expect(hoisted.visit).not.toHaveBeenCalled();
+
+        window.removeEventListener("export-retried", listener);
+        wrapper.unmount();
     },
 
     "nodes/table-bulk-prefill.json": () => {
