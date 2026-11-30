@@ -128,3 +128,38 @@ describe("the project view's owner entry (OrielProjectsTest)", () => {
         expect(classes.join(" ")).toContain("lucide-user");
     });
 });
+
+/** OrielProjectsTest "navigates through a cell link while the row link still works elsewhere", the column manager reveal it starts with. */
+describe("a cell link on a column revealed through the column manager", () => {
+    it("draws the per-cell anchor again once the hidden column is turned on and applied", async () => {
+        localStorage.clear();
+        const table = {
+            ...PROJECTS_TABLE,
+            columns: PROJECTS_TABLE.columns.map((column) => (column.key === "owner.name" ? { ...column, toggleable: true, toggledHiddenByDefault: true } : column)),
+        };
+        const wrapper = mount(OrielNodeRenderer, { props: { node: { type: "table", props: table } as OrielNode }, attachTo: document.body });
+
+        expect(wrapper.find('[data-slot="table-cell-link"]').exists()).toBe(false);
+
+        const trigger = wrapper.get('[data-slot="table-column-manager-trigger"]');
+        await trigger.trigger("pointerdown", { button: 0 });
+        await trigger.trigger("click");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        const surface = document.querySelector('[data-slot="table-column-manager"]')!;
+        const toggle = surface.querySelector<HTMLElement>('[data-slot="table-column-toggle"][data-column-key="owner.name"]')!;
+        (toggle.matches("[aria-checked]") ? toggle : toggle.querySelector<HTMLElement>("[aria-checked]")!).click();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        surface.querySelector<HTMLElement>('[data-slot="table-column-manager-apply"]')?.click();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await flushPromises();
+
+        const cellLink = wrapper.get('[data-slot="table-cell-link"]');
+        expect(cellLink.text()).toBe("Ada Lovelace");
+        await cellLink.trigger("click");
+
+        expect(followed).toEqual({ href: "/oriel-users?search=Ada%20Lovelace", prevented: false });
+        expect(hoisted.visit).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+});
