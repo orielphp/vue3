@@ -149,10 +149,11 @@ describe("an affixed select or tags input, inside the box's border", () => {
     it.each<[string, OrielNode]>([
         ["a searchable select", { type: "select", props: { name: "country", label: "Country", options, searchable: true, prefix: "To" } }],
         ["a tags input", { type: "tags-input", props: { name: "tags", label: "Tags", prefix: "#" } }],
-    ])("strips %s's anchor and takes the box's border off its padding", async (_label, node) => {
+    ])("strips %s's anchor and keeps its own padding, the box's border taking the place of the anchor's", async (_label, node) => {
         const { content } = await boxed(node, "grow");
 
-        expect(content.className).toContain("[&_[data-affix-control=grow]]:py-[calc(var(--spacing)*1.5-1px)]!");
+        expect(content.className).toContain("[&_[data-affix-control]]:border-0!");
+        expect(content.className).not.toContain("[data-affix-control=grow]]:py-");
     });
 
     it("draws no box for a select without affixes, its trigger keeping its own border", async () => {

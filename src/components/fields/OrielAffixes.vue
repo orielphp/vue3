@@ -56,11 +56,11 @@ const BOX =
 const PREFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-e group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3 group-has-[[data-affix-control]]/affixes:gap-3 group-has-[[data-affix-control]]/affixes:border-e group-has-[[data-affix-control]]/affixes:border-input group-has-[[data-affix-control]]/affixes:px-3";
 const SUFFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-s group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3 group-has-[[data-affix-control]]/affixes:gap-3 group-has-[[data-affix-control]]/affixes:border-s group-has-[[data-affix-control]]/affixes:border-input group-has-[[data-affix-control]]/affixes:px-3";
 // A colour swatch inside the box loses its own border too, as v5 draws the preview inside the wrapper.
-// A marked control is held at its plain height less the box's 1px border on each side: the fixed
-// trigger's h-8 less 2px, a growing anchor's py-1.5 less 1px.
+// A fixed trigger is held at its plain h-8 less the box's 1px border on each side; a growing anchor
+// keeps its py-1.5, as the box's border takes the place of the border it loses.
 const CONTENT =
     "flex-1 [&_[data-slot=input]]:h-full! [&_[data-slot=input]]:rounded-none! [&_[data-slot=input]]:border-0! [&_[data-slot=input]]:bg-transparent! [&_[data-slot=input]]:shadow-none! [&_[data-slot=input]]:ring-0! [&_[data-slot=color-swatch]]:h-full! [&_[data-slot=color-swatch]]:border-0!"
-    + " [&_[data-affix-control]]:rounded-none! [&_[data-affix-control]]:border-0! [&_[data-affix-control]]:bg-transparent! [&_[data-affix-control]]:shadow-none! [&_[data-affix-control]]:ring-0! [&_[data-affix-control=fixed]]:h-[calc(var(--spacing)*8-2px)]! [&_[data-affix-control=grow]]:py-[calc(var(--spacing)*1.5-1px)]!";
+    + " [&_[data-affix-control]]:rounded-none! [&_[data-affix-control]]:border-0! [&_[data-affix-control]]:bg-transparent! [&_[data-affix-control]]:shadow-none! [&_[data-affix-control]]:ring-0! [&_[data-affix-control=fixed]]:h-[calc(var(--spacing)*8-2px)]!";
 
 // `gray` is the omitted default, so an unset colour resolves to the affix text's muted foreground
 // rather than inherited colour.
