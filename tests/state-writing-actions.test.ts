@@ -309,7 +309,9 @@ describe("a field's own prefix, suffix and hint actions (core ADR-0060 and ADR-0
     hoisted.post.mockClear();
 
     const row = wrapper.get('[data-slot="affixes"]');
-    const order = [...row.element.children].map((child) => child.getAttribute("data-slot") ?? child.tagName);
+    const order = [...row.element.children].flatMap((child) =>
+      child.matches('[data-slot$="-region"]') ? [...child.children].map((inner) => inner.getAttribute("data-slot")) : [child.getAttribute("data-slot") ?? child.tagName],
+    );
     // v5's wrapper puts the actions outermost: prefix actions first, suffix actions last.
     expect(order).toEqual(["affix-prefix-actions", "affix-prefix", "DIV", "affix-suffix-actions"]);
 

@@ -14,10 +14,12 @@ import type { OrielNode } from "@/protocol";
  * With no affixes it renders the slot bare, with no wrapper, so an untuned field keeps exactly its
  * own DOM.
  *
- * The composition is v5's non-inline one: an affix beside the control rather than inside its
- * border. v5's `inlinePrefix()` toggles between its two CSS compositions; Oriel draws one, so the
- * inline setters are refused. The inline rendering would need shadcn-vue's `input-group` threaded
- * through all the surfaces.
+ * The composition is v5's non-inline one (`support/resources/css/components/input/wrapper.css`):
+ * the border belongs to the wrapper, the affixes sit inside it, each side divided from the input
+ * by a rule, and the input itself draws no border of its own. It applies where the control is the
+ * vendored Input (text, date, time, date time and colour fields); the select and tags input keep
+ * their own bordered anchor, so their affixes still sit beside it. v5's `inlinePrefix()` toggles
+ * between its two CSS compositions; Oriel draws one, so the inline setters are refused.
  *
  * The icons are decorative and `aria-hidden`: the control is named by its label, and an announced
  * affix would give one field two names; v5's affix icons are decorative too. Affix text is not
@@ -36,15 +38,18 @@ const suffixActions = computed(() => props.slots?.["suffix-actions"] ?? []);
 const leadingIcon = computed(() => (props.prefixIcon === undefined ? null : resolveIcon(props.prefixIcon)));
 const trailingIcon = computed(() => (props.suffixIcon === undefined ? null : resolveIcon(props.suffixIcon)));
 
-const affixed = computed(
-    () =>
-        props.prefix !== undefined ||
-        props.suffix !== undefined ||
-        leadingIcon.value !== null ||
-        trailingIcon.value !== null ||
-        prefixActions.value.length > 0 ||
-        suffixActions.value.length > 0,
-);
+const hasPrefix = computed(() => props.prefix !== undefined || leadingIcon.value !== null || prefixActions.value.length > 0);
+const hasSuffix = computed(() => props.suffix !== undefined || trailingIcon.value !== null || suffixActions.value.length > 0);
+const affixed = computed(() => hasPrefix.value || hasSuffix.value);
+
+// Complete literals, so Tailwind sees them and `check:classes` can grep them from the bundle. Each
+// box class is gated on the vendored Input being inside, which is the one control it strips.
+const BOX =
+    "group/affixes flex w-full has-[[data-slot=input]]:items-stretch has-[[data-slot=input]]:gap-0 has-[[data-slot=input]]:rounded-lg has-[[data-slot=input]]:border has-[[data-slot=input]]:border-input has-[[data-slot=input]]:bg-transparent dark:has-[[data-slot=input]]:bg-input/30 has-[[data-slot=input]]:transition-colors has-[[data-slot=input]:focus-visible]:border-ring has-[[data-slot=input]:focus-visible]:ring-3 has-[[data-slot=input]:focus-visible]:ring-ring/50 has-[[data-slot=input][aria-invalid=true]]:border-destructive has-[[data-slot=input][aria-invalid=true]]:ring-3 has-[[data-slot=input][aria-invalid=true]]:ring-destructive/20";
+const PREFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-e group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3";
+const SUFFIX_REGION = "flex shrink-0 items-center gap-2 group-has-[[data-slot=input]]/affixes:gap-3 group-has-[[data-slot=input]]/affixes:border-s group-has-[[data-slot=input]]/affixes:border-input group-has-[[data-slot=input]]/affixes:px-3";
+const CONTENT =
+    "flex-1 [&_[data-slot=input]]:rounded-none! [&_[data-slot=input]]:border-0! [&_[data-slot=input]]:bg-transparent! [&_[data-slot=input]]:shadow-none! [&_[data-slot=input]]:ring-0!";
 
 // `gray` is the omitted default, so an unset colour resolves to the affix text's muted foreground
 // rather than inherited colour.
@@ -55,41 +60,45 @@ const trailingColor = computed(() => textColor(props.suffixIconColor ?? "gray", 
 <template>
     <slot v-if="!affixed" />
 
-    <div v-else data-slot="affixes" class="items-center gap-2" :class="inline ? 'inline-flex max-w-full' : 'flex w-full'">
-        <div v-if="prefixActions.length > 0" data-slot="affix-prefix-actions" class="flex shrink-0 items-center gap-1">
-            <OrielNodeRenderer v-for="(action, index) in prefixActions" :key="action.key ?? index" :node="action" />
+    <div v-else data-slot="affixes" class="items-center gap-2" :class="inline ? 'inline-flex max-w-full' : BOX">
+        <div v-if="hasPrefix" data-slot="affix-prefix-region" :class="inline ? 'contents' : PREFIX_REGION">
+            <div v-if="prefixActions.length > 0" data-slot="affix-prefix-actions" class="flex shrink-0 items-center gap-1">
+                <OrielNodeRenderer v-for="(action, index) in prefixActions" :key="action.key ?? index" :node="action" />
+            </div>
+
+            <span v-if="prefix !== undefined" data-slot="affix-prefix" class="text-muted-foreground shrink-0 text-sm">
+                {{ prefix }}
+            </span>
+
+            <component
+                :is="leadingIcon"
+                v-if="leadingIcon"
+                data-slot="affix-prefix-icon"
+                aria-hidden="true"
+                class="size-4 shrink-0"
+                :class="leadingColor"
+            />
         </div>
 
-        <span v-if="prefix !== undefined" data-slot="affix-prefix" class="text-muted-foreground shrink-0 text-sm">
-            {{ prefix }}
-        </span>
+        <div class="min-w-0" :class="{ [CONTENT]: !inline }"><slot /></div>
 
-        <component
-            :is="leadingIcon"
-            v-if="leadingIcon"
-            data-slot="affix-prefix-icon"
-            aria-hidden="true"
-            class="size-4 shrink-0"
-            :class="leadingColor"
-        />
+        <div v-if="hasSuffix" data-slot="affix-suffix-region" :class="inline ? 'contents' : SUFFIX_REGION">
+            <component
+                :is="trailingIcon"
+                v-if="trailingIcon"
+                data-slot="affix-suffix-icon"
+                aria-hidden="true"
+                class="size-4 shrink-0"
+                :class="trailingColor"
+            />
 
-        <div class="min-w-0" :class="{ 'flex-1': !inline }"><slot /></div>
+            <span v-if="suffix !== undefined" data-slot="affix-suffix" class="text-muted-foreground shrink-0 text-sm">
+                {{ suffix }}
+            </span>
 
-        <component
-            :is="trailingIcon"
-            v-if="trailingIcon"
-            data-slot="affix-suffix-icon"
-            aria-hidden="true"
-            class="size-4 shrink-0"
-            :class="trailingColor"
-        />
-
-        <span v-if="suffix !== undefined" data-slot="affix-suffix" class="text-muted-foreground shrink-0 text-sm">
-            {{ suffix }}
-        </span>
-
-        <div v-if="suffixActions.length > 0" data-slot="affix-suffix-actions" class="flex shrink-0 items-center gap-1">
-            <OrielNodeRenderer v-for="(action, index) in suffixActions" :key="action.key ?? index" :node="action" />
+            <div v-if="suffixActions.length > 0" data-slot="affix-suffix-actions" class="flex shrink-0 items-center gap-1">
+                <OrielNodeRenderer v-for="(action, index) in suffixActions" :key="action.key ?? index" :node="action" />
+            </div>
         </div>
     </div>
 </template>

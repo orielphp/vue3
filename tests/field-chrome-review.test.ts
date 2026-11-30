@@ -1,0 +1,89 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@inertiajs/vue3", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+
+    return { ...actual, usePage: () => ({ props: {} }) };
+});
+
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+
+// Three things the round 15 visual review saw, drawn as v5 draws them. The paint itself (a border
+// around the affixes, a clear swatch well) is the playground browser suite's; these prove the tree.
+
+afterEach(() => {
+    document.body.innerHTML = "";
+});
+
+const action = (key: string, props: Record<string, unknown> = {}): OrielNode => ({ type: "action", key, props: { label: key, action: `/${key}`, ...props } });
+
+async function draw(node: OrielNode) {
+    const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+    await flushPromises();
+
+    return wrapper;
+}
+
+describe("a field's affixes, inside the input's border (v5 input/wrapper.css)", () => {
+    it("draws the border on the wrapper, the affixes inside it behind a divider, and strips the input's own", async () => {
+        const wrapper = await draw({
+            type: "text-input",
+            props: { name: "code", label: "Code", prefix: "$" },
+            slots: { "prefix-actions": [action("clear", { icon: "x", variant: "iconButton" })], "suffix-actions": [action("suggest", { icon: "x", variant: "iconButton" })] },
+        });
+        const box = wrapper.get('[data-slot="affixes"]');
+
+        expect(box.classes()).toEqual(expect.arrayContaining(["has-[[data-slot=input]]:border", "has-[[data-slot=input]]:rounded-lg", "has-[[data-slot=input]]:border-input"]));
+        expect(box.find('[data-slot="input"]').exists()).toBe(true);
+
+        const prefix = box.get('[data-slot="affix-prefix-region"]');
+        const suffix = box.get('[data-slot="affix-suffix-region"]');
+        expect(prefix.find('[data-slot="affix-prefix-actions"]').exists()).toBe(true);
+        expect(prefix.find('[data-slot="affix-prefix"]').text()).toBe("$");
+        expect(prefix.classes()).toContain("group-has-[[data-slot=input]]/affixes:border-e");
+        expect(suffix.find('[data-slot="affix-suffix-actions"]').exists()).toBe(true);
+        expect(suffix.classes()).toContain("group-has-[[data-slot=input]]/affixes:border-s");
+
+        const content = box.get('[data-slot="input"]').element.parentElement!;
+        expect(content.className).toContain("[&_[data-slot=input]]:border-0!");
+    });
+
+    it("keeps an entry's inline affixes free of the box", async () => {
+        const wrapper = await draw({ type: "text-entry", props: { label: "Days", value: "1.0", suffix: " days" } });
+
+        expect(wrapper.get('[data-slot="affixes"]').classes()).not.toContain("has-[[data-slot=input]]:border");
+        expect(wrapper.get('[data-slot="affix-suffix-region"]').classes()).toEqual(["contents"]);
+    });
+});
+
+describe("a hint action (v5 Field::configureChildSchema, LINK_VIEW, Size::Small)", () => {
+    it("draws a hint action as a small link, and keeps a variant the author chose", async () => {
+        const wrapper = await draw({
+            type: "text-input",
+            props: { name: "code", label: "Code" },
+            slots: { "after-label": [action("suggest"), action("solid", { variant: "button" })] },
+        });
+        const [suggest, solid] = wrapper.findAll('[data-slot="field"] button');
+
+        expect(suggest!.attributes("data-variant")).toBe("link");
+        expect(suggest!.classes()).toContain("h-7");
+        expect(solid!.attributes("data-variant")).not.toBe("link");
+    });
+});
+
+describe("an empty colour picker (v5 .fi-fo-color-picker-preview.fi-empty)", () => {
+    it("marks the swatch empty with no colour, so its well paints clear, and unmarks it with one", async () => {
+        const empty = await draw({ type: "color-picker", props: { name: "color", label: "Color" } });
+        const swatch = empty.get('[data-slot="color-swatch"]');
+
+        expect(swatch.attributes("data-empty")).toBe("");
+        expect(swatch.classes()).toContain("data-empty:[&::-webkit-color-swatch]:bg-transparent!");
+        empty.unmount();
+
+        const filled = await draw({ type: "color-picker", props: { name: "color", label: "Color", default: "#3b82f6" } });
+
+        expect(filled.get('[data-slot="color-swatch"]').attributes("data-empty")).toBeUndefined();
+    });
+});

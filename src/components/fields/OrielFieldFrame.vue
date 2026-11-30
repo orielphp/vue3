@@ -130,7 +130,21 @@ const describedBy = computed<string | undefined>(() => {
 
 /** A position's nodes, or an empty list; absent slots are minimised off the wire. */
 function at(position: string): OrielNode[] {
-    return props.slots?.[position] ?? [];
+    return (props.slots?.[position] ?? []).map(asWrapperAction);
+}
+
+/**
+ * v5's Field::configureChildSchema(): an action in any of the wrapper's positions (a hint action
+ * among them) defaults to a small link, an action group to small. An explicit variant or size wins.
+ */
+function asWrapperAction(node: OrielNode): OrielNode {
+    if (node.type !== "action" && node.type !== "action-group") {
+        return node;
+    }
+
+    const defaults = node.type === "action" ? { variant: "link", size: "sm" } : { size: "sm" };
+
+    return { ...node, props: { ...defaults, ...node.props } };
 }
 
 const hasLabelRow = computed(

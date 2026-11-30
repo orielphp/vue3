@@ -39,10 +39,12 @@ const format = computed(() => toColorFormat(props.format));
 
 const parsed = computed(() => parseColor(model.value));
 
-// The platform control speaks 6-digit hex and has no empty state (its default is #000000), so an
-// empty or half-typed value paints black. The text input, not the swatch, is what the wire value
-// follows.
+// The platform control speaks 6-digit hex and has no empty state (its default is #000000). An
+// empty or half-typed value is marked, and the marked well paints clear inside the swatch's ring,
+// as v5's empty preview (`.fi-fo-color-picker-preview.fi-empty`) does. The text input, not the
+// swatch, is what the wire value follows.
 const swatch = computed(() => toSwatchHex(parsed.value));
+const empty = computed(() => parsed.value === undefined);
 
 const swatchLabel = computed(() =>
     props.label === undefined || props.label === "" ? "Color picker" : `${props.label} picker`,
@@ -109,7 +111,8 @@ function onSwatch(event: Event): void {
                         :value="swatch"
                         :disabled="disabled"
                         :aria-label="swatchLabel"
-                        class="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-input bg-transparent p-1 disabled:pointer-events-none disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0"
+                        :data-empty="empty ? '' : undefined"
+                        class="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-input bg-transparent p-1 disabled:pointer-events-none disabled:opacity-50 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0 data-empty:[&::-webkit-color-swatch]:bg-transparent! data-empty:[&::-moz-color-swatch]:bg-transparent!"
                         @input="onSwatch"
                     >
                     <Input
