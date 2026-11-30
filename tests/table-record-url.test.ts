@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn(), open: vi.fn() }));
@@ -123,9 +123,13 @@ describe("OrielTable record url", () => {
         const trigger = wrapper.findAll('[data-slot="table-row"]')[1]!.get('[aria-label="Open menu"]');
 
         await trigger.trigger("click");
+        await flushPromises();
 
-        expect(trigger.attributes("aria-haspopup")).toBe("menu");
+        // The browser test's own property: the menu opened, and the row did not navigate.
+        expect(Array.from(document.body.querySelectorAll('[data-slot="dropdown-menu-item"]')).map((item) => item.textContent?.trim())).toEqual(["Send reminder"]);
         expect(hoisted.visit).not.toHaveBeenCalled();
+
+        wrapper.unmount();
     });
 
     // Playground OrielProjectsTest "does not navigate the row when an editable cell is clicked".
