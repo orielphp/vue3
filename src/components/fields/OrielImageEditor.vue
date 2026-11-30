@@ -229,7 +229,17 @@ function writeData(e: Editor, key: keyof CropData, value: number): void {
         return;
     }
 
-    writeSelection(e, { ...readData(e), [key]: value });
+    const data = { ...readData(e), [key]: value };
+    const ratio = e.selection.aspectRatio;
+
+    // cropperjs 2 keeps a fixed ratio by covering, which ignores a smaller side; cropperjs 1's setData moved the other side.
+    if (ratio > 0 && key === "width") {
+        data.height = value / ratio;
+    } else if (ratio > 0 && key === "height") {
+        data.width = value * ratio;
+    }
+
+    writeSelection(e, data);
 }
 
 function writeSelection(e: Editor, data: CropData): void {

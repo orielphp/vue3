@@ -460,6 +460,21 @@ describe("the manual inputs", () => {
             { method: "$rotate", args: ["45deg"] },
         ]);
     });
+    it("keep a fixed ratio by changing the other side, as cropperjs 1's setData did, so a smaller width still shrinks the selection", async () => {
+        const { cropper } = await open({ manualInputs: true });
+
+        Object.assign(cropper.selection, { x: 30, y: 40, width: 100, height: 50, aspectRatio: 2 });
+
+        field("width").value = "100";
+        field("width").dispatchEvent(new Event("change", { bubbles: true }));
+        field("height").value = "20";
+        field("height").dispatchEvent(new Event("change", { bubbles: true }));
+
+        expect(cropper.calls).toEqual([
+            { method: "$change", args: [30, 40, 50, 25] },
+            { method: "$change", args: [30, 40, 20, 10] },
+        ]);
+    });
 });
 
 describe("saving", () => {
