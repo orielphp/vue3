@@ -9,6 +9,8 @@ export interface MountedRecordAction {
     row: Record<string, unknown> & { _key: string; _actionUrls?: Record<string, string>; _actionProps?: Record<string, Record<string, unknown>> };
     /** The link's `tableActionArguments` merged over the declared ones, sealed to the action's request (core ADR-0168 amendment 3). */
     arguments?: string;
+    /** The action drawn for this row with those arguments, so its modal's closures read them (core ADR-0170 amendment of 2026-11-30). */
+    node?: RowActionNode;
 }
 
 /** The query parameters the address names a row action by, v5's. */
@@ -44,8 +46,9 @@ export function useOrielTableMountedAction(
 
             opened = marker;
 
-            const action = findRowAction(actions(), answer.action);
-            const substituted = action === undefined ? undefined : substituteRowActionKey(action, answer.row._key, outerRecord(), answer.row._actionUrls, answer.row._actionProps);
+            // A node drawn for this row already resolved what the row's own members carry.
+            const action = answer.node ?? findRowAction(actions(), answer.action);
+            const substituted = action === undefined ? undefined : answer.node !== undefined ? substituteRowActionKey(action, answer.row._key, outerRecord()) : substituteRowActionKey(action, answer.row._key, outerRecord(), answer.row._actionUrls, answer.row._actionProps);
             const node = substituted === undefined || answer.arguments === undefined ? substituted : { ...substituted, props: { ...substituted.props, arguments: answer.arguments } };
 
             if (node !== undefined && node.props.confirm === true) {

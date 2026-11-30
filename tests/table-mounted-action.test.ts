@@ -95,6 +95,19 @@ describe("a row action the address opens", () => {
         expect(ping.props.arguments).toBeUndefined();
     });
 
+    it("opens the node the server drew with the link's arguments, its heading and fill reading them, in place of the row's", () => {
+        const drawn = { type: "action", key: "view", props: { label: "View", record: "{key}", arguments: "sealed-link", modal: { heading: "Ship 5" } }, children: [{ type: "text-entry", props: { name: "qty" } }] };
+
+        host({ action: "view", row: { _key: "7" }, arguments: "sealed-link", node: drawn });
+
+        const opened = useOrielModals().stack.value[0]?.node;
+
+        expect(opened?.props?.modal).toEqual({ heading: "Ship 5" });
+        expect(opened?.props?.record).toBe("7");
+        expect(opened?.props?.arguments).toBe("sealed-link");
+        expect(view.props.modal).toBeUndefined();
+    });
+
     it("opens nothing for no answer or a key it does not draw", () => {
         expect(host(undefined).opened.confirming.value).toBeUndefined();
         expect(host({ action: "missing", row: { _key: "7" } }).opened.confirming.value).toBeUndefined();
