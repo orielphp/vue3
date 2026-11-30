@@ -774,3 +774,46 @@ describe("a repeater's own round trip on add and delete", () => {
         expect((postBody(1).state as { items: unknown[] }).items).toHaveLength(2);
     });
 });
+
+/** OrielReactiveTest "re-scopes the record selector from the kind selector, over one round trip", the renderer half. */
+describe("a record selector the kind selector re-scopes", () => {
+    function assignment(kind: string | null): OrielNode {
+        return {
+            type: "form",
+            props: { action: "/billing", reactive: PLAN_URL, submitLabel: "Save" },
+            children: [
+                { type: "text-input", props: { name: "assignable_type", label: "Kind", live: true } },
+                {
+                    type: "select",
+                    props: {
+                        name: "assignable_id",
+                        label: "Assignee",
+                        disabled: kind === null,
+                        options: kind === "person" ? [{ value: 1, label: "Ada Lovelace" }] : [],
+                    },
+                },
+            ],
+        };
+    }
+
+    it("draws the selector disabled until the answer for a kind arrives, then enabled with that kind's records, from one round trip", async () => {
+        const wrapper = mountTree(page([assignment(null)]));
+        const trigger = () => wrapper.get('[data-oriel-select="assignable_id"]').element as HTMLButtonElement;
+
+        expect(trigger().disabled).toBe(true);
+        // The positive control: the kind field beside it is enabled.
+        expect((wrapper.findAll("input")[0]!.element as HTMLInputElement).disabled).toBe(false);
+
+        await type(wrapper, "Kind", "person");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+        expect(postBody(0)).toMatchObject({ updated: "assignable_type", state: { assignable_type: "person" } });
+
+        await answer(0, assignment("person"));
+
+        expect(hoisted.post).toHaveBeenCalledTimes(1);
+        expect(trigger().disabled).toBe(false);
+        await wrapper.get('[data-oriel-select="assignable_id"]').trigger("pointerdown", { button: 0, pointerType: "mouse" });
+        await flushPromises();
+        expect(document.body.textContent).toContain("Ada Lovelace");
+    });
+});
