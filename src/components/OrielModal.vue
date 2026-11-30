@@ -551,6 +551,7 @@ onMounted(load);
                         :reactive-region="region"
                         :reactive-record="record"
                         :reactive-outer-record="outerRecord"
+                        :reactive-outer-records="outerRows"
                         :parents="parent"
                         :reads-parent="readsParent"
                         :mounted="mounted !== undefined"

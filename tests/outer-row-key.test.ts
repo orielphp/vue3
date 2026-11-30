@@ -21,7 +21,7 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer, useOrielModals } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
-import { ACTION_SCOPE_PROP, REACTIVE_KEY, REACTIVE_OUTER_RECORD, REACTIVE_RECORD } from "@/protocol";
+import { ACTION_SCOPE_PROP, REACTIVE_KEY, REACTIVE_OUTER_RECORD, REACTIVE_OUTER_RECORDS, REACTIVE_RECORD } from "@/protocol";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
@@ -155,6 +155,57 @@ describe("a row modal's round trips", () => {
         expect(body(0)).toMatchObject({ action: "audit", [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORD]: "3", mounting: true });
     });
 
+    it("name every outer row, outermost first, on the form's round trips, as the call route's outer does", async () => {
+        const deep = retitleNode();
+        deep.props!.outerRecords = ["1", "3"];
+
+        mounted.push(mount(OrielModal, { props: { node: deep, chrome }, attachTo: document.body }));
+        await flushPromises();
+
+        expect(body(0)).toMatchObject({ [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORDS]: ["1", "3"] });
+
+        respond({
+            type: "action",
+            key: "retitle",
+            props: { label: "Retitle" },
+            children: [{ type: "text-input", props: { name: "title", label: "Title", default: "Brief", live: true } }],
+        });
+        await nextTick();
+        await flushPromises();
+
+        const input = document.body.querySelector<HTMLInputElement>('[data-slot="input"]')!;
+
+        input.value = "Brief 2";
+        input.dispatchEvent(new Event("input"));
+        await vi.waitFor(() => expect(spies.post).toHaveBeenCalledTimes(2));
+
+        expect(body(1)).toMatchObject({ [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORDS]: ["1", "3"] });
+    });
+
+    it("name every outer row on the mount pass of what the answer draws naming its row", async () => {
+        const deep = retitleNode();
+        deep.props!.outerRecords = ["1", "3"];
+
+        mounted.push(mount(OrielModal, { props: { node: deep, chrome }, attachTo: document.body }));
+        await flushPromises();
+
+        respond({
+            type: "action",
+            key: "retitle",
+            props: { label: "Retitle" },
+            children: [{ type: "text-input", props: { name: "title", label: "Title" } }],
+            slots: { "modal-content": [{ type: "action", key: "audit", props: { label: "Audit", action: "/tasks/{key}/audit", reactive: "/projects/_oriel/reactive", record: "{key}", opensAfterMount: true } }] },
+        });
+        await nextTick();
+        await flushPromises();
+        spies.post.mockClear();
+
+        [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Audit")!.click();
+        await flushPromises();
+
+        expect(body(0)).toMatchObject({ action: "audit", [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORDS]: ["1", "3"], mounting: true });
+    });
+
     it("name no outer row from a modal whose table named none", async () => {
         const plain = retitleNode();
         delete plain.props!.outerRecord;
@@ -164,6 +215,7 @@ describe("a row modal's round trips", () => {
 
         expect(body(0)).toMatchObject({ [REACTIVE_RECORD]: "7" });
         expect(body(0)).not.toHaveProperty(REACTIVE_OUTER_RECORD);
+        expect(body(0)).not.toHaveProperty(REACTIVE_OUTER_RECORDS);
     });
 });
 

@@ -67,6 +67,13 @@ export const REACTIVE_RECORD = "record";
 export const REACTIVE_OUTER_RECORD = "outerRecord";
 
 /**
+ * Every outer row of a row action's modal, outermost first, from the node's `outerRecords`, as the
+ * call route's `outer` carries them, matching `Oriel\Oriel\Page::REACTIVE_OUTER_RECORDS_KEY`. It
+ * reaches a table two or more row modals down, which one outer row cannot.
+ */
+export const REACTIVE_OUTER_RECORDS = "outerRecords";
+
+/**
  * The payload member naming the page form a re-evaluation answers, matching
  * `Oriel\Oriel\Page::REACTIVE_FORM_KEY`: the form's key, or its action when it has none. The
  * server hands the posted state to that form alone.
