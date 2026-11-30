@@ -1,45 +1,50 @@
 <script setup lang="ts">
 import { Monitor, Moon, Sun } from "@lucide/vue";
-import { useId } from "vue";
+import { computed, ref } from "vue";
+import { Button } from "@/components/ui/button";
+import type { OrielShellLabels } from "@/components/OrielShell.vue";
 
 /**
- * v5's theme switcher (`filament-panels::theme-switcher`): three icon radios, light, dark and
- * system. Native radios under a named radiogroup, so the arrow keys move and select as the radio
- * group pattern asks, and each option is named by its own label.
+ * The theme button (ADR-0169 amendment 2026-11-30): one button cycling light, dark and system,
+ * where v5 draws three radios. Its icon is the current mode; its name says the current mode and
+ * what a press does.
  */
 const props = defineProps<{
     appearance: "light" | "dark" | "system";
-    labels: { theme: string; light: string; dark: string; system: string };
+    labels: OrielShellLabels;
 }>();
 
 const emit = defineEmits<{ select: [appearance: "light" | "dark" | "system"] }>();
 
-const name = useId();
-const options = [
-    { value: "light", icon: Sun },
-    { value: "dark", icon: Moon },
-    { value: "system", icon: Monitor },
-] as const;
+const modes = {
+    light: { icon: Sun, next: "dark", name: "lightMode" },
+    dark: { icon: Moon, next: "system", name: "darkMode" },
+    system: { icon: Monitor, next: "light", name: "systemMode" },
+} as const;
+
+const mode = computed(() => modes[props.appearance]);
+const current = computed(() => `${props.labels.theme}: ${props.labels[mode.value.name]}`);
+
+// VoiceOver does not re-read a focused button whose name changed, so a press is announced here.
+const pressed = ref(false);
+
+function cycle(): void {
+    pressed.value = true;
+    emit("select", mode.value.next);
+}
 </script>
 
 <template>
-    <div role="radiogroup" :aria-label="props.labels.theme" class="flex items-center gap-1" data-slot="shell-theme-switcher">
-        <label
-            v-for="option in options"
-            :key="option.value"
-            class="text-muted-foreground hover:bg-muted hover:text-foreground has-[:checked]:bg-muted has-[:checked]:text-foreground has-[:focus-visible]:ring-ring/50 relative flex size-9 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:ring-[3px]"
-            :data-appearance="option.value"
-        >
-            <input
-                class="sr-only"
-                type="radio"
-                :name="name"
-                :value="option.value"
-                :checked="props.appearance === option.value"
-                :aria-label="props.labels[option.value]"
-                @change="emit('select', option.value)"
-            >
-            <component :is="option.icon" class="size-4" aria-hidden="true" />
-        </label>
-    </div>
+    <Button
+        variant="ghost"
+        size="icon"
+        class="size-9"
+        :aria-label="`${current}, ${labels[mode.next]}`"
+        :data-appearance="appearance"
+        data-slot="shell-theme-switcher"
+        @click="cycle"
+    >
+        <component :is="mode.icon" aria-hidden="true" />
+    </Button>
+    <span role="status" class="sr-only" data-slot="shell-theme-status">{{ pressed ? current : "" }}</span>
 </template>

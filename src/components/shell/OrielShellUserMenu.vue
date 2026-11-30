@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from "@inertiajs/vue3";
-import { LogOut, Monitor, Moon, Sun } from "@lucide/vue";
+import { LogOut } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,8 +8,6 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -19,7 +17,7 @@ import { resolveIcon } from "@/lib/iconRegistry";
 export interface OrielShellUser {
     name: string;
     avatarUrl?: string;
-    /** The application's own items, drawn between the theme choice and sign out. */
+    /** The application's own items, drawn above sign out. */
     items?: { label: string; url: string; icon?: string }[];
     /** Posted to on Sign out; absent draws no sign out. */
     signOutUrl?: string;
@@ -27,11 +25,8 @@ export interface OrielShellUser {
 
 const props = defineProps<{
     user: OrielShellUser;
-    appearance?: "light" | "dark" | "system";
-    labels: { userMenu: string; theme: string; light: string; dark: string; system: string; signOut: string };
+    labels: { userMenu: string; signOut: string };
 }>();
-
-const emit = defineEmits<{ select: [appearance: "light" | "dark" | "system"] }>();
 
 const open = ref(false);
 
@@ -45,18 +40,6 @@ const initials = computed(() =>
         .join(""),
 );
 
-const themes = [
-    { value: "light", icon: Sun },
-    { value: "dark", icon: Moon },
-    { value: "system", icon: Monitor },
-] as const;
-
-function choose(value: unknown): void {
-    if (value === "light" || value === "dark" || value === "system") {
-        emit("select", value);
-    }
-}
-
 function signOut(): void {
     if (props.user.signOutUrl !== undefined) {
         router.post(props.user.signOutUrl);
@@ -65,7 +48,12 @@ function signOut(): void {
 </script>
 
 <template>
-    <DropdownMenu v-model:open="open">
+    <!-- A menu holding only the name has no menu items, an empty role="menu": the avatar draws alone. -->
+    <span v-if="(user.items ?? []).length === 0 && user.signOutUrl === undefined" role="img" :aria-label="user.name" class="flex size-9 items-center justify-center" data-slot="shell-user-avatar">
+        <img v-if="user.avatarUrl !== undefined" :src="user.avatarUrl" alt="" class="size-8 rounded-full object-cover">
+        <span v-else class="bg-muted text-foreground flex size-8 items-center justify-center rounded-full text-xs font-medium" aria-hidden="true" data-slot="shell-user-initials">{{ initials }}</span>
+    </span>
+    <DropdownMenu v-else v-model:open="open">
         <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon" class="size-9 rounded-full" :aria-label="`${labels.userMenu}: ${user.name}`" data-slot="shell-user-menu-trigger">
                 <img v-if="user.avatarUrl !== undefined" :src="user.avatarUrl" alt="" class="size-8 rounded-full object-cover">
@@ -74,17 +62,6 @@ function signOut(): void {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-56" data-slot="shell-user-menu">
             <DropdownMenuLabel class="truncate">{{ user.name }}</DropdownMenuLabel>
-            <template v-if="appearance !== undefined">
-                <DropdownMenuSeparator />
-                <DropdownMenuRadioGroup :model-value="appearance" @update:model-value="choose">
-                    <!-- Inside the group, so reka gives it the id the group's aria-labelledby names. -->
-                    <DropdownMenuLabel class="text-muted-foreground text-xs font-normal">{{ labels.theme }}</DropdownMenuLabel>
-                    <DropdownMenuRadioItem v-for="theme in themes" :key="theme.value" :value="theme.value" :data-appearance="theme.value">
-                        <component :is="theme.icon" aria-hidden="true" />
-                        {{ labels[theme.value] }}
-                    </DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-            </template>
             <template v-if="(user.items ?? []).length > 0">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem v-for="item in user.items" :key="item.url" as-child>

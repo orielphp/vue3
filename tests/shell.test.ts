@@ -442,29 +442,59 @@ describe("the search shortcut (Q8 b)", () => {
     });
 });
 
-describe("the theme choice (ADR-0169)", () => {
-    const radios = () => wrapper!.findAll('[data-slot="shell-theme-switcher"] input[type="radio"]');
+describe("the theme button (ADR-0169 amendment 2026-11-30)", () => {
+    const button = () => wrapper!.get('[data-slot="shell-theme-switcher"]');
 
-    it("is absent without appearance, and three named radios in one radiogroup with it", () => {
+    it("is absent without appearance, and one button with it, in either state", () => {
         shell();
         expect(wrapper!.find('[data-slot="shell-theme-switcher"]').exists()).toBe(false);
         wrapper!.unmount();
 
         shell({ appearance: "light" });
-        expect(wrapper!.get('[data-slot="shell-theme-switcher"]').attributes()).toMatchObject({ role: "radiogroup", "aria-label": "Theme" });
-        expect(radios().map((radio) => radio.attributes("aria-label"))).toEqual(["Enable light theme", "Enable dark theme", "Enable system theme"]);
-        expect(new Set(radios().map((radio) => radio.attributes("name"))).size).toBe(1);
+        expect(wrapper!.findAll('[data-slot="shell-theme-switcher"]')).toHaveLength(1);
+        expect(button().element.tagName).toBe("BUTTON");
+        expect(wrapper!.find('input[type="radio"]').exists()).toBe(false);
+        wrapper!.unmount();
+
+        shell({ appearance: "light", user: { name: "Ada" } });
+        expect(wrapper!.findAll('[data-slot="shell-theme-switcher"]')).toHaveLength(1);
     });
 
-    it.each(["light", "dark", "system"] as const)("checks %s and emits the radio the reader picks", async (appearance) => {
+    it.each([
+        ["light", "sun", "Theme: Light, Enable dark theme", "dark"],
+        ["dark", "moon", "Theme: Dark, Enable system theme", "system"],
+        ["system", "monitor", "Theme: System, Enable light theme", "light"],
+    ] as const)("in %s draws the %s icon, is named %j and a press emits %s", async (appearance, icon, name, next) => {
         shell({ appearance });
 
-        expect(radios().map((radio) => (radio.element as HTMLInputElement).checked)).toEqual(["light", "dark", "system"].map((value) => value === appearance));
+        expect(button().attributes("aria-label")).toBe(name);
+        expect(button().find(`svg.lucide-${icon}`).exists()).toBe(true);
+        expect(wrapper!.get('[data-slot="shell-theme-status"]').text()).toBe("");
 
-        const pick = appearance === "system" ? 0 : 2;
+        await button().trigger("click");
+        expect(wrapper!.emitted("update:appearance")).toEqual([[next]]);
+    });
 
-        await radios()[pick]!.setValue(true);
-        expect(wrapper!.emitted("update:appearance")).toEqual([[pick === 0 ? "light" : "system"]]);
+    it("cycles light, dark, system and back to light under v-model, announcing the new mode", async () => {
+        const host = defineComponent({
+            setup: () => {
+                const state = reactive({ appearance: "light" as "light" | "dark" | "system" });
+
+                return () => h(OrielShell, { appearance: state.appearance, "onUpdate:appearance": (value: "light" | "dark" | "system") => (state.appearance = value) });
+            },
+        });
+        hoisted.page = reactive({ url: "/", props: { orielNavigation: navigation, orielBreadcrumbs: [] } });
+        wrapper = mount(host, { attachTo: document.body });
+
+        const seen: (string | undefined)[] = [];
+        for (let press = 0; press < 3; press++) {
+            await button().trigger("click");
+            seen.push(button().attributes("data-appearance"));
+            expect(wrapper.get('[data-slot="shell-theme-status"]').attributes("role")).toBe("status");
+        }
+
+        expect(seen).toEqual(["dark", "system", "light"]);
+        expect(wrapper.get('[data-slot="shell-theme-status"]').text()).toBe("Theme: Light");
     });
 });
 
@@ -539,14 +569,13 @@ describe("chrome and accessibility", () => {
     });
 
     it("overrides every named string through labels", async () => {
-        const labels = { main: "Haupt", breadcrumb: "Pfad", skipToContent: "Zum Inhalt", theme: "Farbschema", dark: "Dunkel", closeSidebar: "Schliessen", search: "Suche" };
+        const labels = { main: "Haupt", breadcrumb: "Pfad", skipToContent: "Zum Inhalt", theme: "Farbschema", dark: "Dunkel aktivieren", lightMode: "Hell", closeSidebar: "Schliessen", search: "Suche" };
         const view = shell({ labels, appearance: "light", searchUrl: "/search", defaultOpen: false });
 
         expect(view.find('nav[aria-label="Haupt"]').exists()).toBe(true);
         expect(view.find('nav[aria-label="Pfad"]').exists()).toBe(true);
         expect(view.get('[data-slot="shell-skip-link"]').text()).toBe("Zum Inhalt");
-        expect(view.get('[data-slot="shell-theme-switcher"]').attributes("aria-label")).toBe("Farbschema");
-        expect(view.findAll('[data-slot="shell-theme-switcher"] input')[1]!.attributes("aria-label")).toBe("Dunkel");
+        expect(view.get('[data-slot="shell-theme-switcher"]').attributes("aria-label")).toBe("Farbschema: Hell, Dunkel aktivieren");
         expect(view.get('[data-slot="shell-rail-search"]').text()).toBe("Suche");
     });
 });
@@ -629,7 +658,7 @@ describe("the user menu (ADR-0169)", () => {
     }
 
 
-    it("is drawn only for a signed in reader, named by the user and showing initials, and replaces the inline radios", () => {
+    it("is drawn only for a signed in reader, named by the user and showing initials, beside the theme button", () => {
         shell({ appearance: "light" });
         expect(wrapper!.find('[data-slot="shell-user-menu-trigger"]').exists()).toBe(false);
         wrapper!.unmount();
@@ -637,47 +666,38 @@ describe("the user menu (ADR-0169)", () => {
         shell({ appearance: "light", user: ada });
         expect(wrapper!.get('[data-slot="shell-user-menu-trigger"]').attributes("aria-label")).toBe("User menu: Ada Lovelace");
         expect(wrapper!.get('[data-slot="shell-user-initials"]').text()).toBe("AL");
-        expect(wrapper!.find('[data-slot="shell-theme-switcher"]').exists()).toBe(false);
+        expect(wrapper!.find('[data-slot="shell-theme-switcher"]').exists()).toBe(true);
     });
 
-    it("holds the three theme radios as menu radio items, the application's items and sign out, which posts", async () => {
+    it("holds the application's items and sign out, which posts, and no theme rows", async () => {
         shell({ appearance: "dark", user: ada });
         await openMenu();
 
         const menu = document.querySelector('[data-slot="shell-user-menu"]')!;
-        const themes = [...menu.querySelectorAll('[role="menuitemradio"]')];
 
-        expect(themes.map((item) => item.textContent?.trim())).toEqual(["Enable light theme", "Enable dark theme", "Enable system theme"]);
-        expect(themes.map((item) => item.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
         expect(menu.querySelector('a[href="/profile"]')?.textContent?.trim()).toBe("Profile");
+        expect(menu.querySelector('[data-slot="shell-sign-out"]')).not.toBeNull();
+        expect(menu.querySelectorAll('[role="menuitemradio"]')).toHaveLength(0);
 
-        (themes[2] as HTMLElement).click();
-        await flushPromises();
-        expect(wrapper!.emitted("update:appearance")).toEqual([["system"]]);
-
-        await openMenu();
         (document.querySelector('[data-slot="shell-sign-out"]') as HTMLElement).click();
         await flushPromises();
         expect(hoisted.post).toHaveBeenCalledWith("/logout");
     });
 
-    it("labels the theme radio group by its Theme label, an id that exists", async () => {
-        shell({ appearance: "dark", user: ada });
-        await openMenu();
-
-        const group = document.querySelector('[data-slot="shell-user-menu"] [role="group"]')!;
-        const label = document.getElementById(group.getAttribute("aria-labelledby") ?? "");
-
-        expect(label?.textContent?.trim()).toBe("Theme");
-        expect(group.querySelectorAll('[role="menuitemradio"]')).toHaveLength(3);
-    });
-
     it("draws no sign out without a url", async () => {
-        shell({ user: { name: "Ada" } });
+        shell({ user: { name: "Ada", items: [{ label: "Profile", url: "/profile" }] } });
         await openMenu();
 
         expect(document.querySelector('[data-slot="shell-user-menu"]')).not.toBeNull();
         expect(document.querySelector('[data-slot="shell-sign-out"]')).toBeNull();
+    });
+
+    it("draws the avatar alone, named by the user, when the menu would hold nothing but the name", () => {
+        shell({ user: { name: "Ada Lovelace" } });
+
+        expect(wrapper!.find('[data-slot="shell-user-menu-trigger"]').exists()).toBe(false);
+        expect(wrapper!.get('[data-slot="shell-user-avatar"]').attributes()).toMatchObject({ role: "img", "aria-label": "Ada Lovelace" });
+        expect(wrapper!.get('[data-slot="shell-user-initials"]').text()).toBe("AL");
     });
 });
 

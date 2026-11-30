@@ -24,6 +24,9 @@ const uiSources = import.meta.glob("../src/components/ui/**/*.vue", {
 // from disk relative to this test file.
 const orielCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles/oriel.css"), "utf8");
 
+// shadcn-vue's own stylesheet, where its sources' custom utilities (no-scrollbar, ...) are defined.
+const shadcnCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../node_modules/shadcn-vue/dist/tailwind.css"), "utf8");
+
 // Matches a shorthand data-* variant `data-<name>:` (optionally composed under
 // group-/peer-/in-/not-), capturing <name>. The `[a-z]` after `data-` excludes
 // the bracketed `data-[...]` form, and the `(?=:)` lookahead excludes a bare
@@ -64,5 +67,17 @@ describe("styles/oriel.css reka-nova variant coverage (drift guard)", () => {
         const missing = usedDataVariants().filter((variant) => !defined.has(variant));
 
         expect(missing, `shorthand data-* variants used in ui/** with no @custom-variant in oriel.css: ${missing.join(", ") || "(none)"}`).toEqual([]);
+    });
+});
+
+describe("styles/oriel.css shadcn-vue utility coverage (drift guard)", () => {
+    it("defines every shadcn-vue @utility the vendored ui/** sources use, so none is a silent no-op", () => {
+        const upstream = [...shadcnCss.matchAll(/@utility\s+([a-z0-9-]+)\s*\{/g)].map((match) => match[1]!);
+        const used = upstream.filter((name) => Object.values(uiSources).some((source) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(source)));
+        const defined = new Set([...orielCss.matchAll(/@utility\s+([a-z0-9-]+)/g)].map((match) => match[1]!));
+
+        expect(upstream).toContain("no-scrollbar");
+        expect(used).toContain("no-scrollbar");
+        expect(used.filter((name) => !defined.has(name))).toEqual([]);
     });
 });

@@ -14,15 +14,21 @@ export interface OrielShellLabels {
     main: string;
     breadcrumb: string;
     skipToContent: string;
-    /** @deprecated Unused since the three way theme choice (ADR-0169); kept so a host's labels still type. */
+    /** @deprecated Unused since the theme choice (ADR-0169); kept so a host's labels still type. */
     switchToDark: string;
     /** @deprecated As switchToDark. */
     switchToLight: string;
-    /** The theme radio group's name and its three options, v5's light, dark and system. */
+    /**
+     * The theme button's name is "{theme}: {current mode}, {next mode's action}", so "Theme: Light,
+     * Enable dark theme"; light, dark and system are v5's option labels, the press's action.
+     */
     theme: string;
     light: string;
     dark: string;
     system: string;
+    lightMode: string;
+    darkMode: string;
+    systemMode: string;
     userMenu: string;
     signOut: string;
     notifications: string;
@@ -71,7 +77,7 @@ const props = withDefaults(
         search?: OrielShellSearch;
         /** Bound with v-model:appearance; unbound draws no theme choice. */
         appearance?: "light" | "dark" | "system";
-        /** The signed in reader: draws v5's user menu with the theme choice, items and sign out. */
+        /** The signed in reader: draws v5's user menu with its items and sign out. */
         user?: OrielShellUser;
         /** The host's reading of the sidebar_state cookie, for a server rendered first paint. */
         defaultOpen?: boolean;
@@ -143,6 +149,9 @@ const labels = computed<OrielShellLabels>(() => ({
     light: "Enable light theme",
     dark: "Enable dark theme",
     system: "Enable system theme",
+    lightMode: "Light",
+    darkMode: "Dark",
+    systemMode: "System",
     userMenu: "User menu",
     signOut: "Sign out",
     notifications: "Notifications",

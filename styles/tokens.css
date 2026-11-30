@@ -132,7 +132,9 @@
  * clear WCAG AA (4.5:1) for normal text in both modes.
  */
 @layer oriel-tokens {
+    /* Native chrome (scrollbars, pickers, form controls) follows the theme everywhere, inherited from the root. */
     :root {
+        color-scheme: light;
         --success: oklch(0.52 0.14 150);
         --success-foreground: oklch(0.985 0 0);
         --warning: oklch(0.8 0.15 80);
@@ -144,6 +146,7 @@
     }
 
     .dark {
+        color-scheme: dark;
         --success: oklch(0.72 0.15 152);
         --success-foreground: oklch(0.25 0.06 150);
         --warning: oklch(0.8 0.15 80);

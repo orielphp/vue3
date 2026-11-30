@@ -254,9 +254,8 @@ function followed(): void {
                     <slot name="bell">
                         <OrielShellNotifications :labels="labels" />
                     </slot>
-                    <!-- v5's user menu carries the theme choice; a guest draws the three radios alone. -->
-                    <OrielShellUserMenu v-if="user !== undefined" :user="user" :appearance="appearance" :labels="labels" @select="emit('appearance', $event)" />
-                    <OrielShellThemeSwitcher v-else-if="appearance !== undefined" :appearance="appearance" :labels="labels" @select="emit('appearance', $event)" />
+                    <OrielShellThemeSwitcher v-if="appearance !== undefined" :appearance="appearance" :labels="labels" @select="emit('appearance', $event)" />
+                    <OrielShellUserMenu v-if="user !== undefined" :user="user" :labels="labels" />
                 </div>
             </slot>
         </header>
