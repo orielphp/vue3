@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { router } from "@inertiajs/vue3";
 import { toast } from "vue-sonner";
 import type { OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
@@ -30,10 +31,35 @@ const props = defineProps<{
     actions: OrielNode[];
 }>();
 
+type ToastActionProps = { url?: string; postToUrl?: boolean; event?: string; eventData?: unknown };
+
+// v5's `postToUrl()` posts a form instead of following the link, so the button draws no url.
+function drawn(node: OrielNode): OrielNode {
+    if ((node.props as ToastActionProps | undefined)?.postToUrl !== true) {
+        return node;
+    }
+
+    const { url: _url, ...rest } = node.props ?? {};
+
+    return { ...node, props: rest };
+}
+
 // Closes on dispatch: the handler's own notification arrives on the visit this dispatch starts, so
 // leaving the toast up would stack "Undone" under a live "Undo". Keyed on dispatch rather than the
-// trigger click, so a confirming action keeps its dialog, which is a child of this toast.
-function onDispatched(): void {
+// trigger click, so a confirming action keeps its dialog, which is a child of this toast. v5's
+// `dispatch()` fires a window event as the stored panel's button does, and `postToUrl()` posts
+// with the reader's CSRF token to a url the server checked is this origin's, checked here again.
+function onDispatched(node: OrielNode): void {
+    const actionProps = (node.props ?? {}) as ToastActionProps;
+
+    if (actionProps.event !== undefined && actionProps.event !== "") {
+        window.dispatchEvent(new CustomEvent(actionProps.event, { detail: actionProps.eventData ?? {} }));
+    }
+
+    if (actionProps.postToUrl === true && actionProps.url !== undefined && new URL(actionProps.url, window.location.href).origin === window.location.origin) {
+        router.post(actionProps.url);
+    }
+
     toast.dismiss(props.toastId);
 }
 </script>
@@ -45,9 +71,9 @@ function onDispatched(): void {
             <OrielAction
                 v-for="(action, index) in props.actions"
                 :key="action.key ?? index"
-                :node="action"
+                :node="drawn(action)"
                 class="text-current underline"
-                @dispatched="onDispatched"
+                @dispatched="onDispatched(action)"
             />
         </div>
     </div>

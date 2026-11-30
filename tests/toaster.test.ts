@@ -19,6 +19,9 @@ vi.mock("@inertiajs/vue3", () => ({
         visit: (url: string, options?: { method?: string }) => {
             state.visits.push({ url, method: options?.method });
         },
+        post: (url: string) => {
+            state.visits.push({ url, method: "post" });
+        },
     },
 }));
 
@@ -265,6 +268,46 @@ describe("actions in a toast", () => {
         type: "action",
         props: { label: "View", url: "/posts/1", variant: "link" },
     };
+
+    it("fires v5's dispatch() as a window event with its data, as the stored panel's button does", async () => {
+        state.notifications = [{ id: "ev", title: "Export ready", actions: [{ type: "action", props: { label: "Show", event: "export-ready", eventData: { id: 7 }, variant: "link" } }] }];
+        const heard: unknown[] = [];
+        const listener = (event: Event) => heard.push((event as CustomEvent).detail);
+        window.addEventListener("export-ready", listener);
+
+        const wrapper = mountToaster();
+        await settle();
+
+        (document.querySelector("[data-description] button") as HTMLButtonElement).click();
+        await settle();
+
+        expect(heard).toEqual([{ id: 7 }]);
+        expect(state.visits).toEqual([]);
+
+        window.removeEventListener("export-ready", listener);
+        wrapper.unmount();
+    });
+
+    it("posts v5's postToUrl() to its own origin url instead of visiting it, and posts nothing to another origin", async () => {
+        state.notifications = [
+            { id: "p1", title: "Export failed", actions: [{ type: "action", props: { label: "Retry", url: "/exports/7/retry", postToUrl: true, variant: "link" } }] },
+            { id: "p2", title: "Elsewhere", actions: [{ type: "action", props: { label: "Go", url: "https://evil.example/x", postToUrl: true, variant: "link" } }] },
+        ];
+
+        const wrapper = mountToaster();
+        await settle();
+
+        const buttons = Array.from(document.querySelectorAll("[data-description] button")) as HTMLButtonElement[];
+        const button = (label: string) => buttons.find((candidate) => candidate.textContent?.trim() === label)!;
+
+        button("Go").click();
+        button("Retry").click();
+        await settle();
+
+        expect(state.visits).toEqual([{ url: "/exports/7/retry", method: "post" }]);
+
+        wrapper.unmount();
+    });
 
     it("renders an action as a real button and fires an Inertia visit", async () => {
         state.notifications = [{ id: "a", title: "Post saved", actions: [viewAction] }];
