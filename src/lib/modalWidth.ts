@@ -1,6 +1,6 @@
 /**
  * The width tokens map to the dialog's max-width, overriding the vendored default through
- * tailwind-merge. Absent falls back to a roomy modal.
+ * tailwind-merge. Absent falls back to v5's default for an action's modal, 4xl (core ADR-0018 amendment).
  */
 const WIDTHS: Record<string, string> = {
     xs: "sm:max-w-xs",
@@ -40,8 +40,8 @@ const SHEET_WIDTHS: Record<string, string> = {
 /** A modal's max-width class for an Action's `modal.width` token, shared by every modal surface. */
 export function modalWidthClass(width: string | undefined, slideOver: boolean): string {
     if (slideOver) {
-        return (width ? SHEET_WIDTHS[width] : undefined) ?? "data-[side=right]:sm:max-w-md";
+        return (width ? SHEET_WIDTHS[width] : undefined) ?? "data-[side=right]:sm:max-w-4xl";
     }
 
-    return (width ? WIDTHS[width] : undefined) ?? "sm:max-w-lg";
+    return (width ? WIDTHS[width] : undefined) ?? "sm:max-w-4xl";
 }
