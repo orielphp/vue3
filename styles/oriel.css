@@ -1113,3 +1113,12 @@
     background-color: var(--muted);
     height: 100%;
 }
+
+/* v5 rounds a circle cropper's view box and face; the saved file is masked to the same circle. */
+.oriel-image-editor[data-circle] :is(cropper-selection, cropper-grid, cropper-handle[action="move"]) {
+    border-radius: 50%;
+}
+
+.oriel-image-editor[data-circle] cropper-grid {
+    overflow: hidden;
+}

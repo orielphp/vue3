@@ -64,6 +64,10 @@ const fake = vi.hoisted(() => {
                 $move: record("$move"),
                 $rotate: record("$rotate"),
                 $scale: record("$scale"),
+                $resetTransform: record("$resetTransform"),
+                $center: record("$center"),
+                initialCenterSize: "",
+                initialFit: "contain",
             });
             Object.assign(this.selection, {
                 x: 0,
@@ -72,6 +76,7 @@ const fake = vi.hoisted(() => {
                 height: 0,
                 aspectRatio: Number.NaN,
                 $change: record("$change"),
+                $reset: record("$reset"),
                 $toCanvas: (options: unknown) => {
                     this.calls.push({ method: "$toCanvas", args: [options] });
 
@@ -671,6 +676,96 @@ describe("a URL source", () => {
 
         expect(wrapper.emitted("failed")).toHaveLength(1);
         expect(wrapper.emitted("save")).toBeUndefined();
+    });
+});
+
+describe("a circle cropper", () => {
+    const css = readFileSync(join(__dirname, "..", "styles/oriel.css"), "utf8");
+
+    it("marks the editor so its selection previews the circle the save masks to, as v5 rounds its view box", async () => {
+        await open({ circle: true });
+
+        expect(element(".oriel-image-editor").hasAttribute("data-circle")).toBe(true);
+        expect(css).toMatch(/\.oriel-image-editor\[data-circle\] :is\(cropper-selection, cropper-grid, cropper-handle\[action="move"\]\) \{\s*border-radius: 50%;/);
+    });
+
+    it("leaves a plain editor square", async () => {
+        await open();
+
+        expect(element(".oriel-image-editor").hasAttribute("data-circle")).toBe(false);
+    });
+});
+
+describe("the reset", () => {
+    it("is a named button that puts the image and the selection back as they opened, as v5's editor.reset()", async () => {
+        const { cropper } = await open({}, { translations: { editor_reset: "Zuruecksetzen" } });
+        const button = element('[data-slot="oriel-editor-reset"]') as HTMLButtonElement;
+
+        expect(button.tagName).toBe("BUTTON");
+        expect(button.textContent?.trim()).toBe("Zuruecksetzen");
+
+        button.click();
+
+        expect(cropper.calls.map(({ method, args }) => [method, ...args])).toEqual([["$resetTransform"], ["$center", "contain"], ["$reset"]]);
+    });
+
+    it("falls back to English", async () => {
+        await open();
+
+        expect(element('[data-slot="oriel-editor-reset"]').textContent?.trim()).toBe("Reset");
+    });
+});
+
+describe("a resized editor", () => {
+    let observed: { callback: ResizeObserverCallback; target: Element | null; disconnected: boolean }[] = [];
+
+    beforeEach(() => {
+        observed = [];
+        vi.stubGlobal("ResizeObserver", class {
+            entry: { callback: ResizeObserverCallback; target: Element | null; disconnected: boolean };
+
+            constructor(callback: ResizeObserverCallback) {
+                this.entry = { callback, target: null, disconnected: false };
+                observed.push(this.entry);
+            }
+
+            observe(target: Element) { this.entry.target = target; }
+            unobserve() {}
+            disconnect() { this.entry.disconnected = true; }
+        });
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    function resize(width: number): void {
+        fake.state.canvasRect = { ...fake.state.canvasRect, width };
+        observed[0]!.callback([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver);
+    }
+
+    it("refits the image to the canvas's new width and keeps the selection on the same pixels of the image, as cropperjs 1 did", async () => {
+        fake.state.imageRect = { x: 20, y: 10, width: 360, height: 280 };
+        const { cropper } = await open();
+
+        expect(observed).toHaveLength(1);
+        expect(observed[0]!.target).toBe(cropper.canvas);
+        Object.assign(cropper.selection, { x: 40, y: 30, width: 100, height: 50 });
+
+        resize(200);
+
+        // The image shrinks by the canvas's ratio, its corner moves to the same share of the canvas, and the selection is written back from the image's own pixels.
+        expect(cropper.calls.map(({ method, args }) => [method, ...args])).toEqual([["$scale", 0.5], ["$move", -10, -5], ["$change", 40, 30, 100, 50]]);
+    });
+
+    it("does nothing for the canvas's first size or an unchanged width, and stops observing on close", async () => {
+        const { wrapper, cropper } = await open();
+
+        resize(400);
+        expect(cropper.calls).toEqual([]);
+
+        await wrapper.setProps({ open: false });
+        expect(observed[0]!.disconnected).toBe(true);
     });
 });
 

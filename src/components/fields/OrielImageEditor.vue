@@ -101,6 +101,7 @@ const activeRatio = ref<number | null>(null);
 
 let editor: Editor | null = null;
 let generation = 0;
+let resizes: ResizeObserver | null = null;
 
 const text = (key: string, fallback: string): string => props.translations[key] ?? fallback;
 
@@ -228,7 +229,10 @@ function writeData(e: Editor, key: keyof CropData, value: number): void {
         return;
     }
 
-    const data = { ...readData(e), [key]: value };
+    writeSelection(e, { ...readData(e), [key]: value });
+}
+
+function writeSelection(e: Editor, data: CropData): void {
     const scale = scaleOf(e.image.$getTransform());
     const box = imageRect(e);
 
@@ -287,6 +291,27 @@ function chooseRatio(index: number): void {
     if (editor !== null) {
         editor.selection.aspectRatio = ratios.value[index]!.value;
     }
+}
+
+/** v5's editor.reset(): the image and the selection as they opened, the ratio kept. */
+function reset(e: Editor): void {
+    e.image.$resetTransform();
+    e.image.$center(e.image.initialCenterSize || e.image.initialFit);
+    e.selection.$reset();
+}
+
+/** cropperjs 1 refitted on a window resize: the image scales with the canvas's width and the selection keeps the image's own pixels. */
+function refit(e: Editor, from: number, to: number): void {
+    const data = readData(e);
+    const before = imageRect(e);
+    const ratio = to / from;
+
+    e.image.$scale(ratio);
+
+    const after = imageRect(e);
+
+    e.image.$move(before.x * ratio - after.x, before.y * ratio - after.y);
+    writeSelection(e, data);
 }
 
 function fail(): void {
@@ -376,10 +401,25 @@ async function build(element: HTMLImageElement): Promise<void> {
     selection.addEventListener("change", settle);
     cropperImage.addEventListener("transform", settle);
     editor = e;
+
+    let width = canvas.getBoundingClientRect().width;
+
+    resizes = new ResizeObserver(([entry]) => {
+        const to = entry?.contentRect.width ?? width;
+
+        if (editor === e && width > 0 && to > 0 && to !== width) {
+            refit(e, width, to);
+        }
+
+        width = to;
+    });
+    resizes.observe(canvas);
 }
 
 function destroy(): void {
     generation++;
+    resizes?.disconnect();
+    resizes = null;
     editor?.cropper.destroy();
     editor = null;
 }
@@ -527,7 +567,7 @@ async function save(): Promise<void> {
                 <DialogDescription class="sr-only">{{ name }}</DialogDescription>
             </DialogHeader>
 
-            <div class="oriel-image-editor">
+            <div class="oriel-image-editor" :data-circle="options.circle === true || undefined">
                 <div class="oriel-image-editor-stage" @dblclick="toggleDragMode">
                     <img v-if="url !== null" ref="image" :src="url" :crossorigin="crossOrigin" alt="" @error="onImageError">
                 </div>
@@ -573,6 +613,10 @@ async function save(): Promise<void> {
                     {{ input.label }}
                     <Input type="number" :data-field="input.key" :model-value="fields[input.key]" @change="onField(input.key, $event)" />
                 </label>
+            </div>
+
+            <div>
+                <Button type="button" variant="link" size="sm" class="text-destructive px-0" data-slot="oriel-editor-reset" @click="editor !== null && reset(editor)">{{ text("editor_reset", "Reset") }}</Button>
             </div>
 
             <DialogFooter>
