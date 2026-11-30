@@ -97,4 +97,17 @@ describe("record action", () => {
         expect(accessibleName(named("Refund 10"))).toBe("Refund 10, 10");
         expect(visibleText(named("Refund"))).toBe("10");
     });
+
+    it("draws a default (primary) cell action in the cell's own text colour, not the solid button's foreground", () => {
+        const button = (color?: string) =>
+            mount(OrielNodeRenderer, {
+                props: { node: { type: "table", props: { id: "payments", columns: [{ key: "amount", label: "Amount", action: { type: "action", props: { label: "Refund", action: "/p/{key}", ...(color === undefined ? {} : { color }) } } }], rows: [{ _key: "7", amount: "10" }] } } },
+            }).get('[data-slot="table-cell-action"] button').classes();
+
+        expect(button()).toContain("text-inherit");
+        expect(button("primary")).toContain("text-inherit");
+        // The positive control: a colour keeps its own text class.
+        expect(button("danger")).toContain("text-destructive");
+        expect(button("danger")).not.toContain("text-inherit");
+    });
 });

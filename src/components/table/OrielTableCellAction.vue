@@ -38,8 +38,9 @@ const CELL_ACTION_BASE =
  * contrast on a transparent cell. The on-transparent vocabulary is the TEXT_CLASS map the display
  * cells use through textColor(), so a danger cell action reads `text-destructive`.
  */
+// A primary (default) action keeps the cell's own text colour, as v5 draws a column action's content: the default variant's text-primary-foreground is meant for its solid fill.
 const cellActionClass = computed<string>(
-    () => `${CELL_ACTION_BASE} ${textColor(props.action.props?.color as string | undefined, "cell action")}`,
+    () => `${CELL_ACTION_BASE} ${textColor(props.action.props?.color as string | undefined, "cell action") || "text-inherit"}`,
 );
 </script>
 
