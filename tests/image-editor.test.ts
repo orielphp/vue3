@@ -210,6 +210,9 @@ describe("the editor's construction", () => {
         // guides, center, highlight
         expect(cropper.selection.querySelector("cropper-grid")).not.toBeNull();
         expect(cropper.selection.querySelector("cropper-grid")!.hasAttribute("role")).toBe(false);
+        // The guides are paint: cropper-grid draws role="row" and role="gridcell" spans in its shadow
+        // root with no grid around them, which axe reports as aria-required-parent, so the host hides them.
+        expect(cropper.selection.querySelector("cropper-grid")!.getAttribute("aria-hidden")).toBe("true");
         expect(cropper.selection.querySelector("cropper-crosshair[centered]")).not.toBeNull();
         expect(cropper.selection.querySelectorAll('cropper-handle[action$="-resize"]')).toHaveLength(8);
         expect(cropper.canvas.querySelector(':scope > cropper-handle[action="select"]')).not.toBeNull();

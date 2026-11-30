@@ -304,7 +304,7 @@ function template(): string {
         + '<cropper-shade hidden theme-color="color-mix(in oklab, var(--background) 50%, transparent)"></cropper-shade>'
         + '<cropper-handle action="select" plain></cropper-handle>'
         + `<cropper-selection initial-coverage="1" movable resizable outlined theme-color="var(--primary)"${Number.isFinite(ratio) ? ` aspect-ratio="${ratio}"` : ""}>`
-        + '<cropper-grid bordered covered theme-color="color-mix(in oklab, var(--primary) 50%, transparent)"></cropper-grid>'
+        + '<cropper-grid aria-hidden="true" bordered covered theme-color="color-mix(in oklab, var(--primary) 50%, transparent)"></cropper-grid>'
         + '<cropper-crosshair centered theme-color="color-mix(in oklab, var(--primary) 75%, transparent)"></cropper-crosshair>'
         + '<cropper-handle action="move" theme-color="color-mix(in oklab, var(--background) 10%, transparent)"></cropper-handle>'
         + ["n", "e", "s", "w", "ne", "nw", "se", "sw"].map((edge) => `<cropper-handle action="${edge}-resize" theme-color="var(--primary)"></cropper-handle>`).join("")
