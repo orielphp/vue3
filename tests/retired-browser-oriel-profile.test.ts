@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import Sortable from "sortablejs";
 import { nextTick } from "vue";
 
 vi.mock("@inertiajs/vue3", () => ({
@@ -136,5 +137,35 @@ describe("a tag's own remove control", () => {
 
         expect(wrapper.find('[aria-label="Remove PHP"]').exists()).toBe(false);
         expect(wrapper.find('[aria-label="Remove Vue"]').exists()).toBe(true);
+    });
+});
+
+/** OrielProfileTest "binds the key-value drag to the rows container, and to nothing else". */
+describe("the key-value drag binding", () => {
+    async function keyValue(reorderable: boolean) {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "key-value", props: { name: reorderable ? "metadata" : "limits", label: reorderable ? "Metadata" : "Limits", reorderable } } },
+            attachTo: document.body,
+        });
+        await nextTick();
+        await wrapper.get('[data-slot="key-value-add"]').trigger("click");
+        await flushPromises();
+
+        return wrapper;
+    }
+
+    it("binds Sortable to the rows container of a reorderable field once it has a row, and not to the group around it", async () => {
+        const wrapper = await keyValue(true);
+
+        expect(wrapper.findAll("[data-oriel-kv-row]")).toHaveLength(1);
+        expect(Sortable.get(wrapper.get('[data-slot="key-value-rows"]').element as HTMLElement)).toBeTruthy();
+        expect(Sortable.get(wrapper.get('[data-slot="key-value"]').element as HTMLElement)).toBeFalsy();
+    });
+
+    it("binds nothing on the same field drawn without reorderable()", async () => {
+        const wrapper = await keyValue(false);
+
+        expect(wrapper.findAll("[data-oriel-kv-row]")).toHaveLength(1);
+        expect(Sortable.get(wrapper.get('[data-slot="key-value-rows"]').element as HTMLElement)).toBeFalsy();
     });
 });
