@@ -87,6 +87,7 @@ function onUnits(value: string): void {
         :error="error"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :label-for="!useUnitInputs"
         :slots="node?.slots"
     >

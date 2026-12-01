@@ -234,6 +234,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
         :error="hasError ? errors[0] : undefined"
         :errors="errors"
         :control-id="inputId"
+        :autofocus="autofocus"
         :slots="node?.slots"
     >
         <template #control="{ describedBy }">

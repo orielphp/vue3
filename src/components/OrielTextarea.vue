@@ -15,6 +15,7 @@ const props = defineProps<OrielFieldProps & {
     autosize?: boolean;
     maxLength?: number;
     minLength?: number;
+    autocomplete?: string;
     node?: OrielNode;}>();
 
 const id = useId();
@@ -53,6 +54,7 @@ const textareaStyle = computed(() =>
         :error="error"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :slots="node?.slots"
     >
         <template #control="{ describedBy }">
@@ -64,6 +66,7 @@ const textareaStyle = computed(() =>
                 :rows="rows"
                 :maxlength="maxLength"
                 :minlength="minLength"
+                :autocomplete="autocomplete"
                 :class="textareaClass"
                 :style="textareaStyle"
                 :aria-required="required || undefined"

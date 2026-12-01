@@ -86,6 +86,7 @@ function onSwatch(event: Event): void {
         :error="error"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :slots="node?.slots"
     >
         <template #control="{ describedBy }">

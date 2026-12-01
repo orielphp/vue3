@@ -4289,6 +4289,29 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(hoisted.post).toHaveBeenCalledWith("/logout");
     },
 
+    "nodes/text-input-autocomplete.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/text-input-autocomplete.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+        const input = wrapper.get("input");
+
+        // v5's autocomplete() is the input's own attribute, and autofocus() focuses it as it mounts (ADR-0171 amendment).
+        expect(input.attributes("autocomplete")).toBe("current-password");
+        expect(document.activeElement).toBe(input.element);
+        wrapper.unmount();
+    },
+
+    "nodes/account-widget-avatar.json": () => {
+        const node = loadFixture<OrielNode>("nodes/account-widget-avatar.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // v5's user avatar: the application's picture in place of the initials, decorative beside the name.
+        const avatar = wrapper.get('[data-slot="account-widget-avatar"]');
+        expect(avatar.element.tagName).toBe("IMG");
+        expect(avatar.attributes("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
+        expect(avatar.attributes("alt")).toBe("");
+        expect(wrapper.find('[data-slot="account-widget-initials"]').exists()).toBe(false);
+    },
+
     "nodes/select-placeholder.json": () => {
         const node = loadFixture<OrielNode>("nodes/select-placeholder.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

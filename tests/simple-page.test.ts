@@ -1,11 +1,16 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@inertiajs/vue3", () => ({
-    Head: { name: "Head", props: ["title"], setup: () => () => null },
-    router: { get: vi.fn(), on: vi.fn(() => () => undefined) },
-    usePage: () => ({ props: {} }),
-}));
+vi.mock("@inertiajs/vue3", async () => {
+    const { makeStubForm } = await import("./oriel-form-stub");
+
+    return {
+        Head: { name: "Head", props: ["title"], setup: () => () => null },
+        router: { get: vi.fn(), on: vi.fn(() => () => undefined) },
+        usePage: () => ({ props: {} }),
+        useForm: (method: string, url: string, data: Record<string, unknown>) => makeStubForm(method, url, data),
+    };
+});
 
 import { h } from "vue";
 import { OrielSimplePage, type OrielEnvelope } from "@/index";
@@ -60,4 +65,27 @@ describe("OrielSimplePage (ADR-0171)", () => {
         expect(document.querySelector(`label[for="${input.attributes("id")}"]`)?.textContent?.trim()).toBe("Password");
         wrapper.unmount();
     });
+
+    it("draws the card at v5's width token, Large when none is sent", () => {
+        expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE, maxWidth: "2xl" } }).get('[data-slot="simple-main"]').classes()).toContain("max-w-2xl");
+        expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE, maxWidth: "2xl" } }).get('[data-slot="simple-main"]').classes()).not.toContain("max-w-lg");
+        expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE } }).get('[data-slot="simple-main"]').classes()).toContain("max-w-lg");
+    });
+
+    // v5's Login: hasFullWidthFormActions() spans the page form's buttons over the card, getFormActionsAlignment() places them.
+    it("spans the page form's buttons over the card and aligns them as the page says, and leaves a plain page's at their own width", () => {
+        const form: OrielEnvelope = { protocol: 1, schema: { type: "form", props: { action: "/login", submitLabel: "Sign in", cancelUrl: "/", cancelLabel: "Cancel" }, children: [{ type: "text-input", props: { name: "email" } }] } };
+        const full = mount(OrielSimplePage, { props: { envelope: form, fullWidthFormActions: true, formActionsAlignment: "center" } });
+        const row = full.get('[data-slot="form-actions"]');
+
+        expect(row.classes()).toContain("justify-center");
+        expect(row.get('button[type="submit"]').classes()).toContain("flex-1");
+        expect(row.get('[data-slot="form-cancel"]').classes()).toContain("flex-1");
+
+        const plain = mount(OrielSimplePage, { props: { envelope: form } });
+        expect(plain.get('[data-slot="form-actions"]').classes()).not.toContain("justify-center");
+        expect(plain.get('[data-slot="form-actions"] button[type="submit"]').classes()).toEqual(expect.arrayContaining(["w-fit"]));
+        expect(plain.get('[data-slot="form-actions"] button[type="submit"]').classes()).not.toContain("flex-1");
+    });
 });
+

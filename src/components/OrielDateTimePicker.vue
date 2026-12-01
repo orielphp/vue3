@@ -206,6 +206,7 @@ const triggerLabel = computed(() => {
         :error="error"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :label-for="!useCalendar"
         :slots="node?.slots"
     >

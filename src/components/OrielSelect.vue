@@ -537,6 +537,7 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
         :error="hasError ? (error ?? 'true') : undefined"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :label-for="selectAction === undefined"
         :slots="node?.slots"
     >

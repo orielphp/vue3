@@ -44,6 +44,7 @@ const { model, error, errors, validate } = useOrielField<boolean>(() => props.na
         :error="error"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :slots="node?.slots"
     >
         <!--

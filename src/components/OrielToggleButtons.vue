@@ -206,6 +206,7 @@ const gridStyle = computed(() => {
         :error="error"
         :errors="errors"
         :control-id="labelId"
+        :autofocus="autofocus"
         :label-for="false"
         :slots="node?.slots"
     >

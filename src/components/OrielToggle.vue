@@ -49,6 +49,7 @@ const trackStyle = computed(() => switchTrackStyle(Boolean(model.value), props))
         :error="error"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :slots="node?.slots"
     >
         <template #control="{ describedBy }">

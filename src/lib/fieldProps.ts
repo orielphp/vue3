@@ -37,6 +37,8 @@ export interface OrielFieldProps {
      * attributes, so the author's key wins.
      */
     extraInputAttributes?: Record<string, unknown>;
+    /** v5's autofocus(), on every field as v5 has it; the field types v5's views give it hand it to `OrielFieldFrame`. */
+    autofocus?: boolean;
 }
 
 /**

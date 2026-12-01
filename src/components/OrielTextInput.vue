@@ -33,6 +33,7 @@ const props = defineProps<OrielFieldProps & OrielAffixProps & {
     inputType?: string;
     mask?: string;
     revealable?: boolean;
+    autocomplete?: string;
     translations?: { show_password?: string; hide_password?: string };
     node?: OrielNode;}>();
 
@@ -76,6 +77,7 @@ function onMaskedInput(event: Event): void {
         :error="error"
         :errors="errors"
         :control-id="id"
+        :autofocus="autofocus"
         :slots="node?.slots"
     >
         <template #control="{ describedBy }">
@@ -97,6 +99,7 @@ function onMaskedInput(event: Event): void {
                     :maxlength="maxLength"
                     :minlength="minLength"
                     :inputmode="inputMode"
+                    :autocomplete="autocomplete"
                     :step="step"
                     :min="minValue"
                     :max="maxValue"

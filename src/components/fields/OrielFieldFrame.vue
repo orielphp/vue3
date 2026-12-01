@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineComponent, inject, useId } from "vue";
+import { computed, defineComponent, inject, onMounted, ref, useId } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import OrielFieldLabelRow from "@/components/fields/OrielFieldLabelRow.vue";
 import { Field, FieldContent, FieldDescription, FieldError } from "@/components/ui/field";
@@ -82,7 +82,33 @@ const props = withDefaults(defineProps<{
      * notice the first; the docs say so.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
+    /** v5's autofocus(): the control takes focus as it mounts, an Inertia visit included. */
+    autofocus?: boolean;
 }>(), { labelFor: true });
+
+const root = ref<HTMLElement | { $el: HTMLElement } | null>(null);
+
+// A control's own focusable part: not a reka bubble input or select, which sit aria-hidden.
+const FOCUSABLE = 'input:not([type="hidden"]), textarea, select, button, [tabindex], [contenteditable="true"]';
+const focusable = (element: Element | null): element is HTMLElement =>
+    element instanceof HTMLElement && element.matches(FOCUSABLE) && element.getAttribute("aria-hidden") !== "true" && !element.matches(":disabled");
+
+onMounted(() => {
+    if (props.autofocus !== true) {
+        return;
+    }
+
+    const element = root.value instanceof HTMLElement ? root.value : root.value?.$el;
+    const own = props.controlId === undefined ? null : document.getElementById(props.controlId);
+    // The label row's hint actions come first in the frame, so they are passed over.
+    const candidates = [...(element?.querySelectorAll(FOCUSABLE) ?? [])].filter(
+        (candidate): candidate is HTMLElement => focusable(candidate) && candidate.closest('[data-slot="field-label-row"]') === null,
+    );
+    // A roving group (radios, toggle buttons) may not have handed out its tab stop yet: then its chosen item, else its first.
+    const target = focusable(own) && own.tabIndex >= 0 ? own : (candidates.find((candidate) => candidate.tabIndex >= 0) ?? candidates.find((candidate) => candidate.getAttribute("aria-checked") === "true") ?? candidates[0]);
+
+    target?.focus();
+});
 
 /** A fragment, so the chrome block is written once and only its wrapper varies. */
 const Passthrough = defineComponent({
@@ -168,7 +194,7 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
 </script>
 
 <template>
-    <div v-if="fused" data-slot="fused-member" class="min-w-0">
+    <div v-if="fused" ref="root" data-slot="fused-member" class="min-w-0">
         <OrielFieldLabelRow
             v-if="label"
             hidden-label
@@ -187,6 +213,7 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
     </div>
     <Field
         v-else
+        ref="root"
         :data-invalid="error ? true : undefined"
         :data-inline-label="beside ? 'true' : undefined"
         :orientation="beside ? 'vertical' : orientation"

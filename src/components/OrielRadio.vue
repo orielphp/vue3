@@ -52,6 +52,7 @@ function describe(value: string | number | bigint): string | undefined {
         :error="error"
         :errors="errors"
         :control-id="labelId"
+        :autofocus="autofocus"
         :label-for="false"
         :slots="node?.slots"
     >

@@ -21,7 +21,7 @@ import { argumentsPayload } from "@/composables/orielAction";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
-import { orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
+import { orielFormActionsKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { bareTemplateNameFor, rowsWithItemWrite, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
@@ -253,6 +253,11 @@ function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
 
 // A modal form always passes through it, since a second submit in its footer extends the body.
 const drawnInModal = inject(orielModalKey, null) !== null;
+const pageFormActions = drawnInModal ? undefined : inject(orielFormActionsKey, undefined);
+// Literals, so Tailwind's scan sees them; v5's Alignment cases on a flex row.
+const ACTIONS_ALIGNMENT: Record<string, string> = { center: "justify-center", end: "justify-end", right: "justify-end", between: "justify-between", justify: "justify-between" };
+const actionsAlignmentClass = ACTIONS_ALIGNMENT[pageFormActions?.alignment ?? ""] ?? "";
+const actionWidthClass = pageFormActions?.fullWidth === true ? "flex-1" : "w-fit";
 
 if (props.statePath !== undefined || props.selection !== undefined || props.submitExtras !== undefined || props.submitArguments !== undefined || drawnInModal || shouldFilterToRenderedFields || parentLinks.length > 0 || props.createAnotherLabel !== undefined) {
     form.transform((data) => bodyFrom(data as Record<string, unknown>));
@@ -1506,10 +1511,11 @@ function sendSubmit(done: () => void): void {
         <div
             v-if="!wizardOwnsSubmit"
             class="flex flex-wrap items-center gap-2"
-            :class="stickyFooter ? 'bg-background sticky bottom-0 z-10 py-2' : ''"
+            :class="[actionsAlignmentClass, stickyFooter ? 'bg-background sticky bottom-0 z-10 py-2' : '']"
+            data-slot="form-actions"
             :data-oriel-sticky-footer="stickyFooter ? '' : undefined"
         >
-            <Button v-if="!props.hideSubmitAction && !liveVisit" type="submit" class="w-fit" :disabled="form.processing || holding || waitingToSubmit">
+            <Button v-if="!props.hideSubmitAction && !liveVisit" type="submit" :class="actionWidthClass" :disabled="form.processing || holding || waitingToSubmit">
                 {{ submitLabel }}
             </Button>
             <!--
@@ -1521,14 +1527,14 @@ function sendSubmit(done: () => void): void {
                 v-if="createAnotherLabel !== undefined"
                 type="submit"
                 variant="secondary"
-                class="w-fit"
+                :class="actionWidthClass"
                 :disabled="form.processing || holding || waitingToSubmit"
                 data-slot="create-another"
                 @click="pressCreateAnother"
             >
                 {{ createAnotherLabel }}
             </Button>
-            <Button v-if="cancelUrl !== undefined" variant="outline" class="w-fit" as-child>
+            <Button v-if="cancelUrl !== undefined" variant="outline" :class="actionWidthClass" as-child>
                 <a :href="cancelUrl" data-slot="form-cancel" @click="cancel">{{ cancelLabel }}</a>
             </Button>
             <slot name="footer" />

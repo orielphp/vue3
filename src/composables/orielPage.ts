@@ -27,6 +27,12 @@ export const orielRegionsKey: InjectionKey<ComputedRef<Record<string, OrielNode[
  */
 export const orielRegionNameKey: InjectionKey<string> = Symbol("orielRegionNameKey");
 
+/**
+ * A simple page's v5 hasFullWidthFormActions() and getFormActionsAlignment(), provided by
+ * `OrielSimplePage` to the page's forms (not a modal's) and read by `OrielForm`'s button row.
+ */
+export const orielFormActionsKey: InjectionKey<{ fullWidth?: boolean; alignment?: string }> = Symbol("orielFormActionsKey");
+
 /** The dotted Inertia partial-reload path that addresses one region's prop. */
 export function orielRegionPropPath(name: string): string {
     return `regions.${name}`;
