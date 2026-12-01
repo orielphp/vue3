@@ -2,7 +2,7 @@
 import { ChevronDown } from "@lucide/vue";
 import { computed, ref, useId, watch } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
-import { isEditableCell, type WrappableRow } from "@/lib/cellWrapper";
+import { isEditableCell, recordUrl, type WrappableRow } from "@/lib/cellWrapper";
 import {
     findCollapsibleContainer,
     isKnownContainer,
@@ -99,7 +99,7 @@ function columnOf(node: LayoutNode) {
             card
                 ? 'rounded-xl bg-card p-4 text-card-foreground shadow-sm ring-1 ring-border data-[state=selected]:bg-muted/40 data-[state=selected]:ring-2 data-[state=selected]:ring-primary'
                 : 'border-b border-border px-2 py-4 last:border-b-0 data-[state=selected]:bg-muted/40 data-[state=selected]:inset-shadow-[2px_0_0_0_var(--primary)] rtl:data-[state=selected]:inset-shadow-[-2px_0_0_0_var(--primary)]',
-            row._url !== undefined || row._recordAction !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined,
+            recordUrl(row) !== undefined || row._recordAction !== undefined ? 'cursor-pointer hover:bg-muted dark:hover:bg-muted/50' : undefined,
             typeof row._class === 'string' && row._class !== '' ? row._class : undefined,
         ]"
         @click="onRowClick($event, row)"

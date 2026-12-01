@@ -7,6 +7,7 @@ import { orielRegionNameKey } from "@/composables/orielPage";
 import { chartColorValue, loadChart, onOrielThemeChange, type ChartLike } from "@/lib/chart";
 import { textColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -44,6 +45,7 @@ useOrielPoll(
 
 // Guarded rather than resolving an empty name: resolveIcon() warns on an unknown one, and no icon
 // is not an unknown icon.
+const href = computed(() => navigableUrl(props.url, `stat "${props.label ?? ""}"`));
 const iconComponent = computed(() => (props.icon === undefined ? null : resolveIcon(props.icon)));
 const descriptionIconComponent = computed(() => (props.descriptionIcon === undefined ? null : resolveIcon(props.descriptionIcon)));
 
@@ -196,16 +198,16 @@ onUnmounted(() => {
                       anchor around a box that also holds an action would nest two controls.
                     -->
                     <component
-                        :is="url === undefined ? 'p' : 'a'"
+                        :is="href === undefined ? 'p' : 'a'"
                         data-slot="stat-value"
-                        :href="url"
-                        :target="url !== undefined && urlInNewTab ? '_blank' : undefined"
-                        :rel="url !== undefined && urlInNewTab ? 'noreferrer noopener' : undefined"
+                        :href="href"
+                        :target="href !== undefined && urlInNewTab ? '_blank' : undefined"
+                        :rel="href !== undefined && urlInNewTab ? 'noreferrer noopener' : undefined"
                         :class="[
                             'mt-1 block truncate tabular-nums',
                             sizeClass,
                             weightClass,
-                            url !== undefined ? 'underline-offset-4 hover:underline' : '',
+                            href !== undefined ? 'underline-offset-4 hover:underline' : '',
                             badge ? 'w-fit rounded-md px-2 py-0.5 ring-1 ring-border ring-inset' : '',
                         ]"
                     >

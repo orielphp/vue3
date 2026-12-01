@@ -3,6 +3,7 @@ import { computed } from "vue";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { alignWrapClasses, BESIDE_ENTRY, BESIDE_VALUE } from "@/lib/entryDisplay";
+import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -62,6 +63,8 @@ function at(position: string): OrielNode[] {
     return props.slots?.[position] ?? [];
 }
 
+const href = computed(() => navigableUrl(props.url, `entry "${props.label}"`));
+
 const valueClass = computed(() => {
     const aligned = alignWrapClasses(props.align, props.wrap);
 
@@ -115,8 +118,8 @@ const ACTION_TRIGGER_CLASS =
                 </OrielAction>
             </span>
             <a
-                v-else-if="url !== undefined"
-                :href="url"
+                v-else-if="href !== undefined"
+                :href="href"
                 :target="urlInNewTab ? '_blank' : undefined"
                 :rel="urlInNewTab ? 'noopener noreferrer' : undefined"
                 class="underline-offset-4 hover:underline"

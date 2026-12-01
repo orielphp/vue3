@@ -28,6 +28,7 @@ import { matchesHotkey } from "@/composables/orielHotkeys";
 import type { OrielBreadcrumb, OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";
 import { calloutSurface } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
 import OrielShellNotifications from "@/components/shell/OrielShellNotifications.vue";
 import OrielShellThemeSwitcher from "@/components/shell/OrielShellThemeSwitcher.vue";
@@ -65,6 +66,9 @@ const field = ref<InstanceType<typeof OrielGlobalSearch> | null>(null);
 
 // The shell draws its own field, rail button and phone button only when the host left search to it.
 const ownsSearch = () => props.searchUrl !== undefined && slots.search === undefined;
+
+const itemHref = (item: OrielNavigationItem) => navigableUrl(item.url, `navigation item "${item.label}"`);
+const crumbHref = (crumb: OrielBreadcrumb) => navigableUrl(crumb.url, `breadcrumb "${crumb.label}"`);
 
 // v5 draws a badge only when it is filled(), so a blank one is no badge.
 const badgeOf = (item: OrielNavigationItem): string | undefined => (item.badge?.value.trim() ? item.badge.value : undefined);
@@ -131,7 +135,7 @@ function followed(): void {
             <SidebarMenu>
                 <SidebarMenuItem class="flex items-center gap-1">
                     <SidebarMenuButton v-if="brandName !== undefined || slots.brand !== undefined" as-child size="lg" class="gap-3">
-                        <Link :href="homeUrl" data-slot="shell-brand" @click="followed">
+                        <component :is="navigableUrl(homeUrl, 'homeUrl') === undefined ? 'span' : Link" :href="navigableUrl(homeUrl, 'homeUrl')" data-slot="shell-brand" @click="followed">
                             <slot name="brand">
                                 <span class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground" aria-hidden="true">{{
                                     brandName?.charAt(0)
@@ -141,7 +145,7 @@ function followed(): void {
                                     <span v-if="brandSubtitle !== undefined" class="truncate text-xs text-muted-foreground group-hover/menu-button:text-sidebar-accent-foreground">{{ brandSubtitle }}</span>
                                 </span>
                             </slot>
-                        </Link>
+                        </component>
                     </SidebarMenuButton>
                     <Button v-if="isMobile" variant="ghost" size="icon" class="size-11 shrink-0" :aria-label="labels.closeSidebar" data-slot="shell-close" @click="setOpenMobile(false)">
                         <X />
@@ -175,8 +179,9 @@ function followed(): void {
                     <SidebarMenu class="gap-1">
                         <SidebarMenuItem v-for="(item, itemIndex) in group.items" :key="item.url">
                             <SidebarMenuButton as-child :is-active="item.url === activeUrl" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
-                                <Link
-                                    :href="item.url"
+                                <component
+                                    :is="itemHref(item) === undefined ? 'span' : Link"
+                                    :href="itemHref(item)"
                                     :aria-current="item.url === activeUrl ? 'page' : undefined"
                                     :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
                                     :aria-describedby="tooltipOf(item) === undefined ? undefined : `${sidebarId}-tip-${index}-${itemIndex}`"
@@ -203,7 +208,7 @@ function followed(): void {
                                         <TooltipTrigger as="span" class="absolute inset-y-0 end-0 w-8 group-data-[collapsible=icon]:hidden" data-slot="shell-item-badge-tooltip" @pointermove.stop />
                                         <TooltipContent>{{ tooltipOf(item) }}</TooltipContent>
                                     </Tooltip>
-                                </Link>
+                                </component>
                             </SidebarMenuButton>
                             <SidebarMenuBadge v-if="badgeOf(item) !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ badgeOf(item) }}</SidebarMenuBadge>
                             <span v-if="tooltipOf(item) !== undefined" :id="`${sidebarId}-tip-${index}-${itemIndex}`" hidden>{{ tooltipOf(item) }}</span>
@@ -237,8 +242,8 @@ function followed(): void {
                                 <BreadcrumbSeparator v-if="index > 0" />
                                 <BreadcrumbItem>
                                     <BreadcrumbPage v-if="index === breadcrumbs.length - 1" class="font-medium">{{ crumb.label }}</BreadcrumbPage>
-                                    <BreadcrumbLink v-else-if="crumb.url !== undefined" as-child>
-                                        <Link :href="crumb.url">{{ crumb.label }}</Link>
+                                    <BreadcrumbLink v-else-if="crumbHref(crumb) !== undefined" as-child>
+                                        <Link :href="crumbHref(crumb)">{{ crumb.label }}</Link>
                                     </BreadcrumbLink>
                                     <span v-else>{{ crumb.label }}</span>
                                 </BreadcrumbItem>

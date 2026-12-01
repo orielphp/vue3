@@ -1,3 +1,4 @@
+import { navigableUrl } from "@/lib/navigableUrl";
 import type { RecordLinkColumn } from "@/lib/recordLink";
 import type { RowActionNode } from "@/lib/rowActions";
 
@@ -54,7 +55,7 @@ export interface WrappableRow {
  */
 export function cellUrl(column: WrappableColumn, row: WrappableRow): string | undefined {
     if (column.url !== undefined) {
-        return column.url.replaceAll("{key}", encodeURIComponent(row._key));
+        return navigableUrl(column.url.replaceAll("{key}", encodeURIComponent(row._key)), `column "${column.key}"`);
     }
 
     if (column.urlPerRecord !== true) {
@@ -64,8 +65,13 @@ export function cellUrl(column: WrappableColumn, row: WrappableRow): string | un
     const cell = row[column.key];
 
     return typeof cell === "object" && cell !== null && typeof (cell as { url?: unknown }).url === "string"
-        ? (cell as { url: string }).url
+        ? navigableUrl((cell as { url: string }).url, `column "${column.key}"`)
         : undefined;
+}
+
+/** The row's recordUrl, unless it is a script url. */
+export function recordUrl(row: WrappableRow): string | undefined {
+    return navigableUrl(row._url, "recordUrl");
 }
 
 export function wrapperFor(
@@ -88,7 +94,7 @@ export function wrapperFor(
         return "cell-link";
     }
 
-    if (column.key === recordLinkKey && row._url !== undefined) {
+    if (column.key === recordLinkKey && recordUrl(row) !== undefined) {
         return "row-link";
     }
 

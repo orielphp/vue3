@@ -12,6 +12,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { navigableUrl } from "@/lib/navigableUrl";
 
 /** The signed in reader the shell's user menu names, v5's user menu and `userMenuItems()`. */
 export interface OrielShellUser {
@@ -29,6 +30,8 @@ const props = defineProps<{
 }>();
 
 const open = ref(false);
+
+const itemHref = (item: { label: string; url: string }) => navigableUrl(item.url, `user menu item "${item.label}"`);
 
 // v5's default avatar draws the name's initials.
 const initials = computed(() =>
@@ -65,10 +68,10 @@ function signOut(): void {
             <template v-if="(user.items ?? []).length > 0">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem v-for="item in user.items" :key="item.url" as-child>
-                    <Link :href="item.url" data-slot="shell-user-menu-item">
+                    <component :is="itemHref(item) === undefined ? 'span' : Link" :href="itemHref(item)" data-slot="shell-user-menu-item">
                         <component :is="resolveIcon(item.icon)" v-if="item.icon !== undefined && resolveIcon(item.icon) !== null" aria-hidden="true" />
                         {{ item.label }}
-                    </Link>
+                    </component>
                 </DropdownMenuItem>
             </template>
             <template v-if="user.signOutUrl !== undefined">

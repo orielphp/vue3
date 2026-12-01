@@ -1,6 +1,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
+import { navigableUrl } from "@/lib/navigableUrl";
 import { getJson } from "@/lib/nonVisit";
 import { isDev } from "@/protocol";
 
@@ -105,17 +106,20 @@ function tolerantActions(raw: unknown[]): GlobalSearchResultAction[] {
     const actions: GlobalSearchResultAction[] = [];
 
     for (const entry of raw) {
-        const action = entry as GlobalSearchResultAction | null;
+        const raw = entry as GlobalSearchResultAction | null;
 
-        if (typeof action?.label !== "string") {
+        if (typeof raw?.label !== "string") {
             continue;
         }
 
-        if (typeof action.url !== "string" && typeof action.action !== "string") {
+        const { url, ...action } = raw;
+        const followed = typeof url === "string" ? navigableUrl(url, `global search action "${raw.label}"`) : undefined;
+
+        if (followed === undefined && typeof action.action !== "string") {
             continue;
         }
 
-        actions.push(action);
+        actions.push(followed === undefined ? action : { ...action, url: followed });
     }
 
     return actions;
@@ -153,7 +157,7 @@ export function tolerantGroups(data: unknown): GlobalSearchGroup[] {
             const details: unknown = (result as { details?: unknown } | null)?.details;
             const actions: unknown = (result as { actions?: unknown } | null)?.actions;
 
-            if (typeof title !== "string" || typeof url !== "string") {
+            if (typeof title !== "string" || typeof url !== "string" || navigableUrl(url, `global search result "${title}"`) === undefined) {
                 dropped += 1;
 
                 continue;

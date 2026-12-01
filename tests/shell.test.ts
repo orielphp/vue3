@@ -893,3 +893,51 @@ describe("the database notifications panel (ADR-0169)", () => {
         }
     });
 });
+
+// Core ADR-0008 amendment 2026-12-01: a javascript:, data: or vbscript: url from the wire is drawn as no url.
+describe("script urls in the shell", () => {
+    beforeEach(() => {
+        hoisted.post.mockClear();
+        hoisted.visit.mockClear();
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("draws a navigation item, the brand and a breadcrumb with a script url as text with no href, beside a real link", () => {
+        const view = shell(
+            { brandName: "Acme", homeUrl: " JavaScript:alert(1)" },
+            {},
+            { orielNavigation: { groups: [{ items: [{ label: "Bad", url: "java\tscript:alert(1)" }, { label: "Good", url: "/good" }] }] }, orielBreadcrumbs: [{ label: "Bad crumb", url: "data:text/html,x" }, { label: "Good crumb", url: "/good" }, { label: "Here" }] },
+        );
+
+        expect(view.get('[data-slot="shell-brand"]').attributes("href")).toBeUndefined();
+        expect(view.findAll('[data-slot="shell-item"]').map((item) => [item.findAll("span").at(-1)!.text(), item.attributes("href")])).toEqual([["Bad", undefined], ["Good", "/good"]]);
+        expect(view.findAll('nav[aria-label="Breadcrumb"] a').map((link) => link.attributes("href"))).toEqual(["/good"]);
+        expect(view.get('nav[aria-label="Breadcrumb"]').text()).toContain("Bad crumb");
+        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('navigation item "Bad"'));
+    });
+
+    it("draws a user menu item with a script url with no href", async () => {
+        shell({ user: { name: "Ada", items: [{ label: "Evil", url: "vbscript:x" }, { label: "Profile", url: "/profile" }] } });
+        await wrapper!.findComponent(DropdownMenu).vm.$emit("update:open", true);
+        await flushPromises();
+
+        const items = [...document.querySelectorAll('[data-slot="shell-user-menu-item"]')];
+
+        expect(items.map((item) => [item.textContent?.trim(), item.getAttribute("href")])).toEqual([["Evil", null], ["Profile", "/profile"]]);
+    });
+
+    it("runs a stored notification's write but follows no script url after it", async () => {
+        const urls = { markAllAsRead: "/m", clear: "/c", close: "/n/{id}", markAsRead: "/n/{id}/read", markAsUnread: "/n/{id}/unread", post: "/n/{id}/{action}" };
+        shell({}, {}, { orielNavigation: navigation, orielDatabaseNotifications: { unread: 1, urls, notifications: [{ id: "n1", title: "T", unread: true, date: "now", actions: [{ type: "action", props: { label: "View", url: "javascript:alert(1)", markAsRead: true } }] }] } });
+        await wrapper!.get('[data-slot="shell-notifications-trigger"]').trigger("click");
+        await flushPromises();
+
+        (document.querySelector('[data-slot="shell-notification-actions"] button') as HTMLElement).click();
+
+        expect(hoisted.post).toHaveBeenLastCalledWith("/n/n1/read", {}, expect.not.objectContaining({ onFinish: expect.anything() }));
+        expect(hoisted.visit).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-slot="shell-notifications"]')).not.toBeNull();
+    });
+});

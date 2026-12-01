@@ -37,7 +37,7 @@ import { type MountedRecordAction, useOrielTableMountedAction } from "@/composab
 import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys } from "@/lib/breakpoints";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { nodeHasBulkAction } from "@/lib/bulkActions";
-import { isEditableCell } from "@/lib/cellWrapper";
+import { isEditableCell, recordUrl } from "@/lib/cellWrapper";
 import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/lib/layoutColumns";
 import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
 import { cellClass, DESKTOP_ROW_CLASS, headerClass, headerContentClass, STACKED_ROW_CLASS } from "@/lib/tableClasses";
@@ -696,7 +696,7 @@ function rowClass(row: TableRowData, rowIndex: number): string | undefined {
         return [...classes, ...authored].join(" ") || undefined;
     }
 
-    if (row._url !== undefined || row._recordAction !== undefined) {
+    if (recordUrl(row) !== undefined || row._recordAction !== undefined) {
         classes.push("cursor-pointer", "hover:bg-muted", "dark:hover:bg-muted/50");
     }
 
@@ -861,11 +861,13 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         return;
     }
 
-    if (row._url === undefined) {
+    const url = recordUrl(row);
+
+    if (url === undefined) {
         return;
     }
 
-    navigateToRecord(row._url);
+    navigateToRecord(url);
 }
 </script>
 

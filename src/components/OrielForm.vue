@@ -29,6 +29,7 @@ import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSaveTriggers, collectWithheldKeys, type LiveModifiers, reactiveNameOf } from "@/lib/formScan";
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
+import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielNode } from "@/protocol";
 import { ACTION_SCOPE_PROP, ANOTHER_KEY, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -1258,14 +1259,16 @@ function pressCreateAnother(): void {
     }
 }
 
+const cancelHref = computed(() => navigableUrl(props.cancelUrl, "form cancelUrl"));
+
 // An Inertia visit, leaving a modified or middle click to the browser.
 function cancel(event: MouseEvent): void {
-    if (props.cancelUrl === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+    if (cancelHref.value === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
         return;
     }
 
     event.preventDefault();
-    router.visit(props.cancelUrl);
+    router.visit(cancelHref.value);
 }
 
 function onSubmit(): void {
@@ -1535,8 +1538,8 @@ function sendSubmit(done: () => void): void {
             >
                 {{ createAnotherLabel }}
             </Button>
-            <Button v-if="cancelUrl !== undefined" variant="outline" :class="actionWidthClass" as-child>
-                <a :href="cancelUrl" data-slot="form-cancel" @click="cancel">{{ cancelLabel }}</a>
+            <Button v-if="cancelHref !== undefined" variant="outline" :class="actionWidthClass" as-child>
+                <a :href="cancelHref" data-slot="form-cancel" @click="cancel">{{ cancelLabel }}</a>
             </Button>
             <slot name="footer" />
         </div>

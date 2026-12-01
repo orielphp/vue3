@@ -3,6 +3,7 @@ import { inject, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
+import { navigableUrl } from "@/lib/navigableUrl";
 import { orielFormKey, type OrielFormContext } from "./orielForm";
 import { orielItemActionKey } from "./orielItemAction";
 import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
@@ -173,7 +174,15 @@ function halted(page: { props: Record<string, unknown> }): boolean {
  * is opened rather than fired, so it never reaches here.
  */
 export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>, parent?: OrielParentLink, onHalted?: () => void, state?: StateCall): void {
+    const member = `action "${props.label ?? ""}"`;
+
     if (props.action !== undefined) {
+        const action = navigableUrl(props.action, member);
+
+        if (action === undefined) {
+            return;
+        }
+
         const method = props.method ?? "post";
         // An action drawn inside a modal carries its chain; a GET carries nothing, since
         // a query string is logged.
@@ -186,7 +195,7 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
 
         noteDispatch(links);
 
-        router.visit(props.action, {
+        router.visit(action, {
             method,
             ...(Object.keys(data).length > 0 ? { data: data as unknown as Record<string, string> } : {}),
             preserveScroll: true,
@@ -216,17 +225,19 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
         return;
     }
 
-    if (props.url === undefined) {
+    const url = navigableUrl(props.url, member);
+
+    if (url === undefined) {
         return;
     }
 
     if (props.urlInNewTab) {
-        window.open(props.url, "_blank", "noopener");
+        window.open(url, "_blank", "noopener");
 
         return;
     }
 
-    followUrl(props.url);
+    followUrl(url);
 }
 
 /**

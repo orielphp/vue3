@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { inject } from "vue";
 import { isBlank } from "@/lib/entryDisplay";
-import { cellUrl, isEditableCell, wrapperFor, type WrappableColumn, type WrappableRow } from "@/lib/cellWrapper";
+import { cellUrl, isEditableCell, recordUrl, wrapperFor, type WrappableColumn, type WrappableRow } from "@/lib/cellWrapper";
 import { recordActionNodeKey, recordLinkAttributesKey } from "@/lib/recordLink";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import OrielAction from "@/components/OrielAction.vue";
@@ -91,13 +91,13 @@ function cellAriaLabel(): string {
     </OrielTableCellAction>
     <a
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'row-link'"
-        :href="row._url"
+        :href="recordUrl(row)"
         :target="openInNewTab ? '_blank' : undefined"
         :rel="openInNewTab ? 'noopener noreferrer' : undefined"
         :aria-label="isBlank(row[column.key]) ? row._label : undefined"
         v-bind="recordLinkAttributes"
         data-slot="table-row-link"
-        @click="onRecordLinkClick($event, row._url)"
+        @click="onRecordLinkClick($event, recordUrl(row))"
     ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
     <!--
       recordAction()'s keyboard path, as the row link's anchor is recordUrl()'s: a real <button>

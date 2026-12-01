@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
 
@@ -133,7 +134,9 @@ function runStored(id: string, index: number, node: OrielNode): void {
         window.dispatchEvent(new CustomEvent(props.event, { detail: props.eventData ?? {} }));
     }
 
-    if (props.url !== undefined && props.urlInNewTab !== true) {
+    const url = navigableUrl(props.url, `notification action "${String(node.props?.label ?? "")}"`);
+
+    if (url !== undefined && props.urlInNewTab !== true) {
         opened.value = false;
     }
 
@@ -149,7 +152,6 @@ function runStored(id: string, index: number, node: OrielNode): void {
         return;
     }
 
-    const url = props.url;
     const onFinish = url === undefined || props.urlInNewTab === true ? undefined : () => router.visit(url);
 
     if (props.close === true) {
