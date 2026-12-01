@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -14,10 +14,15 @@ import { OrielNodeRenderer } from "@/index";
 // Lower homes for properties the playground's OrielRichEditorTest browser file proved in Chromium,
 // on the project form's editor (the default toolbar) loaded with the stored body.
 
-afterEach(() => {
+const wrappers: VueWrapper[] = [];
+
+function tearDown() {
+    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
     document.body.innerHTML = "";
     delete (window as { __xss?: boolean }).__xss;
-});
+}
+
+afterEach(tearDown);
 
 const HOSTILE_BODY = "<p>visible text</p>"
     + "<script>window.__xss = true</script>"
@@ -29,7 +34,7 @@ const HOSTILE_BODY = "<p>visible text</p>"
 
 async function mountEditor(stored = ""): Promise<Editor> {
     const node: OrielNode = { type: "rich-editor", props: { name: "body", label: "Body", default: stored } };
-    mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+    wrappers.push(mount(OrielNodeRenderer, { props: { node }, attachTo: document.body }));
     await vi.waitFor(() => expect(document.body.querySelector(".ProseMirror")).not.toBeNull());
     await flushPromises();
 
@@ -109,5 +114,23 @@ describe("the rich editor on the project form (OrielRichEditorTest)", () => {
         expect(submitted).not.toContain("style=");
         expect(typeof editor.getHTML()).toBe("string");
         expect(editor.getHTML()).toBe('<p class="oriel-align-center">starting text</p>');
+    });
+
+    // ProseMirror's focus handler queues a 20 ms selection sync. CI once ran it after the file's
+    // environment was gone ("document is not defined"): an editor the teardown leaves alive keeps it armed.
+    it("leaves no editor alive for ProseMirror's queued selection sync once the file tears down", async () => {
+        const editor = await mountEditor("<p>text</p>");
+        vi.useFakeTimers({ toFake: ["setTimeout"] });
+
+        try {
+            editor.view.dom.dispatchEvent(new FocusEvent("focus"));
+            tearDown();
+            vi.stubGlobal("document", undefined);
+
+            expect(() => vi.runOnlyPendingTimers()).not.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        }
     });
 });

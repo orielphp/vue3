@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -9,6 +9,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+
+enableAutoUnmount(afterEach);
 
 // The rich editor draws through the shared field frame, so the chrome every other field gets
 // (hint, hint icon, the extra content positions, the wrapper bag) reaches it too.

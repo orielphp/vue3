@@ -1,7 +1,7 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { Check, CircleX } from "@lucide/vue";
 import { computed, defineComponent, h, nextTick, type PropType } from "vue";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { resetViewport } from "@/composables/orielViewport";
 
 // Stubbed so fixture rendering stays hermetic: OrielForm builds an Inertia form. The
@@ -58,6 +58,8 @@ import { accessibleName, visibleText } from "./accessible-name";
 import { installConsoleGuard } from "./console-guard";
 import { describeWithFixtures, fixtureFiles, loadFixture } from "./fixtures";
 import { supportCssSupports } from "./slider-support";
+
+enableAutoUnmount(afterEach);
 
 const consoleSpies = installConsoleGuard();
 

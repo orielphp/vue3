@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -9,6 +9,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+
+enableAutoUnmount(afterEach);
 
 // oriel.css draws the placeholder from `p.is-editor-empty[data-placeholder]`, a class and an
 // attribute that only Tiptap's Placeholder extension writes, so their presence on the empty

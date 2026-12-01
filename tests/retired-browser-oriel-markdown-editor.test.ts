@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -10,6 +10,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { stubXhr } from "./xhr-stub";
+
+enableAutoUnmount(afterEach);
 
 // Lower homes for properties the playground's OrielMarkdownEditorTest browser file proved in
 // Chromium, against the real EasyMDE and CodeMirror under happy-dom.
