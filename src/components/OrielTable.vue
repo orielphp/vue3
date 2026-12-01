@@ -236,6 +236,8 @@ const props = defineProps<{
     recordUrlOpensInNewTab?: boolean;
     // The author's raw bag for the row anchors, bound ahead of the anchor's own identity attribute.
     extraRecordLinkAttributes?: Record<string, unknown>;
+    // In a page's widget band: drawn as a card like the band's chart cards, as v5 frames a table widget.
+    widget?: boolean;
     // The RAW bags on the table's root, its toolbar row and its pagination bar.
     extraAttributes?: Record<string, unknown>;
     extraToolbarAttributes?: Record<string, unknown>;
@@ -872,7 +874,13 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 </script>
 
 <template>
-    <div ref="root" :aria-busy="bodyLoading || undefined" v-bind="props.extraAttributes">
+    <div
+        ref="root"
+        :aria-busy="bodyLoading || undefined"
+        :data-slot="props.widget ? 'table-widget' : undefined"
+        :class="props.widget ? 'bg-card text-card-foreground ring-foreground/10 rounded-xl px-4 py-4 ring-1' : undefined"
+        v-bind="props.extraAttributes"
+    >
         <div class="sr-only" role="status" aria-live="assertive" data-slot="table-reorder-live">{{ announcement }}</div>
 
         <!-- The confirmation the address opens: its trigger is not drawn, its dialog portals out. -->

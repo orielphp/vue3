@@ -46,6 +46,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
 import OrielToastActions from "@/components/toast/OrielToastActions.vue";
+import { Card } from "@/components/ui/card";
 import { orielEnvelopePropKey, orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
 import { orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { ref as vueRef } from "vue";
@@ -4337,6 +4338,24 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         // The author's placeholder, and no clear button under selectablePlaceholder(false) (ADR-0164).
         expect(wrapper.find('[data-slot="select-trigger"]').text()).toBe("Pick a status");
         expect(wrapper.find("[data-oriel-select-clear]").exists()).toBe(false);
+    },
+
+    // A table in a page's widget band is a card like the band's chart cards: the same surface,
+    // radius, ring and inner spacing, with its heading, toolbar and pagination inside.
+    "nodes/table-widget.json": () => {
+        const card = mount(Card).find('[data-slot="card"]').classes();
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-widget.json") } });
+        const frame = wrapper.find('[data-slot="table-widget"]');
+
+        expect(frame.exists()).toBe(true);
+        expect(frame.classes()).toEqual(expect.arrayContaining(["bg-card", "rounded-xl", "ring-1", "ring-foreground/10", "py-4", "px-4"]));
+        expect(["bg-card", "rounded-xl", "ring-1", "ring-foreground/10", "py-4"].every((name) => card.includes(name))).toBe(true);
+        expect(frame.find("h2").text()).toBe("Flagged orders");
+        expect(frame.find('[data-slot="table"]').exists()).toBe(true);
+        expect(frame.text()).toContain("Rows per page");
+
+        const plain = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/text-column-placeholder.json") } });
+        expect(plain.find('[data-slot="table-widget"]').exists()).toBe(false);
     },
 
     "nodes/text-column-placeholder.json": () => {
