@@ -190,7 +190,8 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
             method,
             ...(Object.keys(data).length > 0 ? { data: data as unknown as Record<string, string> } : {}),
             preserveScroll: true,
-            preserveState: halted,
+            // A call carrying the form's state keeps it, as v5 keeps the form's Livewire state across the action.
+            preserveState: state === undefined ? halted : true,
             onStart: () => {
                 processing.value = true;
             },

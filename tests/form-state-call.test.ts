@@ -157,6 +157,25 @@ describe("a call posting the form's state", () => {
         wrapper.unmount();
     });
 
+    it("keeps the page's state on the answer, so the reader's edits and the item's errors outlive the visit", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: form() }, attachTo: document.body });
+        await flushPromises();
+
+        await buttons(wrapper, "Send")[0]!.trigger("click");
+        await buttons(wrapper, "Echo")[0]!.trigger("click");
+        await flushPromises();
+
+        // v5 keeps the form's Livewire state across the action; a visit that drops it would remount the page's form.
+        for (const call of hoisted.visit.mock.calls) {
+            const option = (call[1] as { preserveState?: unknown }).preserveState;
+            const page = { props: { errors: {}, oriel: {} } };
+
+            expect(typeof option === "function" ? (option as (page: unknown) => boolean)(page) : option).toBe(true);
+        }
+        expect(hoisted.visit).toHaveBeenCalledTimes(2);
+        wrapper.unmount();
+    });
+
     it("posts a page form action's call with the form's state and no item", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: form() }, attachTo: document.body });
         await flushPromises();
