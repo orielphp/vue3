@@ -119,6 +119,28 @@ describe("a call posting the form's state", () => {
         wrapper.unmount();
     });
 
+    it("posts the state of a form with no key, action or save url unnamed, to the url naming the form's position (core ADR-0172 amendment)", async () => {
+        const keyless = form();
+        keyless.props = {};
+        const slots = (keyless.children![1]!.children![0]!.slots as Record<string, OrielNode[]>);
+        slots["item-actions"] = [{ ...send, props: { ...send.props, action: "/teams/_oriel/call/send?item=1&form=0" } }];
+        const wrapper = mount(OrielNodeRenderer, { props: { node: keyless }, attachTo: document.body });
+        await flushPromises();
+
+        await buttons(wrapper, "Send")[0]!.trigger("click");
+        await flushPromises();
+
+        const { url, options } = lastVisit();
+
+        expect(url).toBe("/teams/_oriel/call/send?item=1&form=0");
+        expect(options.data[REACTIVE_KEY]).not.toHaveProperty(REACTIVE_FORM);
+        expect(options.data[REACTIVE_KEY]).toEqual({
+            state: { title: "Launch", members: [{ email: "ada@example.test" }, { email: "bob@example.test" }] },
+            [REACTIVE_CALL]: { field: "members", item: 0 },
+        });
+        wrapper.unmount();
+    });
+
     it("asks a confirming item action first, then posts, and reopens the confirmation on a halt", async () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: form() }, attachTo: document.body });
         await flushPromises();

@@ -851,7 +851,8 @@ const context: OrielFormContext = {
     callState: (item) => ({
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,
-            [REACTIVE_FORM]: reactiveNameOf(props.node),
+            // A form with no name is found by the position its call url carries.
+            ...(reactiveNameOf(props.node) === undefined ? {} : { [REACTIVE_FORM]: reactiveNameOf(props.node) }),
             ...(item === undefined ? {} : { [REACTIVE_CALL]: { field: item.field, item: item.index } }),
         },
     }),
