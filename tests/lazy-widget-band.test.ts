@@ -1,7 +1,7 @@
 import { router as coreRouter } from "@inertiajs/core";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { computed, ref } from "vue";
+import { computed, defineComponent, h, provide, ref } from "vue";
 import { orielRegionsKey } from "@/composables/orielPage";
 import { OrielRenderer, type OrielEnvelope, type OrielNode } from "@/index";
 import { loadFixture } from "./fixtures";
@@ -127,5 +127,36 @@ describe("a lazy widget band", () => {
         expect(wrapper.text()).toContain("Recent");
         expect(observed).toHaveLength(0);
         expect(reload).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("a lazy widget band on the next page", () => {
+    // Each page provides its own regions, as OrielPage does; the key swap is Inertia's on a visit.
+    const Page = defineComponent({
+        setup() {
+            provide(orielRegionsKey, computed(() => ({})));
+
+            return () => h(OrielRenderer, { envelope: loadFixture<OrielEnvelope>("pages/page-with-lazy-widgets.json") });
+        },
+    });
+
+    it("asks for its band when the page it replaced had a band of the same name", async () => {
+        const visit = ref(1);
+        const wrapper = mount(defineComponent({ setup: () => () => h(Page, { key: visit.value }) }));
+        await flushPromises();
+        intersect(observed[0]!);
+        reload.mockClear();
+
+        visit.value = 2;
+        await flushPromises();
+
+        expect(observed).toHaveLength(1);
+        intersect(observed[0]!);
+
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(reload.mock.calls[0]?.[0]).toMatchObject({
+            only: ["regions.widgets-header-0", "regions.widgets-header-1", "regions.widgets-header-2"],
+        });
+        expect(wrapper.findAll('[data-slot="region-skeleton"]')).toHaveLength(3);
     });
 });

@@ -29,8 +29,13 @@ import OrielNodeRenderer from "./OrielNodeRenderer";
  * would otherwise re-implement. `WhenVisible` has no rescue slot, so the visible mode switches on
  * `rescuedProps` here: both props are rescued server side, so both modes fail the same way.
  */
-/** Each lazy widget band's region paths in document order, while they are mounted. */
-const bands = new Map<string, Ref<string[]>>();
+/**
+ * Each page's lazy widget bands, their region paths in document order while mounted. Per page, since
+ * band and region names repeat across pages and an outgoing page's unmount hooks run after the
+ * incoming page's regions have registered.
+ */
+const pages = new WeakMap<object, Map<string, Ref<string[]>>>();
+const pageless = {};
 
 export default defineComponent({
     name: "OrielRegion",
@@ -64,6 +69,10 @@ export default defineComponent({
         let members: Ref<string[]> | undefined;
 
         if (band !== undefined) {
+            const scope = regions ?? pageless;
+            const bands = pages.get(scope) ?? new Map<string, Ref<string[]>>();
+
+            pages.set(scope, bands);
             members = bands.get(band) ?? ref<string[]>([]);
             bands.set(band, members);
             members.value = [...members.value, path.value];
