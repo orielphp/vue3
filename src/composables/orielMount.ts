@@ -69,7 +69,7 @@ export function useOrielMount(): OrielMount {
             [REACTIVE_KEY]: {
                 state: nestDotted(seed),
                 updated: null,
-                [REACTIVE_ACTION]: node.key,
+                [REACTIVE_ACTION]: typeof node.props?.reactiveKey === "string" ? node.props.reactiveKey : node.key,
                 ...(region === undefined ? {} : { [REACTIVE_REGION]: region }),
                 ...(typeof record === "string" ? { [REACTIVE_RECORD]: record } : {}),
                 ...(typeof outerRecord === "string" ? { [REACTIVE_OUTER_RECORD]: outerRecord } : {}),

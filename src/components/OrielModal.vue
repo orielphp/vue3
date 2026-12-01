@@ -83,7 +83,8 @@ const description = computed(() => {
 // those this modal opened with, because a row action's url was filled with its row's key and the
 // page answers with the table's template, `{key}` and all.
 const reactive = computed(() => (typeof props.node.props?.reactive === "string" ? props.node.props.reactive : undefined));
-const reactiveAction = computed(() => (reactive.value !== undefined ? props.node.key : undefined));
+// Core names a table's action apart where a page action shares its key, v5's table context.
+const reactiveAction = computed(() => (reactive.value !== undefined ? (typeof props.node.props?.reactiveKey === "string" ? props.node.props.reactiveKey : props.node.key) : undefined));
 const answeredFields = ref<OrielNode[] | undefined>(undefined);
 const answeredWrites = ref<string[] | undefined>(undefined);
 // A row's record modal is withheld whole, so its content and footer actions arrive with its fields.

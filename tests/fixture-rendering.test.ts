@@ -3317,6 +3317,15 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-reactive-key.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-reactive-key.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The round trip's name is the renderer's to post (tests/outer-row-key.test.ts), never an attribute.
+        expect(wrapper.get("button").text()).toBe("Rename");
+        expect(wrapper.html()).not.toContain("table:rename");
+    },
+
     "nodes/export-action.json": () => {
         const node = loadFixture<OrielNode>("nodes/export-action.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

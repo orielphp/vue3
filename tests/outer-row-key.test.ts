@@ -256,3 +256,45 @@ describe("a table naming the outer row", () => {
         expect(useOrielModals().stack.value[0]?.node.props).not.toHaveProperty("outerRecord");
     });
 });
+
+// Core names a table's action apart where a page action shares its key (`reactiveKey`, v5's table context), and every round trip names it so.
+describe("an action named apart from its key", () => {
+    it("names its round trips and its mount pass by reactiveKey, and by its key without one", async () => {
+        const node: OrielNode = { type: "action", key: "rename", props: { label: "Rename", action: "/x", reactive: "/p/_oriel/reactive", reactiveKey: "table:rename", record: "7" } };
+        mounted.push(mount(OrielModal, { props: { node, chrome }, attachTo: document.body }));
+        await flushPromises();
+
+        expect(body(0)).toMatchObject({ action: "table:rename", [REACTIVE_RECORD]: "7" });
+
+        respond({ type: "action", key: "rename", props: { label: "Rename", reactiveKey: "table:rename" }, children: [{ type: "text-input", props: { name: "title", label: "Title", live: true } }] });
+        await nextTick();
+        await flushPromises();
+
+        const input = document.body.querySelector<HTMLInputElement>('[data-slot="input"]')!;
+        input.value = "x";
+        input.dispatchEvent(new Event("input"));
+        await vi.waitFor(() => expect(spies.post).toHaveBeenCalledTimes(2));
+
+        expect(body(1)).toMatchObject({ action: "table:rename" });
+
+        respond({
+            type: "action",
+            key: "rename",
+            props: { label: "Rename", reactiveKey: "table:rename" },
+            children: [{ type: "text-input", props: { name: "title", label: "Title" } }],
+            slots: { "modal-content": [{ type: "action", key: "audit", props: { label: "Audit", action: "/a", reactive: "/p/_oriel/reactive", reactiveKey: "table:audit", record: "{key}", opensAfterMount: true } }, { type: "action", key: "peek", props: { label: "Peek", action: "/b", reactive: "/p/_oriel/reactive", record: "{key}", opensAfterMount: true } }] },
+        }, 1);
+        await nextTick();
+        await flushPromises();
+        spies.post.mockClear();
+
+        [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Audit")!.click();
+        await flushPromises();
+        expect(body(0)).toMatchObject({ action: "table:audit", mounting: true });
+
+        [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Peek")!.click();
+        await flushPromises();
+        expect(body(1)).toMatchObject({ action: "peek", mounting: true });
+    });
+});
+
