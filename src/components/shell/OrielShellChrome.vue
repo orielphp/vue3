@@ -155,7 +155,7 @@ function followed(): void {
                 ref="field"
                 :url="searchUrl"
                 v-bind="search"
-                results-min-width="calc(var(--spacing) * 96)"
+                :results-min-width="isMobile ? undefined : 'calc(var(--spacing) * 96)'"
                 class="max-w-none [&_input]:h-9 [&_input]:border-sidebar-border [&_input]:bg-background"
             />
             <SidebarMenu v-else-if="searchUrl !== undefined">

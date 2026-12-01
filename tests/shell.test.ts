@@ -596,6 +596,16 @@ describe("on a phone", () => {
 
     const dialog = () => document.querySelector('[role="dialog"]');
 
+    it("keeps the search results inside the sheet, with no desktop minimum width", async () => {
+        const view = shell({ searchUrl: "/search" });
+        await view.get('[data-slot="sidebar-trigger"]').trigger("click");
+        await flushPromises();
+
+        const search = view.findComponent(OrielGlobalSearch);
+        expect(search.exists()).toBe(true);
+        expect(search.props("resultsMinWidth")).toBeUndefined();
+    });
+
     it("shows the page title in place of the breadcrumbs", () => {
         const view = shell({}, {}, { orielNavigation: navigation, orielBreadcrumbs: trail, title: "Edit Apollo" });
 
