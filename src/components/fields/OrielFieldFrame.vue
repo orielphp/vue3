@@ -194,7 +194,7 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
 </script>
 
 <template>
-    <div v-if="fused" ref="root" data-slot="fused-member" class="min-w-0">
+    <div v-if="fused" ref="root" data-slot="fused-member" class="min-w-0" :data-oriel-autofocus="autofocus === true ? '' : undefined">
         <OrielFieldLabelRow
             v-if="label"
             hidden-label
@@ -214,6 +214,7 @@ const CONTROL_ROW_SHORT = "flex min-h-5 items-center";
     <Field
         v-else
         ref="root"
+        :data-oriel-autofocus="autofocus === true ? '' : undefined"
         :data-invalid="error ? true : undefined"
         :data-inline-label="beside ? 'true' : undefined"
         :orientation="beside ? 'vertical' : orientation"

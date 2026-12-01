@@ -39,6 +39,8 @@ describe("autofocus (v5's CanBeAutofocused)", () => {
         expect(active).not.toBe(document.body);
         expect(wrapper.element.contains(active) || wrapper.element === active).toBe(true);
         expect(active.closest('[data-slot="field-label-row"]')).toBeNull();
+        // The mark a modal reads to focus this field before its first one, as v5's x-trap does.
+        expect(active.closest("[data-oriel-autofocus]")).not.toBeNull();
         wrapper.unmount();
     });
 
@@ -46,6 +48,7 @@ describe("autofocus (v5's CanBeAutofocused)", () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: FIELDS["text-input"]! }, attachTo: document.body });
 
         expect(document.activeElement).toBe(document.body);
+        expect(wrapper.find("[data-oriel-autofocus]").exists()).toBe(false);
         wrapper.unmount();
     });
 });
