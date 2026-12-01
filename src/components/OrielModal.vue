@@ -284,7 +284,9 @@ const formArea = ref<HTMLElement | null>(null);
 
 // An on demand field still in flight draws its placeholder, which counts as the first field, so
 // focus waits for it rather than landing on the field after it.
+// A field asking for autofocus() first, as v5's x-trap focuses `[autofocus]` (alpinejs focus plugin).
 const firstField = (): HTMLElement | null | undefined =>
+    formArea.value?.querySelector<HTMLElement>("[autofocus]") ??
     formArea.value?.querySelector<HTMLElement>("input, textarea, select, [role=\"combobox\"], [data-oriel-lazy]");
 
 const isPending = (field: HTMLElement) => field.matches("[data-oriel-lazy]");
