@@ -975,3 +975,20 @@ it("applies a declared colour to the control, not just to the wire", async () =>
     expect(controls[1]?.classes()).toContain("text-destructive");
     expect(controls[2]?.classes()).toContain("text-muted-foreground");
 });
+
+// v5 5.x (filamentphp/filament d9d905d5ad, livewire/global-search.blade.php): the field is described by visually hidden instructions for the keys.
+describe("the field's instructions", () => {
+    it("describes the field by visually hidden instructions for this palette's keys, which the host may translate", () => {
+        const wrapper = mountSearch();
+        const input = wrapper.get("input");
+        const instructions = document.getElementById(input.attributes("aria-describedby") ?? "");
+
+        expect(instructions?.classList.contains("sr-only")).toBe(true);
+        expect(instructions?.textContent?.trim()).toBe("Press Down arrow to browse results. Use Up and Down arrows to move between results, Left and Right arrows to reach result actions, and Enter to open one. Press Escape to close results.");
+        wrapper.unmount();
+
+        const translated = mountSearch({ instructions: "Flèche bas pour parcourir." });
+        expect(translated.get(`[id="${translated.get("input").attributes("aria-describedby")}"]`).text()).toBe("Flèche bas pour parcourir.");
+        translated.unmount();
+    });
+});

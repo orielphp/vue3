@@ -72,6 +72,12 @@ const props = withDefaults(
         emptyMessage?: string;
         loadingMessage?: string;
         /**
+         * The field's visually hidden key instructions, v5's `global-search.field.instructions`
+         * (5.x after 5.9.0), worded for this palette's keys: actions sit on Left and Right here, on
+         * Tab in v5.
+         */
+        instructions?: string;
+        /**
          * The results panel's minimum width, any CSS length. Unset, the panel takes the field's
          * width; OrielShell widens it past its sidebar column (ADR-0154 Q6).
          */
@@ -87,6 +93,7 @@ const props = withDefaults(
         debounceMs: GLOBAL_SEARCH_DEBOUNCE_MS,
         emptyMessage: "No search results found.",
         loadingMessage: "Searching…",
+        instructions: "Press Down arrow to browse results. Use Up and Down arrows to move between results, Left and Right arrows to reach result actions, and Enter to open one. Press Escape to close results.",
         resultsMinWidth: undefined,
         class: undefined,
     },
@@ -103,6 +110,7 @@ const activeCell = ref(0);
 const input = ref<{ $el: HTMLInputElement } | null>(null);
 
 const panelId = useId();
+const instructionsId = useId();
 // The listbox is a separate element from the panel and exists only when it has options:
 // `role="listbox"` on the panel made the loading and empty states a listbox with no options, an
 // aria-required-children violation.
@@ -488,6 +496,7 @@ defineExpose({ focus });
             :aria-expanded="showPanel"
             :aria-controls="showPanel ? panelId : undefined"
             :aria-activedescendant="activeDescendant"
+            :aria-describedby="instructionsId"
             aria-haspopup="grid"
             aria-autocomplete="list"
             autocomplete="off"
@@ -510,6 +519,8 @@ defineExpose({ focus });
           Announced out of band, so the count reaches a screen reader without moving focus off the
           input. v5 has no equivalent.
         -->
+        <p :id="instructionsId" class="sr-only" data-slot="global-search-instructions">{{ props.instructions }}</p>
+
         <div class="sr-only" role="status" aria-live="polite" data-slot="global-search-status">{{ announcement }}</div>
 
         <div

@@ -7,6 +7,8 @@ export interface OrielShellSearch {
     placeholder?: string;
     debounceMs?: number;
     keyBindingSuffix?: boolean;
+    /** The field's visually hidden key instructions, English by default. */
+    instructions?: string;
 }
 
 /** The shell's own accessible names and chrome strings, English by default. */
