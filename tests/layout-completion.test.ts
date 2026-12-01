@@ -94,6 +94,11 @@ describe("flexClasses", () => {
         ]);
     });
 
+    it("wraps an actions row, as v5's .fi-ac row does, and only when asked", () => {
+        expect(flexClasses(undefined, undefined, undefined, false, true)).toContain("flex-wrap");
+        expect(flexClasses(undefined, undefined, undefined, false, undefined)).not.toContain("flex-wrap");
+    });
+
     it("warns and falls back for an out-of-vocabulary breakpoint or alignment", () => {
         expect(flexClasses("xs", "space-around", "baseline")).toEqual([
             "flex",
@@ -137,6 +142,13 @@ describe("OrielFlex", () => {
         expect(items[1]?.className).toBe("");
         expect(wrapper.text()).toContain("left");
         expect(wrapper.text()).toContain("right");
+    });
+
+    it("draws a row core sends with wrap as a wrapping row", () => {
+        const node: OrielNode = { type: "flex", props: { wrap: true }, children: [{ type: "text", props: { content: "a", grow: false } }] };
+
+        expect(mount(OrielNodeRenderer, { props: { node } }).find("[data-slot=flex]").classes()).toContain("flex-wrap");
+        expect(mount(OrielNodeRenderer, { props: { node: { ...node, props: {} } } }).find("[data-slot=flex]").classes()).not.toContain("flex-wrap");
     });
 
     it("ignores columnSpan on a flex child, which is not a grid item", () => {

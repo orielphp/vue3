@@ -270,7 +270,7 @@ const FLEX_PINNED = ["fixed", "bottom-0", "z-10", "bg-background", "py-2", "shad
  * it becomes horizontal at, with the two bounded alignment vocabularies. Vertical alignment
  * defaults to start, the useful default for panels of unequal height.
  */
-export function flexClasses(from: unknown, align: unknown, verticalAlignment: unknown, sticky?: unknown): string[] {
+export function flexClasses(from: unknown, align: unknown, verticalAlignment: unknown, sticky?: unknown, wrap?: unknown): string[] {
     const classes = ["flex", "gap-4"];
 
     if (from === undefined || from === null) {
@@ -287,6 +287,11 @@ export function flexClasses(from: unknown, align: unknown, verticalAlignment: un
 
     if (sticky === true) {
         classes.push(...FLEX_PINNED);
+    }
+
+    // Core's actions row, v5's `.fi-ac`.
+    if (wrap === true) {
+        classes.push("flex-wrap");
     }
 
     return classes;

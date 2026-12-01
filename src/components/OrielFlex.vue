@@ -15,6 +15,8 @@ const props = defineProps<{
     verticalAlignment?: string;
     /** Keeps the row in view while the page scrolls past it. Absent unless asked. */
     sticky?: boolean;
+    /** Core's actions row, which wraps its buttons where they do not fit. */
+    wrap?: boolean;
     node: OrielNode;
 }>();
 
@@ -109,7 +111,7 @@ onBeforeUnmount(() => {
     resize?.disconnect();
 });
 
-const container = computed(() => flexClasses(props.from, props.align, props.verticalAlignment, props.sticky === true && pinned.value));
+const container = computed(() => flexClasses(props.from, props.align, props.verticalAlignment, props.sticky === true && pinned.value, props.wrap));
 
 // The pinned row is out of flow, so its width and left edge come from the sentinel holding its
 // place.
