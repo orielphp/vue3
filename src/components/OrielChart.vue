@@ -280,12 +280,15 @@ onUnmounted(() => {
                 <p v-if="emptyStateDescription" class="text-sm">{{ emptyStateDescription }}</p>
             </div>
 
-            <!-- v5's frame: square below a 24rem wide body and 1.5 wide from it, unless maxHeight() sets the height. -->
+            <!--
+              v5's frame: square below a 24rem wide body and 1.5 wide from it, unless maxHeight() sets the height.
+              min-h-0 drops the aspect ratio's automatic minimum, which held the canvas's last painted height after a narrowing resize.
+            -->
             <div
                 v-else
                 ref="container"
                 data-slot="chart-canvas"
-                :class="['relative w-full', maxHeight === undefined ? 'aspect-square @sm:aspect-[1.5]' : undefined]"
+                :class="['relative w-full', maxHeight === undefined ? 'aspect-square min-h-0 @sm:aspect-[1.5]' : undefined]"
                 :style="maxHeight === undefined ? undefined : { height: maxHeight }"
             >
                 <canvas v-if="!unavailable" ref="canvas" role="img" :aria-label="accessibleLabel" />
