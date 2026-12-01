@@ -293,12 +293,13 @@ function onTriggerClick(): void {
                       a fifth filter pushed it past a 900px viewport, leaving the last option rows
                       painted, focusable and unreachable, since a fixed popover cannot be scrolled
                       into view. reka publishes the space available, so the panel takes that and
-                      scrolls inside it.
+                      scrolls inside it. Kept 5px off the screen's edge, as v5's x-anchor shifts it.
                     -->
                     <PopoverContent
                         :class="dropdownClass"
                         data-slot="table-filters"
                         align="end"
+                        :collision-padding="5"
                     >
                         <OrielTableFilters v-bind="filtersFormProps" />
                     </PopoverContent>

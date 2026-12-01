@@ -5,6 +5,7 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn() }, usePage: () => ({ 
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import { PopoverContent } from "reka-ui";
 import { filtersHasTrigger, type FiltersLayout } from "@/lib/filterFormClasses";
 import { installConsoleGuard } from "./console-guard";
 
@@ -107,3 +108,16 @@ describe("filtersFormWidth() on the dropdown", () => {
         document.body.innerHTML = "";
     });
 });
+
+describe("the filters dropdown", () => {
+    // v5's dropdowns sit on Alpine's x-anchor, `shift({padding: 5})` (alpinejs packages/anchor/src/index.js:39),
+    // so a dropdown kept on screen stays 5px off its edge; reka's default padding is 0, flush at a phone's edge.
+    it("keeps 5px from the screen's edge, as v5's anchored dropdowns do", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: { type: "table", props: TABLE } as OrielNode }, attachTo: document.body });
+        await wrapper.get('[data-slot="table-filters-trigger"]').trigger("click");
+
+        expect(wrapper.findComponent(PopoverContent).props("collisionPadding")).toBe(5);
+        wrapper.unmount();
+    });
+});
+
