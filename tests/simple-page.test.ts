@@ -87,5 +87,26 @@ describe("OrielSimplePage (ADR-0171)", () => {
         expect(plain.get('[data-slot="form-actions"] button[type="submit"]').classes()).toEqual(expect.arrayContaining(["w-fit"]));
         expect(plain.get('[data-slot="form-actions"] button[type="submit"]').classes()).not.toContain("flex-1");
     });
-});
 
+    it("puts a width outside v5's tokens on the card as the class string, as v5's simple layout does", () => {
+        const main = mount(OrielSimplePage, { props: { envelope: ENVELOPE, maxWidth: "max-w-[40rem]" } }).get('[data-slot="simple-main"]');
+        expect(main.classes()).toContain("max-w-[40rem]");
+        expect(main.classes()).not.toContain("max-w-lg");
+    });
+
+    // v5's simple layout: a signed in reader gets a skip link and the user menu above the card, unless the page turns the top bar off.
+    it("draws the host's signed in reader's user menu above the card, and none for a guest or with hasTopbar false", () => {
+        const user = { name: "Dan Harrin", signOutUrl: "/logout" };
+        const signedIn = mount(OrielSimplePage, { props: { envelope: ENVELOPE, user } });
+        const topbar = signedIn.get('[data-slot="simple-topbar"]');
+        expect(topbar.get('[data-slot="shell-user-menu-trigger"]').attributes("aria-label")).toBe("User menu: Dan Harrin");
+        expect(signedIn.get('a[href="#main-content"]').text()).toBe("Skip to content");
+        expect(signedIn.get('[data-slot="simple-layout"]').element.firstElementChild?.tagName).toBe("A");
+
+        const guest = mount(OrielSimplePage, { props: { envelope: ENVELOPE } });
+        expect(guest.find('[data-slot="simple-topbar"]').exists()).toBe(false);
+        expect(guest.find('a[href="#main-content"]').exists()).toBe(false);
+
+        expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE, user, hasTopbar: false } }).find('[data-slot="simple-topbar"]').exists()).toBe(false);
+    });
+});

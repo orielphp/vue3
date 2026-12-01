@@ -4300,6 +4300,13 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         wrapper.unmount();
     },
 
+    "nodes/text-input-autocapitalize.json": () => {
+        const node = loadFixture<OrielNode>("nodes/text-input-autocapitalize.json");
+
+        // v5's autocapitalize() is the input's own attribute.
+        expect(mount(OrielNodeRenderer, { props: { node } }).get("input").attributes("autocapitalize")).toBe("words");
+    },
+
     "nodes/account-widget-avatar.json": () => {
         const node = loadFixture<OrielNode>("nodes/account-widget-avatar.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
