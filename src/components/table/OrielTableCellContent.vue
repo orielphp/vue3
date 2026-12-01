@@ -31,9 +31,10 @@ const props = defineProps<{
 const recordLinkAttributes = inject(recordLinkAttributesKey, undefined);
 const recordActionNode = inject(recordActionNodeKey, () => undefined);
 
-// The row link's look on a real button: no surface, the cell's own text.
+// The row link's look on a real button: no surface, the cell's own text, wrapping as the cell does
+// (important, since the button's own whitespace-nowrap sorts after an arbitrary property).
 const ROW_ACTION_CLASS =
-    "h-auto w-auto justify-start border-0 bg-transparent dark:bg-transparent p-0 font-normal text-inherit shadow-none hover:bg-transparent dark:hover:bg-transparent";
+    "h-auto w-auto justify-start border-0 bg-transparent dark:bg-transparent p-0 font-normal text-inherit text-start [white-space:inherit]! shadow-none hover:bg-transparent dark:hover:bg-transparent";
 
 /**
  * The row's identity for a composed accessible name: fifteen switches all announced "Featured" are

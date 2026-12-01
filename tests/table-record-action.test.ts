@@ -111,3 +111,14 @@ describe("record action", () => {
         expect(button("danger")).not.toContain("text-inherit");
     });
 });
+
+describe("record action text", () => {
+    // The vendored button is whitespace-nowrap, which cut a long value in a stacked card; the button
+    // takes its cell's white-space (nowrap in a table cell, normal in a stacked card or a wrap() column).
+    it("takes the cell's white-space instead of the button's nowrap, and starts its lines", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: paymentsTable([{ _key: "7", reference: "P-7", amount: "10", _recordAction: "open" }]) } });
+        const classes = wrapper.get('[data-slot="table-record-action"] button').classes();
+
+        expect(classes).toEqual(expect.arrayContaining(["[white-space:inherit]!", "text-start"]));
+    });
+});
