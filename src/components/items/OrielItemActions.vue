@@ -17,16 +17,16 @@ const props = defineProps<{
     disabled?: boolean;
     /** What the server answered for this item: an action hidden here, or the url it opens here. */
     overrides?: ItemActionOverrides;
-    onFire: (action: OrielActionProps, processing: Ref<boolean>, position: number) => void;
+    onFire: (action: OrielActionProps, processing: Ref<boolean>, position: number, onHalted?: () => void) => void;
 }>();
 
 provide(orielItemActionKey, {
-    fire: (action, processing) => {
+    fire: (action, processing, onHalted) => {
         if (props.disabled === true) {
             return;
         }
 
-        props.onFire(action, processing, props.position);
+        props.onFire(action, processing, props.position, onHalted);
     },
 });
 

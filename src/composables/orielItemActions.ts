@@ -1,6 +1,6 @@
 import { inject, type Ref } from "vue";
 import { toast } from "vue-sonner";
-import { argumentsPayload, type OrielActionProps } from "@/composables/orielAction";
+import { argumentsPayload, fireOrielAction, type OrielActionProps, stateCall } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielFormKey } from "@/composables/orielForm";
 import { postFormSave } from "@/lib/formSave";
@@ -26,15 +26,27 @@ export function useItemActions(options: {
     field: () => string;
     disabled: () => boolean;
     collection: ItemActionCollection;
-}): { fire: (props: OrielActionProps, processing: Ref<boolean>, position: number) => Promise<void> } {
+}): { fire: (props: OrielActionProps, processing: Ref<boolean>, position: number, onHalted?: () => void) => Promise<void> } {
     const parent = inject(orielFormKey, undefined);
     const failureMessages = orielErrorMessages();
     let inFlight = false;
 
-    async function fire(props: OrielActionProps, processing: Ref<boolean>, position: number): Promise<void> {
+    async function fire(props: OrielActionProps, processing: Ref<boolean>, position: number, onHalted?: () => void): Promise<void> {
         if (props.writesState !== undefined) {
             if (!options.disabled()) {
                 parent?.callAction?.(props.writesState, { field: options.field(), index: position });
+            }
+
+            return;
+        }
+
+        // A closure on the page's call route: a visit carrying the form's state, the field and the item (core ADR-0172).
+        if (props.postsState === true) {
+            if (!options.disabled()) {
+                // The order the call leaves in, so an error keyed by an index reaches the item that held it.
+                parent?.clearErrors(parent.errorKeysFor(options.field()));
+                options.collection.snapshot();
+                fireOrielAction(props, processing, undefined, onHalted, stateCall(props, parent, { field: options.field(), index: position }));
             }
 
             return;

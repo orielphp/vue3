@@ -3,7 +3,7 @@ import { inject, ref } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
-import { orielFormKey } from "./orielForm";
+import { orielFormKey, type OrielFormContext } from "./orielForm";
 import { orielItemActionKey } from "./orielItemAction";
 import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
 import type { OrielParentLink } from "./orielParents";
@@ -129,6 +129,11 @@ export interface OrielActionProps {
     writesState?: string;
     /** That submit keeps the modal open for the next entry, the create-another half. */
     keepsModalOpen?: boolean;
+    /**
+     * The click posts its form's state with the call, as the form's round trip posts it: an action
+     * of a page form running its closure on the page's call route (core ADR-0172).
+     */
+    postsState?: boolean;
 }
 
 /** The request body member an action's sealed arguments ride, `SealedArguments::REQUEST_KEY`. */
@@ -136,6 +141,19 @@ export const ARGUMENTS_KEY = "_oriel_arguments";
 
 export function argumentsPayload(sealed: unknown): Record<string, string> {
     return typeof sealed === "string" ? { [ARGUMENTS_KEY]: sealed } : {};
+}
+
+/** The form's state a call carries, and where a validation failure of what it posted is painted. */
+export interface StateCall {
+    body: Record<string, unknown>;
+    onError: (errors: Record<string, string>) => void;
+}
+
+/** The state call of an action marked `postsState`, for the form around it, naming an item when one was clicked. */
+export function stateCall(props: OrielActionProps, form: OrielFormContext | undefined, item?: { field: string; index: number }): StateCall | undefined {
+    const body = props.postsState === true ? form?.callState?.(item) : undefined;
+
+    return body === undefined || form === undefined ? undefined : { body, onError: (errors) => form.setErrors(errors) };
 }
 
 /**
@@ -154,7 +172,7 @@ function halted(page: { props: Record<string, unknown> }): boolean {
  * group can fire a confirmed item against its own pending flag after the menu closed. A form modal
  * is opened rather than fired, so it never reaches here.
  */
-export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>, parent?: OrielParentLink, onHalted?: () => void): void {
+export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean>, parent?: OrielParentLink, onHalted?: () => void, state?: StateCall): void {
     if (props.action !== undefined) {
         const method = props.method ?? "post";
         // An action drawn inside a modal carries its chain; a GET carries nothing, since
@@ -163,6 +181,7 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
         const data = {
             ...(links.length > 0 ? { [PARENTS_KEY]: parentPayload(links, true) } : {}),
             ...(method === "get" ? {} : argumentsPayload(props.arguments)),
+            ...(method === "get" ? {} : (state?.body ?? {})),
         };
 
         noteDispatch(links);
@@ -188,6 +207,8 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
                 if (links.length > 0) {
                     routeParentErrors(errors ?? {}, links);
                 }
+
+                state?.onError(errors ?? {});
             },
         });
 
@@ -302,12 +323,12 @@ export function useOrielAction(props: OrielActionProps): { processing: Ref<boole
         }
 
         if (item !== undefined && props.action !== undefined && (props.method ?? "post") !== "get") {
-            item.fire(props, processing);
+            item.fire(props, processing, onHalted);
 
             return;
         }
 
-        fireOrielAction(props, processing, parent, onHalted);
+        fireOrielAction(props, processing, parent, onHalted, stateCall(props, form));
     }
 
     return { processing, fire };

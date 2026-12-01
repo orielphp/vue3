@@ -31,6 +31,12 @@ export interface OrielFormContext {
      */
     callAction?(action: string, item?: { field: string; index: number }): void;
     /**
+     * The body a call on the page's call route carries for an action marked `postsState`: the
+     * form's state and name as its round trip posts them, and the field and item an item action was
+     * clicked in (core ADR-0172). Optional, so a forwarding context need not invent one.
+     */
+    callState?(item?: { field: string; index: number }): Record<string, unknown>;
+    /**
      * The field was left, by its own name. Two features want the blur and each has its own rule:
      * `live()` asks Precognition to validate, and `savesOnChange(onBlur: true)` commits the form.
      * The adapter reports the blur and the form decides what it means, as for the change event in

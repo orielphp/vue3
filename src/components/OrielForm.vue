@@ -843,6 +843,13 @@ const context: OrielFormContext = {
     },
     reevaluate: (name) => reevaluate(name ?? null),
     callAction: (action, item) => reevaluate(null, { action, ...(item === undefined ? {} : { field: item.field, item: item.index }) }),
+    callState: (item) => ({
+        [REACTIVE_KEY]: {
+            state: form.data() as Record<string, unknown>,
+            [REACTIVE_FORM]: reactiveNameOf(props.node),
+            ...(item === undefined ? {} : { [REACTIVE_CALL]: { field: item.field, item: item.index } }),
+        },
+    }),
     errorFor: (name) => (form.errors as Record<string, string | undefined>)[name],
     // Aggregates a compound field's own error with any dotted child errors
     // Laravel emits (tags.1, settings.apiKey), so a child-key failure surfaces

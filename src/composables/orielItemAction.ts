@@ -7,7 +7,7 @@ import type { OrielActionProps } from "@/composables/orielAction";
  * position, so OrielAction diverts a non-GET fire here instead of to `router.visit`.
  */
 export interface OrielItemActionContext {
-    fire: (props: OrielActionProps, processing: Ref<boolean>) => void;
+    fire: (props: OrielActionProps, processing: Ref<boolean>, onHalted?: () => void) => void;
 }
 
 export const orielItemActionKey: InjectionKey<OrielItemActionContext> = Symbol("oriel-item-action");

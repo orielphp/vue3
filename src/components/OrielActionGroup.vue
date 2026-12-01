@@ -23,7 +23,7 @@ import OrielActionButtonGroup from "@/components/actions/OrielActionButtonGroup.
 import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
-import { fireOrielAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
+import { fireOrielAction, type OrielActionModal, type OrielActionProps, stateCall } from "@/composables/orielAction";
 import { orielFormKey, orielFormSaveKey } from "@/composables/orielForm";
 import { orielItemActionKey } from "@/composables/orielItemAction";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
@@ -201,7 +201,7 @@ function act(target: OrielActionProps, onHalted?: () => void): void {
         return;
     }
 
-    fireOrielAction(target, processing, parent, onHalted);
+    fireOrielAction(target, processing, parent, onHalted, stateCall(target, form));
 }
 
 const { open: openModal } = useOrielModals();

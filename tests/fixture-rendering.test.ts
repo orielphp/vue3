@@ -3241,6 +3241,17 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-posts-state.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-posts-state.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // The mark is read on click (form-state-call.test.ts), never drawn.
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Send email");
+        expect(button.attributes("postsstate")).toBeUndefined();
+    },
+
     "nodes/action-confirm-opens-after-mount.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-confirm-opens-after-mount.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
