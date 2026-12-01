@@ -80,6 +80,20 @@ describe("the mode switch", () => {
     });
 });
 
+describe("the layout row's text size", () => {
+    installConsoleGuard();
+
+    // v5's TextColumn defaults to TextSize::Small, so a layout row's cells read at text-sm, as a table's do.
+    it("draws its cells at the table's text-sm, in a list and as cards", () => {
+        for (const card of [false, true]) {
+            const wrapper = mount(OrielTable, { props: layoutProps(card ? { contentGrid: { md: 2 } } : {}) });
+
+            expect(wrapper.find('[data-slot="table-layout-row"]').classes()).toContain("text-sm");
+            wrapper.unmount();
+        }
+    });
+});
+
 describe("the author's row class", () => {
     installConsoleGuard();
 

@@ -94,7 +94,7 @@ function columnOf(node: LayoutNode) {
         role="listitem"
         data-slot="table-layout-row"
         :data-state="hasSelection && isSelected ? 'selected' : undefined"
-        class="flex flex-col gap-3"
+        class="flex flex-col gap-3 text-sm"
         :class="[
             card
                 ? 'rounded-xl bg-card p-4 text-card-foreground shadow-sm ring-1 ring-border data-[state=selected]:bg-muted/40 data-[state=selected]:ring-2 data-[state=selected]:ring-primary'
