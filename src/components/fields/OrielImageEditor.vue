@@ -102,6 +102,8 @@ const dragMode = ref<"move" | "crop">("crop");
 const activeRatio = ref<number | null>(null);
 
 let editor: Editor | null = null;
+/** The selection cropperjs opened with, in the image's own pixels, so a reset after a resize lands on the same part of the image. */
+let opened: CropData | null = null;
 let generation = 0;
 let resizes: ResizeObserver | null = null;
 
@@ -309,7 +311,12 @@ function chooseRatio(index: number): void {
 function reset(e: Editor): void {
     e.image.$resetTransform();
     e.image.$center(e.image.initialCenterSize || e.image.initialFit);
-    e.selection.$reset();
+
+    if (opened === null) {
+        e.selection.$reset();
+    } else {
+        writeSelection(e, opened);
+    }
 }
 
 /** cropperjs 1 refitted on a window resize: the image scales with the canvas's width and the selection keeps the image's own pixels. */
@@ -410,6 +417,15 @@ async function build(element: HTMLImageElement): Promise<void> {
         }
     });
 
+    selection.addEventListener("change", (event) => {
+        if (opened === null && !event.defaultPrevented && (event as CustomEvent<Rect>).detail.width > 0) {
+            queueMicrotask(() => {
+                if (editor === e && opened === null) {
+                    opened = readData(e);
+                }
+            });
+        }
+    });
     selection.addEventListener("change", settle);
     cropperImage.addEventListener("transform", settle);
     editor = e;
@@ -434,6 +450,7 @@ function destroy(): void {
     resizes = null;
     editor?.cropper.destroy();
     editor = null;
+    opened = null;
 }
 
 function releaseUrl(): void {

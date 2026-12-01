@@ -793,6 +793,28 @@ describe("a resized editor", () => {
         expect(cropper.calls.map(({ method, args }) => [method, ...args])).toEqual([["$scale", 0.5], ["$move", -10, -5], ["$change", 40, 30, 100, 50]]);
     });
 
+    // cropperjs 2's $reset() goes back to the canvas pixels the selection opened at, stale once the canvas is resized.
+    it("resets the selection to where it opened in the image's own pixels after a resize", async () => {
+        fake.state.imageRect = { x: 20, y: 10, width: 360, height: 280 };
+        const { cropper } = await open();
+
+        // cropperjs places the opening selection with a change event once the image is ready.
+        Object.assign(cropper.selection, { x: 40, y: 30, width: 100, height: 50 });
+        cropper.selection.dispatchEvent(new CustomEvent("change", { cancelable: true, detail: { x: 40, y: 30, width: 100, height: 50 } }));
+        await flushPromises();
+
+        resize(200);
+        // The canvas is half as wide, so the image, once reset and centred, is half its opening size.
+        fake.state.imageRect = { x: 10, y: 5, width: 180, height: 140 };
+        fake.state.matrix = [0.5, 0, 0, 0.5, 0, 0];
+        cropper.calls = [];
+
+        element('[data-slot="oriel-editor-reset"]').click();
+
+        // The opening selection was image pixels 20,20 at 100 by 50, drawn at half scale from the image's new corner.
+        expect(cropper.calls.map(({ method, args }) => [method, ...args])).toEqual([["$resetTransform"], ["$center", "contain"], ["$change", 20, 15, 50, 25]]);
+    });
+
     it("does nothing for the canvas's first size or an unchanged width, and stops observing on close", async () => {
         const { wrapper, cropper } = await open();
 
