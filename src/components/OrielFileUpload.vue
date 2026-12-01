@@ -87,6 +87,8 @@ const props = withDefaults(defineProps<OrielFieldProps & {
     editableSvgs?: boolean;
     confirmSvgEditing?: boolean;
     automaticallyOpenImageEditorForAspectRatio?: boolean;
+    /** v5's editor when imageEditor() was not asked for: it opens for the ratio and only crops. */
+    imageEditorCropOnly?: boolean;
     imageEditorViewportWidth?: number;
     imageEditorViewportHeight?: number;
     imageEditorMode?: 1 | 2 | 3;
@@ -582,7 +584,8 @@ const editorOptions = computed<ImageEditorOptions>(() => ({
     circle: props.circleCropper === true,
     aspectRatios: props.imageEditorAspectRatioOptions,
     fixedRatio: editing.value?.pending !== undefined ? ratios.value[0] : undefined,
-    manualInputs: props.imageEditor === true,
+    manualInputs: props.imageEditor === true && props.imageEditorCropOnly !== true,
+    cropOnly: props.imageEditorCropOnly === true,
     resizeWidth: props.automaticallyResizeImagesToWidth,
     resizeHeight: props.automaticallyResizeImagesToHeight,
 }));

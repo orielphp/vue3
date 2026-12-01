@@ -731,6 +731,26 @@ describe("the reset", () => {
     });
 });
 
+describe("a crop only editor", () => {
+    // v5 draws the control panel's tools, ratios, inputs and Reset only when imageEditor() is explicitly on (FileUpload.php:1034-1160).
+    it("draws the image, Save and Cancel, and none of the tools, ratios, inputs or Reset", async () => {
+        await open({ cropOnly: true, manualInputs: true, aspectRatios: ["1:1", "16:9"] });
+
+        expect(document.body.querySelectorAll('[data-slot="oriel-editor-action"], [data-slot="oriel-editor-ratio"], [data-field], [data-slot="oriel-editor-reset"]')).toHaveLength(0);
+        expect(element('[data-slot="oriel-editor-save"]')).not.toBeNull();
+        expect(element('[data-slot="oriel-editor-cancel"]')).not.toBeNull();
+    });
+
+    it("keeps them all in an editor asked for", async () => {
+        await open({ manualInputs: true, aspectRatios: ["1:1", "16:9"] });
+
+        expect(document.body.querySelectorAll('[data-slot="oriel-editor-action"]').length).toBeGreaterThan(0);
+        expect(document.body.querySelectorAll('[data-slot="oriel-editor-ratio"]')).toHaveLength(2);
+        expect(document.body.querySelectorAll("[data-field]")).toHaveLength(5);
+        expect(element('[data-slot="oriel-editor-reset"]')).not.toBeNull();
+    });
+});
+
 describe("a resized editor", () => {
     let observed: { callback: ResizeObserverCallback; target: Element | null; disconnected: boolean }[] = [];
 

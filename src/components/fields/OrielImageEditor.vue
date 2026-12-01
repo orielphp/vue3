@@ -10,6 +10,8 @@ export interface ImageEditorOptions {
     /** Forces the crop box's ratio, as v5's automatic open for an aspect ratio does. */
     fixedRatio?: number;
     manualInputs?: boolean;
+    /** v5's editor opened only for the ratio: no tools, ratios, inputs or Reset. */
+    cropOnly?: boolean;
     resizeWidth?: number;
     resizeHeight?: number;
 }
@@ -583,51 +585,53 @@ async function save(): Promise<void> {
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2" role="toolbar" :aria-label="text('editor_title', 'Edit image')">
-                <div v-for="(group, index) in groups" :key="index" class="flex gap-1" role="group">
+            <template v-if="options.cropOnly !== true">
+                <div class="flex flex-wrap items-center gap-2" role="toolbar" :aria-label="text('editor_title', 'Edit image')">
+                    <div v-for="(group, index) in groups" :key="index" class="flex gap-1" role="group">
+                        <Button
+                            v-for="tool in group"
+                            :key="tool.action"
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            data-slot="oriel-editor-action"
+                            :data-action="tool.action"
+                            :aria-label="tool.label"
+                            :title="tool.label"
+                            :aria-pressed="tool.pressed === undefined ? undefined : tool.pressed()"
+                            @click="editor !== null && tool.run(editor)"
+                        >
+                            <component :is="tool.icon" aria-hidden="true" />
+                        </Button>
+                    </div>
+                </div>
+
+                <div v-if="ratios.length > 0" class="flex flex-wrap items-center gap-1" role="group" :aria-label="text('editor_aspect_ratio', 'Aspect ratio')">
                     <Button
-                        v-for="tool in group"
-                        :key="tool.action"
+                        v-for="(entry, index) in ratios"
+                        :key="index"
                         type="button"
                         variant="outline"
-                        size="icon-sm"
-                        data-slot="oriel-editor-action"
-                        :data-action="tool.action"
-                        :aria-label="tool.label"
-                        :title="tool.label"
-                        :aria-pressed="tool.pressed === undefined ? undefined : tool.pressed()"
-                        @click="editor !== null && tool.run(editor)"
+                        size="sm"
+                        data-slot="oriel-editor-ratio"
+                        :aria-pressed="activeRatio === index"
+                        @click="chooseRatio(index)"
                     >
-                        <component :is="tool.icon" aria-hidden="true" />
+                        {{ entry.ratio ?? text("editor_no_fixed_ratio", "Free") }}
                     </Button>
                 </div>
-            </div>
 
-            <div v-if="ratios.length > 0" class="flex flex-wrap items-center gap-1" role="group" :aria-label="text('editor_aspect_ratio', 'Aspect ratio')">
-                <Button
-                    v-for="(entry, index) in ratios"
-                    :key="index"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-slot="oriel-editor-ratio"
-                    :aria-pressed="activeRatio === index"
-                    @click="chooseRatio(index)"
-                >
-                    {{ entry.ratio ?? text("editor_no_fixed_ratio", "Free") }}
-                </Button>
-            </div>
+                <div v-if="options.manualInputs === true" class="grid grid-cols-5 gap-2">
+                    <label v-for="input in inputs" :key="input.key" class="text-muted-foreground flex flex-col gap-1 text-xs">
+                        {{ input.label }}
+                        <Input type="number" :data-field="input.key" :model-value="fields[input.key]" @change="onField(input.key, $event)" />
+                    </label>
+                </div>
 
-            <div v-if="options.manualInputs === true" class="grid grid-cols-5 gap-2">
-                <label v-for="input in inputs" :key="input.key" class="text-muted-foreground flex flex-col gap-1 text-xs">
-                    {{ input.label }}
-                    <Input type="number" :data-field="input.key" :model-value="fields[input.key]" @change="onField(input.key, $event)" />
-                </label>
-            </div>
-
-            <div>
-                <Button type="button" variant="link" size="sm" class="text-destructive px-0" data-slot="oriel-editor-reset" @click="editor !== null && reset(editor)">{{ text("editor_reset", "Reset") }}</Button>
-            </div>
+                <div>
+                    <Button type="button" variant="link" size="sm" class="text-destructive px-0" data-slot="oriel-editor-reset" @click="editor !== null && reset(editor)">{{ text("editor_reset", "Reset") }}</Button>
+                </div>
+            </template>
 
             <DialogFooter>
                 <Button type="button" variant="outline" data-slot="oriel-editor-cancel" @click="emit('update:open', false)">{{ text("editor_cancel", "Cancel") }}</Button>

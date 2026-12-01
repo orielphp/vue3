@@ -510,6 +510,23 @@ describe("the image rules at the pick", () => {
         expect(wrapper.text()).toContain("larger than");
     });
 
+    // v5's isImageEditorExplicitlyEnabled(): an editor opened only for the ratio crops and nothing more.
+    it("opens a crop only editor for a field the server marks so, and a whole one otherwise", async () => {
+        stubBitmap(1000, 1000);
+        stubXhr();
+        const cropOnly = mountField({ multiple: false, imageAspectRatio: ["16:9"], automaticallyOpenImageEditorForAspectRatio: true, imageEditor: true, imageEditorCropOnly: true });
+
+        await choose(cropOnly.wrapper, file("square.png"));
+
+        expect((editorProps.current!.options as { cropOnly?: boolean; manualInputs?: boolean })).toMatchObject({ cropOnly: true, manualInputs: false });
+
+        const whole = mountField({ multiple: false, imageAspectRatio: ["16:9"], automaticallyOpenImageEditorForAspectRatio: true, imageEditor: true });
+
+        await choose(whole.wrapper, file("square.png"));
+
+        expect((editorProps.current!.options as { cropOnly?: boolean; manualInputs?: boolean })).toMatchObject({ cropOnly: false, manualInputs: true });
+    });
+
     it("sends an edited file to the same endpoint under the same field, and the original's token leaves only once it settles", async () => {
         const captured = stubXhr();
         const form = stubFormContext({ photos: ["token-a.png", "token-b.png"] });
