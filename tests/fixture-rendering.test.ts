@@ -1983,7 +1983,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         // Each placeholder is the card of the widget it stands for, so nothing below moves when
         // it fills (ADR-0163 amendment): a stat's card with its label, value and description
-        // lines in the stat's own type sizes, a chart's card with its heading and 16rem body, and
+        // lines in the stat's own type sizes, a chart's card with its heading and the chart's square, from 24rem 1.5 wide, body, and
         // v5's 8rem card for any other widget, at the declared height here.
         type Skeleton = (typeof skeletons)[number];
         const [stat, chart, card] = skeletons as [Skeleton, Skeleton, Skeleton];
@@ -1991,7 +1991,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(stat.attributes("data-shape")).toBe("stat");
         expect(stat.findAll('[data-slot="skeleton-line"]').map((line) => line.classes().find((c) => c.startsWith("text-")))).toEqual(["text-sm", "text-3xl", "text-xs"]);
         expect(chart.attributes("data-shape")).toBe("chart");
-        expect(chart.find('[data-slot="skeleton-body"]').attributes("style")).toContain("height: 16rem");
+        expect(chart.find('[data-slot="skeleton-body"]').classes()).toEqual(expect.arrayContaining(["aspect-square", "@sm:aspect-[1.5]"]));
         expect(card.attributes("data-shape")).toBe("card");
         expect(card.find('[data-slot="card"]').attributes("style")).toContain("height: 20rem");
 

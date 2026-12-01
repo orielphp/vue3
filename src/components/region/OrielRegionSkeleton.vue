@@ -95,8 +95,8 @@ const barHeight = computed<string>(() => (props.height === undefined ? "h-4" : "
             <CardHeader>
                 <CardTitle><Skeleton class="h-[1lh] w-32" /></CardTitle>
             </CardHeader>
-            <CardContent>
-                <Skeleton data-slot="skeleton-body" class="w-full" :style="{ height: '16rem' }" />
+            <CardContent class="@container">
+                <Skeleton data-slot="skeleton-body" class="aspect-square w-full @sm:aspect-[1.5]" />
             </CardContent>
         </Card>
         <Card v-else :style="cardStyle" aria-hidden="true" />

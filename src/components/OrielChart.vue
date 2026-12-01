@@ -204,11 +204,12 @@ async function draw(): Promise<void> {
                 legend: { display: true, position: "bottom", labels: { color: chrome.text } },
                 tooltip: { enabled: true },
             },
-            scales: plotsPoints.value || sliced
+            // v5's: no axis borders and no x grid, the themed grid on every chart with x and y axes.
+            scales: sliced
                 ? undefined
                 : {
-                      x: { ticks: { color: chrome.text }, grid: { color: chrome.grid } },
-                      y: { ticks: { color: chrome.text }, grid: { color: chrome.grid } },
+                      x: { ticks: { color: chrome.text }, border: { display: false }, grid: { display: false, color: chrome.grid } },
+                      y: { ticks: { color: chrome.text }, border: { display: false }, grid: { color: chrome.grid } },
                   },
             ...props.options,
         },
@@ -263,7 +264,7 @@ onUnmounted(() => {
             <CardDescription v-if="description !== undefined" data-slot="chart-description">{{ description }}</CardDescription>
         </CardHeader>
 
-        <CardContent v-show="open" :id="bodyId">
+        <CardContent v-show="open" :id="bodyId" class="@container">
             <!--
               Nothing to plot draws the empty state instead of an empty canvas: a blank canvas
               with an accessible name announces a chart that is not there.
@@ -271,15 +272,22 @@ onUnmounted(() => {
             <div
                 v-if="isEmpty"
                 data-slot="chart-empty-state"
-                class="text-muted-foreground flex flex-col items-center justify-center gap-1 text-center"
-                :style="{ minHeight: maxHeight ?? '16rem' }"
+                :class="['text-muted-foreground flex flex-col items-center justify-center gap-1 text-center', maxHeight === undefined ? 'aspect-square @sm:aspect-[1.5]' : undefined]"
+                :style="maxHeight === undefined ? undefined : { minHeight: maxHeight }"
             >
                 <component :is="emptyIcon" v-if="emptyIcon" class="mb-1 size-8" aria-hidden="true" data-slot="chart-empty-icon" />
                 <p class="text-foreground font-medium">{{ emptyHeading }}</p>
                 <p v-if="emptyStateDescription" class="text-sm">{{ emptyStateDescription }}</p>
             </div>
 
-            <div v-else ref="container" data-slot="chart-canvas" class="relative w-full" :style="{ height: maxHeight ?? '16rem' }">
+            <!-- v5's frame: square below a 24rem wide body and 1.5 wide from it, unless maxHeight() sets the height. -->
+            <div
+                v-else
+                ref="container"
+                data-slot="chart-canvas"
+                :class="['relative w-full', maxHeight === undefined ? 'aspect-square @sm:aspect-[1.5]' : undefined]"
+                :style="maxHeight === undefined ? undefined : { height: maxHeight }"
+            >
                 <canvas v-if="!unavailable" ref="canvas" role="img" :aria-label="accessibleLabel" />
             </div>
 
