@@ -273,9 +273,10 @@ function load(): void {
             toast.error(message);
         }
 
-        // A refusal is the answer, not a failed load: the toast says so, and a retry would be
-        // refused again. Any other failure keeps the retry panel.
-        if (result.failure.kind === "forbidden") {
+        // A refusal, or a record that is gone (404), is the answer, not a failed load: a retry
+        // would be told the same, and v5 opens nothing for an action it cannot resolve. Any other
+        // failure keeps the retry panel.
+        if (result.failure.kind === "forbidden" || result.failure.status === 404) {
             closeSelf();
 
             return;

@@ -167,6 +167,35 @@ describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
         }
     });
 
+    // A 404 on the prefill fetch is the record gone, and a retry could only be told so again. v5
+    // opens nothing for an action it cannot resolve (mountAction unmounts it), and a refusal's
+    // toast has no counterpart here: a 404 carries no message of its own.
+    it("closes on a 404 without a toast, where a 500 keeps its retry", async () => {
+        vi.useFakeTimers();
+        document.body.innerHTML = "";
+
+        try {
+            hoisted.httpGet.mockImplementation(httpFailure(404));
+
+            const gone = mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+            await vi.advanceTimersByTimeAsync(300);
+
+            expect(document.body.textContent).not.toContain("Could not load.");
+            expect(gone.emitted("close")).toHaveLength(1);
+            expect(hoisted.toastError).not.toHaveBeenCalled();
+
+            hoisted.httpGet.mockImplementation(httpFailure(500));
+
+            const failed = mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+            await vi.advanceTimersByTimeAsync(300);
+
+            expect(document.body.textContent).toContain("Could not load.");
+            expect(failed.emitted("close")).toBeUndefined();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("stays quiet on a 500 and on a dead network, showing only the fetch-error state", async () => {
         await mountFailing(500);
 
