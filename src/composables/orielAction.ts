@@ -4,6 +4,7 @@ import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
 import { navigableUrl } from "@/lib/navigableUrl";
+import { orielFieldOwnerKey } from "./orielFieldOwner";
 import { orielFormKey, type OrielFormContext } from "./orielForm";
 import { orielItemActionKey } from "./orielItemAction";
 import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
@@ -328,6 +329,7 @@ export function useOrielAction(current: () => OrielActionProps): { processing: R
     const parent = inject(orielParentKey, undefined);
     const item = inject(orielItemActionKey, undefined);
     const form = inject(orielFormKey, undefined);
+    const field = inject(orielFieldOwnerKey, undefined);
 
     // Read at fire time: Vue may hand this instance another node.
     function fire(onHalted?: () => void): void {
@@ -337,7 +339,11 @@ export function useOrielAction(current: () => OrielActionProps): { processing: R
             if (item !== undefined) {
                 item.fire(props, processing);
             } else {
-                form?.callAction?.(props.writesState);
+                // The field whose own slot holds it, when it writes to this form: one key may sit
+                // on many fields (core ADR-0159 amendment of 2026-12-02).
+                const owner = field?.owner();
+
+                form?.callAction?.(props.writesState, owner !== undefined && owner.form === form ? { field: owner.name } : undefined);
             }
 
             return;

@@ -1,5 +1,7 @@
 import type { Component, PropType, VNodeChild } from "vue";
 import { defineComponent, h, inject, provide, shallowRef, watch } from "vue";
+import { orielFieldOwnerKey } from "@/composables/orielFieldOwner";
+import { orielFormKey } from "@/composables/orielForm";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import { childKeys } from "@/lib/childKeys";
 import { lazyState, preloadTree } from "@/lib/lazyComponent";
@@ -93,6 +95,19 @@ const OrielNodeRenderer = defineComponent({
             },
             keep: (next) => {
                 decide = next;
+            },
+        });
+
+        const parentField = inject(orielFieldOwnerKey, undefined);
+        const form = inject(orielFormKey, undefined);
+
+        provide(orielFieldOwnerKey, {
+            owner: () => parentField?.slotOwner(),
+            slotOwner: () => {
+                const node = shown.value ?? props.node;
+                const name = node.props?.name;
+
+                return registry().fieldDefault(node.type) !== undefined && typeof name === "string" ? { name, form } : undefined;
             },
         });
 

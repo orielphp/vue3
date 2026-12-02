@@ -333,3 +333,52 @@ describe("a field's own prefix, suffix and hint actions (core ADR-0060 and ADR-0
     wrapper.unmount();
   });
 });
+
+// v5 lets one action factory sit on many fields, so two fields can carry a state writing action of
+// one key; the call names the field whose own action was clicked and core runs that one (core
+// ADR-0159 amendment of 2026-12-02).
+describe("a state writing action in a field's own slot", () => {
+  const clear = (label: string): OrielNode => ({ type: "action", key: "clear", props: { label, writesState: "clear" } });
+
+  function twins(slot: string): OrielNode {
+    return {
+      type: "form",
+      key: "twins",
+      props: { action: "/twins", reactive: "/twins/_oriel/reactive" },
+      children: [
+        { type: "text-input", props: { name: "first", label: "First", default: "a" }, slots: { [slot]: [clear("Clear first")] } },
+        { type: "text-input", props: { name: "second", label: "Second", default: "b" }, slots: { [slot]: [clear("Clear second")] } },
+        {
+          type: "section",
+          props: { heading: "More" },
+          slots: { "after-header": [{ type: "action", key: "wipe", props: { label: "Wipe", writesState: "wipe" } }] },
+          children: [],
+        },
+      ],
+    };
+  }
+
+  async function click(slot: string, label: string): Promise<Record<string, unknown>> {
+    const wrapper = mount(OrielNodeRenderer, { props: { node: twins(slot) }, attachTo: document.body });
+    await flushPromises();
+    hoisted.post.mockClear();
+
+    await buttons(wrapper, label)[0]!.trigger("click");
+    await flushPromises();
+    wrapper.unmount();
+
+    return lastBody()[REACTIVE_CALL] as Record<string, unknown>;
+  }
+
+  it("names the field whose suffix action was clicked", async () => {
+    expect(await click("suffix-actions", "Clear second")).toEqual({ action: "clear", field: "second" });
+  });
+
+  it("names the field whose hint action was clicked", async () => {
+    expect(await click("after-label", "Clear first")).toEqual({ action: "clear", field: "first" });
+  });
+
+  it("names no field for an action outside a field", async () => {
+    expect(await click("suffix-actions", "Wipe")).toEqual({ action: "wipe" });
+  });
+});

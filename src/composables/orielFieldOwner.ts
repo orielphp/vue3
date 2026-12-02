@@ -1,0 +1,15 @@
+import type { InjectionKey } from "vue";
+import type { OrielFormContext } from "@/composables/orielForm";
+
+/** A field, by its name and the form it writes to. */
+export interface OrielFieldOwner {
+    name: string;
+    form: OrielFormContext | undefined;
+}
+
+/**
+ * Provided by every node renderer: `owner` is the field whose slot holds the node drawn there (a
+ * suffix or hint action), as core's state writer reads it, only one level down; `slotOwner` is
+ * this node itself when it is a field, which the renderers of its slots read as their owner.
+ */
+export const orielFieldOwnerKey: InjectionKey<{ owner: () => OrielFieldOwner | undefined; slotOwner: () => OrielFieldOwner | undefined }> = Symbol("orielFieldOwner");

@@ -849,7 +849,7 @@ const context: OrielFormContext = {
         onSaveChange(name);
     },
     reevaluate: (name) => reevaluate(name ?? null),
-    callAction: (action, item) => reevaluate(null, { action, ...(item === undefined ? {} : { field: item.field, item: item.index }) }),
+    callAction: (action, at) => reevaluate(null, { action, ...(at === undefined ? {} : { field: at.field }), ...(at?.index === undefined ? {} : { item: at.index }) }),
     callState: (item) => ({
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,

@@ -26,10 +26,11 @@ export interface OrielFormContext {
     reevaluate?(name?: string): void;
     /**
      * A click on an action whose closure writes this form's state: the form's re-evaluation naming
-     * the action, and the item (field and position) an item action was clicked in. Optional so a
-     * forwarding context need not invent one; the item collection forwards it.
+     * the action, the field whose own slot holds it, and for an item action the item it was
+     * clicked in. Optional so a forwarding context need not invent one; the item collection
+     * forwards it.
      */
-    callAction?(action: string, item?: { field: string; index: number }): void;
+    callAction?(action: string, at?: { field: string; index?: number }): void;
     /**
      * The body a call on the page's call route carries for an action marked `postsState`: the
      * form's state and name as its round trip posts them, and the field and item an item action was
