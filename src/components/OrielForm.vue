@@ -24,6 +24,7 @@ import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors
 import type { OrielParentLink } from "@/composables/orielParents";
 import { orielFormActionsKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
+import { withPageQuery } from "@/lib/bulkActions";
 import { bareTemplateNameFor, rowsWithItemWrite, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
@@ -356,7 +357,7 @@ function reevaluate(name: string | null, call?: ReactiveCall): void {
     deferred?.supersede(only);
 
     router.post(
-        url + window.location.search,
+        withPageQuery(url),
         body,
         {
             only,
@@ -447,7 +448,7 @@ function postScoped(
         let cancel: (() => void) | undefined;
         let started = false;
 
-        router.post((props.reactive ?? "") + window.location.search, body(), {
+        router.post(withPageQuery(props.reactive ?? ""), body(), {
             ...options,
             ...headers(),
             onStart: () => {
@@ -589,7 +590,7 @@ function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
         return;
     }
 
-    router.post((props.reactive ?? "") + window.location.search, reactiveBody(null), {
+    router.post(withPageQuery(props.reactive ?? ""), reactiveBody(null), {
         ...options,
         onStart: () => {
             roundTripsInFlight.value++;
@@ -632,7 +633,7 @@ function reevaluateModal(url: string, name: string | null, action: string, call?
         },
     } as unknown as Parameters<typeof router.post>[1];
 
-    router.post(url + window.location.search, body, {
+    router.post(withPageQuery(url), body, {
         only: [ACTION_SCOPE_PROP],
         preserveState: true,
         preserveScroll: true,
