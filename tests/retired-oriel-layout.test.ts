@@ -1,8 +1,9 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { nextTick, reactive } from "vue";
-import type { OrielFormContext, OrielNode } from "@/index";
+import { nextTick } from "vue";
+import type { OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
+import { makeStubFormContext } from "./oriel-form-context";
 
 /**
  * The tab error behaviours and the section's open state, retired from the playground browser suite
@@ -40,29 +41,11 @@ const profileTabs: OrielNode = {
     ],
 };
 
-/** A form context over a reactive error bag, as OrielForm provides one. */
-function formContext(bag: Record<string, string>): OrielFormContext {
-    return {
-        value: () => undefined,
-        setValue: () => {},
-        errorFor: (name) => bag[name],
-        errorsFor: (name) =>
-            Object.entries(bag)
-                .filter(([key]) => key === name || key.startsWith(`${name}.`))
-                .map(([, message]) => message),
-        setErrors: () => {},
-        errorKeysFor: (name) => Object.keys(bag).filter((key) => key === name || key.startsWith(`${name}.`)),
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-}
-
 function mountProfile() {
-    const bag = reactive<Record<string, string>>({});
+    const { context, errors: bag } = makeStubFormContext();
     const wrapper = mount(OrielNodeRenderer, {
         props: { node: profileTabs },
-        global: { provide: { [orielFormKey as symbol]: formContext(bag) } },
+        global: { provide: { [orielFormKey as symbol]: context } },
     });
     const tab = (key: string) => wrapper.get(`[data-oriel-tab-trigger="${key}"]`);
 

@@ -1,6 +1,6 @@
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
-import { nextTick, reactive } from "vue";
+import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", () => ({
@@ -8,39 +8,16 @@ vi.mock("@inertiajs/vue3", () => ({
     usePage: () => ({ props: {} }),
 }));
 
-import type { OrielFormContext } from "@/index";
-import { orielFormKey } from "@/index";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 // disableOptionWhen(): core flags a disabled option `disabled: true` on its pair. Each assertion
 // pairs the disabled option with an enabled one beside it, and reads the submitted value where
 // the field writes one.
-function makeContext(initial: Record<string, unknown> = {}) {
-    const values = reactive<Record<string, unknown>>({ ...initial });
-
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { context, values };
-}
-
-function withForm(context: OrielFormContext) {
-    return { attachTo: document.body, global: { provide: { [orielFormKey]: context } } };
-}
+const mountWith = (context: Parameters<typeof withForm>[0]) => withForm(context, { attachTo: document.body });
 
 const options = [
     { value: "free", label: "Free" },
@@ -52,8 +29,8 @@ function findButton(wrapper: VueWrapper, text: string) {
 
 describe("disabled options", () => {
     it("disables the radio of a disabled option only", () => {
-        const { context } = makeContext();
-        const wrapper = mount(OrielRadio, { props: { name: "plan", options }, ...withForm(context) });
+        const { context } = makeStubFormContext();
+        const wrapper = mount(OrielRadio, { props: { name: "plan", options }, ...mountWith(context) });
         const items = wrapper.findAll('[role="radio"]');
 
         expect(items[0]!.attributes("disabled")).toBeUndefined();
@@ -61,8 +38,8 @@ describe("disabled options", () => {
     });
 
     it("disables the checkbox of a disabled option and leaves it out of both bulk toggles", async () => {
-        const { context, values } = makeContext({ plan: ["enterprise"] });
-        const wrapper = mount(OrielCheckboxList, { props: { name: "plan", options, bulkToggleable: true }, ...withForm(context) });
+        const { context, values } = makeStubFormContext({ plan: ["enterprise"] });
+        const wrapper = mount(OrielCheckboxList, { props: { name: "plan", options, bulkToggleable: true }, ...mountWith(context) });
         const boxes = wrapper.findAll('[role="checkbox"]');
 
         expect(boxes[0]!.attributes("disabled")).toBeUndefined();
@@ -77,8 +54,8 @@ describe("disabled options", () => {
     });
 
     it("disables the input of a disabled toggle button, and undoes a change a tooltip lets through", async () => {
-        const { context, values } = makeContext({ plan: "" });
-        const wrapper = mount(OrielToggleButtons, { props: { name: "plan", options }, ...withForm(context) });
+        const { context, values } = makeStubFormContext({ plan: "" });
+        const wrapper = mount(OrielToggleButtons, { props: { name: "plan", options }, ...mountWith(context) });
         const inputs = wrapper.findAll("input");
 
         expect(inputs[0]!.attributes("disabled")).toBeUndefined();
@@ -87,7 +64,7 @@ describe("disabled options", () => {
 
         const tipped = mount(OrielToggleButtons, {
             props: { name: "plan", options, tooltips: { enterprise: "Ask sales" } },
-            ...withForm(context),
+            ...mountWith(context),
         });
         const tippedInputs = tipped.findAll("input");
 
@@ -103,8 +80,8 @@ describe("disabled options", () => {
     });
 
     it("marks a disabled option of a select disabled and does not pick it", async () => {
-        const { context, values } = makeContext();
-        const wrapper = mount(OrielSelect, { props: { name: "plan", options, searchable: true }, ...withForm(context) });
+        const { context, values } = makeStubFormContext();
+        const wrapper = mount(OrielSelect, { props: { name: "plan", options, searchable: true }, ...mountWith(context) });
 
         await wrapper.find("input").trigger("click");
         await nextTick();

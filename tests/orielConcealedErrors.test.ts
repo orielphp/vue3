@@ -1,4 +1,4 @@
-import { defineComponent, h, nextTick, reactive } from "vue";
+import { defineComponent, h, nextTick } from "vue";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext } from "@/composables/orielForm";
@@ -7,6 +7,7 @@ import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { collectFieldNames, useConcealedErrors } from "@/composables/orielConcealedErrors";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry } from "@/registry";
+import { makeStubFormContext } from "./oriel-form-context";
 
 /*
  * A form must never silently hide a validation failure. This is the mechanism's own unit surface,
@@ -20,37 +21,10 @@ function field(type: string, name: string): OrielNode {
 
 /** A form context over a reactive error bag, mirroring OrielForm's errorsFor. */
 function stubForm(errors: Record<string, string>): { errors: Record<string, string>; context: OrielFormContext } {
-    const bag = reactive(errors);
+    const stub = makeStubFormContext();
+    Object.assign(stub.errors, errors);
 
-    const context: OrielFormContext = {
-        value: () => undefined,
-        setValue: () => {},
-        errorFor: (name) => bag[name],
-        errorsFor: (name) => {
-            const result: string[] = [];
-            const own = bag[name];
-
-            if (own !== undefined) {
-                result.push(own);
-            }
-
-            for (const [key, message] of Object.entries(bag)) {
-                if (key.startsWith(`${name}.`)) {
-                    result.push(message);
-                }
-            }
-
-            return result;
-        },
-        setErrors: () => {},
-        errorKeysFor: (name) =>
-            Object.keys(bag).filter((key) => key === name || key.startsWith(`${name}.`)),
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { errors: bag, context };
+    return { errors: stub.errors, context: stub.context };
 }
 
 /**

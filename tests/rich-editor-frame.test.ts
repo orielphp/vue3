@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { reactive } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -8,8 +7,9 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
     return { ...actual, usePage: () => ({ props: {} }) };
 });
 
-import type { OrielFormContext, OrielNode } from "@/index";
+import type { OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
+import { makeStubFormContext } from "./oriel-form-context";
 
 
 // The rich editor draws through the shared field frame, so the chrome every other field gets
@@ -58,30 +58,11 @@ describe("the rich editor's field chrome", () => {
 });
 
 describe("the rich editor surface's description and validity (R2-07)", () => {
-    function formWith(errors: Record<string, string>): OrielFormContext {
-        const values = reactive<Record<string, unknown>>({ body: "" });
-
-        return {
-            value: (name) => values[name],
-            setValue: (name, value) => {
-                values[name] = value;
-            },
-            errorFor: (name) => errors[name],
-            errorsFor: (name) => (errors[name] ? [errors[name]] : []),
-            errorKeysFor: (name) => (errors[name] ? [name] : []),
-            setErrors: () => {},
-            validate: () => {},
-            blurred: () => {},
-            clearErrors: () => {},
-            validateOnly: () => {},
-        };
-    }
-
     it("names the helper text, then the error, and marks the surface invalid once an error arrives", async () => {
-        const errors = reactive<Record<string, string>>({});
+        const { context, errors } = makeStubFormContext({ body: "" });
         const node: OrielNode = { type: "rich-editor", props: { name: "body", label: "Body", helperText: "Keep it short" } };
 
-        mount(OrielNodeRenderer, { props: { node }, attachTo: document.body, global: { provide: { [orielFormKey]: formWith(errors) } } });
+        mount(OrielNodeRenderer, { props: { node }, attachTo: document.body, global: { provide: { [orielFormKey]: context } } });
         await vi.waitFor(() => expect(document.body.querySelector(".ProseMirror")).not.toBeNull());
         await flushPromises();
 

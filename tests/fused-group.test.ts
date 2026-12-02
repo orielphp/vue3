@@ -2,31 +2,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type DOMWrapper, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import type { OrielFormContext, OrielNode } from "@/index";
+import type { OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
+import { makeStubFormContext } from "./oriel-form-context";
 
-function makeContext(errors: Record<string, string> = {}) {
-    const values: Record<string, unknown> = {};
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: (name) => errors[name],
-        errorsFor: (name) =>
-            Object.entries(errors)
-                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
-                .map(([, message]) => message),
-        setErrors: () => {},
-        errorKeysFor: (name) => Object.keys(errors).filter((key) => key === name || key.startsWith(`${name}.`)),
-        validate: () => {},
-        blurred: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
+const makeContext = (errors: Record<string, string> = {}) => {
+    const { context, errors: bag } = makeStubFormContext();
+    Object.assign(bag, errors);
 
     return context;
-}
+};
 
 const group = (props: Record<string, unknown> = {}, slots?: Record<string, OrielNode[]>): OrielNode => ({
     type: "fused-group",

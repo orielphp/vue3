@@ -1,11 +1,12 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
 import { describe, expect, it, vi } from "vitest";
-import { nextTick, reactive } from "vue";
+import { nextTick } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
 import { precognitionPatterns } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
+import { makeStubForm, type StubFormContext } from "./oriel-form-context";
 
 /**
  * The Builder: a Repeater whose items are typed blocks. The shared machinery (submit snapshot,
@@ -80,80 +81,7 @@ function builderNode(rows: BlockRow[] = [{ type: "heading" }], props: Record<str
     };
 }
 
-interface StubForm extends OrielFormContext {
-    state: Record<string, unknown>;
-    errors: Record<string, string>;
-    submit: () => void;
-    clearedKeys: string[][];
-}
-
-/**
- * The repeater suite's stub: flat state by key, reactive errors so a computed reading them
- * invalidates on an in-place change, and before-submit callbacks that run on submit(), so a
- * snapshot happens only when a test calls it. `clearedKeys` records every clearErrors() call, so
- * section C can assert it directly.
- */
-function stubForm(): StubForm {
-    const state: Record<string, unknown> = {};
-    const errors = reactive<Record<string, string>>({});
-    const beforeSubmit: Array<() => void> = [];
-    const clearedKeys: string[][] = [];
-
-    return {
-        state,
-        errors,
-        clearedKeys,
-        submit: () => beforeSubmit.forEach((callback) => callback()),
-        value: (name) => state[name],
-        setValue: (name, value) => {
-            state[name] = value;
-        },
-        errorFor: (name) => errors[name],
-        errorsFor: (name) => {
-            const result: string[] = [];
-
-            if (errors[name] !== undefined) {
-                result.push(errors[name]);
-            }
-
-            for (const [key, message] of Object.entries(errors)) {
-                if (key.startsWith(`${name}.`)) {
-                    result.push(message);
-                }
-            }
-
-            return result;
-        },
-        setErrors: () => {},
-        errorKeysFor: (name) => {
-            const result: string[] = [];
-
-            if (errors[name] !== undefined) {
-                result.push(name);
-            }
-
-            for (const key of Object.keys(errors)) {
-                if (key.startsWith(`${name}.`)) {
-                    result.push(key);
-                }
-            }
-
-            return result;
-        },
-        clearErrors: (keys) => {
-            clearedKeys.push([...keys]);
-
-            for (const key of keys) {
-                delete errors[key];
-            }
-        },
-        validate: () => undefined,
-        validateOnly: () => undefined,
-        onBeforeSubmit: (callback) => void beforeSubmit.push(callback),
-    };
-}
-
-function mountBuilder(node: OrielNode = builderNode(), form = stubForm(), options: { attachTo?: Element } = {}) {
+function mountBuilder(node: OrielNode = builderNode(), form = makeStubForm(), options: { attachTo?: Element } = {}) {
     return {
         form,
         wrapper: mount(OrielNodeRenderer, {
@@ -215,7 +143,7 @@ describe("the payload the form submits", () => {
     });
 
     it("appends {type, data: blank} for the chosen type when a block is added", async () => {
-        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), makeStubForm(), {
             attachTo: document.body,
         });
 
@@ -264,7 +192,7 @@ describe("the payload the form submits", () => {
 });
 
 describe("index-stable error routing at the deeper key (N2, four segments)", () => {
-    function failOn(form: StubForm, key: string, message: string): void {
+    function failOn(form: StubFormContext, key: string, message: string): void {
         form.submit();
         form.errors[key] = message;
     }
@@ -310,7 +238,7 @@ describe("index-stable error routing at the deeper key (N2, four segments)", () 
     });
 
     it("shows no error on a block added after the failed submit", async () => {
-        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+        const { form, wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), makeStubForm(), {
             attachTo: document.body,
         });
 
@@ -329,7 +257,7 @@ describe("index-stable error routing at the deeper key (N2, four segments)", () 
 });
 
 describe("survivors stay clean after a removal (ADR-0043 amendment 2 defect class)", () => {
-    function failOn(form: StubForm, key: string, message: string): void {
+    function failOn(form: StubFormContext, key: string, message: string): void {
         form.submit();
         form.errors[key] = message;
     }
@@ -410,7 +338,7 @@ describe("survivors stay clean after a removal (ADR-0043 amendment 2 defect clas
 
 describe("the picker", () => {
     it("renders the trigger, and opening it lists one entry per template, labelled and in declaration order", async () => {
-        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), makeStubForm(), {
             attachTo: document.body,
         });
 
@@ -428,7 +356,7 @@ describe("the picker", () => {
         const node = builderNode([{ type: "heading", text: "A" }]);
         node.slots!.template![0]!.props = { ...node.slots!.template![0]!.props, maxItems: 1 };
 
-        const { wrapper } = mountBuilder(node, stubForm(), { attachTo: document.body });
+        const { wrapper } = mountBuilder(node, makeStubForm(), { attachTo: document.body });
 
         await openPicker(wrapper);
 
@@ -715,7 +643,7 @@ describe("the picker levers (ADR-0063 V2)", () => {
     }
 
     it("keeps the vendored trigger-width menu and an inert wrapper until the wire declares a lever", async () => {
-        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), stubForm(), {
+        const { wrapper } = mountBuilder(builderNode([{ type: "heading", text: "A" }]), makeStubForm(), {
             attachTo: document.body,
         });
 
@@ -732,7 +660,7 @@ describe("the picker levers (ADR-0063 V2)", () => {
     it("puts w-screen under the declared width token so the max-width bound is the width that paints", async () => {
         const { wrapper } = mountBuilder(
             builderNode([{ type: "heading", text: "A" }], { blockPickerWidth: "2xl" }),
-            stubForm(),
+            makeStubForm(),
             { attachTo: document.body },
         );
 
@@ -753,7 +681,7 @@ describe("the picker levers (ADR-0063 V2)", () => {
                 blockPickerColumns: { default: 2, lg: 3 },
                 blockPickerWidth: "2xl",
             }),
-            stubForm(),
+            makeStubForm(),
             { attachTo: document.body },
         );
 
@@ -782,7 +710,7 @@ describe("the picker levers (ADR-0063 V2)", () => {
     it("treats a bare column count as the lg-up shorthand the vocabulary already speaks", async () => {
         const { wrapper } = mountBuilder(
             builderNode([{ type: "heading", text: "A" }], { blockPickerColumns: 2, blockPickerWidth: "md" }),
-            stubForm(),
+            makeStubForm(),
             { attachTo: document.body },
         );
 
@@ -799,7 +727,7 @@ describe("the picker levers (ADR-0063 V2)", () => {
 
         const { wrapper } = mountBuilder(
             builderNode([{ type: "heading", text: "A" }], { blockPickerWidth: "gigantic" }),
-            stubForm(),
+            makeStubForm(),
             { attachTo: document.body },
         );
 
@@ -931,7 +859,7 @@ describe("the picker search", () => {
     }
 
     it("draws no search box unless the builder asked for one (positive control below)", async () => {
-        const { wrapper } = mountBuilder(builderNode([]), stubForm(), { attachTo: document.body });
+        const { wrapper } = mountBuilder(builderNode([]), makeStubForm(), { attachTo: document.body });
 
         await openPicker(wrapper);
 
@@ -945,7 +873,7 @@ describe("the picker search", () => {
 
     it("filters the entries by label, case-insensitively, as a substring", async () => {
         const node = builderNode([], { searchable: true, translations: { search_prompt: "Find a block", no_search_results: "Nothing here" } });
-        const { wrapper } = mountBuilder(node, stubForm(), { attachTo: document.body });
+        const { wrapper } = mountBuilder(node, makeStubForm(), { attachTo: document.body });
 
         await openPicker(wrapper);
 
@@ -971,7 +899,7 @@ describe("the picker search", () => {
     it("matches the label, not the block's type key", async () => {
         const node = builderNode([], { searchable: true });
         node.slots!.template![1]!.props = { ...node.slots!.template![1]!.props, label: "Body copy" };
-        const { wrapper } = mountBuilder(node, stubForm(), { attachTo: document.body });
+        const { wrapper } = mountBuilder(node, makeStubForm(), { attachTo: document.body });
 
         await openPicker(wrapper);
         await type("paragraph");
@@ -985,7 +913,7 @@ describe("the picker search", () => {
     });
 
     it("adds the entry chosen from a search and closes, leaving nothing selected", async () => {
-        const { wrapper } = mountBuilder(builderNode([], { searchable: true }), stubForm(), { attachTo: document.body });
+        const { wrapper } = mountBuilder(builderNode([], { searchable: true }), makeStubForm(), { attachTo: document.body });
 
         await openPicker(wrapper);
         await type("par");
@@ -1002,7 +930,7 @@ describe("the picker search", () => {
     });
 
     it("opens unfiltered every time, whatever the last search left behind", async () => {
-        const { wrapper } = mountBuilder(builderNode([], { searchable: true }), stubForm(), { attachTo: document.body });
+        const { wrapper } = mountBuilder(builderNode([], { searchable: true }), makeStubForm(), { attachTo: document.body });
 
         await openPicker(wrapper);
         await type("head");
@@ -1021,7 +949,7 @@ describe("the picker search", () => {
         vi.useFakeTimers();
 
         try {
-            const { wrapper } = mountBuilder(builderNode([], { searchable: true, searchDebounce: 300 }), stubForm(), { attachTo: document.body });
+            const { wrapper } = mountBuilder(builderNode([], { searchable: true, searchDebounce: 300 }), makeStubForm(), { attachTo: document.body });
 
             await openPicker(wrapper);
             await type("head");

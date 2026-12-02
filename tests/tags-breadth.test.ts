@@ -1,36 +1,17 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
-import { nextTick, reactive } from "vue";
+import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
-import type { OrielFormContext, OrielNode } from "@/index";
+import type { OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
 import { tagSurfaceClass } from "@/lib/colorVariant";
 import { tagSplitDelimiter } from "@/lib/tagSplit";
 import { consoleSpies } from "./console-guard";
+import { makeStubFormContext } from "./oriel-form-context";
 
-
-function makeContext(initial: Record<string, unknown> = {}) {
-    const values = reactive<Record<string, unknown>>({ ...initial });
-
-    const context: OrielFormContext = {
-        value: (name: string) => values[name],
-        setValue: (name: string, value: unknown) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => {},
-        markBlurred: () => {},
-        wasBlurred: () => false,
-    } as unknown as OrielFormContext;
-
-    return { context, values };
-}
 
 function tags(props: Record<string, unknown>, value: string[] = ["alpha", "beta", "gamma"]) {
-    const { context, values } = makeContext({ skills: value });
+    const { context, values } = makeStubFormContext({ skills: value });
     const node: OrielNode = { type: "tags-input", props: { name: "skills", label: "Skills", ...props } };
     const wrapper = mount(OrielNodeRenderer, {
         props: { node },

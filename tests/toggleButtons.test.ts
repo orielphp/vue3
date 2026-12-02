@@ -1,37 +1,11 @@
 import { mount } from "@vue/test-utils";
-import { reactive } from "vue";
 import { describe, expect, it } from "vitest";
-import type { OrielFormContext } from "@/index";
-import { orielFormKey } from "@/index";
 import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 // The lightweight OrielFormContext stub the other adapter suites use, duplicated locally by
 // convention. Every assertion reads the model value the field would submit rather than DOM
 // checked-ness.
-function makeContext(initial: Record<string, unknown> = {}) {
-    const values = reactive<Record<string, unknown>>({ ...initial });
-
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { context, values };
-}
-
-function withForm(context: OrielFormContext) {
-    return { global: { provide: { [orielFormKey]: context } } };
-}
-
 const options = [
     { value: "draft", label: "Draft" },
     { value: "reviewing", label: "In review" },
@@ -44,7 +18,7 @@ describe("the control it actually renders", () => {
     // role="group" over aria-pressed buttons, which announces a mutually
     // exclusive choice as a row of independent toggles.
     it("is a radiogroup over native radios when single", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielToggleButtons, { props: { name: "status", label: "Status", options }, ...withForm(context) });
 
         expect(wrapper.get('[data-slot="toggle-buttons"]').attributes("role")).toBe("radiogroup");
@@ -60,7 +34,7 @@ describe("the control it actually renders", () => {
     // both move under multiple(), so "radiogroup" is the single case working
     // rather than a constant.
     it("is a plain group over native checkboxes when multiple", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielToggleButtons, { props: { name: "channels", label: "Channels", options, multiple: true }, ...withForm(context) });
 
         expect(wrapper.get('[data-slot="toggle-buttons"]').attributes("role")).toBe("group");
@@ -72,7 +46,7 @@ describe("the control it actually renders", () => {
     });
 
     it("keeps the hidden input focusable rather than removing it from the tab order", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielToggleButtons, { props: { name: "status", options }, ...withForm(context) });
 
         const input = wrapper.get("input");
@@ -82,7 +56,7 @@ describe("the control it actually renders", () => {
     });
 
     it("names the group against the frame's own visible label", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielToggleButtons, { props: { name: "status", label: "Status", options }, ...withForm(context) });
 
         const labelledBy = wrapper.get('[data-slot="toggle-buttons"]').attributes("aria-labelledby");
@@ -93,7 +67,7 @@ describe("the control it actually renders", () => {
 
 describe("what it writes", () => {
     it("replaces the value on a single select", async () => {
-        const { context, values } = makeContext({ status: "draft" });
+        const { context, values } = makeStubFormContext({ status: "draft" });
         const wrapper = mount(OrielToggleButtons, { props: { name: "status", options }, ...withForm(context) });
 
         await wrapper.findAll("input")[2]!.setValue(true);
@@ -102,7 +76,7 @@ describe("what it writes", () => {
     });
 
     it("appends and removes on a multiple select", async () => {
-        const { context, values } = makeContext({ channels: ["draft"] });
+        const { context, values } = makeStubFormContext({ channels: ["draft"] });
         const wrapper = mount(OrielToggleButtons, { props: { name: "channels", options, multiple: true }, ...withForm(context) });
 
         await wrapper.findAll("input")[1]!.setValue(true);
@@ -118,7 +92,7 @@ describe("the per-option chrome", () => {
     // colour would say nothing about which one is chosen, so an unselected
     // option is an outline button whatever colour it declares.
     it("paints a colour on the selected option only", () => {
-        const { context } = makeContext({ status: "published" });
+        const { context } = makeStubFormContext({ status: "published" });
         const wrapper = mount(OrielToggleButtons, {
             props: { name: "status", options, colors: { reviewing: "warning", published: "success" } },
             ...withForm(context),
@@ -129,7 +103,7 @@ describe("the per-option chrome", () => {
     });
 
     it("draws an icon from the registry and leaves an option without one bare", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielToggleButtons, { props: { name: "status", options, icons: { published: "circle-check" } }, ...withForm(context) });
 
         expect(wrapper.get('[data-oriel-toggle-button="published"]').find("svg").exists()).toBe(true);
@@ -139,7 +113,7 @@ describe("the per-option chrome", () => {
     // hiddenButtonLabels is a visual suppression, not a removal: the word still names the button,
     // v5's own treatment.
     it("keeps the word as the accessible name when the visible label is hidden", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielToggleButtons, {
             props: { name: "status", options, icons: { published: "circle-check" }, hiddenButtonLabels: true },
             ...withForm(context),
@@ -153,7 +127,7 @@ describe("the per-option chrome", () => {
     // As in v5, and not cosmetic: a disabled element cannot show a tooltip, so disabling one that
     // carries an explanation would make it unreachable.
     it("leaves a disabled option's control enabled when it carries a tooltip", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielToggleButtons, {
             props: { name: "status", options, disabled: true, tooltips: { reviewing: "Someone is reading it." } },
             ...withForm(context),
@@ -170,7 +144,7 @@ describe("the per-option chrome", () => {
 
 describe("the layout forks", () => {
     it("lays out as a grid, an inline row, or one joined bar", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const grid = mount(OrielToggleButtons, { props: { name: "a", options, columns: 3 }, ...withForm(context) });
         const inline = mount(OrielToggleButtons, { props: { name: "b", options, inline: true }, ...withForm(context) });
         const grouped = mount(OrielToggleButtons, { props: { name: "c", options, grouped: true }, ...withForm(context) });
@@ -187,7 +161,7 @@ describe("the layout forks", () => {
 
 describe("gridDirection, fullWidth and size", () => {
     it("lays a grid across under row, and never forks the inline row or the joined bar", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const row = mount(OrielToggleButtons, { props: { name: "a", options, columns: 3, gridDirection: "row" }, ...withForm(context) });
         const single = mount(OrielToggleButtons, { props: { name: "b", options, columns: 1 }, ...withForm(context) });
         const inline = mount(OrielToggleButtons, { props: { name: "c", options, columns: 3, inline: true }, ...withForm(context) });
@@ -202,7 +176,7 @@ describe("gridDirection, fullWidth and size", () => {
     });
 
     it("hugs the word in the grid and fills the track only under fullWidth", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const hugging = mount(OrielToggleButtons, { props: { name: "a", options, columns: 3 }, ...withForm(context) });
         const filling = mount(OrielToggleButtons, { props: { name: "b", options, columns: 3, fullWidth: true }, ...withForm(context) });
 
@@ -212,7 +186,7 @@ describe("gridDirection, fullWidth and size", () => {
     });
 
     it("stretches the joined bar and the inline row under fullWidth", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const bar = mount(OrielToggleButtons, { props: { name: "a", options, grouped: true, fullWidth: true }, ...withForm(context) });
         const narrowBar = mount(OrielToggleButtons, { props: { name: "b", options, grouped: true }, ...withForm(context) });
         const row = mount(OrielToggleButtons, { props: { name: "c", options, inline: true, fullWidth: true }, ...withForm(context) });
@@ -223,7 +197,7 @@ describe("gridDirection, fullWidth and size", () => {
     });
 
     it("sizes every button from the five-step vocabulary", () => {
-        const { context } = makeContext({ a: "draft" });
+        const { context } = makeStubFormContext({ a: "draft" });
         const heights = Object.fromEntries(
             (["xs", "sm", "md", "lg", "xl"] as const).map((size) => {
                 const wrapper = mount(OrielToggleButtons, { props: { name: "a", options, size }, ...withForm(context) });

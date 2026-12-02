@@ -1,9 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { nextTick, reactive } from "vue";
-import type { OrielFormContext } from "@/index";
-import { orielFormKey } from "@/index";
+import { nextTick } from "vue";
 import OrielPhone from "@/components/OrielPhone.vue";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 /**
  * The phone field's submitted value, retired from the playground browser suite
@@ -19,20 +18,7 @@ const COUNTRIES = [
 ];
 
 function mountPhone(phone: string | null = "") {
-    const values = reactive<Record<string, unknown>>({ phone });
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
+    const { context, values } = makeStubFormContext({ phone });
     const wrapper = mount(OrielPhone, {
         props: {
             name: "phone",
@@ -40,7 +26,7 @@ function mountPhone(phone: string | null = "") {
             countries: COUNTRIES,
             defaultCountry: "NZ",
         },
-        global: { provide: { [orielFormKey as symbol]: context } },
+        ...withForm(context),
     });
 
     return {

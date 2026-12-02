@@ -1,55 +1,17 @@
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
-import { nextTick, reactive } from "vue";
+import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
-import type { OrielFormContext, OrielNode } from "@/index";
-import { OrielNodeRenderer, orielFormKey } from "@/index";
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
 import OrielKeyValue from "@/components/OrielKeyValue.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import { RadioGroup } from "@/components/ui/radio-group";
-
-function makeContext(initial: Record<string, unknown> = {}) {
-    const values = reactive<Record<string, unknown>>({ ...initial });
-    const errors: Record<string, string> = {};
-    const validated: string[] = [];
-    const blurredNames: string[] = [];
-
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: (name) => errors[name],
-        errorsFor: (name) =>
-            Object.entries(errors)
-                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
-                .map(([, message]) => message),
-        setErrors: () => {},
-        errorKeysFor: (name) =>
-            Object.entries(errors)
-                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
-                .map(([key]) => key),
-        validate: (name) => {
-            validated.push(name);
-        },
-        // The adapter reports the blur and the form decides.
-        blurred: (name) => {
-            blurredNames.push(name);
-        },
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { context, values, errors, validated, blurred: blurredNames };
-}
-
-function withForm(context: OrielFormContext) {
-    return { global: { provide: { [orielFormKey]: context } } };
-}
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 async function addRow(wrapper: VueWrapper): Promise<void> {
     const add = wrapper.findAll("button").find((button) => button.text().includes("Add row"));
@@ -58,7 +20,7 @@ async function addRow(wrapper: VueWrapper): Promise<void> {
 
 describe("OrielDatePicker adapter", () => {
     it("renders a native date input with min/max and writes the ISO value", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", minDate: "1900-01-01", maxDate: "2025-12-31" },
             ...withForm(context),
@@ -76,7 +38,7 @@ describe("OrielDatePicker adapter", () => {
     // The form decides what a blur means (see fields.test.ts); the live-field-only rule is pinned
     // in form.test.ts, where the wire tree carrying `live` exists. The adapter owes the report.
     it("reports a blur to the form under its own name", async () => {
-        const live = makeContext();
+        const live = makeStubFormContext();
         const wrapper = mount(OrielDatePicker, { props: { name: "birthday", live: true }, ...withForm(live.context) });
         await wrapper.find('[data-slot="input"]').trigger("blur");
         expect(live.blurred).toEqual(["birthday"]);
@@ -84,7 +46,7 @@ describe("OrielDatePicker adapter", () => {
 
     it("renders the declared displayFormat on the calendar trigger (ADR-0066 D2)", () => {
         // displayFormat must be read, not merely carried on the wire.
-        const { context } = makeContext({ birthday: "1990-05-01" });
+        const { context } = makeStubFormContext({ birthday: "1990-05-01" });
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false, displayFormat: "d/m/Y" },
             ...withForm(context),
@@ -96,7 +58,7 @@ describe("OrielDatePicker adapter", () => {
     it("keeps its locale default when no displayFormat is declared", () => {
         // The positive control: the assertion above is the format being applied,
         // not the trigger happening to render digits in that order.
-        const { context } = makeContext({ birthday: "1990-05-01" });
+        const { context } = makeStubFormContext({ birthday: "1990-05-01" });
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false },
             ...withForm(context),
@@ -109,7 +71,7 @@ describe("OrielDatePicker adapter", () => {
         // A native date input sanitizes a non-conforming value to "" (measured),
         // so the act of displaying one must not be what erases it. The control is
         // bound one way and only a real edit writes back.
-        const { context, values } = makeContext({ birthday: "01/05/1990" });
+        const { context, values } = makeStubFormContext({ birthday: "01/05/1990" });
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false, placeholder: "Select a date" },
             ...withForm(context),
@@ -128,7 +90,7 @@ describe("OrielDatePicker adapter", () => {
     });
 
     it("scopes color-scheme on the native input so its picker chrome follows the theme (ADR-0027 date amendment)", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDatePicker, { props: { name: "birthday" }, ...withForm(context) });
 
         const input = wrapper.find('[data-slot="input"]');
@@ -137,7 +99,7 @@ describe("OrielDatePicker adapter", () => {
     });
 
     it("elects the vendored calendar with native false and drops the native input", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false, placeholder: "Select a date" },
             ...withForm(context),
@@ -149,7 +111,7 @@ describe("OrielDatePicker adapter", () => {
     });
 
     it("names the calendar trigger from the field label even without a placeholder", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false },
             ...withForm(context),
@@ -162,7 +124,7 @@ describe("OrielDatePicker adapter", () => {
     });
 
     it("renders a calendar icon so an empty placeholder-less trigger is never blank, keeping the accessible name label-derived", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false },
             ...withForm(context),
@@ -178,7 +140,7 @@ describe("OrielDatePicker adapter", () => {
     });
 
     it("keeps the placeholder visual-only: the accessible name stays the label when both exist", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDatePicker, {
             props: { name: "birthday", label: "Birthday", native: false, placeholder: "Select a date" },
             ...withForm(context),
@@ -190,7 +152,7 @@ describe("OrielDatePicker adapter", () => {
     });
 
     it("shows the field error", () => {
-        const { context, errors } = makeContext();
+        const { context, errors } = makeStubFormContext();
         errors.birthday = "Enter a valid date.";
         const wrapper = mount(OrielDatePicker, { props: { name: "birthday" }, ...withForm(context) });
 
@@ -206,7 +168,7 @@ describe("OrielRadio adapter", () => {
     ];
 
     it("renders options, per-option descriptions, and labels the group", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielRadio, {
             props: { name: "contact", label: "Preferred contact", options, descriptions: { phone: "We may call you" } },
             ...withForm(context),
@@ -218,7 +180,7 @@ describe("OrielRadio adapter", () => {
     });
 
     it("writes the chosen value and validates on change when live", () => {
-        const { context, values, validated } = makeContext();
+        const { context, values, validated } = makeStubFormContext();
         const wrapper = mount(OrielRadio, { props: { name: "contact", options, live: true }, ...withForm(context) });
 
         wrapper.findComponent(RadioGroup).vm.$emit("update:modelValue", "phone");
@@ -228,7 +190,7 @@ describe("OrielRadio adapter", () => {
     });
 
     it("lays out inline when inline is set", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielRadio, { props: { name: "contact", options, inline: true }, ...withForm(context) });
 
         expect(wrapper.find('[data-slot="radio-group"]').classes()).toContain("flex-row");
@@ -250,7 +212,7 @@ describe("OrielCheckboxList adapter", () => {
     });
 
     it("toggles values into and out of the array and validates when live", async () => {
-        const { context, values, validated } = makeContext({ interests: [] });
+        const { context, values, validated } = makeStubFormContext({ interests: [] });
         const wrapper = mount(OrielCheckboxList, { props: { name: "interests", options, live: true }, ...withForm(context) });
 
         const boxes = wrapper.findAll('[data-slot="checkbox"]');
@@ -266,7 +228,7 @@ describe("OrielCheckboxList adapter", () => {
     });
 
     it("flows columns down each column by default, as v5's GridDirection::Column, and across rows under 'row'", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const group = (props: Record<string, unknown>) =>
             mount(OrielCheckboxList, { props: { name: "interests", label: "Interests", options, ...props }, ...withForm(context) }).get('[role="group"][aria-labelledby]').element as HTMLElement;
 
@@ -284,14 +246,14 @@ describe("OrielCheckboxList adapter", () => {
     });
 
     it("flows more than four columns per breakpoint, as v5's columns(5) from lg does", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const group = mount(OrielCheckboxList, { props: { name: "interests", label: "Interests", options, columns: { lg: 5, "2xl": 12 } }, ...withForm(context) }).get('[role="group"][aria-labelledby]').element as HTMLElement;
 
         expect([...group.classList]).toEqual(expect.arrayContaining(["columns-1", "lg:columns-5", "2xl:columns-12"]));
     });
 
     it("draws each option's description under its label and names the checkbox by it", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielCheckboxList, {
             props: { name: "interests", options, descriptions: { offers: "Discounts and promotions" } },
             ...withForm(context),
@@ -307,7 +269,7 @@ describe("OrielCheckboxList adapter", () => {
     });
 
     it("aggregates a child-key error under the field (ADR-0027 D2)", () => {
-        const { context, errors } = makeContext({ interests: ["news", "offers"] });
+        const { context, errors } = makeStubFormContext({ interests: ["news", "offers"] });
         errors["interests.1"] = "Unavailable interest.";
         const wrapper = mount(OrielCheckboxList, { props: { name: "interests", options }, ...withForm(context) });
 
@@ -320,7 +282,7 @@ describe("OrielCheckboxList adapter", () => {
     // assertion pair proves a reaction to the child key rather than a field that
     // always paints itself red.
     it("renders no error region and no invalid flag when the bag is empty", () => {
-        const { context } = makeContext({ interests: ["news"] });
+        const { context } = makeStubFormContext({ interests: ["news"] });
         const wrapper = mount(OrielCheckboxList, { props: { name: "interests", options }, ...withForm(context) });
 
         expect(wrapper.find('[data-slot="field-error"]').exists()).toBe(false);
@@ -384,7 +346,7 @@ describe("OrielTagsInput adapter", () => {
     });
 
     it("commits a pointer-clicked suggestion as a tag", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body, ...withForm(context) });
 
         await type(wrapper, "la");
@@ -396,7 +358,7 @@ describe("OrielTagsInput adapter", () => {
     });
 
     it("commits typed free text on Enter, preserving a value that is not a suggestion", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue"] }, attachTo: document.body, ...withForm(context) });
 
         await type(wrapper, "GraphQL");
@@ -410,7 +372,7 @@ describe("OrielTagsInput adapter", () => {
     it("commits free text on a plain Enter even when the typed partial matches a suggestion", async () => {
         // The crux of the conditional-Enter glue: "la" auto-highlights "Laravel",
         // but a plain Enter (no arrow roving) commits the literal typed text.
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body, ...withForm(context) });
 
         await type(wrapper, "la");
@@ -422,7 +384,7 @@ describe("OrielTagsInput adapter", () => {
     });
 
     it("commits the highlighted suggestion when Enter follows arrow-key roving", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielTagsInput, { props: { name: "skills", suggestions: ["PHP", "Vue", "Laravel"] }, attachTo: document.body, ...withForm(context) });
 
         await type(wrapper, "la");
@@ -449,7 +411,7 @@ describe("OrielTagsInput adapter", () => {
     });
 
     it("writes the tag array and validates on change when live", async () => {
-        const { context, values, validated } = makeContext();
+        const { context, values, validated } = makeStubFormContext();
         const wrapper = mount(OrielTagsInput, { props: { name: "skills", live: true }, attachTo: document.body, ...withForm(context) });
 
         // A commit writes the shared model, which re-validates a live field.
@@ -463,7 +425,7 @@ describe("OrielTagsInput adapter", () => {
     });
 
     it("aggregates a child-key error under the field (ADR-0027 D2)", () => {
-        const { context, errors } = makeContext();
+        const { context, errors } = makeStubFormContext();
         errors["skills.1"] = "Duplicate skill.";
         const wrapper = mount(OrielTagsInput, { props: { name: "skills", default: ["PHP", "PHP"] }, ...withForm(context) });
 
@@ -474,7 +436,7 @@ describe("OrielTagsInput adapter", () => {
 
 describe("OrielKeyValue adapter", () => {
     it("seeds rows from its object value and syncs edits into the model", async () => {
-        const { context, values } = makeContext({ metadata: { role: "admin" } });
+        const { context, values } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata" }, ...withForm(context) });
 
         const keys = wrapper.findAll('[aria-label="Key"]');
@@ -486,7 +448,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("shows keyPlaceholder and valuePlaceholder in the inputs, keeping the labels as their names", () => {
-        const { context } = makeContext({ metadata: { role: "admin" } });
+        const { context } = makeStubFormContext({ metadata: { role: "admin" } });
         const placed = mount(OrielKeyValue, {
             props: { name: "metadata", keyLabel: "Field", valueLabel: "Content", keyPlaceholder: "e.g. role", valuePlaceholder: "e.g. admin" },
             ...withForm(context),
@@ -503,7 +465,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("adds and removes rows", async () => {
-        const { context } = makeContext({ metadata: { role: "admin" } });
+        const { context } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, {
             props: { name: "metadata", addActionLabel: "Add row", translations: { remove: "Remove row" } },
             ...withForm(context),
@@ -517,7 +479,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("scopes a duplicate key to the offending row and keeps it out of the model", async () => {
-        const { context, values } = makeContext({ metadata: { role: "admin" } });
+        const { context, values } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, {
             props: { name: "metadata", addActionLabel: "Add row", translations: { duplicate: "Keys must be unique." } },
             ...withForm(context),
@@ -542,7 +504,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("reorders rows with the arrow keys when reorderable", async () => {
-        const { context, values } = makeContext({ metadata: { a: "1", b: "2" } });
+        const { context, values } = makeStubFormContext({ metadata: { a: "1", b: "2" } });
         const wrapper = mount(OrielKeyValue, {
             props: { name: "metadata", reorderable: true, translations: { reorder: "Reorder row" } },
             ...withForm(context),
@@ -556,7 +518,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
-        const { context, values } = makeContext({ metadata: { a: "1", b: "2", c: "3" } });
+        const { context, values } = makeStubFormContext({ metadata: { a: "1", b: "2", c: "3" } });
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata", reorderable: true }, attachTo: document.body, ...withForm(context) });
 
         await nextTick();
@@ -588,7 +550,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("aggregates a child-key error under the field (ADR-0027 D2)", () => {
-        const { context, errors } = makeContext({ metadata: { role: "x" } });
+        const { context, errors } = makeStubFormContext({ metadata: { role: "x" } });
         errors["metadata.role"] = "Invalid role.";
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata" }, ...withForm(context) });
 
@@ -599,7 +561,7 @@ describe("OrielKeyValue adapter", () => {
     // editable and both buttons render with no props set: the positive control every suppression
     // below needs.
     it("defaults editableKeys, editableValues, addable, and deletable all to true when absent from the wire", () => {
-        const { context } = makeContext({ metadata: { role: "admin" } });
+        const { context } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata" }, ...withForm(context) });
 
         expect(wrapper.find('[aria-label="Key"]').attributes("readonly")).toBeUndefined();
@@ -609,7 +571,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("renders a locked key as readonly rather than disabled, keeping it focusable and announced", async () => {
-        const { context, values } = makeContext({ metadata: { role: "admin" } });
+        const { context, values } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata", editableKeys: false }, ...withForm(context) });
 
         const key = wrapper.find('[aria-label="Key"]');
@@ -627,7 +589,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("renders a locked value as readonly rather than disabled", () => {
-        const { context } = makeContext({ metadata: { role: "admin" } });
+        const { context } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, { props: { name: "metadata", editableValues: false }, ...withForm(context) });
 
         const value = wrapper.find('[aria-label="Value"]');
@@ -639,7 +601,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("drops the add-row button entirely when addable is false, even with rows already present", () => {
-        const { context } = makeContext({ metadata: { role: "admin" } });
+        const { context } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, {
             props: { name: "metadata", addable: false, addActionLabel: "Add row" },
             ...withForm(context),
@@ -651,7 +613,7 @@ describe("OrielKeyValue adapter", () => {
     });
 
     it("drops the per-row remove button entirely when deletable is false, even with rows already present", () => {
-        const { context } = makeContext({ metadata: { role: "admin" } });
+        const { context } = makeStubFormContext({ metadata: { role: "admin" } });
         const wrapper = mount(OrielKeyValue, {
             props: { name: "metadata", deletable: false, translations: { remove: "Remove row" } },
             ...withForm(context),
@@ -666,7 +628,7 @@ describe("OrielKeyValue adapter", () => {
 // FieldLabel stays in the DOM naming the group via aria-labelledby and only goes visually sr-only.
 describe("hiddenLabel on a group-label field", () => {
     it("applies to date picker, radio, checkbox list, tags input, and key value", () => {
-        const { context } = makeContext({ metadata: { role: "admin" } });
+        const { context } = makeStubFormContext({ metadata: { role: "admin" } });
         const radioOptions = [{ value: "email", label: "Email" }];
         const checkboxOptions = [{ value: "news", label: "News" }];
 
@@ -692,7 +654,7 @@ describe("hiddenLabel on a group-label field", () => {
     });
 
     it("leaves the group label visible without the flag", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielRadio, {
             props: { name: "contact", label: "Preferred contact", options: [{ value: "email", label: "Email" }] },
             ...withForm(context),

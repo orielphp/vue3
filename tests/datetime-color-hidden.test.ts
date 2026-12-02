@@ -1,6 +1,5 @@
 // The leaf fields: date-time-picker, time-picker, color-picker, hidden.
 import { mount } from "@vue/test-utils";
-import { reactive } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
@@ -19,64 +18,16 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import type { OrielFormContext, OrielNode } from "@/index";
-import { OrielNodeRenderer, orielFormKey } from "@/index";
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
 import OrielColorPicker from "@/components/OrielColorPicker.vue";
 import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
 import OrielHidden from "@/components/OrielHidden.vue";
 import OrielTimePicker from "@/components/OrielTimePicker.vue";
 import { formatColor, parseColor, toColorFormat, toSwatchHex } from "@/lib/colorFormat";
-import {
-    composeStorage,
-    composeTime,
-    datePartOf,
-    nativeTimeStep,
-    splitTime,
-    storageShape,
-    timePartOf,
-    toNativeDateTime,
-    toStorage,
-} from "@/lib/temporalFields";
+import { composeStorage, composeTime, datePartOf, nativeTimeStep, splitTime, storageShape, timePartOf, toNativeDateTime, toStorage } from "@/lib/temporalFields";
 import type { StubForm } from "./oriel-form-stub";
-
-function makeContext(initial: Record<string, unknown> = {}) {
-    const values = reactive<Record<string, unknown>>({ ...initial });
-    const errors: Record<string, string> = {};
-    const validated: string[] = [];
-    const blurredNames: string[] = [];
-
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: (name) => errors[name],
-        errorsFor: (name) =>
-            Object.entries(errors)
-                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
-                .map(([, message]) => message),
-        setErrors: () => {},
-        errorKeysFor: (name) =>
-            Object.entries(errors)
-                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
-                .map(([key]) => key),
-        validate: (name) => {
-            validated.push(name);
-        },
-        // The adapter reports the blur and the form decides.
-        blurred: (name) => {
-            blurredNames.push(name);
-        },
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { context, values, errors, validated, blurred: blurredNames };
-}
-
-function withForm(context: OrielFormContext) {
-    return { global: { provide: { [orielFormKey]: context } } };
-}
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 function currentForm(): StubForm {
     return hoisted.forms[hoisted.forms.length - 1] as StubForm;
@@ -222,7 +173,7 @@ describe("OrielDateTimePicker adapter", () => {
         // `?? true` fallback would read this node as native(false) and render the
         // calendar instead. Mounted through the node renderer, which is what
         // filters wire props in production, so the prop really is absent.
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const node: OrielNode = { type: "date-time-picker", props: { name: "appointment", label: "Appointment" } };
         const wrapper = mount(OrielNodeRenderer, { props: { node }, ...withForm(context) });
 
@@ -231,7 +182,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("shows seconds when the wire omits the seconds flag, and hides them when it sends false", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const shown = mount(OrielNodeRenderer, {
             props: { node: { type: "date-time-picker", props: { name: "appointment" } } as OrielNode },
             ...withForm(context),
@@ -248,7 +199,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("derives the native step from the wire's step tuners", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", seconds: false, minutesStep: 15 },
             ...withForm(context),
@@ -258,7 +209,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("widens a date-only min/max to the whole day the native control demands", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", minDate: "2026-01-01", maxDate: "2026-12-31" },
             ...withForm(context),
@@ -271,7 +222,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("normalises a native write into the declared storage shape", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment", seconds: false }, ...withForm(context) });
 
         // What a datetime-local input hands back with its seconds spinner hidden: T-separated and
@@ -285,7 +236,7 @@ describe("OrielDateTimePicker adapter", () => {
     it("writes the T separator when the format declares it, over the same native readback", async () => {
         // The separator is this field's free axis, and the wire carries the format only because it
         // diverges from the derivation.
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", format: "Y-m-d\\TH:i:s" },
             ...withForm(context),
@@ -300,7 +251,7 @@ describe("OrielDateTimePicker adapter", () => {
     it("shows a stored value in the native control's own format without rewriting it", async () => {
         // The projection is one way: the input needs T-separated, while state stays
         // space-separated until a real edit.
-        const { context, values } = makeContext({ appointment: "2026-03-04 10:30:00" });
+        const { context, values } = makeStubFormContext({ appointment: "2026-03-04 10:30:00" });
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment" }, ...withForm(context) });
         await wrapper.vm.$nextTick();
 
@@ -314,7 +265,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("renders the declared displayFormat on the calendar trigger (ADR-0066 D2)", () => {
-        const { context } = makeContext({ appointment: "2026-03-04 10:30:00" });
+        const { context } = makeStubFormContext({ appointment: "2026-03-04 10:30:00" });
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", label: "Appointment", native: false, displayFormat: "d/m/Y H:i" },
             ...withForm(context),
@@ -325,7 +276,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("keeps its locale default when no displayFormat is declared", () => {
-        const { context } = makeContext({ appointment: "2026-03-04 10:30:00" });
+        const { context } = makeStubFormContext({ appointment: "2026-03-04 10:30:00" });
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", label: "Appointment", native: false },
             ...withForm(context),
@@ -336,7 +287,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("scopes color-scheme on the native input so its picker chrome follows the theme", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment" }, ...withForm(context) });
 
         const input = wrapper.find('[data-slot="input"]');
@@ -345,7 +296,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("elects the vendored calendar on native false, naming the trigger from the field label", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", label: "Appointment", native: false, placeholder: "Select a date and time" },
             ...withForm(context),
@@ -360,8 +311,8 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("shows the date and the time on the vendored trigger, to the field's own seconds granularity", () => {
-        const withSeconds = makeContext({ appointment: "2026-03-04T10:30:45" });
-        const trigger = (context: ReturnType<typeof makeContext>, seconds: boolean) =>
+        const withSeconds = makeStubFormContext({ appointment: "2026-03-04T10:30:45" });
+        const trigger = (context: ReturnType<typeof makeStubFormContext>, seconds: boolean) =>
             mount(OrielDateTimePicker, {
                 props: { name: "appointment", label: "Appointment", native: false, seconds },
                 ...withForm(context.context),
@@ -370,13 +321,13 @@ describe("OrielDateTimePicker adapter", () => {
                 .text();
 
         expect(trigger(withSeconds, true)).toContain("10:30:45");
-        expect(trigger(makeContext({ appointment: "2026-03-04T10:30:45" }), false)).toContain("10:30");
-        expect(trigger(makeContext({ appointment: "2026-03-04T10:30:45" }), false)).not.toContain("10:30:45");
+        expect(trigger(makeStubFormContext({ appointment: "2026-03-04T10:30:45" }), false)).toContain("10:30");
+        expect(trigger(makeStubFormContext({ appointment: "2026-03-04T10:30:45" }), false)).not.toContain("10:30:45");
     });
 
     it("puts the calendar and the time units in one panel, with the seconds unit under the field's own flag", async () => {
-        const shown = makeContext();
-        const hidden = makeContext();
+        const shown = makeStubFormContext();
+        const hidden = makeStubFormContext();
         // Absent seconds again, this time through the renderer's prop filtering.
         const withSeconds = mount(OrielNodeRenderer, {
             props: { node: { type: "date-time-picker", props: { name: "appointment", native: false } } as OrielNode },
@@ -403,7 +354,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("parks a time entered before a date, and hands it back when a date arrives", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", native: false, seconds: false },
             ...withForm(context),
@@ -431,7 +382,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("composes the date already in the value with a time written in the panel", async () => {
-        const { context, values } = makeContext({ appointment: "2026-03-04T10:30:00" });
+        const { context, values } = makeStubFormContext({ appointment: "2026-03-04T10:30:00" });
         const wrapper = mount(OrielDateTimePicker, {
             props: { name: "appointment", native: false, seconds: false },
             ...withForm(context),
@@ -451,13 +402,13 @@ describe("OrielDateTimePicker adapter", () => {
     // The form decides what a blur means (see fields.test.ts); the live-field-only rule is pinned
     // in form.test.ts. The adapter owes the report and decides nothing.
     it("reports a blur to the form under its own name, and decides nothing", async () => {
-        const live = makeContext();
+        const live = makeStubFormContext();
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment", live: true }, ...withForm(live.context) });
         await wrapper.find('[data-slot="input"]').trigger("blur");
 
         expect(live.blurred).toEqual(["appointment"]);
 
-        const quiet = makeContext();
+        const quiet = makeStubFormContext();
         const other = mount(OrielDateTimePicker, { props: { name: "appointment" }, ...withForm(quiet.context) });
         await other.find('[data-slot="input"]').trigger("blur");
 
@@ -466,7 +417,7 @@ describe("OrielDateTimePicker adapter", () => {
     });
 
     it("shows the field error", () => {
-        const { context, errors } = makeContext();
+        const { context, errors } = makeStubFormContext();
         errors.appointment = "Enter a valid date and time.";
         const wrapper = mount(OrielDateTimePicker, { props: { name: "appointment" }, ...withForm(context) });
 
@@ -479,7 +430,7 @@ describe("OrielTimePicker adapter", () => {
     it("renders the native time control when the wire omits the native flag", () => {
         // v5's DEFAULT rendering for this field, so the absent-boolean trap here
         // would replace the default rather than an edge case.
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const node: OrielNode = { type: "time-picker", props: { name: "slot", label: "Time slot" } };
         const wrapper = mount(OrielNodeRenderer, { props: { node }, ...withForm(context) });
 
@@ -488,7 +439,7 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("shows seconds when the wire omits the seconds flag, and hides them when it sends false", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const shown = mount(OrielNodeRenderer, {
             props: { node: { type: "time-picker", props: { name: "slot" } } as OrielNode },
             ...withForm(context),
@@ -503,14 +454,14 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("derives the native step from the wire's step tuners", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, { props: { name: "slot", seconds: false, minutesStep: 15 }, ...withForm(context) });
 
         expect(wrapper.find('[data-slot="input"]').attributes("step")).toBe("900");
     });
 
     it("normalises a native write into the declared storage shape", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, { props: { name: "slot", seconds: false }, ...withForm(context) });
 
         // What a time input hands back with its seconds spinner hidden. Under
@@ -524,7 +475,7 @@ describe("OrielTimePicker adapter", () => {
         // The positive control for the assertion above: `H:i` is not simply what seconds(false)
         // produces. Core permits seconds(false) beside format('H:i:s'), a control editing to the
         // minute over a column that wants three components, and the format is authoritative.
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", seconds: false, format: "H:i:s" },
             ...withForm(context),
@@ -537,14 +488,14 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("scopes color-scheme on the native input so its picker chrome follows the theme", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, { props: { name: "slot" }, ...withForm(context) });
 
         expect(wrapper.find('[data-slot="input"]').classes()).toContain("dark:scheme-dark");
     });
 
     it("renders the unit inputs and no calendar on native false", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", label: "Time slot", native: false },
             ...withForm(context),
@@ -566,7 +517,7 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("drops the seconds input when the field hides seconds", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", label: "Time slot", native: false, seconds: false },
             ...withForm(context),
@@ -578,7 +529,7 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("carries each unit's step onto its own input", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", native: false, hoursStep: 2, minutesStep: 15, secondsStep: 5 },
             ...withForm(context),
@@ -588,7 +539,7 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("writes a whole stored value from a single unit, and reads the units back out of it", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", label: "Time slot", native: false, seconds: false },
             ...withForm(context),
@@ -606,7 +557,7 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("drops a stale seconds component rather than carrying it into a stored value that has none", async () => {
-        const { context, values } = makeContext({ slot: "09:05:45" });
+        const { context, values } = makeStubFormContext({ slot: "09:05:45" });
         const wrapper = mount(OrielTimePicker, {
             props: { name: "slot", native: false, seconds: false },
             ...withForm(context),
@@ -620,7 +571,7 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("marks every unit input invalid so the whole value reads as the failure it is", () => {
-        const { context, errors } = makeContext();
+        const { context, errors } = makeStubFormContext();
         errors.slot = "Choose a time slot.";
         const wrapper = mount(OrielTimePicker, { props: { name: "slot", native: false }, ...withForm(context) });
 
@@ -632,7 +583,7 @@ describe("OrielTimePicker adapter", () => {
     });
 
     it("validates on a unit write when live", async () => {
-        const live = makeContext();
+        const live = makeStubFormContext();
         const wrapper = mount(OrielTimePicker, { props: { name: "slot", native: false, live: true }, ...withForm(live.context) });
 
         await wrapper.findAll('input[type="number"]')[0]!.setValue("9");
@@ -643,7 +594,7 @@ describe("OrielTimePicker adapter", () => {
 
 describe("OrielColorPicker adapter", () => {
     it("holds the colour string in a text input beside a native swatch showing it", () => {
-        const { context } = makeContext({ brand_color: "rgba(15, 23, 42, 0.9)" });
+        const { context } = makeStubFormContext({ brand_color: "rgba(15, 23, 42, 0.9)" });
         const wrapper = mount(OrielColorPicker, {
             props: { name: "brand_color", label: "Brand color", format: "rgba" },
             ...withForm(context),
@@ -656,7 +607,7 @@ describe("OrielColorPicker adapter", () => {
     });
 
     it("names the swatch, which the field label cannot: it is a second control in one field", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const labelled = mount(OrielColorPicker, { props: { name: "brand_color", label: "Brand color" }, ...withForm(context) });
         const bare = mount(OrielColorPicker, { props: { name: "brand_color" }, ...withForm(context) });
 
@@ -666,7 +617,7 @@ describe("OrielColorPicker adapter", () => {
     });
 
     it("writes the DECLARED format from the swatch, never raw hex, and keeps the alpha already in the value", async () => {
-        const { context, values } = makeContext({ brand_color: "rgba(15, 23, 42, 0.9)" });
+        const { context, values } = makeStubFormContext({ brand_color: "rgba(15, 23, 42, 0.9)" });
         const wrapper = mount(OrielColorPicker, {
             props: { name: "brand_color", format: "rgba" },
             ...withForm(context),
@@ -680,8 +631,8 @@ describe("OrielColorPicker adapter", () => {
     });
 
     it("writes hex from the swatch when hex is the declared format, including the absent-format default", async () => {
-        const declared = makeContext();
-        const absent = makeContext();
+        const declared = makeStubFormContext();
+        const absent = makeStubFormContext();
         const withFormat = mount(OrielColorPicker, { props: { name: "c", format: "hex" }, ...withForm(declared.context) });
         const withoutFormat = mount(OrielColorPicker, { props: { name: "c" }, ...withForm(absent.context) });
 
@@ -693,8 +644,8 @@ describe("OrielColorPicker adapter", () => {
     });
 
     it("writes hsl and rgb from the swatch in those formats", async () => {
-        const hsl = makeContext();
-        const rgb = makeContext();
+        const hsl = makeStubFormContext();
+        const rgb = makeStubFormContext();
         await mount(OrielColorPicker, { props: { name: "c", format: "hsl" }, ...withForm(hsl.context) })
             .find('[data-slot="color-swatch"]')
             .setValue("#ff0000");
@@ -707,7 +658,7 @@ describe("OrielColorPicker adapter", () => {
     });
 
     it("lets the text input write the format's own spelling verbatim", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielColorPicker, { props: { name: "c", format: "rgba" }, ...withForm(context) });
 
         await wrapper.find('input[data-slot="input"]').setValue("rgba(1, 2, 3, 0.25)");
@@ -716,7 +667,7 @@ describe("OrielColorPicker adapter", () => {
     });
 
     it("shows the field error", () => {
-        const { context, errors } = makeContext();
+        const { context, errors } = makeStubFormContext();
         errors.c = "Enter a colour.";
         const wrapper = mount(OrielColorPicker, { props: { name: "c" }, ...withForm(context) });
 
@@ -743,7 +694,7 @@ describe("OrielHidden adapter", () => {
     });
 
     it("follows the form's value for its name", () => {
-        const { context } = makeContext({ token: "from-the-form" });
+        const { context } = makeStubFormContext({ token: "from-the-form" });
         const wrapper = mount(OrielHidden, { props: { name: "token", default: "csrf-abc123" }, ...withForm(context) });
 
         expect((wrapper.find('input[type="hidden"]').element as HTMLInputElement).value).toBe("from-the-form");
@@ -769,7 +720,7 @@ describe("OrielHidden adapter", () => {
     });
 
     it("takes no grid cell: the item wrapper that would be the grid item is skipped", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielNodeRenderer, {
             props: {
                 node: {
@@ -805,7 +756,7 @@ describe("OrielHidden adapter", () => {
     });
 
     it("takes no flex slot either, for the same reason", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielNodeRenderer, {
             props: {
                 node: {

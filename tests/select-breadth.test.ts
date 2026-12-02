@@ -27,10 +27,9 @@ vi.mock("@inertiajs/vue3", () => ({
     usePage: () => ({ props: {} }),
 }));
 
-import type { OrielFormContext } from "@/index";
-import { orielFormKey } from "@/index";
 import OrielSelect from "@/components/OrielSelect.vue";
 import { tolerantPairs } from "@/composables/orielAsyncOptions";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 const chrome = {
     search_prompt: "Start typing to search…",
@@ -45,35 +44,7 @@ const options = [
     { value: "gb", label: "United Kingdom" },
 ];
 
-function makeContext(seed: Record<string, unknown> = {}) {
-    const values: Record<string, unknown> = { ...seed };
-    const validated: string[] = [];
-
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: (name) => {
-            validated.push(name);
-        },
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { context, values, validated };
-}
-
-function withForm(context: OrielFormContext) {
-    // attachTo: the combobox's open-on-click listener binds to a real DOM node,
-    // so the component must live in the document (the same reason the browser
-    // suite sees focus-open work).
-    return { attachTo: document.body, global: { provide: { [orielFormKey]: context } } };
-}
+const mountWith = (context: Parameters<typeof withForm>[0]) => withForm(context, { attachTo: document.body });
 
 beforeEach(() => {
     hoisted.httpGet.mockClear();
@@ -92,10 +63,10 @@ async function openCombobox(wrapper: ReturnType<typeof mount>): Promise<void> {
 
 describe("the searchable single combobox", () => {
     it("renders the combobox instead of the listbox and filters static options client-side", async () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "country", label: "Country", options, searchable: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
@@ -114,10 +85,10 @@ describe("the searchable single combobox", () => {
     });
 
     it("shows the localized no-results copy when the filter excludes everything", async () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "country", options, searchable: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await openCombobox(wrapper);
@@ -128,10 +99,10 @@ describe("the searchable single combobox", () => {
     });
 
     it("binds a picked option into form state", async () => {
-        const { context, values } = makeContext();
+        const { context, values } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "country", options, searchable: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await openCombobox(wrapper);
@@ -143,7 +114,7 @@ describe("the searchable single combobox", () => {
 
 describe("the edit-value guarantee (ADR-0031 D5)", () => {
     it("renders the selectedOptions label for a prefilled value with zero fetches", async () => {
-        const { context } = makeContext({ owner: 7 });
+        const { context } = makeStubFormContext({ owner: 7 });
         const wrapper = mount(OrielSelect, {
             props: {
                 name: "owner",
@@ -155,7 +126,7 @@ describe("the edit-value guarantee (ADR-0031 D5)", () => {
                 selectedOptions: [{ value: 7, label: "Amara Okafor" }],
                 translations: chrome,
             },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await nextTick();
@@ -168,7 +139,7 @@ describe("the edit-value guarantee (ADR-0031 D5)", () => {
     // searched for it a second later.
     it("never searches for the label it was prefilled with, and still searches what is typed", async () => {
         vi.useFakeTimers();
-        const { context } = makeContext({ owner: 7 });
+        const { context } = makeStubFormContext({ owner: 7 });
         const wrapper = mount(OrielSelect, {
             props: {
                 name: "owner",
@@ -179,7 +150,7 @@ describe("the edit-value guarantee (ADR-0031 D5)", () => {
                 selectedOptions: [{ value: 7, label: "Amara Okafor" }],
                 translations: chrome,
             },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await nextTick();
@@ -199,14 +170,14 @@ describe("the edit-value guarantee (ADR-0031 D5)", () => {
     it("never searches for the label a pick writes back", async () => {
         vi.useFakeTimers();
         const values = reactive<Record<string, unknown>>({});
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         context.value = (name) => values[name];
         context.setValue = (name, value) => {
             values[name] = value;
         };
         const wrapper = mount(OrielSelect, {
             props: { name: "country", options, optionsUrl: "/opts", translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await openCombobox(wrapper);
@@ -219,10 +190,10 @@ describe("the edit-value guarantee (ADR-0031 D5)", () => {
     });
 
     it("falls back to the raw value when no pair resolves it", async () => {
-        const { context } = makeContext({ owner: 9 });
+        const { context } = makeStubFormContext({ owner: 9 });
         const wrapper = mount(OrielSelect, {
             props: { name: "owner", options: [], default: 9, searchable: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await nextTick();
@@ -233,10 +204,10 @@ describe("the edit-value guarantee (ADR-0031 D5)", () => {
 
 describe("the multiple chips combobox (ADR-0031 D4)", () => {
     it("renders a chip per selected value with the interpolated remove aria, and removes on click", async () => {
-        const { context, values } = makeContext({ countries: ["us", "gb"] });
+        const { context, values } = makeStubFormContext({ countries: ["us", "gb"] });
         const wrapper = mount(OrielSelect, {
             props: { name: "countries", options, multiple: true, default: ["us", "gb"], translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         const chips = wrapper.findAll("[data-oriel-select-chip]");
@@ -251,10 +222,10 @@ describe("the multiple chips combobox (ADR-0031 D4)", () => {
     });
 
     it("hides chosen options from the open list and adds a picked option to the array", async () => {
-        const { context, values } = makeContext({ countries: ["us"] });
+        const { context, values } = makeStubFormContext({ countries: ["us"] });
         const wrapper = mount(OrielSelect, {
             props: { name: "countries", options, multiple: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await openCombobox(wrapper);
@@ -268,10 +239,10 @@ describe("the multiple chips combobox (ADR-0031 D4)", () => {
     });
 
     it("removes the last chip on Backspace with an empty query", async () => {
-        const { context, values } = makeContext({ countries: ["us", "gb"] });
+        const { context, values } = makeStubFormContext({ countries: ["us", "gb"] });
         const wrapper = mount(OrielSelect, {
             props: { name: "countries", options, multiple: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await wrapper.find("input").trigger("keydown", { key: "Backspace" });
@@ -283,10 +254,10 @@ describe("the multiple chips combobox (ADR-0031 D4)", () => {
     });
 
     it("revalidates a live multiple select on every commit", async () => {
-        const { context, validated } = makeContext({ countries: ["us"] });
+        const { context, validated } = makeStubFormContext({ countries: ["us"] });
         const wrapper = mount(OrielSelect, {
             props: { name: "countries", options, multiple: true, live: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await wrapper.find("[data-oriel-select-chip] button").trigger("click");
@@ -299,10 +270,10 @@ describe("the async options contract (ADR-0031 D1/D3)", () => {
         vi.useFakeTimers();
         hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 2, label: "Design" }]));
 
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "team", optionsUrl: "/teams/options", searchDebounce: 300, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await wrapper.find("input").trigger("click");
@@ -335,10 +306,10 @@ describe("the async options contract (ADR-0031 D1/D3)", () => {
         vi.useFakeTimers();
         hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: "x", label: "Endpoint hit" }]));
 
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "team", options, optionsUrl: "/teams/options", translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await wrapper.find("input").trigger("click");
@@ -360,10 +331,10 @@ describe("the async options contract (ADR-0031 D1/D3)", () => {
         vi.useFakeTimers();
         hoisted.httpGet.mockImplementation(() => Promise.resolve([]));
 
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "team", optionsUrl: "/teams/options", translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         await wrapper.find("input").trigger("click");
@@ -410,10 +381,10 @@ describe("malformed response tolerance (ADR-0031 D3)", () => {
 
 describe("tolerance and the plain mode", () => {
     it("keeps the plain listbox when no breadth prop is set", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "country", options },
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         expect(wrapper.find('[data-slot="select-trigger"]').exists()).toBe(true);
@@ -421,10 +392,10 @@ describe("tolerance and the plain mode", () => {
     });
 
     it("tolerates unknown props on the node", () => {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
         const wrapper = mount(OrielSelect, {
             props: { name: "country", options, searchable: true, mysteryProp: "ignored" } as never,
-            ...withForm(context),
+            ...mountWith(context),
         });
 
         expect(wrapper.find("[data-oriel-select-combobox]").exists()).toBe(true);
@@ -445,11 +416,11 @@ describe("async options failures (ADR-0035 Part B)", () => {
     }
 
     function mountAsyncSelect() {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
 
         return mount(OrielSelect, {
             props: { name: "team", options, optionsUrl: "/teams/options", translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
     }
 
@@ -526,11 +497,11 @@ describe("lazyOptions (ADR-0061 D1)", () => {
     });
 
     function mountLazy(lazy: boolean) {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
 
         return mount(OrielSelect, {
             props: { name: "team", optionsUrl: "/teams/options", lazyOptions: lazy, searchable: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
     }
 
@@ -680,11 +651,11 @@ describe("lazyOptions (ADR-0061 D1)", () => {
 // not.
 describe("two mounts on one page (the duplicate-id hazard)", () => {
     function mountLazyAt(url: string) {
-        const { context } = makeContext();
+        const { context } = makeStubFormContext();
 
         return mount(OrielSelect, {
             props: { name: "team", optionsUrl: url, lazyOptions: true, searchable: true, translations: chrome },
-            ...withForm(context),
+            ...mountWith(context),
         });
     }
 
@@ -737,8 +708,8 @@ describe("a discriminated optionsUrl (MorphToSelect)", () => {
         const props = morphKeyProps();
         expect(props.optionsUrl).toBe("/tasks/options/assignable_id?type=project");
 
-        const { context } = makeContext();
-        const wrapper = mount(OrielSelect, { props, ...withForm(context) });
+        const { context } = makeStubFormContext();
+        const wrapper = mount(OrielSelect, { props, ...mountWith(context) });
 
         await openCombobox(wrapper);
         await wrapper.find("input").setValue("ap");
@@ -764,8 +735,8 @@ describe("a discriminated optionsUrl (MorphToSelect)", () => {
         vi.useFakeTimers();
         hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 3, label: "Apollo" }]));
 
-        const { context } = makeContext();
-        const wrapper = mount(OrielSelect, { props: { ...morphKeyProps(), optionsUrl: undefined, options: [{ value: 1, label: "Platform" }] }, ...withForm(context) });
+        const { context } = makeStubFormContext();
+        const wrapper = mount(OrielSelect, { props: { ...morphKeyProps(), optionsUrl: undefined, options: [{ value: 1, label: "Platform" }] }, ...mountWith(context) });
 
         await openCombobox(wrapper);
         await wrapper.find("input").setValue("ap");
@@ -794,8 +765,8 @@ describe("a discriminated optionsUrl (MorphToSelect)", () => {
     it("makes no request once the round trip drops the url for an embedded type", async () => {
         vi.useFakeTimers();
 
-        const { context } = makeContext();
-        const wrapper = mount(OrielSelect, { props: { ...morphKeyProps(), options: [{ value: 1, label: "Platform" }] }, ...withForm(context) });
+        const { context } = makeStubFormContext();
+        const wrapper = mount(OrielSelect, { props: { ...morphKeyProps(), options: [{ value: 1, label: "Platform" }] }, ...mountWith(context) });
 
         await wrapper.setProps({ optionsUrl: undefined });
         await openCombobox(wrapper);

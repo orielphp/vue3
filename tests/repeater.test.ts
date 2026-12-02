@@ -1,18 +1,12 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
 import { describe, expect, it } from "vitest";
-import { nextTick, reactive } from "vue";
+import { nextTick } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
-import {
-    orphanedErrorKeys,
-    precognitionPatterns,
-    routeErrorKey,
-    submittedKeyFor,
-    templateNameFor,
-    withIndex,
-} from "@/lib/itemFields";
+import { orielFormKey } from "@/composables/orielForm";
+import { orphanedErrorKeys, precognitionPatterns, routeErrorKey, submittedKeyFor, templateNameFor, withIndex } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
+import { makeStubForm, type StubFormContext } from "./oriel-form-context";
 
 /**
  * Renderer half of the repeater. The behaviour this design exists for is in
@@ -51,90 +45,7 @@ function repeaterNode(rows: Array<Record<string, string>> = [{}]): OrielNode {
     };
 }
 
-interface StubForm extends OrielFormContext {
-    state: Record<string, unknown>;
-    errors: Record<string, string>;
-    submit: () => void;
-    beforeSubmit: Array<() => void>;
-}
-
-/**
- * A form context that behaves like the real one in the two ways that matter: it
- * holds flat state by key, and it runs the registered before-submit callbacks
- * when a submit leaves. `submit()` is what makes the snapshot happen, so a test
- * that reorders WITHOUT calling it is testing the wrong thing.
- */
-function stubForm(): StubForm {
-    const state: Record<string, unknown> = {};
-    // Reactive, because Inertia's own errors object is: a field-level error that
-    // arrives while nothing else changes has to invalidate the computed reading
-    // it, and a plain object would let that pass only by accident of a rerender.
-    const errors = reactive<Record<string, string>>({});
-    const beforeSubmit: Array<() => void> = [];
-
-    return {
-        state,
-        errors,
-        submit: () => beforeSubmit.forEach((callback) => callback()),
-        value: (name) => state[name],
-        setValue: (name, value) => {
-            state[name] = value;
-        },
-        errorFor: (name) => errors[name],
-        errorsFor: (name) => {
-            const result: string[] = [];
-
-            if (errors[name] !== undefined) {
-                result.push(errors[name]);
-            }
-
-            for (const [key, message] of Object.entries(errors)) {
-                if (key.startsWith(`${name}.`)) {
-                    result.push(message);
-                }
-            }
-
-            return result;
-        },
-        // The same prefix fold as errorsFor, answering with the KEYS. Routing an
-        // error back to the item that produced it needs the key: the message on
-        // its own cannot say which index the server used.
-        setErrors: () => {},
-        errorKeysFor: (name) => {
-            const result: string[] = [];
-
-            if (errors[name] !== undefined) {
-                result.push(name);
-            }
-
-            for (const key of Object.keys(errors)) {
-                if (key.startsWith(`${name}.`)) {
-                    result.push(key);
-                }
-            }
-
-            return result;
-        },
-        // A real bag drop, because removing a row mutates the bag rather than reading it, and a
-        // stub that only pretended to clear would leave every downstream matcher's test asserting
-        // nothing.
-        clearErrors: (keys) => {
-            for (const key of keys) {
-                delete errors[key];
-            }
-        },
-        validate: () => undefined,
-        validateOnly: () => undefined,
-        beforeSubmit,
-        onBeforeSubmit: (callback) => {
-            beforeSubmit.push(callback);
-
-            return () => void beforeSubmit.splice(beforeSubmit.indexOf(callback), 1);
-        },
-    };
-}
-
-function mountRepeater(node: OrielNode = repeaterNode(), form = stubForm(), options: { attachTo?: Element } = {}) {
+function mountRepeater(node: OrielNode = repeaterNode(), form = makeStubForm(), options: { attachTo?: Element } = {}) {
     return {
         form,
         wrapper: mount(OrielNodeRenderer, {
@@ -340,7 +251,7 @@ describe("the payload the form submits", () => {
 });
 
 describe("index-stable error routing (N2)", () => {
-    function failOn(form: StubForm, key: string, message: string): void {
+    function failOn(form: StubFormContext, key: string, message: string): void {
         form.submit();
         form.errors[key] = message;
     }
@@ -630,7 +541,7 @@ describe("the guards and the chrome", () => {
      * column reorder; this is the only reorder path when the pointer one is unavailable.
      */
     it("keeps focus on the grip of the item it just moved", async () => {
-        const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]), stubForm(), {
+        const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]), makeStubForm(), {
             attachTo: document.body,
         });
 
@@ -712,7 +623,7 @@ describe("the guards and the chrome", () => {
  * browser layer asserts the computed colour and this layer the reset that produces it.
  */
 describe("the invalid state a removal leaves behind", () => {
-    function failOn(form: StubForm, key: string, message: string): void {
+    function failOn(form: StubFormContext, key: string, message: string): void {
         form.submit();
         form.errors[key] = message;
     }
@@ -868,7 +779,7 @@ describe("per-row shapes", () => {
         // row whose state revealed it, and in no other.
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: conditionalRepeater([false, true]) },
-            global: { provide: { [orielFormKey as symbol]: stubForm() } },
+            global: { provide: { [orielFormKey as symbol]: makeStubForm() } },
         });
 
         await nextTick();
@@ -883,7 +794,7 @@ describe("per-row shapes", () => {
     it("takes a new shape from a reactive patch, which is when a conditional flips", async () => {
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: conditionalRepeater([false, false]) },
-            global: { provide: { [orielFormKey as symbol]: stubForm() } },
+            global: { provide: { [orielFormKey as symbol]: makeStubForm() } },
         });
 
         await nextTick();
@@ -902,7 +813,7 @@ describe("per-row shapes", () => {
     it("keeps what the reader typed when the shape changes under them", async () => {
         // Shapes only, never values: the client's rows stay the truth, because a
         // request in flight does not stop the reader typing.
-        const form = stubForm();
+        const form = makeStubForm();
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: conditionalRepeater([false, false]) },
             global: { provide: { [orielFormKey as symbol]: form } },
@@ -925,7 +836,7 @@ describe("per-row shapes", () => {
         // round trip has no expanded node until the first one happens.
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: conditionalRepeater([true, true]) },
-            global: { provide: { [orielFormKey as symbol]: stubForm() } },
+            global: { provide: { [orielFormKey as symbol]: makeStubForm() } },
         });
 
         await nextTick();
@@ -951,7 +862,7 @@ describe("per-row shapes", () => {
 describe("a live field inside an item", () => {
     it("announces its OWN name to the form, not just the array's", async () => {
         const announced: string[] = [];
-        const form = stubForm();
+        const form = makeStubForm();
         const wrapper = mount(OrielNodeRenderer, {
             props: { node: repeaterNode([{ title: "Ada" }]) },
             global: {
@@ -990,7 +901,7 @@ describe("removing an item from a field holding a live field", () => {
     }
 
     it("asks the form to re-evaluate once", async () => {
-        const form = stubForm();
+        const form = makeStubForm();
         let asked = 0;
         const { wrapper } = mountRepeater(liveTitles([{ title: "A" }, { title: "B" }]), { ...form, reevaluate: () => asked++ });
 
@@ -1002,7 +913,7 @@ describe("removing an item from a field holding a live field", () => {
     });
 
     it("asks nothing when no field in it is live", async () => {
-        const form = stubForm();
+        const form = makeStubForm();
         let asked = 0;
         const { wrapper } = mountRepeater(repeaterNode([{ title: "A" }, { title: "B" }]), { ...form, reevaluate: () => asked++ });
 
@@ -1648,7 +1559,7 @@ describe("repeater relationship identity", () => {
     it("lifts a prefilled row's key onto its item, so a clone of it claims nothing", () => {
         // A prefilled modal: the subtree was expanded with no record, so the rows, keys included,
         // arrive through the form state.
-        const form = stubForm();
+        const form = makeStubForm();
         form.state["items"] = [
             { title: "Alpha", email: "", __key: 7 },
             { title: "Beta", email: "", __key: 12 },
@@ -1670,7 +1581,7 @@ describe("repeater relationship identity", () => {
         // The real form seeds a repeater's rows from its expanded items, keyless, before the field
         // mounts, so the field adopts them; the claims must survive that adoption into the next
         // body the field commits.
-        const form = stubForm();
+        const form = makeStubForm();
         form.state["items"] = [
             { title: "", email: "" },
             { title: "", email: "" },
@@ -1721,7 +1632,7 @@ describe("the item-container flags", () => {
         return node;
     };
 
-    const titles = (form: StubForm) => (form.state.items as Array<{ title: string }>).map((row) => row.title);
+    const titles = (form: StubFormContext) => (form.state.items as Array<{ title: string }>).map((row) => row.title);
 
     it("draws the grip when the wire says nothing, reorder being on by default, and none under reorderable: false", () => {
         const on = mountRepeater(flagged({})).wrapper;
@@ -1750,7 +1661,7 @@ describe("the item-container flags", () => {
     });
 
     it("moves an item with the buttons, keeping focus on the pressed button and handing it over at the end", async () => {
-        const { form, wrapper } = mountRepeater(flagged({ reorderableWithButtons: true }), stubForm(), {
+        const { form, wrapper } = mountRepeater(flagged({ reorderableWithButtons: true }), makeStubForm(), {
             attachTo: document.body,
         });
 

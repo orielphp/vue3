@@ -1,9 +1,9 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { reactive } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
 import type { OrielNode } from "@/protocol";
+import { makeStubForm, type StubFormContext } from "./oriel-form-context";
 
 /**
  * A verdict whose evidence changed has no standing, so editing a field deletes its error keys from
@@ -17,45 +17,15 @@ import type { OrielNode } from "@/protocol";
  * flight.
  */
 
-interface StubForm extends OrielFormContext {
-    errors: Record<string, string>;
-    state: Record<string, unknown>;
-    /** Runs the registered before-submit callbacks, which is all a submit's START does. */
-    submit: () => void;
+/** A form whose error bag already holds the server's verdicts. */
+function stubForm(errors: Record<string, string>): StubFormContext {
+    const form = makeStubForm();
+    Object.assign(form.errors, errors);
+
+    return form;
 }
 
-function stubForm(errors: Record<string, string> = {}): StubForm {
-    const state: Record<string, unknown> = {};
-    const bag = reactive<Record<string, string>>({ ...errors });
-    const beforeSubmit: Array<() => void> = [];
-
-    const keysUnder = (name: string) =>
-        Object.keys(bag).filter((key) => key === name || key.startsWith(`${name}.`));
-
-    return {
-        errors: bag,
-        state,
-        submit: () => beforeSubmit.forEach((callback) => callback()),
-        value: (name) => state[name],
-        setValue: (name, value) => {
-            state[name] = value;
-        },
-        errorFor: (name) => bag[name],
-        errorsFor: (name) => keysUnder(name).map((key) => bag[key]!),
-        setErrors: () => {},
-        errorKeysFor: (name) => keysUnder(name),
-        clearErrors: (keys) => {
-            for (const key of keys) {
-                delete bag[key];
-            }
-        },
-        validate: () => undefined,
-        validateOnly: () => undefined,
-        onBeforeSubmit: (callback) => void beforeSubmit.push(callback),
-    };
-}
-
-function mountNode(node: OrielNode, form: StubForm) {
+function mountNode(node: OrielNode, form: StubFormContext) {
     return mount(OrielNodeRenderer, {
         props: { node },
         global: { provide: { [orielFormKey as symbol]: form } },

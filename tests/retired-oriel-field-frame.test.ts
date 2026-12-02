@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
 import OrielTextInput from "@/components/OrielTextInput.vue";
+import { makeStubFormContext } from "./oriel-form-context";
 
 /**
  * Two field frame properties retired from the playground browser suite
@@ -11,17 +12,10 @@ import OrielTextInput from "@/components/OrielTextInput.vue";
  */
 
 function failing(name: string, message: string): OrielFormContext {
-    return {
-        value: () => undefined,
-        setValue: () => {},
-        errorFor: (field) => (field === name ? message : undefined),
-        errorsFor: (field) => (field === name ? [message] : []),
-        setErrors: () => {},
-        errorKeysFor: (field) => (field === name ? [name] : []),
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
+    const { context, errors } = makeStubFormContext();
+    errors[name] = message;
+
+    return context;
 }
 
 describe("a failing field's description", () => {

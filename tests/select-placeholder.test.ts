@@ -1,32 +1,17 @@
 import { mount } from "@vue/test-utils";
-import { nextTick, reactive } from "vue";
+import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
-import type { OrielFormContext } from "@/index";
-import { orielFormKey } from "@/index";
 import OrielSelect from "@/components/OrielSelect.vue";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 // v5's select placeholder: "Select an option" by default, and a single select's value cleared
 // back to it by a button unless selectablePlaceholder(false); the cleared field holds "", which
 // Laravel posts on as null (ADR-0164).
 function select(props: Record<string, unknown>, seed: Record<string, unknown> = {}) {
-    const values = reactive<Record<string, unknown>>({ ...seed });
-    const context = {
-        value: (name: string) => values[name],
-        setValue: (name: string, value: unknown) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    } as unknown as OrielFormContext;
+    const { context, values } = makeStubFormContext(seed);
     const wrapper = mount(OrielSelect, {
         props: { name: "status", options: [{ value: "draft", label: "Draft" }, { value: "live", label: "Live" }], ...props },
-        attachTo: document.body,
-        global: { provide: { [orielFormKey]: context } },
+        ...withForm(context, { attachTo: document.body }),
     });
 
     return { wrapper, values };

@@ -2,8 +2,9 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import OrielFileUpload from "@/components/OrielFileUpload.vue";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
 import { clearXsrfCookie, seedXsrfCookie, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
+import { makeStubForm } from "./oriel-form-context";
 
 const toasts: string[] = [];
 
@@ -24,33 +25,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
  * reached the form.
  */
 
-interface StubForm extends OrielFormContext {
-    state: Record<string, unknown>;
-    validated: string[];
-}
-
-function stubFormContext(initial: Record<string, unknown> = {}): StubForm {
-    const state: Record<string, unknown> = { ...initial };
-    const validated: string[] = [];
-
-    return {
-        state,
-        validated,
-        value: (name) => state[name],
-        setValue: (name, value) => {
-            state[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: (name) => validated.push(name),
-        clearErrors: () => {},
-        validateOnly: () => undefined,
-    };
-}
-
-function mountField(props: Record<string, unknown> = {}, form = stubFormContext()) {
+function mountField(props: Record<string, unknown> = {}, form = makeStubForm()) {
     return {
         form,
         wrapper: mount(OrielFileUpload, {
@@ -135,7 +110,7 @@ describe("the request the client makes", () => {
 
     it("holds an array of tokens under multiple()", async () => {
         const captured = stubXhr();
-        const { wrapper, form } = mountField({ multiple: true, name: "attachments" }, stubFormContext({ attachments: [] }));
+        const { wrapper, form } = mountField({ multiple: true, name: "attachments" }, makeStubForm({ attachments: [] }));
 
         await choose(wrapper, file("a.pdf"), file("b.pdf"));
         captured[0]?.respond(200, { value: "token-a", name: "a.pdf" });
@@ -148,7 +123,7 @@ describe("the request the client makes", () => {
 
     it("puts new files last under appendFiles(), where the first chosen file leads", async () => {
         const captured = stubXhr();
-        const { wrapper, form } = mountField({ multiple: true, appendFiles: true, name: "attachments" }, stubFormContext({ attachments: [] }));
+        const { wrapper, form } = mountField({ multiple: true, appendFiles: true, name: "attachments" }, makeStubForm({ attachments: [] }));
 
         await choose(wrapper, file("a.pdf"), file("b.pdf"));
         captured[0]?.respond(200, { value: "token-a", name: "a.pdf" });
@@ -221,7 +196,7 @@ describe("the stored-value guarantee", () => {
 
         const { wrapper } = mountField(
             { files: [{ value: "retained-token", name: "face.png", mime: "image/png", url: "/storage/face.png" }], openable: true },
-            stubFormContext({ avatar: "retained-token" }),
+            makeStubForm({ avatar: "retained-token" }),
         );
         await settle();
 
@@ -232,7 +207,7 @@ describe("the stored-value guarantee", () => {
         // POSITIVE CONTROL for the link: v5 draws none unless openable(), and neither does this.
         const { wrapper: plain } = mountField(
             { files: [{ value: "retained-token", name: "face.png", mime: "image/png", url: "/storage/face.png" }] },
-            stubFormContext({ avatar: "retained-token" }),
+            makeStubForm({ avatar: "retained-token" }),
         );
 
         expect(plain.text()).toContain("face.png");
@@ -242,7 +217,7 @@ describe("the stored-value guarantee", () => {
     it("keeps the retained token as the submitted value when nothing is touched", async () => {
         const { form } = mountField(
             { files: [{ value: "retained-token", name: "face.png" }] },
-            stubFormContext({ avatar: "retained-token" }),
+            makeStubForm({ avatar: "retained-token" }),
         );
         await settle();
 
@@ -325,7 +300,7 @@ describe("the pre-flight refusal", () => {
 
     it("refuses more files than maxFiles allows", async () => {
         const captured = stubXhr();
-        const { wrapper } = mountField({ multiple: true, maxFiles: 1, name: "attachments" }, stubFormContext({ attachments: [] }));
+        const { wrapper } = mountField({ multiple: true, maxFiles: 1, name: "attachments" }, makeStubForm({ attachments: [] }));
 
         await choose(wrapper, file("a.pdf"), file("b.pdf"));
 
@@ -356,7 +331,7 @@ describe("accessibility and keyboard reach", () => {
     it("names the remove control after the file it removes", async () => {
         const { wrapper } = mountField(
             { files: [{ value: "t", name: "face.png" }] },
-            stubFormContext({ avatar: "t" }),
+            makeStubForm({ avatar: "t" }),
         );
         await settle();
 
@@ -385,7 +360,7 @@ describe("the inert-control line", () => {
     it("hides the drop zone once a single-file field is full, and brings it back on remove", async () => {
         const { wrapper } = mountField(
             { files: [{ value: "t", name: "face.png" }] },
-            stubFormContext({ avatar: "t" }),
+            makeStubForm({ avatar: "t" }),
         );
         await settle();
 
@@ -403,7 +378,7 @@ describe("the inert-control line", () => {
     it("keeps the drop zone while a multiple field still has room, and hides it at maxFiles", async () => {
         const { wrapper } = mountField(
             { multiple: true, maxFiles: 2, name: "attachments", files: [{ value: "a", name: "a.pdf" }] },
-            stubFormContext({ attachments: ["a"] }),
+            makeStubForm({ attachments: ["a"] }),
         );
         await settle();
 

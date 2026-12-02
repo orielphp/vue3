@@ -1,38 +1,12 @@
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
-import { reactive } from "vue";
 import { describe, expect, it } from "vitest";
-import type { OrielFormContext } from "@/index";
-import { orielFormKey } from "@/index";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 // The lightweight OrielFormContext stub the other adapter suites use, duplicated locally by
 // convention. A real reactive bag sits behind the field, so every assertion reads the model value
 // the field would submit, never checkbox DOM state.
-function makeContext(initial: Record<string, unknown> = {}) {
-    const values = reactive<Record<string, unknown>>({ ...initial });
-
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { context, values };
-}
-
-function withForm(context: OrielFormContext) {
-    return { global: { provide: { [orielFormKey]: context } } };
-}
-
 const options = [
     { value: "php", label: "PHP" },
     { value: "vue", label: "Vue" },
@@ -59,7 +33,7 @@ async function search(wrapper: VueWrapper, query: string): Promise<void> {
 // values they never saw, which is why every assertion reads the submitted array.
 describe("OrielCheckboxList bulk toggle scoping", () => {
     it("select-all with no filter active selects every enabled option", async () => {
-        const { context, values } = makeContext({ interests: [] });
+        const { context, values } = makeStubFormContext({ interests: [] });
         const wrapper = mount(OrielCheckboxList, {
             props: { name: "interests", options, bulkToggleable: true, searchable: true },
             ...withForm(context),
@@ -71,7 +45,7 @@ describe("OrielCheckboxList bulk toggle scoping", () => {
     });
 
     it("select-all under an active filter selects only the options the filter currently shows", async () => {
-        const { context, values } = makeContext({ interests: [] });
+        const { context, values } = makeStubFormContext({ interests: [] });
         const wrapper = mount(OrielCheckboxList, {
             props: { name: "interests", options, bulkToggleable: true, searchable: true },
             ...withForm(context),
@@ -87,7 +61,7 @@ describe("OrielCheckboxList bulk toggle scoping", () => {
         // php was selected before anyone typed a query. The query below hides
         // it, and select-all must neither drop it nor re-derive it: it simply
         // never touches an option it cannot currently see.
-        const { context, values } = makeContext({ interests: ["php"] });
+        const { context, values } = makeStubFormContext({ interests: ["php"] });
         const wrapper = mount(OrielCheckboxList, {
             props: { name: "interests", options, bulkToggleable: true, searchable: true },
             ...withForm(context),
@@ -100,7 +74,7 @@ describe("OrielCheckboxList bulk toggle scoping", () => {
     });
 
     it("deselect-all under a filter removes only the currently visible selections", async () => {
-        const { context, values } = makeContext({ interests: ["php", "vue"] });
+        const { context, values } = makeStubFormContext({ interests: ["php", "vue"] });
         const wrapper = mount(OrielCheckboxList, {
             props: { name: "interests", options, bulkToggleable: true, searchable: true },
             ...withForm(context),
@@ -114,7 +88,7 @@ describe("OrielCheckboxList bulk toggle scoping", () => {
     });
 
     it("skips a disabled field entirely: neither select-all nor deselect-all toggles anything", async () => {
-        const { context, values } = makeContext({ interests: ["php"] });
+        const { context, values } = makeStubFormContext({ interests: ["php"] });
         const wrapper = mount(OrielCheckboxList, {
             props: { name: "interests", options, bulkToggleable: true, disabled: true },
             ...withForm(context),

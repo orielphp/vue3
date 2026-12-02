@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { computed, defineComponent, h, inject, provide } from "vue";
 import type { OrielEnvelope, OrielFormContext, OrielNode } from "@/index";
 import { createDefaultRegistry, OrielRenderer, orielFormKey, useOrielField } from "@/index";
+import { makeStubFormContext } from "./oriel-form-context";
 
 const envelope = (schema: OrielNode): OrielEnvelope => ({ protocol: 1, schema });
 
@@ -124,23 +125,8 @@ describe("docs/advanced/extending: custom field via useOrielField", () => {
     }
 
     it("reads, writes, validates, and surfaces errors through the form", async () => {
-        const state: Record<string, unknown> = { nickname: "Ada" };
-        const validated: string[] = [];
-        const context: OrielFormContext = {
-            value: (name) => state[name],
-            setValue: (name, value) => {
-                state[name] = value;
-            },
-            errorFor: (name) => (name === "nickname" ? "Too short." : undefined),
-            errorsFor: (name) => (name === "nickname" ? ["Too short."] : []),
-            setErrors: () => {},
-            errorKeysFor: (name) => (name === "nickname" ? ["nickname"] : []),
-            validate: (name) => {
-                validated.push(name);
-            },
-            clearErrors: () => {},
-            validateOnly: () => {},
-        };
+        const { context, values: state, errors, validated } = makeStubFormContext({ nickname: "Ada" });
+        errors.nickname = "Too short.";
 
         const wrapper = mount(
             harness(context, { type: "acme:custom-input", props: { name: "nickname", label: "Nickname" } }),
@@ -148,14 +134,16 @@ describe("docs/advanced/extending: custom field via useOrielField", () => {
 
         const input = wrapper.find("input");
         expect((input.element as HTMLInputElement).value).toBe("Ada"); // reads the bound value
+        expect(wrapper.find(".error").text()).toBe("Too short."); // surfaces the error
 
         await input.setValue("Grace");
         expect(state.nickname).toBe("Grace"); // writes back through the form
+        // The real form retires a verdict when the value it judged changes, and the helper does
+        // so through the context, which a stub with no bag to drop from never showed.
+        expect(wrapper.find(".error").exists()).toBe(false);
 
         await input.trigger("blur");
         expect(validated).toEqual(["nickname"]); // triggers live validation
-
-        expect(wrapper.find(".error").text()).toBe("Too short."); // surfaces the error
     });
 
     it("falls back to the provided default when rendered outside a form", async () => {
@@ -182,23 +170,8 @@ describe("docs/advanced/extending: custom field via the form context (escape hat
     }
 
     it("reads, writes, validates, and surfaces errors through OrielFormContext", async () => {
-        const state: Record<string, unknown> = { nickname: "Ada" };
-        const validated: string[] = [];
-        const context: OrielFormContext = {
-            value: (name) => state[name],
-            setValue: (name, value) => {
-                state[name] = value;
-            },
-            errorFor: (name) => (name === "nickname" ? "Too short." : undefined),
-            errorsFor: (name) => (name === "nickname" ? ["Too short."] : []),
-            setErrors: () => {},
-            errorKeysFor: (name) => (name === "nickname" ? ["nickname"] : []),
-            validate: (name) => {
-                validated.push(name);
-            },
-            clearErrors: () => {},
-            validateOnly: () => {},
-        };
+        const { context, values: state, errors, validated } = makeStubFormContext({ nickname: "Ada" });
+        errors.nickname = "Too short.";
 
         const wrapper = mount(
             harness(context, { type: "acme:custom-input", props: { name: "nickname", label: "Nickname" } }),

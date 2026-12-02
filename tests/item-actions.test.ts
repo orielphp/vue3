@@ -1,6 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive } from "vue";
 
 const hoisted = vi.hoisted(() => ({
     sent: [] as Array<{ method: string; url: string; data: Record<string, unknown> }>,
@@ -37,10 +36,11 @@ vi.mock("vue-sonner", () => ({ toast: { warning: hoisted.toastWarning, error: vi
 
 import OrielAction from "@/components/OrielAction.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
 import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import type { OrielNode } from "@/protocol";
 import { describeWithFixtures, loadFixture } from "./fixtures";
+import { makeStubForm } from "./oriel-form-context";
 
 const ACTIONS: OrielNode[] = [
     { type: "action", key: "send-invite", props: { label: "Send invite", action: "/members/invite", color: "gray", arguments: "sealed-1" } },
@@ -93,37 +93,9 @@ function builder(extra: Record<string, unknown> = {}): OrielNode {
     };
 }
 
-interface Form extends OrielFormContext {
-    state: Record<string, unknown>;
-    errors: Record<string, string>;
-}
-
-function stubForm(): Form {
-    const state = reactive<Record<string, unknown>>({});
-    const errors = reactive<Record<string, string>>({});
-    const keysUnder = (name: string) => Object.keys(errors).filter((key) => key === name || key.startsWith(`${name}.`));
-
-    return {
-        state,
-        errors,
-        value: (name) => state[name],
-        setValue: (name, value) => {
-            state[name] = value;
-        },
-        errorFor: (name) => errors[name],
-        errorsFor: (name) => keysUnder(name).map((key) => errors[key] as string),
-        errorKeysFor: keysUnder,
-        clearErrors: (keys) => keys.forEach((key) => delete errors[key]),
-        setErrors: (next) => Object.assign(errors, next),
-        validate: () => undefined,
-        validateOnly: () => undefined,
-        onBeforeSubmit: () => undefined,
-    };
-}
-
 let wrapper: VueWrapper;
 
-function render(node: OrielNode, form = stubForm()) {
+function render(node: OrielNode, form = makeStubForm()) {
     wrapper = mount(OrielNodeRenderer, {
         props: { node },
         attachTo: document.body,

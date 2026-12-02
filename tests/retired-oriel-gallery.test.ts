@@ -2,8 +2,9 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import OrielFileUpload from "@/components/OrielFileUpload.vue";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
 import { settle, stubXhr } from "./xhr-stub";
+import { makeStubFormContext } from "./oriel-form-context";
 
 vi.mock("vue-sonner", () => ({ toast: { error: () => {} } }));
 
@@ -18,17 +19,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
  * (tests/Feature/OrielGalleryWireTest.php), so the refusal rides the image flag alone.
  */
 
-const form: OrielFormContext = {
-    value: () => undefined,
-    setValue: () => {},
-    errorFor: () => undefined,
-    errorsFor: () => [],
-    setErrors: () => {},
-    errorKeysFor: () => [],
-    validate: () => {},
-    clearErrors: () => {},
-    validateOnly: () => undefined,
-};
+const { context: form } = makeStubFormContext();
 
 async function pick(props: Record<string, unknown>, file: File) {
     const captured = stubXhr();

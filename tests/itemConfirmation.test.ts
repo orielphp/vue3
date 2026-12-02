@@ -2,8 +2,9 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
 import type { OrielNode } from "@/protocol";
+import { makeStubForm } from "./oriel-form-context";
 
 // deleteAction(), cloneAction() and addAction() confirmations: a control with one asks first and
 // writes only on confirm; a control without one writes at once (the positive control).
@@ -31,28 +32,8 @@ function repeaterNode(extra: Record<string, unknown> = {}): OrielNode {
     };
 }
 
-function stubForm(): OrielFormContext & { state: Record<string, unknown> } {
-    const state: Record<string, unknown> = {};
-
-    return {
-        state,
-        value: (name) => state[name],
-        setValue: (name, value) => {
-            state[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        clearErrors: () => {},
-        validate: () => undefined,
-        validateOnly: () => undefined,
-        onBeforeSubmit: () => {},
-    };
-}
-
 function mountRepeater(node: OrielNode) {
-    const form = stubForm();
+    const form = makeStubForm();
     const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body, global: { provide: { [orielFormKey as symbol]: form } } });
 
     return { form, wrapper };

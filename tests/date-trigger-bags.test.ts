@@ -1,13 +1,11 @@
 import { mount } from "@vue/test-utils";
-import { reactive } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", () => ({ usePage: () => ({ props: {} }) }));
 
-import type { OrielFormContext } from "@/index";
-import { orielFormKey } from "@/index";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
 import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 /**
  * `extraTriggerAttributes`, the author's raw bag for the button that opens the calendar. It lives
@@ -15,25 +13,7 @@ import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
  * its own bag.
  */
 
-function withForm(initial: Record<string, unknown>) {
-    const values = reactive<Record<string, unknown>>({ ...initial });
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => {},
-        blurred: () => {},
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { global: { provide: { [orielFormKey]: context } } };
-}
+const withValues = (initial: Record<string, unknown>) => withForm(makeStubFormContext(initial).context);
 
 const BAG = { "data-testid": "open-calendar", onclick: "void 0", class: "author-class" };
 
@@ -42,7 +22,7 @@ describe.each([
     ["a date and time picker", OrielDateTimePicker, { due: "2026-03-04 10:30:00" }],
 ])("%s", (_name, Picker, initial) => {
     it("puts the bag on the calendar trigger as written, the class layered on the renderer's own", () => {
-        const wrapper = mount(Picker, { props: { name: "due", label: "Due", native: false, extraTriggerAttributes: BAG }, ...withForm(initial) });
+        const wrapper = mount(Picker, { props: { name: "due", label: "Due", native: false, extraTriggerAttributes: BAG }, ...withValues(initial) });
         const trigger = wrapper.get('[data-slot="popover-trigger"]');
 
         expect(trigger.attributes("data-testid")).toBe("open-calendar");
@@ -55,7 +35,7 @@ describe.each([
     it("lets the author's key beat the renderer's own on the trigger", () => {
         const wrapper = mount(Picker, {
             props: { name: "due", label: "Due", native: false, extraTriggerAttributes: { "aria-label": "Pick a day", type: "submit" } },
-            ...withForm(initial),
+            ...withValues(initial),
         });
 
         expect(wrapper.get('[data-slot="popover-trigger"]').attributes("aria-label")).toBe("Pick a day");
@@ -65,8 +45,8 @@ describe.each([
     });
 
     it("draws no bag on a calendar trigger the author set none for, and none on a native picker", () => {
-        const plain = mount(Picker, { props: { name: "due", label: "Due", native: false }, ...withForm(initial) });
-        const native = mount(Picker, { props: { name: "due", label: "Due", extraTriggerAttributes: BAG }, ...withForm(initial) });
+        const plain = mount(Picker, { props: { name: "due", label: "Due", native: false }, ...withValues(initial) });
+        const native = mount(Picker, { props: { name: "due", label: "Due", extraTriggerAttributes: BAG }, ...withValues(initial) });
 
         expect(plain.get('[data-slot="popover-trigger"]').attributes("data-testid")).toBeUndefined();
         expect(native.find('[data-slot="popover-trigger"]').exists()).toBe(false);

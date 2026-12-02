@@ -1,51 +1,16 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import type { OrielFormContext, OrielNode } from "@/index";
-import { OrielNodeRenderer, orielFormKey } from "@/index";
+import type { OrielNode } from "@/index";
+import { OrielNodeRenderer } from "@/index";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import { Select } from "@/components/ui/select";
+import { makeStubFormContext, withForm } from "./oriel-form-context";
 
-function makeContext() {
-    const values: Record<string, unknown> = {};
-    const errors: Record<string, string> = {};
-    const validated: string[] = [];
-    const blurredNames: string[] = [];
-
-    const context: OrielFormContext = {
-        value: (name) => values[name],
-        setValue: (name, value) => {
-            values[name] = value;
-        },
-        errorFor: (name) => errors[name],
-        errorsFor: (name) =>
-            Object.entries(errors)
-                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
-                .map(([, message]) => message),
-        setErrors: () => {},
-        errorKeysFor: (name) =>
-            Object.entries(errors)
-                .filter(([key, message]) => (key === name || key.startsWith(`${name}.`)) && message)
-                .map(([key]) => key),
-        validate: (name) => {
-            validated.push(name);
-        },
-        blurred: (name) => {
-            blurredNames.push(name);
-        },
-        clearErrors: () => {},
-        validateOnly: () => {},
-    };
-
-    return { context, values, errors, validated, blurred: blurredNames };
-}
-
-function withForm(context: OrielFormContext) {
-    return { global: { provide: { [orielFormKey]: context } } };
-}
+const makeContext = () => makeStubFormContext();
 
 describe("OrielTextInput adapter", () => {
     it("renders label, placeholder, helper text, and the required indicator", () => {

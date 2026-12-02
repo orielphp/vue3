@@ -3,10 +3,11 @@ import Sortable from "sortablejs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import OrielFileUpload from "@/components/OrielFileUpload.vue";
-import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
+import { orielFormKey } from "@/composables/orielForm";
 import { isActiveContent, ratioOf, safeFileUrl, safeLength } from "@/lib/fileBelts";
 import { cropRect, resizeSize, transformImage } from "@/lib/imageTransform";
 import { clearXsrfCookie, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
+import { makeStubForm } from "./oriel-form-context";
 
 /**
  * The file upload past its basics: the panel's behaviours (open, download, preview, reorder,
@@ -41,40 +42,7 @@ vi.mock("@/components/fields/OrielImageEditor.vue", () => ({
     }),
 }));
 
-interface StubForm extends OrielFormContext {
-    state: Record<string, unknown>;
-    working: number;
-}
-
-function stubFormContext(initial: Record<string, unknown> = {}): StubForm {
-    const state: Record<string, unknown> = { ...initial };
-    const context: StubForm = {
-        state,
-        working: 0,
-        value: (name) => state[name],
-        setValue: (name, value) => {
-            state[name] = value;
-        },
-        errorFor: () => undefined,
-        errorsFor: () => [],
-        setErrors: () => {},
-        errorKeysFor: () => [],
-        validate: () => undefined,
-        clearErrors: () => {},
-        validateOnly: () => undefined,
-        trackWork: () => {
-            context.working++;
-
-            return () => {
-                context.working--;
-            };
-        },
-    };
-
-    return context;
-}
-
-function mountField(props: Record<string, unknown> = {}, form = stubFormContext()) {
+function mountField(props: Record<string, unknown> = {}, form = makeStubForm()) {
     return {
         form,
         wrapper: mount(OrielFileUpload, {
@@ -197,7 +165,7 @@ describe("the panel", () => {
             stored("d.png", { url: "javascript:alert(1)" }),
             stored("e.png", { url: "java\tscript:alert(1)" }),
         ];
-        const { wrapper } = mountField({ files, openable: true }, stubFormContext({ photos: files.map((entry) => entry.value) }));
+        const { wrapper } = mountField({ files, openable: true }, makeStubForm({ photos: files.map((entry) => entry.value) }));
 
         const hrefs = wrapper.findAll("[data-slot='oriel-file-open']").map((anchor) => anchor.attributes("href"));
 
@@ -235,7 +203,7 @@ describe("the panel", () => {
     it("keeps the remove button off a stored file under deletable(false), and a cancel on an upload in flight", async () => {
         const captured = stubXhr();
         const files = [stored("a.png")];
-        const { wrapper } = mountField({ files, deletable: false }, stubFormContext({ photos: ["token-a.png"] }));
+        const { wrapper } = mountField({ files, deletable: false }, makeStubForm({ photos: ["token-a.png"] }));
 
         expect(wrapper.find("button[aria-label='Remove a.png']").exists()).toBe(false);
 
@@ -244,14 +212,14 @@ describe("the panel", () => {
         expect(captured).toHaveLength(1);
         expect(wrapper.find("button[aria-label='Cancel upload of new.png']").exists()).toBe(true);
 
-        const { wrapper: ordinary } = mountField({ files }, stubFormContext({ photos: ["token-a.png"] }));
+        const { wrapper: ordinary } = mountField({ files }, makeStubForm({ photos: ["token-a.png"] }));
 
         expect(ordinary.find("button[aria-label='Remove a.png']").exists()).toBe(true);
     });
 
     it("reorders with move up and move down, committing the order, and not when reorderable is off", async () => {
         const files = [stored("a.png"), stored("b.png"), stored("c.png")];
-        const form = stubFormContext({ photos: files.map((entry) => entry.value) });
+        const form = makeStubForm({ photos: files.map((entry) => entry.value) });
         const { wrapper } = mountField({ files, reorderable: true }, form);
 
         expect(wrapper.find("button[aria-label='Move a.png up']").attributes("disabled")).toBeDefined();
@@ -270,7 +238,7 @@ describe("the panel", () => {
 
     it("reverts Sortable's own move on a pointer drop and applies the new order through state", async () => {
         const files = [stored("a.png"), stored("b.png"), stored("c.png")];
-        const form = stubFormContext({ photos: files.map((entry) => entry.value) });
+        const form = makeStubForm({ photos: files.map((entry) => entry.value) });
         const { wrapper } = mountField({ files, reorderable: true }, form);
 
         await flushPromises();
@@ -333,7 +301,7 @@ describe("the panel", () => {
 
     it("tells the form it has work in flight until the last upload settles, and again when one is cancelled", async () => {
         const captured = stubXhr();
-        const form = stubFormContext();
+        const form = makeStubForm();
         const { wrapper } = mountField({ appendFiles: true }, form);
 
         await choose(wrapper, file("a.png"), file("b.png"));
@@ -357,7 +325,7 @@ describe("the panel", () => {
 
         vi.stubGlobal("createImageBitmap", () => new Promise((resolve) => (release = () => resolve({ width: 100, height: 100, close: () => undefined }))));
         stubXhr();
-        const form = stubFormContext();
+        const form = makeStubForm();
         const { wrapper } = mountField({ multiple: false, imageAspectRatio: ["1:1"], automaticallyCropImagesToAspectRatio: true, automaticallyResizeImagesMode: "cover", automaticallyResizeImagesToWidth: 50, automaticallyResizeImagesToHeight: 50 }, form);
 
         await choose(wrapper, file("a.png"));
@@ -528,7 +496,7 @@ describe("the image rules at the pick", () => {
 
     it("sends an edited file to the same endpoint under the same field, and the original's token leaves only once it settles", async () => {
         const captured = stubXhr();
-        const form = stubFormContext({ photos: ["token-a.png", "token-b.png"] });
+        const form = makeStubForm({ photos: ["token-a.png", "token-b.png"] });
         const { wrapper } = mountField({ files: [stored("a.png"), stored("b.png")], imageEditor: true }, form);
 
         await wrapper.findAll("button[aria-label='Edit a.png']")[0]!.trigger("click");
@@ -675,7 +643,7 @@ describe("a disabled field", () => {
     it("accepts no file, no paste and no drop, and offers neither remove nor reorder", async () => {
         const captured = stubXhr();
         const files = [stored("a.png"), stored("b.png")];
-        const { wrapper } = mountField({ files, disabled: true, reorderable: true, appendFiles: true }, stubFormContext({ photos: ["token-a.png", "token-b.png"] }));
+        const { wrapper } = mountField({ files, disabled: true, reorderable: true, appendFiles: true }, makeStubForm({ photos: ["token-a.png", "token-b.png"] }));
 
         expect(wrapper.find("input[type=file]").attributes("disabled")).toBeDefined();
         expect(wrapper.find("button[aria-label='Remove a.png']").attributes("disabled")).toBeDefined();
@@ -710,7 +678,7 @@ describe("review findings (ADR-0127)", () => {
 
     it("keeps the stored original when the edited file is refused, and swaps it only once the new one settles", async () => {
         const captured = stubXhr();
-        const form = stubFormContext({ photos: ["token-a.png"] });
+        const form = makeStubForm({ photos: ["token-a.png"] });
         const { wrapper } = mountField({ files: [stored("a.png")], imageEditor: true, maxSize: 2 }, form);
 
         await wrapper.find("button[aria-label='Edit a.png']").trigger("click");
@@ -731,7 +699,7 @@ describe("review findings (ADR-0127)", () => {
 
     it("keeps the original when the server rejects the edited file", async () => {
         const captured = stubXhr();
-        const form = stubFormContext({ photos: ["token-a.png"] });
+        const form = makeStubForm({ photos: ["token-a.png"] });
         const { wrapper } = mountField({ files: [stored("a.png")], imageEditor: true }, form);
 
         await wrapper.find("button[aria-label='Edit a.png']").trigger("click");
