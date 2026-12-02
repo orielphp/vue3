@@ -53,6 +53,7 @@ import OrielTableSelect from "@/components/select/OrielTableSelect.vue";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { orielErrorMessages } from "@/composables/orielErrors";
 import { useOrielCreatedOptionChannel } from "@/composables/orielCreatedOptionChannel";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
 import { useOrielField } from "@/composables/orielForm";
@@ -479,13 +480,17 @@ function openList(event: Event): void {
 // static options otherwise, and a localized state when there is nothing to list.
 const displayOptions = computed<ComboOption[]>(() => combo.filteredOptions.value);
 
-const listState = computed<"loading" | "no-results" | "search-prompt" | "no-options" | "options">(() => {
+const listState = computed<"loading" | "throttled" | "no-results" | "search-prompt" | "no-options" | "options">(() => {
     if (async.active.value && async.loading.value) {
         return "loading";
     }
 
     if (displayOptions.value.length > 0) {
         return "options";
+    }
+
+    if (async.active.value && async.throttled.value) {
+        return "throttled";
     }
 
     if (query.value.trim().length > 0) {
@@ -504,6 +509,8 @@ const searchPromptLabel = computed(() => props.translations?.search_prompt ?? "S
 const loadingLabel = computed(() => props.translations?.loading ?? "Loading…");
 const noResultsLabel = computed(() => props.translations?.no_results ?? "No results found");
 const noOptionsLabel = computed(() => props.translations?.no_options ?? "No options");
+// Read only when drawn: the shared strings live on the page's oriel bag.
+const throttledLabel = computed(() => orielErrorMessages().throttled);
 </script>
 
 <template>
@@ -659,6 +666,16 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     class="px-2 py-1.5 text-sm text-foreground/75"
                 >
                     {{ loadingLabel }}
+                </div>
+                <div
+                    v-else-if="listState === 'throttled'"
+                    role="option"
+                    aria-disabled="true"
+                    aria-selected="false"
+                    data-oriel-select-throttled
+                    class="px-2 py-1.5 text-sm text-foreground/75"
+                >
+                    {{ throttledLabel }}
                 </div>
                 <div
                     v-else-if="listState === 'search-prompt'"

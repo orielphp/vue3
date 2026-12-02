@@ -474,6 +474,36 @@ describe("async options failures (ADR-0035 Part B)", () => {
         vi.useRealTimers();
     });
 
+    it("says the wait, not \"no results\", for a term the cool-off kept from being asked", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(httpFailure(429, { "retry-after": "30" }));
+
+        const wrapper = mountAsyncSelect();
+        await wrapper.find("input").trigger("click");
+        await search("des", wrapper);
+
+        // The 429 itself: the list says why it is empty.
+        expect(wrapper.find("[data-oriel-select-throttled]").text()).toBe("Too many requests. Wait a moment and try again.");
+        expect(wrapper.find("[data-oriel-select-no-results]").exists()).toBe(false);
+
+        // A term typed inside the window is never asked, so "no results" would be a claim about a
+        // search that never ran.
+        await search("desi", wrapper);
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(wrapper.find("[data-oriel-select-throttled]").exists()).toBe(true);
+        expect(wrapper.find("[data-oriel-select-no-results]").exists()).toBe(false);
+
+        // Past Retry-After the next keystroke asks again, and the line gives way to the answer.
+        hoisted.httpGet.mockImplementation(() => Promise.resolve([{ value: 1, label: "Design" }]));
+        vi.setSystemTime(Date.now() + 31_000);
+        await search("design", wrapper);
+
+        expect(wrapper.find("[data-oriel-select-throttled]").exists()).toBe(false);
+        expect(wrapper.findAll("[data-oriel-select-option]")).toHaveLength(1);
+        vi.useRealTimers();
+    });
+
     it("stays quiet on a 500, showing an empty remote list", async () => {
         vi.useFakeTimers();
         hoisted.httpGet.mockImplementation(httpFailure(500));

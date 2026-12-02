@@ -1,4 +1,4 @@
-import { onScopeDispose, type Ref } from "vue";
+import { onScopeDispose, ref, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { getJson } from "@/lib/nonVisit";
@@ -16,7 +16,8 @@ const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
  * rate limiter realistically catches, and hammering it would keep the window closed. Nothing
  * auto-retries: a fetch inside the window is suppressed, not queued, so the list holds what the
  * failure left (nothing) until the reader's next keystroke past Retry-After. The toast named the
- * wait when the 429 arrived.
+ * wait when the 429 arrived, and `throttled` lets the list say it too, since an empty list would
+ * otherwise read as "no results" for a term that was never asked.
  */
 export function useSearchTransport<T>(deps: {
     url: () => string | undefined;
@@ -29,6 +30,8 @@ export function useSearchTransport<T>(deps: {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let requestId = 0;
     let throttledUntil = 0;
+    // True from a 429, and while a search is kept inside its window, until a request really goes out.
+    const throttled = ref(false);
 
     // Neither the debounced search nor the answer of one in flight outlives the field.
     onScopeDispose(() => {
@@ -57,9 +60,12 @@ export function useSearchTransport<T>(deps: {
 
         if (Date.now() < throttledUntil) {
             deps.loading.value = false;
+            throttled.value = true;
 
             return;
         }
+
+        throttled.value = false;
 
         const id = ++requestId;
         deps.loading.value = true;
@@ -83,6 +89,7 @@ export function useSearchTransport<T>(deps: {
 
             if (result.failure.kind === "throttled") {
                 throttledUntil = Date.now() + (result.failure.retryAfter ?? DEFAULT_THROTTLE_COOL_OFF_MS);
+                throttled.value = true;
             }
 
             const message = messageFor(result.failure, errors);
@@ -99,5 +106,5 @@ export function useSearchTransport<T>(deps: {
         timer = setTimeout(() => fetchNow(search), debounceMs);
     }
 
-    return { fetchNow, schedule, clearTimer, invalidate };
+    return { fetchNow, schedule, clearTimer, invalidate, throttled };
 }

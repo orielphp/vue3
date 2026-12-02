@@ -24,6 +24,9 @@ export interface AsyncOptions {
     // options to filter, and an empty query is still a server answer.
     active: ComputedRef<boolean>;
     loading: Ref<boolean>;
+    // A 429 cool-off is keeping the term from being asked: the list is empty for that reason, not
+    // because nothing matched.
+    throttled: Ref<boolean>;
     results: Ref<ComboOption[]>;
     // Called when the list opens: fetches the unsearched first page once per field, in the lazy
     // mode only.
@@ -81,7 +84,7 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
 
     // An empty remote list is the honest answer to a failure: the combobox stays open and usable,
     // and an expired session or a throttle says so by toast rather than looking like "no matches".
-    const { fetchNow, schedule, clearTimer, invalidate } = useSearchTransport({
+    const { fetchNow, schedule, clearTimer, invalidate, throttled } = useSearchTransport({
         url: deps.url,
         loading,
         parse: tolerantPairs,
@@ -158,5 +161,5 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
         fetchNow("");
     }
 
-    return { active, loading, results, open };
+    return { active, loading, throttled, results, open };
 }
