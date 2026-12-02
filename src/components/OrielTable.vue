@@ -264,10 +264,10 @@ const props = defineProps<{
      */
     recordActionsAlignment?: string;
     keepSelectionWhenFiltered?: boolean;
-    // deferFilters(false): filters apply per change with no Apply button; omitted means the
-    // deferred default.
     /** `striped()`: every second row on a tinted background. Absent means off, v5's default too. */
     striped?: boolean;
+    // deferFilters(false): filters apply per change with no Apply button; omitted means the
+    // deferred default.
     liveFilters?: boolean;
     // The nine filter placements, omitted for the default dropdown. Absent filtersFormColumns and
     // filtersFormWidth mean the layout's own default and unbounded respectively
@@ -519,11 +519,12 @@ const stackedSortableColumns = computed(() =>
     sortableColumns.value.filter((column) => !isHidden(column.key)),
 );
 
-// The cell carrying a navigable row's real <a>: the first visible text column, not index 0, which
-// is a pinned avatar once a column is fixed(). Reactive to hide and reorder.
 // v5's root heading level is 2, and an action modal's table gets 3 (rootHeadingLevel(3)), under the
 // modal's own h2 title.
 const headingLevel = inject(orielModalKey, undefined) === undefined ? 2 : 3;
+
+// The cell carrying a navigable row's real <a>: the first visible text column, not index 0, which
+// is a pinned avatar once a column is fixed(). Reactive to hide and reorder.
 const recordLinkKey = computed<string | undefined>(() => recordLinkColumnKey(visibleColumns.value));
 
 /**

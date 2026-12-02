@@ -11,7 +11,7 @@ import type { TableTr } from "@/lib/tableTranslations";
  * One group's header row.
  *
  * A real `<tr>` between the runs it separates, v5's construct and the only one that keeps the
- * table's row and cell semantics. The title is a heading one level below the table's `<h3>`, so a
+ * table's row and cell semantics. The title is a heading one level below the table's heading (`<h2>`, or `<h3>` inside a modal), so a
  * screen-reader user can navigate groups by heading, as v5 does.
  *
  * The collapse affordance is a button and only a button. v5 also hangs `x-on:click` on the

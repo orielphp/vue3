@@ -83,7 +83,8 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     let openFetched = false;
 
     // An empty remote list is the honest answer to a failure: the combobox stays open and usable,
-    // and an expired session or a throttle says so by toast rather than looking like "no matches".
+    // and an expired session or a throttle says so by toast, and a throttle's list says the wait
+    // (`throttled`), rather than looking like "no matches".
     const { fetchNow, schedule, clearTimer, invalidate, throttled } = useSearchTransport({
         url: deps.url,
         loading,

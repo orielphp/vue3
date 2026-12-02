@@ -13,8 +13,9 @@ import { isDev } from "@/protocol";
  * bare timer would stack requests against a slow server. Every stop here exists for that reason. A
  * hidden tab stops polling and resumes on return, where Livewire only throttles and still fires
  * about one tick in twenty. An unmounted region stops on scope dispose. A tick in flight blocks
- * the next, since Inertia supplies no guard. Errors back off, doubling to a cap and resetting on
- * the first success, where Livewire keeps firing at full rate.
+ * the next, since Inertia supplies no guard. A failed tick (a 5xx or a dropped connection, which Inertia
+ * routes to onHttpException and onNetworkError, not onError) backs off, doubling to a cap and
+ * resetting on the first success, where Livewire keeps firing at full rate.
  *
  * The success ramp is not a stop. It lengthens the gap between ticks while the server keeps
  * answering, to a bounded ceiling, and resets when the reader returns to the tab or the server

@@ -90,10 +90,6 @@ export interface GlobalSearch {
 }
 
 /**
- * Shape-tolerant, entry-wise, as for any fetched data: a malformed body dev-warns and renders the
- * valid remainder, never throws.
- */
-/**
  * The actions on one result, under the same tolerance: an action needs a label and somewhere to
  * go, and one lacking either is dropped rather than rendered as an inert control. The server never
  * serializes such an action, so this branch means a hand-rolled endpoint. Everything else passes
@@ -122,6 +118,10 @@ function tolerantActions(raw: unknown[]): GlobalSearchResultAction[] {
     return actions;
 }
 
+/**
+ * Shape-tolerant, entry-wise, as for any fetched data: a malformed body dev-warns and renders the
+ * valid remainder, never throws.
+ */
 export function tolerantGroups(data: unknown): GlobalSearchGroup[] {
     const raw: unknown = (data as { groups?: unknown } | null)?.groups;
 

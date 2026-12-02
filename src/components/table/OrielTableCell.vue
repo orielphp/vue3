@@ -99,7 +99,7 @@ const kind = computed<"text" | "icon" | "image" | "color">(() => {
 
 
 /**
- * The second markup prop, after the code entry's, and the only other `v-html` here. What arrives
+ * The second markup prop, after the code entry's, and the only `v-html` in the table slice (the third site is the markdown editor's server preview). What arrives
  * has been through `RichContentRenderer`, whose allow-list drops every script, iframe and event
  * handler and whose class filter leaves only the four alignment tokens. The client adds no
  * sanitisation and must not be relied on for any, which is why this is the one call site and the

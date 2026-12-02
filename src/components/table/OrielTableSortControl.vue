@@ -8,7 +8,7 @@ import type { TableTr } from "@/lib/tableTranslations";
  * The columns-layout sort control. That mode has no header, so no click-to-sort; v5 renders this
  * same pair of selects in its content header, gated on a sortable column existing and bound to the
  * same sort state a header click writes, so this is parity. Both selects drive the URL sort state
- * through the table's toggleSort and setSort, so a sort chosen here is bookmarkable, survives a
+ * through the table's setSort, so a sort chosen here is bookmarkable, survives a
  * reload and passes the same whitelist.
  */
 interface SortableColumn {

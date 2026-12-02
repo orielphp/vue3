@@ -18,17 +18,18 @@ export interface OrielFormContext {
      */
     liveChanged?(name: string): void;
     /**
-     * A re-evaluation no field's change caused, so no afterStateUpdated hook runs: an item
-     * collection asks for it after a removal, which changes what every remaining row's siblings
-     * hold (ADR-0158). Optional so a forwarding context need not invent one.
+     * A round trip naming `name` as the field that changed, or naming none. With none, no field's
+     * change caused it, so no afterStateUpdated hook runs: an item collection asks for it after a
+     * removal, which changes what every remaining row's siblings hold (ADR-0158). Optional so a
+     * forwarding context need not invent one.
      */
-    /** A round trip naming `name` as the field that changed, or naming none. */
     reevaluate?(name?: string): void;
     /**
      * A click on an action whose closure writes this form's state: the form's re-evaluation naming
      * the action, the field whose own slot holds it, and for an item action the item it was
-     * clicked in. Optional so a forwarding context need not invent one; the item collection
-     * forwards it.
+     * clicked in. Optional so a forwarding context need not invent one. The nested context an item collection
+     * hands its children forwards neither this nor `callState`, `reevaluate` or `liveChanged`,
+     * which is harmless only while nesting is refused (ADR-0043).
      */
     callAction?(action: string, at?: { field: string; index?: number }): void;
     /**

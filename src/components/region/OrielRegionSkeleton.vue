@@ -50,7 +50,7 @@ const props = defineProps<{
 }>();
 
 // A hint about shape, never a promise about what lands, as OrielTable's row skeleton is. Two bars
-// at least, so the block reads as content rather than a stray rule.
+// by default and one at least, so the block reads as content rather than a stray rule.
 const bars = computed<number>(() => Math.max(props.lines ?? 2, 1));
 
 // An author height wins; without one the bars decide, so `skeleton(lines: 3)` is a complete

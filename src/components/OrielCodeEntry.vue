@@ -12,7 +12,7 @@ defineOptions({ inheritAttrs: false, orielReceivesNode: true });
  * Syntax-highlighted code: the one adapter that renders a prop as markup, because highlighting
  * happens on the server, as in v5, through the same library.
  *
- * This is the only `v-html` in `src/**` outside the vendored tree. `value.html` is markup core
+ * This is one of three `v-html` sites in `src/**` outside the vendored tree (the others are `table/OrielTableCell.vue` and the markdown editor's server preview). `value.html` is markup core
  * generated from the record's state with phiki, which escapes every token and emits only `<pre>`,
  * `<span>`, `class` and `style`. It is not an author HTML passthrough: nothing on `CodeEntry`
  * accepts markup, and this is the only node type whose renderer treats a prop this way.

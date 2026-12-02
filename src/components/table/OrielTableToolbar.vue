@@ -35,8 +35,8 @@ import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 import OrielTableFilters from "./OrielTableFilters.vue";
 import OrielTableFiltersTrigger from "./OrielTableFiltersTrigger.vue";
 
-// `filters` arrives already filtered to the types this host tolerates (OrielTable.vue's
-// KNOWN_FILTER_TYPES pass), the decision OrielTable makes once for every mounter.
+// `filters` arrives already filtered to the types this host tolerates (the
+// KNOWN_FILTER_TYPES pass in orielTableFilterBuffer.ts), the decision OrielTable makes once for every mounter.
 //
 // The pending-filters buffer and the open state are owned by OrielTable.vue, because several
 // placements read and write them from outside this toolbar's template.
