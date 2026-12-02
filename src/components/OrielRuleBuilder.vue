@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielRuleList from "@/components/rulebuilder/OrielRuleList.vue";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { useOrielField } from "@/composables/orielForm";
+import type { OrielFieldProps } from "@/lib/fieldProps";
 import { flattenSignature } from "@/lib/filterParams";
+import type { OrielNode } from "@/protocol";
 import {
     countRules,
     type DraftNode,
@@ -27,7 +29,7 @@ import {
  * through Precognition, and owns no `OwnsSubtreeState` guard, because a rule tree is filter state
  * that travels in the query string. That is why it does not ride the Builder machinery.
  */
-defineOptions({ inheritAttrs: false });
+defineOptions({ orielReceivesNode: true });
 
 interface Translations {
     addRule: string;
@@ -46,12 +48,8 @@ interface Translations {
     incompleteRule: string;
 }
 
-const props = defineProps<{
-    name?: string;
-    label?: string;
-    helperText?: string;
-    hiddenLabel?: boolean;
-    disabled?: boolean;
+const props = defineProps<OrielFieldProps & {
+    node?: OrielNode;
     constraints?: WireConstraint[];
     maxRules?: number;
     maxNestingDepth?: number;
@@ -150,38 +148,61 @@ const incompleteCount = computed(() => incompleteRules(draft.value, constraints.
 </script>
 
 <template>
-    <Field data-slot="oriel-rule-builder" v-bind="$attrs">
-        <FieldLabel v-if="label" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}
-        </FieldLabel>
+    <OrielFieldFrame
+        :label-for="false"
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        :autofocus="autofocus"
+        :slots="node?.slots"
+    >
+        <!--
+          The tree has no single control, so the group names itself by the frame's label and is
+          described by its helper text, the frame's carve-out for a composite control.
+        -->
+        <template #control="{ describedBy, labelledBy }">
+            <div
+                role="group"
+                data-slot="oriel-rule-builder"
+                :aria-labelledby="labelledBy"
+                :aria-describedby="describedBy"
+                class="flex flex-col gap-2"
+                v-bind="extraInputAttributes"
+            >
+                <p v-if="draft.length === 0" class="text-muted-foreground text-sm" data-slot="oriel-rule-builder-empty">
+                    {{ tr("empty") }}
+                </p>
 
-        <p v-if="draft.length === 0" class="text-muted-foreground text-sm" data-slot="oriel-rule-builder-empty">
-            {{ tr("empty") }}
-        </p>
+                <OrielRuleList
+                    :nodes="draft"
+                    :constraints="constraints"
+                    :depth="1"
+                    :max-nesting-depth="maxNestingDepth"
+                    :at-max-rules="atMaxRules"
+                    :constraint-picker-columns="constraintPickerColumns"
+                    :constraint-picker-width="constraintPickerWidth"
+                    :disabled="disabled"
+                    :tr="tr"
+                    :max-rules-notice="maxRulesNotice"
+                    :mutate="mutateDraft"
+                />
 
-        <OrielRuleList
-            :nodes="draft"
-            :constraints="constraints"
-            :depth="1"
-            :max-nesting-depth="maxNestingDepth"
-            :at-max-rules="atMaxRules"
-            :constraint-picker-columns="constraintPickerColumns"
-            :constraint-picker-width="constraintPickerWidth"
-            :disabled="disabled"
-            :tr="tr"
-            :max-rules-notice="maxRulesNotice"
-            :mutate="mutateDraft"
-        />
-
-        <p
-            v-if="incompleteCount > 0"
-            class="text-muted-foreground text-sm"
-            role="status"
-            data-slot="oriel-rule-builder-incomplete"
-        >
-            {{ tr("incompleteRules", { count: String(incompleteCount) }) }}
-        </p>
-
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-    </Field>
+                <p
+                    v-if="incompleteCount > 0"
+                    class="text-muted-foreground text-sm"
+                    role="status"
+                    data-slot="oriel-rule-builder-incomplete"
+                >
+                    {{ tr("incompleteRules", { count: String(incompleteCount) }) }}
+                </p>
+            </div>
+        </template>
+    </OrielFieldFrame>
 </template>

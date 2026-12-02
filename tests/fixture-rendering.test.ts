@@ -3987,6 +3987,23 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(node.props?.constraintPickerWidth).toBe("md");
     },
 
+    // X-07: the rule builder draws inside the field frame, so the frame keys core sends reach the page.
+    "nodes/rule-builder-frame.json": () => {
+        const node = loadFixture<OrielNode>("nodes/rule-builder-frame.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const root = wrapper.get('[data-probe="rules"]');
+
+        expect(root.get('[data-slot="field-label"]').text()).toContain("Rules");
+        expect(root.text()).toContain("Optional");
+        expect(root.text()).toContain("Every rule must hold.");
+        expect(root.find('[data-slot="oriel-rule-add"]').exists()).toBe(true);
+
+        // The control group is named by the label and described by the helper text.
+        const group = root.get('[data-slot="oriel-rule-builder"]');
+        expect(group.attributes("aria-labelledby")).toBe(root.get('[data-slot="field-label"]').attributes("id"));
+        expect(group.attributes("aria-describedby")).toBeTruthy();
+    },
+
     "nodes/builder-flags.json": () => {
         const node = loadFixture<OrielNode>("nodes/builder-flags.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
