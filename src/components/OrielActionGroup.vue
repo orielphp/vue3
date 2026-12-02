@@ -23,15 +23,12 @@ import OrielActionButtonGroup from "@/components/actions/OrielActionButtonGroup.
 import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
-import { fireOrielAction, type OrielActionModal, type OrielActionProps, stateCall } from "@/composables/orielAction";
-import { orielFormKey, orielFormSaveKey } from "@/composables/orielForm";
-import { orielItemActionKey } from "@/composables/orielItemAction";
-import { orielFieldOwnerKey } from "@/composables/orielFieldOwner";
+import { fireAction, type OrielActionModal, type OrielActionProps, useActionContext } from "@/composables/orielAction";
+import { orielFormSaveKey } from "@/composables/orielForm";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useFocusReturn } from "@/composables/orielFocusReturn";
 import { useOrielHotkeysFor } from "@/composables/orielHotkeys";
 import { useOrielMount } from "@/composables/orielMount";
-import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import { triggerSizeClass } from "@/lib/actionTrigger";
@@ -181,9 +178,7 @@ const formSave = inject(orielFormSaveKey, undefined);
 const busy = computed(() => processing.value || (formSave?.saving.value ?? false));
 const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, processing);
 
-const form = inject(orielFormKey, undefined);
-const item = inject(orielItemActionKey, undefined);
-const field = inject(orielFieldOwnerKey, undefined);
+const actionContext = useActionContext();
 
 function act(target: OrielActionProps, onHalted?: () => void): void {
     if (target.savesForm === true && formSave !== undefined) {
@@ -192,27 +187,13 @@ function act(target: OrielActionProps, onHalted?: () => void): void {
         return;
     }
 
-    // A state writing item is the form's round trip, as its button is (ADR-0159, ADR-0160).
-    if (target.writesState !== undefined) {
-        if (item !== undefined) {
-            item.fire(target, processing);
-        } else {
-            // The field whose slot holds this group names the call, as for a button (orielAction.ts).
-            const owner = field?.owner();
-
-            form?.callAction?.(target.writesState, owner !== undefined && owner.form === form ? { field: owner.name } : undefined);
-        }
-
-        return;
-    }
-
-    fireOrielAction(target, processing, parent, onHalted, stateCall(target, form));
+    fireAction(target, processing, actionContext, onHalted);
 }
 
 const { open: openModal } = useOrielModals();
 const mount = useOrielMount();
 // The modal this group is drawn inside, carried by what its items fire or open.
-const parent = inject(orielParentKey, undefined);
+const { parent } = actionContext;
 
 function actionProps(node: OrielNode): OrielActionProps {
     return (node.props ?? {}) as OrielActionProps;

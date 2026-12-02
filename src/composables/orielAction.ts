@@ -320,43 +320,56 @@ export function fireOrielBulkAction(
     });
 }
 
+/** What an action reads from its surroundings when it fires: the modal chain, the repeater item, the form and the field. */
+export function useActionContext() {
+    return {
+        parent: inject(orielParentKey, undefined),
+        item: inject(orielItemActionKey, undefined),
+        form: inject(orielFormKey, undefined),
+        field: inject(orielFieldOwnerKey, undefined),
+    };
+}
+
+export type OrielActionContext = ReturnType<typeof useActionContext>;
+
+/**
+ * Fires one action against the pending flag of whoever owns it: a button, a menu item or a group's
+ * confirmed item, so all three take the same branches.
+ */
+export function fireAction(props: OrielActionProps, processing: Ref<boolean>, { parent, item, form, field }: OrielActionContext, onHalted?: () => void): void {
+    if (props.writesState !== undefined) {
+        if (item !== undefined) {
+            item.fire(props, processing);
+        } else {
+            // The field whose own slot holds it, when it writes to this form: one key may sit
+            // on many fields (core ADR-0159 amendment of 2026-12-02).
+            const owner = field?.owner();
+
+            form?.callAction?.(props.writesState, owner !== undefined && owner.form === form ? { field: owner.name } : undefined);
+        }
+
+        return;
+    }
+
+    if (item !== undefined && props.action !== undefined && (props.method ?? "post") !== "get") {
+        item.fire(props, processing, onHalted);
+
+        return;
+    }
+
+    fireOrielAction(props, processing, parent, onHalted, stateCall(props, form));
+}
+
 /**
  * Owns a single action's fire and pending state. OrielAction is a button presentation over this
  * and a dropdown menu item a second; both call fire() and disable their trigger while processing.
  */
 export function useOrielAction(current: () => OrielActionProps): { processing: Ref<boolean>; fire: (onHalted?: () => void) => void } {
     const processing = ref(false);
-    const parent = inject(orielParentKey, undefined);
-    const item = inject(orielItemActionKey, undefined);
-    const form = inject(orielFormKey, undefined);
-    const field = inject(orielFieldOwnerKey, undefined);
+    const context = useActionContext();
 
     // Read at fire time: Vue may hand this instance another node.
-    function fire(onHalted?: () => void): void {
-        const props = current();
-
-        if (props.writesState !== undefined) {
-            if (item !== undefined) {
-                item.fire(props, processing);
-            } else {
-                // The field whose own slot holds it, when it writes to this form: one key may sit
-                // on many fields (core ADR-0159 amendment of 2026-12-02).
-                const owner = field?.owner();
-
-                form?.callAction?.(props.writesState, owner !== undefined && owner.form === form ? { field: owner.name } : undefined);
-            }
-
-            return;
-        }
-
-        if (item !== undefined && props.action !== undefined && (props.method ?? "post") !== "get") {
-            item.fire(props, processing, onHalted);
-
-            return;
-        }
-
-        fireOrielAction(props, processing, parent, onHalted, stateCall(props, form));
-    }
+    const fire = (onHalted?: () => void): void => fireAction(current(), processing, context, onHalted);
 
     return { processing, fire };
 }

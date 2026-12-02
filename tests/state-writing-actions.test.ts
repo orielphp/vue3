@@ -286,6 +286,44 @@ describe("an action writing form state", () => {
   });
 });
 
+describe("an action group in a repeater item", () => {
+  it("hands a posting group item to the item context around it, as a lone action does, and a GET one it leaves to the visit", async () => {
+    const fire = vi.fn();
+    const Host = defineComponent({
+      setup() {
+        provide(orielItemActionKey, { fire });
+
+        return () =>
+          h(OrielNodeRenderer, {
+            node: {
+              type: "action-group",
+              props: { label: "More", translations: { openMenu: "Open menu" } },
+              children: [
+                { type: "action", key: "archive", props: { label: "Archive", action: "/rows/1/archive" } },
+                { type: "action", key: "open", props: { label: "Open", action: "/rows/1", method: "get" } },
+              ],
+            },
+          });
+      },
+    });
+    const wrapper = mount(Host, { attachTo: document.body });
+    const choose = async (label: string) => {
+      buttons(wrapper, "More")[0]!.element.click();
+      await flushPromises();
+      [...document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((entry) => entry.textContent?.trim() === label)!.click();
+      await flushPromises();
+    };
+
+    await choose("Open");
+    expect(fire).not.toHaveBeenCalled();
+
+    await choose("Archive");
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire.mock.calls[0]![0]).toMatchObject({ action: "/rows/1/archive" });
+    wrapper.unmount();
+  });
+});
+
 describe("a field's own prefix, suffix and hint actions (core ADR-0060 and ADR-0081 amendments)", () => {
   const copy: OrielNode = { type: "action", key: "copy-cost", props: { label: "Copy to price", writesState: "copy-cost" } };
   const halve: OrielNode = { type: "action", key: "halve", props: { label: "Halve", writesState: "halve" } };
