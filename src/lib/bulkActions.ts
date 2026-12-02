@@ -16,6 +16,21 @@ export function nodeHasBulkAction(node: OrielNode): boolean {
 }
 
 /**
+ * A toolbar group cut to its bulk members or to its others, nested groups alike, or undefined when
+ * none is left: Oriel draws bulk actions behind the selection's menu and the rest in place, so a
+ * mixed group is drawn in both, each with the members that belong there.
+ */
+export function groupMembers(node: OrielNode, bulk: boolean): OrielNode | undefined {
+    if (node.type !== "action-group") {
+        return (node.type === "bulk-action") === bulk ? node : undefined;
+    }
+
+    const children = (node.children ?? []).map((child) => groupMembers(child, bulk)).filter((child) => child !== undefined);
+
+    return children.length === 0 ? undefined : { ...node, children };
+}
+
+/**
  * A bulk endpoint with the table's query state merged on. Table state travels only on the URL: the
  * server reads it through `rawTableState()`, which consults `$request->query()` and never
  * `input()`, so a POST body cannot carry it.

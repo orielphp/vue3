@@ -19,12 +19,13 @@ import {
     filtersTriggerTogglesBlock,
     type FiltersLayout,
 } from "@/lib/filterFormClasses";
-import { nodeHasBulkAction } from "@/lib/bulkActions";
+import { groupMembers, nodeHasBulkAction } from "@/lib/bulkActions";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
+import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBulkAction from "./OrielBulkAction.vue";
 import OrielColumnManager from "./OrielColumnManager.vue";
 import OrielTableSavedViews from "./OrielTableSavedViews.vue";
@@ -139,9 +140,19 @@ watch(
 const carriesSelection = (node: OrielNode): boolean =>
     node.type === "action" && node.props?.accessesSelectedRecords === true;
 
-const plainActions = computed(() => props.toolbarActions.filter((node) => node.type === "action" && !carriesSelection(node)));
+// A group is drawn in place with its plain members, as v5 draws every toolbar action, and its bulk
+// members join the bulk menu.
+const plainActions = computed(() =>
+    props.toolbarActions.flatMap((node) => {
+        if (node.type === "action-group") {
+            return groupMembers(node, false) ?? [];
+        }
+
+        return node.type === "action" && !carriesSelection(node) ? [node] : [];
+    }),
+);
 const selectionActions = computed(() => props.toolbarActions.filter(carriesSelection));
-const bulkActions = computed(() => props.toolbarActions.filter(nodeHasBulkAction));
+const bulkActions = computed(() => props.toolbarActions.flatMap((node) => (nodeHasBulkAction(node) ? (groupMembers(node, true) ?? []) : [])));
 
 const filtersLabel = computed(() => props.tr("filters", "Filters"));
 
@@ -174,9 +185,9 @@ onMounted(() => {
     }
 
     for (const node of props.toolbarActions) {
-        if (node.type !== "action" && !nodeHasBulkAction(node)) {
+        if (node.type !== "action" && node.type !== "action-group" && !nodeHasBulkAction(node)) {
             console.warn(
-                `[oriel] Ignoring an unsupported toolbar action node type "${node.type}"; the toolbar renders standalone actions and bulk actions in v1.`,
+                `[oriel] Ignoring an unsupported toolbar action node type "${node.type}"; the toolbar renders actions, action groups and bulk actions.`,
             );
         }
     }
@@ -228,11 +239,10 @@ function onTriggerClick(): void {
           trailing.
         -->
         <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="table-toolbar-actions">
-            <OrielAction
-                v-for="(node, index) in plainActions"
-                :key="node.key ?? `toolbar-${index}`"
-                :node="node"
-            />
+            <template v-for="(node, index) in plainActions" :key="node.key ?? `toolbar-${index}`">
+                <OrielActionGroup v-if="node.type === 'action-group'" :node="node" />
+                <OrielAction v-else :node="node" />
+            </template>
 
             <!--
               A plain action carrying the selection: always visible, disabled while nothing is

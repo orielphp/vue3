@@ -227,6 +227,51 @@ describe("OrielTable bulk actions", () => {
         spies.warn.mockClear();
     });
 
+    // v5 draws every visible toolbar action, a group of plain actions included (tables
+    // index.blade.php, the toolbar's foreach over $toolbarActions), as the header does here.
+    it("draws a toolbar group with no bulk action, and fires its member", async () => {
+        const wrapper = renderBulkTable({
+            toolbarActions: [{ type: "action-group", props: { label: "More" }, children: [{ type: "action", props: { label: "Export all", action: "/users/export-all" } }] }],
+        });
+
+        const trigger = wrapper.find('[data-slot="table-toolbar-actions"] button');
+        expect(trigger.text()).toContain("More");
+
+        await trigger.trigger("pointerdown", { button: 0 });
+        await trigger.trigger("click");
+        await flushPromises();
+        bulkMenuItem("Export all").click();
+        await flushPromises();
+
+        expect(hoisted.visit).toHaveBeenCalledWith("/users/export-all", expect.objectContaining({ method: "post" }));
+    });
+
+    it("keeps a mixed group's plain member drawn and its bulk member in the bulk menu", async () => {
+        const wrapper = renderBulkTable({
+            toolbarActions: [
+                {
+                    type: "action-group",
+                    props: { label: "More" },
+                    children: [
+                        { type: "action", props: { label: "Export all", action: "/users/export-all" } },
+                        { type: "bulk-action", props: { label: "Archive selected", action: "/users/archive" } },
+                    ],
+                },
+            ],
+        });
+
+        expect(wrapper.find('[data-slot="table-toolbar-actions"] button').text()).toContain("More");
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await openBulkMenu(wrapper);
+        document.body.querySelector<HTMLElement>('[data-slot="dropdown-menu-sub-trigger"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await flushPromises();
+        const labels = Array.from(document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')).map((item) => item.textContent?.trim());
+
+        expect(labels).toContain("Archive selected");
+        expect(labels).not.toContain("Export all");
+    });
+
     // Grouped bulk actions: a toolbar ActionGroup of bulk actions renders as a submenu, and the
     // selection chrome appears even when no flat bulk action exists.
     const groupedToolbar = [
