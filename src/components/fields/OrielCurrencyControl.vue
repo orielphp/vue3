@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
+import { onMounted, useTemplateRef, watch } from "vue";
 import { useCurrencyInput } from "vue-currency-input";
 import { Input } from "@/components/ui/input";
 
@@ -38,6 +38,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     (e: "update:modelValue", value: number | null): void;
     (e: "blur"): void;
+    // The library's own, on every value it sets; nothing here listens.
+    (e: "change", value: number | null): void;
 }>();
 
 // `useCurrencyInput` reads `modelValue` off the instance's props and emits `update:modelValue`
@@ -78,7 +80,6 @@ watch(
     },
 );
 
-onBeforeUnmount(() => setValue(null));
 </script>
 
 <template>
