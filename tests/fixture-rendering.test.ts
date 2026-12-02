@@ -3244,6 +3244,29 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.find("form").exists()).toBe(false);
     },
 
+    "nodes/action-modal-refused-at-mount.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-modal-refused-at-mount.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        // A refused reader's trigger alone: no modal arrived, and the click asks the server first
+        // (refused-at-mount.test.ts).
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Rename plan");
+        expect(button.attributes("opensaftermount")).toBeUndefined();
+        expect(wrapper.find("form").exists()).toBe(false);
+    },
+
+    "nodes/action-confirm-refused-at-mount.json": () => {
+        const node = loadFixture<OrielNode>("nodes/action-confirm-refused-at-mount.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        const button = wrapper.get("button");
+
+        expect(button.text()).toBe("Purge plan");
+        expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
+    },
+
     "nodes/action-posts-state.json": () => {
         const node = loadFixture<OrielNode>("nodes/action-posts-state.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

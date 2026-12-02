@@ -94,11 +94,12 @@ export const orielModalKey: InjectionKey<OrielModalContext> = Symbol("oriel-moda
 
 /**
  * Whether clicking the action opens the modal host rather than firing it: a form, a row's form
- * withheld until the row is named, or content with no form. A confirmation opens its own dialog,
+ * withheld until the row is named, content with no form, or a modal withheld until a mount pass
+ * answers (a refused reader's, which the answer never opens). A confirmation opens its own dialog,
  * so callers ask about it first. Shared by the button and the group item.
  */
 export function opensModal(node: OrielNode): boolean {
-    return (node.children?.length ?? 0) > 0 || typeof node.props?.record === "string" || (node.slots?.["modal-content"]?.length ?? 0) > 0;
+    return (node.children?.length ?? 0) > 0 || typeof node.props?.record === "string" || (node.slots?.["modal-content"]?.length ?? 0) > 0 || node.props?.opensAfterMount === true;
 }
 
 /**
