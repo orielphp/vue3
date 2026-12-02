@@ -15,6 +15,9 @@ export function nodeHasBulkAction(node: OrielNode): boolean {
     return false;
 }
 
+// A plain action carrying the selection envelope: always drawn, disabled while nothing is selected.
+export const carriesSelection = (node: OrielNode): boolean => node.type === "action" && node.props?.accessesSelectedRecords === true;
+
 /**
  * A toolbar group cut to its bulk members or to its others, nested groups alike, or undefined when
  * none is left: Oriel draws bulk actions behind the selection's menu and the rest in place, so a

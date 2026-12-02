@@ -20,7 +20,7 @@ import {
     type FiltersLayout,
 } from "@/lib/filterFormClasses";
 import { useSearchBox } from "@/composables/orielSearchBox";
-import { groupMembers, nodeHasBulkAction } from "@/lib/bulkActions";
+import { carriesSelection, groupMembers, nodeHasBulkAction } from "@/lib/bulkActions";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
@@ -33,6 +33,7 @@ import OrielTableSavedViews from "./OrielTableSavedViews.vue";
 import OrielTableGroupControl from "./OrielTableGroupControl.vue";
 import OrielTableBulkActionsMenu from "./OrielTableBulkActionsMenu.vue";
 import OrielTableFilters from "./OrielTableFilters.vue";
+import OrielTableFiltersTrigger from "./OrielTableFiltersTrigger.vue";
 
 // `filters` arrives already filtered to the types this host tolerates (OrielTable.vue's
 // KNOWN_FILTER_TYPES pass), the decision OrielTable makes once for every mounter.
@@ -132,9 +133,6 @@ const { value: searchTerm, typing: searchTyping } = useSearchBox(() => props.sea
 // dispatches through the bulk path, the other is an always-visible button. Both stay mounted,
 // which distinguishes a selection-carrying action from a bulk action: the bulk one is revealed by
 // a selection, this one only disabled without it.
-const carriesSelection = (node: OrielNode): boolean =>
-    node.type === "action" && node.props?.accessesSelectedRecords === true;
-
 // A group is drawn in place with its plain members, as v5 draws every toolbar action, and its bulk
 // members join the bulk menu.
 const plainActions = computed(() =>
@@ -276,23 +274,7 @@ function onTriggerClick(): void {
             <template v-if="hasFiltersTrigger">
                 <Popover v-if="props.filtersLayout === 'dropdown'" :open="props.filtersOpen" @update:open="props.setFiltersOpen">
                     <PopoverTrigger as-child>
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            class="relative"
-                            data-slot="table-filters-trigger"
-                            :aria-label="filtersLabel"
-                            :title="filtersLabel"
-                        >
-                            <component :is="filtersIconComponent" class="size-4" />
-                            <span
-                                v-if="props.activeFilterCount > 0"
-                                data-slot="table-filters-count"
-                                class="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground"
-                            >
-                                {{ props.activeFilterCount }}
-                            </span>
-                        </Button>
+                        <OrielTableFiltersTrigger :label="filtersLabel" :icon="filtersIconComponent" :count="props.activeFilterCount" />
                     </PopoverTrigger>
                     <!--
                       Bounded: the panel grows with the filter count, and with `max-height: none`
@@ -313,23 +295,7 @@ function onTriggerClick(): void {
 
                 <Dialog v-else-if="props.filtersLayout === 'modal'" :open="props.filtersOpen" @update:open="props.setFiltersOpen">
                     <DialogTrigger as-child>
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            class="relative"
-                            data-slot="table-filters-trigger"
-                            :aria-label="filtersLabel"
-                            :title="filtersLabel"
-                        >
-                            <component :is="filtersIconComponent" class="size-4" />
-                            <span
-                                v-if="props.activeFilterCount > 0"
-                                data-slot="table-filters-count"
-                                class="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground"
-                            >
-                                {{ props.activeFilterCount }}
-                            </span>
-                        </Button>
+                        <OrielTableFiltersTrigger :label="filtersLabel" :icon="filtersIconComponent" :count="props.activeFilterCount" />
                     </DialogTrigger>
                     <DialogContent data-slot="table-filters" :class="modalWidthClass">
                         <DialogHeader>
@@ -345,27 +311,15 @@ function onTriggerClick(): void {
                     </DialogContent>
                 </Dialog>
 
-                <Button
+                <OrielTableFiltersTrigger
                     v-else
                     type="button"
-                    variant="outline"
-                    size="icon"
-                    class="relative"
-                    data-slot="table-filters-trigger"
-                    :aria-label="filtersLabel"
-                    :title="filtersLabel"
+                    :label="filtersLabel"
+                    :icon="filtersIconComponent"
+                    :count="props.activeFilterCount"
                     :aria-expanded="triggerTogglesBlock ? props.filtersOpen : undefined"
                     @click="onTriggerClick"
-                >
-                    <component :is="filtersIconComponent" class="size-4" />
-                    <span
-                        v-if="props.activeFilterCount > 0"
-                        data-slot="table-filters-count"
-                        class="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground"
-                    >
-                        {{ props.activeFilterCount }}
-                    </span>
-                </Button>
+                />
             </template>
 
             <!--

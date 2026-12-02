@@ -4,6 +4,7 @@ import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBulkAction from "@/components/table/OrielBulkAction.vue";
 import type { SelectionPayload } from "@/composables/orielSelection";
+import { carriesSelection } from "@/lib/bulkActions";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -32,9 +33,6 @@ const props = defineProps<{
     selectionCount: number;
     clearSelection: () => void;
 }>();
-
-const carriesSelection = (node: OrielNode): boolean =>
-    node.type === "action" && node.props?.accessesSelectedRecords === true;
 
 const isBottom = computed(() => props.actionsPosition === "bottom");
 </script>
