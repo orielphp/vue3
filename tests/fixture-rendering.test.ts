@@ -2517,11 +2517,11 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
 
         expect(wrapper.find('[data-slot="table"]').exists()).toBe(true);
 
-        // Three filter shapes are declared, so the trigger renders. The multiple role filter
-        // carries a default, which resolves to a value only on the query path, so this static
-        // fixture stays value-free and badge-free.
+        // Three filter shapes are declared, so the trigger renders. The fixture's table reads its
+        // query (a records() array would draw no filters, core ADR-0011 amendment of 2026-12-02),
+        // so the multiple role filter's default arrives as a value and the trigger counts it.
         expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
-        expect(wrapper.find('[data-slot="table-filters-count"]').exists()).toBe(false);
+        expect(wrapper.find('[data-slot="table-filters-count"]').text()).toBe("1");
         expect(wrapper.text()).toContain("Ada Lovelace");
     },
 
@@ -3411,10 +3411,10 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(labels(0)).toEqual(["Delete"]);
         expect(labels(1)).toEqual(["Restore", "Force delete"]);
 
-        // The trashed filter rides as an ordinary ternary, so the toolbar draws its trigger; its v5
-        // wording is pinned server-side rather than re-asserted through a popover this test would
-        // have to open.
-        expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
+        // The fixture's table is a records() array, which sends no filters (core ADR-0011 amendment
+        // of 2026-12-02), so the trashed filter and its trigger are not drawn; the trashed filter's
+        // v5 wording is pinned server-side on the query path.
+        expect(wrapper.find('[data-slot="table-filters-trigger"]').exists()).toBe(false);
     },
 
     "nodes/table-record-action-record-url.json": async () => {
