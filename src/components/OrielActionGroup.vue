@@ -23,7 +23,7 @@ import OrielActionButtonGroup from "@/components/actions/OrielActionButtonGroup.
 import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
 import { cn } from "@/lib/utils";
-import { fireAction, type OrielActionModal, type OrielActionProps, useActionContext } from "@/composables/orielAction";
+import { fireAction, type OrielActionProps, useActionContext } from "@/composables/orielAction";
 import { orielFormSaveKey } from "@/composables/orielForm";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useFocusReturn } from "@/composables/orielFocusReturn";
@@ -32,7 +32,7 @@ import { useOrielMount } from "@/composables/orielMount";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import { triggerSizeClass } from "@/lib/actionTrigger";
-import { surfaceColor } from "@/lib/colorVariant";
+import { confirmDialogProps } from "@/lib/confirmDialog";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { confirmationSlots, type RowActionNode } from "@/lib/rowActions";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
@@ -279,11 +279,7 @@ function confirmActive(): void {
 const activeConfirmAnswer = ref<OrielNode | undefined>(undefined);
 const activeConfirmSlots = computed(() => (activeConfirm.value === null ? undefined : confirmationSlots(activeConfirm.value as RowActionNode, activeConfirmAnswer.value as RowActionNode | undefined)));
 
-const activeConfirmText = computed(() => (activeConfirm.value?.props?.modal ?? {}) as OrielActionModal);
-
-const activeConfirmSurface = computed(() =>
-    surfaceColor(activeConfirm.value ? actionProps(activeConfirm.value).color : undefined, "action"),
-);
+const confirmProps = computed(() => confirmDialogProps(activeConfirm.value, { slots: activeConfirmSlots.value }));
 
 // Unknown child types are skipped by the tolerant runtime; warn once in development so an author
 // notices a type the menu cannot render.
@@ -360,19 +356,6 @@ onMounted(() => {
     </DropdownMenu>
 
     <AlertDialog v-model:open="dialogOpen">
-        <OrielConfirmDialog
-            :heading="activeConfirmText.heading"
-            :description="activeConfirmText.description"
-            :icon="activeConfirmText.icon"
-            :icon-color="activeConfirmText.iconColor ?? (activeConfirm ? actionProps(activeConfirm).color : undefined)"
-            :submit-label="activeConfirmText.submitLabel"
-            :cancel-label="activeConfirmText.cancelLabel"
-            :hide-cancel-action="activeConfirmText.cancelAction === false"
-            :surface="activeConfirmSurface"
-            :slots="activeConfirmSlots"
-            :node="activeConfirm ?? undefined"
-            @confirm="confirmActive"
-            @close-auto-focus="returnFocus"
-        />
+        <OrielConfirmDialog v-bind="confirmProps" @confirm="confirmActive" @close-auto-focus="returnFocus" />
     </AlertDialog>
 </template>

@@ -9,10 +9,10 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import OrielMenuItems from "@/components/actions/OrielMenuItems.vue";
-import { fireOrielBulkAction, type OrielActionModal, type OrielActionProps } from "@/composables/orielAction";
+import { fireOrielBulkAction, type OrielActionProps } from "@/composables/orielAction";
 import { resolveBulkPrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { surfaceColor } from "@/lib/colorVariant";
+import { confirmDialogProps } from "@/lib/confirmDialog";
 import type { OrielNode } from "@/protocol";
 import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 
@@ -88,13 +88,7 @@ function confirmActive(): void {
     }
 }
 
-const activeConfirmText = computed(() => (activeConfirm.value?.props?.modal ?? {}) as OrielActionModal);
-const activeConfirmDescription = computed(() =>
-    activeConfirmText.value.description?.replaceAll(":count", String(props.count)),
-);
-const activeConfirmSurface = computed(() =>
-    surfaceColor(activeConfirm.value ? actionProps(activeConfirm.value).color : undefined, "action"),
-);
+const confirmProps = computed(() => confirmDialogProps(activeConfirm.value, { count: props.count }));
 </script>
 
 <template>
@@ -128,17 +122,6 @@ const activeConfirmSurface = computed(() =>
     </DropdownMenu>
 
     <AlertDialog v-model:open="dialogOpen">
-        <OrielConfirmDialog
-            :heading="activeConfirmText.heading"
-            :description="activeConfirmDescription"
-            :icon="activeConfirmText.icon"
-            :icon-color="activeConfirmText.iconColor ?? (activeConfirm ? actionProps(activeConfirm).color : undefined)"
-            :submit-label="activeConfirmText.submitLabel"
-            :cancel-label="activeConfirmText.cancelLabel"
-            :surface="activeConfirmSurface"
-            :slots="activeConfirm?.slots"
-            :node="activeConfirm ?? undefined"
-            @confirm="confirmActive"
-        />
+        <OrielConfirmDialog v-bind="confirmProps" @confirm="confirmActive" />
     </AlertDialog>
 </template>

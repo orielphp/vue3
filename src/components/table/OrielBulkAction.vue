@@ -9,6 +9,7 @@ import type { SelectionPayload } from "@/composables/orielSelection";
 import { triggerSizeClass } from "@/lib/actionTrigger";
 import { cn } from "@/lib/utils";
 import { surfaceColor, textColor } from "@/lib/colorVariant";
+import { confirmDialogProps } from "@/lib/confirmDialog";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
@@ -32,7 +33,6 @@ const props = defineProps<{
 const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
 const label = computed(() => actionProps.value.label);
 const confirm = computed(() => actionProps.value.confirm === true);
-const modal = computed(() => actionProps.value.modal);
 const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 
 const iconOnly = computed(() => actionProps.value.variant === "iconButton");
@@ -42,9 +42,7 @@ const tooltip = computed(() => actionProps.value.tooltip ?? (iconOnly.value ? la
 const triggerSurface = computed(() => (iconOnly.value ? { variant: "ghost" as const, class: textColor(actionProps.value.color, "action") } : surface.value));
 const buttonClass = computed(() => cn(triggerSurface.value.class, triggerSizeClass(actionProps.value.size, iconOnly.value)));
 
-// The confirm description's :count is interpolated client side with the live selection count,
-// which the server cannot see.
-const description = computed(() => modal.value?.description?.replaceAll(":count", String(props.count)));
+const confirmProps = computed(() => confirmDialogProps(props.node, { count: props.count }));
 
 // A bulk action with a schema opens a form modal instead of firing; the modal merges the submitted
 // fields with the selection payload and interpolates :count.
@@ -98,18 +96,7 @@ function fire(): void {
                 </Button>
             </AlertDialogTrigger>
         </OrielActionTooltip>
-        <OrielConfirmDialog
-            :heading="modal?.heading"
-            :description="description"
-            :icon="modal?.icon"
-            :icon-color="modal?.iconColor ?? actionProps.color"
-            :submit-label="modal?.submitLabel"
-            :cancel-label="modal?.cancelLabel"
-            :surface="surface"
-            :slots="props.node.slots"
-            :node="props.node"
-            @confirm="fire"
-        />
+        <OrielConfirmDialog v-bind="confirmProps" @confirm="fire" />
     </AlertDialog>
 
     <OrielActionTooltip v-else :text="tooltip">
