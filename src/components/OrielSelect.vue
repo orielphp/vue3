@@ -45,7 +45,7 @@ import {
 } from "reka-ui";
 import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
 import type { ComponentPublicInstance } from "vue";
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
@@ -454,7 +454,6 @@ function onKeydown(event: KeyboardEvent): void {
 // per app instance, so two Oriel apps on one page mint the same id, and `getElementById()` would
 // bind both mounts' listeners to whichever rendered first.
 const inputRef = ref<ComponentPublicInstance | null>(null);
-let inputEl: HTMLElement | null = null;
 
 function openList(event: Event): void {
     if (props.disabled || isQuietFocus(event)) {
@@ -475,21 +474,6 @@ function openList(event: Event): void {
         query.value = "";
     }
 }
-
-onMounted(() => {
-    if (!combobox.value) {
-        return;
-    }
-
-    inputEl = (inputRef.value?.$el as HTMLElement | undefined) ?? null;
-    inputEl?.addEventListener("focus", openList);
-    inputEl?.addEventListener("click", openList);
-});
-
-onBeforeUnmount(() => {
-    inputEl?.removeEventListener("focus", openList);
-    inputEl?.removeEventListener("click", openList);
-});
 
 // What the open list shows: async results while a typed query is served, the client-filtered
 // static options otherwise, and a localized state when there is nothing to list.
@@ -634,6 +618,8 @@ const noOptionsLabel = computed(() => props.translations?.no_options ?? "No opti
                     :aria-describedby="describedBy"
                     v-bind="extraInputAttributes"
                     :class="cn('min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed', canClear && 'me-6')"
+                    @focus="openList"
+                    @click="openList"
                 />
 
                 <!-- Decorative: the accessible name and state live on the combobox input. -->

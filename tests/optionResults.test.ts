@@ -430,6 +430,27 @@ describe("the edited-option channel", () => {
         expect(useOrielModals().stack.value.at(-1)?.node.props?.action).toBe("/oriel-teams/1");
     });
 
+    it("still opens the list on click after an edit remounted the combobox (R2-02)", async () => {
+        const wrapper = mountEditable({ searchable: true });
+        const opens = () => wrapper.get("input").attributes("aria-expanded");
+
+        // The positive control: a click opens the list of a select no edit has remounted.
+        const control = mountEditable({ searchable: true });
+
+        await control.get("input").trigger("click");
+        expect(control.get("input").attributes("aria-expanded")).toBe("true");
+        expect(opens()).toBe("false");
+
+        await wrapper.find("[data-oriel-select-edit]").trigger("click");
+        shared.oriel.updatedOptions = [{ token: tokenOnTopModal(), value: 1, label: "Platform renamed" }];
+        await nextTick();
+        await nextTick();
+
+        await wrapper.get("input").trigger("click");
+
+        expect(opens()).toBe("true");
+    });
+
     it("routes an edited pair to the select that asked, leaving one still waiting untouched", async () => {
         // The same non-degenerate staging as the created case: the edit path mints its own token
         // and registers its own handler, so a router taking the first pending handler would land
