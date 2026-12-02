@@ -1,6 +1,7 @@
 import type { ComputedRef } from "vue";
 import { computed, inject, watch } from "vue";
 import { orielFormKey } from "@/composables/orielForm";
+import { endsFormScope } from "@/lib/formSeed";
 import type { OrielRegistry } from "@/registry";
 import type { OrielNode } from "@/protocol";
 
@@ -45,9 +46,9 @@ export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRe
             into.push(name);
         }
 
-        // A create-option form rides its select's children but belongs to another request, so its
-        // names join neither a step's validation scope nor an error-reveal match.
-        if (node.props?.createOption === undefined) {
+        // A modal's form rides its select's or action's subtree but belongs to another request, so
+        // its names join neither a step's validation scope nor an error-reveal match.
+        if (!endsFormScope(node)) {
             collectFieldNames(node.children ?? [], registry, into);
 
             for (const region of Object.values(node.slots ?? {})) {
@@ -89,7 +90,7 @@ export function collectPlaceableNames(
 
         // A nested form is its own error surface with its own notice, so its fields are not this
         // form's to draw on.
-        if (node.type === "form") {
+        if (node.type === "form" || endsFormScope(node)) {
             continue;
         }
 

@@ -11,6 +11,15 @@ import { deepCloneRow } from "@/lib/itemFields";
  */
 export type FieldValue = string | number | boolean | Array<string | number | boolean> | Record<string, string>;
 
+/**
+ * Where a form's own fields end: a select's option modals and an action's modal post to their
+ * own routes, so nothing beneath them is this form's (core's seed, validation and reactive walks
+ * stop at the same nodes).
+ */
+export function endsFormScope(node: OrielNode): boolean {
+    return node.type === "action" || node.props?.createOption !== undefined || node.props?.editOption !== undefined;
+}
+
 export function collectFieldData(node: OrielNode, registry: OrielRegistry, into: Record<string, FieldValue>): void {
     const resolveDefault = registry.fieldDefault(node.type);
     const name = node.props?.name;
@@ -24,9 +33,9 @@ export function collectFieldData(node: OrielNode, registry: OrielRegistry, into:
     // A repeater owns every value beneath it: its own key holds the whole ordered
     // array, and its items/template carry names like `items.0.title` /
     // `items.*.title` that must not be collected as flat keys alongside it.
-    // A create/edit-option modal's fields belong to a different form (they submit
-    // to their own route), so they are never collected here either.
-    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
+    // A modal's fields belong to a different form (they submit to their own route), so they are
+    // never collected here either.
+    if (endsFormScope(node)) {
         return;
     }
 

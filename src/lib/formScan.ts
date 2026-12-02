@@ -1,6 +1,6 @@
 /* Walks over a form's node tree: the reactive name, field triggers, field names and deferred containers. */
 
-import { collectFieldData, type FieldValue } from "@/lib/formSeed";
+import { collectFieldData, endsFormScope, type FieldValue } from "@/lib/formSeed";
 import type { OrielNode } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
 
@@ -61,7 +61,7 @@ export function collectLiveModifiers(node: OrielNode): Map<string, LiveModifiers
         }]);
     }
 
-    if (node.props?.createOption !== undefined) {
+    if (endsFormScope(node)) {
         return new Map(own);
     }
 
@@ -78,9 +78,8 @@ export function collectSaveTriggers(node: OrielNode): Map<string, { onBlur: bool
         ? [[name, { onBlur: node.props.savesOnBlur === true }]]
         : [];
 
-    // A create-option modal is a form of its own, so its fields never trigger
-    // this form's save.
-    if (node.props?.createOption !== undefined) {
+    // A modal is a form of its own, so its fields never trigger this form's save.
+    if (endsFormScope(node)) {
         return new Map(own);
     }
 
@@ -98,14 +97,14 @@ export function collectFieldNames(node: OrielNode, registry: OrielRegistry): Set
 /**
  * The keys of every withheld container inside a form, read off the node,
  * which names each one whether or not its placeholder has entered the
- * viewport. An option modal is a form of its own and keeps its own.
+ * viewport. A modal is a form of its own and keeps its own.
  */
 export function collectWithheldKeys(node: OrielNode): Set<string> {
     // A table is asked for by its id, the key its own follow-up names.
     const key = node.type === "table" && typeof node.props?.id === "string" ? node.props.id : node.key;
     const own = node.props?.withheld !== undefined && key !== undefined ? [key] : [];
 
-    if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
+    if (endsFormScope(node)) {
         return new Set(own);
     }
 
@@ -130,7 +129,7 @@ export function arrivedContainers(root: OrielNode, registry: OrielRegistry): Map
             }
         }
 
-        if (node.props?.createOption !== undefined || node.props?.editOption !== undefined) {
+        if (endsFormScope(node)) {
             return;
         }
 
