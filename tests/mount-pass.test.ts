@@ -155,6 +155,17 @@ describe("the mount pass", () => {
         expect(useOrielModals().stack.value).toHaveLength(1);
     });
 
+    it("names its chain as the request in flight, so a fill effect on the answer finds the parent", async () => {
+        const { fillOpenModal, noteDispatch } = await import("@/composables/orielParents");
+
+        await host(invoice([assign()]));
+        // A stale chain from an earlier request, which the mount pass must replace.
+        noteDispatch([]);
+        await clickAssign();
+
+        expect(fillOpenModal("invoice", { title: "April" })).toBe(true);
+    });
+
     it("nests a dotted field's seed as the form's own body nests it", async () => {
         await host(invoice([assign([textInput("team.name", { default: "Ops" }), textInput("note")])]));
 

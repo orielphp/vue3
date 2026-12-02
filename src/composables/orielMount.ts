@@ -7,7 +7,7 @@ import { ACTION_SCOPE_PROP, isDev, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_MOUNT
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 import { orielRegionNameKey } from "./orielPage";
-import { keyedLinks, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
+import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
 
 export type OrielMount = (node: OrielNode, processing: Ref<boolean>, open: (answer: OrielNode) => void) => void;
 
@@ -78,6 +78,8 @@ export function useOrielMount(): OrielMount {
                 [REACTIVE_MOUNTING]: true,
             },
         } as unknown as Parameters<typeof router.post>[1];
+
+        noteDispatch(links);
 
         router.post(withPageQuery(url), body, {
             only: [ACTION_SCOPE_PROP],
