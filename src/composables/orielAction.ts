@@ -157,16 +157,16 @@ export function stateCall(props: OrielActionProps, form: OrielFormContext | unde
     return body === undefined || form === undefined ? undefined : { body, onError: (errors) => form.setErrors(errors) };
 }
 
-/**
- * Whether a visit's answer follows a hook's or the closure's halt() (core ADR-0166, ADR-0170): v5
- * returns without unmounting the action, so its modal stays, and the page keeps its state for it.
- */
 // Inertia keeps every instance on a preserveState answer whatever page answers, so state is kept
 // only for an answer on this page; another page mounts afresh, as v5's redirect does.
 function samePage(page: { url: string }): boolean {
     return new URL(page.url, window.location.href).pathname === window.location.pathname;
 }
 
+/**
+ * Whether a visit's answer follows a hook's or the closure's halt() (core ADR-0166, ADR-0170): v5
+ * returns without unmounting the action, so its modal stays, and the page keeps its state for it.
+ */
 function halted(page: { props: Record<string, unknown> }): boolean {
     return (page.props.oriel as { halted?: boolean } | undefined)?.halted === true;
 }
@@ -323,13 +323,16 @@ export function fireOrielBulkAction(
  * Owns a single action's fire and pending state. OrielAction is a button presentation over this
  * and a dropdown menu item a second; both call fire() and disable their trigger while processing.
  */
-export function useOrielAction(props: OrielActionProps): { processing: Ref<boolean>; fire: (onHalted?: () => void) => void } {
+export function useOrielAction(current: () => OrielActionProps): { processing: Ref<boolean>; fire: (onHalted?: () => void) => void } {
     const processing = ref(false);
     const parent = inject(orielParentKey, undefined);
     const item = inject(orielItemActionKey, undefined);
     const form = inject(orielFormKey, undefined);
 
+    // Read at fire time: Vue may hand this instance another node.
     function fire(onHalted?: () => void): void {
+        const props = current();
+
         if (props.writesState !== undefined) {
             if (item !== undefined) {
                 item.fire(props, processing);

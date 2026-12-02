@@ -50,7 +50,6 @@ const drawn = computed(() =>
 
 <template>
     <div class="flex flex-wrap items-center justify-end gap-1" data-slot="oriel-item-actions">
-        <!-- Keyed by the url too: an action reads its props once, so an item whose answer moved the url draws it anew. -->
-        <OrielAction v-for="(entry, index) in drawn" :key="`${entry.node.key ?? index}:${entry.node.props?.url ?? ''}`" :node="entry.node" :class="entry.class" />
+        <OrielAction v-for="(entry, index) in drawn" :key="entry.node.key ?? index" :node="entry.node" :class="entry.class" />
     </div>
 </template>

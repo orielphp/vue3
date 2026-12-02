@@ -66,7 +66,7 @@ const confirmOpen = ref(false);
 const confirmAnswer = ref<OrielNode | undefined>(undefined);
 const confirmSlots = computed(() => confirmationSlots(props.node as RowActionNode, confirmAnswer.value as RowActionNode | undefined));
 
-const { processing, fire } = useOrielAction(actionProps.value);
+const { processing, fire } = useOrielAction(() => actionProps.value);
 const { open } = useOrielModals();
 const mount = useOrielMount();
 // The modal this action is drawn inside, which a modal it opens points back at.

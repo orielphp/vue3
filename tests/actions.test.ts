@@ -272,3 +272,27 @@ describe("OrielAction extraAttributes (ADR-0085)", () => {
         expect(withoutBag.get("button").html()).toBe(explicitEmpty.get("button").html());
     });
 });
+
+// Vue reuses an action's instance when its position gets another node (row actions keyed by index,
+// a keyless tree child): what it posts must follow the node it now draws, as its label does.
+describe("OrielAction reused for another node", () => {
+    it("posts the action, method and sealed arguments of the node it now draws", async () => {
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "Archive", action: "/archive", arguments: "sealed-a" }) } });
+
+        await wrapper.setProps({ node: actionNode({ label: "Unarchive", action: "/unarchive", method: "patch", arguments: "sealed-b" }) });
+        await wrapper.get("button").trigger("click");
+
+        expect(wrapper.get("button").text()).toContain("Unarchive");
+        expect(visit.mock.calls[0]?.[0]).toBe("/unarchive");
+        expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: "patch", data: { _oriel_arguments: "sealed-b" } });
+    });
+
+    it("follows the url of the node it now draws", async () => {
+        const wrapper = mount(OrielAction, { props: { node: actionNode({ label: "Open", url: "/first" }) } });
+
+        await wrapper.setProps({ node: actionNode({ label: "Open", url: "/second" }) });
+        await wrapper.get("button").trigger("click");
+
+        expect(visit.mock.calls[0]?.[0]).toBe("/second");
+    });
+});
