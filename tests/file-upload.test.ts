@@ -288,6 +288,25 @@ describe("the pre-flight refusal", () => {
         expect(wrapper.text()).toContain("larger than 1 KB");
     });
 
+    it("names the size floor, not the type, for a file under minSize (R5-06)", async () => {
+        const captured = stubXhr();
+        const { wrapper } = mountField({ minSize: 2, translations: { too_small: "Under :min, sorry." } });
+
+        await choose(wrapper, file("tiny.png", "image/png", 100));
+
+        expect(captured).toHaveLength(0);
+        expect(wrapper.text()).toContain("Under 2 KB, sorry.");
+        expect(wrapper.text()).not.toContain("not accepted");
+    });
+
+    it("names the size floor in English when core sends no string", async () => {
+        const { wrapper } = mountField({ minSize: 2 });
+
+        await choose(wrapper, file("tiny.png", "image/png", 100));
+
+        expect(wrapper.text()).toContain("smaller than 2 KB");
+    });
+
     it("refuses a type the field does not accept", async () => {
         const captured = stubXhr();
         const { wrapper } = mountField({ acceptedFileTypes: ["image/png"] });

@@ -9,7 +9,7 @@ export interface UploadRules {
     image?: boolean;
 }
 
-export type RefusalText = (key: "too_large" | "wrong_type", replacements?: Record<string, string>) => string;
+export type RefusalText = (key: "too_large" | "too_small" | "wrong_type", replacements?: Record<string, string>) => string;
 
 /** An accepted entry is an exact type or a family such as image/*. */
 function matchesType(accepted: string[], type: string): boolean {
@@ -31,7 +31,7 @@ export function refuse(file: File, rules: UploadRules, tr: RefusalText): string 
     }
 
     if (rules.minSize !== undefined && file.size < rules.minSize * 1024) {
-        return tr("wrong_type");
+        return tr("too_small", { min: humanSize(rules.minSize) });
     }
 
     const accepted = rules.acceptedFileTypes;

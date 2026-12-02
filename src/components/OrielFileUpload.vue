@@ -33,6 +33,7 @@ interface Translations {
     cancel: string;
     failed: string;
     too_large: string;
+    too_small: string;
     wrong_type: string;
     too_many: string;
     wrong_ratio: string;
@@ -122,6 +123,7 @@ function tr(key: keyof Translations, replacements: Record<string, string> = {}):
         cancel: "Cancel upload of :name",
         failed: "That file could not be uploaded. Try again.",
         too_large: "That file is larger than :max.",
+        too_small: "That file is smaller than :min.",
         wrong_type: "That file type is not accepted.",
         too_many: "You can attach at most :max files.",
         wrong_ratio: "That image does not have the required aspect ratio.",
