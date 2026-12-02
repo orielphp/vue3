@@ -1,4 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { reactive } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -7,8 +8,8 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
     return { ...actual, usePage: () => ({ props: {} }) };
 });
 
-import type { OrielNode } from "@/index";
-import { OrielNodeRenderer } from "@/index";
+import type { OrielFormContext, OrielNode } from "@/index";
+import { OrielNodeRenderer, orielFormKey } from "@/index";
 
 enableAutoUnmount(afterEach);
 
@@ -58,5 +59,57 @@ describe("the rich editor's field chrome", () => {
         const html = field.html();
         expect(html.indexOf("above-content")).toBeLessThan(html.indexOf("ProseMirror"));
         expect(html.indexOf("ProseMirror")).toBeLessThan(html.indexOf("after-content"));
+    });
+});
+
+describe("the rich editor surface's description and validity (R2-07)", () => {
+    function formWith(errors: Record<string, string>): OrielFormContext {
+        const values = reactive<Record<string, unknown>>({ body: "" });
+
+        return {
+            value: (name) => values[name],
+            setValue: (name, value) => {
+                values[name] = value;
+            },
+            errorFor: (name) => errors[name],
+            errorsFor: (name) => (errors[name] ? [errors[name]] : []),
+            errorKeysFor: (name) => (errors[name] ? [name] : []),
+            setErrors: () => {},
+            validate: () => {},
+            blurred: () => {},
+            clearErrors: () => {},
+            validateOnly: () => {},
+        };
+    }
+
+    it("names the helper text, then the error, and marks the surface invalid once an error arrives", async () => {
+        const errors = reactive<Record<string, string>>({});
+        const node: OrielNode = { type: "rich-editor", props: { name: "body", label: "Body", helperText: "Keep it short" } };
+
+        mount(OrielNodeRenderer, { props: { node }, attachTo: document.body, global: { provide: { [orielFormKey]: formWith(errors) } } });
+        await vi.waitFor(() => expect(document.body.querySelector(".ProseMirror")).not.toBeNull());
+        await flushPromises();
+
+        const surface = document.body.querySelector(".ProseMirror") as HTMLElement;
+        const description = document.body.querySelector('[data-slot="field-description"]') as HTMLElement;
+
+        // The positive control: with no error the surface is described by the helper text alone.
+        expect(surface.getAttribute("aria-describedby")).toBe(description.id);
+        expect(surface.hasAttribute("aria-invalid")).toBe(false);
+
+        errors.body = "The body field is required.";
+        await flushPromises();
+
+        const error = document.body.querySelector('[data-slot="field-error"]') as HTMLElement;
+
+        expect(error.textContent).toContain("The body field is required.");
+        expect(surface.getAttribute("aria-describedby")).toBe(`${description.id} ${error.id}`);
+        expect(surface.getAttribute("aria-invalid")).toBe("true");
+
+        delete errors.body;
+        await flushPromises();
+
+        expect(surface.getAttribute("aria-describedby")).toBe(description.id);
+        expect(surface.hasAttribute("aria-invalid")).toBe(false);
     });
 });

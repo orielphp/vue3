@@ -8,6 +8,7 @@ import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import OrielRichGridPanel, { type GridDraft } from "@/components/editor/OrielRichGridPanel.vue";
 import { Button } from "@/components/ui/button";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import { OrielSurfaceAria } from "@/components/fields/orielSurfaceAria";
 import type { OrielNode } from "@/protocol";
 import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
 import { useOrielField } from "@/composables/orielForm";
@@ -834,7 +835,8 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
         :control-id="id"
         :slots="node?.slots"
     >
-        <template #control>
+        <template #control="{ describedBy }">
+        <OrielSurfaceAria :element="editor?.view.dom" :described-by="describedBy" :invalid="!!error" />
         <!--
           The field-level class distinguishes this editor's toolbar from the markdown editor's on
           one page, since both are named "Formatting".
