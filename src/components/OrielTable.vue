@@ -929,6 +929,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :actions-position="headerActionsPosition"
             :selection-payload="selection.payload"
             :selection-count="selection.count.value"
+            :clear-selection="selection.clear"
         />
 
         <!--

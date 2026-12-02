@@ -30,6 +30,7 @@ const props = defineProps<{
     actionsPosition?: string;
     selectionPayload: () => SelectionPayload;
     selectionCount: number;
+    clearSelection: () => void;
 }>();
 
 const carriesSelection = (node: OrielNode): boolean =>
@@ -67,6 +68,7 @@ const isBottom = computed(() => props.actionsPosition === "bottom");
                     :node="node"
                     :payload="props.selectionPayload"
                     :count="props.selectionCount"
+                    :on-completed="props.clearSelection"
                     disabled-when-empty
                 />
 

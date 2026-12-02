@@ -424,3 +424,33 @@ describe("the cap in columns-layout mode (R3-06)", () => {
         expect(wrapper.findAll('[data-slot="table-select-row"]').every((box) => box.attributes("disabled") === undefined)).toBe(true);
     });
 });
+
+// ADR-0044 names the header as the home of a plain action carrying the selection; it clears after
+// completion as the toolbar's does (R3-09).
+describe("a header action carrying the selection", () => {
+    async function runHeader(deselect: boolean): Promise<ReturnType<typeof mount>> {
+        const node = selectionTableNode({
+            heading: "Users",
+            headerActions: [{ type: "action", props: { label: "Archive selected", action: "/users/archive", accessesSelectedRecords: true, ...(deselect ? { deselectRecordsAfterCompletion: true } : {}) } }],
+        });
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        await wrapper.findAll('[data-slot="table-select-row"]')[0]!.trigger("click");
+        await nextTick();
+        expect(wrapper.text()).toContain("1 selected");
+
+        await wrapper.get('[data-slot="table-header-actions"] [data-slot="bulk-action"]').trigger("click");
+        (hoisted.visit.mock.calls[0]![1] as { onSuccess: (page: unknown) => void }).onSuccess({ props: {} });
+        await nextTick();
+
+        return wrapper;
+    }
+
+    it("clears the selection after a successful run that asked to", async () => {
+        expect((await runHeader(true)).text()).not.toContain("1 selected");
+    });
+
+    it("keeps the selection when it did not ask to", async () => {
+        expect((await runHeader(false)).text()).toContain("1 selected");
+    });
+});
