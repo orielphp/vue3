@@ -141,4 +141,20 @@ describe("a row action the address opens", () => {
         expect(window.location.pathname + window.location.search).toBe("/departments?search=x");
         expect(window.history.state).toEqual({ page: 1 });
     });
+
+    it("leaves the next page's address alone when the modal goes with its page", async () => {
+        window.history.replaceState({ page: 1 }, "", "/departments?tableAction=view&tableActionRecord=7");
+        // Answered after mount, as a partial reload does, so the close watch is made outside setup.
+        const { mounted, wrapper } = host(undefined);
+        mounted.value = { action: "view", row: { _key: "7" } };
+        await nextTick();
+        expect(useOrielModals().stack.value).toHaveLength(1);
+
+        window.history.pushState({ page: 2 }, "", "/teams?tableAction=edit&tableActionRecord=3");
+        wrapper.unmount();
+        useOrielModals().closeAll();
+        await nextTick();
+
+        expect(window.location.pathname + window.location.search).toBe("/teams?tableAction=edit&tableActionRecord=3");
+    });
 });

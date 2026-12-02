@@ -37,7 +37,7 @@ interface OrielModalsChrome {
 }
 
 const page = usePage();
-const { stack, open, beginClose, beginCloseAll, close } = useOrielModals();
+const { stack, open, beginClose, beginCloseAll, close, closeAll } = useOrielModals();
 
 // Effects from a non-navigating request arrive inline rather than on the shared prop;
 // concatenating keeps the seen-id dedupe and unknown-type tolerance as one path.
@@ -191,7 +191,21 @@ function consume(list: OrielEffect[]): void {
 // path every effect takes) is processed once the host mounts, and later arrivals by the watch, as
 // OrielToaster does.
 onMounted(() => consume(effects.value));
-watch(effects, consume);
+
+// The host lives in the persistent shell, so a modal would outlive its page; a visit to another
+// path empties the stack, as v5's page change drops the Livewire page and its modals. Keyed on the
+// path of page.url: a table's query inside a modal, a partial reload and a preserveUrl round trip
+// leave it alone, and every page is one Inertia component, so the component never changes. One
+// watch, so the clear runs before the effects of the same answer open the next page's modal.
+const path = computed(() => (page.url === undefined ? undefined : new URL(page.url, "http://oriel.invalid").pathname));
+
+watch([path, effects], ([next, list], [previous]) => {
+    if (next !== previous) {
+        closeAll();
+    }
+
+    consume(list);
+});
 </script>
 
 <template>

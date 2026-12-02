@@ -1,4 +1,4 @@
-import { type Ref, ref, watch, type WatchSource } from "vue";
+import { getCurrentScope, type Ref, ref, watch, type WatchSource } from "vue";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useOrielMount } from "@/composables/orielMount";
 import { findRowAction, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
@@ -34,6 +34,8 @@ export function useOrielTableMountedAction(
     const modals = useOrielModals();
     const mount = useOrielMount();
     const processing = ref(false);
+    // The table's scope, so a close watch made after setup still stops with the table.
+    const scope = getCurrentScope();
     let opened: string | undefined;
 
     watch(
@@ -81,17 +83,19 @@ export function useOrielTableMountedAction(
     }
 
     function clearOnClose(id: string): void {
-        const stop = watch(
-            () => modals.stack.value.some((modal) => modal.id === id),
-            (open) => {
-                if (open) {
-                    return;
-                }
+        scope?.run(() => {
+            const stop = watch(
+                () => modals.stack.value.some((modal) => modal.id === id),
+                (open) => {
+                    if (open) {
+                        return;
+                    }
 
-                stop();
-                clearAddress();
-            },
-        );
+                    stop();
+                    clearAddress();
+                },
+            );
+        });
     }
 
     return {
