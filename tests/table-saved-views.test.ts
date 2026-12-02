@@ -135,6 +135,40 @@ describe("applying a view is a navigation", () => {
         expect(url).not.toMatch(/[?&]sort=/);
     });
 
+    // R4-10: on a table with no query string identity the owned names are bare, and a name that only starts with one is not owned.
+    const NEAR_MISSES = "tableAction=edit&tableActionRecord=1&pageSize=50&sorted=1&filters_open=1&views=x&viewer=7";
+
+    it("keeps a parameter that merely starts with an owned name, applying a view", async () => {
+        window.history.replaceState({}, "", `/members?sort=name&page=3&${NEAR_MISSES}`);
+
+        await openPicker({ ...BASE, savedViews: VIEWS });
+        allInPortal('[data-slot="table-saved-view"]')[0]!.click();
+
+        const url = firstGetUrl();
+        expect(url).toContain("view=admins");
+        expect(url).not.toMatch(/[?&]sort=/);
+        expect(url).not.toMatch(/[?&]page=/);
+
+        for (const kept of ["tableAction=edit", "tableActionRecord=1", "pageSize=50", "sorted=1", "filters_open=1", "views=x", "viewer=7"]) {
+            expect(url).toContain(kept);
+        }
+    });
+
+    it("keeps a parameter that merely starts with an owned name, clearing a view", async () => {
+        window.history.replaceState({}, "", `/members?view=admins&page=2&${NEAR_MISSES}`);
+
+        await openPicker({ ...BASE, savedViews: { ...VIEWS, active: "admins" } });
+        inPortal('[data-slot="table-saved-views-clear"]')!.click();
+
+        const url = firstGetUrl();
+        expect(url).not.toMatch(/[?&]view=/);
+        expect(url).not.toMatch(/[?&]page=/);
+
+        for (const kept of ["tableAction=edit", "tableActionRecord=1", "pageSize=50", "sorted=1", "filters_open=1", "views=x", "viewer=7"]) {
+            expect(url).toContain(kept);
+        }
+    });
+
     it("namespaces the view parameter under a query string identity", async () => {
         await openPicker({ ...BASE, queryStringIdentifier: "members", savedViews: VIEWS });
         allInPortal('[data-slot="table-saved-view"]')[0]!.click();

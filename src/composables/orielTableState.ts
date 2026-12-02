@@ -279,6 +279,11 @@ interface TableStateProps {
 // default stays 400 rather than v5's 500 so existing tables keep their timing.
 const SEARCH_DEBOUNCE_MS = 400;
 
+/** Whether `prefix` owns the query key: its own name, or a key under its bracket. */
+function ownsKey(prefix: string, key: string): boolean {
+    return key === prefix || key.startsWith(`${prefix}[`);
+}
+
 /**
  * The single home of a table's URL query state. Every mutation routes through navigate(), and the
  * page reset rule lives here: a change to search, sort or page size returns to page 1, while
@@ -343,8 +348,8 @@ export function useOrielTableState(props: TableStateProps) {
     /**
      * dropPrefixes drops whole parameter subtrees before their replacements are written: a
      * filter's fields live at several keys, so narrowing or clearing a filter must remove every
-     * key a previous state left. Prefixes match by plain name prefix on the namespaced key, which
-     * is safe because every prefix closes its bracket (`filter[role]`, never `filter[role`).
+     * key a previous state left. A prefix owns the key of its own name and the keys under its
+     * bracket (`filter[role]` owns `filter[role][values][]`; `tab` owns `tab`, never `tableAction`).
      *
      * A string[] value writes one repeated bracketed entry per member, deleting prior entries
      * under the key first so a shrinking selection leaves no stale member.
@@ -367,7 +372,7 @@ export function useOrielTableState(props: TableStateProps) {
 
         if (dropPrefixes.length > 0) {
             for (const existingKey of new Set(url.searchParams.keys())) {
-                if (dropPrefixes.some((prefix) => existingKey.startsWith(prefix))) {
+                if (dropPrefixes.some((prefix) => ownsKey(prefix, existingKey))) {
                     url.searchParams.delete(existingKey);
                 }
             }
@@ -496,7 +501,7 @@ export function useOrielTableState(props: TableStateProps) {
         const owned = OWNED_PARAMETERS.map(paramName);
 
         for (const existingKey of new Set(url.searchParams.keys())) {
-            if (owned.some((prefix) => existingKey.startsWith(prefix))) {
+            if (owned.some((prefix) => ownsKey(prefix, existingKey))) {
                 url.searchParams.delete(existingKey);
             }
         }
