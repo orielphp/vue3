@@ -1,5 +1,5 @@
-import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielColumnManager from "@/components/table/OrielColumnManager.vue";
@@ -52,7 +52,7 @@ async function open(options: { hidden?: string[]; pinned?: number; layout?: stri
     const trigger = wrapper.find('[data-slot="table-column-manager-trigger"]');
     await trigger.trigger("pointerdown", { button: 0 });
     await trigger.trigger("click");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(surface().querySelector('[data-slot="table-column-toggle"]')).not.toBeNull());
 
     return { wrapper, toggled };
 }
@@ -64,11 +64,11 @@ const checked = (node: HTMLElement) => control(node).getAttribute("aria-checked"
 const member = (key: string) => surface().querySelector<HTMLElement>(`[data-slot="table-column-toggle"][data-column-key="${key}"]`)!;
 const click = async (node: HTMLElement) => {
     control(node).click();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await flushPromises();
 };
 const apply = async () => {
     surface().querySelector<HTMLElement>('[data-slot="table-column-manager-apply"]')?.click();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await flushPromises();
 };
 
 describe.each([["dropdown", undefined], ["modal", "modal"]])("the nested list in the %s", (_name, layout) => {
@@ -181,7 +181,7 @@ describe("a manager with no groups", () => {
         const trigger = wrapper.find('[data-slot="table-column-manager-trigger"]');
         await trigger.trigger("pointerdown", { button: 0 });
         await trigger.trigger("click");
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await vi.waitFor(() => expect(surface().querySelector('[data-slot="table-column-toggle"]')).not.toBeNull());
 
         expect(surface().querySelectorAll('[data-slot="table-column-toggle"]')).toHaveLength(5);
         expect(surface().querySelector('[data-slot="table-column-group"]')).toBeNull();
@@ -210,7 +210,7 @@ describe("the manager as a table feeds it", () => {
         const trigger = wrapper.find('[data-slot="table-column-manager-trigger"]');
         await trigger.trigger("pointerdown", { button: 0 });
         await trigger.trigger("click");
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await vi.waitFor(() => expect(surface().querySelector('[data-slot="table-column-toggle"]')).not.toBeNull());
 
         expect(checked(group("Amounts"))).toBe("mixed");
         // Only the toggleable member is listed, and it is off.
@@ -239,7 +239,7 @@ describe("the manager as a table feeds it", () => {
         const trigger = wrapper.find('[data-slot="table-column-manager-trigger"]');
         await trigger.trigger("pointerdown", { button: 0 });
         await trigger.trigger("click");
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await vi.waitFor(() => expect(surface().querySelector('[data-slot="table-column-toggle"]')).not.toBeNull());
         await click(member("subscribed"));
 
         // Staged behind Apply, so the header has not moved yet.

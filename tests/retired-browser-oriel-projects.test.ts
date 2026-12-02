@@ -140,15 +140,14 @@ describe("a cell link on a column revealed through the column manager", () => {
         const trigger = wrapper.get('[data-slot="table-column-manager-trigger"]');
         await trigger.trigger("pointerdown", { button: 0 });
         await trigger.trigger("click");
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        const toggleSelector = '[data-slot="table-column-manager"] [data-slot="table-column-toggle"][data-column-key="owner.name"]';
+        await vi.waitFor(() => expect(document.querySelector(toggleSelector)).not.toBeNull());
 
-        const surface = document.querySelector('[data-slot="table-column-manager"]')!;
-        const toggle = surface.querySelector<HTMLElement>('[data-slot="table-column-toggle"][data-column-key="owner.name"]')!;
+        const toggle = document.querySelector<HTMLElement>(toggleSelector)!;
         (toggle.matches("[aria-checked]") ? toggle : toggle.querySelector<HTMLElement>("[aria-checked]")!).click();
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        surface.querySelector<HTMLElement>('[data-slot="table-column-manager-apply"]')?.click();
-        await new Promise((resolve) => setTimeout(resolve, 10));
         await flushPromises();
+        document.querySelector<HTMLElement>('[data-slot="table-column-manager-apply"]')?.click();
+        await vi.waitFor(() => expect(wrapper.find('[data-slot="table-cell-link"]').exists()).toBe(true));
 
         const cellLink = wrapper.get('[data-slot="table-cell-link"]');
         expect(cellLink.text()).toBe("Ada Lovelace");

@@ -38,7 +38,7 @@ async function openPicker(savedViews: Record<string, unknown>) {
     const trigger = wrapper.find('[data-slot="table-saved-views-trigger"]');
     await trigger.trigger("pointerdown", { button: 0 });
     await trigger.trigger("click");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(document.querySelector('[data-slot="table-saved-views"]')).not.toBeNull());
 
     return wrapper;
 }

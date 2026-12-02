@@ -39,20 +39,13 @@ async function settle(): Promise<void> {
 }
 
 /**
- * Waits for vue-sonner to actually drop a dismissed toast. dismiss() marks the
- * toast inside a requestAnimationFrame and the <li> leaves on a later timeout, so
- * neither a microtask flush nor a fake-timer advance is enough; this polls in
- * real time instead, which is what the sequence genuinely needs.
+ * Waits for vue-sonner to actually drop a dismissed toast. dismiss() marks the toast inside a
+ * requestAnimationFrame and the <li> leaves on a later timeout, so neither a microtask flush nor
+ * a fake-timer advance is enough: this waits in real time for the rendered count, and fails with
+ * it rather than carrying on when the count never arrives.
  */
 async function waitForToastCount(expected: number): Promise<void> {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-        if (renderedToasts().length === expected) {
-            return;
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        await flushPromises();
-    }
+    await vi.waitFor(() => expect(renderedToasts()).toHaveLength(expected), { timeout: 2000 });
 }
 
 function mountToaster(props: Record<string, unknown> = {}) {

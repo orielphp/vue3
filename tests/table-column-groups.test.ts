@@ -251,7 +251,7 @@ describe("what the manager and the viewport take off", () => {
         const trigger = wrapper.find('[data-slot="table-saved-views-trigger"]');
         await trigger.trigger("pointerdown", { button: 0 });
         await trigger.trigger("click");
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await vi.waitFor(() => expect(document.querySelector('[data-slot="table-saved-views-save"]')).not.toBeNull());
         document.querySelector<HTMLElement>('[data-slot="table-saved-views-save"]')!.click();
         await nextTick();
         const input = document.querySelector<HTMLInputElement>('[data-slot="table-saved-view-label"]')!;

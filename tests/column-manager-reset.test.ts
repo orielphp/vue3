@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import OrielColumnManager from "@/components/table/OrielColumnManager.vue";
 import type { TableTr } from "@/lib/tableTranslations";
 
@@ -32,7 +32,7 @@ async function open(chrome: Record<string, unknown> | undefined): Promise<string
     const trigger = wrapper.find('[data-slot="table-column-manager-trigger"]');
     await trigger.trigger("pointerdown", { button: 0 });
     await trigger.trigger("click");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(document.querySelector('[data-slot="table-column-manager-apply"]')).not.toBeNull());
 
     const surface = document.querySelector('[data-slot="table-column-manager"]');
 

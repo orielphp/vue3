@@ -1,5 +1,5 @@
 import type { VueWrapper } from "@vue/test-utils";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
 import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
@@ -305,7 +305,8 @@ describe("OrielTagsInput adapter", () => {
     // filtered options; these drive the interaction through the query. The open,
     // settled listbox and its axe pass are covered by the playground browser suite.
     async function tick(): Promise<void> {
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await flushPromises();
+        await nextTick();
     }
 
     async function type(wrapper: VueWrapper, value: string): Promise<void> {

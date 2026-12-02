@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -32,7 +33,7 @@ async function type(codemirror: CodeMirrorLike, text: string): Promise<void> {
     codemirror.state.focused = true;
     field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await nextTick();
 }
 
 // v5 draws a disabled markdown field as prose with no editor; the rich editor here is not editable.

@@ -339,7 +339,9 @@ describe("a live slider", () => {
         await flushPromises();
         await handle.trigger("focusout", { relatedTarget: document.body });
         await flushPromises();
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        // The one round trip has left; the blur after the change must not have sent a second.
+        await vi.waitFor(() => expect(urls.filter((url) => url.endsWith("/_oriel/reactive"))).toHaveLength(1));
+        await flushPromises();
 
         expect(urls.filter((url) => url.endsWith("/_oriel/reactive"))).toHaveLength(1);
 
