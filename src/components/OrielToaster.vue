@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { inlineNotifications } from "@/lib/inlineBag";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { stringifyJson } from "@/lib/json";
-import { shouldShowNotification } from "@/lib/notifications";
+import { forgetClosedNotifications, shouldShowNotification } from "@/lib/notifications";
 import { textColor } from "@/lib/colorVariant";
 import type { OrielNode } from "@/protocol";
 import OrielToastActions from "@/components/toast/OrielToastActions.vue";
@@ -171,6 +171,8 @@ function durationFor(notification: OrielNotification): number | undefined {
 // runs on mount: a notification present at first render (the flash, redirect and remount path
 // every notification takes) is shown rather than lost. The watch covers later arrivals.
 function flush(list: OrielNotification[]): void {
+    forgetClosedNotifications(new Set(list.map((notification) => notification.id)));
+
     for (const notification of list) {
         if (! shouldShowNotification(notification.id, stringifyJson(notification))) {
             continue;
@@ -185,6 +187,11 @@ function flush(list: OrielNotification[]): void {
             duration: durationFor(notification),
             icon: iconFor(notification),
         });
+    }
+
+    // The inline bag's notifications are this toaster's alone, so what it has shown leaves the bag.
+    if (inline.value.length > 0) {
+        inline.value = [];
     }
 }
 

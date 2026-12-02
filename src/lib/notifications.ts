@@ -20,7 +20,7 @@ const seen = new Map<string, string>();
  * @param signature the whole payload, so any visible change counts as a change
  */
 export function shouldShowNotification(id: string, signature: string): boolean {
-    if (seen.get(id) === signature) {
+    if (seen.get(id) === signature || seen.get(id) === CLOSED) {
         return false;
     }
 
@@ -29,17 +29,30 @@ export function shouldShowNotification(id: string, signature: string): boolean {
     return true;
 }
 
+/** The signature of a closed notification, which no payload serializes to. */
+const CLOSED = "";
+
 /**
- * Dismisses a notification by id and forgets it. Dismissing alone would leave the signature
- * behind, so an identical re-send would be skipped and that toast could never come back.
+ * Dismisses a notification by id and keeps it closed while a source still carries it: the toaster
+ * re-reads the shared prop and the inline bag on every answer, so forgetting it at once would toast
+ * it again. Once a list arrives without it, `forgetClosedNotifications` forgets it, so an identical
+ * re-send after that shows.
  *
  * An id not on screen is a silent no-op, as in v5: a toast that auto-dismissed first is the
- * ordinary case. `toast.dismiss` ignores an unknown id and `Map.delete` an absent key, so the
- * tolerance needs no branch.
+ * ordinary case.
  */
 export function closeNotification(id: string): void {
     toast.dismiss(id);
-    seen.delete(id);
+    seen.set(id, CLOSED);
+}
+
+/** Forgets every closed notification the current list no longer carries. */
+export function forgetClosedNotifications(present: ReadonlySet<string>): void {
+    for (const [id, signature] of seen) {
+        if (signature === CLOSED && !present.has(id)) {
+            seen.delete(id);
+        }
+    }
 }
 
 /** Test teardown only; never called in the normal render path. */

@@ -30,7 +30,7 @@ import type { OrielNode } from "@/index";
 import { OrielModalHost, useOrielModals } from "@/index";
 import { resolvePrefillData, resolvePrefillUrl } from "@/composables/orielModals";
 import { resetEffectBookkeeping } from "@/lib/effects";
-import { resetNotificationBookkeeping, shouldShowNotification } from "@/lib/notifications";
+import { forgetClosedNotifications, resetNotificationBookkeeping, shouldShowNotification } from "@/lib/notifications";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();
@@ -334,10 +334,10 @@ describe("the close-notification effect", () => {
         expect(toast.dismiss).toHaveBeenCalledWith("greeting");
     });
 
-    // The interplay pin. Dismissing is half of closing: the signature map skips an identical
-    // repeat, so a close that did not forget would leave the signature and that notification could
-    // never show again.
-    it("lets the identical notification be shown again after a close", () => {
+    // The interplay pin. Dismissing is half of closing: the toaster re-reads its sources on every
+    // answer, so a closed notification stays closed while a source still carries it (renderer
+    // R5-02), and once a list arrives without it an identical re-send shows again.
+    it("keeps a closed notification closed while it is still sent, and lets an identical re-send show after it left", () => {
         const signature = JSON.stringify({ id: "greeting", title: "Hello" });
 
         expect(shouldShowNotification("greeting", signature)).toBe(true);
@@ -347,6 +347,10 @@ describe("the close-notification effect", () => {
         oriel.effects = [{ id: "n2", type: "close-notification", target: "greeting" }];
         shallowMount(OrielModalHost);
 
+        forgetClosedNotifications(new Set(["greeting"]));
+        expect(shouldShowNotification("greeting", signature)).toBe(false);
+
+        forgetClosedNotifications(new Set());
         expect(shouldShowNotification("greeting", signature)).toBe(true);
     });
 

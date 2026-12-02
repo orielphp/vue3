@@ -190,7 +190,10 @@ function consume(list: OrielEffect[]): void {
 // onMounted first, then watch: an effect present at first render (the flash, redirect and remount
 // path every effect takes) is processed once the host mounts, and later arrivals by the watch, as
 // OrielToaster does.
-onMounted(() => consume(effects.value));
+onMounted(() => {
+    consume(effects.value);
+    drainInline();
+});
 
 // The host lives in the persistent shell, so a modal would outlive its page; a visit to another
 // path empties the stack, as v5's page change drops the Livewire page and its modals. Keyed on the
@@ -205,7 +208,15 @@ watch([path, effects], ([next, list], [previous]) => {
     }
 
     consume(list);
+    drainInline();
 });
+
+// The inline bag's effects are this host's alone, so what it has consumed leaves the bag.
+function drainInline(): void {
+    if (inline.value.length > 0) {
+        inline.value = [];
+    }
+}
 </script>
 
 <template>
