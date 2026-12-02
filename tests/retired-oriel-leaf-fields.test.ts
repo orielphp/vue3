@@ -21,8 +21,8 @@ const COUNTRIES = [
     { value: "CA", label: "Canada", dial: "+1" },
 ];
 
-function mountPhone() {
-    const values = reactive<Record<string, unknown>>({ phone: "" });
+function mountPhone(phone: string | null = "") {
+    const values = reactive<Record<string, unknown>>({ phone });
     const context: OrielFormContext = {
         value: (name) => values[name],
         setValue: (name, value) => {
@@ -54,6 +54,18 @@ function mountPhone() {
 }
 
 describe("the phone field's posted value", () => {
+    // A modal's fillForm() or a reactive $set() can write null over the seed (R2-05).
+    it("draws a null state as an empty number on the default country, and composes from it", async () => {
+        const { values, picker, national } = mountPhone(null);
+
+        expect((picker.element as HTMLSelectElement).value).toBe("NZ");
+        expect((national.element as HTMLInputElement).value).toBe("");
+
+        await national.setValue("21 555 0100");
+
+        expect(values.phone).toBe("+64215550100");
+    });
+
     it("composes one E.164 string from the picked country and the national digits", async () => {
         const { values, picker, national } = mountPhone();
 

@@ -48,17 +48,20 @@ const { model, error, errors, validate, blurred } = useOrielField<string>(() => 
 
 const countries = computed<PhoneCountry[]>(() => props.countries ?? []);
 
+// A modal's fillForm() or a reactive $set() can write null over the seed.
+const stored = computed(() => (typeof model.value === "string" ? model.value : ""));
+
 /** Longest dial code first, so `+1` never shadows a longer code that also matches. */
 const byLengthDescending = computed(() =>
     [...countries.value].sort((a, b) => b.dial.length - a.dial.length),
 );
 
 const matchedDial = computed<string | undefined>(() => {
-    if (!model.value.startsWith("+")) {
+    if (!stored.value.startsWith("+")) {
         return undefined;
     }
 
-    return byLengthDescending.value.find((country) => model.value.startsWith(country.dial))?.dial;
+    return byLengthDescending.value.find((country) => stored.value.startsWith(country.dial))?.dial;
 });
 
 /** The reader's last pick, which an empty number cannot carry in the value. */
@@ -122,10 +125,10 @@ const national = computed<string>({
         const dial = matchedDial.value;
 
         if (dial === undefined) {
-            return model.value.replace(/^\+/, "");
+            return stored.value.replace(/^\+/, "");
         }
 
-        return model.value.slice(dial.length);
+        return stored.value.slice(dial.length);
     },
     set(typed) {
         // E.164 is digits: spaces, dashes and parentheses typed from habit are dropped here rather
