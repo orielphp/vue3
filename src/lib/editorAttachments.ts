@@ -19,3 +19,10 @@ export const DEFAULT_ATTACHMENT_MAX_SIZE = 12288;
 export function refusesAttachmentType(type: string, accepted: readonly string[]): boolean {
     return accepted.length > 0 && !accepted.includes(type);
 }
+
+/** The English words of the attachment flow both editors show when the server sends none. */
+export const ATTACHMENT_FALLBACKS: Record<string, string> = {
+    attachment_failed: "That attachment could not be uploaded. Try again.",
+    attaching: "Attaching :name",
+    wrong_type: "That file type is not accepted.",
+};

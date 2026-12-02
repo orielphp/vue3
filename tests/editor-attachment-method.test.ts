@@ -89,3 +89,21 @@ describe.each(["markdown-editor", "rich-editor"])("the %s attachment request", (
         expect((request.body as FormData).get("_method")).toBeNull();
     });
 });
+
+describe.each(["markdown-editor", "rich-editor"])("the %s attachment progress line", (type) => {
+    it("names the file being uploaded", async () => {
+        const captured = stubXhr();
+        const node: OrielNode = { type, props: { name: "body", label: "Body", fileAttachmentsUrl: "/attachments" } };
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
+        await flushPromises();
+
+        const input = document.body.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+        Object.defineProperty(input, "files", { value: [new File(["x"], "shot.png", { type: "image/png" })], configurable: true });
+        input.dispatchEvent(new Event("change"));
+        await vi.waitFor(() => expect(captured).toHaveLength(1));
+
+        expect(document.body.textContent).toContain("Attaching shot.png");
+        wrapper.unmount();
+    });
+});

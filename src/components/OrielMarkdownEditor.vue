@@ -23,9 +23,10 @@ import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
+import { ATTACHMENT_FALLBACKS } from "@/lib/editorAttachments";
+import { useEditorAttachment } from "@/composables/orielEditorAttachment";
 import { useOrielField } from "@/composables/orielForm";
-import { sendForm, sendJson } from "@/lib/nonVisit";
+import { sendJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -91,9 +92,7 @@ const FALLBACKS: Record<string, string> = {
     preview: "Preview",
     preview_empty: "Nothing to preview yet.",
     preview_failed: "That preview could not be rendered. Try again.",
-    attachment_failed: "That attachment could not be uploaded. Try again.",
-    attaching: "Attaching :name",
-    wrong_type: "That file type is not accepted.",
+    ...ATTACHMENT_FALLBACKS,
     toolbar: "Formatting",
     bold: "Bold",
     italic: "Italic",
@@ -346,75 +345,16 @@ function showWrite() {
 }
 
 
-const attaching = ref(false);
-const attachmentError = ref<string | null>(null);
-
-const acceptAttribute = computed(() =>
-    (props.fileAttachmentsAcceptedFileTypes ?? DEFAULT_ATTACHMENT_TYPES).join(","),
-);
-
-async function onFileChosen(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    const url = props.fileAttachmentsUrl;
-
-    if (!file || url === undefined) {
-        return;
-    }
-
-    // Cleared immediately so choosing the same file twice fires change again.
-    input.value = "";
-
-    const maxSize = props.fileAttachmentsMaxSize ?? DEFAULT_ATTACHMENT_MAX_SIZE;
-    const accepted = props.fileAttachmentsAcceptedFileTypes ?? DEFAULT_ATTACHMENT_TYPES;
-
-    // The pre-flight refusal, an affordance rather than the enforcement: core's
-    // validateFileAttachment() re-checks on the server. The rule is shared with the rich editor.
-    if (refusesAttachmentType(file.type, accepted)) {
-        attachmentError.value = t("wrong_type");
-
-        return;
-    }
-
-    if (file.size > maxSize * 1024) {
-        attachmentError.value = t("attachment_failed");
-
-        return;
-    }
-
-    attaching.value = true;
-    attachmentError.value = null;
-
-    const body = new FormData();
-    body.append("file", file);
-
-    const result = await sendForm(url, body, { method: props.fileAttachmentsMethod });
-
-    attaching.value = false;
-
-    if (!result.ok) {
-        attachmentError.value = t("attachment_failed");
-
-        return;
-    }
-
-    const returned = (result.data as { url?: unknown } | null)?.url;
-
-    if (typeof returned !== "string") {
-        attachmentError.value = t("attachment_failed");
-
-        return;
-    }
-
+const { attachingLabel, attachmentError, acceptAttribute, onFileChosen } = useEditorAttachment(props, t, (file, { url }) => {
     // The markdown an attachment becomes. The alt text is the file's name, and both halves are
     // escaped for markdown's link syntax, so a filename with brackets cannot break out of the
     // image expression.
     const alt = file.name.replace(/[[\]]/g, "");
-    const href = returned.replace(/[()\s]/g, encodeURIComponent);
+    const href = url.replace(/[()\s]/g, encodeURIComponent);
 
     editor.value?.codemirror.replaceSelection(`![${alt}](${href})`);
     editor.value?.codemirror.focus();
-}
+});
 </script>
 
 <template>
@@ -520,8 +460,8 @@ async function onFileChosen(event: Event) {
                     @change="onFileChosen"
                 >
 
-                <p v-if="attaching" class="mt-2 text-sm text-muted-foreground">
-                    {{ t("attaching").replace(":name", "…") }}
+                <p v-if="attachingLabel !== null" class="mt-2 text-sm text-muted-foreground">
+                    {{ attachingLabel }}
                 </p>
                 <p v-if="attachmentError" class="mt-2 text-sm text-destructive">{{ attachmentError }}</p>
             </div>

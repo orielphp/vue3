@@ -10,10 +10,9 @@ import { Button } from "@/components/ui/button";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { OrielSurfaceAria } from "@/components/fields/orielSurfaceAria";
 import type { OrielNode } from "@/protocol";
-import { DEFAULT_ATTACHMENT_MAX_SIZE, DEFAULT_ATTACHMENT_TYPES, refusesAttachmentType } from "@/lib/editorAttachments";
+import { useEditorAttachment } from "@/composables/orielEditorAttachment";
 import { useOrielField } from "@/composables/orielForm";
 import { isDisplayBeltUri, withoutLinkClass } from "@/lib/richLinkBelt";
-import { sendForm } from "@/lib/nonVisit";
 import type { MergeTagDependencies, MergeTagItem, SuggestionProps } from "@/lib/richMergeTag";
 import { createMergeTag, MERGE_TAG, MERGE_TAG_DRAG_TYPE } from "@/lib/richMergeTag";
 import { MAX_ALT_LENGTH, MAX_DIMENSION } from "@/lib/richContentBelt";
@@ -200,8 +199,6 @@ type PanelName = "mergeTags" | "textColor" | "grid";
 
 const openPanel = ref<PanelName | null>(props.activePanel === "mergeTags" ? "mergeTags" : null);
 const panelOpen = computed(() => openPanel.value === "mergeTags");
-const attaching = ref(false);
-const attachmentError = ref<string | null>(null);
 
 /**
  * Which toolbar buttons are on for the current selection. Only real toggles appear: undo or a
@@ -538,63 +535,11 @@ function promptForLink() {
 
 // Attachments, on the markdown editor's URL contract.
 
-async function onFileChosen(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-
-    input.value = "";
-
-    if (file === undefined || props.fileAttachmentsUrl === undefined) {
-        return;
-    }
-
-    const types = props.fileAttachmentsAcceptedFileTypes ?? DEFAULT_ATTACHMENT_TYPES;
-
-    // Shared with the markdown editor so the two agree on which files to refuse.
-    if (refusesAttachmentType(file.type, types)) {
-        attachmentError.value = t("wrong_type");
-
-        return;
-    }
-
-    const maxSize = props.fileAttachmentsMaxSize ?? DEFAULT_ATTACHMENT_MAX_SIZE;
-
-    if (file.size > maxSize * 1024) {
-        attachmentError.value = t("attachment_failed");
-
-        return;
-    }
-
-    attaching.value = true;
-    attachmentError.value = null;
-
-    const body = new FormData();
-    body.append("file", file);
-
-    const result = await sendForm(props.fileAttachmentsUrl, body, { method: props.fileAttachmentsMethod });
-
-    attaching.value = false;
-
-    if (!result.ok) {
-        attachmentError.value = t("attachment_failed");
-
-        return;
-    }
-
-    const data = result.data as { url?: unknown; id?: unknown } | null;
-    const returned = data?.url;
-
-    if (typeof returned !== "string") {
-        attachmentError.value = t("attachment_failed");
-
-        return;
-    }
-
+const { attachingLabel, attachmentError, acceptAttribute, onFileChosen } = useEditorAttachment(props, t, (file, { url, id }) => {
     // The alt text is the file's name, as in the markdown editor. v5 offers an alt field
     // defaulting to empty, permitting an image with no accessible name; this never produces one.
-    const fileId = typeof data?.id === "string" && data.id !== "" ? data.id : undefined;
-    run((c) => c.setImage({ src: returned, alt: file.name, ...(fileId === undefined ? {} : { id: fileId }) }));
-}
+    run((c) => c.setImage({ src: url, alt: file.name, ...(id === undefined ? {} : { id }) }));
+});
 
 // Merge tags: v5's panel, its `{{` list and its drag.
 
@@ -1055,8 +1000,8 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
             </div>
             <span v-if="hasMergeTags" class="sr-only" aria-live="polite">{{ suggestionAnnouncement }}</span>
 
-            <p v-if="attaching" class="mt-2 text-sm text-muted-foreground">
-                {{ t("attaching").replace(":name", "") }}
+            <p v-if="attachingLabel !== null" class="mt-2 text-sm text-muted-foreground">
+                {{ attachingLabel }}
             </p>
             <p v-else-if="attachmentError" class="mt-2 text-sm text-destructive">
                 {{ attachmentError }}
@@ -1067,7 +1012,7 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
                 ref="fileInput"
                 type="file"
                 class="sr-only"
-                :accept="(fileAttachmentsAcceptedFileTypes ?? DEFAULT_ATTACHMENT_TYPES).join(',')"
+                :accept="acceptAttribute"
                 tabindex="-1"
                 aria-hidden="true"
                 @change="onFileChosen"

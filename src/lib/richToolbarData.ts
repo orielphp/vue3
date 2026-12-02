@@ -49,6 +49,7 @@ import {
     Underline,
     Undo2,
 } from "@lucide/vue";
+import { ATTACHMENT_FALLBACKS } from "@/lib/editorAttachments";
 import type { Component } from "vue";
 import type { GridBreakpoint } from "@/lib/richContentBelt";
 
@@ -107,9 +108,7 @@ export const ICONS: Record<string, Component> = {
 export const FALLBACKS: Record<string, string> = {
     toolbar: "Formatting",
     tableToolbar: "Table",
-    attachment_failed: "That attachment could not be uploaded. Try again.",
-    attaching: "Attaching :name",
-    wrong_type: "That file type is not accepted.",
+    ...ATTACHMENT_FALLBACKS,
     bold: "Bold",
     italic: "Italic",
     underline: "Underline",

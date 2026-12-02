@@ -52,8 +52,17 @@ describe("both editors resolve attachment acceptance through the shared rule", (
         ]);
     });
 
-    it.each(Object.entries(sources))("%s calls refusesAttachmentType", (_path, source) => {
-        expect(source).toContain("refusesAttachmentType(");
+    // The upload, refusal included, is one composable both editors run.
+    it.each(Object.entries(sources))("%s runs the shared attachment upload", (_path, source) => {
+        expect(source).toContain("useEditorAttachment(");
+    });
+
+    it("keeps the one call to refusesAttachmentType in that composable", () => {
+        const [shared] = Object.values(
+            import.meta.glob("../src/composables/orielEditorAttachment.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>,
+        );
+
+        expect(shared).toContain("refusesAttachmentType(");
     });
 
     it.each(Object.entries(sources))("%s spells no accepted-type comparison of its own", (_path, source) => {
