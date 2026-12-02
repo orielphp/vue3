@@ -134,8 +134,8 @@ jobs:
           echo "::warning::private sibling was not checked out. Fixture conformance is NOT covered."
           npm run test
 
-      # The build script also runs the dist guards (check:alias, check:classes and
-      # check:externals), so a leaked @/ into dist fails here.
+      # The build script also runs the dist guards (check:alias, check:classes, check:externals and
+      # check:exports), so a leaked @/ into dist fails here.
       - name: Build and dist alias guard
         working-directory: oriel-vue3
         run: npm run build
