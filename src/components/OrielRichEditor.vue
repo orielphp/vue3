@@ -370,14 +370,13 @@ onMounted(() => {
         // than "<p></p>", so a required field does not pass on invisible markup.
         const html = instance.getHTML();
         model.value = html === "<p></p>" ? "" : html;
-        readActiveState();
 
         if (props.live === true) {
             validate();
         }
     });
 
-    instance.on("selectionUpdate", readActiveState);
+    // Every transaction, so a typed character and a caret move read the state once each.
     instance.on("transaction", readActiveState);
 
     editor.value = markRaw(instance);

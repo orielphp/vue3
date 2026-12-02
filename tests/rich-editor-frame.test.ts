@@ -89,3 +89,27 @@ describe("the rich editor surface's description and validity (R2-07)", () => {
         expect(surface.hasAttribute("aria-invalid")).toBe(false);
     });
 });
+
+describe("the rich editor toolbar's state read (R2-11)", () => {
+    it("reads the active state once per transaction, so a typed character costs no more than a caret move", async () => {
+        const { context } = makeStubFormContext({ body: "<p>hello</p>" });
+        const node: OrielNode = { type: "rich-editor", props: { name: "body", label: "Body" } };
+
+        mount(OrielNodeRenderer, { props: { node }, attachTo: document.body, global: { provide: { [orielFormKey]: context } } });
+        await vi.waitFor(() => expect(document.body.querySelector(".ProseMirror")).not.toBeNull());
+        await flushPromises();
+
+        const editor = (document.body.querySelector(".ProseMirror") as unknown as { editor: { isActive: (name: string) => boolean; commands: { setTextSelection: (position: number) => boolean; insertContent: (text: string) => boolean } } }).editor;
+        const spy = vi.spyOn(editor, "isActive");
+
+        editor.commands.setTextSelection(2);
+        const caretMove = spy.mock.calls.length;
+        spy.mockClear();
+
+        editor.commands.insertContent("x");
+        const typed = spy.mock.calls.length;
+
+        expect(caretMove).toBeGreaterThan(0);
+        expect(typed).toBe(caretMove);
+    });
+});
