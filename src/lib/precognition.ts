@@ -17,12 +17,15 @@ import { classifyFailure, type NonVisitFailure } from "@/lib/nonVisit";
  * The client asserts the `Precognition` response header before reading the status, and Laravel
  * sets it in `HandlePrecognitiveRequests` on the way out. A failure rendered inside that
  * middleware keeps its status; one rendered outside it (a 419, since CSRF is outer group
- * middleware) loses it and lands as `fatal`, the quiet case. The wizard's own `unavailable`
- * message covers the one surface where silence would strand the reader.
+ * middleware) loses it and lands as `offline`, with no response to classify. The wizard's own
+ * `unavailable` message covers the one surface where silence would strand the reader.
  */
 
 /** What a caller does with a classified failure. Toasting is the caller's call. */
 export type PrecognitionReporter = (failure: NonVisitFailure) => void;
+
+/** The precognition client's own assertion when the response carries no Precognition header. */
+const NOT_PRECOGNITION = "Did not receive a Precognition response";
 
 /** Requests in flight. Exact, because onStart and onFinish are one-to-one with them. */
 let armed = 0;
@@ -48,7 +51,17 @@ function isPrecognitionRejection(reason: unknown): boolean {
         return true;
     }
 
-    return reason instanceof Error;
+    // No response: a network failure (Inertia's own error, or a fetch client's TypeError) or the
+    // client's header assertion. Anything else is a host's own rejection and is left alone.
+    if (!(reason instanceof Error)) {
+        return false;
+    }
+
+    return (
+        reason.name === "HttpNetworkError" ||
+        reason.message.startsWith(NOT_PRECOGNITION) ||
+        (reason instanceof TypeError && /fetch|load failed|network/i.test(reason.message))
+    );
 }
 
 /**

@@ -86,6 +86,28 @@ describe("the precognition guard", () => {
         expect(event.defaultPrevented).toBe(true);
     });
 
+    // R5-04: armed is not enough, the reason must be what the transport produces.
+    it("leaves an unrelated error thrown while a validate is in flight for the console", () => {
+        arm(vi.fn());
+
+        for (const unrelated of [new TypeError("Cannot read properties of undefined (reading 'x')"), new Error("a host component failed"), new RangeError("Invalid array length")]) {
+            const event = fakeEvent(unrelated);
+
+            expect(absorbPrecognitionRejection(event)).toBeUndefined();
+            expect(event.defaultPrevented).toBe(false);
+        }
+    });
+
+    it("absorbs the client's own network error, as the positive control", () => {
+        arm(vi.fn());
+
+        const network = Object.assign(new Error("Network error"), { name: "HttpNetworkError" });
+        const event = fakeEvent(network);
+
+        expect(absorbPrecognitionRejection(event)?.kind).toBe("offline");
+        expect(event.defaultPrevented).toBe(true);
+    });
+
     it("reads Retry-After off a 429, so the throttle answer carries its wait", () => {
         const report = vi.fn();
         arm(report);
@@ -95,7 +117,7 @@ describe("the precognition guard", () => {
         expect(report).toHaveBeenCalledWith(expect.objectContaining({ kind: "throttled", retryAfter: 30_000 }));
     });
 
-    it("falls back to fatal when the client destroyed the status", () => {
+    it("classifies a headerless response as offline, the client having destroyed its status", () => {
         // A 419 arrives as a plain Error, because the precognition client asserts the response
         // header before the status and Laravel sets that header only on a response that flowed
         // back through the precognition middleware. Quiet, as fatal is, and the wizard's
