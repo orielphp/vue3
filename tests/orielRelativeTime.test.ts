@@ -1,6 +1,15 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { computed, defineComponent, h } from "vue";
+import { computed, defineComponent, h, reactive } from "vue";
+
+// The application's locale rides the shared oriel bag as `oriel.locale`; a page object stands in
+// for Inertia's, so a test can change it the way a navigation does.
+const page = vi.hoisted(() => ({ current: undefined as { props: { oriel?: { locale?: string } } } | undefined }));
+
+vi.mock("@inertiajs/vue3", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@inertiajs/vue3")>()),
+    usePage: () => page.current,
+}));
 import { relativePhrase, useOrielRelativeTime } from "@/composables/orielRelativeTime";
 
 // The server sends both the rendered phrase and the instant. First paint is the server's phrase
@@ -78,6 +87,50 @@ describe("useOrielRelativeTime", () => {
 
     afterEach(() => {
         vi.useRealTimers();
+        page.current = undefined;
+    });
+
+    it("speaks the application's locale, not the browser's, after mount", async () => {
+        // The browser language here is English; the application is French. The first paint is
+        // Carbon's French phrase, and the client phrase must stay French.
+        expect(navigator.language).toMatch(/^en/);
+        page.current = { props: { oriel: { locale: "fr" } } };
+
+        const wrapper = mount(Host, { props: { since: "2026-07-31T10:00:00Z", value: "il y a 2 heures" } });
+
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(wrapper.text()).toBe("il y a 2 heures");
+
+        wrapper.unmount();
+    });
+
+    it("follows a locale change on navigation", async () => {
+        page.current = reactive({ props: { oriel: { locale: "fr" } } });
+
+        const wrapper = mount(Host, { props: { since: "2026-07-31T10:00:00Z", value: "server phrase" } });
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(wrapper.text()).toBe("il y a 2 heures");
+
+        page.current.props.oriel!.locale = "pt-BR";
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(wrapper.text()).toBe("há 2 horas");
+
+        wrapper.unmount();
+    });
+
+    it("falls back to the browser's default when an older server sends no locale", async () => {
+        page.current = { props: { oriel: {} } };
+
+        const wrapper = mount(Host, { props: { since: "2026-07-31T10:00:00Z", value: "server phrase" } });
+
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(wrapper.text()).toBe("2 hours ago");
+
+        wrapper.unmount();
     });
 
     it("paints the server phrase verbatim on first render", () => {

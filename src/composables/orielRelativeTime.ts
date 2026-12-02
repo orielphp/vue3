@@ -1,10 +1,12 @@
+import { usePage } from "@inertiajs/vue3";
 import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef } from "vue";
 
 /**
  * The `since()` client. The server sends both the rendered phrase (the cell's `value`, in Carbon's
  * wording) and the instant (`since`, ISO-8601). First paint uses the server phrase verbatim, so it
  * matches v5 and cannot cause a hydration mismatch; after mount the client computes its own phrase
- * on a tick.
+ * on a tick, in the application's locale (the shared `oriel.locale`) so the language does not change
+ * at mount, and in the browser's default when an older server sends none.
  */
 
 /** The refresh cadence. Fine enough that "1 minute ago" appears on time. */
@@ -65,6 +67,28 @@ const UNITS: RelativeUnit[] = [
     YEARS,
 ];
 
+const formatters = new Map<string, Intl.RelativeTimeFormat>();
+
+// One formatter per locale rather than one per cell per tick.
+function formatterFor(locale: string | undefined): Intl.RelativeTimeFormat {
+    const key = locale ?? "";
+    let formatter = formatters.get(key);
+
+    if (formatter === undefined) {
+        formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+        formatters.set(key, formatter);
+    }
+
+    return formatter;
+}
+
+function applicationLocale(): string | undefined {
+    // Tolerates no page, as in a component mounted outside an Inertia app.
+    const locale = (usePage() as { props?: { oriel?: { locale?: unknown } } } | undefined)?.props?.oriel?.locale;
+
+    return typeof locale === "string" ? locale : undefined;
+}
+
 /**
  * The phrase for an instant, relative to `at`. Truncates rather than rounds (90 seconds is "1
  * minute ago") to agree with Carbon's diffForHumans, so the switch at mount does not change the
@@ -73,7 +97,7 @@ const UNITS: RelativeUnit[] = [
  * Returns undefined for a value that is not a parseable instant, the caller's signal to keep the
  * server phrase.
  */
-export function relativePhrase(since: string, at: number, locales?: string | string[]): string | undefined {
+export function relativePhrase(since: string, at: number, locale?: string): string | undefined {
     const instant = Date.parse(since);
 
     if (Number.isNaN(instant)) {
@@ -84,10 +108,7 @@ export function relativePhrase(since: string, at: number, locales?: string | str
     const magnitude = Math.abs(seconds);
     const step = UNITS.find((candidate) => magnitude < candidate.limit) ?? YEARS;
 
-    return new Intl.RelativeTimeFormat(locales, { numeric: "auto" }).format(
-        Math.trunc(seconds / step.span),
-        step.unit,
-    );
+    return formatterFor(locale).format(Math.trunc(seconds / step.span), step.unit);
 }
 
 /**
@@ -136,6 +157,6 @@ export function useOrielRelativeTime(
             return serverPhrase();
         }
 
-        return relativePhrase(instant, now.value) ?? serverPhrase();
+        return relativePhrase(instant, now.value, applicationLocale()) ?? serverPhrase();
     });
 }
