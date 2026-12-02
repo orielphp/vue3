@@ -160,6 +160,7 @@ interface EditorLike {
         focus(): void;
         replaceSelection(text: string): void;
         getInputField?(): HTMLTextAreaElement | null;
+        setOption(option: string, value: unknown): void;
     };
     toTextArea(): void;
     cleanup?: () => void;
@@ -247,6 +248,10 @@ onMounted(async () => {
         }
     }
 
+    // CodeMirror does not copy the textarea's disabled, so a disabled field would take typing that
+    // core then drops from the save.
+    instance.codemirror.setOption("readOnly", props.disabled === true);
+
     instance.codemirror.on("change", () => {
         model.value = instance.value();
     });
@@ -264,6 +269,11 @@ onBeforeUnmount(() => {
     editor.value?.toTextArea();
     editor.value = null;
 });
+
+watch(
+    () => props.disabled === true,
+    (disabled) => editor.value?.codemirror.setOption("readOnly", disabled),
+);
 
 // A reset or a server-side $set rewrites the state underneath; the editor is told only when the
 // value differs, or every keystroke would round-trip and lose the cursor.
