@@ -240,7 +240,7 @@ function incomplete(node: DraftNode): boolean {
                             variant="ghost"
                             size="icon"
                             :disabled="disabled === true"
-                            :aria-label="tr('removeGroup', { position: positionOf(groupIndex) })"
+                            :aria-label="tr('removeGroup', { position: `${positionOf(index)}.${groupIndex + 1}` })"
                             data-slot="oriel-rule-group-remove"
                             @click="removeAlternative(index, groupIndex)"
                         >
