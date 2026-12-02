@@ -10,6 +10,7 @@ export default {
 <script setup lang="ts">
 import { router, useForm, usePage } from "@inertiajs/vue3";
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch, watchEffect } from "vue";
+import { LoaderCircle } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import type { OrielFormContext } from "@/composables/orielForm";
 import { answersFor, collectPlaceableNames } from "@/composables/orielConcealedErrors";
@@ -1177,7 +1178,7 @@ const wizardOwnsSubmit = computed(
 provide(orielWizardHostKey, {
     ownsSubmit: wizardOwnsSubmit,
     submitLabel: computed(() => props.submitLabel),
-    processing: computed(() => form.processing || waitingToSubmit.value || holding.value),
+    processing: computed(() => submitBusy.value),
 });
 
 // When this form owns a modal's schema it drives the modal's lifecycle: the
@@ -1533,7 +1534,8 @@ function sendSubmit(done: () => void): void {
             data-slot="form-actions"
             :data-oriel-sticky-footer="stickyFooter ? '' : undefined"
         >
-            <Button v-if="!props.hideSubmitAction && !liveVisit" type="submit" :class="actionWidthClass" :disabled="form.processing || holding || waitingToSubmit">
+            <Button v-if="!props.hideSubmitAction && !liveVisit" type="submit" :class="actionWidthClass" :disabled="submitBusy">
+                <LoaderCircle v-if="submitBusy" class="size-4 animate-spin" />
                 {{ submitLabel }}
             </Button>
             <!--
@@ -1546,7 +1548,7 @@ function sendSubmit(done: () => void): void {
                 type="submit"
                 variant="secondary"
                 :class="actionWidthClass"
-                :disabled="form.processing || holding || waitingToSubmit"
+                :disabled="submitBusy"
                 data-slot="create-another"
                 @click="pressCreateAnother"
             >

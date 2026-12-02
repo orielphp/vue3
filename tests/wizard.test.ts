@@ -13,7 +13,8 @@ let outcome: "valid" | "invalid" | "unavailable" = "valid";
 // plain object would never trigger it (Inertia's own errors object is reactive).
 const errors: Record<string, string> = reactive({});
 
-const formStub = {
+// Reactive so a test can flip `processing` and see the submit follow it.
+const formStub = reactive({
     processing: false,
     errors,
     transform: () => formStub,
@@ -37,7 +38,7 @@ const formStub = {
         return formStub;
     },
     post: vi.fn(),
-};
+});
 
 vi.mock("@inertiajs/vue3", () => ({
     useForm: () => formStub,
@@ -401,6 +402,22 @@ describe("the footer's submit ownership (S1)", () => {
         await nextTick();
 
         expect(wrapper.get('[data-slot="wizard-submit"]').text()).toBe("Create project");
+    });
+
+    it("disables the wizard's submit and shows a spinner while the form is submitting", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard() } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+        expect(wrapper.get('[data-slot="wizard-submit"]').attributes("disabled")).toBeUndefined();
+
+        formStub.processing = true;
+        await nextTick();
+
+        expect(wrapper.get('[data-slot="wizard-submit"]').attributes("disabled")).toBeDefined();
+        expect(wrapper.get('[data-slot="wizard-submit"]').find("svg.animate-spin").exists()).toBe(true);
+
+        formStub.processing = false;
     });
 
     it("leaves the form's own submit alone when the wizard is not the whole body", async () => {

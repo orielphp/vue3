@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, TriangleAlert } from "@lucide/vue";
+import { Check, LoaderCircle, TriangleAlert } from "@lucide/vue";
 import { computed, inject, ref, useId, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import OrielGridContext from "@/components/layout/OrielGridContext";
@@ -338,6 +338,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
               form's own submit where it was.
             -->
             <Button v-if="isLast && ownsSubmit" type="submit" :disabled="host?.processing.value" data-slot="wizard-submit">
+                <LoaderCircle v-if="host?.processing.value" class="size-4 animate-spin" />
                 {{ submitLabel }}
             </Button>
             <!--
