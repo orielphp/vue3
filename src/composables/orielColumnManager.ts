@@ -1,4 +1,5 @@
 import { computed, type ComputedRef, ref, type Ref, watch } from "vue";
+import { arraysEqual } from "@/lib/arraysEqual";
 import { hashString } from "@/lib/hashString";
 import type { TableTr } from "@/lib/tableTranslations";
 
@@ -92,10 +93,6 @@ const ANNOUNCEMENT_FALLBACK = {
 
 function hasStorage(): boolean {
     return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
-}
-
-function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
-    return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {

@@ -24,14 +24,12 @@ export function useOrielTableRowReorder<R extends Record<string, unknown> & { _k
     // The mode is a query-string flag read back off the wire, never client state: a URL-bound mode is
     // shareable and survives the back button, and the toggle writes it through the same navigate()
     // every sort, filter and page change uses.
-    const reorderEndpoint = computed<RecordReorderEndpoint | undefined>(() => props.reorder);
+    //
+    // While it is on, the drag handle displaces the checkbox rather than sitting beside it, so the
+    // header, skeleton, column-search row, summary footer and empty-state colspan keep counting the
+    // same number of columns. The selection survives the mode toggle; only the bulk-action menu
+    // hides, since a reorder is not a bulk operation on the selection.
     const isReordering = computed(() => props.reorder?.active === true);
-
-    // The drag handle displaces the checkbox rather than sitting beside it, so the header, skeleton,
-    // column-search row, summary footer and empty-state colspan keep counting the same number of
-    // columns. The selection survives the mode toggle; only the bulk-action menu hides while it is on,
-    // since a reorder is not a bulk operation on the selection.
-    const hasReorderHandle = computed(() => isReordering.value);
 
     // A row's human identity for the announcements and the handle's name: the column the row anchor
     // descends to, so the name a screen reader hears for a row is the text a sighted reader sees. An
@@ -45,7 +43,7 @@ export function useOrielTableRowReorder<R extends Record<string, unknown> & { _k
     }
 
     const recordReorder = useRecordReorder({
-        endpoint: () => reorderEndpoint.value,
+        endpoint: () => props.reorder,
         serverKeys: () => state.displayRows.value.map((row) => row._key),
         labelFor: reorderLabelFor,
         tr: state.tr,
@@ -153,5 +151,5 @@ export function useOrielTableRowReorder<R extends Record<string, unknown> & { _k
         return state.tr(key, fallback).replaceAll(":label", reorderLabelFor(rowKey));
     }
 
-    return { reorderEndpoint, isReordering, hasReorderHandle, recordReorder, orderedRows, toggleReordering, handleRowReorderKeydown, stepRow, rowReorderAria };
+    return { isReordering, recordReorder, orderedRows, toggleReordering, handleRowReorderKeydown, stepRow, rowReorderAria };
 }

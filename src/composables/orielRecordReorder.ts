@@ -1,4 +1,5 @@
 import { computed, type ComputedRef, ref, type Ref, watch } from "vue";
+import { arraysEqual } from "@/lib/arraysEqual";
 import { withPageQuery } from "@/lib/bulkActions";
 import { postRecordReorder } from "@/lib/recordReorder";
 import { pushInlineBag } from "@/lib/inlineBag";
@@ -75,10 +76,6 @@ const ANNOUNCEMENT_FALLBACK = {
     reorderRecordDropped: "Dropped :label at row :position of :total.",
     reorderRecordCancelled: "Reordering cancelled. :label returned to row :position of :total.",
 } as const;
-
-function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
-    return a.length === b.length && a.every((value, index) => value === b[index]);
-}
 
 export interface RecordReorderOptions {
     /** The wire's reorder descriptor, or undefined on a table that declared none. */

@@ -652,13 +652,13 @@ const headerState = computed(() => selection.pageState(pageKeys.value));
 
 
 const bodyRef = ref<HTMLElement | null>(null);
-const { reorderEndpoint, isReordering, hasReorderHandle, recordReorder, orderedRows, toggleReordering, handleRowReorderKeydown, stepRow, rowReorderAria } = useOrielTableRowReorder(
+const { isReordering, recordReorder, orderedRows, toggleReordering, handleRowReorderKeydown, stepRow, rowReorderAria } = useOrielTableRowReorder(
     props,
     { displayRows, identityKey, tr, setReordering },
     bodyRef,
 );
 
-const hasLeadingCell = computed(() => hasReorderHandle.value || hasSelection.value);
+const hasLeadingCell = computed(() => isReordering.value || hasSelection.value);
 
 // The default is mode-derived, v5's shape: a classic table trails its actions, and a
 // columns-layout row puts them after the content. Core minimises against the same default, so an
@@ -968,7 +968,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
         <OrielTableViewNotice v-if="props.savedViews !== undefined" :saved-views="props.savedViews" :tr="tr" />
 
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || reorderEndpoint !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined || $slots['toolbar-start'] || $slots['toolbar-end']"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || props.reorder !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined || $slots['toolbar-start'] || $slots['toolbar-end']"
             :search="search"
             :filters="panelFilters"
             :active-filter-count="activeFilterCount"
@@ -990,7 +990,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :selection-count="selection.count.value"
             :selection-payload="selection.payload"
             :clear-selection="selection.clear"
-            :reorderable="reorderEndpoint !== undefined"
+            :reorderable="props.reorder !== undefined"
             :reorder-active="isReordering"
             :on-toggle-reorder="toggleReordering"
             :reorder-icon="reorder?.icon"
@@ -1260,7 +1260,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <TableHead v-if="actionsBeforeCells" class="w-0 whitespace-nowrap" data-oriel-actions-header>
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
-                    <TableHead v-if="hasReorderHandle" class="w-10" data-slot="table-reorder-header" />
+                    <TableHead v-if="isReordering" class="w-10" data-slot="table-reorder-header" />
                     <TableHead v-else-if="hasSelection" class="w-10 [&:has([role=checkbox])]:pr-2">
                         <Checkbox
                             v-if="hasPageCheckbox"
@@ -1341,7 +1341,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 -->
                 <TableRow v-else class="sr-only" data-slot="table-stacked-header-row">
                     <TableHead v-if="actionsBeforeCells" scope="col">{{ tr('actions', 'Actions') }}</TableHead>
-                    <TableHead v-if="hasReorderHandle" />
+                    <TableHead v-if="isReordering" />
                     <TableHead v-else-if="hasSelection" scope="col">{{ pageSelectLabel }}</TableHead>
                     <TableHead v-if="actionsBeforeColumns" scope="col">{{ tr('actions', 'Actions') }}</TableHead>
                     <TableHead v-for="column in visibleColumns" :key="column.key" scope="col">{{ column.label ?? column.key }}</TableHead>
@@ -1473,7 +1473,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <TableRow
                         v-if="!isRowCollapsed(rowIndex)"
                         :data-oriel-row-key="row._key"
-                        :data-oriel-reorderable-row="hasReorderHandle ? '' : undefined"
+                        :data-oriel-reorderable-row="isReordering ? '' : undefined"
                         :data-oriel-row-grabbed="recordReorder.grabbedKey.value === row._key ? '' : undefined"
                         :data-state="hasSelection && selection.isSelected(row._key) ? 'selected' : undefined"
                         :class="[isStacked ? STACKED_ROW_CLASS : DESKTOP_ROW_CLASS, rowClass(row, rowIndex)]"
@@ -1497,7 +1497,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             :action-urls="row._actionUrls"
                             :action-props="row._actionProps"
                         />
-                        <TableCell v-if="hasReorderHandle" :class="isStacked ? 'block px-4' : 'w-10'" @click.stop>
+                        <TableCell v-if="isReordering" :class="isStacked ? 'block px-4' : 'w-10'" @click.stop>
                             <!--
                               A row, not a stack, with 24px targets: WCAG 2.2 SC 2.5.8 (Level AA)
                               asks for 24 by 24 CSS pixels, and a vertical stack measured 20 by 12
