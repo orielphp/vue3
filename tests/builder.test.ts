@@ -456,15 +456,8 @@ describe("the picker", () => {
         expect(withOne.find('[data-slot="oriel-builder-empty"]').exists()).toBe(false);
     });
 
-    /**
-     * The menu is a reka DropdownMenu with portalled content, driven here by click only. A keydown
-     * Enter or Space at the focused trigger does not open it under happy-dom, and firing one
-     * before a click leaves the open state racy: a gap in how happy-dom dispatches synthetic
-     * keyboard activation at a reka trigger, not an OrielBuilder defect. The keyboard path is
-     * covered by the playground's Pest browser suite instead.
-     */
-    it.skip("keyboard: Enter/Space opens the trigger, ArrowDown/Enter selects a template (browser-layer only, see comment above)", () => {
-    });
+    // The menu is opened by click here: happy-dom does not open a reka trigger from a synthetic Enter or Space.
+    // The keyboard path is the playground's OrielBuilderTest 'adds a block of a chosen type by keyboard alone'.
 });
 
 describe("BD5: an unknown stored type is named, not dropped", () => {
