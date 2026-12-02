@@ -3,6 +3,8 @@
  * read the same answer for the trigger, the open/closed gate and the default column count.
  */
 
+import { WIDTHS } from "@/lib/modalWidth";
+
 export type FiltersLayout =
     | "dropdown"
     | "modal"
@@ -103,8 +105,7 @@ export function resolveFiltersFormColumns(
 }
 
 // The Width tokens filtersFormWidth carries: sm to 6xl. The core refuses xs, 7xl and screen at
-// construction. Every string matches OrielModal.vue's private WIDTHS map for the tokens both
-// carry.
+// construction. The block widths are bare; the modal's dialog reads lib/modalWidth's table.
 const BLOCK_WIDTHS: Record<string, string> = {
     sm: "max-w-sm",
     md: "max-w-md",
@@ -115,18 +116,6 @@ const BLOCK_WIDTHS: Record<string, string> = {
     "4xl": "max-w-4xl",
     "5xl": "max-w-5xl",
     "6xl": "max-w-6xl",
-};
-
-const MODAL_WIDTHS: Record<string, string> = {
-    sm: "sm:max-w-sm",
-    md: "sm:max-w-md",
-    lg: "sm:max-w-lg",
-    xl: "sm:max-w-xl",
-    "2xl": "sm:max-w-2xl",
-    "3xl": "sm:max-w-3xl",
-    "4xl": "sm:max-w-4xl",
-    "5xl": "sm:max-w-5xl",
-    "6xl": "sm:max-w-6xl",
 };
 
 /**
@@ -165,5 +154,5 @@ export function filtersDropdownClass(width: string | undefined): string {
  * OrielModal's own `sm:max-w-lg` rather than the vendored DialogContent's narrower `sm:max-w-sm`.
  */
 export function filtersModalWidthClass(width: string | undefined): string {
-    return (width !== undefined ? MODAL_WIDTHS[width] : undefined) ?? "sm:max-w-lg";
+    return (width !== undefined ? WIDTHS[width] : undefined) ?? "sm:max-w-lg";
 }

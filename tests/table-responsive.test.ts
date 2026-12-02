@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
 import { useColumnManager } from "@/composables/orielColumnManager";
-import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys, type Breakpoint } from "@/lib/breakpoints";
+import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys, type ResponsiveBreakpoint } from "@/lib/breakpoints";
 import type { LayoutNode } from "@/lib/layoutColumns";
 
 /**
@@ -51,7 +51,7 @@ function stubViewport(initialWidth: number): (width: number) => void {
 
 const reachedAt =
     (width: number) =>
-    (breakpoint: Breakpoint): boolean =>
+    (breakpoint: ResponsiveBreakpoint): boolean =>
         width >= { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 }[breakpoint];
 
 const PAGINATION = { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10] };

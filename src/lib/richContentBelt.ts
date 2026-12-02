@@ -8,10 +8,12 @@
  * two tables are asserted against each other by the same cases on both sides.
  */
 
-/** v5's six, in the order the picker offers them. */
-export const GRID_BREAKPOINTS = ["default", "sm", "md", "lg", "xl", "2xl"] as const;
+import { BREAKPOINTS, type Breakpoint } from "@/lib/gridClassTables";
 
-export type GridBreakpoint = (typeof GRID_BREAKPOINTS)[number];
+/** v5's six, in the order the picker offers them: the layout tables' own list. */
+export const GRID_BREAKPOINTS = BREAKPOINTS;
+
+export type GridBreakpoint = Breakpoint;
 
 export const MAX_GRID_TRACKS = 12;
 export const MAX_DIMENSION = 10_000;

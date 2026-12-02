@@ -2,7 +2,7 @@
  * The width tokens map to the dialog's max-width, overriding the vendored default through
  * tailwind-merge. Absent falls back to v5's default for an action's modal, 4xl (core ADR-0018 amendment).
  */
-const WIDTHS: Record<string, string> = {
+export const WIDTHS: Record<string, string> = {
     xs: "sm:max-w-xs",
     sm: "sm:max-w-sm",
     md: "sm:max-w-md",

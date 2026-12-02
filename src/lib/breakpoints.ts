@@ -5,12 +5,12 @@ import { isKnownContainer, isLayoutContainer, type LayoutNode } from "@/lib/layo
  * server refuses anything else, so a value outside this list is a hand-written envelope, and a
  * renderer that ignored it would only be tolerating one.
  */
-export const BREAKPOINTS = ["sm", "md", "lg", "xl", "2xl"] as const;
+export const RESPONSIVE_BREAKPOINTS = ["sm", "md", "lg", "xl", "2xl"] as const;
 
-export type Breakpoint = (typeof BREAKPOINTS)[number];
+export type ResponsiveBreakpoint = (typeof RESPONSIVE_BREAKPOINTS)[number];
 
 /** Tailwind's default `min-width` for each breakpoint, which is what `md:` compiles to. */
-export const BREAKPOINT_MIN_WIDTH: Record<Breakpoint, string> = {
+export const BREAKPOINT_MIN_WIDTH: Record<ResponsiveBreakpoint, string> = {
     sm: "40rem",
     md: "48rem",
     lg: "64rem",
@@ -24,10 +24,10 @@ export interface ResponsiveNode {
     visibleFrom?: string;
 }
 
-export type Reached = (breakpoint: Breakpoint) => boolean;
+export type Reached = (breakpoint: ResponsiveBreakpoint) => boolean;
 
-function isBreakpoint(value: string | undefined): value is Breakpoint {
-    return (BREAKPOINTS as readonly (string | undefined)[]).includes(value);
+function isBreakpoint(value: string | undefined): value is ResponsiveBreakpoint {
+    return (RESPONSIVE_BREAKPOINTS as readonly (string | undefined)[]).includes(value);
 }
 
 /**

@@ -93,10 +93,6 @@ export function isOrGroup(node: DraftNode): node is DraftOrGroup {
     return node.kind === OR_TYPE;
 }
 
-export function isWireOrGroup(node: WireNode): node is WireOrGroup {
-    return node.type === OR_TYPE;
-}
-
 export function baseOperatorName(operator: string): string {
     return operator.endsWith(INVERSE_SUFFIX) ? operator.slice(0, -INVERSE_SUFFIX.length) : operator;
 }

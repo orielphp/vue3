@@ -1,4 +1,3 @@
-import type { InlineBag } from "@/lib/inlineBag";
 import { sendJson } from "@/lib/nonVisit";
 import { decodeWrite, toWriteMethod, type WriteResponse } from "@/lib/nonVisitWrite";
 
@@ -24,9 +23,6 @@ export interface OrielCellEditResponse extends WriteResponse {
     /** The column's re-serialized cell, authoritative over the optimistic value. */
     cell?: unknown;
 }
-
-/** The bag shape is owned by lib/inlineBag, which also owns its delivery. */
-export type OrielInlineBag = InlineBag;
 
 export interface OrielCellEditPayload {
     key: string;

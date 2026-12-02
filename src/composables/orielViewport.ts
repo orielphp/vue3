@@ -1,5 +1,5 @@
 import { getCurrentScope, onScopeDispose, reactive } from "vue";
-import { BREAKPOINTS, BREAKPOINT_MIN_WIDTH, type Breakpoint } from "@/lib/breakpoints";
+import { RESPONSIVE_BREAKPOINTS, BREAKPOINT_MIN_WIDTH, type ResponsiveBreakpoint } from "@/lib/breakpoints";
 
 /**
  * Which breakpoints the reader's viewport has reached, as one shared reactive map. Every table on a
@@ -8,9 +8,9 @@ import { BREAKPOINTS, BREAKPOINT_MIN_WIDTH, type Breakpoint } from "@/lib/breakp
  * Where the browser cannot answer (no `matchMedia`), the viewport is taken to be the widest, so a
  * table draws its full layout rather than guessing a narrow one.
  */
-const reachedState = reactive<Record<Breakpoint, boolean>>({ sm: true, md: true, lg: true, xl: true, "2xl": true });
+const reachedState = reactive<Record<ResponsiveBreakpoint, boolean>>({ sm: true, md: true, lg: true, xl: true, "2xl": true });
 
-const listeners = new Map<Breakpoint, { list: MediaQueryList; handler: () => void }>();
+const listeners = new Map<ResponsiveBreakpoint, { list: MediaQueryList; handler: () => void }>();
 let consumers = 0;
 
 function canMatchMedia(): boolean {
@@ -22,7 +22,7 @@ function subscribe(): void {
         return;
     }
 
-    for (const breakpoint of BREAKPOINTS) {
+    for (const breakpoint of RESPONSIVE_BREAKPOINTS) {
         const list = window.matchMedia(`(min-width: ${BREAKPOINT_MIN_WIDTH[breakpoint]})`);
         const handler = (): void => {
             reachedState[breakpoint] = list.matches;
@@ -61,7 +61,7 @@ export function resetViewport(): void {
 
 export interface OrielViewport {
     /** Whether the viewport is at least as wide as the breakpoint, reactively. */
-    reached: (breakpoint: Breakpoint) => boolean;
+    reached: (breakpoint: ResponsiveBreakpoint) => boolean;
 }
 
 export function useViewport(): OrielViewport {
