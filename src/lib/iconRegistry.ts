@@ -112,10 +112,9 @@ export function registerIcons(icons: Record<string, Component>): void {
 }
 
 export function resolveIcon(name: string): Component | null {
-    const icon = registry[name];
-
-    if (icon !== undefined) {
-        return icon;
+    // Own names only: a record's icon name must not reach Object.prototype's members.
+    if (Object.hasOwn(registry, name)) {
+        return registry[name]!;
     }
 
     if (isDev()) {
