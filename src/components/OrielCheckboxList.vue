@@ -104,8 +104,9 @@ function toggle(value: OptionValue, checked: boolean | "indeterminate"): void {
     }
 }
 
+// By position, never by the raw value: a value holding a space would split aria-describedby's id list.
 function optionId(value: OptionValue): string {
-    return `${labelId}-${String(value)}`;
+    return `${labelId}-${(props.options ?? []).findIndex((option) => option.value === value)}`;
 }
 
 // The filter query, matching labels case-insensitively over the options already here: no

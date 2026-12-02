@@ -268,6 +268,21 @@ describe("OrielCheckboxList adapter", () => {
         expect(rows[0]!.get('[role="checkbox"]').attributes("aria-describedby")).toBeUndefined();
     });
 
+    // R1-11: aria-describedby is a space separated id list, so an id built from "New York" named two ids that do not exist.
+    it("names the checkbox by its description when the option's value holds a space", () => {
+        const { context } = makeStubFormContext();
+        const wrapper = mount(OrielCheckboxList, {
+            props: { name: "city", options: [{ value: "New York", label: "New York" }, { value: "Oslo", label: "Oslo" }], descriptions: { "New York": "The big one" } },
+            ...withForm(context),
+        });
+        const row = wrapper.findAll('[data-slot="checkbox-list-option"]')[0]!;
+        const describedBy = row.get('[role="checkbox"]').attributes("aria-describedby")!;
+
+        expect(describedBy).not.toMatch(/\s/);
+        expect(row.get(`[id="${describedBy}"]`).text()).toBe("The big one");
+        expect(row.get('[role="checkbox"]').attributes("id")).not.toMatch(/\s/);
+    });
+
     it("aggregates a child-key error under the field (ADR-0027 D2)", () => {
         const { context, errors } = makeStubFormContext({ interests: ["news", "offers"] });
         errors["interests.1"] = "Unavailable interest.";
