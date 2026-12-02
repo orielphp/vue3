@@ -550,9 +550,7 @@ function currentColumnState(): { order: string[]; hidden: string[] } {
  * and a view the opt-in. applyViewColumns writes through the refs the persistence watcher
  * observes, so the view's layout becomes the stored layout and there is one answer afterwards.
  */
-onMounted(() => {
-    manager.hydrate();
-
+function applyActiveViewColumns(): void {
     const activeKey = props.savedViews?.active;
 
     if (activeKey === undefined) {
@@ -564,6 +562,13 @@ onMounted(() => {
     if (applied?.columns !== undefined) {
         manager.applyViewColumns(applied.columns);
     }
+}
+
+onMounted(() => {
+    manager.hydrate();
+    applyActiveViewColumns();
+    // Applying a view is a preserveState partial, so the view a later answer applies arrives here.
+    watch(() => props.savedViews?.active, applyActiveViewColumns);
 });
 
 const { reorderAria, reorderAriaFor, handleGroupReorderKeydown, handleReorderKeydown } = useOrielTableColumnReorder(manager, headerRowRef, groupRowRef, tr);

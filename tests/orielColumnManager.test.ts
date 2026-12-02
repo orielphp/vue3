@@ -339,3 +339,30 @@ describe("a viewed hidden list", () => {
         expect(m.isHidden("t")).toBe(true);
     });
 });
+
+// A partial reload patches the table, so a column a visible() closure turns on arrives in the
+// same manager.
+describe("a column set that changes after mount", () => {
+    it("draws a column that appears, in its declared place, hidden when it is hidden by default", async () => {
+        const columns = ref<ManagerColumn[]>([{ key: "a" }, { key: "c" }]);
+        const m = useColumnManager(columns, tr, { tableId: "t" });
+
+        columns.value = [{ key: "a" }, { key: "b" }, { key: "c" }, { key: "d", toggleable: true, toggledHiddenByDefault: true }];
+        await Promise.resolve();
+
+        expect(keys(m.orderedColumns.value)).toEqual(["a", "b", "c", "d"]);
+        expect(keys(m.visibleColumns.value)).toEqual(["a", "b", "c"]);
+        expect(window.localStorage.getItem("oriel:columns:t")).toBeNull();
+    });
+
+    it("keeps the reader's own order and seats a new column after it", async () => {
+        const columns = ref<ManagerColumn[]>([{ key: "a" }, { key: "b" }]);
+        const m = useColumnManager(columns, tr, { tableId: "t", reorderable: true });
+        m.applyReorderableOrder(["b", "a"]);
+
+        columns.value = [{ key: "a" }, { key: "b" }, { key: "c" }];
+        await Promise.resolve();
+
+        expect(keys(m.orderedColumns.value)).toEqual(["b", "a", "c"]);
+    });
+});

@@ -370,6 +370,25 @@ export function useColumnManager<T extends ManagerColumn>(
         hidden.value = new Set((view.hidden ?? []).filter((key) => present.has(key) && columnByKey.value.get(key)?.toggleable === true));
     }
 
+    // A partial reload patches the table, so a column a visible() closure turns on arrives here
+    // without a mount: it takes its declared place while the reader's order is the declared one,
+    // else it is seated as a stored order seats it, and it starts hidden when hidden by default.
+    watch(
+        () => columns.value.map((column) => column.key).join("\n"),
+        (next, previous) => {
+            const present = new Set(next.split("\n"));
+            const before = new Set(previous.split("\n"));
+            const declared = declarationOrder();
+            const untouched = arraysEqual(order.value.filter((key) => present.has(key)), declared.filter((key) => before.has(key)));
+
+            order.value = untouched ? declared : reconcileOrder(order.value);
+            hidden.value = new Set([
+                ...[...hidden.value].filter((key) => present.has(key)),
+                ...columns.value.filter((column) => !before.has(column.key) && column.toggledHiddenByDefault).map((column) => column.key),
+            ]);
+        },
+    );
+
     const orderedColumns = computed<T[]>(() =>
         order.value.map((key) => columnByKey.value.get(key)).filter((column): column is T => column !== undefined),
     );

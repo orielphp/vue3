@@ -287,6 +287,16 @@ describe("a view's column state", () => {
         });
     });
 
+    // Applying a view is a preserveState partial: the table is patched, never mounted again.
+    it("draws the column state of a view a later answer applies", async () => {
+        const wrapper = renderTable({ ...BASE, savedViews: { ...VIEWS, active: "admins" } });
+        await wrapper.vm.$nextTick();
+
+        await wrapper.setProps({ node: { type: "table", props: { ...BASE, savedViews: { ...VIEWS, active: "mine" } } } as OrielNode });
+
+        expect(wrapper.findAll('[data-slot="table-head"]').map((head) => head.text())).toEqual(["Name"]);
+    });
+
     it("leaves the reader's own column state alone when the applied view carries none", async () => {
         const wrapper = renderTable({ ...BASE, savedViews: { ...VIEWS, active: "admins" } });
         await wrapper.vm.$nextTick();
