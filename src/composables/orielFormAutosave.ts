@@ -1,3 +1,4 @@
+import type { InertiaForm } from "@inertiajs/vue3";
 import { ref } from "vue";
 import { toast } from "vue-sonner";
 import { messageFor, type orielErrorMessages } from "@/composables/orielErrors";
@@ -10,7 +11,7 @@ import { stringifyJson } from "@/lib/json";
 export function useOrielFormAutosave(
     props: { save?: { url: string; method?: string } },
     state: {
-        form: { data(): unknown; errors: object; clearErrors: unknown; setError: unknown };
+        form: Pick<InertiaForm<Record<string, unknown>>, "data" | "errors" | "clearErrors" | "setError">;
         fields: Record<string, unknown>;
         initialData: Record<string, unknown>;
         bodyFrom: (data: Record<string, unknown>) => Record<string, unknown>;
@@ -78,7 +79,7 @@ export function useOrielFormAutosave(
         // error by the index it received.
         state.runBeforeSubmit();
 
-        const body = state.bodyFrom(state.form.data() as Record<string, unknown>);
+        const body = state.bodyFrom(state.form.data());
         const sent = state.fieldsIn(body);
 
         try {
@@ -98,7 +99,7 @@ export function useOrielFormAutosave(
                 const answered = Object.keys(sent).filter((key) => key in state.form.errors);
 
                 if (answered.length > 0) {
-                    (state.form.clearErrors as (...fields: string[]) => void)(...answered);
+                    state.form.clearErrors(...answered);
                 }
 
                 // What the server decided, written back over the named fields only.
@@ -117,7 +118,7 @@ export function useOrielFormAutosave(
             // failure means the change did not happen, so the screen must stop claiming
             // it did.
             if (response.errors !== undefined) {
-                (state.form.setError as (errors: Record<string, string>) => unknown)(response.errors);
+                state.form.setError(response.errors);
 
                 return;
             }
