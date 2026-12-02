@@ -24,7 +24,7 @@ import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
 import { modalWidthClass } from "@/lib/modalWidth";
 import { substituteOuterRows, substituteRowActionKey, type RowActionNode } from "@/lib/rowActions";
-import { getJson } from "@/lib/nonVisit";
+import { getJson, type NonVisitFailure } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import OrielForm from "./OrielForm.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
@@ -267,23 +267,29 @@ function load(): void {
             return;
         }
 
-        const message = messageFor(result.failure, errors);
-
-        if (message !== undefined) {
-            toast.error(message);
-        }
-
-        // A refusal, or a record that is gone (404), is the answer, not a failed load: a retry
-        // would be told the same, and v5 opens nothing for an action it cannot resolve. Any other
-        // failure keeps the retry panel.
-        if (result.failure.kind === "forbidden" || result.failure.status === 404) {
-            closeSelf();
-
-            return;
-        }
-
-        status.value = "error";
+        refuse(result.failure);
     });
+}
+
+// What a failed load says, whichever call failed (the prefill fetch, or the round trip a row's
+// modal awaits its fields on).
+function refuse(failure: NonVisitFailure): void {
+    const message = messageFor(failure, errors);
+
+    if (message !== undefined) {
+        toast.error(message);
+    }
+
+    // A refusal, or a record that is gone (404), is the answer, not a failed load: a retry
+    // would be told the same, and v5 opens nothing for an action it cannot resolve. Any other
+    // failure keeps the retry panel, whose retry remounts the form and so asks again.
+    if (failure.kind === "forbidden" || failure.status === 404) {
+        closeSelf();
+
+        return;
+    }
+
+    status.value = "error";
 }
 
 const formArea = ref<HTMLElement | null>(null);
@@ -568,7 +574,9 @@ onMounted(load);
                         :parents="parent"
                         :reads-parent="readsParent"
                         :mounted="mounted !== undefined"
+                        :awaiting-record="awaitingRecord"
                         @reevaluated="onReevaluated"
+                        @reevaluate-failed="refuse"
                         @reset="onReset"
                     >
                         <OrielNodeRenderer v-for="(field, index) in fields" :key="field.key ?? index" :node="field" />

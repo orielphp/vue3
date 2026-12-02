@@ -31,6 +31,7 @@ import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSave
 import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type OrielFollowUpVisit } from "@/composables/orielDeferred";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import { navigableUrl } from "@/lib/navigableUrl";
+import { classifyStatus, type NonVisitFailure } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import { ACTION_SCOPE_PROP, ANOTHER_KEY, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -100,6 +101,11 @@ const props = withDefaults(
          * answered.
          */
         mounted?: boolean;
+        /**
+         * A row's modal still waiting for the fields its first round trip brings: nothing else
+         * shows that a failure of it happened, so it is reported through `reevaluateFailed`.
+         */
+        awaitingRecord?: boolean;
         // URL and verb for a non-navigating commit (the same pair `editable` carries
         // on a column); absent on every form that has no non-navigating save.
         save?: { url: string; method?: string };
@@ -115,6 +121,8 @@ const emit = defineEmits<{
     // Re-evaluated action node of a modal's round trip, or null when no visible
     // action carries the key.
     reevaluated: [node: OrielNode | null];
+    // The round trip a modal awaits its fields on failed: a status, or no answer at all.
+    reevaluateFailed: [failure: NonVisitFailure];
     // A modal drops the fields its previous answers revealed for the next entry.
     reset: [];
 }>();
@@ -638,6 +646,27 @@ function reevaluateModal(url: string, name: string | null, action: string, call?
         },
         onFinish: () => {
             roundTripsInFlight.value--;
+        },
+        // A modal waiting for its fields has nothing else to show that its round trip failed, so
+        // its owner answers, and Inertia's own error dialog stays away. Any other round trip keeps
+        // the default.
+        onHttpException: (response) => {
+            if (props.awaitingRecord !== true || unmounted) {
+                return;
+            }
+
+            emit("reevaluateFailed", { kind: classifyStatus(response.status), status: response.status });
+
+            return false;
+        },
+        onNetworkError: () => {
+            if (props.awaitingRecord !== true || unmounted) {
+                return;
+            }
+
+            emit("reevaluateFailed", { kind: "offline" });
+
+            return false;
         },
         // Read as the page updates rather than on success, as a page form's answer is: under
         // preserveErrors Inertia keeps errors an earlier visit left and then calls onError, not
