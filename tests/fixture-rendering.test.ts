@@ -1877,7 +1877,8 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(headers.map((head) => head.text())).toEqual(["Name", "Email", "Role"]);
 
         expect(headers[0]!.attributes("aria-sort")).toBe("ascending");
-        expect(headers[1]!.attributes("aria-sort")).toBe("none");
+        // An unsortable header carries no aria-sort at all (D11).
+        expect(headers[1]!.attributes("aria-sort")).toBeUndefined();
 
         expect(headers[0]!.find("button").exists()).toBe(true);
         expect(headers[1]!.find("button").exists()).toBe(false);
@@ -4373,7 +4374,9 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(["bg-card", "rounded-xl", "ring-1", "ring-foreground/10", "py-4"].every((name) => card.includes(name))).toBe(true);
         expect(frame.find("h2").text()).toBe("Flagged orders");
         expect(frame.find('[data-slot="table"]').exists()).toBe(true);
-        expect(frame.text()).toContain("Rows per page");
+        // The pagination bar sits inside the card; the array source sends no per page select (D11).
+        expect(frame.find('[data-slot="table-pagination-summary"]').exists()).toBe(true);
+        expect(frame.find('[data-slot="table-per-page"]').exists()).toBe(false);
 
         const plain = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/text-column-placeholder.json") } });
         expect(plain.find('[data-slot="table-widget"]').exists()).toBe(false);

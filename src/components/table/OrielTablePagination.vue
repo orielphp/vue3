@@ -24,7 +24,8 @@ interface TablePagination {
     /** Absent on a simple or cursor table, which skips the count, unless it is selectable. */
     total?: number;
     lastPage?: number;
-    pageOptions: PageOption[];
+    /** Absent on a records() array, which sends no select it cannot honour. */
+    pageOptions?: PageOption[];
     /** A simple table's "there is a next page". */
     hasMorePages?: boolean;
     /** A cursor table's two tokens, each absent where there is no page that way. */
@@ -115,7 +116,7 @@ const summaryLabel = computed(() => {
             {{ summaryLabel }}
         </p>
 
-        <div class="flex items-center gap-2 text-sm text-muted-foreground" data-slot="table-per-page">
+        <div v-if="props.pagination.pageOptions" class="flex items-center gap-2 text-sm text-muted-foreground" data-slot="table-per-page">
             <span>{{ perPageLabel }}</span>
             <Select :model-value="String(props.pagination.perPage)" @update:model-value="props.onPerPage">
                 <SelectTrigger class="w-20" :aria-label="perPageLabel">

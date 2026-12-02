@@ -141,7 +141,8 @@ interface TablePagination {
     perPage: number | "all";
     total?: number;
     lastPage?: number;
-    pageOptions: (number | "all")[];
+    // Absent on a records() array: the server sends no select it cannot honour.
+    pageOptions?: (number | "all")[];
     hasMorePages?: boolean;
     previousCursor?: string;
     nextCursor?: string;
@@ -1282,7 +1283,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         v-for="column in visibleColumns"
                         :key="column.key"
                         scope="col"
-                        :aria-sort="ariaSort(column.key)"
+                        :aria-sort="column.sortable ? ariaSort(column.key) : undefined"
                         :class="headerClass(column)"
                         :style="column.width ? { width: column.width } : undefined"
                         :title="column.headerTooltip"
