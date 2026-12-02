@@ -80,10 +80,31 @@ export function isTyping(target: EventTarget | null): boolean {
     );
 }
 
-function matches(binding: Binding, event: KeyboardEvent): boolean {
+/**
+ * Whether the event's key is the binding's: by the character it produced, or, where that is no
+ * Latin letter or digit (an Option chord on a Mac, a shifted digit, a Cyrillic or Greek layout),
+ * by the physical key's letter or digit. v5's Mousetrap reads the key code, which falls back to the
+ * US position the same way; a Latin character wins so a Dvorak reader's ctrl+o is not read as
+ * ctrl+s.
+ */
+function keyMatches(binding: Binding, event: KeyboardEvent): boolean {
     const key = event.key.toLowerCase();
 
-    if (key !== binding.key) {
+    if (key === binding.key) {
+        return true;
+    }
+
+    if (/^[a-z0-9]$/.test(key)) {
+        return false;
+    }
+
+    const physical = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(event.code);
+
+    return physical !== null && (physical[1] ?? physical[2] ?? "").toLowerCase() === binding.key;
+}
+
+function matches(binding: Binding, event: KeyboardEvent): boolean {
+    if (!keyMatches(binding, event)) {
         return false;
     }
 

@@ -246,3 +246,73 @@ describe("useOrielHotkeys", () => {
         });
     });
 });
+
+describe("bindings read the physical key where the produced character is not a Latin letter or digit (R4-07)", () => {
+    it("fires an Option chord on a Mac, where alt+s produces a different character", () => {
+        const { invoke, wrapper } = harness(["alt+s"]);
+
+        press("s", { altKey: true, code: "KeyS" });
+        expect(invoke).toHaveBeenCalledTimes(1);
+
+        press("ß", { altKey: true, code: "KeyS" });
+        expect(invoke).toHaveBeenCalledTimes(2);
+
+        wrapper.unmount();
+    });
+
+    it("fires a shifted digit, where shift+1 produces another character", () => {
+        const { invoke, wrapper } = harness(["shift+1"]);
+
+        press("!", { shiftKey: true, code: "Digit1" });
+
+        expect(invoke).toHaveBeenCalledTimes(1);
+
+        wrapper.unmount();
+    });
+
+    it("fires mod+s on a Cyrillic layout, where the key produces another letter", () => {
+        const { invoke, wrapper } = harness(["mod+s"]);
+
+        press("ы", { ctrlKey: true, code: "KeyS" });
+
+        expect(invoke).toHaveBeenCalledTimes(1);
+
+        wrapper.unmount();
+    });
+
+    it("still fires a plain letter by its character, and not on another key", () => {
+        const { invoke, wrapper } = harness(["mod+s"]);
+
+        press("s", { metaKey: true, code: "KeyS" });
+        expect(invoke).toHaveBeenCalledTimes(1);
+
+        // The positive control for the fallback: a character outside the Latin set on a different
+        // physical key, and a Latin letter that is not the bound one, both stay silent.
+        press("ы", { ctrlKey: true, code: "KeyD" });
+        press("d", { metaKey: true, code: "KeyS" });
+        expect(invoke).toHaveBeenCalledTimes(1);
+
+        wrapper.unmount();
+    });
+
+    it("still fires a binding spelled as the produced character itself", () => {
+        const { invoke, wrapper } = harness(["!"]);
+
+        press("!", { shiftKey: false, code: "Digit1" });
+
+        expect(invoke).toHaveBeenCalledTimes(1);
+
+        wrapper.unmount();
+    });
+
+    it("trusts a Latin character over its physical position, as on a Dvorak layout", () => {
+        const { invoke, wrapper } = harness(["mod+s"]);
+
+        // The physical S key of a Dvorak layout produces "o": that is ctrl+o to the reader.
+        press("o", { ctrlKey: true, code: "KeyS" });
+
+        expect(invoke).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+    });
+});
