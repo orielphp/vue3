@@ -42,7 +42,7 @@ import { flattenLayoutColumns, type LayoutContainer, type LayoutNode } from "@/l
 import { gridColumnsClasses, panelClasses } from "@/lib/gridClasses";
 import { cellClass, DESKTOP_ROW_CLASS, headerClass, headerContentClass, STACKED_ROW_CLASS } from "@/lib/tableClasses";
 import { recordActionNodeKey, recordLinkAttributesKey, recordLinkColumnKey } from "@/lib/recordLink";
-import { findRowAction, orielOuterRowKey, orielOuterRowsKey, type RowActionNode, substituteOuterRows, substituteRowActionKey } from "@/lib/rowActions";
+import { findRowAction, orielOuterRowsKey, type RowActionNode, substituteOuterRows, substituteRowActionKey } from "@/lib/rowActions";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
@@ -445,7 +445,7 @@ provide(recordLinkAttributesKey, computed(() => props.extraRecordLinkAttributes)
 provide(recordActionNodeKey, (row) => {
     const action = row._recordAction === undefined ? undefined : findRowAction(props.recordActions ?? [], row._recordAction);
 
-    return action === undefined ? undefined : substituteRowActionKey(action, row._key, props.record, row._actionUrls, row._actionProps, outerRows.value);
+    return action === undefined ? undefined : substituteRowActionKey(action, row._key, row._actionUrls, row._actionProps, outerRows.value);
 });
 const contentGridClasses = computed(() =>
     props.contentGrid === undefined ? undefined : ["grid gap-4 py-4", ...gridColumnsClasses(props.contentGrid, 1)],
@@ -576,7 +576,7 @@ const { reorderAria, reorderAriaFor, handleGroupReorderKeydown, handleReorderKey
 
 const recordActions = computed<RowActionNode[]>(() => props.recordActions ?? []);
 const outerRows = computed<readonly string[]>(() => props.outerRecords ?? []);
-const addressed = useOrielTableMountedAction(() => props.mountedRecordAction, () => recordActions.value, () => props.record, () => outerRows.value);
+const addressed = useOrielTableMountedAction(() => props.mountedRecordAction, () => recordActions.value, () => outerRows.value);
 const addressedConfirmation = addressed.confirming;
 const hasRecordActions = computed(() => recordActions.value.length > 0);
 
@@ -614,7 +614,6 @@ const selection = useOrielSelection(props, isRowSelectable);
 // reports its keys with the labels of the rows it can see.
 const tableSelect = inject(orielTableSelectKey, null);
 
-provide(orielOuterRowKey, computed(() => props.record));
 provide(orielOuterRowsKey, outerRows);
 
 if (tableSelect !== null) {

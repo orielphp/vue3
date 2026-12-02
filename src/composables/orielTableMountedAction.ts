@@ -27,7 +27,6 @@ export const MOUNTED_ACTION_PARAMETERS = ["tableAction", "tableActionRecord"] as
 export function useOrielTableMountedAction(
     mounted: WatchSource<MountedRecordAction | undefined>,
     actions: () => readonly RowActionNode[],
-    outerRecord: () => string | undefined,
     outerRows: () => readonly string[] = () => [],
 ): { confirming: Ref<RowActionNode | undefined>; confirmationClosed: () => void } {
     const confirming = ref<RowActionNode | undefined>(undefined);
@@ -51,7 +50,7 @@ export function useOrielTableMountedAction(
 
             // A node drawn for this row already resolved what the row's own members carry.
             const action = answer.node ?? findRowAction(actions(), answer.action);
-            const substituted = action === undefined ? undefined : answer.node !== undefined ? substituteRowActionKey(action, answer.row._key, outerRecord(), undefined, undefined, outerRows()) : substituteRowActionKey(action, answer.row._key, outerRecord(), answer.row._actionUrls, answer.row._actionProps, outerRows());
+            const substituted = action === undefined ? undefined : answer.node !== undefined ? substituteRowActionKey(action, answer.row._key, undefined, undefined, outerRows()) : substituteRowActionKey(action, answer.row._key, answer.row._actionUrls, answer.row._actionProps, outerRows());
             const node = substituted === undefined || answer.arguments === undefined ? substituted : { ...substituted, props: { ...substituted.props, arguments: answer.arguments } };
 
             if (node !== undefined && node.props.confirm === true) {

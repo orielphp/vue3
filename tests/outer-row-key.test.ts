@@ -21,7 +21,7 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer, useOrielModals } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
-import { ACTION_SCOPE_PROP, REACTIVE_KEY, REACTIVE_OUTER_RECORD, REACTIVE_OUTER_RECORDS, REACTIVE_RECORD } from "@/protocol";
+import { ACTION_SCOPE_PROP, REACTIVE_KEY, REACTIVE_OUTER_RECORDS, REACTIVE_RECORD } from "@/protocol";
 
 const chrome = { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" };
 
@@ -59,7 +59,7 @@ function respond(node: OrielNode | null, call = 0): void {
     options.onFinish?.();
 }
 
-describe("substituteRowActionKey with the outer row's key", () => {
+describe("substituteRowActionKey with the outer rows", () => {
     const retitle = (): RowActionNode => ({
         type: "action",
         key: "retitle",
@@ -73,27 +73,22 @@ describe("substituteRowActionKey with the outer row's key", () => {
     });
 
     it("hands it to every node naming its row, through the modal's slots", () => {
-        const result = substituteRowActionKey(retitle(), "7", "3");
+        const result = substituteRowActionKey(retitle(), "7", undefined, undefined, ["3"]);
 
-        expect(result.props).toMatchObject({ record: "7", outerRecord: "3", action: "/tasks/7/retitle" });
-        expect(result.slots?.["modal-content"]?.[0]?.props).toMatchObject({ record: "7", outerRecord: "3" });
-    });
-
-    it("hands it to no node that names no row", () => {
-        const result = substituteRowActionKey(retitle(), "7", "3");
-
-        expect(result.slots?.["modal-content"]?.[1]?.props).not.toHaveProperty("outerRecord");
+        expect(result.props).toMatchObject({ record: "7", outerRecords: ["3"], action: "/tasks/7/retitle" });
+        expect(result.props).not.toHaveProperty("outerRecord");
+        expect(result.slots?.["modal-content"]?.[0]?.props).toMatchObject({ record: "7", outerRecords: ["3"] });
     });
 
     it("carries none when the table names no outer row, the positive control's twin", () => {
-        expect(substituteRowActionKey(retitle(), "7").props).not.toHaveProperty("outerRecord");
+        expect(substituteRowActionKey(retitle(), "7").props).not.toHaveProperty("outerRecords");
     });
 
     it("fills a table's own outer placeholder as the row's key, handing the table no outer key of its own", () => {
         const table: RowActionNode = { type: "table", props: { id: "tasks", record: "{key}" } };
 
-        // Its path of rows (core ADR-0170) is the row it is drawn for, not an outer key.
-        expect(substituteRowActionKey(table, "3", "1").props).toEqual({ id: "tasks", record: "3", outerRecords: ["3"] });
+        // Its path of rows (core ADR-0170) is the row it is drawn for.
+        expect(substituteRowActionKey(table, "3").props).toEqual({ id: "tasks", record: "3", outerRecords: ["3"] });
     });
 });
 
@@ -102,15 +97,16 @@ describe("a row modal's round trips", () => {
         return {
             type: "action",
             key: "retitle",
-            props: { label: "Retitle", action: "/tasks/7/retitle", reactive: "/projects/_oriel/reactive", record: "7", outerRecord: "3" },
+            props: { label: "Retitle", action: "/tasks/7/retitle", reactive: "/projects/_oriel/reactive", record: "7", outerRecords: ["3"] },
         };
     }
 
-    it("name the outer row beside their own, first and after the answer", async () => {
+    it("name the outer rows beside their own, first and after the answer, and never the retired single member", async () => {
         mounted.push(mount(OrielModal, { props: { node: retitleNode(), chrome }, attachTo: document.body }));
         await flushPromises();
 
-        expect(body(0)).toMatchObject({ [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORD]: "3" });
+        expect(body(0)).toMatchObject({ [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORDS]: ["3"] });
+        expect(body(0)).not.toHaveProperty("outerRecord");
 
         respond({
             type: "action",
@@ -127,10 +123,11 @@ describe("a row modal's round trips", () => {
         input.dispatchEvent(new Event("input"));
         await vi.waitFor(() => expect(spies.post).toHaveBeenCalledTimes(2));
 
-        expect(body(1)).toMatchObject({ [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORD]: "3" });
+        expect(body(1)).toMatchObject({ [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORDS]: ["3"] });
+        expect(body(1)).not.toHaveProperty("outerRecord");
     });
 
-    it("hand the outer row to what the answer draws naming its row", async () => {
+    it("hand the outer rows to what the answer draws", async () => {
         mounted.push(mount(OrielModal, { props: { node: retitleNode(), chrome }, attachTo: document.body }));
         await flushPromises();
 
@@ -148,7 +145,7 @@ describe("a row modal's round trips", () => {
         [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Audit")!.click();
         await flushPromises();
 
-        expect(body(0)).toMatchObject({ action: "audit", [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORD]: "3", mounting: true });
+        expect(body(0)).toMatchObject({ action: "audit", [REACTIVE_RECORD]: "7", [REACTIVE_OUTER_RECORDS]: ["3"], mounting: true });
     });
 
     it("name every outer row, outermost first, on the form's round trips, as the call route's outer does", async () => {
@@ -204,13 +201,13 @@ describe("a row modal's round trips", () => {
 
     it("name no outer row from a modal whose table named none", async () => {
         const plain = retitleNode();
-        delete plain.props!.outerRecord;
+        delete plain.props!.outerRecords;
 
         mounted.push(mount(OrielModal, { props: { node: plain, chrome }, attachTo: document.body }));
         await flushPromises();
 
         expect(body(0)).toMatchObject({ [REACTIVE_RECORD]: "7" });
-        expect(body(0)).not.toHaveProperty(REACTIVE_OUTER_RECORD);
+        expect(body(0)).not.toHaveProperty("outerRecord");
         expect(body(0)).not.toHaveProperty(REACTIVE_OUTER_RECORDS);
     });
 });
@@ -236,11 +233,12 @@ describe("a table naming the outer row", () => {
     }
 
     it("hands it to the row actions that name their row", async () => {
-        const wrapper = renderTable({ ...TASKS, record: "3" });
+        const wrapper = renderTable({ ...TASKS, record: "3", outerRecords: ["3"] });
 
         await wrapper.findAll('[data-slot="table-row-actions"] button').find((button) => button.text() === "Retitle")!.trigger("click");
 
-        expect(useOrielModals().stack.value[0]?.node.props).toMatchObject({ record: "7", outerRecord: "3" });
+        expect(useOrielModals().stack.value[0]?.node.props).toMatchObject({ record: "7", outerRecords: ["3"] });
+        expect(useOrielModals().stack.value[0]?.node.props).not.toHaveProperty("outerRecord");
     });
 
     it("hands none to the row actions of a table naming no outer row", async () => {
@@ -249,7 +247,7 @@ describe("a table naming the outer row", () => {
         await wrapper.findAll('[data-slot="table-row-actions"] button').find((button) => button.text() === "Retitle")!.trigger("click");
 
         expect(useOrielModals().stack.value[0]?.node.props).toMatchObject({ record: "7" });
-        expect(useOrielModals().stack.value[0]?.node.props).not.toHaveProperty("outerRecord");
+        expect(useOrielModals().stack.value[0]?.node.props).not.toHaveProperty("outerRecords");
     });
 });
 

@@ -58,18 +58,10 @@ export const REACTIVE_REGION = "region";
 export const REACTIVE_RECORD = "record";
 
 /**
- * The payload member naming the outer row, beside `record`, for a row action of a table
- * inside another table's row modal, matching `Oriel\Oriel\Page::REACTIVE_OUTER_RECORD_KEY`.
- * The table's node names the outer row as its own `record`, filled by the outer row's
- * substitution, and hands it to each of its rows' actions that names its row, so the server
- * asks the outer row action about the outer row before it answers the inner one.
- */
-export const REACTIVE_OUTER_RECORD = "outerRecord";
-
-/**
  * Every outer row of a row action's modal, outermost first, from the node's `outerRecords`, as the
- * call route's `outer` carries them, matching `Oriel\Oriel\Page::REACTIVE_OUTER_RECORDS_KEY`. It
- * reaches a table two or more row modals down, which one outer row cannot.
+ * call route's `outer` carries them, matching `Oriel\Oriel\Page::REACTIVE_OUTER_RECORDS_KEY`: one
+ * key per table above, so a call from a table two or more row modals down carries the whole chain
+ * or answers nothing.
  */
 export const REACTIVE_OUTER_RECORDS = "outerRecords";
 

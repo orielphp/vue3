@@ -95,9 +95,6 @@ const answeredSlots = ref<OrielNode["slots"]>(undefined);
 // shape and nothing the client holds tells the two apart.
 const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
 const withheldForm = computed(() => record.value !== undefined && props.node.props?.formless !== true);
-// The outer row, for a row action of a table inside another table's row modal: named beside
-// the row.
-const outerRecord = computed(() => (typeof props.node.props?.outerRecord === "string" ? props.node.props.outerRecord : undefined));
 // Every row on the path to the action's table inside row modals, which its answer's calls name.
 const outerRows = computed<readonly string[]>(() => (Array.isArray(props.node.props?.outerRecords) ? (props.node.props.outerRecords as string[]) : []));
 const awaitingRecord = computed(() => withheldForm.value && answeredFields.value === undefined);
@@ -119,7 +116,7 @@ function onReevaluated(answer: OrielNode | null): void {
     }
 
     // A row's modal is answered with the table's template, placeholder and all.
-    const named = record.value === undefined ? substituteOuterRows(answer, outerRows.value) : (substituteRowActionKey({ ...answer, props: {} } as RowActionNode, record.value, outerRecord.value, undefined, undefined, outerRows.value) as OrielNode);
+    const named = record.value === undefined ? substituteOuterRows(answer, outerRows.value) : (substituteRowActionKey({ ...answer, props: {} } as RowActionNode, record.value, undefined, undefined, outerRows.value) as OrielNode);
 
     answeredFields.value = named.children ?? [];
     answeredWrites.value = Array.isArray(answer.props?.reactiveWrites) ? (answer.props.reactiveWrites as string[]) : undefined;
@@ -569,7 +566,6 @@ onMounted(load);
                         :reactive-action="reactiveAction"
                         :reactive-region="region"
                         :reactive-record="record"
-                        :reactive-outer-record="outerRecord"
                         :reactive-outer-records="outerRows"
                         :parents="parent"
                         :reads-parent="readsParent"

@@ -72,7 +72,7 @@ describe("per-row action urls", () => {
             ],
         };
 
-        const substituted = substituteRowActionKey(group, "7", undefined, { edit: "/m/slug-7/edit" });
+        const substituted = substituteRowActionKey(group, "7", { edit: "/m/slug-7/edit" });
 
         expect(substituted.children?.map((child) => child.props.url)).toEqual(["/m/slug-7/edit", "/m/7"]);
         expect(group.children[0]!.props).not.toHaveProperty("url");

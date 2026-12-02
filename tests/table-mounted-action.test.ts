@@ -28,7 +28,7 @@ function host(answer: MountedRecordAction | undefined) {
     const wrapper = mount(
         defineComponent({
             setup() {
-                opened = useOrielTableMountedAction(() => mounted.value, () => [view, viewAfterMount, ping], () => undefined);
+                opened = useOrielTableMountedAction(() => mounted.value, () => [view, viewAfterMount, ping]);
 
                 return () => h("div");
             },

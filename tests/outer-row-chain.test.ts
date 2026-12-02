@@ -73,7 +73,7 @@ describe("the outer rows of a table inside a row modal", () => {
             props: { label: "Row", action: `${CALL}/row/{key}?outer={outer}` },
             slots: { "modal-footer": [{ type: "action", key: "foot", props: { label: "Foot", action: `${CALL}/foot/{key}?outer={outer}` } }] },
         };
-        const result = substituteRowActionKey(row, "7", undefined, undefined, undefined, ["1", "3"]);
+        const result = substituteRowActionKey(row, "7", undefined, undefined, ["1", "3"]);
 
         expect(result.props.action).toBe(`${CALL}/row/7?outer=${outer(["1", "3"])}`);
         expect(result.props.outerRecords).toEqual(["1", "3"]);

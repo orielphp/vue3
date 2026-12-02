@@ -45,7 +45,7 @@ describe("per-row action props", () => {
             children: [{ type: "action", key: "ship", props: { label: "Ship", action: "/s/{key}" } }],
         };
 
-        const substituted = substituteRowActionKey(group, "7", undefined, undefined, { ship: { color: "success", tooltip: "Ship 7" } });
+        const substituted = substituteRowActionKey(group, "7", undefined, { ship: { color: "success", tooltip: "Ship 7" } });
 
         expect(substituted.children?.[0]?.props).toEqual({ label: "Ship", action: "/s/7", color: "success", tooltip: "Ship 7" });
         expect(group.children[0]!.props).toEqual({ label: "Ship", action: "/s/{key}" });
@@ -54,7 +54,7 @@ describe("per-row action props", () => {
     it("posts to the url a row's record resolved for url()->postToUrl(), the node carrying none", () => {
         const archive = { type: "action", key: "archive", props: { label: "Archive", modal: { confirm: true } } };
 
-        const substituted = substituteRowActionKey(archive, "1", undefined, undefined, { archive: { action: "/things/alpha/archive" } });
+        const substituted = substituteRowActionKey(archive, "1", undefined, { archive: { action: "/things/alpha/archive" } });
 
         expect(substituted.props).toEqual({ label: "Archive", modal: { confirm: true }, action: "/things/alpha/archive" });
     });
@@ -65,7 +65,7 @@ describe("a row's modal text", () => {
         const { substituteRowActionKey } = await import("@/lib/rowActions");
         const node = { type: "action", key: "cancel", props: { label: "Cancel", action: "/orders/{key}/cancel", modal: { heading: "Are you sure?", submitLabel: "Cancel order" } } };
 
-        const row = substituteRowActionKey(node, "1", undefined, undefined, { cancel: { modal: { heading: "Cancel OR-1" } } });
+        const row = substituteRowActionKey(node, "1", undefined, { cancel: { modal: { heading: "Cancel OR-1" } } });
 
         expect(row.props?.modal).toEqual({ heading: "Cancel OR-1", submitLabel: "Cancel order" });
         expect(substituteRowActionKey(node, "2").props?.modal).toEqual({ heading: "Are you sure?", submitLabel: "Cancel order" });

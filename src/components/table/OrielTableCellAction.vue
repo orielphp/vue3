@@ -20,7 +20,7 @@ const props = defineProps<{
 
 // {key} is substituted per row as for a row action, {outer} as for one inside row modals.
 const outerRows = inject(orielOuterRowsKey, undefined);
-const node = () => substituteRowActionKey(props.action, props.rowKey, undefined, undefined, undefined, outerRows?.value);
+const node = () => substituteRowActionKey(props.action, props.rowKey, undefined, undefined, outerRows?.value);
 
 // The button surface stripped back to a link affordance while keeping the real element; the danger
 // colour reads through, since the vendored destructive treatment is already a soft text colour.

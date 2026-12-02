@@ -3,7 +3,7 @@ import { getCurrentInstance, inject, onBeforeUnmount } from "vue";
 import { router } from "@inertiajs/vue3";
 
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
-import { ACTION_SCOPE_PROP, isDev, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_MOUNTING, REACTIVE_OPENING, REACTIVE_OUTER_RECORD, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, isDev, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_MOUNTING, REACTIVE_OPENING, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 import { orielRegionNameKey } from "./orielPage";
@@ -61,7 +61,6 @@ export function useOrielMount(): OrielMount {
 
         const links = keyedLinks(parent);
         const record = node.props?.record;
-        const outerRecord = node.props?.outerRecord;
         const outerRecords = node.props?.outerRecords;
         let answer: OrielNode | null = null;
 
@@ -72,7 +71,6 @@ export function useOrielMount(): OrielMount {
                 [REACTIVE_ACTION]: typeof node.props?.reactiveKey === "string" ? node.props.reactiveKey : node.key,
                 ...(region === undefined ? {} : { [REACTIVE_REGION]: region }),
                 ...(typeof record === "string" ? { [REACTIVE_RECORD]: record } : {}),
-                ...(typeof outerRecord === "string" ? { [REACTIVE_OUTER_RECORD]: outerRecord } : {}),
                 ...(Array.isArray(outerRecords) && outerRecords.length > 0 ? { [REACTIVE_OUTER_RECORDS]: outerRecords } : {}),
                 ...(links.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(links) } : {}),
                 // Nothing is typed yet, so every field still holds its seed.
