@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 // A real-component test: the real OrielToaster, the real vendored Toaster and the real vue-sonner.
@@ -26,6 +26,7 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 import OrielToaster from "@/components/OrielToaster.vue";
+import { resetNotificationBookkeeping } from "@/lib/notifications";
 
 // Let vue-sonner settle: the vendored Toaster subscribes on mount and appends
 // toasts to a reactive list, which renders on the following ticks.
@@ -68,10 +69,26 @@ function renderedToasts(): Element[] {
 beforeEach(() => {
     state.notifications = [];
     state.visits = [];
-    document.body.innerHTML = "";
+    // The module remembers each id's payload, so a later test sending the same one would be skipped.
+    resetNotificationBookkeeping();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
 });
 
 describe("OrielToaster (real rendering)", () => {
+    // The same id and payload in two tests: the second shows only when each test starts with the
+    // notification bookkeeping empty.
+    it.each(["first", "second"])("shows the notification an earlier test sent too (%s)", async () => {
+        state.notifications = [{ id: "repeated", title: "Same payload", status: "info" }];
+
+        mountToaster();
+        await settle();
+
+        expect(renderedToasts()).toHaveLength(1);
+    });
+
     it("renders a real toast for a notification present at mount", async () => {
         state.notifications = [{ id: "1", title: "Message sent", body: "Thanks", status: "success" }];
 
@@ -180,7 +197,6 @@ describe("the ADR-0035 notification fields", () => {
         expect(renderedToasts(), "a persistent toast stays until it is dismissed").toHaveLength(1);
 
         wrapper.unmount();
-        vi.useRealTimers();
     });
 
     it("auto-dismisses a toast with a finite duration", async () => {
@@ -199,7 +215,6 @@ describe("the ADR-0035 notification fields", () => {
         expect(renderedToasts(), "the persistent case has to differ from the timed one").toHaveLength(0);
 
         wrapper.unmount();
-        vi.useRealTimers();
     });
 
     it("renders a registered icon in place of the status glyph", async () => {
