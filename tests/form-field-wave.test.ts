@@ -504,6 +504,19 @@ describe("OrielKeyValue adapter", () => {
         expect(values.metadata).toEqual({ role: "admin" });
     });
 
+    // R1-07: a stored null drew the word "null" and the first edit of any row saved it.
+    it("draws a stored null as an empty value and never writes the word null", async () => {
+        const { context, values } = makeStubFormContext({ metadata: { color: null, size: "L" } });
+        const wrapper = mount(OrielKeyValue, { props: { name: "metadata" }, ...withForm(context) });
+
+        const valueInputs = wrapper.findAll('[aria-label="Value"]').map((input) => (input.element as HTMLInputElement).value);
+        expect(valueInputs).toEqual(["", "L"]);
+
+        await wrapper.findAll('[aria-label="Value"]')[1]?.setValue("XL");
+
+        expect(values.metadata).toEqual({ color: "", size: "XL" });
+    });
+
     it("reorders rows with the arrow keys when reorderable", async () => {
         const { context, values } = makeStubFormContext({ metadata: { a: "1", b: "2" } });
         const wrapper = mount(OrielKeyValue, {

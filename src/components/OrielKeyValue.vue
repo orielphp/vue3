@@ -55,7 +55,7 @@ const { model, errors, validate } = useOrielField<Record<string, string>>(() => 
 let localId = 0;
 
 function objectToRows(source: Record<string, string>): Row[] {
-    return Object.entries(source ?? {}).map(([key, value]) => ({ id: (localId += 1), key, value: String(value) }));
+    return Object.entries(source ?? {}).map(([key, value]) => ({ id: (localId += 1), key, value: value == null ? "" : String(value) }));
 }
 
 const rows = ref<Row[]>(objectToRows(model.value));
