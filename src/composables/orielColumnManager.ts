@@ -113,12 +113,12 @@ export function useColumnManager<T extends ManagerColumn>(
     tr: TableTr,
     options: UseColumnManagerOptions = {},
 ): OrielColumnManager<T> {
-    // The stored-preference key. The table's id is part of the hash, not only the pathname and
-    // column keys: two tables on one page with matching column keys would otherwise share one set
-    // of preferences, which a relation manager beside its parent table makes common. The id is
-    // required on every table, so this always separates them.
+    // The stored-preference key: the pathname and the table's id, never the column keys. A column a
+    // visible() closure turns on after a partial reload would otherwise move the stored preference
+    // to a new key and orphan it. The id separates two tables on one page with matching columns,
+    // which a relation manager beside its parent table makes common, and is required on every table.
     const tableId = options.tableId ?? hashString(
-        `${typeof window !== "undefined" ? window.location.pathname : ""}::${options.wireId ?? ""}::${columns.value.map((column) => column.key).join(",")}`,
+        `${typeof window !== "undefined" ? window.location.pathname : ""}::${options.wireId ?? ""}`,
     );
     const storageKey = `oriel:columns:${tableId}`;
     const tableReorderable = options.reorderable === true;

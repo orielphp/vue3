@@ -306,6 +306,14 @@ describe("stored-preference key isolation", () => {
         expect(first.tableId).toBe(second.tableId);
     });
 
+    it("files a table's preference under the same key when its column set later changes", () => {
+        // A visible() closure that turns a column on must not orphan the reader's stored order.
+        const before = useColumnManager(ref<ManagerColumn[]>([...identical]), tr, { wireId: "tasks" });
+        const after = useColumnManager(ref<ManagerColumn[]>([...identical, { key: "owner", toggleable: true }]), tr, { wireId: "tasks" });
+
+        expect(after.tableId).toBe(before.tableId);
+    });
+
     it("hides a column in one table without hiding it in the other", () => {
         const parent = useColumnManager(ref([...identical]), tr, { wireId: "projects" });
         const nested = useColumnManager(ref([...identical]), tr, { wireId: "tasks" });
