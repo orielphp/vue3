@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { fireOrielAction, type OrielActionModal, type OrielActionProps, stateCall } from "@/composables/orielAction";
 import { orielFormKey, orielFormSaveKey } from "@/composables/orielForm";
 import { orielItemActionKey } from "@/composables/orielItemAction";
+import { orielFieldOwnerKey } from "@/composables/orielFieldOwner";
 import { opensModal, resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useFocusReturn } from "@/composables/orielFocusReturn";
 import { useOrielHotkeysFor } from "@/composables/orielHotkeys";
@@ -182,6 +183,7 @@ const { returnFocus, afterDispatch } = useFocusReturn(() => trigger.value?.$el, 
 
 const form = inject(orielFormKey, undefined);
 const item = inject(orielItemActionKey, undefined);
+const field = inject(orielFieldOwnerKey, undefined);
 
 function act(target: OrielActionProps, onHalted?: () => void): void {
     if (target.savesForm === true && formSave !== undefined) {
@@ -195,7 +197,10 @@ function act(target: OrielActionProps, onHalted?: () => void): void {
         if (item !== undefined) {
             item.fire(target, processing);
         } else {
-            form?.callAction?.(target.writesState);
+            // The field whose slot holds this group names the call, as for a button (orielAction.ts).
+            const owner = field?.owner();
+
+            form?.callAction?.(target.writesState, owner !== undefined && owner.form === form ? { field: owner.name } : undefined);
         }
 
         return;

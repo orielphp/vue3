@@ -107,6 +107,11 @@ const OrielNodeRenderer = defineComponent({
                 const node = shown.value ?? props.node;
                 const name = node.props?.name;
 
+                // A group hands its members its own owner, at any depth (v5 prepareActionGroup()).
+                if (node.type === "action-group") {
+                    return parentField?.slotOwner();
+                }
+
                 return registry().fieldDefault(node.type) !== undefined && typeof name === "string" ? { name, form } : undefined;
             },
         });

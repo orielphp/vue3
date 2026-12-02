@@ -382,3 +382,52 @@ describe("a state writing action in a field's own slot", () => {
     expect(await click("suffix-actions", "Wipe")).toEqual({ action: "wipe" });
   });
 });
+
+// v5 hands a group's members the group's own owner (packages/schemas/src/Components/Concerns/
+// HasActions.php:155), so a member at any group depth in a field's slot names that field (core
+// ADR-0159 amendment of 2026-12-02, round 23).
+describe("a state writing action in a group in a field's own slot", () => {
+  const clear = (label: string): OrielNode => ({ type: "action", key: "clear", props: { label, writesState: "clear" } });
+
+  function twins(group: (label: string) => OrielNode): OrielNode {
+    return {
+      type: "form",
+      key: "twins",
+      props: { action: "/twins", reactive: "/twins/_oriel/reactive" },
+      children: [
+        { type: "text-input", props: { name: "first", label: "First", default: "a" }, slots: { "suffix-actions": [group("Clear first")] } },
+        { type: "text-input", props: { name: "second", label: "Second", default: "b" }, slots: { "suffix-actions": [group("Clear second")] } },
+      ],
+    };
+  }
+
+  async function click(group: (label: string) => OrielNode, label: string, open?: string): Promise<Record<string, unknown>> {
+    const wrapper = mount(OrielNodeRenderer, { props: { node: twins(group) }, attachTo: document.body });
+    await flushPromises();
+    hoisted.post.mockClear();
+
+    if (open !== undefined) {
+      await wrapper.findAll("button").filter((button) => button.attributes("aria-label") === open || button.text().trim() === open).at(-1)!.trigger("click");
+      await flushPromises();
+    }
+
+    const target = [...document.body.querySelectorAll<HTMLElement>("button, [data-slot=dropdown-menu-item]")].filter((element) => element.textContent?.trim() === label).at(-1)!;
+    target.click();
+    await flushPromises();
+    wrapper.unmount();
+
+    return lastBody()[REACTIVE_CALL] as Record<string, unknown>;
+  }
+
+  it("names the field for a member of a dropdown group", async () => {
+    expect(await click((label) => ({ type: "action-group", props: { label: "More" }, children: [clear(label)] }), "Clear second", "More")).toEqual({ action: "clear", field: "second" });
+  });
+
+  it("names the field for a member of a button group", async () => {
+    expect(await click((label) => ({ type: "action-group", props: { buttonGroup: true }, children: [clear(label)] }), "Clear first")).toEqual({ action: "clear", field: "first" });
+  });
+
+  it("names the field for a member of a dropdown group nested in a button group", async () => {
+    expect(await click((label) => ({ type: "action-group", props: { buttonGroup: true }, children: [{ type: "action-group", props: { label: "More" }, children: [clear(label)] }] }), "Clear second", "More")).toEqual({ action: "clear", field: "second" });
+  });
+});
