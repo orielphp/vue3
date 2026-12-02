@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { collectPlaceableNames, collectFieldNames as collectStepFieldNames } from "@/composables/orielConcealedErrors";
+import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSaveTriggers, collectWithheldKeys } from "@/lib/formScan";
+import type { OrielNode } from "@/protocol";
+import { createDefaultRegistry } from "@/registry";
+
+/**
+ * Where a form's own fields end (endsFormScope): an action's modal and a select's option modals
+ * post to their own routes, so every walk over a form's nodes stops there, as core's walks do.
+ * Each walk is read against the same tree, once with the contents beneath an action and once
+ * beneath a plain section, the positive control that the walk finds them when they ARE the form's.
+ */
+
+const registry = createDefaultRegistry();
+
+const inner: OrielNode[] = [
+    { type: "section", key: "details", props: { withheld: "visible" } },
+    { type: "section", key: "arrived", children: [{ type: "text-input", props: { name: "reason", default: "" } }] },
+    { type: "text-input", props: { name: "note", default: "", live: true, savesOnChange: true } },
+];
+
+const treeUnder = (holder: OrielNode): OrielNode => ({
+    type: "form",
+    children: [{ type: "text-input", props: { name: "own", default: "" } }, { ...holder, children: inner }],
+});
+
+const underAction = treeUnder({ type: "action", key: "audit", props: { label: "Audit", action: "/audit" } });
+const underSection = treeUnder({ type: "section", key: "wrapper" });
+const underSelectModal = treeUnder({ type: "action", key: "create", props: { createOption: {} } });
+
+describe("every walk over a form's nodes", () => {
+    it("reads the fields beneath a section, the positive control", () => {
+        expect([...collectFieldNames(underSection, registry)].sort()).toEqual(["note", "own", "reason"]);
+        expect([...collectWithheldKeys(underSection)].sort()).toEqual(["details"]);
+        expect([...collectLiveModifiers(underSection).keys()]).toEqual(["note"]);
+        expect([...collectSaveTriggers(underSection).keys()]).toEqual(["note"]);
+        expect([...arrivedContainers(underSection, registry).keys()].sort()).toEqual(["arrived", "wrapper"]);
+        expect(collectStepFieldNames(underSection.children ?? [], registry).sort()).toEqual(["note", "own", "reason"]);
+        expect(collectPlaceableNames(underSection.children ?? [], registry).sort()).toEqual(["note", "own", "reason"]);
+    });
+
+    // The boundary node is itself a keyed container with no fields of its own; what is beneath it is
+    // the other form's.
+    it.each([["an action", underAction, "audit"], ["a select's option modal", underSelectModal, "create"]])("stops at %s", (_name, tree, boundaryKey) => {
+        expect([...collectFieldNames(tree, registry)]).toEqual(["own"]);
+        expect([...collectWithheldKeys(tree)]).toEqual([]);
+        expect([...collectLiveModifiers(tree).keys()]).toEqual([]);
+        expect([...collectSaveTriggers(tree).keys()]).toEqual([]);
+        expect([...arrivedContainers(tree, registry).keys()]).toEqual([boundaryKey]);
+        expect(collectStepFieldNames(tree.children ?? [], registry)).toEqual(["own"]);
+        expect(collectPlaceableNames(tree.children ?? [], registry)).toEqual(["own"]);
+    });
+});

@@ -246,6 +246,22 @@ describe("a submit pressed before a withheld section arrives", () => {
         expect(hoisted.reload).not.toHaveBeenCalled();
     });
 
+    it("never holds for a withheld container inside an action's modal, which is another form's", async () => {
+        // The positive control is the first test above: the same section directly in the form is
+        // held. Beneath an action it posts to the action's own route, so waiting for it would hold
+        // a submit for something this form never sends.
+        const modalSection: OrielNode = { type: "section", key: "audit-details", props: { heading: "Details", withheld: "visible" } };
+        const action: OrielNode = { type: "action", key: "audit", props: { label: "Audit", action: "/projects/1/audit" }, children: [modalSection] };
+        const wrapper = mountForm(formNode(true, { reactive: REACTIVE_URL }, [action]));
+
+        await wrapper.find("form").trigger("submit");
+        await flushPromises();
+
+        expect(submitted()).toEqual([{ name: "Atlas", budget: "1200" }]);
+        expect(hoisted.post).not.toHaveBeenCalled();
+        expect(hoisted.reload).not.toHaveBeenCalled();
+    });
+
     it("asks through the plain scope reload when the form has nothing reactive", async () => {
         const wrapper = mountForm(formNode(false, {}));
 
