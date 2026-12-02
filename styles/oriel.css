@@ -5,8 +5,9 @@
  *
  * Raw authored CSS, resolved by the host's Tailwind pipeline and never by the library build. It
  * assumes the host defines the shadcn base tokens (--primary, --destructive, ...) and its own
- * `dark` variant, and adds only what is Oriel's. A host with no shadcn base imports
- * "@orielphp/vue3/tokens.css" instead.
+ * `dark` variant, and adds only what is Oriel's (the state variants, the toaster and the editor
+ * styles live only here). A host with no shadcn base imports "@orielphp/vue3/tokens.css" first,
+ * for Tailwind and the base tokens, and this file after it.
  */
 
 /*
@@ -273,20 +274,6 @@
 }
 
 /*
- * The code entry's dark theme. The highlighter renders both themes into one payload on the server:
- * light as inline styles on the <pre> and each token, dark as `--phiki-dark-*` custom properties
- * beside them, so the swap is CSS, as in Filament. `!important` because the values being
- * overridden are inline styles.
- *
- * The chrome (rounding, padding, ring, horizontal scroll) is Oriel's own.
- */
-/*
- * The scroll container is the wrapper, not the highlighter's <pre>: axe fails a scrollable region
- * unreachable by keyboard (`scrollable-region-focusable`, serious), and the generated <pre> cannot
- * take a tabindex. So the wrapper scrolls and carries the tabindex, and the <pre> keeps its
- * padding and inline background.
- */
-/*
  * A fused group draws its members as one bordered control: the group owns the border, the radius
  * and the focus ring, so each member's own box is taken off. Plain rules, not utilities, because
  * the members' classes come from several vendored components and an unlayered rule beats them all.
@@ -312,6 +299,20 @@
     outline-offset: -2px;
 }
 
+/*
+ * The code entry's dark theme. The highlighter renders both themes into one payload on the server:
+ * light as inline styles on the <pre> and each token, dark as `--phiki-dark-*` custom properties
+ * beside them, so the swap is CSS, as in Filament. `!important` because the values being
+ * overridden are inline styles.
+ *
+ * The chrome (rounding, padding, ring, horizontal scroll) is Oriel's own.
+ */
+/*
+ * The scroll container is the wrapper, not the highlighter's <pre>: axe fails a scrollable region
+ * unreachable by keyboard (`scrollable-region-focusable`, serious), and the generated <pre> cannot
+ * take a tabindex. So the wrapper scrolls and carries the tabindex, and the <pre> keeps its
+ * padding and inline background.
+ */
 .oriel-code {
     overflow-x: auto;
     border-radius: var(--radius-lg);
@@ -504,24 +505,9 @@
     padding: 0;
 }
 
-.oriel-prose img {
-    max-width: 100%;
-    height: auto;
-    border-radius: var(--radius-md);
-}
-
 .oriel-prose table {
-    width: 100%;
-    border-collapse: collapse;
     display: block;
     overflow-x: auto;
-}
-
-.oriel-prose th,
-.oriel-prose td {
-    border: 1px solid var(--border);
-    padding: 0.375rem 0.625rem;
-    text-align: start;
 }
 
 .oriel-prose hr {
@@ -768,6 +754,10 @@
 .oriel-rich-editor .ProseMirror img {
     border-radius: var(--radius);
     max-width: 100%;
+}
+
+.oriel-prose img {
+    height: auto;
 }
 
 .oriel-rich-editor .ProseMirror img.ProseMirror-selectednode {
