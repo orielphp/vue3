@@ -2,6 +2,7 @@ import { unrefElement } from "@vueuse/core";
 import { computed, nextTick, type ComputedRef, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
+import { orielErrorMessages } from "@/composables/orielErrors";
 import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import type { TableTr } from "@/lib/tableTranslations";
 
@@ -58,6 +59,21 @@ export function useOrielTableRowReorder<R extends Record<string, unknown> & { _k
             // The server's own Notification wins when it sent one, as for a cell edit: an app that
             // speaks for itself is not spoken over.
             if (failure.spokenByServer) {
+                return;
+            }
+
+            // Read here, not at setup: only a refusal needs the shared strings.
+            const errors = orielErrorMessages();
+
+            if (failure.throttled) {
+                toast.error(errors.throttled);
+
+                return;
+            }
+
+            if (failure.forbidden) {
+                toast.error(errors.forbidden);
+
                 return;
             }
 

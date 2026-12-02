@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { toast } from "vue-sonner";
+import { useOrielTableRowReorder } from "@/composables/orielTableRowReorder";
 import { postRecordReorder } from "@/lib/recordReorder";
 import { resetInlineBag } from "@/lib/inlineBag";
 import { useRecordReorder } from "@/composables/orielRecordReorder";
-import { clearXsrfCookie, seedXsrfCookie, settle, stubXhr } from "./xhr-stub";
+import { clearXsrfCookie, settle, stubXhr } from "./xhr-stub";
 
 // The reorder claim and the three input paths that produce one. XMLHttpRequest is stubbed rather
 // than Inertia's client, so the real XhrHttpClient runs and the CSRF header asserted is the one on
@@ -54,18 +56,6 @@ describe("postRecordReorder", () => {
         await pending;
     });
 
-    it("sends the XSRF cookie back as the X-XSRF-TOKEN header, URL-decoded", async () => {
-        seedXsrfCookie("eyJpdiI6ImFiYyJ9==");
-
-        const { request, pending } = await dispatch();
-
-        expect(request.headers["X-XSRF-TOKEN"]).toBe("eyJpdiI6ImFiYyJ9==");
-        expect(request.headers["X-Requested-With"]).toBe("XMLHttpRequest");
-
-        request.respond(200, {});
-        await pending;
-    });
-
     it("honours a non-default method", async () => {
         const { request, pending } = await dispatch("/rows/reorder", "patch");
 
@@ -87,38 +77,23 @@ describe("postRecordReorder", () => {
 
         expect(response.ok).toBe(false);
         expect(response.error).toBe("That new order names a row this table does not currently show.");
-        expect(response.fatal).toBe(false);
-    });
-
-    it("marks a 419 expired rather than a validation failure", async () => {
-        const { request, pending } = await dispatch();
-
-        request.respond(419, {});
-
-        await expect(pending).resolves.toMatchObject({ ok: false, expired: true, fatal: true });
-    });
-
-    it("marks a 429 throttled", async () => {
-        const { request, pending } = await dispatch();
-
-        request.respond(429, {});
-
-        await expect(pending).resolves.toMatchObject({ ok: false, throttled: true });
     });
 });
 
 describe("useRecordReorder", () => {
     function harness(keys = ["a", "b", "c"], active = true) {
         const serverKeys = ref(keys);
+        const onFailure = vi.fn();
 
         const reorder = useRecordReorder({
+            onFailure,
             endpoint: () => ({ url: "/rows/reorder", method: "post", active }),
             serverKeys: () => serverKeys.value,
             labelFor: (key) => key.toUpperCase(),
             tr: (_key, fallback) => fallback,
         });
 
-        return { reorder, serverKeys };
+        return { reorder, serverKeys, onFailure };
     }
 
     it("does nothing at all while the mode is off", () => {
@@ -287,6 +262,60 @@ describe("useRecordReorder", () => {
         expect(reorder.order.value).toEqual(["a", "b", "c"]);
     });
 
+    it("rolls back to the order the first move settled on when the second is refused (R4-06)", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+        reorder.step("c", -1);
+        await settle();
+
+        captured[0]!.respond(200, {});
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(true));
+        captured[1]!.respond(422, { errors: { keys: ["No."] } });
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
+
+        // The server holds the first move, so that is the order the rows go back to.
+        expect(reorder.order.value).toEqual(["b", "a", "c"]);
+    });
+
+    it("lets an accepted first move land after the second was refused (R4-06)", async () => {
+        const captured = stubXhr();
+        const { reorder } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+        reorder.step("c", -1);
+        await settle();
+
+        captured[1]!.respond(422, { errors: { keys: ["No."] } });
+        await vi.waitFor(() => expect(reorder.order.value).toEqual(["a", "b", "c"]));
+        captured[0]!.respond(200, {});
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
+
+        expect(reorder.order.value).toEqual(["b", "a", "c"]);
+    });
+
+    it("reports a 403 as forbidden and a 500 without its message", async () => {
+        const captured = stubXhr();
+        const { reorder, onFailure } = harness();
+
+        reorder.step("a", 1);
+        await settle();
+        captured[0]!.respond(403, { message: "No.", oriel: { notifications: [{ id: "n", title: "Not saved", status: "danger" }] } });
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
+
+        expect(onFailure).toHaveBeenLastCalledWith({ message: undefined, spokenByServer: true, expired: false, throttled: false, forbidden: true });
+
+        reorder.step("a", 1);
+        await settle();
+        captured[1]!.respond(500, { message: "SQLSTATE[HY000]: General error" });
+        await vi.waitFor(() => expect(reorder.pending.value).toBe(false));
+
+        expect(onFailure).toHaveBeenLastCalledWith({ message: undefined, spokenByServer: false, expired: false, throttled: false, forbidden: false });
+    });
+
     it("settles on the second of two fast moves, never on whichever response lands last", async () => {
         const captured = stubXhr();
         const { reorder } = harness();
@@ -327,5 +356,49 @@ describe("useRecordReorder", () => {
         serverKeys.value = ["c", "a", "b"];
         await settle();
         expect(reorder.order.value).toEqual(["c", "a", "b"]);
+    });
+});
+
+describe("the table's failure toast", () => {
+    // Which message the table chooses for a refused claim, as the cell chooses for an edit.
+    async function refuse(status: number, body: unknown): Promise<ReturnType<typeof vi.spyOn>> {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+        const captured = stubXhr();
+        const rows = ref([{ _key: "a" }, { _key: "b" }]);
+        const table = useOrielTableRowReorder(
+            { reorder: { url: "/rows/reorder", method: "post", active: true } },
+            {
+                displayRows: computed(() => rows.value),
+                identityKey: computed(() => undefined),
+                tr: (_key, fallback) => fallback,
+                setReordering: () => {},
+            },
+            ref(null),
+        );
+
+        table.recordReorder.step("a", 1);
+        await settle();
+        captured[0]!.respond(status, body);
+        await vi.waitFor(() => expect(table.recordReorder.pending.value).toBe(false));
+
+        return error;
+    }
+
+    it("says why on a bare 403", async () => {
+        expect(await refuse(403, { message: "This action is unauthorized." })).toHaveBeenCalledWith("You are not allowed to make that change.");
+    });
+
+    it("tells the reader to wait on a 429", async () => {
+        expect(await refuse(429, {})).toHaveBeenCalledWith("Too many requests. Wait a moment and try again.");
+    });
+
+    it("leaves a refusal that carried its own toast to that toast", async () => {
+        const error = await refuse(403, { oriel: { notifications: [{ id: "n", title: "Not saved", status: "danger" }] } });
+
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    it("never puts a 500's message in the toast", async () => {
+        expect(await refuse(500, { message: "SQLSTATE[HY000]" })).toHaveBeenCalledWith("Could not save the new order.", { description: undefined });
     });
 });

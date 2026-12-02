@@ -2,6 +2,7 @@ import { ref } from "vue";
 import { toast } from "vue-sonner";
 import { messageFor, type orielErrorMessages } from "@/composables/orielErrors";
 import { postFormSave } from "@/lib/formSave";
+import { failureKindOf } from "@/lib/nonVisitWrite";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { stringifyJson } from "@/lib/json";
 
@@ -125,15 +126,7 @@ export function useOrielFormAutosave(
 
             // `fatal` stays silent by design.
             const message = messageFor(
-                {
-                    kind: response.expired
-                        ? "expired"
-                        : response.throttled
-                            ? "throttled"
-                            : response.forbidden
-                                ? "forbidden"
-                                : "fatal",
-                },
+                { kind: failureKindOf(response) },
                 state.failureMessages,
             );
 

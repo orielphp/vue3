@@ -4,6 +4,7 @@ import { argumentsPayload, fireOrielAction, type OrielActionProps, stateCall } f
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { orielFormKey } from "@/composables/orielForm";
 import { postFormSave } from "@/lib/formSave";
+import { failureKindOf } from "@/lib/nonVisitWrite";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { stringifyJson } from "@/lib/json";
 
@@ -109,15 +110,7 @@ export function useItemActions(options: {
             }
 
             const message = messageFor(
-                {
-                    kind: response.expired
-                        ? "expired"
-                        : response.throttled
-                          ? "throttled"
-                          : response.forbidden
-                            ? "forbidden"
-                            : "fatal",
-                },
+                { kind: failureKindOf(response) },
                 failureMessages,
             );
 

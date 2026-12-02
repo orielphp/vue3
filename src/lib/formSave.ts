@@ -1,5 +1,5 @@
-import type { InlineBag } from "@/lib/inlineBag";
-import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
+import { sendJson } from "@/lib/nonVisit";
+import { decodeWrite, toWriteMethod, type WriteResponse } from "@/lib/nonVisitWrite";
 
 /**
  * The non-navigating form save. It copies the cell edit's shape: the author declares the endpoint
@@ -21,79 +21,9 @@ import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
  * the testing environment.
  */
 
-export interface OrielFormSaveResponse {
-    ok: boolean;
+export interface OrielFormSaveResponse extends WriteResponse {
     /** Values the server wrote back, applied over the named fields only. */
     state?: Record<string, unknown>;
-    errors?: Record<string, string>;
-    oriel?: InlineBag;
-    /** True when nothing the caller can say to the reader applies (a 500, a dead network). */
-    fatal?: boolean;
-    /** True on a 401 or 419: the session or its token expired. */
-    expired?: boolean;
-    /** True on a 429: refused for asking too often. */
-    throttled?: boolean;
-    /**
-     * True on a 403: the per-record authorization check refused. Apart from `fatal` because a
-     * refusal is an expected outcome and the reader is owed a reason.
-     */
-    forbidden?: boolean;
-    retryAfterMs?: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && ! Array.isArray(value);
-}
-
-function bagOf(body: unknown): InlineBag | undefined {
-    if (! isRecord(body)) {
-        return undefined;
-    }
-
-    const bag = body.oriel;
-
-    return isRecord(bag) ? (bag as InlineBag) : undefined;
-}
-
-function stateOf(body: unknown): Record<string, unknown> | undefined {
-    if (! isRecord(body)) {
-        return undefined;
-    }
-
-    const state = body.state;
-
-    return isRecord(state) ? state : undefined;
-}
-
-/**
- * Laravel's `errors` bag, flattened to one message per key, which is what the
- * form's own error surface holds. The first message wins, as it does everywhere
- * else in this codebase.
- */
-function errorsOf(body: unknown): Record<string, string> | undefined {
-    if (! isRecord(body) || ! isRecord(body.errors)) {
-        return undefined;
-    }
-
-    const flattened: Record<string, string> = {};
-
-    for (const [key, value] of Object.entries(body.errors)) {
-        if (typeof value === "string") {
-            flattened[key] = value;
-
-            continue;
-        }
-
-        if (Array.isArray(value) && typeof value[0] === "string") {
-            flattened[key] = value[0];
-        }
-    }
-
-    return Object.keys(flattened).length > 0 ? flattened : undefined;
-}
-
-function toMethod(method: string): NonVisitMethod {
-    return method === "put" || method === "patch" ? method : "post";
 }
 
 /**
@@ -107,33 +37,11 @@ export async function postFormSave(
     body: Record<string, unknown>,
     signal?: AbortSignal,
 ): Promise<OrielFormSaveResponse> {
-    const result = await sendJson(toMethod(method), url, body, signal);
-
-    if (result.ok) {
-        return {
-            ok: true,
-            state: stateOf(result.data),
-            oriel: bagOf(result.data),
-        };
-    }
-
-    const { failure } = result;
-
-    if (failure.kind === "offline") {
-        return { ok: false, fatal: true };
-    }
+    const response = decodeWrite(await sendJson(toWriteMethod(method), url, body, signal));
+    const state = response.data?.state;
 
     return {
-        ok: false,
-        errors: errorsOf(failure.body),
-        oriel: bagOf(failure.body),
-        // Everything but a validation failure leaves the form's error surface empty, so the caller
-        // speaks through the shared failure message. `forbidden` is apart from `fatal` because it
-        // has a message; fatal is the silent one.
-        fatal: failure.kind === "fatal",
-        expired: failure.kind === "expired",
-        throttled: failure.kind === "throttled",
-        forbidden: failure.kind === "forbidden",
-        retryAfterMs: failure.retryAfter,
+        ...response,
+        state: typeof state === "object" && state !== null && !Array.isArray(state) ? (state as Record<string, unknown>) : undefined,
     };
 }

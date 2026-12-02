@@ -95,31 +95,6 @@ describe("postCellEdit", () => {
 
         expect(response.ok).toBe(false);
         expect(response.error).toBe("Too big.");
-        expect(response.fatal).toBe(false);
-        expect(response.expired).toBe(false);
-    });
-
-    it("marks a 419 expired rather than a validation failure", async () => {
-        const { request, pending } = await dispatch("/c", "post", { key: "1", column: "n", value: 1 });
-
-        request.respond(419, { message: "CSRF token mismatch." });
-
-        const response = await pending;
-
-        expect(response.ok).toBe(false);
-        expect(response.expired).toBe(true);
-        expect(response.fatal).toBe(true);
-    });
-
-    it("marks a non-422 failure fatal without calling it expired", async () => {
-        const { request, pending } = await dispatch("/c", "post", { key: "1", column: "n", value: 1 });
-
-        request.respond(500, {});
-
-        const response = await pending;
-
-        expect(response.fatal).toBe(true);
-        expect(response.expired).toBe(false);
     });
 
     it("resolves rather than throwing when the network dies", async () => {
@@ -129,8 +104,21 @@ describe("postCellEdit", () => {
 
         const response = await pending;
 
-        expect(response.ok).toBe(false);
-        expect(response.fatal).toBe(true);
+        expect(response).toMatchObject({ ok: false, expired: false, throttled: false, forbidden: false });
+    });
+
+    it("sends a get or delete endpoint as a post, since core allows only post, put and patch", async () => {
+        const get = await dispatch("/c", "get");
+        get.request.respond(200, {});
+        await get.pending;
+
+        const del = await dispatch("/c", "DELETE");
+
+        expect(get.request.method).toBe("POST");
+        expect(del.request.method).toBe("POST");
+
+        del.request.respond(200, {});
+        await del.pending;
     });
 });
 
@@ -179,7 +167,7 @@ describe("useCellEdit", () => {
         await vi.waitFor(() => expect(cell.pending.value).toBe(false));
 
         expect(cell.value.value).toBe(false);
-        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: false, expired: false, throttled: false });
+        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: false, expired: false, throttled: false, forbidden: false });
     });
 
     it("reports a 419 as expired, and still rolls the cell back", async () => {
@@ -199,6 +187,91 @@ describe("useCellEdit", () => {
         expect(onFailure).toHaveBeenCalledWith(
             expect.objectContaining({ expired: true, spokenByServer: false }),
         );
+    });
+
+    it("reports a 403 as forbidden, with the toast core sent, and rolls the cell back", async () => {
+        const captured = stubXhr();
+
+        const { cell, onFailure } = setup(false);
+        cell.commit(true);
+
+        await settle();
+        captured[0]!.respond(403, {
+            message: "No.",
+            oriel: { notifications: [{ id: "n1", title: "Not saved", body: "No.", status: "danger" }] },
+        });
+
+        await vi.waitFor(() => expect(cell.pending.value).toBe(false));
+
+        expect(cell.value.value).toBe(false);
+        expect(inlineNotifications().value[0]!.title).toBe("Not saved");
+        expect(onFailure).toHaveBeenCalledWith({ message: undefined, spokenByServer: true, expired: false, throttled: false, forbidden: true });
+    });
+
+    it("reports a bare Laravel 403 as forbidden, with nothing spoken by the server", async () => {
+        const captured = stubXhr();
+
+        const { cell, onFailure } = setup(false);
+        cell.commit(true);
+
+        await settle();
+        captured[0]!.respond(403, { message: "This action is unauthorized." });
+
+        await vi.waitFor(() => expect(cell.pending.value).toBe(false));
+
+        expect(onFailure).toHaveBeenCalledWith(expect.objectContaining({ forbidden: true, spokenByServer: false }));
+    });
+
+    it("never hands a 500's message to the caller, which is the exception text under APP_DEBUG", async () => {
+        const captured = stubXhr();
+
+        const { cell, onFailure } = setup(false);
+        cell.commit(true);
+
+        await settle();
+        captured[0]!.respond(500, { message: "SQLSTATE[23000]: Integrity constraint violation" });
+
+        await vi.waitFor(() => expect(cell.pending.value).toBe(false));
+
+        expect(cell.value.value).toBe(false);
+        expect(onFailure).toHaveBeenCalledWith({ message: undefined, spokenByServer: false, expired: false, throttled: false, forbidden: false });
+    });
+
+    it("rolls back to the value the first edit settled on when the second is refused (R4-06)", async () => {
+        const captured = stubXhr();
+
+        const { cell } = setup("a");
+        cell.commit("b");
+        cell.commit("c");
+
+        await settle();
+
+        captured[0]!.respond(200, { cell: { value: "b" } });
+        await vi.waitFor(() => expect(cell.value.value).toBe("b"));
+
+        captured[1]!.respond(422, { errors: { done: ["No."] } });
+        await vi.waitFor(() => expect(cell.pending.value).toBe(false));
+
+        // The record holds b. Rolling back to the pre-commit a would show a value that is not stored.
+        expect(cell.value.value).toBe("b");
+    });
+
+    it("lets an accepted first edit land after the second was refused, so the cell shows what is stored (R4-06)", async () => {
+        const captured = stubXhr();
+
+        const { cell } = setup("a");
+        cell.commit("b");
+        cell.commit("c");
+
+        await settle();
+
+        captured[1]!.respond(422, { errors: { done: ["No."] } });
+        await vi.waitFor(() => expect(cell.value.value).toBe("a"));
+
+        captured[0]!.respond(200, { cell: { value: "b" } });
+        await vi.waitFor(() => expect(cell.pending.value).toBe(false));
+
+        expect(cell.value.value).toBe("b");
     });
 
     it("takes the server's re-serialized cell over the optimistic value", async () => {
@@ -272,7 +345,7 @@ describe("useCellEdit", () => {
         expect(inlineNotifications().value).toHaveLength(1);
         expect(inlineNotifications().value[0]!.title).toBe("Could not save");
         // The server spoke, so the cell must not raise a second, duplicate toast.
-        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: true, expired: false, throttled: false });
+        expect(onFailure).toHaveBeenCalledWith({ message: "Nope.", spokenByServer: true, expired: false, throttled: false, forbidden: false });
     });
 
     it("never dispatches when the column is disabled", async () => {

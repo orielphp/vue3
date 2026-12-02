@@ -40,6 +40,8 @@ export interface RecordReorderFailure {
     expired: boolean;
     /** True on a 429. */
     throttled: boolean;
+    /** True on a 403: the application refused the claim. */
+    forbidden: boolean;
 }
 
 export interface UseRecordReorder {
@@ -104,6 +106,7 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
 
     let issued = 0;
     let applied = 0;
+    let accepted = 0;
     const inFlight = ref(0);
 
     const pending = computed<boolean>(() => inFlight.value > 0);
@@ -178,7 +181,6 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
         }
 
         const ticket = ++issued;
-        const previous = [...settled];
         const claimed = [...order.value];
 
         inFlight.value += 1;
@@ -186,34 +188,51 @@ export function useRecordReorder(options: RecordReorderOptions): UseRecordReorde
         void postRecordReorder(withPageQuery(endpoint.url), endpoint.method ?? "post", { keys: claimed }).then((response) => {
             inFlight.value -= 1;
 
-            // A stale response never touches the order, but its notifications still speak: the
+            // A stale response never rolls the order back, but its notifications still speak: the
             // server did act.
             pushInlineBag(response.oriel);
 
-            if (ticket <= applied) {
+            const stale = ticket <= applied;
+
+            if (response.ok) {
+                // An accepted move is stored whatever order the answers land in, so a late one still
+                // advances what a refusal rolls back to. The rows follow it unless a newer move is
+                // in the air, whose own answer has the last word.
+                if (ticket > accepted) {
+                    accepted = ticket;
+                    settled = claimed;
+
+                    if (stale && !pending.value) {
+                        order.value = [...claimed];
+                    }
+                }
+
+                applied = Math.max(applied, ticket);
+
+                if (!stale) {
+                    options.onSaved?.();
+                }
+
+                return;
+            }
+
+            if (stale) {
                 return;
             }
 
             applied = ticket;
 
-            if (!response.ok) {
-                // Back to the order that was authoritative before THIS commit,
-                // not to whatever the rows show now.
-                settled = previous;
-                order.value = [...previous];
+            // Back to the order the server holds now, which an earlier move's answer may have
+            // changed since this one left.
+            order.value = [...settled];
 
-                options.onFailure?.({
-                    message: response.error,
-                    spokenByServer: (response.oriel?.notifications?.length ?? 0) > 0,
-                    expired: response.expired === true,
-                    throttled: response.throttled === true,
-                });
-
-                return;
-            }
-
-            settled = claimed;
-            options.onSaved?.();
+            options.onFailure?.({
+                message: response.error,
+                spokenByServer: (response.oriel?.notifications?.length ?? 0) > 0,
+                expired: response.expired,
+                throttled: response.throttled,
+                forbidden: response.forbidden,
+            });
         });
     }
 

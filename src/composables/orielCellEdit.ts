@@ -61,6 +61,11 @@ export interface CellEditFailure {
      * back and the reader is told to wait rather than that the value was wrong.
      */
     throttled: boolean;
+    /**
+     * True on a 403: the application refused the edit. The server's own toast speaks for it, and a
+     * bare refusal still owes the reader a reason.
+     */
+    forbidden: boolean;
 }
 
 export interface CellEditOptions<T> {
@@ -93,9 +98,11 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
     const value = ref(options.serverValue()) as Ref<T>;
     const serverCell = ref<unknown>(undefined);
 
-    // The ticket the newest commit took, and the newest one to have settled.
+    // The ticket the newest commit took, the newest one to have answered, and the newest to have
+    // been accepted.
     let issued = 0;
     let applied = 0;
+    let accepted = 0;
     const inFlight = ref(0);
 
     const pending = computed<boolean>(() => inFlight.value > 0);
@@ -134,7 +141,6 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
         }
 
         const ticket = ++issued;
-        const previous = settled.value;
 
         value.value = next;
         inFlight.value += 1;
@@ -146,44 +152,57 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
         ).then((response) => {
             inFlight.value -= 1;
 
-            // A stale response never touches the cell, but its notifications still speak: the
+            // A stale response never rolls the cell back, but its notifications still speak: the
             // server did do something.
             pushInlineBag(response.oriel);
 
-            if (ticket <= applied) {
+            const stale = ticket <= applied;
+
+            if (response.ok) {
+                // An accepted edit is stored whatever order the answers land in, so a late one still
+                // advances what a refusal rolls back to. The cell follows it unless a newer edit
+                // is in the air, whose own answer has the last word.
+                if (ticket > accepted) {
+                    const read = options.readCell ?? defaultReadCell;
+                    const authoritative = response.cell === undefined ? next : (read(response.cell) as T);
+
+                    accepted = ticket;
+                    settled.value = authoritative;
+
+                    // The server's re-serialized cell wins over the optimistic value, which keeps a
+                    // decorated column honest: a badge colour computed by a server closure cannot be
+                    // derived on the client.
+                    if (!stale || !pending.value) {
+                        value.value = authoritative;
+
+                        if (response.cell !== undefined) {
+                            serverCell.value = response.cell;
+                        }
+                    }
+                }
+
+                applied = Math.max(applied, ticket);
+
+                return;
+            }
+
+            if (stale) {
                 return;
             }
 
             applied = ticket;
 
-            if (!response.ok) {
-                // Roll back to the value authoritative before this commit, not whatever the cell
-                // shows now.
-                settled.value = previous;
-                value.value = previous;
+            // Back to what the record holds now, which an earlier edit's answer may have moved
+            // since this one left.
+            value.value = settled.value;
 
-                options.onFailure?.({
-                    message: response.error,
-                    spokenByServer: (response.oriel?.notifications?.length ?? 0) > 0,
-                    expired: response.expired === true,
-                    throttled: response.throttled === true,
-                });
-
-                return;
-            }
-
-            // The server's re-serialized cell wins over the optimistic value, which keeps a
-            // decorated column honest: a badge colour computed by a server closure cannot be
-            // derived on the client.
-            const read = options.readCell ?? defaultReadCell;
-            const authoritative = response.cell === undefined ? next : (read(response.cell) as T);
-
-            settled.value = authoritative;
-            value.value = authoritative;
-
-            if (response.cell !== undefined) {
-                serverCell.value = response.cell;
-            }
+            options.onFailure?.({
+                message: response.error,
+                spokenByServer: (response.oriel?.notifications?.length ?? 0) > 0,
+                expired: response.expired,
+                throttled: response.throttled,
+                forbidden: response.forbidden,
+            });
         });
     }
 

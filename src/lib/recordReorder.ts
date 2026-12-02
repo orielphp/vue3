@@ -1,5 +1,5 @@
-import type { InlineBag } from "@/lib/inlineBag";
-import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
+import { sendJson } from "@/lib/nonVisit";
+import { decodeWrite, toWriteMethod, type WriteResponse } from "@/lib/nonVisitWrite";
 
 /**
  * The non-navigating reorder claim, shaped like the cell edit. A visit would re-run the table
@@ -18,68 +18,11 @@ import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
  * reorder.
  */
 
-export interface OrielRecordReorderResponse {
-    ok: boolean;
-    error?: string;
-    oriel?: InlineBag;
-    /** True when the request itself failed (network, 500), as opposed to a 422. */
-    fatal?: boolean;
-    /** True on a 401 or 419: the claim never reached the application. */
-    expired?: boolean;
-    /** True on a 429: refused for asking too often. */
-    throttled?: boolean;
-    /** Retry-After in milliseconds, when the server sent one with a 429. */
-    retryAfter?: number;
-}
+export type OrielRecordReorderResponse = WriteResponse;
 
 /** The request body, and the whole of it. */
 export interface OrielRecordReorderPayload {
     keys: string[];
-}
-
-const METHODS: readonly string[] = ["get", "post", "put", "patch", "delete"];
-
-function toMethod(method: string): NonVisitMethod {
-    const candidate = method.toLowerCase();
-
-    return METHODS.includes(candidate) ? (candidate as NonVisitMethod) : "post";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null;
-}
-
-function bagOf(body: unknown): InlineBag | undefined {
-    return isRecord(body) && isRecord(body.oriel) ? (body.oriel as InlineBag) : undefined;
-}
-
-/**
- * The first message out of Laravel's error bag. The boundary validates under the
- * `keys` key, so a refusal lands there; the other candidates are the ordinary
- * fallbacks a handler might use instead.
- */
-function firstError(body: unknown): string | undefined {
-    if (!isRecord(body)) {
-        return undefined;
-    }
-
-    const errors = body.errors;
-
-    if (isRecord(errors)) {
-        for (const candidate of ["keys", ...Object.keys(errors)]) {
-            const entry = errors[candidate];
-
-            if (typeof entry === "string") {
-                return entry;
-            }
-
-            if (Array.isArray(entry) && typeof entry[0] === "string") {
-                return entry[0];
-            }
-        }
-    }
-
-    return typeof body.message === "string" ? body.message : undefined;
 }
 
 /**
@@ -93,25 +36,6 @@ export async function postRecordReorder(
     payload: OrielRecordReorderPayload,
     signal?: AbortSignal,
 ): Promise<OrielRecordReorderResponse> {
-    const result = await sendJson(toMethod(method), url, payload, signal);
-
-    if (result.ok) {
-        return { ok: true, oriel: bagOf(result.data) };
-    }
-
-    const { failure } = result;
-
-    if (failure.kind === "offline") {
-        return { ok: false, fatal: true };
-    }
-
-    return {
-        ok: false,
-        error: firstError(failure.body),
-        oriel: bagOf(failure.body),
-        fatal: failure.kind !== "validation",
-        expired: failure.kind === "expired",
-        throttled: failure.kind === "throttled",
-        retryAfter: failure.retryAfter,
-    };
+    // The boundary validates under the `keys` key, so a refusal lands there.
+    return decodeWrite(await sendJson(toWriteMethod(method), url, payload, signal), ["keys"]);
 }

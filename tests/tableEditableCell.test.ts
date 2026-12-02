@@ -6,7 +6,7 @@ import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vu
 import OrielTableEditableSelect from "@/components/table/OrielTableEditableSelect.vue";
 import { Select } from "@/components/ui/select";
 import { useOrielModals } from "@/composables/orielModals";
-import { resetInlineBag } from "@/lib/inlineBag";
+import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import { clearXsrfCookie, lastBody as bodyOf, settle, stubXhr, type CapturedRequest } from "./xhr-stub";
 
 // The three editable presentations, their commit semantics, and the tolerance fallback for an
@@ -452,6 +452,68 @@ describe("failure messages", () => {
         // instruction; the cell still rolls back like any other failure.
         expect(error).toHaveBeenCalledWith("Too many requests. Wait a moment and try again.");
         expect(wrapper.get('[data-slot="table-edit-toggle"]').attributes("aria-checked")).toBe("false");
+    });
+
+    it("says why on a bare 403, since nothing else shows why the value went back", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(403, { message: "This action is unauthorized." });
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+        expect(error).toHaveBeenCalledWith("You are not allowed to make that change.");
+        expect(wrapper.get('[data-slot="table-edit-toggle"]').attributes("aria-checked")).toBe("false");
+    });
+
+    it("leaves a 403 that carried its own toast to that toast", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(403, { message: "No.", oriel: { notifications: [{ id: "n1", title: "Not saved", body: "No.", status: "danger" }] } });
+        await vi.waitFor(() => expect(inlineNotifications().value).toHaveLength(1));
+
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    it("never puts a 500's message in a toast, which is the exception text under APP_DEBUG", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(500, { message: "SQLSTATE[23000]: Integrity constraint violation" });
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+        expect(error).toHaveBeenCalledWith("Could not save Field", { description: undefined });
+    });
+
+    it("shows a select cell's refusal as the toast core sent, once", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, options: [{ value: "todo", label: "To do" }, { value: "doing", label: "Doing" }] },
+            { value: "todo" },
+        );
+
+        await wrapper.findComponent(Select).vm.$emit("update:modelValue", "doing");
+        await settle();
+
+        requests[0]!.respond(422, {
+            message: "x",
+            errors: { field: ["Not a valid status."] },
+            oriel: { notifications: [{ id: "n1", title: "Could not save", body: "Not a valid status.", status: "danger" }] },
+        });
+        await vi.waitFor(() => expect(inlineNotifications().value).toHaveLength(1));
+
+        expect(inlineNotifications().value[0]!.title).toBe("Could not save");
+        expect(error).not.toHaveBeenCalled();
     });
 
     it("keeps the 422 path on the validation message", async () => {

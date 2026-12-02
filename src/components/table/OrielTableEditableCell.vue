@@ -67,7 +67,7 @@ const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
     rowKey: props.rowKey,
     column: props.column.key,
     serverValue: () => readValue(props.cell),
-    onFailure: ({ message, spokenByServer, expired, throttled }) => {
+    onFailure: ({ message, spokenByServer, expired, throttled, forbidden }) => {
         // An expired session is not a rejected value: it never reached the application, so there
         // is nothing to correct in the cell and the only useful thing to say is reload.
         if (expired) {
@@ -87,6 +87,13 @@ const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
         // The server's own Notification wins when it sent one; this fallback keeps a rejected edit
         // from being silent.
         if (spokenByServer) {
+            return;
+        }
+
+        // A refusal is the one failure where nothing else shows why the value went back.
+        if (forbidden) {
+            toast.error(errors.forbidden);
+
             return;
         }
 

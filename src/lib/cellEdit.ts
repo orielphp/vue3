@@ -1,5 +1,6 @@
 import type { InlineBag } from "@/lib/inlineBag";
-import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
+import { sendJson } from "@/lib/nonVisit";
+import { decodeWrite, toWriteMethod, type WriteResponse } from "@/lib/nonVisitWrite";
 
 /**
  * A non-navigating cell edit. A visit would re-run the table query for every toggled switch, so
@@ -7,10 +8,11 @@ import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
  * the table is not refreshed: a derived column or an `updated_at` stays stale until the next
  * navigation.
  *
- * The endpoint answers 200 with `{ cell, oriel? }`, the column's re-serialized cell, or 422 with
- * `{ message, errors, oriel? }`, the standard Laravel validation bag. The optional `oriel` bag
- * carries notifications and effects inline, since there is no Inertia response for the shared prop
- * to ride on.
+ * The endpoint answers 200 with `{ cell, oriel? }`, the column's re-serialized cell, 422 with
+ * `{ message, errors, oriel }`, the standard Laravel validation bag, or 403 with `{ message, oriel }`
+ * (decoded by lib/nonVisitWrite, which every non-navigating write shares). The `oriel` bag carries
+ * notifications and effects inline, since there is no Inertia response for the shared prop to ride
+ * on.
  *
  * The request goes through Inertia's own HTTP client, so it carries the credentials a visit
  * carries (the XSRF-TOKEN cookie sent as X-XSRF-TOKEN, plus X-Requested-With), and a host that
@@ -18,26 +20,9 @@ import { type NonVisitMethod, sendJson } from "@/lib/nonVisit";
  * neither Pest layer can see a CSRF failure, because CSRF is skipped in the testing environment.
  */
 
-export interface OrielCellEditResponse {
-    ok: boolean;
+export interface OrielCellEditResponse extends WriteResponse {
     /** The column's re-serialized cell, authoritative over the optimistic value. */
     cell?: unknown;
-    error?: string;
-    oriel?: OrielInlineBag;
-    /** True when the request itself failed (network, 500), as opposed to a 422. */
-    fatal?: boolean;
-    /**
-     * True on a 401 or 419: the session or its token expired. Not a validation failure, and not
-     * fixable by retrying, so the caller treats it separately.
-     */
-    expired?: boolean;
-    /**
-     * True on a 429. The cell rolls back like any other failure, but the reader is told to wait
-     * rather than that the value was wrong.
-     */
-    throttled?: boolean;
-    /** Retry-After in milliseconds, when the server sent one with a 429. */
-    retryAfter?: number;
 }
 
 /** The bag shape is owned by lib/inlineBag, which also owns its delivery. */
@@ -49,58 +34,12 @@ export interface OrielCellEditPayload {
     value: unknown;
 }
 
-/** Anything the wire names that Inertia's client does not accept posts. */
-const METHODS: readonly string[] = ["get", "post", "put", "patch", "delete"];
-
-function toMethod(method: string): NonVisitMethod {
-    const candidate = method.toLowerCase();
-
-    return METHODS.includes(candidate) ? (candidate as NonVisitMethod) : "post";
-}
-
 /**
  * Substitutes the {key} placeholder in an edit endpoint, as a row action's url is substituted. An
  * endpoint with no placeholder is valid too: the record key rides in the body.
  */
 export function resolveCellEditUrl(url: string, key: string): string {
     return url.replaceAll("{key}", encodeURIComponent(key));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null;
-}
-
-function bagOf(body: unknown): OrielInlineBag | undefined {
-    return isRecord(body) && isRecord(body.oriel) ? (body.oriel as OrielInlineBag) : undefined;
-}
-
-/**
- * Pulls the first validation message for this column out of Laravel's error bag, falling back to
- * the bag's top-level message. The server validates under the column name, so the error lands on
- * the right cell with no mapping layer.
- */
-function firstError(body: unknown, column: string): string | undefined {
-    if (!isRecord(body)) {
-        return undefined;
-    }
-
-    const errors = body.errors;
-
-    if (isRecord(errors)) {
-        for (const candidate of [column, "column", ...Object.keys(errors)]) {
-            const entry = errors[candidate];
-
-            if (typeof entry === "string") {
-                return entry;
-            }
-
-            if (Array.isArray(entry) && typeof entry[0] === "string") {
-                return entry[0];
-            }
-        }
-    }
-
-    return typeof body.message === "string" ? body.message : undefined;
 }
 
 /**
@@ -115,37 +54,14 @@ export async function postCellEdit(
     signal?: AbortSignal,
 ): Promise<OrielCellEditResponse> {
     // Through the shared non-visit seam, which owns the transport and the one failure
-    // classification every non-visit call agrees on.
-    const result = await sendJson(toMethod(method), resolveCellEditUrl(url, payload.key), payload, signal);
+    // classification every non-visit call agrees on. The server validates under the column name,
+    // so the error lands on the right cell with no mapping layer.
+    const response = decodeWrite(
+        await sendJson(toWriteMethod(method), resolveCellEditUrl(url, payload.key), payload, signal),
+        [payload.column, "column"],
+    );
 
-    if (result.ok) {
-        const body = result.data;
-
-        return {
-            ok: true,
-            cell: isRecord(body) && "cell" in body ? body.cell : undefined,
-            oriel: bagOf(body),
-        };
-    }
-
-    const { failure } = result;
-
-    if (failure.kind === "offline") {
-        // No response at all: the network died, or the request aborted.
-        return { ok: false, fatal: true };
-    }
-
-    return {
-        ok: false,
-        error: firstError(failure.body, payload.column),
-        oriel: bagOf(failure.body),
-        // Anything but a 422 rolls the cell back without a message beside the
-        // field: only a validation failure has one worth showing there.
-        fatal: failure.kind !== "validation",
-        expired: failure.kind === "expired",
-        throttled: failure.kind === "throttled",
-        retryAfter: failure.retryAfter,
-    };
+    return { ...response, cell: response.data?.cell };
 }
 
 // Delivery of the bag lives in lib/inlineBag (pushInlineBag), so this stays a pure
