@@ -411,7 +411,6 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
         :slots="node.slots"
     >
         <template #control>
-
         <!--
           `text-foreground` is load-bearing: the Field above carries
           `data-[invalid=true]:text-destructive`, and a field enclosing other Fields would
