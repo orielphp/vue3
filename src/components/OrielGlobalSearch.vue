@@ -108,6 +108,7 @@ const activeCell = ref(0);
 // The ref lands on the vendored Input component, whose root is the <input>, so focusing goes
 // through $el.
 const input = ref<{ $el: HTMLInputElement } | null>(null);
+const root = ref<HTMLElement | null>(null);
 
 const panelId = useId();
 const instructionsId = useId();
@@ -466,13 +467,32 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     focus();
 }
 
+// v5's click.away: a pointerdown outside the root closes the panel.
+function onOutsidePointerdown(event: PointerEvent): void {
+    if (!root.value?.contains(event.target as Node)) {
+        close();
+    }
+}
+
+// Tab (or a programmatic focus) moving to an element outside the root.
+function onFocusout(event: FocusEvent): void {
+    const next = event.relatedTarget;
+
+    if (next instanceof Node && !root.value?.contains(next)) {
+        close();
+    }
+}
+
 onMounted(() => {
+    document.addEventListener("pointerdown", onOutsidePointerdown);
+
     if (props.keyBindings.length > 0) {
         document.addEventListener("keydown", onGlobalKeydown);
     }
 });
 
 onBeforeUnmount(() => {
+    document.removeEventListener("pointerdown", onOutsidePointerdown);
     document.removeEventListener("keydown", onGlobalKeydown);
 });
 
@@ -480,7 +500,7 @@ defineExpose({ focus });
 </script>
 
 <template>
-    <div :class="cn('relative w-full max-w-sm', props.class)" data-slot="global-search">
+    <div ref="root" :class="cn('relative w-full max-w-sm', props.class)" data-slot="global-search" @focusout="onFocusout">
         <Search class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
 
         <Input

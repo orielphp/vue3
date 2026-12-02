@@ -344,6 +344,40 @@ describe("the keyboard model", () => {
         expect(hoisted.visit).not.toHaveBeenCalled();
     });
 
+    it("closes on a pointerdown outside it, and not on one inside it (v5 click.away)", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        await wrapper.get('[data-slot="global-search-result"]').trigger("pointerdown");
+        expect(wrapper.find('[data-slot="global-search-results"]').exists()).toBe(true);
+
+        document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        await nextTick();
+
+        expect(wrapper.find('[data-slot="global-search-results"]').exists()).toBe(false);
+        expect((wrapper.get('[data-slot="global-search-input"]').element as HTMLInputElement).value).toBe("a");
+    });
+
+    it("closes when focus moves to an element outside it, and not when it stays inside", async () => {
+        const wrapper = mountSearch();
+        await search(wrapper, "a");
+
+        const outside = document.createElement("button");
+        document.body.append(outside);
+
+        const input = wrapper.get('[data-slot="global-search-input"]');
+        await input.trigger("focusout", { relatedTarget: wrapper.get('[data-slot="global-search-result-title"]').element });
+        expect(wrapper.find('[data-slot="global-search-results"]').exists()).toBe(true);
+
+        await input.trigger("focusout", { relatedTarget: null });
+        expect(wrapper.find('[data-slot="global-search-results"]').exists()).toBe(true);
+
+        await input.trigger("focusout", { relatedTarget: outside });
+        expect(wrapper.find('[data-slot="global-search-results"]').exists()).toBe(false);
+
+        outside.remove();
+    });
+
     it("closes on the first Escape and clears the term on the second", async () => {
         const wrapper = mountSearch();
         await search(wrapper, "a");
