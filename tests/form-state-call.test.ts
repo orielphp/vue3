@@ -190,9 +190,29 @@ describe("a call posting the form's state", () => {
         // v5 keeps the form's Livewire state across the action; a visit that drops it would remount the page's form.
         for (const call of hoisted.visit.mock.calls) {
             const option = (call[1] as { preserveState?: unknown }).preserveState;
-            const page = { props: { errors: {}, oriel: {} } };
+            const page = { url: `${window.location.pathname}?saved=1`, props: { errors: {}, oriel: {} } };
 
             expect(typeof option === "function" ? (option as (page: unknown) => boolean)(page) : option).toBe(true);
+        }
+        expect(hoisted.visit).toHaveBeenCalledTimes(2);
+        wrapper.unmount();
+    });
+
+    // Renderer R4-04: Inertia keeps every instance on a preserveState answer whatever page it is,
+    // so an action that redirects elsewhere would carry this page's components into the next one.
+    it("lets the next page mount afresh when the call's answer is another page", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: form() }, attachTo: document.body });
+        await flushPromises();
+
+        await buttons(wrapper, "Send")[0]!.trigger("click");
+        await buttons(wrapper, "Echo")[0]!.trigger("click");
+        await flushPromises();
+
+        for (const call of hoisted.visit.mock.calls) {
+            const option = (call[1] as { preserveState?: unknown }).preserveState;
+            const page = { url: "/somewhere-else", props: { errors: {}, oriel: {} } };
+
+            expect(typeof option === "function" ? (option as (page: unknown) => boolean)(page) : option).toBe(false);
         }
         expect(hoisted.visit).toHaveBeenCalledTimes(2);
         wrapper.unmount();

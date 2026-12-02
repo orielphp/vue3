@@ -290,10 +290,14 @@ describe("fireOrielBulkAction", () => {
             expect.objectContaining({
                 method: "post",
                 data: { mode: "explicit", records: ["1", "2"] },
-                preserveState: true,
                 preserveScroll: true,
             }),
         );
+
+        // State is kept for an answer on this page and dropped for another page's (renderer R4-04).
+        const preserve = (hoisted.visit.mock.calls[0]![1] as { preserveState: (page: { url: string; props: Record<string, unknown> }) => boolean }).preserveState;
+        expect(preserve({ url: "/users?page=2", props: {} })).toBe(true);
+        expect(preserve({ url: "/teams", props: {} })).toBe(false);
     });
 
     it("posts the exclude list for all mode and rides the current query string (ADR-0022 D1)", () => {

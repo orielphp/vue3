@@ -161,6 +161,12 @@ export function stateCall(props: OrielActionProps, form: OrielFormContext | unde
  * Whether a visit's answer follows a hook's or the closure's halt() (core ADR-0166, ADR-0170): v5
  * returns without unmounting the action, so its modal stays, and the page keeps its state for it.
  */
+// Inertia keeps every instance on a preserveState answer whatever page answers, so state is kept
+// only for an answer on this page; another page mounts afresh, as v5's redirect does.
+function samePage(page: { url: string }): boolean {
+    return new URL(page.url, window.location.href).pathname === window.location.pathname;
+}
+
 function halted(page: { props: Record<string, unknown> }): boolean {
     return (page.props.oriel as { halted?: boolean } | undefined)?.halted === true;
 }
@@ -199,8 +205,8 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
             method,
             ...(Object.keys(data).length > 0 ? { data: data as unknown as Record<string, string> } : {}),
             preserveScroll: true,
-            // A call carrying the form's state keeps it, as v5 keeps the form's Livewire state across the action.
-            preserveState: state === undefined ? halted : true,
+            // A call carrying the form's state keeps it on its own page, as v5 keeps the form's Livewire state across the action.
+            preserveState: state === undefined ? halted : samePage,
             onStart: () => {
                 processing.value = true;
             },
@@ -302,7 +308,7 @@ export function fireOrielBulkAction(
         method: props.method ?? "post",
         data: { ...selection, ...argumentsPayload(props.arguments) },
         preserveScroll: true,
-        preserveState: true,
+        preserveState: samePage,
         onStart: () => {
             processing.value = true;
         },
