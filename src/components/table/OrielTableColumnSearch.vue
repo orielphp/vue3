@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { useSearchBox } from "@/composables/orielSearchBox";
 import { Input } from "@/components/ui/input";
 import type { TableTr } from "@/lib/tableTranslations";
 
@@ -24,16 +24,7 @@ const props = defineProps<{
     setColumnSearch: (key: string, term: string) => void;
 }>();
 
-// Seeded from the applied term and resynced when the server returns a new one, as the global
-// search box's searchTerm is.
-const value = ref(props.term);
-
-watch(
-    () => props.term,
-    (next) => {
-        value.value = next;
-    },
-);
+const { value, typing } = useSearchBox(() => props.term);
 
 function onInput(next: string | number): void {
     value.value = String(next);
@@ -50,5 +41,7 @@ function onInput(next: string | number): void {
         class="h-8 w-full"
         :data-slot="`table-column-search-${props.columnKey}`"
         @update:model-value="onInput"
+        @focus="typing = true"
+        @blur="typing = false"
     />
 </template>

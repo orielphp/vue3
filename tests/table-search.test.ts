@@ -152,3 +152,70 @@ describe("an empty result from a column search alone", () => {
         expect(wrapper.find('[data-slot="table-empty-state"]').exists()).toBe(true);
     });
 });
+
+describe("a late answer while the reader is still typing (R3-04)", () => {
+    const columnSearched = {
+        ...SEARCHABLE_TABLE,
+        columns: [{ key: "name", label: "Name", searchable: true, individuallySearchable: true }],
+    };
+
+    async function reanswer(wrapper: ReturnType<typeof renderTable>, props: Record<string, unknown>) {
+        await wrapper.setProps({ node: { type: "table", props } as OrielNode });
+    }
+
+    it("keeps what the global box holds when the answer to an earlier term lands", async () => {
+        vi.useFakeTimers();
+
+        try {
+            const wrapper = renderTable(SEARCHABLE_TABLE);
+            const input = wrapper.find('[data-slot="table-search"] input');
+
+            await input.trigger("focus");
+            await input.setValue("app");
+            vi.advanceTimersByTime(400);
+            await input.setValue("appl");
+            await reanswer(wrapper, { ...SEARCHABLE_TABLE, search: { enabled: true, value: "app" } });
+
+            expect((input.element as HTMLInputElement).value).toBe("appl");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("still takes a new server term into the global box when the reader is not typing", async () => {
+        const wrapper = renderTable(SEARCHABLE_TABLE);
+        const input = wrapper.find('[data-slot="table-search"] input');
+
+        await reanswer(wrapper, { ...SEARCHABLE_TABLE, search: { enabled: true, value: "ada" } });
+
+        expect((input.element as HTMLInputElement).value).toBe("ada");
+    });
+
+    it("keeps what a column box holds when the answer to an earlier term lands", async () => {
+        vi.useFakeTimers();
+
+        try {
+            const wrapper = renderTable(columnSearched);
+            const input = wrapper.find('[data-slot="table-column-search-name"]');
+
+            await input.trigger("focus");
+            await input.setValue("app");
+            vi.advanceTimersByTime(400);
+            await input.setValue("appl");
+            await reanswer(wrapper, { ...columnSearched, columnSearches: { name: "app" } });
+
+            expect((input.element as HTMLInputElement).value).toBe("appl");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("still takes a new server term into a column box when the reader is not typing", async () => {
+        const wrapper = renderTable(columnSearched);
+        const input = wrapper.find('[data-slot="table-column-search-name"]');
+
+        await reanswer(wrapper, { ...columnSearched, columnSearches: { name: "ada" } });
+
+        expect((input.element as HTMLInputElement).value).toBe("ada");
+    });
+});

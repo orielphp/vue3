@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted } from "vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import {
     filtersTriggerTogglesBlock,
     type FiltersLayout,
 } from "@/lib/filterFormClasses";
+import { useSearchBox } from "@/composables/orielSearchBox";
 import { groupMembers, nodeHasBulkAction } from "@/lib/bulkActions";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { SelectionPayload } from "@/composables/orielSelection";
@@ -119,15 +120,9 @@ const reorderIconComponent = computed(() =>
     ),
 );
 
-// The search box is seeded from the server-rendered value and resynced when the server returns a
-// new one; input navigates through the debounced setter.
-const searchTerm = ref(props.search?.value ?? "");
-watch(
-    () => props.search?.value,
-    (value) => {
-        searchTerm.value = value ?? "";
-    },
-);
+// The search box is seeded from the server-rendered value; input navigates through the debounced
+// setter.
+const { value: searchTerm, typing: searchTyping } = useSearchBox(() => props.search?.value);
 
 // Plain actions always render; bulk actions collect behind the "Bulk actions" menu, mounted only
 // once a selection exists. A flat bulk action and an action group holding bulk actions both feed
@@ -266,7 +261,8 @@ function onTriggerClick(): void {
                     :aria-label="props.tr('search', 'Search')"
                     class="w-full"
                     @update:model-value="onSearchInput"
-                    @blur="onSearchCommit"
+                    @focus="searchTyping = true"
+                    @blur="searchTyping = false; onSearchCommit()"
                     @keydown.enter.prevent="onSearchCommit"
                 />
             </div>
