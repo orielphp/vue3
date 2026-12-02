@@ -356,7 +356,7 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         const heads = wrapper.findAll('[data-slot="chart-table"] thead th');
         expect(heads.map((head) => head.text())).toEqual(["Label", "Created", "Archived"]);
 
-        expect(activeOrielPolls()).toEqual({ live: 30000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 30000 });
         wrapper.unmount();
         expect(activeOrielPolls()).toEqual({});
     },

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref } from "vue";
+import { computed, defineComponent, h, nextTick, provide, ref } from "vue";
+import { orielRegionsKey } from "@/composables/orielPage";
 import { mount } from "@vue/test-utils";
 import { installConsoleGuard } from "./console-guard";
 
@@ -41,16 +42,33 @@ function mountPoller(region: string | undefined, interval: number | undefined) {
     return { wrapper, value };
 }
 
-/** Resolves a reload as Inertia would, running the callbacks it was handed. */
-function settle(outcome: "success" | "error" = "success"): void {
-    for (const [options] of hoisted.reload.mock.calls) {
-        const handlers = options as { onSuccess?: () => void; onError?: () => void; onFinish?: () => void };
+/**
+ * Resolves a reload through the callback Inertia v3 really runs for the outcome: `onSuccess`, a
+ * non-422 status's `onHttpException` (a 500, a 503) or a dead connection's `onNetworkError`.
+ * `onError` is Inertia's validation callback, which a failing server never reaches; the routing is
+ * pinned against the real core router in tests/inertiaCancelContract.test.ts. Returns what each
+ * failure callback answered, since `false` is what keeps Inertia's error dialog off a tick.
+ */
+function settle(outcome: "success" | "error" | "offline" = "success"): unknown[] {
+    const answers: unknown[] = [];
 
-        outcome === "success" ? handlers.onSuccess?.() : handlers.onError?.();
+    for (const [options] of hoisted.reload.mock.calls) {
+        const handlers = options as { onSuccess?: () => void; onHttpException?: (response: unknown) => unknown; onNetworkError?: (error: Error) => unknown; onFinish?: () => void };
+
+        if (outcome === "success") {
+            handlers.onSuccess?.();
+        } else if (outcome === "error") {
+            answers.push(handlers.onHttpException?.({ status: 500, data: "", headers: {} }));
+        } else {
+            answers.push(handlers.onNetworkError?.(new Error("offline")));
+        }
+
         handlers.onFinish?.();
     }
 
     hoisted.reload.mockClear();
+
+    return answers;
 }
 
 describe("useOrielPoll", () => {
@@ -108,7 +126,7 @@ describe("useOrielPoll", () => {
     it("reloads only its own region's prop, on the declared cadence", () => {
         const { wrapper } = mountPoller("live", 5000);
 
-        expect(activeOrielPolls()).toEqual({ live: 5000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 5000 });
 
         vi.advanceTimersByTime(5000);
 
@@ -128,7 +146,7 @@ describe("useOrielPoll", () => {
         const slow = mountPoller("live", 20_000);
         const fast = mountPoller("live", 5000);
 
-        expect(activeOrielPolls()).toEqual({ live: 5000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 5000 });
 
         vi.advanceTimersByTime(5000);
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
@@ -138,7 +156,7 @@ describe("useOrielPoll", () => {
         // The faster subscriber leaving hands the region back to the slower one
         // rather than leaving it running fast forever.
         fast.wrapper.unmount();
-        expect(activeOrielPolls()).toEqual({ live: 20_000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 20_000 });
 
         slow.wrapper.unmount();
         expect(activeOrielPolls()).toEqual({});
@@ -148,7 +166,7 @@ describe("useOrielPoll", () => {
         const a = mountPoller("live", 5000);
         const b = mountPoller("totals", 10_000);
 
-        expect(activeOrielPolls()).toEqual({ live: 5000, totals: 10_000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 5000, "regions.totals": 10_000 });
 
         vi.advanceTimersByTime(10_000);
 
@@ -245,6 +263,22 @@ describe("useOrielPoll", () => {
         // error had just cleared its counter.
         vi.advanceTimersByTime(5000);
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
+
+        settle();
+        wrapper.unmount();
+    });
+
+    it("backs off on a dropped connection too, and keeps Inertia's error dialog off every failed tick", () => {
+        const { wrapper } = mountPoller("live", 5000);
+
+        vi.advanceTimersByTime(5000);
+        expect(settle("offline")).toEqual([false]);
+
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        expect(settle("error")).toEqual([false]);
 
         settle();
         wrapper.unmount();
@@ -358,12 +392,12 @@ describe("useOrielPoll", () => {
     it("follows an interval that changes without leaving the old timer running", async () => {
         const { wrapper, value } = mountPoller("live", 20_000);
 
-        expect(activeOrielPolls()).toEqual({ live: 20_000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 20_000 });
 
         value.value = 5000;
         await wrapper.vm.$nextTick();
 
-        expect(activeOrielPolls()).toEqual({ live: 5000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 5000 });
 
         // The old 20s timer is genuinely gone, not merely joined: one tick at
         // the new cadence produces exactly one request.
@@ -382,7 +416,7 @@ describe("useOrielPoll", () => {
 
         // The positive control, and it is what makes the silence below mean
         // anything: this timer was live and it really did fire.
-        expect(activeOrielPolls()).toEqual({ live: 5000 });
+        expect(activeOrielPolls()).toEqual({ "regions.live": 5000 });
         vi.advanceTimersByTime(5000);
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
         settle();
@@ -470,5 +504,51 @@ describe("useOrielPoll", () => {
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
 
         wrapper.unmount();
+    });
+});
+
+// Open item 19: region names repeat across pages and the poll map is keyed by name. It holds because
+// Vue stops the outgoing page's scope (and so the poll's onScopeDispose) during the keyed patch,
+// before the incoming page's setup; only the onUnmounted hooks run after it, the order 3efdfcc met.
+describe("a polled region on the next page", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        hoisted.reload.mockClear();
+    });
+
+    afterEach(() => {
+        while (mounted.length > 0) {
+            mounted.pop()?.unmount();
+        }
+
+        vi.useRealTimers();
+    });
+
+    it("starts at the declared cadence when the page it replaced backed off a region of the same name", async () => {
+        const controllers: Array<{ backoff: number }> = [];
+        const Page = defineComponent({
+            setup() {
+                // Each page provides its own regions, as OrielPage does.
+                provide(orielRegionsKey, computed(() => ({})));
+                controllers.push(useOrielPoll("live", ref(5000)));
+
+                return () => h("div");
+            },
+        });
+        const visit = ref(1);
+        const wrapper = mount(defineComponent({ setup: () => () => h(Page, { key: visit.value }) }));
+        mounted.push(wrapper);
+
+        vi.advanceTimersByTime(5000);
+        settle("error");
+        expect(controllers[0]!.backoff).toBe(2);
+
+        visit.value = 2;
+        await nextTick();
+
+        expect(controllers[1]!.backoff).toBe(1);
+        vi.advanceTimersByTime(5000);
+        expect(hoisted.reload).toHaveBeenCalledTimes(1);
+        settle();
     });
 });

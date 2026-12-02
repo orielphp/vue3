@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
 import { Bell, X } from "@lucide/vue";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { navigableUrl } from "@/lib/navigableUrl";
+import { useOrielPropPoll } from "@/composables/orielPoll";
 import type { OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
 
@@ -67,18 +68,9 @@ function milliseconds(interval: string | undefined): number | undefined {
     return match === null || match === undefined ? undefined : Number(match[1]) * (match[2] === "s" ? 1000 : 1);
 }
 
-let timer: ReturnType<typeof setInterval> | undefined;
-
-watch(
-    () => milliseconds(shared.value?.polling),
-    (interval) => {
-        clearInterval(timer);
-        timer = interval === undefined ? undefined : setInterval(() => router.reload({ only: [PROP] }), interval);
-    },
-    { immediate: true },
-);
-
-onBeforeUnmount(() => clearInterval(timer));
+// The region poll's module, so the bell is a background read that keeps form errors, stops in a
+// hidden tab and backs off on a failing server, as every other renderer poll (core ADR-0163).
+useOrielPropPoll(PROP, computed(() => milliseconds(shared.value?.polling)));
 
 const visit = { preserveScroll: true, preserveState: true } as const;
 

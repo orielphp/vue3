@@ -86,7 +86,7 @@ function visible(): boolean {
     return typeof document === "undefined" || document.visibilityState === "visible";
 }
 
-function fire(name: string, poll: RegionPoll): void {
+function fire(path: string, poll: RegionPoll): void {
     if (!visible()) {
         return;
     }
@@ -113,7 +113,7 @@ function fire(name: string, poll: RegionPoll): void {
     poll.inFlight = true;
 
     router.reload(orielFollowUp({
-        only: [orielRegionPropPath(name)],
+        only: [path],
         // A tick re-renders the region, so it names what is loaded there, or a loaded deferred
         // node would fall back to its loader. It is a background read, whose answer carries no
         // errors, so it keeps the ones on screen.
@@ -136,11 +136,10 @@ function fire(name: string, poll: RegionPoll): void {
                 poll.ramp = Math.min(poll.ramp + 1, RAMP_CAP);
             }
         },
-        onError: () => {
-            poll.backoff = Math.min(poll.backoff * 2, BACKOFF_CAP);
-            poll.ramp = 1;
-            poll.settled = 0;
-        },
+        // A failing server reaches these two, never onError, which Inertia runs for validation
+        // errors only. False keeps Inertia's error dialog off a background tick.
+        onHttpException: () => backOff(poll),
+        onNetworkError: () => backOff(poll),
         onFinish: () => {
             poll.inFlight = false;
             poll.cancel = undefined;
@@ -148,7 +147,15 @@ function fire(name: string, poll: RegionPoll): void {
     }));
 }
 
-function schedule(name: string, poll: RegionPoll): void {
+function backOff(poll: RegionPoll): false {
+    poll.backoff = Math.min(poll.backoff * 2, BACKOFF_CAP);
+    poll.ramp = 1;
+    poll.settled = 0;
+
+    return false;
+}
+
+function schedule(path: string, poll: RegionPoll): void {
     const shortest = Math.min(...poll.subscribers.values());
 
     if (poll.timer !== undefined && shortest === poll.interval) {
@@ -160,14 +167,14 @@ function schedule(name: string, poll: RegionPoll): void {
     }
 
     poll.interval = shortest;
-    poll.timer = setInterval(() => fire(name, poll), shortest);
+    poll.timer = setInterval(() => fire(path, poll), shortest);
 }
 
-function release(name: string, poll: RegionPoll, id: symbol): void {
+function release(path: string, poll: RegionPoll, id: symbol): void {
     poll.subscribers.delete(id);
 
     if (poll.subscribers.size > 0) {
-        schedule(name, poll);
+        schedule(path, poll);
 
         return;
     }
@@ -177,7 +184,7 @@ function release(name: string, poll: RegionPoll, id: symbol): void {
         poll.timer = undefined;
     }
 
-    polls.delete(name);
+    polls.delete(path);
 }
 
 /**
@@ -188,6 +195,18 @@ function release(name: string, poll: RegionPoll, id: symbol): void {
  * @param interval Milliseconds, or undefined when the widget declares no poll.
  */
 export function useOrielPoll(region: string | undefined, interval: Ref<number | undefined>): PollController {
+    return pollProp(region === undefined ? undefined : orielRegionPropPath(region), interval);
+}
+
+/**
+ * Polls one shared page prop rather than a region, at the server's interval: the shell's database
+ * notifications (core ADR-0169), with the same stops and background marking as a region.
+ */
+export function useOrielPropPoll(prop: string, interval: Ref<number | undefined>): PollController {
+    return pollProp(prop, interval);
+}
+
+function pollProp(path: string | undefined, interval: Ref<number | undefined>): PollController {
     const id = Symbol("oriel-poll");
     let name: string | undefined;
 
@@ -208,7 +227,7 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
     function attach(ms: number | undefined): void {
         detach();
 
-        if (ms === undefined || region === undefined) {
+        if (ms === undefined || path === undefined) {
             if (ms !== undefined && isDev()) {
                 // Unreachable through the builders, which refuse this at
                 // serialization; reachable through a hand-written envelope,
@@ -219,9 +238,9 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
             return;
         }
 
-        name = region;
+        name = path;
 
-        const poll = polls.get(region) ?? {
+        const poll = polls.get(path) ?? {
             subscribers: new Map<symbol, number>(),
             timer: undefined,
             interval: ms,
@@ -235,8 +254,8 @@ export function useOrielPoll(region: string | undefined, interval: Ref<number | 
         };
 
         poll.subscribers.set(id, ms);
-        polls.set(region, poll);
-        schedule(region, poll);
+        polls.set(path, poll);
+        schedule(path, poll);
     }
 
     watch(interval, attach, { immediate: true });
@@ -300,7 +319,7 @@ export function supersedeOrielPolls(only: string[] | undefined): () => void {
     }
 
     const superseded = [...polls.entries()]
-        .filter(([name]) => only.includes(orielRegionPropPath(name)))
+        .filter(([path]) => only.includes(path))
         .map(([, poll]) => poll);
 
     for (const poll of superseded) {
@@ -315,12 +334,12 @@ export function supersedeOrielPolls(only: string[] | undefined): () => void {
     };
 }
 
-/** Test seam: the regions currently polling, and at what interval. */
+/** Test seam: the prop paths currently polling, and at what interval. */
 export function activeOrielPolls(): Record<string, number> {
     const active: Record<string, number> = {};
 
-    for (const [name, poll] of polls) {
-        active[name] = poll.interval;
+    for (const [path, poll] of polls) {
+        active[path] = poll.interval;
     }
 
     return active;

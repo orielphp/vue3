@@ -2,8 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { HttpCancelledError, http, router } from "@inertiajs/core";
 import type { HttpRequestConfig, HttpResponse } from "@inertiajs/core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, ref } from "vue";
 import { orielFollowUp } from "@/composables/orielDeferred";
+import { useOrielPoll } from "@/composables/orielPoll";
 
 /**
  * What Inertia's own router cancels when the reader navigates, pinned against the REAL core router
@@ -22,7 +25,7 @@ const { version } = JSON.parse(readFileSync(resolve(__dirname, "../node_modules/
 const minor = Number(version.split(".")[1]);
 const cancelsAtStart = minor < 10;
 
-type Pending = { config: HttpRequestConfig; settle: (response: HttpResponse) => void };
+type Pending = { config: HttpRequestConfig; settle: (response: HttpResponse) => void; fail: (error: Error) => void };
 
 const pending: Pending[] = [];
 const cancelled: string[] = [];
@@ -47,7 +50,7 @@ beforeEach(() => {
     http.setClient({
         request: (config: HttpRequestConfig) =>
             new Promise<HttpResponse>((resolve, reject) => {
-                pending.push({ config, settle: resolve });
+                pending.push({ config, settle: resolve, fail: reject });
                 config.signal?.addEventListener("abort", () => {
                     cancelled.push(config.url);
                     reject(new HttpCancelledError("cancelled"));
@@ -203,5 +206,63 @@ describe("a cancel that arrives after the response", () => {
         await sent();
 
         expect(cancels).toBe(1);
+    });
+});
+
+// The poll's backoff rests on which callback a failing server reaches (renderer R4-02, T2-01):
+// onError is Inertia's validation callback, a non-422 status runs onHttpException and a dead
+// connection onNetworkError. Pinned here with the real poll, so tests/orielPoll.test.ts's stub
+// repeats Inertia rather than its author.
+describe("a poll tick the server fails", () => {
+    function poller() {
+        let controller: ReturnType<typeof useOrielPoll> | undefined;
+        const wrapper = mount(defineComponent({
+            setup() {
+                controller = useOrielPoll("live", ref(1000));
+
+                return () => h("div");
+            },
+        }));
+
+        return { wrapper, controller: controller! };
+    }
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it.each([
+        ["a 500", (entry: Pending) => entry.settle({ status: 500, data: "Server Error", headers: {} })],
+        ["a dropped connection", (entry: Pending) => entry.fail(new Error("Network Error"))],
+    ])("backs off on %s, without Inertia's error dialog", async (_, fail) => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+        const { wrapper, controller } = poller();
+
+        vi.advanceTimersByTime(1000);
+        await sent();
+        expect(aimedAt("/a")).toHaveLength(1);
+
+        fail(pending[0]!);
+        await sent();
+
+        expect(controller.backoff).toBe(2);
+        expect(controller.inFlight).toBe(false);
+        expect(document.querySelector("dialog, iframe")).toBeNull();
+
+        wrapper.unmount();
+    });
+
+    it("never reaches onError for either, which Inertia keeps for validation errors", async () => {
+        const reached: string[] = [];
+        const record = { onError: () => void reached.push("onError"), onHttpException: () => (reached.push("onHttpException"), false), onNetworkError: () => (reached.push("onNetworkError"), false) };
+
+        router.reload({ only: ["region"], ...record });
+        router.reload({ only: ["region"], async: true, ...record });
+        await sent();
+        pending[0]!.settle({ status: 500, data: "Server Error", headers: {} });
+        pending[1]!.fail(new Error("Network Error"));
+        await sent();
+
+        expect(reached.sort()).toEqual(["onHttpException", "onNetworkError"]);
     });
 });

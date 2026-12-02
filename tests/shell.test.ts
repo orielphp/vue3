@@ -880,15 +880,46 @@ describe("the database notifications panel (ADR-0169)", () => {
         expect(document.querySelector('[data-slot="shell-notifications"]')).toBeNull();
     });
 
-    it("polls the shared prop alone at the server's interval", async () => {
+    // A background read like every other renderer poll (core ADR-0163): it keeps a form's errors,
+    // which Laravel's always-shared empty bag would wipe, and the server keeps it off the session.
+    it("polls the shared prop alone at the server's interval, as a background read that keeps the errors on screen", async () => {
         vi.useFakeTimers();
 
         try {
             shell({}, {}, stored([], 0, "30s"));
             vi.advanceTimersByTime(30_000);
 
-            expect(hoisted.reload).toHaveBeenCalledWith({ only: ["orielDatabaseNotifications"] });
+            expect(hoisted.reload).toHaveBeenCalledTimes(1);
+            expect(hoisted.reload.mock.calls[0]![0]).toMatchObject({ only: ["orielDatabaseNotifications"], preserveErrors: true, preserveUrl: true, headers: { "X-Oriel-Background": "1" } });
         } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("stops polling in a hidden tab and backs off when the server fails", async () => {
+        vi.useFakeTimers();
+        const visibility = vi.spyOn(document, "visibilityState", "get");
+
+        try {
+            shell({}, {}, stored([], 0, "30s"));
+
+            visibility.mockReturnValue("hidden");
+            vi.advanceTimersByTime(60_000);
+            expect(hoisted.reload).not.toHaveBeenCalled();
+
+            visibility.mockReturnValue("visible");
+            vi.advanceTimersByTime(30_000);
+            expect(hoisted.reload).toHaveBeenCalledTimes(1);
+            const tick = hoisted.reload.mock.calls[0]![0] as { onHttpException: (response: unknown) => unknown; onFinish: () => void };
+            expect(tick.onHttpException({ status: 500 })).toBe(false);
+            tick.onFinish();
+
+            vi.advanceTimersByTime(30_000);
+            expect(hoisted.reload).toHaveBeenCalledTimes(1);
+            vi.advanceTimersByTime(30_000);
+            expect(hoisted.reload).toHaveBeenCalledTimes(2);
+        } finally {
+            visibility.mockRestore();
             vi.useRealTimers();
         }
     });
