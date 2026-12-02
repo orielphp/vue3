@@ -11,6 +11,7 @@ import {
     type GlobalSearchResultAction,
 } from "@/composables/orielGlobalSearch";
 import OrielBadge from "@/components/OrielBadge.vue";
+import { orielErrorMessages } from "@/composables/orielErrors";
 import { matchesHotkey } from "@/composables/orielHotkeys";
 import { textColor } from "@/lib/colorVariant";
 import { actionSizeClass, iconSizeClass, weightClass } from "@/lib/displayTuners";
@@ -119,7 +120,7 @@ const listboxId = `${panelId}-listbox`;
 const optionId = (index: number): string => `${panelId}-option-${index}`;
 const cellId = (row: number, cell: number): string => `${panelId}-cell-${row}-${cell}`;
 
-const { active, loading, groups, count } = useGlobalSearch({
+const { active, loading, throttled, groups, count } = useGlobalSearch({
     url: () => props.url,
     query,
     debounceMs: () => props.debounceMs,
@@ -130,6 +131,9 @@ const flat = computed<GlobalSearchResult[]>(() => groups.value.flatMap((group) =
 
 const indexOf = (groupIndex: number, resultIndex: number): number =>
     groups.value.slice(0, groupIndex).reduce((total, group) => total + group.results.length, 0) + resultIndex;
+
+// Read only when drawn: the shared strings live on the page's oriel bag.
+const throttledLabel = computed(() => orielErrorMessages().throttled);
 
 const showPanel = computed(() => open.value && (active.value || loading.value));
 
@@ -170,6 +174,10 @@ const announcement = computed(() => {
 
     if (loading.value) {
         return props.loadingMessage;
+    }
+
+    if (count.value === 0 && throttled.value) {
+        return throttledLabel.value;
     }
 
     return count.value === 0 ? props.emptyMessage : `${count.value} result${count.value === 1 ? "" : "s"}`;
@@ -552,6 +560,10 @@ defineExpose({ focus });
         >
             <p v-if="loading" class="px-2 py-3 text-center text-sm text-muted-foreground" data-slot="global-search-loading">
                 {{ props.loadingMessage }}
+            </p>
+
+            <p v-else-if="count === 0 && throttled" class="px-2 py-3 text-center text-sm text-muted-foreground" data-slot="global-search-throttled">
+                {{ throttledLabel }}
             </p>
 
             <p v-else-if="count === 0" class="px-2 py-3 text-center text-sm text-muted-foreground" data-slot="global-search-empty">

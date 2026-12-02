@@ -1035,6 +1035,33 @@ describe("the SelectColumn tail", () => {
         expect(wrapper.get('[data-slot="table-edit-select-no-results"]').text()).toBe("Nobody matches");
     });
 
+    it("says the wait, not \"no results\", for a term a 429 cool-off kept from being asked", async () => {
+        const wrapper = mountCell(
+            { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0 },
+            { value: null },
+        );
+
+        await openCombo(wrapper);
+        requests[0]!.respond(200, []);
+        await settle();
+        await settle();
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("zz");
+        await debounced();
+        requests[1]!.respond(429, { message: "Too Many Attempts." }, { "retry-after": "30" });
+        await settle();
+        await settle();
+
+        expect(wrapper.get('[data-slot="table-edit-select-throttled"]').text()).toBe("Too many requests. Wait a moment and try again.");
+        expect(wrapper.find('[data-slot="table-edit-select-no-results"]').exists()).toBe(false);
+
+        await wrapper.get('[data-slot="table-edit-select-search"]').setValue("zzz");
+        await debounced();
+
+        expect(requests).toHaveLength(2);
+        expect(wrapper.find('[data-slot="table-edit-select-throttled"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="table-edit-select-no-results"]').exists()).toBe(false);
+    });
+
     it("shows its loading state, not the last search's matches, while a clear refetches an overtaken first page", async () => {
         const wrapper = mountCell(
             { type: "select", editable: { url: "/c" }, optionsPerRecord: true, optionsUrl: "/o/{key}", searchableOptions: true, optionsSearchDebounce: 0 },

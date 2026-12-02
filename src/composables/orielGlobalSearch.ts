@@ -82,6 +82,8 @@ export interface GlobalSearch {
     // search" to results or empty.
     active: ComputedRef<boolean>;
     loading: Ref<boolean>;
+    // A 429 cool-off is keeping the term from being asked: the panel says the wait, not "no results".
+    throttled: Ref<boolean>;
     groups: Ref<GlobalSearchGroup[]>;
     // The flat count the live region announces and the keyboard walks, computed once here.
     count: ComputedRef<number>;
@@ -193,7 +195,7 @@ export function useGlobalSearch(deps: GlobalSearchDeps): GlobalSearch {
     const active = computed(() => term.value.length > 0);
     const count = computed(() => groups.value.reduce((total, group) => total + group.results.length, 0));
 
-    const { schedule, clearTimer, invalidate } = useSearchTransport({
+    const { schedule, clearTimer, invalidate, throttled } = useSearchTransport({
         url: deps.url,
         loading,
         parse: tolerantGroups,
@@ -221,5 +223,5 @@ export function useGlobalSearch(deps: GlobalSearchDeps): GlobalSearch {
         schedule(search, deps.debounceMs());
     });
 
-    return { active, loading, groups, count };
+    return { active, loading, throttled, groups, count };
 }

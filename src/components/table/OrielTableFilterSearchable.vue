@@ -4,6 +4,7 @@ import { useFilter } from "reka-ui";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { orielErrorMessages } from "@/composables/orielErrors";
 import type { ComboOption } from "@/composables/orielOptionsCombobox";
 import type { TableFilterState } from "@/composables/orielTableState";
 import { cn } from "@/lib/utils";
@@ -74,7 +75,10 @@ function withSelected(options: ComboOption[]): ComboOption[] {
     return [...selected.filter((option) => !present.has(String(option.value))), ...options];
 }
 
-const listState = computed<"loading" | "no-results" | "search-prompt" | "no-options" | "options">(() => {
+// Read only when drawn: the shared strings live on the page's oriel bag.
+const throttledLabel = computed(() => orielErrorMessages().throttled);
+
+const listState = computed<"loading" | "throttled" | "no-results" | "search-prompt" | "no-options" | "options">(() => {
     // The lazy arm reads `loading` without `active`, because `active` turns true only once the
     // first page lands; otherwise a lazy filter would show "start typing" while its own opening
     // request is in flight.
@@ -84,6 +88,10 @@ const listState = computed<"loading" | "no-results" | "search-prompt" | "no-opti
 
     if (displayOptions.value.length > 0) {
         return "options";
+    }
+
+    if (async.active.value && async.throttled.value) {
+        return "throttled";
     }
 
     if (query.value.trim().length > 0) {
@@ -138,6 +146,9 @@ function pressSingle(value: string): void {
         >
             <div v-if="listState === 'loading'" data-oriel-filter-loading class="px-1 py-1 text-sm text-foreground/75">
                 {{ loadingLabel }}
+            </div>
+            <div v-else-if="listState === 'throttled'" data-oriel-filter-throttled class="px-1 py-1 text-sm text-foreground/75">
+                {{ throttledLabel }}
             </div>
             <div v-else-if="listState === 'search-prompt'" data-oriel-filter-search-prompt class="px-1 py-1 text-sm text-foreground/75">
                 {{ searchPrompt }}

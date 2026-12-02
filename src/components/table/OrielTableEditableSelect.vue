@@ -83,6 +83,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { orielErrorMessages } from "@/composables/orielErrors";
 import { useOrielCreatedOptionChannel } from "@/composables/orielCreatedOptionChannel";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { useOptionsCombobox } from "@/composables/orielOptionsCombobox";
@@ -380,7 +381,10 @@ onBeforeUnmount(() => {
 
 const drawnComboOptions = computed(() => capped(combo.filteredOptions.value));
 
-const comboState = computed<"loading" | "searching" | "no-results" | "no-options" | "options">(() => {
+// Read only when drawn: the shared strings live on the page's oriel bag.
+const throttledLabel = computed(() => orielErrorMessages().throttled);
+
+const comboState = computed<"loading" | "searching" | "throttled" | "no-results" | "no-options" | "options">(() => {
     if (asyncOptions.active.value && asyncOptions.loading.value) {
         return optionsQuery.value.trim().length > 0 ? "searching" : "loading";
     }
@@ -391,6 +395,10 @@ const comboState = computed<"loading" | "searching" | "no-results" | "no-options
 
     if (combo.filteredOptions.value.length > 0) {
         return "options";
+    }
+
+    if (asyncOptions.active.value && asyncOptions.throttled.value) {
+        return "throttled";
     }
 
     // The two empty states are different facts: a term that matched nothing, or a row that offers
@@ -570,6 +578,16 @@ function onSelect(next: unknown): void {
                 class="px-2 py-1.5 text-sm text-foreground/75"
             >
                 {{ searchingLabel }}
+            </div>
+            <div
+                v-else-if="comboState === 'throttled'"
+                role="option"
+                aria-disabled="true"
+                aria-selected="false"
+                data-slot="table-edit-select-throttled"
+                class="px-2 py-1.5 text-sm text-foreground/75"
+            >
+                {{ throttledLabel }}
             </div>
             <div
                 v-else-if="comboState === 'no-results'"

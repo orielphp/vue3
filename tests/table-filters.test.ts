@@ -369,6 +369,36 @@ describe("OrielTable searchable filters (ADR-0031)", () => {
         expect(document.body.querySelector('[data-oriel-filter-option="9"]')).not.toBeNull();
     });
 
+    it("says the wait, not \"no results\", for a term a 429 cool-off kept from being asked", async () => {
+        vi.useFakeTimers();
+        hoisted.httpGet.mockImplementation(() =>
+            Promise.reject({ response: { status: 429, data: "{}", headers: { "retry-after": "30" } } }),
+        );
+
+        const wrapper = mountTable({
+            ...FILTERED_TABLE,
+            filters: [{ name: "team", label: "Team", searchable: true, optionsUrl: "/teams/options" }],
+        });
+        await openFilters(wrapper);
+        await typeSearch("pla");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+
+        expect(document.body.querySelector("[data-oriel-filter-throttled]")?.textContent?.trim()).toBe(
+            "Too many requests. Wait a moment and try again.",
+        );
+        expect(document.body.querySelector("[data-oriel-filter-no-results]")).toBeNull();
+
+        // A term typed inside the window is never asked: "no results" would be a claim about a search that never ran.
+        await typeSearch("plat");
+        vi.advanceTimersByTime(1000);
+        await vi.runAllTimersAsync();
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(document.body.querySelector("[data-oriel-filter-throttled]")).not.toBeNull();
+        expect(document.body.querySelector("[data-oriel-filter-no-results]")).toBeNull();
+    });
+
     // The filter's lazy mode. The rendered list is identical whether the page shipped it or
     // fetched it, so the request tells a working lazy filter from a broken one.
     it("fetches a lazy filter's unsearched first page when the filters open, and only then", async () => {

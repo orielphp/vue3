@@ -184,6 +184,28 @@ describe("the throttle cool-off", () => {
 
         expect(hoisted.httpGet).toHaveBeenCalledTimes(2);
     });
+
+    it("says the wait, not \"no results\", for a term the cool-off kept from being asked", async () => {
+        hoisted.httpGet.mockImplementation(() => Promise.reject({ response: { status: 429, data: "{}", headers: { "retry-after": "30" } } }));
+
+        const wrapper = mountSearch();
+        await search(wrapper, "no");
+
+        expect(wrapper.get('[data-slot="global-search-throttled"]').text()).toBe("Too many requests. Wait a moment and try again.");
+        expect(wrapper.find('[data-slot="global-search-empty"]').exists()).toBe(false);
+
+        await search(wrapper, "nov");
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('[data-slot="global-search-throttled"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="global-search-empty"]').exists()).toBe(false);
+
+        hoisted.httpGet.mockResolvedValue(payload);
+        vi.setSystemTime(Date.now() + 31_000);
+        await search(wrapper, "nova");
+
+        expect(wrapper.find('[data-slot="global-search-throttled"]').exists()).toBe(false);
+    });
 });
 
 describe("the results", () => {
