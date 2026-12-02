@@ -18,6 +18,7 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 
 afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -107,6 +108,8 @@ describe("a submit beside a Precognition validate", () => {
     // the submit had. It is dropped: the submit carries the latest values and the
     // server validates all of them.
     it("never lets a debounced validate leave after it", async () => {
+        // The debounce reads setTimeout and Date: fake both, and pass its 600 ms, which is when a trailing call would go.
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
         const { events, answers } = harness();
         const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
 
@@ -115,7 +118,7 @@ describe("a submit beside a Precognition validate", () => {
         await wrapper.find("form").trigger("submit");
         answers.shift()!();
         await flushPromises();
-        await new Promise((resolve) => setTimeout(resolve, 700));
+        await vi.advanceTimersByTimeAsync(600);
         await flushPromises();
 
         expect(events).toEqual(["validate:sent", "validate:answered", "submit:sent"]);
@@ -175,6 +178,7 @@ describe("a submit beside a Precognition validate", () => {
     // and the aborted request's own `finally` must not clear `validating` while the new one is in
     // flight, or the submit would leave beside it.
     it("waits for the validate that replaced an aborted one", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
         const events: string[] = [];
         const answers: Array<() => void> = [];
 
@@ -204,7 +208,7 @@ describe("a submit beside a Precognition validate", () => {
 
         await leaveWith(wrapper, "Ada");
         await leaveWith(wrapper, "Ada L.");
-        await new Promise((resolve) => setTimeout(resolve, 700));
+        await vi.advanceTimersByTimeAsync(600);
         await wrapper.find("form").trigger("submit");
         await flushPromises();
 

@@ -41,6 +41,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
 
     for (const wrapper of mounted.splice(0)) {
@@ -50,6 +51,11 @@ afterEach(() => {
     useOrielModals().stack.value.splice(0);
     shared.page.props.oriel.effects = [];
 });
+
+// The modal leaves the stack when its 150 ms exit transition (CLOSE_TRANSITION_MS) has run.
+async function afterCloseTransition(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(150);
+}
 
 async function settle(): Promise<void> {
     await nextTick();
@@ -234,6 +240,7 @@ describe("a second submit", () => {
     });
 
     it("leaves the modal's own submit posting the modal's seal after it, and closing", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         await host(create([another]));
 
         button("Create another").click();
@@ -255,12 +262,13 @@ describe("a second submit", () => {
         options.onSuccess({ props: {} });
         options.onFinish();
         await settle();
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await afterCloseTransition();
 
         expect(modalCount()).toBe(0);
     });
 
     it("leaves the modal's own submit on its way closing, whatever is pressed meanwhile", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         await host(create([another]));
 
         button("Submit").click();
@@ -275,7 +283,7 @@ describe("a second submit", () => {
         options.onSuccess({ props: {} });
         options.onFinish();
         await settle();
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await afterCloseTransition();
 
         expect(spies.post).toHaveBeenCalledTimes(1);
         expect(modalCount()).toBe(0);
@@ -284,6 +292,7 @@ describe("a second submit", () => {
     // A plain submit queued behind the modal's round trip keeps its own seal and closes, whatever
     // is pressed while it waits.
     it("leaves a plain submit queued behind a round trip its own, whatever is pressed while it waits", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         type Options = { onStart?: () => void; onFinish?: () => void; onSuccess?: (page: unknown) => void };
 
         spies.post.mockImplementation(((url: unknown, _data: unknown, options?: Options) => {
@@ -316,7 +325,7 @@ describe("a second submit", () => {
         options.onSuccess?.({ props: {} });
         options.onFinish?.();
         await settle();
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await afterCloseTransition();
 
         expect(modalCount()).toBe(0);
     });
@@ -345,6 +354,7 @@ describe("a second submit", () => {
     // A submit queued behind the modal's round trip sends nothing once the reader closes the
     // modal, as a submit waiting on a validate is dropped.
     it("sends nothing for a submit queued behind a round trip once the reader closes the modal", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         await host({ ...create([another]), props: { ...create([another]).props, reactive: "/p/_oriel/reactive", readsParent: true } });
 
         const trip = spies.post.mock.calls.find((call) => String(call[0]).startsWith("/p/_oriel/reactive"))![2] as { onStart?: () => void; onFinish?: () => void };
@@ -356,7 +366,7 @@ describe("a second submit", () => {
         await settle();
         [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.getAttribute("aria-label")?.toLowerCase().includes("close"))!.click();
         await settle();
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await afterCloseTransition();
         await settle();
 
         expect(modalCount()).toBe(0);

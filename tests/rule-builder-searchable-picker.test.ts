@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ httpGet: vi.fn((_url: string): Promise<unknown> => Promise.resolve([{ value: "4", label: "Spike" }])) }));
 
@@ -48,8 +48,11 @@ function pickerFilter(): TableFilterState {
     } as TableFilterState;
 }
 
+afterEach(() => vi.useRealTimers());
+
 describe("the searchable record picker", () => {
     it("labels the applied record and searches the options route as the reader types", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
         const fields: FilterFields = { rules: [{ type: "tasks", operator: "isRelatedTo", settings: { values: [4] } }] as unknown as string[] };
         const wrapper = mount(OrielTableFilterSchema, { props: { filter: pickerFilter(), fields, setFields: vi.fn() }, attachTo: document.body });
         await flushPromises();
@@ -59,7 +62,8 @@ describe("the searchable record picker", () => {
         const input = wrapper.find("input");
         await input.trigger("focus");
         await input.setValue("spi");
-        await new Promise((resolve) => setTimeout(resolve, 1100));
+        // The option search debounce is 1000 ms.
+        await vi.advanceTimersByTimeAsync(1000);
         await flushPromises();
 
         expect(hoisted.httpGet).toHaveBeenCalledWith(expect.stringContaining("/projects/options/queryBuilder.rules.tasks?search=spi"));

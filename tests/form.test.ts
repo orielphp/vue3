@@ -745,20 +745,26 @@ describe("OrielForm scrolling to the first error after a failed submit", () => {
             // Earlier tests' failed submits may still scroll their own detached forms.
             const mine = () => scrolled.filter((element) => wrapper.element.contains(element));
 
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
             await wrapper.find("form").trigger("submit");
-            await new Promise((resolve) => setTimeout(resolve, 250));
+            // Past v5's 200 ms for the concealing sections to expand, which a scroll would wait for.
+            await vi.advanceTimersByTimeAsync(250);
             expect(mine()).toHaveLength(0);
 
             form.setError({ second: "The second field is required." });
             form.failNextSubmit = true;
             await wrapper.find("form").trigger("submit");
-            await vi.waitFor(() => expect(mine()).toHaveLength(1));
+            await vi.advanceTimersByTimeAsync(199);
+            expect(mine()).toHaveLength(0);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(mine()).toHaveLength(1);
 
             expect(mine()[0]!.getAttribute("data-slot")).toBe("field");
             expect(mine()[0]!.textContent).toContain("Second");
             expect(spy).toHaveBeenCalledWith({ behavior: "smooth", block: "start", inline: "start" });
             wrapper.unmount();
         } finally {
+            vi.useRealTimers();
             spy.mockRestore();
         }
     });
