@@ -51,7 +51,7 @@ function stubForm(errors: Record<string, string> = {}): StubForm {
         },
         validate: () => undefined,
         validateOnly: () => undefined,
-        onBeforeSubmit: (callback) => beforeSubmit.push(callback),
+        onBeforeSubmit: (callback) => void beforeSubmit.push(callback),
     };
 }
 

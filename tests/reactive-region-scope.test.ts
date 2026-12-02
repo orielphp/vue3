@@ -116,3 +116,21 @@ it("posts to the bare endpoint when the page has no query", async () => {
 
     window.history.replaceState({}, "", "/");
 });
+
+// Renderer R1-03: a field that writes into its form after the form has gone with its page (an
+// upload settling, any late answer) asks the server for nothing.
+it("sends no re-evaluation for a form that has unmounted", async () => {
+    const { orielFormKey } = await import("@/composables/orielForm");
+    const wrapper = mount(OrielNodeRenderer, { props: { node: REACTIVE_FORM } });
+    const field = wrapper.findAllComponents({ name: "OrielTextInput" })[0]!;
+    const form = (field.vm.$ as unknown as { provides: Record<symbol, { setValue: (name: string, value: unknown) => void }> }).provides[orielFormKey as symbol]!;
+
+    form.setValue("plan", "monthly");
+    await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+    wrapper.unmount();
+    form.setValue("plan", "annual");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(hoisted.post).toHaveBeenCalledTimes(1);
+});

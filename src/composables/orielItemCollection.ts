@@ -1,4 +1,4 @@
-import { computed, inject, type Ref, ref, watch } from "vue";
+import { computed, inject, onScopeDispose, type Ref, ref, watch } from "vue";
 import { orielFormKey, type OrielFormContext, useOrielField } from "@/composables/orielForm";
 import { deepCloneRow, expandedItems, orphanedErrorKeys, submittedKeyFor } from "@/lib/itemFields";
 import { stringifyJson } from "@/lib/json";
@@ -372,7 +372,8 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         },
     );
 
-    parent?.onBeforeSubmit?.(snapshot);
+    const dropSnapshot = parent?.onBeforeSubmit?.(snapshot);
+    onScopeDispose(() => dropSnapshot?.(), true);
 
     // A reset replaces the whole value, and the items follow it. Compared by content, not length:
     // a prefill delivering as many rows as the schema expanded would otherwise keep the blank row.

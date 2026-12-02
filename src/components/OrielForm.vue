@@ -317,7 +317,8 @@ const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function reevaluate(name: string | null, call?: ReactiveCall): void {
     const url = props.reactive;
 
-    if (url === undefined) {
+    // A late write into a form whose page the reader has left rebuilds nothing.
+    if (url === undefined || unmounted) {
         return;
     }
 
@@ -945,6 +946,14 @@ const context: OrielFormContext = {
     // run means the response was neither a 204 nor a 422.
     onBeforeSubmit: (callback) => {
         beforeSubmit.push(callback);
+
+        return () => {
+            const at = beforeSubmit.indexOf(callback);
+
+            if (at !== -1) {
+                beforeSubmit.splice(at, 1);
+            }
+        };
     },
     trackWork: () => {
         workInFlight.value++;
@@ -1271,7 +1280,13 @@ function cancel(event: MouseEvent): void {
     router.visit(cancelHref.value);
 }
 
+// A press while one is already on its way, queued behind an upload or a round trip included,
+// adds nothing: a second queue would overwrite the first one's stop handle.
 function onSubmit(): void {
+    if (submitBusy.value) {
+        return;
+    }
+
     submitQueued.value = true;
     supersedeReevaluations();
     sendWhenArrived(submitAfterRoundTrips);

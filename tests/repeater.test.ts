@@ -55,6 +55,7 @@ interface StubForm extends OrielFormContext {
     state: Record<string, unknown>;
     errors: Record<string, string>;
     submit: () => void;
+    beforeSubmit: Array<() => void>;
 }
 
 /**
@@ -124,7 +125,12 @@ function stubForm(): StubForm {
         },
         validate: () => undefined,
         validateOnly: () => undefined,
-        onBeforeSubmit: (callback) => beforeSubmit.push(callback),
+        beforeSubmit,
+        onBeforeSubmit: (callback) => {
+            beforeSubmit.push(callback);
+
+            return () => void beforeSubmit.splice(beforeSubmit.indexOf(callback), 1);
+        },
     };
 }
 
@@ -158,6 +164,18 @@ const fieldErrors = (wrapper: ReturnType<typeof mountRepeater>["wrapper"]) =>
 
 const headingOf = (wrapper: ReturnType<typeof mountRepeater>["wrapper"], position: number) =>
     items(wrapper)[position]!.find('[data-slot="oriel-repeater-item-label"]').text();
+
+// Renderer R4-11: a repeater that unmounts inside a living form (a tab panel, a wizard step) drops
+// the snapshot it registered, so a form's before-submit list does not grow by one per remount.
+it("drops its before-submit snapshot from the form when it unmounts", () => {
+    const { form, wrapper } = mountRepeater();
+
+    expect(form.beforeSubmit).toHaveLength(1);
+
+    wrapper.unmount();
+
+    expect(form.beforeSubmit).toHaveLength(0);
+});
 
 describe("the pure item helpers", () => {
     it("re-indexes every field name in a subtree without touching the original", () => {

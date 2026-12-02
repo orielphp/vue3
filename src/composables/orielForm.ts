@@ -88,9 +88,10 @@ export interface OrielFormContext {
      * Registers a callback the form runs right before a submit leaves. A repeater snapshots its
      * item order here, the only moment it is knowable: the server keys a per-item error by the
      * index it received, and the reader may reorder afterwards. Optional so a forwarding nested
-     * context need not invent one.
+     * context need not invent one. Returns the call that drops the callback again, which a field
+     * makes when it unmounts inside a living form.
      */
-    onBeforeSubmit?(callback: () => void): void;
+    onBeforeSubmit?(callback: () => void): (() => void) | void;
     /**
      * Tells the form that work it cannot see is in flight, and returns the call that says it has
      * settled. A file upload is the first: the submit waits for it, as it waits for a round trip,

@@ -488,9 +488,13 @@ function remove(row: Row): void {
 // failed one cleared.
 const canRemove = (row: Row): boolean => row.state !== "settled" || props.deletable;
 
-// An object URL pins its blob until revoked, so the row revokes its own.
+// An object URL pins its blob until revoked, so the row revokes its own. An upload in flight is
+// aborted, so it writes nothing into a form whose page the reader has left.
 onBeforeUnmount(() => {
-    rows.value.forEach(releaseObjectUrl);
+    rows.value.forEach((row) => {
+        row.abort?.abort();
+        releaseObjectUrl(row);
+    });
 });
 
 const dragging = ref(false);

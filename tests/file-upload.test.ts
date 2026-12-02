@@ -184,6 +184,20 @@ describe("progress, cancel and remove", () => {
         expect(form.state.avatar ?? "").toBe("");
     });
 
+    // Renderer R1-03: a field that goes with its page writes nothing into the form it left.
+    it("aborts the request when its field unmounts mid-upload, and writes nothing into the form", async () => {
+        const captured = stubXhr();
+        const { wrapper, form } = mountField();
+        await choose(wrapper, file());
+
+        wrapper.unmount();
+        await flush();
+
+        expect((captured[0] as CapturedRequest).aborted()).toBe(true);
+        expect(form.state.avatar ?? "").toBe("");
+        expect(toasts).toEqual([]);
+    });
+
     it("drops the token from form state on remove, and sends nothing to do it", async () => {
         const captured = stubXhr();
         const { wrapper, form } = mountField();
