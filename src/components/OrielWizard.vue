@@ -8,6 +8,7 @@ import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { collectFieldNames, useConcealedErrors } from "@/composables/orielConcealedErrors";
 import { orielFormKey, orielWizardHostKey } from "@/composables/orielForm";
 import { orielModalKey } from "@/composables/orielModals";
+import { useQueryStringChoice } from "@/composables/orielQueryStringChoice";
 import { surfaceColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
@@ -69,28 +70,12 @@ const steps = computed(() =>
     })),
 );
 
-/**
- * The URL is read only for a step the wire declares, so a stale or hand-edited parameter falls
- * back to startOnStep, as in Tabs.
- */
-function stepFromUrl(): string | undefined {
-    if (props.stepQueryStringKey === undefined || typeof window === "undefined") {
-        return undefined;
-    }
-
-    const value = new URL(window.location.href).searchParams.get(props.stepQueryStringKey);
-
-    return value !== null && steps.value.some((step) => step.id === value) ? value : undefined;
-}
-
-function initialStep(): string {
-    // startOnStep is v5's 1-indexed position, defaulting to the first step.
-    const position = (props.startOnStep ?? 1) - 1;
-
-    return stepFromUrl() ?? steps.value[position]?.id ?? steps.value[0]?.id ?? "";
-}
-
-const active = ref(initialStep());
+// startOnStep is v5's 1-indexed position, defaulting to the first step.
+const active = useQueryStringChoice(
+    () => props.stepQueryStringKey,
+    () => steps.value.map((step) => step.id),
+    () => steps.value[(props.startOnStep ?? 1) - 1]?.id ?? steps.value[0]?.id ?? "",
+);
 const activeIndex = computed(() => Math.max(0, steps.value.findIndex((step) => step.id === active.value)));
 
 // How far the reader has got. A step at or before this is reachable by its marker, v5's
@@ -102,18 +87,6 @@ watch(activeIndex, (index) => {
     if (index > furthest.value) {
         furthest.value = index;
     }
-});
-
-// Persisted with replaceState, not a visit: the URL should reproduce the step, but moving between
-// steps must not push a history entry per click.
-watch(active, (value) => {
-    if (props.stepQueryStringKey === undefined || typeof window === "undefined") {
-        return;
-    }
-
-    const url = new URL(window.location.href);
-    url.searchParams.set(props.stepQueryStringKey, value);
-    window.history.replaceState(null, "", url.toString());
 });
 
 // The form hands over ownership only when this wizard is its whole body.

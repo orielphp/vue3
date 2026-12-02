@@ -232,6 +232,19 @@ describe("walking the steps", () => {
         expect(stale.get('[data-oriel-wizard-step="details"]').attributes("aria-current")).toBe("step");
     });
 
+    // Inertia keeps the page object, remembered state and scroll regions in history.state.
+    it("keeps Inertia's history state when it writes the step", async () => {
+        const inertia = { page: { component: "Create", url: "/projects" }, rememberedState: { draft: "x" } };
+        window.history.replaceState(inertia, "", "/projects");
+        const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({ stepQueryStringKey: "phase" }) } });
+
+        await wrapper.get('[data-slot="wizard-next"]').trigger("click");
+        await nextTick();
+
+        expect(new URL(window.location.href).searchParams.get("phase")).toBe("plan");
+        expect(window.history.state).toEqual(inertia);
+    });
+
     it("writes the step into the query string without a history entry", async () => {
         const before = window.history.length;
         const wrapper = mount(OrielNodeRenderer, { props: { node: formWithWizard({ stepQueryStringKey: "phase" }) } });

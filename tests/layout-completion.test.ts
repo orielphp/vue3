@@ -289,6 +289,23 @@ describe("OrielTabs URL persistence", () => {
         expect(new URL(window.location.href).searchParams.get("section")).toBe("two");
     });
 
+    // Inertia keeps the page object, remembered state and scroll regions in history.state and
+    // reads them back on Back.
+    it("keeps Inertia's history state when it writes the tab", async () => {
+        const inertia = { page: { component: "Edit", url: "/brands/1" }, rememberedState: { draft: "x" } };
+        window.history.replaceState(inertia, "", original);
+        const node = tabsNode();
+        node.props = { ...node.props, tabQueryStringKey: "section" };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        await wrapper.findAll('[role="tab"]')[1]?.trigger("mousedown", { button: 0 });
+        await nextTick();
+
+        expect(new URL(window.location.href).searchParams.get("section")).toBe("two");
+        expect(window.history.state).toEqual(inertia);
+    });
+
     it("restores the active tab from the parameter on mount", () => {
         window.history.replaceState(null, "", "?tab=two");
 

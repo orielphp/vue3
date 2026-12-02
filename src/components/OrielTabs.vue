@@ -7,6 +7,7 @@ import OrielBadge from "@/components/OrielBadge.vue";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { useConcealedErrors } from "@/composables/orielConcealedErrors";
+import { useQueryStringChoice } from "@/composables/orielQueryStringChoice";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -64,40 +65,12 @@ const tabs = computed(() =>
     }),
 );
 
-/**
- * The URL is read only for a tab the wire declares, so a stale or hand-edited parameter falls back
- * to activeTab.
- */
-function tabFromUrl(): string | undefined {
-    if (props.tabQueryStringKey === undefined || typeof window === "undefined") {
-        return undefined;
-    }
-
-    const value = new URL(window.location.href).searchParams.get(props.tabQueryStringKey);
-
-    return value !== null && tabs.value.some((tab) => tab.id === value) ? value : undefined;
-}
-
-function initialTab(): string {
-    // activeTab is v5's 1-indexed position, defaulting to the first tab.
-    const position = (props.activeTab ?? 1) - 1;
-
-    return tabFromUrl() ?? tabs.value[position]?.id ?? tabs.value[0]?.id ?? "";
-}
-
-const active = ref(initialTab());
-
-// Persisted with replaceState, not a visit: the URL should reproduce which tab is open, but
-// changing tabs is not a navigation and must not push a history entry per click.
-watch(active, (value) => {
-    if (props.tabQueryStringKey === undefined || typeof window === "undefined") {
-        return;
-    }
-
-    const url = new URL(window.location.href);
-    url.searchParams.set(props.tabQueryStringKey, value);
-    window.history.replaceState(null, "", url.toString());
-});
+// activeTab is v5's 1-indexed position, defaulting to the first tab.
+const active = useQueryStringChoice(
+    () => props.tabQueryStringKey,
+    () => tabs.value.map((tab) => tab.id),
+    () => tabs.value[(props.activeTab ?? 1) - 1]?.id ?? tabs.value[0]?.id ?? "",
+);
 
 // The list clips rather than wraps and hides its scrollbar, so nothing tells a keyboard user that
 // the focused tab sits outside the box, and the browser does not scroll it in (WCAG 2.4.11). The
