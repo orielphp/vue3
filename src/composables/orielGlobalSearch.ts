@@ -1,15 +1,10 @@
-import { computed, onScopeDispose, ref, watch, type ComputedRef, type Ref } from "vue";
-import { toast } from "vue-sonner";
-import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
+import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
+import { useSearchTransport } from "@/composables/orielSearchTransport";
 import { navigableUrl } from "@/lib/navigableUrl";
-import { getJson } from "@/lib/nonVisit";
 import { isDev } from "@/protocol";
 
-// The wait when a 429 carries no Retry-After, as in orielAsyncOptions.
-const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
-
 // The client side of global search. It rides the async options contract's read-only GET transport
-// with a grouped payload instead of option pairs, so there is one non-visit dialect: `?search=`,
+// (orielSearchTransport) with a grouped payload instead of option pairs, so there is one non-visit dialect: `?search=`,
 // debounced, request-id ordered, throttle-aware. The debounce is 500ms, v5's own for global
 // search, where the async select uses 1000ms; v5 sets the two separately.
 export const GLOBAL_SEARCH_DEBOUNCE_MS = 500;
@@ -193,82 +188,37 @@ export function tolerantGroups(data: unknown): GlobalSearchGroup[] {
 export function useGlobalSearch(deps: GlobalSearchDeps): GlobalSearch {
     const groups = ref<GlobalSearchGroup[]>([]);
     const loading = ref(false);
-    const errors = orielErrorMessages();
 
     const term = computed(() => deps.query.value.trim());
     const active = computed(() => term.value.length > 0);
     const count = computed(() => groups.value.reduce((total, group) => total + group.results.length, 0));
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let requestId = 0;
-
-    // Neither the debounced search nor the answer of one in flight outlives the field.
-    onScopeDispose(() => {
-        clearTimeout(timer);
-        requestId += 1;
-    });
-    let throttledUntil = 0;
-
-    function fetchNow(search: string): void {
-        if (Date.now() < throttledUntil) {
-            loading.value = false;
-
-            return;
-        }
-
-        const id = ++requestId;
-        loading.value = true;
-
-        const url = deps.url();
-        const separator = url.includes("?") ? "&" : "?";
-
-        void getJson(`${url}${separator}search=${encodeURIComponent(search)}`).then((result) => {
-            if (id !== requestId) {
-                return;
-            }
-
-            loading.value = false;
-
-            if (result.ok) {
-                groups.value = tolerantGroups(result.data);
-
-                return;
-            }
-
+    const { schedule, clearTimer, invalidate } = useSearchTransport({
+        url: deps.url,
+        loading,
+        parse: tolerantGroups,
+        onAnswer: (found) => {
+            groups.value = found;
+        },
+        onFailed: () => {
             groups.value = [];
-
-            if (result.failure.kind === "throttled") {
-                throttledUntil = Date.now() + (result.failure.retryAfter ?? DEFAULT_THROTTLE_COOL_OFF_MS);
-            }
-
-            const message = messageFor(result.failure, errors);
-
-            if (message !== undefined) {
-                toast.error(message);
-            }
-        });
-    }
+        },
+    });
 
     watch(term, (search) => {
-        if (timer !== undefined) {
-            clearTimeout(timer);
-            timer = undefined;
-        }
+        clearTimer();
 
         if (search.length === 0) {
             // Stale responses are ignored through the request id, and the groups clear so a
             // reopened palette never flashes an old search.
-            requestId += 1;
+            invalidate();
             groups.value = [];
             loading.value = false;
 
             return;
         }
 
-        // Loading turns true on the first keystroke rather than when the request leaves, so the
-        // panel never shows "no results" for a term not yet asked about.
-        loading.value = true;
-        timer = setTimeout(() => fetchNow(search), deps.debounceMs());
+        schedule(search, deps.debounceMs());
     });
 
     return { active, loading, groups, count };

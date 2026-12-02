@@ -1,13 +1,7 @@
-import { computed, onScopeDispose, ref, watch, type ComputedRef, type Ref } from "vue";
-import { toast } from "vue-sonner";
-import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
+import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { ComboOption } from "@/composables/orielOptionsCombobox";
-import { getJson } from "@/lib/nonVisit";
+import { useSearchTransport } from "@/composables/orielSearchTransport";
 import { isDev } from "@/protocol";
-
-// The wait when a 429 carries no Retry-After; Laravel's throttle always sends one, so this covers
-// a proxy that strips it.
-const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
 
 // The client side of the async options contract: a read-only GET to the optionsUrl with ?search=,
 // debounced (v5's default 1000ms), firing from one typed character (an empty query shows the
@@ -71,7 +65,6 @@ export function tolerantPairs(data: unknown): ComboOption[] {
 export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     const results = ref<ComboOption[]>([]);
     const loading = ref(false);
-    const errors = orielErrorMessages();
 
     const term = computed(() => deps.query.value.trim());
     const lazy = computed(() => deps.lazy?.() === true && deps.url() !== undefined);
@@ -80,82 +73,32 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     const primed = ref<ComboOption[] | undefined>(undefined);
     const active = computed(() => deps.url() !== undefined && (term.value.length > 0 || (lazy.value && primed.value !== undefined)));
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let requestId = 0;
-
-    // Neither the debounced search nor the answer of one in flight outlives the field.
-    onScopeDispose(() => {
-        clearTimeout(timer);
-        requestId += 1;
-    });
     // Whether the unsearched page has been asked for, not whether it arrived: a second open during
     // the first request must not fire again, and a failed fetch must not re-fire on every open. A
     // clear does re-fire it while it is unprimed, failed or dropped as stale (see the term watch),
     // and a failure there toasts again.
     let openFetched = false;
-    // The throttle cool-off. This endpoint fires per keystroke, so it is the one non-visit call a
-    // rate limiter realistically catches, and hammering it would keep the window closed. Nothing
-    // auto-retries: fetches are suppressed until Retry-After elapses, and the list falls back to
-    // its static options meanwhile.
-    let throttledUntil = 0;
 
-    function fetchNow(search: string): void {
-        const url = deps.url();
+    // An empty remote list is the honest answer to a failure: the combobox stays open and usable,
+    // and an expired session or a throttle says so by toast rather than looking like "no matches".
+    const { fetchNow, schedule, clearTimer, invalidate } = useSearchTransport({
+        url: deps.url,
+        loading,
+        parse: tolerantPairs,
+        onAnswer: (pairs, search) => {
+            results.value = pairs;
 
-        if (url === undefined) {
-            return;
-        }
-
-        if (Date.now() < throttledUntil) {
-            loading.value = false;
-
-            return;
-        }
-
-        const id = ++requestId;
-        loading.value = true;
-
-        const separator = url.includes("?") ? "&" : "?";
-
-        void getJson(`${url}${separator}search=${encodeURIComponent(search)}`).then((result) => {
-            if (id !== requestId) {
-                return;
+            if (search === "") {
+                primed.value = pairs;
             }
-
-            loading.value = false;
-
-            if (result.ok) {
-                results.value = tolerantPairs(result.data);
-
-                if (search === "") {
-                    primed.value = results.value;
-                }
-
-                return;
-            }
-
-            // The combobox stays open and usable on every failure: an empty remote list is the
-            // honest answer, the static options are the fallback, and an expired session or a
-            // throttle says so rather than looking like "no matches".
+        },
+        onFailed: () => {
             results.value = [];
-
-            if (result.failure.kind === "throttled") {
-                throttledUntil = Date.now() + (result.failure.retryAfter ?? DEFAULT_THROTTLE_COOL_OFF_MS);
-            }
-
-            const message = messageFor(result.failure, errors);
-
-            if (message !== undefined) {
-                toast.error(message);
-            }
-        });
-    }
+        },
+    });
 
     watch(term, (search) => {
-        if (timer !== undefined) {
-            clearTimeout(timer);
-            timer = undefined;
-        }
+        clearTimer();
 
         // A search that overtook the first page in flight dropped it as stale, so a clear has no
         // primed page to restore and asks for it again. A first page that failed is asked for
@@ -174,15 +117,14 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
             // request id, and the last results clear so a reopened list never flashes an old
             // search. Under `lazy` there are no static options, so the primed first page is
             // restored from memory.
-            requestId += 1;
+            invalidate();
             results.value = lazy.value && primed.value !== undefined ? primed.value : [];
             loading.value = false;
 
             return;
         }
 
-        loading.value = true;
-        timer = setTimeout(() => fetchNow(search), deps.debounceMs());
+        schedule(search, deps.debounceMs());
     });
 
     // A url that changes under a typed term (a polymorphic picker switching type) invalidates what
@@ -191,12 +133,8 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     watch(
         () => deps.url(),
         (url) => {
-            if (timer !== undefined) {
-                clearTimeout(timer);
-                timer = undefined;
-            }
-
-            requestId += 1;
+            clearTimer();
+            invalidate();
             results.value = [];
             primed.value = undefined;
             openFetched = false;
@@ -207,8 +145,7 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
                 return;
             }
 
-            loading.value = true;
-            timer = setTimeout(() => fetchNow(term.value), deps.debounceMs());
+            schedule(term.value, deps.debounceMs());
         },
     );
 

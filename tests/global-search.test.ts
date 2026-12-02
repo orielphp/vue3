@@ -163,6 +163,29 @@ describe("the request", () => {
     });
 });
 
+describe("the throttle cool-off", () => {
+    it("asks nothing further until Retry-After elapses, and tries again on the next keystroke after", async () => {
+        hoisted.httpGet.mockImplementation(() => Promise.reject({ response: { status: 429, data: "{}", headers: { "retry-after": "30" } } }));
+
+        const wrapper = mountSearch();
+        await search(wrapper, "no");
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("Too many requests"));
+
+        await search(wrapper, "nov");
+        await search(wrapper, "nova");
+
+        expect(hoisted.httpGet, "no request while the cool-off holds").toHaveBeenCalledTimes(1);
+
+        hoisted.httpGet.mockResolvedValue(payload);
+        vi.setSystemTime(Date.now() + 31_000);
+        await search(wrapper, "nova a");
+
+        expect(hoisted.httpGet).toHaveBeenCalledTimes(2);
+    });
+});
+
 describe("the results", () => {
     it("groups results under the resource label and renders details only where they exist", async () => {
         const wrapper = mountSearch();
