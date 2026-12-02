@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Copy, Plus, X } from "@lucide/vue";
 import { computed, inject, provide, ref } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import OrielItemActions from "@/components/items/OrielItemActions.vue";
 import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
@@ -384,19 +384,9 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
         data-slot="oriel-repeater"
         :data-oriel-repeater="name"
         :label-for="false"
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="displayErrors?.[0]"
         :errors="displayErrors"
-        :slots="node.slots"
     >
         <template #control>
         <!--

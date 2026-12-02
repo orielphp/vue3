@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { frameProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielBuilder from "@/components/OrielBuilder.vue";
 import OrielCheckbox from "@/components/OrielCheckbox.vue";
@@ -90,5 +91,39 @@ describe("the shared field prop types reach the runtime declarations", () => {
         expect(declaredProps(OrielSelect)).toContain("optionsUrl");
         expect(declaredProps(OrielRepeater)).toContain("addActionLabel");
         expect(declaredProps(OrielToggle)).toContain("default");
+    });
+});
+
+describe("frameProps (R1-09)", () => {
+    it("reads the eleven frame keys off the props and the node's slots", () => {
+        const slots = { "above-label": [{ type: "text", props: { content: "x" } }] };
+        const props = {
+            label: "L",
+            hiddenLabel: true,
+            inlineLabel: true,
+            required: true,
+            helperText: "H",
+            hint: "h",
+            hintIcon: "i",
+            hintIconTooltip: "t",
+            hintColor: "c",
+            extraFieldWrapperAttributes: { "data-x": "1" },
+            name: "not forwarded",
+            node: { type: "text-input", slots },
+        };
+
+        expect(frameProps(props)).toEqual({
+            label: "L",
+            hiddenLabel: true,
+            inlineLabel: true,
+            required: true,
+            helperText: "H",
+            hint: "h",
+            hintIcon: "i",
+            hintIconTooltip: "t",
+            hintColor: "c",
+            extraFieldWrapperAttributes: { "data-x": "1" },
+            slots,
+        });
     });
 });

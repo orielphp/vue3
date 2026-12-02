@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, markRaw, onBeforeUnmount, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielFileUploadRow, { type FileDescriptor, isImage, linkFor, mimeOf, type Row } from "@/components/fields/OrielFileUploadRow.vue";
 import OrielImageEditor, { type ImageEditorOptions } from "@/components/fields/OrielImageEditor.vue";
@@ -699,20 +699,10 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="displayErrors?.[0]"
         :errors="displayErrors"
         :control-id="inputId"
-        :slots="node?.slots"
     >
         <!--
           The real input sits inside the decorated drop-zone <label>, so its implicit name would

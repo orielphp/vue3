@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { FALLBACKS, ICONS, TABLE_TOOLS } from "@/lib/richToolbarData";
 import { useOrielRichToolbar } from "@/composables/orielRichToolbar";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
@@ -765,20 +765,10 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :control-id="id"
-        :slots="node?.slots"
     >
         <template #control="{ describedBy }">
         <OrielSurfaceAria :element="editor?.view.dom" :described-by="describedBy" :invalid="!!error" />

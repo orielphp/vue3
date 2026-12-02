@@ -19,7 +19,7 @@ import {
 } from "@lucide/vue";
 import type { Component } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
@@ -359,20 +359,10 @@ const { attachingLabel, attachmentError, acceptAttribute, onFileChosen } = useEd
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :control-id="id"
-        :slots="node?.slots"
     >
         <template #control="{ describedBy }">
             <!--

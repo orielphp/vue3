@@ -2,7 +2,7 @@
 import { type Breakpoint, CSS_COLUMNS } from "@/lib/gridClassTables";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 import { computed, ref, useId } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
@@ -172,17 +172,7 @@ function deselectAll(): void {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
-        :slots="node?.slots"
+        v-bind="frameProps(props)"
         :error="errors[0]"
         :errors="displayErrors"
         :control-id="labelId"

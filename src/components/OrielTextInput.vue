@@ -6,7 +6,7 @@ import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 import { formatMasked } from "@/lib/mask";
-import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielAffixProps, type OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -65,21 +65,11 @@ function onMaskedInput(event: Event): void {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :control-id="id"
         :autofocus="autofocus"
-        :slots="node?.slots"
     >
         <template #control="{ describedBy }">
             <OrielAffixes

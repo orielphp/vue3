@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Input } from "@/components/ui/input";
@@ -155,20 +155,10 @@ function onBlur(): void {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :control-id="id"
-        :slots="node?.slots"
     >
         <template #control="{ describedBy }">
             <div class="flex min-w-0 items-center gap-2" data-slot="phone-controls">

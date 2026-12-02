@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielRuleList from "@/components/rulebuilder/OrielRuleList.vue";
 import { useOrielField } from "@/composables/orielForm";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { flattenSignature } from "@/lib/filterParams";
 import type { OrielNode } from "@/protocol";
 import {
@@ -150,18 +150,8 @@ const incompleteCount = computed(() => incompleteRules(draft.value, constraints.
 <template>
     <OrielFieldFrame
         :label-for="false"
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :autofocus="autofocus"
-        :slots="node?.slots"
     >
         <!--
           The tree has no single control, so the group names itself by the frame's label and is

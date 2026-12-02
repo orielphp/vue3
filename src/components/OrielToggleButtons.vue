@@ -5,7 +5,7 @@ import { buttonVariants, type ButtonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOrielField } from "@/composables/orielForm";
 import { surfaceColor } from "@/lib/colorVariant";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { cn } from "@/lib/utils";
 import type { OrielNode } from "@/protocol";
@@ -193,22 +193,12 @@ const gridStyle = computed(() => {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :control-id="labelId"
         :autofocus="autofocus"
         :label-for="false"
-        :slots="node?.slots"
     >
         <!--
           Like a radio group this has no single labelable control, so the frame's label points its

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Copy, X } from "@lucide/vue";
 import { computed, inject, provide, ref, watchEffect } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 import { AlertDialog } from "@/components/ui/alert-dialog";
@@ -396,19 +396,9 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
         data-slot="oriel-builder"
         :data-oriel-builder="name"
         :label-for="false"
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="displayErrors?.[0]"
         :errors="displayErrors"
-        :slots="node.slots"
     >
         <template #control>
         <!--

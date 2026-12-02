@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {useId} from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -39,22 +39,12 @@ function describe(value: string | number | bigint): string | undefined {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :control-id="labelId"
         :autofocus="autofocus"
         :label-for="false"
-        :slots="node?.slots"
     >
         <!--
           A radio group has no single labelable control, so the frame points the label's `for` at

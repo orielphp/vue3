@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { GripVertical, Plus, X } from "@lucide/vue";
 import { computed, ref, useId, watch } from "vue";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -205,20 +205,10 @@ useRevertingSortable(() => (props.reorderable === true ? rowsContainer.value : n
 <template>
     <OrielFieldFrame
         :label-for="false"
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="displayErrors?.[0]"
         :errors="displayErrors"
         :control-id="labelId"
-        :slots="node?.slots"
     >
         <!--
           No single element is this field's control (a variable-length list of row pairs), so the

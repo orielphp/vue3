@@ -1,6 +1,8 @@
+import type { OrielNode } from "@/protocol";
+
 /**
  * The prop sets an adapter shares with its siblings, declared once, so a shared field concern
- * is one edit. Types only: Vue generates the same runtime prop declarations as inline literals.
+ * is one edit. The interfaces are types only: Vue generates the same runtime prop declarations as inline literals.
  * Each adapter still declares its own props.
  *
  * An adapter that declares only some of a set keeps its literal: declaring a prop it never had
@@ -52,4 +54,24 @@ export interface OrielAffixProps {
     suffixIcon?: string;
     prefixIconColor?: string;
     suffixIconColor?: string;
+}
+
+/**
+ * The eleven keys every field adapter hands to `OrielFieldFrame`, read off its own props and node,
+ * so a new frame prop is one edit here. Bound as `v-bind="frameProps(props)"`.
+ */
+export function frameProps(props: OrielFieldProps & { node?: OrielNode }) {
+    return {
+        label: props.label,
+        hiddenLabel: props.hiddenLabel,
+        inlineLabel: props.inlineLabel,
+        required: props.required,
+        helperText: props.helperText,
+        hint: props.hint,
+        hintIcon: props.hintIcon,
+        hintIconTooltip: props.hintIconTooltip,
+        hintColor: props.hintColor,
+        extraFieldWrapperAttributes: props.extraFieldWrapperAttributes,
+        slots: props.node?.slots,
+    };
 }

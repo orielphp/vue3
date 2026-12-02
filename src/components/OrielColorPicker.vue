@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
-import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielAffixProps, type OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
@@ -73,21 +73,11 @@ function onSwatch(event: Event): void {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :control-id="id"
         :autofocus="autofocus"
-        :slots="node?.slots"
     >
         <template #control="{ describedBy }">
             <OrielAffixes

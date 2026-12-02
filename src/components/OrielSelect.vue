@@ -46,7 +46,7 @@ import {
 import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
 import type { ComponentPublicInstance } from "vue";
 import { computed, ref, useId, watch } from "vue";
-import type { OrielAffixProps, OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielAffixProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielTableSelect from "@/components/select/OrielTableSelect.vue";
@@ -515,22 +515,12 @@ const throttledLabel = computed(() => orielErrorMessages().throttled);
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="hasError ? (error ?? 'true') : undefined"
         :errors="errors"
         :control-id="id"
         :autofocus="autofocus"
         :label-for="selectAction === undefined"
-        :slots="node?.slots"
     >
         <template #control="{ describedBy, labelledBy }">
         <!--

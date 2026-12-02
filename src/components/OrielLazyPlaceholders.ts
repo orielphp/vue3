@@ -2,6 +2,7 @@ import type { Component, VNodeChild } from "vue";
 import { h } from "vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Skeleton } from "@/components/ui/skeleton";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielLazyPlaceholder } from "@/lib/lazyComponent";
 import { richToolbarGroups } from "@/lib/richToolbarGroups";
 import type { OrielNode } from "@/protocol";
@@ -13,26 +14,12 @@ import type { OrielNode } from "@/protocol";
  * busy; the label is the real one.
  */
 function frame(node: OrielNode, control: () => VNodeChild): VNodeChild {
-    const props = node.props ?? {};
-
     // The wire props are unknown-typed; the frame reads them as the field adapters do.
+    const props = { ...node.props, node } as OrielFieldProps & { node: OrielNode };
+
     return h(
         OrielFieldFrame as Component,
-        {
-            label: props.label,
-            hiddenLabel: props.hiddenLabel,
-            inlineLabel: props.inlineLabel,
-            required: props.required,
-            helperText: props.helperText,
-            hint: props.hint,
-            hintIcon: props.hintIcon,
-            hintIconTooltip: props.hintIconTooltip,
-            hintColor: props.hintColor,
-            extraFieldWrapperAttributes: props.extraFieldWrapperAttributes,
-            labelFor: false,
-            slots: node.slots,
-            "data-oriel-lazy": node.type,
-        },
+        { ...frameProps(props), labelFor: false, "data-oriel-lazy": node.type },
         { control },
     );
 }

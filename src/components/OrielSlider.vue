@@ -2,7 +2,7 @@
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielSliderControl from "@/components/fields/OrielSliderControl.vue";
 import { useOrielField } from "@/composables/orielForm";
-import type { OrielFieldProps } from "@/lib/fieldProps";
+import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { sliderSeed, type SliderConfig, type SliderValue } from "@/lib/slider";
 import type { OrielNode } from "@/protocol";
 
@@ -54,20 +54,10 @@ function left(): void {
 
 <template>
     <OrielFieldFrame
-        :label="label"
-        :hidden-label="hiddenLabel"
-        :inline-label="inlineLabel"
-        :required="required"
-        :helper-text="helperText"
-        :hint="hint"
-        :hint-icon="hintIcon"
-        :hint-icon-tooltip="hintIconTooltip"
-        :hint-color="hintColor"
-        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        v-bind="frameProps(props)"
         :error="error"
         :errors="errors"
         :label-for="false"
-        :slots="node?.slots"
     >
         <template #control="{ describedBy, labelledBy }">
             <OrielSliderControl
