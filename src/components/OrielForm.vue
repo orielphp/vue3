@@ -1151,10 +1151,9 @@ function divergesFrom(next: OrielNode): boolean {
 // the tree, and Inertia keeps a deep-equal prop's old object, so a rebuild that
 // changed nothing hands this position no new node.
 hold?.keep((next) => {
-    // The position is handed another node, not this form rebuilt: a keyless
-    // form's position gets its neighbour's node when an unkeyed node is added
-    // above it (the tree patches by index). That node is drawn there, and this
-    // form is unmounted.
+    // Another node, not this form rebuilt: a parent that keys its children by
+    // index (childKeys keys them by type and form) can hand this position its
+    // neighbour's node. That node is drawn as it is.
     if (next.type !== "form" || reactiveNameOf(next) !== reactiveNameOf(props.node)) {
         return false;
     }

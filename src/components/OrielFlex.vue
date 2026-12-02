@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
+import { childKeys } from "@/lib/childKeys";
 import { flexClasses, flexItemClasses, rendersNoBox } from "@/lib/gridClasses";
 import type { OrielNode } from "@/protocol";
 
@@ -22,15 +23,19 @@ const props = defineProps<{
 
 // columnSpan and columnStart are not read: a flex child is not a grid item, so they would be
 // inert. columnOrder is read, since CSS order applies to flex items.
-const items = computed(() =>
-    (props.node.children ?? []).map((child) => ({
+const items = computed(() => {
+    const children = props.node.children ?? [];
+    const keys = childKeys(children);
+
+    return children.map((child, index) => ({
         node: child,
+        key: keys[index],
         // A child that renders no box (a hidden field) takes no item wrapper, which would take a
         // slot and add a gap around nothing.
         wrapped: !rendersNoBox(child.type),
         classes: flexItemClasses(child.props?.grow, child.props?.columnOrder),
-    })),
-);
+    }));
+});
 
 // The root carries `data-slot="flex"`, the stable hook for a node's own root: a `.flex`
 // selector names a class, and would match any field rendering `class="flex"` above the row.
@@ -132,7 +137,7 @@ const pinnedStyle = computed(() =>
         <div data-slot="flex" :class="container" :style="pinnedStyle">
             <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
             <template v-else>
-                <template v-for="item in items" :key="item.node.key">
+                <template v-for="item in items" :key="item.key">
                     <div v-if="item.wrapped" :class="item.classes.length > 0 ? item.classes : undefined">
                         <OrielNodeRenderer :node="item.node" />
                     </div>
@@ -145,7 +150,7 @@ const pinnedStyle = computed(() =>
     <div v-else data-slot="flex" :class="container">
         <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
         <template v-else>
-            <template v-for="item in items" :key="item.node.key">
+            <template v-for="item in items" :key="item.key">
                 <div
                     v-if="item.wrapped"
                     :class="item.classes.length > 0 ? item.classes : undefined"

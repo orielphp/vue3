@@ -1,6 +1,7 @@
 import type { Component, PropType, VNodeChild } from "vue";
 import { defineComponent, h, inject, provide, shallowRef, watch } from "vue";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
+import { childKeys } from "@/lib/childKeys";
 import { lazyState, preloadTree } from "@/lib/lazyComponent";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
@@ -179,18 +180,20 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
         componentProps.node = node;
     }
 
-    const toChildVNodes = (children: OrielNode[]) => () =>
-        children
-            .filter((child) => {
-                if (isRenderableNode(child)) {
-                    return true;
-                }
+    const toChildVNodes = (children: OrielNode[]) => () => {
+        const drawn = children.filter((child) => {
+            if (isRenderableNode(child)) {
+                return true;
+            }
 
-                console.warn("[oriel] Ignoring a malformed child node in the tree.");
+            console.warn("[oriel] Ignoring a malformed child node in the tree.");
 
-                return false;
-            })
-            .map((child) => h(OrielNodeRenderer, { node: child, key: child.key }));
+            return false;
+        });
+        const keys = childKeys(drawn);
+
+        return drawn.map((child, index) => h(OrielNodeRenderer, { node: child, key: keys[index] }));
+    };
 
     const slots: Record<string, () => VNodeChild> = {};
 

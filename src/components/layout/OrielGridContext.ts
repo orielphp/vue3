@@ -2,6 +2,7 @@ import type { PropType, VNodeChild } from "vue";
 import { defineComponent, h } from "vue";
 import { columnOrderClasses, columnSpanClasses, columnStartClasses, gridColumnsClasses, rendersNoBox } from "@/lib/gridClasses";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
+import { childKeys } from "@/lib/childKeys";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -30,8 +31,10 @@ export default defineComponent({
         fused: { type: Boolean, default: false },
     },
     setup(props) {
-        return (): VNodeChild =>
-            h(
+        return (): VNodeChild => {
+            const keys = childKeys(props.nodes);
+
+            return h(
                 "div",
                 {
                     "data-slot": props.fused ? "fused-grid" : undefined,
@@ -40,11 +43,13 @@ export default defineComponent({
                         ...gridColumnsClasses(props.columns, props.defaultColumns),
                     ],
                 },
-                props.nodes.map((child) => {
+                props.nodes.map((child, index) => {
+                    const key = keys[index];
+
                     // A child that renders no box (a hidden field) gets no item wrapper, which
                     // would itself be a grid item taking a track and a gap around nothing.
                     if (rendersNoBox(child.type)) {
-                        return h(OrielNodeRenderer, { node: child, key: child.key });
+                        return h(OrielNodeRenderer, { node: child, key });
                     }
 
                     // Span, start and order belong to the grid item rather than the child's root,
@@ -59,10 +64,11 @@ export default defineComponent({
 
                     return h(
                         "div",
-                        { key: child.key, class: item.length > 0 ? item : undefined },
-                        [h(OrielNodeRenderer, { node: child, key: child.key })],
+                        { key, class: item.length > 0 ? item : undefined },
+                        [h(OrielNodeRenderer, { node: child, key })],
                     );
                 }),
             );
+        };
     },
 });
