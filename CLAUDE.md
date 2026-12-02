@@ -17,7 +17,7 @@ If rules 1 to 13 are not loaded (worktree or clone without a sibling oriel), rea
 
 ## Green bar (all pass before any report)
 - `npm test` (Vitest, happy-dom), `npm run typecheck` (vue-tsc, strict), `npm run lint` (ESLint flat config; `ui/**` and `dist/**` ignored).
-- `npm run build`, which chains three dist guards: `check:alias` (no `@/` left in `dist`), `check:classes` (every Tailwind class literal survives into `dist/index.js`, since Tailwind runs in the host) and `check:externals` (no bundled ProseMirror, Tiptap or cropperjs source). CI also checks that no reka-ui source is bundled.
+- `npm run build`, which chains four dist guards: `check:alias` (no `@/` left in `dist`), `check:classes` (every Tailwind class literal survives into `dist/index.js`, since Tailwind runs in the host), `check:externals` (no bundled ProseMirror, Tiptap or cropperjs source) and `check:exports` (`dist/index.d.ts` exports no component the default registry resolves, ADR-0052 D2). CI also checks that no reka-ui source is bundled.
 - A change that affects rendered output needs the playground browser suite green before the session ends: `composer test:browser` in `../oriel-playground`. It gates axe at serious level on every page in both modes (ADR-0009).
 
 ## Continuous integration
