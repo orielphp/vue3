@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Copy, Plus, X } from "@lucide/vue";
-import { computed, inject, provide, ref, useId } from "vue";
+import { computed, inject, provide, ref } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import OrielItemActions from "@/components/items/OrielItemActions.vue";
@@ -8,7 +8,7 @@ import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, type ItemActionOverrides, useItemCollection } from "@/composables/orielItemCollection";
@@ -111,7 +111,6 @@ const addAlignmentClass = computed(() =>
           : "justify-start",
 );
 
-const labelId = useId();
 const field = computed(() => props.name ?? "");
 
 const injectedRegistry = inject(registryKey, undefined);
@@ -381,10 +380,25 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
       several repeaters, and a test needs one anchor per field whatever the item count;
       :has()-based scoping fails on an empty field.
     -->
-    <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-repeater" :data-oriel-repeater="name">
-        <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
+    <OrielFieldFrame
+        data-slot="oriel-repeater"
+        :data-oriel-repeater="name"
+        :label-for="false"
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        :error="displayErrors?.[0]"
+        :errors="displayErrors"
+        :slots="node.slots"
+    >
+        <template #control>
 
         <!--
           `text-foreground` is load-bearing: the Field puts `data-[invalid=true]:text-destructive`
@@ -765,9 +779,6 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
             </Button>
         </div>
 
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="displayErrors" />
-
         <AlertDialog v-model:open="confirmOpen">
             <OrielConfirmDialog
                 :heading="confirmChrome.heading"
@@ -780,5 +791,6 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                 @confirm="confirm"
             />
         </AlertDialog>
-    </Field>
+        </template>
+    </OrielFieldFrame>
 </template>

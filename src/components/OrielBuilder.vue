@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Copy, X } from "@lucide/vue";
-import { computed, inject, provide, ref, useId, watchEffect } from "vue";
+import { computed, inject, provide, ref, watchEffect } from "vue";
 import type { OrielFieldProps } from "@/lib/fieldProps";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import OrielBuilderPicker from "@/components/builder/OrielBuilderPicker.vue";
 import OrielItemActions from "@/components/items/OrielItemActions.vue";
 import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, type ItemActionOverrides, useItemCollection } from "@/composables/orielItemCollection";
@@ -129,7 +129,6 @@ const addAlignmentClass = computed(() =>
           : "justify-start",
 );
 
-const labelId = useId();
 const field = computed(() => props.name ?? "");
 
 const injectedRegistry = inject(registryKey, undefined);
@@ -393,10 +392,25 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
       data-oriel-builder carries the field name, one anchor per field, as data-oriel-repeater
       does.
     -->
-    <Field :data-invalid="displayErrors ? true : undefined" data-slot="oriel-builder" :data-oriel-builder="name">
-        <FieldLabel :id="labelId" :class="hiddenLabel ? 'sr-only' : undefined">
-            {{ label }}<span v-if="required" aria-hidden="true" class="text-destructive"> *</span>
-        </FieldLabel>
+    <OrielFieldFrame
+        data-slot="oriel-builder"
+        :data-oriel-builder="name"
+        :label-for="false"
+        :label="label"
+        :hidden-label="hiddenLabel"
+        :inline-label="inlineLabel"
+        :required="required"
+        :helper-text="helperText"
+        :hint="hint"
+        :hint-icon="hintIcon"
+        :hint-icon-tooltip="hintIconTooltip"
+        :hint-color="hintColor"
+        :extra-field-wrapper-attributes="extraFieldWrapperAttributes"
+        :error="displayErrors?.[0]"
+        :errors="displayErrors"
+        :slots="node.slots"
+    >
+        <template #control>
 
         <!--
           `text-foreground` is load-bearing: the Field above carries
@@ -602,9 +616,6 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
             />
         </div>
 
-        <FieldDescription v-if="helperText">{{ helperText }}</FieldDescription>
-        <FieldError :errors="displayErrors" />
-
         <AlertDialog v-model:open="confirmOpen">
             <OrielConfirmDialog
                 :heading="confirmChrome.heading"
@@ -617,5 +628,6 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                 @confirm="confirm"
             />
         </AlertDialog>
-    </Field>
+        </template>
+    </OrielFieldFrame>
 </template>
