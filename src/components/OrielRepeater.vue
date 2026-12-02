@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Copy, Plus, X } from "@lucide/vue";
-import { computed, inject, provide, ref } from "vue";
+import { computed, type FunctionalComponent, h, inject, provide, ref } from "vue";
 import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import OrielItemActions from "@/components/items/OrielItemActions.vue";
@@ -351,6 +351,60 @@ function cellVerticalAlignmentClass(verticalAlignment: string | undefined): stri
 // rather than guess.
 defineExpose({ precognitionPatterns: () => precognitionPatterns(props.node, field.value) });
 
+type RenderedItem = (typeof renderedItems.value)[number];
+
+// The per item controls the three layouts draw alike, written once. A class lands on the root.
+const ItemReorderControl: FunctionalComponent<{ entry: RenderedItem }> = ({ entry }) => {
+    const position = String(entry.position + 1);
+
+    return h(OrielItemReorder, {
+        kind: "repeater",
+        position: entry.position,
+        count: renderedItems.value.length,
+        grip: showGrip.value,
+        buttons: showMoveButtons.value,
+        disabled: props.disabled === true,
+        reorderLabel: tr("reorder", { position }),
+        moveUpLabel: tr("move_up", { position }),
+        moveDownLabel: tr("move_down", { position }),
+        onMove: (to: number) => move(entry.position, to),
+    });
+};
+
+ItemReorderControl.props = ["entry"];
+
+const ItemCloneDelete: FunctionalComponent<{ entry: RenderedItem; buttonClass?: string }> = ({ entry, buttonClass }) => {
+    const position = String(entry.position + 1);
+    const icon = (control: typeof Copy) => () => h(control, { class: "size-4", "aria-hidden": "true" });
+
+    return [
+        canClone.value
+            ? h(Button, {
+                type: "button",
+                variant: "ghost",
+                size: "icon",
+                class: buttonClass,
+                disabled: props.disabled === true || atMax.value,
+                "aria-label": tr("clone", { position }),
+                onClick: () => guard(props.cloneConfirmation, () => duplicateItem(entry.position), entry.position + 1),
+            }, icon(Copy))
+            : null,
+        props.deletable
+            ? h(Button, {
+                type: "button",
+                variant: "ghost",
+                size: "icon",
+                class: buttonClass,
+                disabled: props.disabled === true || atMin.value,
+                "aria-label": tr("remove", { position }),
+                onClick: () => guard(props.deleteConfirmation, () => removeItem(entry.position), entry.position + 1),
+            }, icon(X))
+            : null,
+    ];
+};
+
+ItemCloneDelete.props = ["entry", "buttonClass"];
+
 const list = ref<HTMLElement | null>(null);
 
 /**
@@ -429,20 +483,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                     :class="[hasItemActions ? 'flex-wrap' : undefined, collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2']"
                     data-slot="oriel-repeater-item-header"
                 >
-                    <OrielItemReorder
-                        v-if="hasReorder"
-                        kind="repeater"
-                        class="-ml-1"
-                        :position="entry.position"
-                        :count="renderedItems.length"
-                        :grip="showGrip"
-                        :buttons="showMoveButtons"
-                        :disabled="disabled === true"
-                        :reorder-label="tr('reorder', { position: String(entry.position + 1) })"
-                        :move-up-label="tr('move_up', { position: String(entry.position + 1) })"
-                        :move-down-label="tr('move_down', { position: String(entry.position + 1) })"
-                        @move="(to: number) => move(entry.position, to)"
-                    />
+                    <ItemReorderControl v-if="hasReorder" class="-ml-1" :entry="entry" />
 
                     <p
                         class="min-w-0 flex-1 text-sm font-medium"
@@ -475,29 +516,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                             <component :is="entry.item.collapsed ? ChevronDown : ChevronUp" class="size-4" aria-hidden="true" />
                         </Button>
 
-                        <Button
-                            v-if="canClone"
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            :disabled="disabled === true || atMax"
-                            :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                            @click="guard(cloneConfirmation, () => duplicateItem(entry.position), entry.position + 1)"
-                        >
-                            <Copy class="size-4" aria-hidden="true" />
-                        </Button>
-
-                        <Button
-                            v-if="deletable"
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            :disabled="disabled === true || atMin"
-                            :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                            @click="guard(deleteConfirmation, () => removeItem(entry.position), entry.position + 1)"
-                        >
-                            <X class="size-4" aria-hidden="true" />
-                        </Button>
+                        <ItemCloneDelete :entry="entry" />
                     </div>
                 </div>
 
@@ -537,20 +556,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                 data-slot="oriel-repeater-item"
                 :data-item-id="entry.item.id"
             >
-                <OrielItemReorder
-                    v-if="hasReorder"
-                    kind="repeater"
-                    class="mt-2.5 h-7"
-                    :position="entry.position"
-                    :count="renderedItems.length"
-                    :grip="showGrip"
-                    :buttons="showMoveButtons"
-                    :disabled="disabled === true"
-                    :reorder-label="tr('reorder', { position: String(entry.position + 1) })"
-                    :move-up-label="tr('move_up', { position: String(entry.position + 1) })"
-                    :move-down-label="tr('move_down', { position: String(entry.position + 1) })"
-                    @move="(to: number) => move(entry.position, to)"
-                />
+                <ItemReorderControl v-if="hasReorder" class="mt-2.5 h-7" :entry="entry" />
 
                 <div class="min-w-0 flex-1" data-slot="oriel-repeater-item-content">
                     <OrielNodeRenderer
@@ -570,31 +576,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                     :on-fire="fireItemAction"
                 />
 
-                <Button
-                    v-if="canClone"
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    class="mt-2"
-                    :disabled="disabled === true || atMax"
-                    :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                    @click="guard(cloneConfirmation, () => duplicateItem(entry.position), entry.position + 1)"
-                >
-                    <Copy class="size-4" aria-hidden="true" />
-                </Button>
-
-                <Button
-                    v-if="deletable"
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    class="mt-2"
-                    :disabled="disabled === true || atMin"
-                    :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                    @click="guard(deleteConfirmation, () => removeItem(entry.position), entry.position + 1)"
-                >
-                    <X class="size-4" aria-hidden="true" />
-                </Button>
+                <ItemCloneDelete :entry="entry" button-class="mt-2" />
             </li>
         </ul>
 
@@ -656,19 +638,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                           gap above a 32px input.
                         -->
                         <td v-if="hasReorder" class="block @xl:table-cell @xl:px-2 @xl:pt-5.5 @xl:pb-2 @xl:align-top">
-                            <OrielItemReorder
-                                kind="repeater"
-                                class="h-7"
-                                :position="entry.position"
-                                :count="renderedItems.length"
-                                :grip="showGrip"
-                                :buttons="showMoveButtons"
-                                :disabled="disabled === true"
-                                :reorder-label="tr('reorder', { position: String(entry.position + 1) })"
-                                :move-up-label="tr('move_up', { position: String(entry.position + 1) })"
-                                :move-down-label="tr('move_down', { position: String(entry.position + 1) })"
-                                @move="(to: number) => move(entry.position, to)"
-                            />
+                            <ItemReorderControl class="h-7" :entry="entry" />
                         </td>
                         <!--
                           A cell can be empty while its header stays: a per-row hidden field is
@@ -712,28 +682,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                                     :disabled="disabled === true"
                                     :on-fire="fireItemAction"
                                 />
-                                <Button
-                                    v-if="canClone"
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    :disabled="disabled === true || atMax"
-                                    :aria-label="tr('clone', { position: String(entry.position + 1) })"
-                                    @click="guard(cloneConfirmation, () => duplicateItem(entry.position), entry.position + 1)"
-                                >
-                                    <Copy class="size-4" aria-hidden="true" />
-                                </Button>
-                                <Button
-                                    v-if="deletable"
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    :disabled="disabled === true || atMin"
-                                    :aria-label="tr('remove', { position: String(entry.position + 1) })"
-                                    @click="guard(deleteConfirmation, () => removeItem(entry.position), entry.position + 1)"
-                                >
-                                    <X class="size-4" aria-hidden="true" />
-                                </Button>
+                                <ItemCloneDelete :entry="entry" />
                             </div>
                         </td>
                     </tr>
