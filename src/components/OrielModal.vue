@@ -101,21 +101,18 @@ const outerRecord = computed(() => (typeof props.node.props?.outerRecord === "st
 // Every row on the path to the action's table inside row modals, which its answer's calls name.
 const outerRows = computed<readonly string[]>(() => (Array.isArray(props.node.props?.outerRecords) ? (props.node.props.outerRecords as string[]) : []));
 const awaitingRecord = computed(() => withheldForm.value && answeredFields.value === undefined);
-const recordFailed = ref(false);
-// Remounts the form, whose mount sends the round trip again.
-const formMount = ref(0);
-
-function retryRecord(): void {
-    recordFailed.value = false;
-    formMount.value++;
-}
+// Declared before the first answer is read, which may close the modal.
+let closeTimer: ReturnType<typeof setTimeout> | undefined;
+let closeScheduled = false;
 
 function onReevaluated(answer: OrielNode | null): void {
     // An answer for another action, or none (no visible action carries this key), leaves the modal
-    // as it was; a modal still waiting for its row's fields has nothing to show instead.
+    // as it was. One still waiting for its row's fields has nothing to show instead and none will
+    // come: the page no longer offers the action for this row, as v5's mountAction unmounts an
+    // action it cannot resolve. A failed round trip never reaches this, so a retry is no answer.
     if (answer === null || answer.key !== props.node.key) {
         if (awaitingRecord.value) {
-            recordFailed.value = true;
+            closeSelf();
         }
 
         return;
@@ -371,9 +368,6 @@ const processing = ref(false);
 // timer is cleared if the modal unmounts first.
 const CLOSE_TRANSITION_MS = 150;
 
-let closeTimer: ReturnType<typeof setTimeout> | undefined;
-let closeScheduled = false;
-
 function requestClose(): void {
     if (closeScheduled) {
         return;
@@ -544,19 +538,13 @@ onMounted(load);
                     <OrielNodeRenderer v-for="(contentNode, index) in modalContent" :key="contentNode.key ?? index" :node="contentNode" />
                 </div>
 
-                <div v-if="awaitingRecord && !recordFailed" class="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
+                <div v-if="awaitingRecord" class="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
                     <LoaderCircle class="size-4 animate-spin" />
                     {{ chrome.loading }}
                 </div>
 
-                <div v-else-if="awaitingRecord" class="flex flex-col items-start gap-3 py-6">
-                    <p class="text-destructive text-sm">{{ chrome.fetchError }}</p>
-                    <Button variant="outline" size="sm" @click="retryRecord">{{ chrome.fetchRetry }}</Button>
-                </div>
-
                 <div v-if="hasForm" v-show="!awaitingRecord" ref="formArea">
                     <OrielForm
-                        :key="formMount"
                         :node="formNode"
                         :action="submitUrl"
                         :method="method"

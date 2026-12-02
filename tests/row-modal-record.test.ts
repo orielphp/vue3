@@ -118,22 +118,56 @@ it("draws the fields the page answers, focuses the first, and names the row on e
     expect(spies.post.mock.calls[1]![1]).toEqual({ [REACTIVE_KEY]: { state: { name: "Apollo 11" }, updated: "name", [REACTIVE_ACTION]: "rename", [REACTIVE_RECORD]: "7" } });
 });
 
-it("shows the fetch error when the page answers nothing, and asks again on retry", async () => {
-    await open(renameNode());
+// The page answers with no scope for the action when it no longer offers it for this row (the row
+// went, or its action is hidden or refused since the page drew). That is an answer, not a failure
+// (a failed round trip never reaches onBeforeUpdate), so a retry could only be answered the same
+// way: v5's mountAction unmounts an action it cannot resolve rather than offering one.
+it("closes when the page answers nothing for its action, rather than offering a retry that cannot succeed", async () => {
+    vi.useFakeTimers();
 
-    respond(null);
-    await nextTick();
+    try {
+        const wrapper = await open(renameNode());
 
-    expect(document.body.textContent).toContain("Could not load.");
-    expect(inputs()).toHaveLength(0);
+        respond(null);
+        await vi.advanceTimersByTimeAsync(300);
 
-    const retry = [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Try again"))!;
+        expect(document.body.textContent).not.toContain("Could not load.");
+        expect(wrapper.emitted("close")).toHaveLength(1);
+        expect(wrapper.emitted("closeAll")).toBeUndefined();
+    } finally {
+        vi.useRealTimers();
+    }
+});
 
-    retry.click();
+it("closes likewise on an answer that names another action, and leaves a modal already showing its fields as it was", async () => {
+    vi.useFakeTimers();
+
+    try {
+        const waiting = await open(renameNode());
+
+        respond({ ...answer(), key: "other" });
+        await vi.advanceTimersByTimeAsync(300);
+
+        expect(waiting.emitted("close")).toHaveLength(1);
+        waiting.unmount();
+    } finally {
+        vi.useRealTimers();
+    }
+
+    // The positive control: a modal that already has its fields keeps them on a later empty answer.
+    spies.post.mockClear();
+    const drawn = await open(renameNode());
+
+    respond(answer());
+    await flushPromises();
+    inputs()[0]!.value = "Apollo 11";
+    inputs()[0]!.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect(spies.post).toHaveBeenCalledTimes(2));
+    respond(null, 1);
     await flushPromises();
 
-    expect(spies.post).toHaveBeenCalledTimes(2);
-    expect(document.body.textContent).toContain("Loading");
+    expect(inputs()).toHaveLength(1);
+    expect(drawn.emitted("close")).toBeUndefined();
 });
 
 it("substitutes the row's raw key into the record, where a url takes it encoded", () => {
