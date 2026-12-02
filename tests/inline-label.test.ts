@@ -7,7 +7,6 @@ import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * `inlineLabel` is one wire prop the server resolved down the tree. The frame turns it into two
@@ -16,8 +15,6 @@ import { installConsoleGuard } from "./console-guard";
  * a positive control.
  */
 describe("a field with an inline label", () => {
-    installConsoleGuard();
-
     const props = { name: "vat", label: "VAT", inlineLabel: true };
 
     it("draws the label in its own column and the control in the other", () => {
@@ -91,8 +88,6 @@ describe("a field with an inline label", () => {
 });
 
 describe("a toggle and a checkbox with an inline label", () => {
-    installConsoleGuard();
-
     it.each([
         ["toggle", OrielToggle, '[data-slot="switch"]'],
         ["checkbox", OrielCheckbox, '[data-slot="checkbox"]'],
@@ -116,8 +111,6 @@ describe("a toggle and a checkbox with an inline label", () => {
 });
 
 describe("a checkbox list with an inline label", () => {
-    installConsoleGuard();
-
     const props = {
         name: "interests",
         label: "Interests",
@@ -166,8 +159,6 @@ describe("a checkbox list with an inline label", () => {
 });
 
 describe("a repeatable entry with an inline label", () => {
-    installConsoleGuard();
-
     const props = { label: "Milestones", inlineLabel: true };
     const slots = { default: "<div data-testid='item'>one</div>" };
 
@@ -208,8 +199,6 @@ describe("a repeatable entry with an inline label", () => {
 });
 
 describe("a checkbox list's extra content slots", () => {
-    installConsoleGuard();
-
     const text = (key: string): OrielNode => ({ type: "text", key, props: { content: key } });
 
     it("renders each position through the frame, label positions with the label and content positions with the control", () => {

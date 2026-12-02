@@ -5,9 +5,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn() } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const BASE_TABLE = {
     id: "members",

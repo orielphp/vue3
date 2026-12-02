@@ -29,6 +29,7 @@ import { OrielShell, registerIcons } from "@/index";
 import type { OrielBreadcrumb } from "@/index";
 import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { consoleSpies } from "./console-guard";
 
 const navigation = {
     groups: [
@@ -38,7 +39,7 @@ const navigation = {
             items: [
                 { label: "Nv Projects", url: "/nv-projects", icon: "folder-kanban", badge: { value: "12" } },
                 { label: "Nv Clients", url: "/nv-clients", badge: { value: "3", color: "warning" } },
-                { label: "Nv Archive", url: "/nv-archive", icon: "no-such-icon" },
+                { label: "Nv Archive", url: "/nv-archive" },
             ],
         },
     ],
@@ -62,7 +63,10 @@ const field = () => document.querySelector<HTMLInputElement>('[data-slot="global
 
 beforeEach(() => {
     document.cookie = "sidebar_state=; max-age=0; path=/";
-    registerIcons({ "layout-dashboard": defineComponent({ render: () => h("svg", { "data-icon": "layout-dashboard" }) }) });
+    registerIcons({
+        "layout-dashboard": defineComponent({ render: () => h("svg", { "data-icon": "layout-dashboard" }) }),
+        "folder-kanban": defineComponent({ render: () => h("svg", { "data-icon": "folder-kanban" }) }),
+    });
 });
 
 afterEach(() => {
@@ -179,13 +183,19 @@ describe("navigation", () => {
         expect(badges.map((badge) => badge.classes().includes("max-md:peer-data-[size=default]/menu-button:top-3"))).toEqual([true, true]);
     });
 
-    it("resolves a registered icon and draws the label's first letter for an unknown or absent one", () => {
+    it("resolves a registered icon and draws the label's first letter for an unknown or absent one", async () => {
         const items = shell().findAll('[data-slot="shell-item"]');
 
         expect(items[0]!.find('[data-icon="layout-dashboard"]').exists()).toBe(true);
         expect(items[0]!.find('[data-slot="shell-item-letter"]').exists()).toBe(false);
         expect(items[2]!.get('[data-slot="shell-item-letter"]').text()).toBe("N");
         expect(items[3]!.get('[data-slot="shell-item-letter"]').text()).toBe("N");
+
+        const unknown = shell({ navigation: [{ items: [{ label: "Nv Archive", url: "/nv-archive", icon: "no-such-icon" }] }] }).get('[data-slot="shell-item"]');
+        await flushPromises();
+        expect(unknown.get('[data-slot="shell-item-letter"]').text()).toBe("N");
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('Unknown icon "no-such-icon"'));
+        consoleSpies.warn.mockClear();
     });
 
     it("keeps the iconless item's letter in the layout when expanded, so its label lines up, and shows it only in the rail", () => {
@@ -928,10 +938,7 @@ describe("script urls in the shell", () => {
     beforeEach(() => {
         hoisted.post.mockClear();
         hoisted.visit.mockClear();
-        vi.spyOn(console, "warn").mockImplementation(() => {});
     });
-
-    afterEach(() => vi.restoreAllMocks());
 
     it("draws a navigation item, the brand and a breadcrumb with a script url as text with no href, beside a real link", () => {
         const view = shell(
@@ -944,7 +951,8 @@ describe("script urls in the shell", () => {
         expect(view.findAll('[data-slot="shell-item"]').map((item) => [item.findAll("span").at(-1)!.text(), item.attributes("href")])).toEqual([["Bad", undefined], ["Good", "/good"]]);
         expect(view.findAll('nav[aria-label="Breadcrumb"] a').map((link) => link.attributes("href"))).toEqual(["/good"]);
         expect(view.get('nav[aria-label="Breadcrumb"]').text()).toContain("Bad crumb");
-        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('navigation item "Bad"'));
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('navigation item "Bad"'));
+        consoleSpies.warn.mockClear();
     });
 
     it("draws a user menu item with a script url with no href", async () => {
@@ -955,6 +963,8 @@ describe("script urls in the shell", () => {
         const items = [...document.querySelectorAll('[data-slot="shell-user-menu-item"]')];
 
         expect(items.map((item) => [item.textContent?.trim(), item.getAttribute("href")])).toEqual([["Evil", null], ["Profile", "/profile"]]);
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('user menu item "Evil"'));
+        consoleSpies.warn.mockClear();
     });
 
     it("runs a stored notification's write but follows no script url after it", async () => {
@@ -968,5 +978,7 @@ describe("script urls in the shell", () => {
         expect(hoisted.post).toHaveBeenLastCalledWith("/n/n1/read", {}, expect.not.objectContaining({ onFinish: expect.anything() }));
         expect(hoisted.visit).not.toHaveBeenCalled();
         expect(document.querySelector('[data-slot="shell-notifications"]')).not.toBeNull();
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('notification action "View"'));
+        consoleSpies.warn.mockClear();
     });
 });

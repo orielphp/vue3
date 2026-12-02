@@ -8,9 +8,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { substituteRowActionKey } from "@/lib/rowActions";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * The reserved row key `_actionUrls`: a row action whose url() closure reads the record carries no

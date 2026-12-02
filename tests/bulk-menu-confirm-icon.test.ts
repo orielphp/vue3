@@ -6,9 +6,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { visit: vi.fn() } }));
 import OrielBulkAction from "@/components/table/OrielBulkAction.vue";
 import OrielTableBulkActionsMenu from "@/components/table/OrielTableBulkActionsMenu.vue";
 import type { OrielNode } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 afterEach(() => {
     document.body.querySelectorAll('[data-slot^="dropdown-menu"], [data-slot^="alert-dialog"]').forEach((node) => node.remove());

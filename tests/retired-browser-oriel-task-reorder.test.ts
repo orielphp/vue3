@@ -9,11 +9,8 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 // Lower homes for properties the playground's OrielTaskReorderTest browser file proved in Chromium.
-
-installConsoleGuard();
 
 function tasksNode(active: boolean): OrielNode {
     return {

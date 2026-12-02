@@ -22,9 +22,6 @@ import { OrielNodeRenderer, useOrielModals } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import { ACTION_SCOPE_PROP, REACTIVE_KEY, REACTIVE_OUTER_RECORD, REACTIVE_OUTER_RECORDS, REACTIVE_RECORD } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const chrome = { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" };
 

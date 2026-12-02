@@ -20,10 +20,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { OrielNodeRenderer, OrielRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 beforeEach(() => {
     hoisted.forms.length = 0;

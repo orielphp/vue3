@@ -19,10 +19,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 const AMOUNT: OrielNode = { type: "currency", props: { name: "amount", label: "Amount", currency: "NZD", locale: "en-NZ", default: "1234.50" } };
 const NOTE: OrielNode = { type: "text-input", props: { name: "note", label: "Note" } };

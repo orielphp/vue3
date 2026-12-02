@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextTick, reactive } from "vue";
 import { useOrielSelection } from "@/composables/orielSelection";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * The selection's query-state signature. A filter's applied `value` is a field-map object, so

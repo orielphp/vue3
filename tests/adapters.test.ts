@@ -7,9 +7,9 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielText from "@/components/OrielText.vue";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 const textNode = (content: string): OrielNode => ({
     type: "text",

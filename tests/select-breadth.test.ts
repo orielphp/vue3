@@ -31,9 +31,6 @@ import type { OrielFormContext } from "@/index";
 import { orielFormKey } from "@/index";
 import OrielSelect from "@/components/OrielSelect.vue";
 import { tolerantPairs } from "@/composables/orielAsyncOptions";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const chrome = {
     search_prompt: "Start typing to search…",

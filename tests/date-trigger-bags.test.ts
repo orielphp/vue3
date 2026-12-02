@@ -8,15 +8,12 @@ import type { OrielFormContext } from "@/index";
 import { orielFormKey } from "@/index";
 import OrielDatePicker from "@/components/OrielDatePicker.vue";
 import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * `extraTriggerAttributes`, the author's raw bag for the button that opens the calendar. It lives
  * on the vendored trigger only: a native picker draws no such button, and the field wrapper keeps
  * its own bag.
  */
-
-installConsoleGuard();
 
 function withForm(initial: Record<string, unknown>) {
     const values = reactive<Record<string, unknown>>({ ...initial });

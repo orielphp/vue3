@@ -10,11 +10,8 @@ vi.mock("@inertiajs/vue3", () => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { Select, SelectItem } from "@/components/ui/select";
-import { installConsoleGuard } from "./console-guard";
 
 // Lower homes for properties the playground's OrielUsersTest browser file proved in Chromium.
-
-installConsoleGuard();
 
 function tableNode(props: Record<string, unknown>): OrielNode {
     return {

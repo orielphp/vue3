@@ -7,14 +7,14 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { actionSizeClass, limitWords, overlapClass, ringClass, sizeClass, weightClass } from "@/lib/displayTuners";
 import { accessibleName, visibleText } from "./accessible-name";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
 // The display tuners. The class lookups are literal tables (an interpolated class does not survive
 // the host's scan of the built dist), the copy button is the one shared clipboard mechanism, and
 // the stacked image row paints by DOM order.
 
 describe("the literal class tables", () => {
-    const spies = installConsoleGuard();
+    const spies = consoleSpies;
 
     it("maps every weight in the wire vocabulary", () => {
         expect(
@@ -104,8 +104,6 @@ describe("the literal class tables", () => {
 });
 
 describe("OrielTableCell text tuners", () => {
-    installConsoleGuard();
-
     function cell(column: Record<string, unknown>, value: unknown, extra: Record<string, unknown> = {}) {
         return mount(OrielTableCell, { props: { column: column as never, value, ...extra } });
     }
@@ -173,8 +171,6 @@ describe("OrielTableCell text tuners", () => {
 });
 
 describe("OrielTableCell copyable text", () => {
-    installConsoleGuard();
-
     function copyableCell(column: Record<string, unknown>, value: unknown) {
         return mount(OrielTableCell, {
             props: {
@@ -272,8 +268,6 @@ describe("OrielTableCell copyable text", () => {
 });
 
 describe("OrielTableCell stacked images", () => {
-    installConsoleGuard();
-
     const column = {
         key: "avatars",
         type: "image",
@@ -350,8 +344,6 @@ describe("OrielTableCell stacked images", () => {
 });
 
 describe("OrielTextEntry tuners", () => {
-    installConsoleGuard();
-
     it("declares the tuners so the renderer does not filter them off the wire", () => {
         const node: OrielNode = {
             type: "text-entry",
@@ -386,8 +378,6 @@ describe("OrielTextEntry tuners", () => {
 });
 
 describe("OrielRepeatableEntry grid and containment", () => {
-    installConsoleGuard();
-
     function repeatable(props: Record<string, unknown>): OrielNode {
         return {
             type: "repeatable-entry",
@@ -463,8 +453,6 @@ describe("OrielRepeatableEntry grid and containment", () => {
  * pass a single-class check.
  */
 describe("display size typing", () => {
-    installConsoleGuard();
-
     function iconCell(size?: string) {
         return mount(OrielTableCell, {
             props: {

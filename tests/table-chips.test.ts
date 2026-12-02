@@ -8,9 +8,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { useOrielTableState } from "@/composables/orielTableState";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const ROLE_FILTER = {
     name: "role",

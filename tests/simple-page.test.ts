@@ -14,10 +14,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import { h } from "vue";
 import { OrielSimplePage, type OrielEnvelope } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import { loadFixture } from "./fixtures";
-
-installConsoleGuard();
 
 const ENVELOPE: OrielEnvelope = { protocol: 1, schema: { type: "text", props: { content: "The form" } } };
 

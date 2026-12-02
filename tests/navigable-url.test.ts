@@ -22,6 +22,15 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { tolerantGroups } from "@/composables/orielGlobalSearch";
 import { isScriptUrl, navigableUrl } from "@/lib/navigableUrl";
+import { consoleSpies } from "./console-guard";
+
+// A refused url warns in development, naming its member: the allowance, asserted where it is expected.
+const refused = (member: string) => `${member} was given a script url`;
+
+function expectWarnings(...messages: string[]): void {
+    expect(consoleSpies.warn.mock.calls.map((call) => String(call[0]))).toEqual(messages.map((message) => expect.stringContaining(message)));
+    consoleSpies.warn.mockClear();
+}
 
 const draw = (node: OrielNode) => mount(OrielNodeRenderer, { props: { node } });
 
@@ -32,7 +41,6 @@ beforeEach(() => {
 
     vi.stubGlobal("open", hoisted.open);
     vi.spyOn(window.location, "assign").mockImplementation(hoisted.assign);
-    vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -87,8 +95,9 @@ describe("isScriptUrl", () => {
         expect(navigableUrl("javascript:once()", 'action "Go"')).toBeUndefined();
         expect(navigableUrl("javascript:once()", 'action "Go"')).toBeUndefined();
 
-        expect(console.warn).toHaveBeenCalledOnce();
-        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('action "Go"'));
+        expect(consoleSpies.warn).toHaveBeenCalledOnce();
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('action "Go"'));
+        consoleSpies.warn.mockClear();
     });
 });
 
@@ -103,6 +112,8 @@ describe("url actions", () => {
         expect(hoisted.visit).not.toHaveBeenCalled();
         expect(hoisted.open).not.toHaveBeenCalled();
         expect(hoisted.assign).not.toHaveBeenCalled();
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('action "Go"'));
+        consoleSpies.warn.mockClear();
 
         await draw(action({ url: "/docs" })).get("button").trigger("click");
         await draw(action({ url: "https://example.com/docs", urlInNewTab: true })).get("button").trigger("click");
@@ -128,6 +139,7 @@ describe("table urls", () => {
         await rows[1]!.get("td").trigger("click");
         expect(hoisted.visit).not.toHaveBeenCalled();
         expect(hoisted.open).not.toHaveBeenCalled();
+        expectWarnings(refused("recordUrl"));
     });
 
     it("draws a column url and a per record cell url with a script scheme as plain cells", () => {
@@ -139,6 +151,7 @@ describe("table urls", () => {
         );
 
         expect(wrapper.findAll('[data-slot="table-cell-link"]').map((link) => link.attributes("href"))).toEqual(["/home/1"]);
+        expectWarnings(refused('column "name"'), refused('column "site"'));
     });
 });
 
@@ -160,6 +173,7 @@ describe("global search", () => {
 
         expect(groups[0]!.results.map((result) => result.title)).toEqual(["Good"]);
         expect(groups[0]!.results[0]!.actions).toEqual([{ label: "Ship", action: "/orders/2/ship" }, { label: "Open", url: "/orders/2/edit" }]);
+        expectWarnings(refused('global search result "Bad"'), refused('global search action "Evil"'), refused('global search action "Ship"'), "returned 2 malformed entries");
     });
 });
 
@@ -174,12 +188,14 @@ describe("links drawn from a node", () => {
 
         expect(draw({ type: "stat", props: { label: "Open", value: "12", url: "data:text/html,x" } }).find("a").exists()).toBe(false);
         expect(draw({ type: "stat", props: { label: "Open", value: "12", url: "/open" } }).get("a").attributes("href")).toBe("/open");
+        expectWarnings(refused('entry "Site"'), refused('stat "Open"'));
     });
 
     it("draws a sub navigation item with a script url with no href", () => {
         const wrapper = draw({ type: "sub-navigation", props: { items: [{ label: "Bad", url: "javascript:alert(1)" }, { label: "Good", url: "/good" }] } });
 
         expect(wrapper.findAll('[data-slot="sub-navigation-item"]').map((item) => [item.text(), item.attributes("href")])).toEqual([["Bad", undefined], ["Good", "/good"]]);
+        expectWarnings(refused('sub navigation item "Bad"'));
     });
 
     it("draws no cancel link for a script cancelUrl, and one for a real url", () => {
@@ -187,5 +203,6 @@ describe("links drawn from a node", () => {
 
         expect(draw(form("javascript:history.back()")).find('[data-slot="form-cancel"]').exists()).toBe(false);
         expect(draw(form("/projects")).get('[data-slot="form-cancel"]').attributes("href")).toBe("/projects");
+        expectWarnings(refused("form cancelUrl"));
     });
 });

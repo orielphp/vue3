@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrielTable from "@/components/OrielTable.vue";
 import { resetUnknownContainerWarnings } from "@/lib/layoutColumns";
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * Columns-layout mode as a second rendering mode at the table level, and the three features that
@@ -39,8 +38,6 @@ function layoutProps(overrides: Record<string, unknown> = {}) {
 beforeEach(() => resetUnknownContainerWarnings());
 
 describe("the mode switch", () => {
-    installConsoleGuard();
-
     it("renders a record list and no table element at all", () => {
         const wrapper = mount(OrielTable, { props: layoutProps() });
 
@@ -81,8 +78,6 @@ describe("the mode switch", () => {
 });
 
 describe("the layout row's text size", () => {
-    installConsoleGuard();
-
     // v5's TextColumn defaults to TextSize::Small, so a layout row's cells read at text-sm, as a table's do.
     it("draws its cells at the table's text-sm, in a list and as cards", () => {
         for (const card of [false, true]) {
@@ -95,8 +90,6 @@ describe("the layout row's text size", () => {
 });
 
 describe("the author's row class", () => {
-    installConsoleGuard();
-
     it("rides the layout row the record renders as, and only that one", () => {
         const wrapper = mount(OrielTable, { props: layoutProps({ rows: [{ ...ROWS[0], _class: "bg-amber-50" }, ROWS[1]] }) });
         const rows = wrapper.findAll('[data-slot="table-layout-row"]');
@@ -107,8 +100,6 @@ describe("the author's row class", () => {
 });
 
 describe("the column manager, suppressed", () => {
-    installConsoleGuard();
-
     // Asserted rather than omitted: "the chrome happens not to render" and "the chrome cannot
     // render" are different guarantees. The server refuses toggleable() in this mode, so this
     // covers a hand-written envelope that carries one.
@@ -150,8 +141,6 @@ describe("the column manager, suppressed", () => {
 });
 
 describe("the sort control", () => {
-    installConsoleGuard();
-
     it("renders the select pair when a column in the tree is sortable", () => {
         const wrapper = mount(OrielTable, {
             props: layoutProps({
@@ -191,8 +180,6 @@ describe("the sort control", () => {
 });
 
 describe("selection and actions", () => {
-    installConsoleGuard();
-
     const withBulk = layoutProps({
         toolbarActions: [{ type: "bulk-action", props: { label: "Mark read", action: "/read" } }],
     });
@@ -227,8 +214,6 @@ describe("selection and actions", () => {
 });
 
 describe("the anchor, descended", () => {
-    installConsoleGuard();
-
     it("anchors the first eligible text descendant and nests nothing inside it", () => {
         const wrapper = mount(OrielTable, {
             props: layoutProps({ rows: ROWS.map((row) => ({ ...row, _url: `/inbox/${row._key}` })) }),
@@ -362,8 +347,6 @@ describe("editable children and tolerance", () => {
 });
 
 describe("the collapsible container", () => {
-    installConsoleGuard();
-
     const withPanel = layoutProps({
         columns: [
             { type: "split", children: [{ key: "title" }] },

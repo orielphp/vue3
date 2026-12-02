@@ -3,15 +3,12 @@ import { describe, expect, it } from "vitest";
 import { nextTick, reactive } from "vue";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * The tab error behaviours and the section's open state, retired from the playground browser suite
  * (tests/Browser/OrielLayoutTest.php). The tree mirrors the profile form: Dates, Preferences,
  * Expertise, with the failing field in the third tab.
  */
-
-installConsoleGuard();
 
 const field = (name: string): OrielNode => ({
     type: "text-input",

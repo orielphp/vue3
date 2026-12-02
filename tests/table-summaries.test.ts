@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielTableSummary from "@/components/table/OrielTableSummary.vue";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
 // The footer summary region. Values arrive keyed by column and the renderer resolves the heading's
 // colspan against the current visible order, because the server's construction guard sees only the
@@ -43,7 +43,7 @@ function cellCounts(wrapper: ReturnType<typeof summary>): number[] {
 }
 
 describe("OrielTableSummary", () => {
-    const spies = installConsoleGuard();
+    const spies = consoleSpies;
 
     it("renders one footer row per summary row, in wire order", () => {
         const wrapper = summary();
@@ -156,8 +156,6 @@ describe("OrielTableSummary", () => {
 });
 
 describe("OrielTable summary region", () => {
-    installConsoleGuard();
-
     const tableProps = {
         id: "projects",
         columns: COLUMNS,
@@ -194,8 +192,6 @@ describe("OrielTable summary region", () => {
 // kept while the group is folded, and absent for a run the server gave none (a group continuing
 // onto the next page).
 describe("per-group summary rows (ADR-0097)", () => {
-    installConsoleGuard();
-
     function grouped(overrides: Record<string, unknown> = {}) {
         return mount(OrielTable, {
             props: {

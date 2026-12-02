@@ -7,9 +7,6 @@ import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { collectFieldNames, useConcealedErrors } from "@/composables/orielConcealedErrors";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry } from "@/registry";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /*
  * A form must never silently hide a validation failure. This is the mechanism's own unit surface,

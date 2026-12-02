@@ -12,9 +12,6 @@ vi.mock("@inertiajs/vue3", () => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // buttonGroup() draws the group's actions inline as one segmented toolbar, as v5's
 // ActionGroup::toEmbeddedHtml() does, with no dropdown trigger.

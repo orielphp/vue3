@@ -4,13 +4,10 @@ import { ref } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielColumnManager from "@/components/table/OrielColumnManager.vue";
 import type { TableTr } from "@/lib/tableTranslations";
-import { installConsoleGuard } from "./console-guard";
 
 // The column manager's nested list: a group is one entry with its toggleable members beneath it,
 // and its checkbox moves every one of them at once, v5's toggleGroup() with its mixed state. Both
 // surfaces portal to the body, so they are mounted attached and read from the document.
-installConsoleGuard();
-
 const tr: TableTr = (_key, fallback) => fallback;
 const attached: { unmount: () => void }[] = [];
 

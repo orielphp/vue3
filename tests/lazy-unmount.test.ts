@@ -51,6 +51,7 @@ vi.mock("nouislider", () => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
+import { consoleSpies } from "./console-guard";
 import { describeWithFixtures, loadFixture } from "./fixtures";
 
 afterEach(() => {
@@ -76,7 +77,6 @@ describeWithFixtures.each([
     // Nor throws: a continuation that ran on and failed on a detached element
     // builds nothing too, and Vue only warns about the error.
     it("builds nothing, and throws nothing, when it unmounts before its library has loaded", async () => {
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>(fixture) }, attachTo: document.body });
 
         wrapper.unmount();
@@ -84,15 +84,21 @@ describeWithFixtures.each([
         await new Promise((resolve) => setTimeout(resolve, 0));
 
         expect(hoisted.created[kind]).toBe(0);
-        expect(warn.mock.calls.flat().map(String).join(" ")).not.toContain("Unhandled error");
-
-        warn.mockRestore();
+        expect(consoleSpies.warn.mock.calls.flat().map(String).join(" ")).not.toContain("Unhandled error");
+        consoleSpies.warn.mockClear();
     });
 
     it("builds its instance once the library has loaded, while mounted", async () => {
-        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>(fixture) }, attachTo: document.body });
+        const node = loadFixture<OrielNode>(fixture);
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
 
         await vi.waitFor(() => expect(hoisted.created[kind]).toBe(1));
+
+        // The chart fixture carries an interval outside any region, which the poller says it ignores.
+        if (JSON.stringify(node).includes('"pollingInterval"')) {
+            expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining("Ignoring a polling interval"));
+            consoleSpies.warn.mockClear();
+        }
 
         wrapper.unmount();
     });

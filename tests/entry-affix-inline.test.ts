@@ -2,7 +2,6 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * A text entry's suffix follows its value, as v5's formatted state "1.0 days" reads, rather than
@@ -10,8 +9,6 @@ import { installConsoleGuard } from "./console-guard";
  * between them (positive control).
  */
 describe("a text entry's affixes", () => {
-    installConsoleGuard();
-
     it("hug the value instead of spanning the box", () => {
         const node: OrielNode = { type: "text-entry", props: { label: "Days requested", value: "1.0", suffix: " days" } };
         const affixes = mount(OrielNodeRenderer, { props: { node } }).find('[data-slot="affixes"]');

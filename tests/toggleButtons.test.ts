@@ -4,9 +4,6 @@ import { describe, expect, it } from "vitest";
 import type { OrielFormContext } from "@/index";
 import { orielFormKey } from "@/index";
 import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // The lightweight OrielFormContext stub the other adapter suites use, duplicated locally by
 // convention. Every assertion reads the model value the field would submit rather than DOM

@@ -303,7 +303,13 @@ describe("the rich editor's columns tool (OrielRichTailTest)", () => {
 
         expect(html(editor)).toContain("oriel-grid");
 
-        editor.commands.setTextSelection(editor.state.doc.content.size - 8);
+        let inside = 0;
+        editor.state.doc.descendants((node, position) => {
+            if (node.isText && node.text === "a") {
+                inside = position + 1;
+            }
+        });
+        editor.commands.setTextSelection(inside);
         await flushPromises();
 
         expect(button("Delete columns").getAttribute("aria-disabled")).toBeNull();

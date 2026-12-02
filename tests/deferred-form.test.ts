@@ -86,9 +86,6 @@ import { OrielNodeRenderer } from "@/index";
 import { createOrielDeferredRegistry, orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey } from "@/composables/orielPage";
 import { FORM_SCOPE_PROP, REACTIVE_FORM, REACTIVE_KEY } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * A layout container deferred inside a page form, renderer half. The property under test is the

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive } from "vue";
+import { defineComponent, h, reactive } from "vue";
 
 const hoisted = vi.hoisted(() => ({ post: vi.fn(), forms: [] as Array<Record<string, unknown>> }));
 
@@ -39,7 +39,7 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 import type { OrielNode } from "@/index";
-import { OrielNodeRenderer } from "@/index";
+import { OrielNodeRenderer, registerIcons } from "@/index";
 import { FORM_SCOPE_PROP, REACTIVE_KEY } from "@/protocol";
 
 /**
@@ -64,7 +64,8 @@ beforeEach(() => {
     hoisted.post.mockReset();
     hoisted.post.mockImplementation((_url: string, _body: unknown, options: Visit) => options.onStart?.());
     hoisted.forms.length = 0;
-    document.body.innerHTML = "";
+    // The Open product item action's icon, which the playground's app registers.
+    registerIcons({ "external-link": defineComponent({ render: () => h("svg") }) });
 });
 
 describe("the order form's reactive answer for a row added on the client", () => {

@@ -1,14 +1,11 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
-import { installConsoleGuard } from "./console-guard";
 
 // A boolean icon column answers `null` for a row with no value, and that cell draws nothing:
 // no icon and no announced text.
 
 describe("an icon cell with no value", () => {
-    installConsoleGuard();
-
     const cell = (value: unknown) => mount(OrielTableCell, { props: { column: { key: "verified", type: "icon" }, value } });
 
     it("draws no icon and announces nothing for null", () => {
@@ -28,8 +25,6 @@ describe("an icon cell with no value", () => {
 
 // v5 draws a text column's icon() beside its state only, so a blank cell stays blank.
 describe("a text cell with a static icon and no value", () => {
-    installConsoleGuard();
-
     const cell = (value: unknown) => mount(OrielTableCell, { props: { column: { key: "email", type: "text", icon: "mail" }, value } });
 
     it.each([null, ""])("draws no icon for %j", (value) => {
@@ -43,8 +38,6 @@ describe("a text cell with a static icon and no value", () => {
 
 // v5 draws a badge column's pill around a state only, so a blank cell draws no empty pill.
 describe("a badge cell with no value", () => {
-    installConsoleGuard();
-
     const cell = (value: unknown) => mount(OrielTableCell, { props: { column: { key: "status", type: "text", badge: true, color: "success" }, value } });
 
     it.each([null, "", { value: "", color: "danger", badge: true }])("draws no pill for %j", (value) => {

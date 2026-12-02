@@ -5,13 +5,10 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn(), visit: vi.fn() }, us
 
 import OrielTable from "@/components/OrielTable.vue";
 import { accessibleName } from "./accessible-name";
-import { installConsoleGuard } from "./console-guard";
 
 // A row whose eligible cells are all blank still draws its record link on the first of them, an
 // anchor with nothing in it. A resource's list sends each row's record title as `_label` (v5's
 // getRecordTitle()), which names that anchor.
-installConsoleGuard();
-
 const PAGINATION = { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10] };
 
 function anchors(rows: Array<{ _key: string } & Record<string, unknown>>) {

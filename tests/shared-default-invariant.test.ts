@@ -20,10 +20,7 @@ vi.mock("@inertiajs/vue3", async () => {
 import { OrielNodeRenderer } from "@/index";
 import { rowFromNodes } from "@/lib/itemFields";
 import type { OrielNode } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 /**
  * No resolved default is ever the wire node's own object: written by reference, every row added

@@ -20,10 +20,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 /**
  * A `$set` into a field inside an item (`items.1.unit_price`) reaches the rows the form holds. The

@@ -10,9 +10,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import { orielEnvelopePropKey, orielRegionNameKey } from "@/composables/orielPage";
 import { useOrielTableState } from "@/composables/orielTableState";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 type TableState = ReturnType<typeof useOrielTableState>;
 

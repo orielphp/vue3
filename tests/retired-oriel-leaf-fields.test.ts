@@ -4,15 +4,12 @@ import { nextTick, reactive } from "vue";
 import type { OrielFormContext } from "@/index";
 import { orielFormKey } from "@/index";
 import OrielPhone from "@/components/OrielPhone.vue";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * The phone field's submitted value, retired from the playground browser suite
  * (tests/Browser/OrielLeafFieldsTest.php). The form value is what the submit posts, so the
  * assertions read it rather than the DOM. NZ is the default, as on the playground's contact form.
  */
-
-installConsoleGuard();
 
 const COUNTRIES = [
     { value: "AU", label: "Australia", dial: "+61" },

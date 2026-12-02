@@ -51,9 +51,6 @@ vi.mock("@inertiajs/vue3", () => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const TRANSLATIONS = {
     next: "Next",

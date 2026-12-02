@@ -60,9 +60,6 @@ import { createOrielDeferredRegistry, orielDeferredKey, type OrielDeferredRegist
 import { orielEnvelopePropKey } from "@/composables/orielPage";
 import { FORM_SCOPE_PROP, REACTIVE_FORM, REACTIVE_KEY } from "@/protocol";
 import { createDefaultRegistry, registryKey } from "@/registry";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * The renderer half of per-form scope: a page form asks for itself alone and draws the answer at

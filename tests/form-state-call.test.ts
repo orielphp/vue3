@@ -22,9 +22,6 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { ARGUMENTS_KEY } from "@/composables/orielAction";
 import { REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * An action of a page form running its closure on the page's call route posts the form's state, as

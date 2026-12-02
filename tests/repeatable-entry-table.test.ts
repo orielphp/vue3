@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * `tableColumns` switches the presentation of an already-expanded repeatable and nothing else. The

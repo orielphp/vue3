@@ -56,12 +56,11 @@ import type { StubForm } from "./oriel-form-stub";
 import { activeOrielPolls } from "@/composables/orielPoll";
 import { type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import { accessibleName, visibleText } from "./accessible-name";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 import { describeWithFixtures, fixtureFiles, loadFixture } from "./fixtures";
 import { supportCssSupports } from "./slider-support";
 
 
-const consoleSpies = installConsoleGuard();
 
 /**
  * A recording stand-in for the page's deferred-loading registry, so a withheld fixture mounts as

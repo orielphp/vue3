@@ -18,9 +18,9 @@ vi.mock("@inertiajs/vue3", () => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { useOrielTableState } from "@/composables/orielTableState";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 const ROLE_FILTER = {
     name: "role",

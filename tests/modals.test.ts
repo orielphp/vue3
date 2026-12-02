@@ -31,9 +31,9 @@ import { OrielModalHost, useOrielModals } from "@/index";
 import { resolvePrefillData, resolvePrefillUrl } from "@/composables/orielModals";
 import { resetEffectBookkeeping } from "@/lib/effects";
 import { forgetClosedNotifications, resetNotificationBookkeeping, shouldShowNotification } from "@/lib/notifications";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 function editNode(label = "Edit"): OrielNode {
     return { type: "action", props: { label, action: "/x" }, children: [{ type: "text-input", props: { name: "n" } }] };

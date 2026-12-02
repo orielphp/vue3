@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { surfaceColor, textColor } from "@/lib/colorVariant";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 describe("surfaceColor", () => {
     it("returns the default variant with no override for an unset color", () => {

@@ -39,9 +39,6 @@ import { OrielModalHost, useOrielModals } from "@/index";
 import { resolveBulkPrefillUrl } from "@/composables/orielModals";
 import OrielBulkAction from "@/components/table/OrielBulkAction.vue";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const modals = useOrielModals();
 

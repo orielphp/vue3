@@ -17,9 +17,6 @@ vi.mock("@inertiajs/vue3", () => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // The playground profile's `deadline` field, as its page declares it.
 const deadline: OrielNode = {

@@ -27,14 +27,11 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielNode } from "@/index";
 import { OrielModalHost, OrielNodeRenderer, useOrielModals } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 // Lower homes for the selection properties the playground's OrielCustomDataTest,
 // OrielTableCompletionsTest and OrielUsersTest browser files proved in Chromium: what the table
 // keeps selected across a page change and a completed bulk action, the request a bulk action then
 // sends, and a refused bulk form modal.
-
-installConsoleGuard();
 
 const modals = useOrielModals();
 

@@ -20,9 +20,6 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielNode } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const chrome = {
     close: "Close",

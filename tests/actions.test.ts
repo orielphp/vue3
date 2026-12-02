@@ -13,9 +13,9 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import OrielAction from "@/components/OrielAction.vue";
 import type { OrielNode } from "@/index";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 // An action receives its raw wire node, so its props arrive under node.props rather than as flat
 // component props.

@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import OrielImageEntry from "@/components/OrielImageEntry.vue";
 import { imageLengthStyle } from "@/lib/displayTuners";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
 // An image column carries `size` when both axes share a length, and imageWidth and imageHeight when
 // they differ. The cell draws each declared axis, and an undeclared width is automatic.
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 const IMAGE = { value: "/a.png", alt: "Ada" };
 

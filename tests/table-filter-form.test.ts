@@ -5,13 +5,10 @@ import OrielTableFilterSchema from "@/components/table/OrielTableFilterSchema.vu
 import OrielTableFilters from "@/components/table/OrielTableFilters.vue";
 import type { FilterFields, TableFilterState } from "@/composables/orielTableState";
 import type { TableTr } from "@/lib/tableTranslations";
-import { installConsoleGuard } from "./console-guard";
 
 // The filter form body and the standalone form context a schema filter renders through. Mounted
 // directly: OrielTableFilters and OrielTableFilterSchema drive their whole surface off callback
 // props, so a bare mount exercises the same wiring the popover, a modal or an inline block drives.
-installConsoleGuard();
-
 const tr: TableTr = (_key, fallback) => fallback;
 
 const ROLE_FILTER: TableFilterState = {

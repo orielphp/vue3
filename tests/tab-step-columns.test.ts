@@ -2,9 +2,6 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const text = (content: string): OrielNode => ({ type: "text", props: { content } });
 

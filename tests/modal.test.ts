@@ -39,9 +39,6 @@ import type { OrielNode } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
 import { DialogContent } from "@/components/ui/dialog";
 import { SheetContent } from "@/components/ui/sheet";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const chrome = { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" };
 

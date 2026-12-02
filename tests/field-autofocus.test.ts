@@ -7,9 +7,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 }));
 
 import { OrielNodeRenderer, type OrielNode } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // Every field v5's own view gives `autofocus` to (forms/src/Components/*.php reading isAutofocused()).
 const FIELDS: Record<string, OrielNode> = {

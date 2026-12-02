@@ -25,10 +25,7 @@ import type { OrielEnvelope, OrielNode } from "@/index";
 import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer } from "@/index";
 import type { OrielModalContext } from "@/composables/orielModals";
 import { orielModalKey } from "@/composables/orielModals";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 const CONTACT_FORM: OrielNode = {
     type: "form",

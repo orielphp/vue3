@@ -21,10 +21,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 // A resource page form's v5 form actions (ADR-0160): "Create & create another" names itself in the
 // body so the page returns to an empty create form, and Cancel is a link to the list.

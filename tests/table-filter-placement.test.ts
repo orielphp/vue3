@@ -8,9 +8,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get }, usePage: () =>
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const RECENT = { name: "recent", label: "Recent signups", type: "base" };
 const ROLE = {

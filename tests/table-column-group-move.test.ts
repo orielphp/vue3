@@ -9,7 +9,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 
 import OrielTable from "@/components/OrielTable.vue";
 import { type ManagerColumn, useColumnManager } from "@/composables/orielColumnManager";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * Moving a whole column group as one block. The manager's order stays a flat list of keys with
@@ -17,8 +16,6 @@ import { installConsoleGuard } from "./console-guard";
  * group with no new field; the top level of the reorder run is its stops, an ungrouped column or a
  * group's drawn members together.
  */
-
-installConsoleGuard();
 
 const tr = (_key: string, fallback: string) => fallback;
 const columns: ManagerColumn[] = [{ key: "a" }, { key: "b" }, { key: "c" }, { key: "d" }, { key: "e" }];

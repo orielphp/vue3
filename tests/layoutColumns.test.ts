@@ -6,6 +6,7 @@ import {
     type LayoutNode,
     resetUnknownContainerWarnings,
 } from "@/lib/layoutColumns";
+import { consoleSpies } from "./console-guard";
 import { isRecordLinkEligible, recordLinkColumnKey } from "@/lib/recordLink";
 import { splitClasses, stackClasses } from "@/lib/gridClasses";
 
@@ -55,7 +56,7 @@ describe("flattening (L2: children are the unit)", () => {
     });
 
     it("skips an unknown container whole, and warns once rather than per row", () => {
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const warn = consoleSpies.warn;
         const nodes = [split(text("title"), { type: "carousel", children: [text("hidden")] })];
 
         // Twice, as two rows would: the flattened list is stable and the
@@ -66,20 +67,18 @@ describe("flattening (L2: children are the unit)", () => {
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.mock.calls[0]![0]).toContain("carousel");
 
-        warn.mockRestore();
+        warn.mockClear();
     });
 
     it("excludes an unknown container's children so the anchor cannot land on an unrendered cell", () => {
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-
         // The only TEXT column hides inside the unknown container. If flatten
         // included it, recordLinkColumnKey would anchor a cell that never
         // renders and the row would silently lose its link.
         const nodes = [split(image("avatar"), { type: "carousel", children: [text("title")] })];
 
         expect(recordLinkColumnKey(flattenLayoutColumns(nodes))).toBe("avatar");
-
-        vi.restoreAllMocks();
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining("carousel"));
+        consoleSpies.warn.mockClear();
     });
 });
 

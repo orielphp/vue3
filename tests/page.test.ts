@@ -29,9 +29,8 @@ import OrielPage from "@/components/OrielPage";
 import { markOrielVisit } from "@/composables/orielDeferred";
 import OrielRenderer from "@/components/OrielRenderer";
 import { createDefaultRegistry } from "@/registry";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const consoleSpies = installConsoleGuard();
 
 const TEXT_ENVELOPE: OrielEnvelope = {
     protocol: 1,

@@ -15,9 +15,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
-installConsoleGuard();
 function item(index: string): OrielNode {
     return { type: "repeater-item", children: [{ type: "text-input", props: { name: `checklist_items.${index}.body`, label: "Body" } }] };
 }

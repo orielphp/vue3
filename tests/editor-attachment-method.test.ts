@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 // must reach the request. A multipart body is sent as POST with Laravel's `_method` spoof, since
 // PHP parses no multipart body on a real PUT, PATCH or DELETE.
 const hoisted = vi.hoisted(() => {
-    function anything(calls: "self" | "false" = "self"): unknown {
+    function anything(calls: "self" | "false" = "self", own: Record<string, unknown> = {}): unknown {
         const target = function () {};
         const proxy: unknown = new Proxy(target, {
-            get: (_target, key) => (key === "then" ? undefined : proxy),
+            get: (_target, key) => (key === "then" ? undefined : typeof key === "string" && key in own ? own[key] : proxy),
             apply: () => (calls === "false" ? false : proxy),
             construct: () => proxy as object,
         });
@@ -16,14 +16,18 @@ const hoisted = vi.hoisted(() => {
         return proxy;
     }
 
+    const Instance = (calls: "self" | "false" = "self", own: () => Record<string, unknown> = () => ({})) =>
+        class {
+            constructor() {
+                return anything(calls, own()) as object;
+            }
+        };
+
     return {
         anything,
-        Instance: (calls: "self" | "false" = "self") =>
-            class {
-                constructor() {
-                    return anything(calls) as object;
-                }
-            },
+        Instance,
+        // The surface the rich editor labels is a real element, which a callable proxy is not.
+        richEditor: Instance("false", () => ({ view: { dom: document.createElement("div") } })),
     };
 });
 
@@ -33,7 +37,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
     return { ...actual, usePage: () => ({ props: {} }) };
 });
 vi.mock("easymde", () => ({ default: hoisted.Instance() }));
-vi.mock("@tiptap/core", () => ({ Editor: hoisted.Instance("false"), Node: hoisted.anything(), Mark: hoisted.anything(), Extension: hoisted.anything(), mergeAttributes: hoisted.anything() }));
+vi.mock("@tiptap/core", () => ({ Editor: hoisted.richEditor, Node: hoisted.anything(), Mark: hoisted.anything(), Extension: hoisted.anything(), mergeAttributes: hoisted.anything() }));
 vi.mock("@tiptap/starter-kit", () => ({ StarterKit: hoisted.anything() }));
 vi.mock("@tiptap/extensions", () => ({ Placeholder: hoisted.anything() }));
 vi.mock("@tiptap/extension-subscript", () => ({ Subscript: hoisted.anything() }));

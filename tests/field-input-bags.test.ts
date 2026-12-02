@@ -5,7 +5,6 @@ vi.mock("@inertiajs/vue3", () => ({ usePage: () => ({ props: {} }) }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * `extraInputAttributes`, the author's raw bag for the control a field draws. Each adapter owns its
@@ -13,8 +12,6 @@ import { installConsoleGuard } from "./console-guard";
  * the wrapper keeps its own bag, and the author's key beats the adapter's own, the control's `id`
  * included.
  */
-
-installConsoleGuard();
 
 const BAG = { "data-testid": "the-control", onfocus: "void 0", class: "author-class" };
 

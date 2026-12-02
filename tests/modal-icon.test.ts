@@ -9,9 +9,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // modalIcon() and modalIconColor() (ADR-0160): the icon in the header of a confirmation and of a
 // form modal, coloured by modalIconColor(), else the action's colour, else primary, as in v5.

@@ -6,9 +6,8 @@ import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
 import { tagSurfaceClass } from "@/lib/colorVariant";
 import { tagSplitDelimiter } from "@/lib/tagSplit";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const consoleSpies = installConsoleGuard();
 
 function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });

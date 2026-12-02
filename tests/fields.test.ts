@@ -8,9 +8,6 @@ import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextInput from "@/components/OrielTextInput.vue";
 import OrielToggle from "@/components/OrielToggle.vue";
 import { Select } from "@/components/ui/select";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 function makeContext() {
     const values: Record<string, unknown> = {};

@@ -2,9 +2,6 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 describe("the checklist key-value entry with nothing recorded", () => {
     it("draws its own placeholder", () => {

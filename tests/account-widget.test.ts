@@ -7,9 +7,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 }));
 
 import { OrielNodeRenderer, type OrielNode } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // The name is the reader's own data: drawn as text, never as markup, beside a plain name's positive control.
 it("draws a name holding markup as text", () => {

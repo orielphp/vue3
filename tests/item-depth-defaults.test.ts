@@ -20,10 +20,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer, useOrielField } from "@/index";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 /**
  * A compound field's empty value at depth is the same empty value it seeds at top level. The

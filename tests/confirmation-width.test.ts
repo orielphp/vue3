@@ -8,9 +8,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const mounted: Array<ReturnType<typeof mount>> = [];
 

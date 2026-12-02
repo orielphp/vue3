@@ -41,9 +41,6 @@ vi.mock("@inertiajs/vue3", () => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { FORM_SCOPE_PROP, REACTIVE_KEY } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * A page form's reactive answer reaching a repeater's rows the way a resource page draws it: the

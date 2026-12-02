@@ -19,10 +19,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 /**
  * v5's dashboard filters form (ADR-0161 member 1): a live GET form under a state path visits the

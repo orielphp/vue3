@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { columnSpanClasses, gridColumnsClasses } from "@/lib/gridClasses";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 // The literal class tables: every wire shape maps to classes that exist verbatim in source, and so
 // in dist, where the host's Tailwind @source scan finds them.

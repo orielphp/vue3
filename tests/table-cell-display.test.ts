@@ -4,14 +4,14 @@ import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { alignWrapClasses } from "@/lib/entryDisplay";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
 // The table cell renderer. A cell is a scalar for a plain text column and a structured object when
 // the column carries a per-record decoration or is a non-text type; the column type drives the
 // renderer, and an unknown type falls back to text.
 
 describe("OrielTableCell", () => {
-    const spies = installConsoleGuard();
+    const spies = consoleSpies;
 
     type Col = {
         key: string;
@@ -193,8 +193,6 @@ describe("OrielTableCell", () => {
 });
 
 describe("OrielTable column alignment and wrap", () => {
-    installConsoleGuard();
-
     it("applies alignment and wrap classes to the cell element", () => {
         const node: OrielNode = {
             type: "table",

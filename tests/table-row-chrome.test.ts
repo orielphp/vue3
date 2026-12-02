@@ -7,10 +7,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({ ...(await importOriginal
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import { stubXhr } from "./xhr-stub";
-
-installConsoleGuard();
 
 // The row chrome. Which rows carry the stripe is a rule the renderer owns entirely (the wire says
 // only that striping is on), so every assertion reads the pattern off the rendered rows, and each

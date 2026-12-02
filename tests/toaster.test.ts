@@ -27,6 +27,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import OrielToaster from "@/components/OrielToaster.vue";
 import { resetNotificationBookkeeping } from "@/lib/notifications";
+import { consoleSpies } from "./console-guard";
 
 // Let vue-sonner settle: the vendored Toaster subscribes on mount and appends
 // toasts to a reactive list, which renders on the following ticks.
@@ -259,6 +260,8 @@ describe("the ADR-0035 notification fields", () => {
         const toasts = renderedToasts();
         expect(toasts).toHaveLength(1);
         expect(toasts[0]!.getAttribute("data-type")).toBe("success");
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('Unknown icon "not-a-real-icon"'));
+        consoleSpies.warn.mockClear();
 
         wrapper.unmount();
     });

@@ -35,9 +35,6 @@ import { defineComponent, h } from "vue";
 import { orielRegionNameKey } from "@/composables/orielPage";
 import { useOrielModals } from "@/composables/orielModals";
 import type { StubForm } from "./oriel-form-stub";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const chrome = { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" };
 

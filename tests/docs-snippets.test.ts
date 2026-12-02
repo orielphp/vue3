@@ -6,9 +6,6 @@ import { describe, expect, it } from "vitest";
 import { computed, defineComponent, h, inject, provide } from "vue";
 import type { OrielEnvelope, OrielFormContext, OrielNode } from "@/index";
 import { createDefaultRegistry, OrielRenderer, orielFormKey, useOrielField } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const envelope = (schema: OrielNode): OrielEnvelope => ({ protocol: 1, schema });
 

@@ -8,13 +8,10 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer, registerIcons } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 // Lower homes for properties the playground's OrielProjectsTest browser file proved in Chromium,
 // on the project list's own columns: the name carrying the row link, the owner's per-cell url()
 // and the archive column's confirming cell action.
-
-installConsoleGuard();
 
 const PROJECTS_TABLE = {
     id: "projects",

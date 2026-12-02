@@ -8,9 +8,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { confirmationSlots, type RowActionNode, substituteOuterRows, substituteRowActionKey } from "@/lib/rowActions";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /*
  * Core ADR-0170 amendment: every action of a table drawn inside a row's modal is called with the key

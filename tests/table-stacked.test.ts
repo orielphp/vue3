@@ -3,15 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielTableContentHeader from "@/components/table/OrielTableContentHeader.vue";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * stackedOnMobile(): below sm each row draws as a block of label and value pairs and the header
  * row's controls move above the body, while from sm up the table is the table it always was. The
  * viewport is stubbed through `matchMedia`, so every test names the width it draws at.
  */
-
-installConsoleGuard();
 
 type Listener = () => void;
 

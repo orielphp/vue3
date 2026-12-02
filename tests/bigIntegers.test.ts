@@ -15,10 +15,7 @@ import { tolerantPairs } from "@/composables/orielAsyncOptions";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { getJson, sendJson } from "@/lib/nonVisit";
 import { consumeOptionResults, registerOptionResult, resetOptionResults, type CreatedOptionPair } from "@/lib/optionResults";
-import { installConsoleGuard } from "./console-guard";
 import { settle, stubXhr } from "./xhr-stub";
-
-installConsoleGuard();
 
 /**
  * With the host's `preserve_big_integers` on, Inertia revives an integer past 2^53 in a page prop

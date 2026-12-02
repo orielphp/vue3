@@ -14,9 +14,6 @@ vi.mock("@inertiajs/vue3", () => ({
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import type { OrielNode } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 beforeEach(() => {
     visit.mockReset();

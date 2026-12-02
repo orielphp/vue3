@@ -10,9 +10,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const TABLE_PROPS = {
     id: "members",

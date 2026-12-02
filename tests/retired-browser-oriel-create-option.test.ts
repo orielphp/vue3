@@ -24,10 +24,7 @@ vi.mock("@inertiajs/vue3", async () => {
 import type { OrielNode } from "@/index";
 import { OrielModalHost, useOrielModals } from "@/index";
 import { CREATED_OPTION_TOKEN_KEY, resetOptionResults } from "@/lib/optionResults";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 const shared = reactive({ oriel: { createdOptions: [] as unknown[], updatedOptions: [] as unknown[], effects: [] as unknown[] } });
 hoisted.page = { props: shared };

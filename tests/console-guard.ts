@@ -7,26 +7,25 @@ export interface ConsoleSpies {
 }
 
 /**
- * Fails any test that lets an unasserted console.warn or console.error
- * escape (including Vue's own dev warnings). Tests that expect a warning
- * must assert it, then mockClear() the spy.
+ * The spies of the running test. Installed for every file by tests/setup.ts, which fails any test
+ * that lets an unasserted console.warn or console.error escape (including Vue's own dev warnings).
+ * A test that expects a warning asserts it, then calls mockClear() on the spy, which is the named
+ * allowance: the assertion says what is allowed.
  */
-export function installConsoleGuard(): ConsoleSpies {
-    const spies = {} as ConsoleSpies;
+export const consoleSpies = {} as ConsoleSpies;
 
+export function installConsoleGuard(): void {
     beforeEach(() => {
-        spies.warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        spies.error = vi.spyOn(console, "error").mockImplementation(() => {});
+        consoleSpies.warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        consoleSpies.error = vi.spyOn(console, "error").mockImplementation(() => {});
     });
 
     afterEach(() => {
-        const warnCalls = spies.warn.mock.calls;
-        const errorCalls = spies.error.mock.calls;
+        const warnCalls = consoleSpies.warn.mock.calls;
+        const errorCalls = consoleSpies.error.mock.calls;
         vi.restoreAllMocks();
 
         expect(warnCalls, "unexpected console.warn calls").toEqual([]);
         expect(errorCalls, "unexpected console.error calls").toEqual([]);
     });
-
-    return spies;
 }

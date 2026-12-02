@@ -14,9 +14,6 @@ import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // disableOptionWhen(): core flags a disabled option `disabled: true` on its pair. Each assertion
 // pairs the disabled option with an enabled one beside it, and reads the submitted value where

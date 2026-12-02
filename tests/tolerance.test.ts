@@ -4,9 +4,9 @@ import { defineComponent, h, ref } from "vue";
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { createDefaultRegistry, OrielNodeRenderer, OrielRenderer, SUPPORTED_PROTOCOL } from "@/index";
 import { registryKey } from "@/registry";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 afterEach(() => {
     vi.unstubAllEnvs();

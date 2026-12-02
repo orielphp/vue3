@@ -14,9 +14,8 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import OrielRegion from "@/components/OrielRegion";
 import { createDefaultRegistry, registryKey } from "@/registry";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const consoleSpies = installConsoleGuard();
 
 function textNode(content: string, key?: string): OrielNode {
     return { type: "text", props: { content }, ...(key !== undefined ? { key } : {}) };

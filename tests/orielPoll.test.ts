@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computed, defineComponent, h, nextTick, provide, ref } from "vue";
 import { orielRegionsKey } from "@/composables/orielPage";
 import { mount } from "@vue/test-utils";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
 const hoisted = vi.hoisted(() => ({
     reload: vi.fn<(options: Record<string, unknown>) => void>(),
@@ -12,7 +12,7 @@ vi.mock("@inertiajs/vue3", () => ({ router: { reload: hoisted.reload, on: () => 
 
 const { activeOrielPolls, supersedeOrielPolls, useOrielPoll } = await import("@/composables/orielPoll");
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 /**
  * The poll is a request on a timer, so the request is the property under test rather than any DOM:

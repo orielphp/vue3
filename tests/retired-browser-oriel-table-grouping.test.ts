@@ -9,11 +9,8 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { Select, SelectItem } from "@/components/ui/select";
 import OrielTableGroupControl from "@/components/table/OrielTableGroupControl.vue";
-import { installConsoleGuard } from "./console-guard";
 
 // Lower homes for properties the playground's OrielTableGroupingTest browser file proved in Chromium.
-
-installConsoleGuard();
 
 const GROUP_OPTIONS = [
     { value: "status", label: "Status" },

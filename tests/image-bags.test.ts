@@ -8,14 +8,11 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 import OrielTable from "@/components/OrielTable.vue";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * `extraImgAttributes`, the author's raw bag for the <img> itself. It is not the cell's bag and not
  * the entry wrapper's, so every reach below carries its opposite on the sibling element.
  */
-
-installConsoleGuard();
 
 const PAGINATION = { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] };
 const BAG = { "data-testid": "avatar-img", onerror: "void 0", class: "author-class", style: "outline: 2px solid red" };

@@ -109,9 +109,9 @@ vi.mock("cropperjs", () => ({
 }));
 
 import OrielImageEditor, { type ImageEditorOptions } from "@/components/fields/OrielImageEditor.vue";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 interface FakeCanvas {
     width: number;

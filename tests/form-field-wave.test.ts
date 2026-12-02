@@ -11,9 +11,6 @@ import OrielKeyValue from "@/components/OrielKeyValue.vue";
 import OrielRadio from "@/components/OrielRadio.vue";
 import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import { RadioGroup } from "@/components/ui/radio-group";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });

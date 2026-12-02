@@ -9,9 +9,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get }, usePage: () =>
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 function mountTable(savedViews: Record<string, unknown>, extra: Record<string, unknown> = {}) {
     return mount(OrielNodeRenderer, {

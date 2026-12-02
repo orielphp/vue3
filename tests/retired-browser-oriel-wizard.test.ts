@@ -25,11 +25,8 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import type { OrielNode } from "@/index";
 import OrielModal from "@/components/OrielModal.vue";
-import { installConsoleGuard } from "./console-guard";
 
 // Lower home for the dismissal the playground's OrielWizardTest browser file proved in Chromium.
-
-installConsoleGuard();
 
 const chrome = {
     close: "Close",

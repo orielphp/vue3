@@ -2,7 +2,6 @@ import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computed, defineComponent, h } from "vue";
 import { relativePhrase, useOrielRelativeTime } from "@/composables/orielRelativeTime";
-import { installConsoleGuard } from "./console-guard";
 
 // The server sends both the rendered phrase and the instant. First paint is the server's phrase
 // verbatim (a v5-identical first render, no hydration mismatch); the client takes over on mount
@@ -39,8 +38,6 @@ const Pair = defineComponent({
 });
 
 describe("relativePhrase", () => {
-    installConsoleGuard();
-
     it.each([
         ["2026-07-31T11:59:59Z", "1 second ago"],
         ["2026-07-31T12:00:00Z", "now"],
@@ -74,8 +71,6 @@ describe("relativePhrase", () => {
 });
 
 describe("useOrielRelativeTime", () => {
-    installConsoleGuard();
-
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(NOW);

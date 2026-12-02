@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { substituteRowActionKey } from "@/lib/rowActions";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * The reserved row key `_actionProps` (ADR-0160): a row action whose label, icon, tooltip, color or

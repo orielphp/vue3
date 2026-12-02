@@ -50,10 +50,7 @@ import { OrielNodeRenderer } from "@/index";
 import OrielRegion from "@/components/OrielRegion";
 import { orielRegionsKey } from "@/composables/orielPage";
 import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 const SAVABLE: OrielNode = {
     type: "form",

@@ -8,15 +8,12 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 
 import OrielTable from "@/components/OrielTable.vue";
 import { useColumnManager } from "@/composables/orielColumnManager";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * Column groups, v5's ColumnGroup: a header row above the leaf headings, one cell per run of the
  * drawn columns. The leaf list is untouched, so the run is read off the column manager's one
  * derivation of what is on screen, and the group's own breakpoint flags are one more input to it.
  */
-
-installConsoleGuard();
 
 type Listener = () => void;
 

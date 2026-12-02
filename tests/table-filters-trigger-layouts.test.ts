@@ -7,9 +7,6 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { PopoverContent } from "reka-ui";
 import { filtersHasTrigger, type FiltersLayout } from "@/lib/filterFormClasses";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const TABLE = {
     id: "members",

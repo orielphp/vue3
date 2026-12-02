@@ -23,9 +23,6 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { orielRegionNameKey } from "@/composables/orielPage";
 import { FORM_SCOPE_PROP, REACTIVE_FORM as FORM_MEMBER, REACTIVE_KEY, REACTIVE_REGION } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * A form inside a region is not in the envelope: its nodes travel in the sibling `regions.<name>`

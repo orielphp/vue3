@@ -27,11 +27,10 @@ import OrielTextInput from "@/components/OrielTextInput.vue";
 import { lineFieldPlaceholder } from "@/components/OrielLazyPlaceholders";
 import { lazyComponent, lazyState } from "@/lib/lazyComponent";
 import { registryKey } from "@/registry";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 import { LAZY_TYPES } from "./lazy-components";
 import type { StubForm } from "./oriel-form-stub";
 
-const consoleSpies = installConsoleGuard();
 
 /** A chunk this test answers by hand, standing in for the network. */
 function chunk(component: Component) {

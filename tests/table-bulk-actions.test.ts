@@ -11,9 +11,9 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { fireOrielBulkAction } from "@/composables/orielAction";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const spies = installConsoleGuard();
+const spies = consoleSpies;
 
 // Each table mounts a portalled bulk-actions menu; unmount between tests so a
 // prior test's still-open menu never shadows the next one's portalled items.

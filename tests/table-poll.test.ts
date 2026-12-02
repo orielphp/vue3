@@ -14,9 +14,6 @@ import { OrielNodeRenderer } from "@/index";
 import { orielRegionNameKey } from "@/composables/orielPage";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { useOrielTableState } from "@/composables/orielTableState";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * The renderer half of the table poll. The property under test is the request, never anything

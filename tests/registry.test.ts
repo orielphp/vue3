@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 import { defineComponent, h } from "vue";
 import type { OrielEnvelope, OrielNode } from "@/index";
 import { createDefaultRegistry, createRegistry, OrielRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const textNode = (content: string): OrielNode => ({
     type: "text",

@@ -6,7 +6,6 @@ const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.visit }, usePage: () => ({ props: {} }) }));
 
 import OrielTable from "@/components/OrielTable.vue";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * A column's own raw attribute bags: `extraHeaderAttributes` on its heading cell and
@@ -14,8 +13,6 @@ import { installConsoleGuard } from "./console-guard";
  * is that the bag's names reach the element; what the renderer keeps for itself is the identity the
  * reorder code and the row click read.
  */
-
-installConsoleGuard();
 
 const ROWS = [
     { _key: "1", name: "Ada", plan: "Pro" },

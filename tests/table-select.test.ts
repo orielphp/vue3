@@ -12,10 +12,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import { describeWithFixtures, loadFixture } from "./fixtures";
-
-installConsoleGuard();
 
 function filled(mutate: (table: Record<string, unknown>) => void = () => undefined): OrielNode {
     const node = loadFixture<OrielNode>("nodes/select-modal-table-filled.json");

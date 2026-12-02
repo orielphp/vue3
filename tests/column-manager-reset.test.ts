@@ -2,14 +2,11 @@ import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import OrielColumnManager from "@/components/table/OrielColumnManager.vue";
 import type { TableTr } from "@/lib/tableTranslations";
-import { installConsoleGuard } from "./console-guard";
 
 // Where the column manager's reset paints: Header is the default on both resets, Footer moves it
 // beneath the toggles after Apply, and the modal always puts it in its footer after Apply, as v5's
 // does. The surfaces portal to the body, so they are mounted attached and read from the document
 // in DOM order.
-installConsoleGuard();
-
 const tr: TableTr = (_key, fallback) => fallback;
 const attached: { unmount: () => void }[] = [];
 

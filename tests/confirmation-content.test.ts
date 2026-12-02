@@ -12,9 +12,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { ACTION_SCOPE_PROP } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const mounted: Array<ReturnType<typeof mount>> = [];
 const spies = {} as { post: MockInstance<typeof router.post>; visit: MockInstance<typeof router.visit> };

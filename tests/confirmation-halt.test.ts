@@ -11,9 +11,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { visit: (...args: unknown[]) => vis
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import type { OrielNode } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const HALTED: { props: Record<string, unknown> } = { props: { errors: {}, oriel: { halted: true } } };
 const DONE: { props: Record<string, unknown> } = { props: { errors: {}, oriel: {} } };

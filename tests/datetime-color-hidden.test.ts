@@ -37,10 +37,7 @@ import {
     toNativeDateTime,
     toStorage,
 } from "@/lib/temporalFields";
-import { installConsoleGuard } from "./console-guard";
 import type { StubForm } from "./oriel-form-stub";
-
-installConsoleGuard();
 
 function makeContext(initial: Record<string, unknown> = {}) {
     const values = reactive<Record<string, unknown>>({ ...initial });

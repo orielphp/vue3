@@ -11,9 +11,6 @@ vi.mock("@inertiajs/vue3", () => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { useOrielCalendarTuners } from "@/composables/orielCalendarTuners";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /*
  * Four of the five tuners are derivations rather than forwards, so the derivation itself is

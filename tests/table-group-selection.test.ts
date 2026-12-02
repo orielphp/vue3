@@ -7,9 +7,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // The group checkbox selects its whole group across every page, from the keys the server sends on
 // the descriptor; selectGroupsOnly() leaves the group checkboxes and row checkboxes; groupsOnly()

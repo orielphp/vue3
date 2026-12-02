@@ -8,9 +8,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { orielModalKey } from "@/composables/orielModals";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * The header region is chrome outside the row model, so the interesting cases are where the row

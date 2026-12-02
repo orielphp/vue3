@@ -3,12 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import OrielTableFilters from "@/components/table/OrielTableFilters.vue";
 import type { TableFilterState } from "@/composables/orielTableState";
 import type { TableTr } from "@/lib/tableTranslations";
-import { installConsoleGuard } from "./console-guard";
 
 // A filter's cell in the filters form grid: v5's columnSpan(), sent only when it differs from the
 // type's default (one cell, or the whole row for a query builder).
-installConsoleGuard();
-
 const tr: TableTr = (_key, fallback) => fallback;
 
 function cellClasses(filters: TableFilterState[]): Record<string, string[]> {

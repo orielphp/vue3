@@ -71,9 +71,6 @@ vi.mock("@/lib/nonVisit", async (importOriginal) => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * A container bound to a relation names its fields under the relation (`team.name`), and Inertia's

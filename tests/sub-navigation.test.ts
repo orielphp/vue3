@@ -2,7 +2,6 @@ import { mount } from "@vue/test-utils";
 import { expect, it, vi } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import { describeWithFixtures, loadFixture } from "./fixtures";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
@@ -12,8 +11,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 
     return { ...actual, Link: defineComponent({ props: { href: String }, setup: (props, { slots, attrs }) => () => h("a", { ...attrs, href: props.href }, slots.default?.()) }) };
 });
-
-installConsoleGuard();
 
 /** v5's record sub navigation (core ADR-0167): three positions, the current page marked. */
 describeWithFixtures("a record page's sub navigation", () => {

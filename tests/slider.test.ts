@@ -17,10 +17,8 @@ vi.mock("vue-sonner", () => ({ toast: { warning: vi.fn(), error: vi.fn(), succes
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { sameSliderValue, sliderOptions, sliderSeed, sliderState } from "@/lib/slider";
-import { installConsoleGuard } from "./console-guard";
 import { supportCssSupports } from "./slider-support";
 
-installConsoleGuard();
 supportCssSupports();
 
 afterEach(() => {

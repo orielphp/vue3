@@ -13,15 +13,12 @@ import { OrielNodeRenderer } from "@/index";
 import { Select, SelectItem } from "@/components/ui/select";
 import OrielTableFilters from "@/components/table/OrielTableFilters.vue";
 import OrielTableSortControl from "@/components/table/OrielTableSortControl.vue";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * The notifications reader's client half, retired from the playground browser suite
  * (tests/Browser/OrielNotificationsTest.php): the request each control makes, and the
  * disclosure's visibility. The tree mirrors what App\Tables\NotificationsTable sends.
  */
-
-installConsoleGuard();
 
 const ROWS = [
     {

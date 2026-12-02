@@ -8,9 +8,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { accessibleName, visibleText } from "./accessible-name";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * The reserved row key `_recordAction` (ADR-0160): a click on the row fires the named row action,

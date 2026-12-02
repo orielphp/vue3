@@ -15,9 +15,6 @@ vi.mock("@inertiajs/vue3", async () => {
 import type { OrielNode } from "@/index";
 import OrielForm from "@/components/OrielForm.vue";
 import OrielModal from "@/components/OrielModal.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const chrome = { close: "Close", loading: "Loading", fetchError: "Could not load.", fetchRetry: "Try again" };
 

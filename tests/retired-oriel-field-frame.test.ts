@@ -3,15 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
 import OrielTextInput from "@/components/OrielTextInput.vue";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * Two field frame properties retired from the playground browser suite
  * (tests/Browser/OrielFieldFrameTest.php): a failing field described by its helper text AND its
  * error, and an after-label node drawn in the label row of a plain text input.
  */
-
-installConsoleGuard();
 
 function failing(name: string, message: string): OrielFormContext {
     return {

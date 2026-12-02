@@ -21,9 +21,8 @@ import {
 import { orielEnvelopePropKey, orielRegionNameKey } from "@/composables/orielPage";
 import { useOrielPoll } from "@/composables/orielPoll";
 import { useOrielTableState } from "@/composables/orielTableState";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const consoleSpies = installConsoleGuard();
 
 /**
  * The renderer half of deferred loading. The server answers a follow-up the same way however it

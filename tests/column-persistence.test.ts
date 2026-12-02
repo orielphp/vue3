@@ -26,9 +26,6 @@ import { OrielNodeRenderer } from "@/index";
 import { type ManagerColumn, type PersistedState, useColumnManager } from "@/composables/orielColumnManager";
 import { columnStateSender } from "@/lib/columnPersistence";
 import type { TableTr } from "@/lib/tableTranslations";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const tr: TableTr = (_key, fallback) => fallback;
 const COLUMNS: ManagerColumn[] = [{ key: "name" }, { key: "email", toggleable: true }, { key: "plan", toggleable: true }];

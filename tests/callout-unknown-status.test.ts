@@ -2,9 +2,8 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const consoleSpies = installConsoleGuard();
 
 /**
  * The PHP builder refuses a status outside danger, info, success and warning, so no fixture can

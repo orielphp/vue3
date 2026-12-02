@@ -6,7 +6,6 @@ import OrielTable from "@/components/OrielTable.vue";
 import { useColumnManager } from "@/composables/orielColumnManager";
 import { drawnLayoutNodes, isOffScreen, offScreenColumnKeys, type Breakpoint } from "@/lib/breakpoints";
 import type { LayoutNode } from "@/lib/layoutColumns";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * Breakpoint hiding, `hiddenFrom()` and `visibleFrom()`: a column the reader's viewport takes off
@@ -14,8 +13,6 @@ import { installConsoleGuard } from "./console-guard";
  * the reader's toggle stay what they were. The viewport is stubbed through `matchMedia`, so every
  * test names the width it draws at.
  */
-
-installConsoleGuard();
 
 type Listener = () => void;
 

@@ -2,7 +2,6 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import { isRecordLinkEligible, recordLinkColumnKey } from "@/lib/recordLink";
-import { installConsoleGuard } from "./console-guard";
 
 // The colour swatch. Two divergences from v5 are under test because v5 omits both: the ring (a
 // #ffffff swatch is invisible on a light table and #0a0a0a in dark) and the accessible name.
@@ -19,8 +18,6 @@ function colourCell(column: Record<string, unknown>, cell: unknown) {
 }
 
 describe("colour swatch", () => {
-    installConsoleGuard();
-
     it("paints the colour as an inline background", () => {
         const swatch = colourCell({}, { value: "#f59e0b", label: "#f59e0b" }).find("[data-slot='table-color']");
 
@@ -70,8 +67,6 @@ describe("colour swatch", () => {
 });
 
 describe("copyable swatch", () => {
-    installConsoleGuard();
-
     beforeEach(() => {
         vi.unstubAllGlobals();
     });

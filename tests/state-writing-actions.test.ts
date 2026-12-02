@@ -28,9 +28,6 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { REACTIVE_CALL, REACTIVE_KEY } from "@/protocol";
 import { orielItemActionKey } from "@/composables/orielItemAction";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 /**
  * Actions whose closure writes form state: the click is the form's reactive round trip naming the

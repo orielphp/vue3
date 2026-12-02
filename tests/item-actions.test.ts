@@ -40,10 +40,7 @@ import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
 import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import type { OrielNode } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
 import { describeWithFixtures, loadFixture } from "./fixtures";
-
-installConsoleGuard();
 
 const ACTIONS: OrielNode[] = [
     { type: "action", key: "send-invite", props: { label: "Send invite", action: "/members/invite", color: "gray", arguments: "sealed-1" } },

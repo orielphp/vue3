@@ -9,15 +9,12 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { Select, SelectItem } from "@/components/ui/select";
 import OrielTableGroupControl from "@/components/table/OrielTableGroupControl.vue";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * Turning a namespaced report's grouping off, retired from the playground browser suite
  * (tests/Browser/OrielGroupReportTest.php). The server reading the explicit empty value as "off"
  * is tests/Feature/OrielGroupReportTest.php.
  */
-
-installConsoleGuard();
 
 beforeEach(() => {
     hoisted.get.mockReset();

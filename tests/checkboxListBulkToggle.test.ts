@@ -5,9 +5,6 @@ import { describe, expect, it } from "vitest";
 import type { OrielFormContext } from "@/index";
 import { orielFormKey } from "@/index";
 import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 // The lightweight OrielFormContext stub the other adapter suites use, duplicated locally by
 // convention. A real reactive bag sits behind the field, so every assertion reads the model value

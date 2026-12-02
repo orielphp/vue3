@@ -7,11 +7,8 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 // Lower home for a property the playground's OrielSavedViewsTest browser file proved in Chromium.
-
-installConsoleGuard();
 
 beforeEach(() => {
     hoisted.get.mockReset();

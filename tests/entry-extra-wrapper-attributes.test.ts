@@ -2,7 +2,6 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 import { describeWithFixtures, loadFixture } from "./fixtures";
 
 // Entry side only: `extraEntryWrapperAttributes()` is a raw author attribute bag (no filtering,
@@ -11,8 +10,6 @@ import { describeWithFixtures, loadFixture } from "./fixtures";
 // binds it on its own root, covered below.
 
 describeWithFixtures("extraEntryWrapperAttributes reaches the wrapper", () => {
-    installConsoleGuard();
-
     it("lands on the leaf frame's <dl>, from the real fixture", () => {
         const node = loadFixture<OrielNode>("nodes/extra-attributes-entry.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });
@@ -24,8 +21,6 @@ describeWithFixtures("extraEntryWrapperAttributes reaches the wrapper", () => {
 });
 
 describe("extraEntryWrapperAttributes reaches the wrapper", () => {
-    installConsoleGuard();
-
     it("lands on the wrapper for a second, differently-shaped entry (icon-entry)", () => {
         const node: OrielNode = {
             type: "icon-entry",
@@ -106,8 +101,6 @@ describe("extraEntryWrapperAttributes reaches the wrapper", () => {
 });
 
 describe("extraEntryWrapperAttributes on OrielRepeatableEntry (no frame, ADR-0036)", () => {
-    installConsoleGuard();
-
     function repeatable(props: Record<string, unknown>): OrielNode {
         return {
             type: "repeatable-entry",

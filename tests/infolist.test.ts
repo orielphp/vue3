@@ -3,15 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { accessibleName, visibleText } from "./accessible-name";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
 // Infolist entries, a column outside a table. Every kind-entry delegates its resolved value to the
 // table-agnostic OrielTableCell, so this suite proves the label/value/placeholder wiring rather
 // than re-testing the cell's display logic (table-cell-display.test.ts).
 
 describe("OrielInfolist", () => {
-    installConsoleGuard();
-
     it("is an ordinary container: renders its children through the normal recursion", () => {
         const node: OrielNode = {
             type: "infolist",
@@ -35,8 +33,6 @@ describe("OrielInfolist", () => {
 });
 
 describe("OrielTextEntry", () => {
-    installConsoleGuard();
-
     function entry(props: Record<string, unknown>): OrielNode {
         return { type: "text-entry", props };
     }
@@ -226,7 +222,7 @@ describe("OrielTextEntry", () => {
 });
 
 describe("OrielIconEntry", () => {
-    const spies = installConsoleGuard();
+    const spies = consoleSpies;
 
     it("renders the resolved icon and its sr-only label", () => {
         const node: OrielNode = {
@@ -270,8 +266,6 @@ describe("OrielIconEntry", () => {
 });
 
 describe("OrielImageEntry", () => {
-    installConsoleGuard();
-
     it("renders an image with src, required alt, and a circular class", () => {
         const node: OrielNode = {
             type: "image-entry",
@@ -311,8 +305,6 @@ describe("OrielImageEntry", () => {
 });
 
 describe("OrielColorEntry", () => {
-    installConsoleGuard();
-
     it("renders the swatch and its accessible name", () => {
         const node: OrielNode = {
             type: "color-entry",
@@ -327,8 +319,6 @@ describe("OrielColorEntry", () => {
 });
 
 describe("OrielKeyValueEntry", () => {
-    installConsoleGuard();
-
     it("renders each row in order", () => {
         const node: OrielNode = {
             type: "key-value-entry",
@@ -371,8 +361,6 @@ describe("OrielKeyValueEntry", () => {
 });
 
 describe("OrielRepeatableEntry", () => {
-    installConsoleGuard();
-
     it("renders one visual group per already-expanded child stack", () => {
         const node: OrielNode = {
             type: "repeatable-entry",
@@ -444,8 +432,6 @@ describe("OrielRepeatableEntry", () => {
 });
 
 describe("hiddenLabel on an entry", () => {
-    installConsoleGuard();
-
     // As in v5, the label stays in the DOM with the dt/dd association and goes visually hidden (v5
     // emits `fi-sr-only`), so a suppressed label still names its value; dropping the <dt> would
     // break the definition-list pairing.
@@ -484,7 +470,7 @@ describe("hiddenLabel on an entry", () => {
 });
 
 describe("unknown *-entry type", () => {
-    const spies = installConsoleGuard();
+    const spies = consoleSpies;
 
     it("still hits the central dev-warn and fallback path, same as any other unknown type", () => {
         const node: OrielNode = { type: "sparkline-entry", props: { label: "Trend", value: 42 } };
@@ -499,8 +485,6 @@ describe("unknown *-entry type", () => {
 });
 
 describe("an entry composed with layout", () => {
-    installConsoleGuard();
-
     it("gets the grid's generic columnSpan wrapper, with no entry-specific code", () => {
         const node: OrielNode = {
             type: "grid",

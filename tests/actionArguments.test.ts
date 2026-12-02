@@ -28,9 +28,6 @@ import { OrielModalHost, OrielNodeRenderer, useOrielModals } from "@/index";
 import { fireOrielBulkAction } from "@/composables/orielAction";
 import { resetEffectBookkeeping } from "@/lib/effects";
 import { REACTIVE_KEY } from "@/protocol";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 type Spy = MockInstance<(url: unknown, data?: unknown, options?: Record<string, unknown>) => void>;
 

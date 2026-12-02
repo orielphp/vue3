@@ -7,15 +7,12 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 
 import OrielTable from "@/components/OrielTable.vue";
 import { resetUnknownContainerWarnings } from "@/lib/layoutColumns";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * `extraRecordLinkAttributes`, the author's raw bag for the anchor that opens a record. One bag for
  * the table, reaching the anchor in a headed table and in a layout list alike, ahead of the
  * anchor's `data-slot` identity, which the row click reads to leave the anchor alone.
  */
-
-installConsoleGuard();
 
 const ROWS = [
     { _key: "1", name: "Ada", plan: "Pro", _url: "/people/1" },

@@ -4,9 +4,6 @@ import { type DOMWrapper, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 function makeContext(errors: Record<string, string> = {}) {
     const values: Record<string, unknown> = {};

@@ -7,15 +7,12 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get } }));
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-import { installConsoleGuard } from "./console-guard";
 
 /**
  * The per-column search input's request, retired from the playground browser suite
  * (tests/Browser/OrielFilterSearchTest.php). The composable's debounce is
  * tableStateDialect.test.ts; this is the input in the drawn row writing through it.
  */
-
-installConsoleGuard();
 
 const USERS = {
     id: "users",

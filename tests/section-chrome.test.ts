@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { OrielNodeRenderer } from "@/index";
 import type { OrielNode } from "@/protocol";
+import { consoleSpies } from "./console-guard";
 
 function section(props: Record<string, unknown>, children: OrielNode[] = [{ type: "text", props: { content: "Body" } }]): OrielNode {
     return { type: "section", props, children };
@@ -36,6 +37,8 @@ describe("the section's container chrome (ADR-0086)", () => {
         });
 
         expect(wrapper.find('[data-slot="card-header"] svg').exists()).toBe(false);
+        expect(consoleSpies.warn).toHaveBeenCalledWith(expect.stringContaining('Unknown icon "not-a-real-icon"'));
+        consoleSpies.warn.mockClear();
         // The control: the same section with a registered name does render one,
         // so the negative above is about the name rather than about the header.
         const control = mount(OrielNodeRenderer, { props: { node: section({ heading: "Delivery", icon: "info" }) } });

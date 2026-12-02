@@ -34,9 +34,9 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
 import { tolerantGroups } from "@/composables/orielGlobalSearch";
-import { installConsoleGuard } from "./console-guard";
+import { consoleSpies } from "./console-guard";
 
-const console_ = installConsoleGuard();
+const console_ = consoleSpies;
 
 const URL = "/oriel/search";
 

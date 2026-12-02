@@ -9,9 +9,6 @@ vi.mock("@inertiajs/vue3", () => ({ router: { get: hoisted.get, visit: hoisted.v
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { useOrielSelection } from "@/composables/orielSelection";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const TRANSLATIONS = {
     selectedCount: ":count selected",

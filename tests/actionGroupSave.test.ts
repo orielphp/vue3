@@ -37,9 +37,6 @@ vi.mock("vue-sonner", () => ({ toast: { warning: vi.fn(), error: vi.fn(), succes
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { resetInlineBag } from "@/lib/inlineBag";
-import { installConsoleGuard } from "./console-guard";
-
-installConsoleGuard();
 
 const mounted: Array<ReturnType<typeof mount>> = [];
 

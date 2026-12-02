@@ -14,10 +14,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { useOrielSelection } from "@/composables/orielSelection";
-import { installConsoleGuard } from "./console-guard";
 import { settle, stubXhr } from "./xhr-stub";
-
-installConsoleGuard();
 
 /**
  * ADR-0157: the list tab strip, a labelled navigation of links drawn from the table's `tabs`. A
