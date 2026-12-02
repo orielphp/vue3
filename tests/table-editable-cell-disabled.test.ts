@@ -52,4 +52,26 @@ describe("a per-row disabled cell", () => {
 
         expect(requests).toHaveLength(1);
     });
+
+    // The cell keeps its instance across a preserveState answer that unlocks the row.
+    it("sends the edit of a row a later answer unlocks", async () => {
+        const wrapper = mountCell({ value: false, disabled: true });
+
+        await wrapper.setProps({ cell: { value: false } });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0]?.url).toBe("/tasks/cell");
+    });
+
+    it("sends nothing for a row a later answer locks", async () => {
+        const wrapper = mountCell({ value: false });
+
+        await wrapper.setProps({ cell: { value: false, disabled: true } });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        expect(requests).toHaveLength(0);
+    });
 });

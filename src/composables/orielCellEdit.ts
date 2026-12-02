@@ -64,7 +64,8 @@ export interface CellEditFailure {
 }
 
 export interface CellEditOptions<T> {
-    endpoint: CellEditEndpoint;
+    /** Read at commit time: a later answer can lock or unlock the row this cell keeps drawing. */
+    endpoint: () => CellEditEndpoint;
     rowKey: string;
     column: string;
     /** The authoritative value from the wire; re-seeds the cell when it changes. */
@@ -122,7 +123,9 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
     }
 
     function commit(next: T): void {
-        if (options.endpoint.disabled) {
+        const endpoint = options.endpoint();
+
+        if (endpoint.disabled) {
             return;
         }
 
@@ -137,8 +140,8 @@ export function useCellEdit<T>(options: CellEditOptions<T>): UseCellEdit<T> {
         inFlight.value += 1;
 
         void postCellEdit(
-            options.endpoint.url,
-            options.endpoint.method ?? "post",
+            endpoint.url,
+            endpoint.method ?? "post",
             { key: options.rowKey, column: options.column, value: next },
         ).then((response) => {
             inFlight.value -= 1;

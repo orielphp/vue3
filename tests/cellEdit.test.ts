@@ -139,7 +139,7 @@ describe("useCellEdit", () => {
         const source = ref(serverValue);
         const onFailure = vi.fn();
         const cell = useCellEdit<unknown>({
-            endpoint: { url: "/tasks/cell" },
+            endpoint: () => ({ url: "/tasks/cell" }),
             rowKey: "1",
             column: "done",
             serverValue: () => source.value,
@@ -279,7 +279,7 @@ describe("useCellEdit", () => {
         const captured = stubXhr();
 
         const cell = useCellEdit<unknown>({
-            endpoint: { url: "/tasks/cell", disabled: true },
+            endpoint: () => ({ url: "/tasks/cell", disabled: true }),
             rowKey: "1",
             column: "done",
             serverValue: () => false,

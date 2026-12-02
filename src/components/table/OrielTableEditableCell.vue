@@ -63,7 +63,7 @@ function readValue(cell: unknown): unknown {
 const errors = orielErrorMessages();
 
 const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
-    endpoint: { ...endpoint.value, disabled: disabled.value },
+    endpoint: () => ({ ...endpoint.value, disabled: disabled.value }),
     rowKey: props.rowKey,
     column: props.column.key,
     serverValue: () => readValue(props.cell),
