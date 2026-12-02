@@ -11,7 +11,8 @@ vi.mock("@inertiajs/vue3", () => ({
 
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielNode } from "@/index";
-import { OrielNodeRenderer, OrielRegion } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import OrielRegion from "@/components/OrielRegion";
 import { createDefaultRegistry, registryKey } from "@/registry";
 import { installConsoleGuard } from "./console-guard";
 

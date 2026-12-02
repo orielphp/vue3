@@ -4,7 +4,12 @@ import Sortable from "sortablejs";
 import { nextTick, reactive } from "vue";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
-import { OrielCheckboxList, OrielDatePicker, OrielKeyValue, OrielNodeRenderer, OrielRadio, OrielTagsInput, orielFormKey } from "@/index";
+import { OrielNodeRenderer, orielFormKey } from "@/index";
+import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
+import OrielDatePicker from "@/components/OrielDatePicker.vue";
+import OrielKeyValue from "@/components/OrielKeyValue.vue";
+import OrielRadio from "@/components/OrielRadio.vue";
+import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { installConsoleGuard } from "./console-guard";
 

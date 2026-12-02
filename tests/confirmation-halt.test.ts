@@ -8,7 +8,8 @@ const visit = vi.fn();
 
 vi.mock("@inertiajs/vue3", () => ({ router: { visit: (...args: unknown[]) => visit(...args) } }));
 
-import { OrielAction, OrielActionGroup } from "@/index";
+import OrielAction from "@/components/OrielAction.vue";
+import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import type { OrielNode } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 

@@ -54,7 +54,8 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 import type { OrielNode } from "@/index";
-import { OrielForm, OrielNodeRenderer } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import OrielForm from "@/components/OrielForm.vue";
 import { createOrielDeferredRegistry, orielDeferredKey, type OrielDeferredRegistry } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey } from "@/composables/orielPage";
 import { FORM_SCOPE_PROP, REACTIVE_FORM, REACTIVE_KEY } from "@/protocol";

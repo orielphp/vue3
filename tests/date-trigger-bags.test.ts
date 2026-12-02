@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@inertiajs/vue3", () => ({ usePage: () => ({ props: {} }) }));
 
 import type { OrielFormContext } from "@/index";
-import { OrielDatePicker, OrielDateTimePicker, orielFormKey } from "@/index";
+import { orielFormKey } from "@/index";
+import OrielDatePicker from "@/components/OrielDatePicker.vue";
+import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
 import { installConsoleGuard } from "./console-guard";
 
 /**

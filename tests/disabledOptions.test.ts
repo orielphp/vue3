@@ -9,7 +9,10 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 import type { OrielFormContext } from "@/index";
-import { OrielCheckboxList, OrielRadio, OrielToggleButtons, orielFormKey } from "@/index";
+import { orielFormKey } from "@/index";
+import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
+import OrielRadio from "@/components/OrielRadio.vue";
+import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import OrielSelect from "@/components/OrielSelect.vue";
 import { installConsoleGuard } from "./console-guard";
 

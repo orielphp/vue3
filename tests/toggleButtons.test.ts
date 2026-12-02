@@ -2,7 +2,8 @@ import { mount } from "@vue/test-utils";
 import { reactive } from "vue";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext } from "@/index";
-import { OrielToggleButtons, orielFormKey } from "@/index";
+import { orielFormKey } from "@/index";
+import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

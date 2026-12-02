@@ -9,7 +9,7 @@ vi.mock("@inertiajs/vue3", () => ({
     },
 }));
 
-import { OrielAction } from "@/index";
+import OrielAction from "@/components/OrielAction.vue";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();

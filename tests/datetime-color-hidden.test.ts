@@ -20,7 +20,11 @@ vi.mock("@inertiajs/vue3", async () => {
 });
 
 import type { OrielFormContext, OrielNode } from "@/index";
-import { OrielColorPicker, OrielDateTimePicker, OrielHidden, OrielNodeRenderer, OrielTimePicker, orielFormKey } from "@/index";
+import { OrielNodeRenderer, orielFormKey } from "@/index";
+import OrielColorPicker from "@/components/OrielColorPicker.vue";
+import OrielDateTimePicker from "@/components/OrielDateTimePicker.vue";
+import OrielHidden from "@/components/OrielHidden.vue";
+import OrielTimePicker from "@/components/OrielTimePicker.vue";
 import { formatColor, parseColor, toColorFormat, toSwatchHex } from "@/lib/colorFormat";
 import {
     composeStorage,

@@ -28,7 +28,7 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 import { orielRegionsKey } from "@/composables/orielPage";
-import { OrielRegion } from "@/index";
+import OrielRegion from "@/components/OrielRegion";
 
 function mountRegion(deferred: "load" | "visible") {
     return mount(OrielRegion, {

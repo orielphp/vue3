@@ -46,7 +46,8 @@ vi.mock("@/lib/nonVisit", async (importOriginal) => {
 vi.mock("vue-sonner", () => ({ toast: { warning: hoisted.toastWarning, error: vi.fn(), success: vi.fn() } }));
 
 import type { OrielNode } from "@/index";
-import { OrielNodeRenderer, OrielRegion } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import OrielRegion from "@/components/OrielRegion";
 import { orielRegionsKey } from "@/composables/orielPage";
 import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import { installConsoleGuard } from "./console-guard";

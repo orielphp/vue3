@@ -1,7 +1,12 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext, OrielNode } from "@/index";
-import { OrielCheckbox, OrielNodeRenderer, OrielSelect, OrielTextarea, OrielTextInput, OrielToggle, orielFormKey } from "@/index";
+import { OrielNodeRenderer, orielFormKey } from "@/index";
+import OrielCheckbox from "@/components/OrielCheckbox.vue";
+import OrielSelect from "@/components/OrielSelect.vue";
+import OrielTextarea from "@/components/OrielTextarea.vue";
+import OrielTextInput from "@/components/OrielTextInput.vue";
+import OrielToggle from "@/components/OrielToggle.vue";
 import { Select } from "@/components/ui/select";
 import { installConsoleGuard } from "./console-guard";
 

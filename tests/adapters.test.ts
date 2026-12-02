@@ -4,7 +4,9 @@ import { cn } from "@/lib/utils";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
-import { OrielBadge, OrielNodeRenderer, OrielText } from "@/index";
+import { OrielNodeRenderer } from "@/index";
+import OrielBadge from "@/components/OrielBadge.vue";
+import OrielText from "@/components/OrielText.vue";
 import { installConsoleGuard } from "./console-guard";
 
 const spies = installConsoleGuard();

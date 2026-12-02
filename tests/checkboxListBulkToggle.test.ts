@@ -3,7 +3,8 @@ import { mount } from "@vue/test-utils";
 import { reactive } from "vue";
 import { describe, expect, it } from "vitest";
 import type { OrielFormContext } from "@/index";
-import { OrielCheckboxList, orielFormKey } from "@/index";
+import { orielFormKey } from "@/index";
+import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
