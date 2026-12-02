@@ -43,6 +43,8 @@ const props = defineProps<{
     // class. The two cell positions are refused at construction.
     actionsBeforeColumns?: boolean;
     isSelected?: boolean;
+    // The cap message when ticking this record is refused, as the headed row draws it.
+    selectRefusedTitle?: string;
     recordActions?: RowActionNode[];
     recordActionsAlignment?: string;
     tr: TableTr;
@@ -112,7 +114,9 @@ function columnOf(node: LayoutNode) {
             <Checkbox
                 v-if="hasSelection"
                 :model-value="isSelected"
-                :aria-label="tr('selectRow', 'Select row')"
+                :aria-label="selectRefusedTitle ?? tr('selectRow', 'Select row')"
+                :title="selectRefusedTitle"
+                :disabled="selectRefusedTitle !== undefined"
                 data-slot="table-select-row"
                 class="mt-0.5"
                 @click.stop

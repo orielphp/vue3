@@ -145,8 +145,10 @@ export function useOrielSelection(props: SelectionProps, isRowSelectable: RowSel
     // Null rather than Infinity, so "no cap" is a state a template can read.
     const cap = computed(() => props.maxSelectableRecords ?? null);
 
-    function canToggle(keys: string[]): boolean {
+    function canToggle(all: string[]): boolean {
         const limit = cap.value;
+        // A row that cannot be ticked costs nothing, as the header's page toggle skips it.
+        const keys = all.filter((key) => isRowSelectable(key));
 
         if (limit === null) {
             return true;

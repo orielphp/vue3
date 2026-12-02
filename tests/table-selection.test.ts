@@ -351,3 +351,76 @@ describe("the two selection flags (ADR-0040 T2)", () => {
         expect(wrapper.text()).toContain("1 selected");
     });
 });
+
+// v5's header checkbox never sees a row it cannot tick, so neither does the cap that disables it.
+describe("the cap beside a refused row (R3-01)", () => {
+    const pageBox = (wrapper: ReturnType<typeof mount>) => wrapper.get('[data-slot="table-select-page"]');
+
+    it("leaves the page checkbox enabled when ticking every selectable row fits the cap", () => {
+        // Three rows, one refused, a cap of two: the page selects two.
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 2 }) } });
+
+        expect(pageBox(wrapper).attributes("disabled")).toBeUndefined();
+        expect(pageBox(wrapper).attributes("aria-label")).toBe("Select all on this page");
+    });
+
+    it("leaves the page checkbox enabled once every selectable row is ticked, so one click unticks the page", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 2 }) } });
+
+        for (const box of wrapper.findAll('[data-slot="table-select-row"]')) {
+            await box.trigger("click");
+        }
+
+        expect(wrapper.text()).toContain("2 selected");
+        expect(pageBox(wrapper).attributes("disabled")).toBeUndefined();
+    });
+
+    it("still disables it when the selectable rows exceed the cap", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode({ maxSelectableRecords: 2, rows: [{ _key: "1", name: "A" }, { _key: "2", name: "B", _selectable: false }, { _key: "3", name: "C" }, { _key: "4", name: "D" }] }) } });
+
+        expect(pageBox(wrapper).attributes("disabled")).toBeDefined();
+        expect(pageBox(wrapper).attributes("aria-label")).toBe("Selection limit reached, 2 maximum");
+    });
+});
+
+// Headed mode disables a checkbox at the cap and says why; the columns layout draws the same.
+describe("the cap in columns-layout mode (R3-06)", () => {
+    const layout = (overrides: Record<string, unknown> = {}) =>
+        selectionTableNode({
+            columnsLayout: true,
+            columns: [{ type: "stack", children: [{ key: "name", label: "Name" }] }],
+            maxSelectableRecords: 2,
+            rows: [{ _key: "1", name: "A" }, { _key: "2", name: "B" }, { _key: "3", name: "C" }],
+            ...overrides,
+        });
+
+    it("disables the page checkbox and names the cap when the page exceeds it", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: layout() } });
+        const box = wrapper.get('[data-slot="table-select-page"]');
+
+        expect(wrapper.find("table").exists()).toBe(false);
+        expect(box.attributes("disabled")).toBeDefined();
+        expect(box.attributes("aria-label")).toBe("Selection limit reached, 2 maximum");
+        expect(box.attributes("title")).toBe("Selection limit reached, 2 maximum");
+    });
+
+    it("disables the third record's checkbox at the cap and names the cap, the ticked ones staying enabled", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: layout() } });
+        const boxes = () => wrapper.findAll('[data-slot="table-select-row"]');
+
+        await boxes()[0]!.trigger("click");
+        await boxes()[1]!.trigger("click");
+
+        expect(boxes().map((box) => box.attributes("disabled") !== undefined)).toEqual([false, false, true]);
+        expect(boxes()[2]!.attributes("aria-label")).toBe("Selection limit reached, 2 maximum");
+        expect(boxes()[2]!.attributes("title")).toBe("Selection limit reached, 2 maximum");
+        expect(boxes()[0]!.attributes("aria-label")).toBe("Select row");
+    });
+
+    it("keeps everything enabled with no cap", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: layout({ maxSelectableRecords: undefined }) } });
+
+        expect(wrapper.get('[data-slot="table-select-page"]').attributes("disabled")).toBeUndefined();
+        expect(wrapper.findAll('[data-slot="table-select-row"]').every((box) => box.attributes("disabled") === undefined)).toBe(true);
+    });
+});
