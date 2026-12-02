@@ -4391,6 +4391,31 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(wrapper.text()).toContain("0");
     },
 
+    "nodes/text-entry-limit-list.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/text-entry-limit-list.json");
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+        const entries = wrapper.findAll('[data-slot="entry-list"]');
+
+        expect(entries.map((list) => list.findAll("li").map((item) => item.text()))).toEqual([
+            ["a", "b"],
+            ["a", "b"],
+        ]);
+
+        // Not expandable: the cut announces itself with the string core sent, and draws no button.
+        expect(wrapper.findAll('[data-slot="entry-list-more"]').map((line) => line.text())).toEqual(["and 3 more"]);
+        expect(wrapper.findAll('[data-slot="entry-list-toggle"]')).toHaveLength(1);
+
+        // Expandable: the button reads core's two strings, the count inside them.
+        const toggle = wrapper.get('[data-slot="entry-list-toggle"]');
+
+        expect(toggle.text()).toBe("Show 3 more");
+
+        await toggle.trigger("click");
+
+        expect(wrapper.get('[data-slot="entry-list-toggle"]').text()).toBe("Show 3 less");
+        expect(wrapper.findAll('[data-slot="entry-list"]')[1]!.findAll("li")).toHaveLength(5);
+    },
+
     "nodes/text-entry-prose.json": () => {
         const node = loadFixture<OrielNode>("nodes/text-entry-prose.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

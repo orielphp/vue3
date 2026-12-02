@@ -45,6 +45,8 @@ const props = defineProps<OrielAffixProps & {
     bulleted?: boolean;
     limitList?: number;
     expandableLimitedList?: boolean;
+    /** Core's strings for a cut list, the hidden count already in them. Present only when a list is cut. */
+    translations?: { moreListItems?: string; expandList?: string; collapseList?: string };
     /** v5's prose(): long text in the typographic treatment a markdown entry gets. */
     prose?: boolean;}>();
 
@@ -83,13 +85,13 @@ const visibleCount = computed(() =>
     typeof props.limitList === "number" && props.limitList > 0 ? props.limitList : items.value.length,
 );
 
-// The count hidden at the collapsed cut, stable across the toggle so the "N more" figure does not
-// change once the button reads "Show less".
 const hiddenCount = computed(() => Math.max(items.value.length - visibleCount.value, 0));
 
 const visibleItems = computed(() => (expanded.value ? items.value : items.value.slice(0, visibleCount.value)));
 
-const showToggle = computed(() => props.expandableLimitedList === true && hiddenCount.value > 0);
+const showToggle = computed(
+    () => props.expandableLimitedList === true && hiddenCount.value > 0 && props.translations?.expandList !== undefined,
+);
 
 function toggle(): void {
     expanded.value = !expanded.value;
@@ -138,7 +140,7 @@ function toggle(): void {
                 </div>
                 <!--
                   A real <button>, not a styled link: it toggles local state rather than
-                  navigating. Its visible text is its accessible name, so "Show :n more" already
+                  navigating. Its visible text is its accessible name, and core's string already
                   says how many.
                 -->
                 <button
@@ -149,8 +151,15 @@ function toggle(): void {
                     data-slot="entry-list-toggle"
                     @click="toggle"
                 >
-                    {{ expanded ? "Show less" : `Show ${hiddenCount} more` }}
+                    {{ expanded ? translations?.collapseList : translations?.expandList }}
                 </button>
+                <p
+                    v-else-if="!expandableLimitedList && hiddenCount > 0 && translations?.moreListItems"
+                    class="mt-1 text-sm text-muted-foreground"
+                    data-slot="entry-list-more"
+                >
+                    {{ translations.moreListItems }}
+                </p>
             </template>
             <div v-else-if="prose" class="oriel-prose" data-slot="entry-prose">
                 <OrielTableCell :column="cellColumn" :value="value" />

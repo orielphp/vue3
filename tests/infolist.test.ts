@@ -131,15 +131,43 @@ describe("OrielTextEntry", () => {
             expect(wrapper.findAll('[data-slot="badge"]').map((badge) => badge.text())).toEqual(["Draft"]);
         });
 
-        it("truncates to limitList with no way to see the rest when not expandable", () => {
+        it("truncates to limitList with no way to see the rest when not expandable, and says the list is cut", () => {
             const wrapper = mount(OrielNodeRenderer, {
                 props: {
-                    node: entry({ label: "Tags", value: ["a", "b", "c", "d"], bulleted: true, limitList: 2 }),
+                    node: entry({
+                        label: "Tags",
+                        value: ["a", "b", "c", "d"],
+                        bulleted: true,
+                        limitList: 2,
+                        translations: { moreListItems: "y 2 más" },
+                    }),
                 },
             });
 
             expect(wrapper.findAll("li").map((item) => item.text())).toEqual(["a", "b"]);
             expect(wrapper.find('[data-slot="entry-list-toggle"]').exists()).toBe(false);
+            expect(wrapper.get('[data-slot="entry-list-more"]').text()).toBe("y 2 más");
+        });
+
+        it("draws no more line when nothing is cut, and none when the list expands", () => {
+            const whole = mount(OrielNodeRenderer, {
+                props: { node: entry({ label: "Tags", value: ["a", "b"], bulleted: true, limitList: 2 }) },
+            });
+            const expandable = mount(OrielNodeRenderer, {
+                props: {
+                    node: entry({
+                        label: "Tags",
+                        value: ["a", "b", "c"],
+                        bulleted: true,
+                        limitList: 2,
+                        expandableLimitedList: true,
+                        translations: { expandList: "Mostrar 1 más", collapseList: "Mostrar 1 menos" },
+                    }),
+                },
+            });
+
+            expect(whole.find('[data-slot="entry-list-more"]').exists()).toBe(false);
+            expect(expandable.find('[data-slot="entry-list-more"]').exists()).toBe(false);
         });
 
         it("adds an expandable toggle with an accessible name stating the hidden count and correct aria-expanded", async () => {
@@ -151,6 +179,7 @@ describe("OrielTextEntry", () => {
                         bulleted: true,
                         limitList: 2,
                         expandableLimitedList: true,
+                        translations: { expandList: "Mostrar 1 más", collapseList: "Mostrar 1 menos" },
                     }),
                 },
             });
@@ -158,13 +187,14 @@ describe("OrielTextEntry", () => {
             const toggle = wrapper.find('[data-slot="entry-list-toggle"]');
             expect(toggle.exists()).toBe(true);
             expect(toggle.attributes("aria-expanded")).toBe("false");
-            expect(toggle.text()).toBe("Show 1 more");
+            expect(toggle.text()).toBe("Mostrar 1 más");
             expect(wrapper.findAll("li")).toHaveLength(2);
 
             await toggle.trigger("click");
 
             expect(wrapper.findAll("li")).toHaveLength(3);
             expect(wrapper.find('[data-slot="entry-list-toggle"]').attributes("aria-expanded")).toBe("true");
+            expect(wrapper.find('[data-slot="entry-list-toggle"]').text()).toBe("Mostrar 1 menos");
         });
     });
 
