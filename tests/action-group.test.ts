@@ -454,6 +454,22 @@ describe("the author's trigger bag", () => {
         expect(menuItem("Outer").getAttribute("data-testid")).toBeNull();
     });
 
+    // R3-08: v5 merges an action's extra attributes onto its grouped item (Action.php, ->merge($this->getExtraAttributes())).
+    it("reaches a grouped action's own menu item, and only that item", async () => {
+        const wrapper = mountGroup(
+            groupNode([
+                { type: "action", props: { label: "Archive", action: "/x", extraAttributes: { "data-testid": "archive-item", class: "author-class" } } },
+                item("Plain"),
+            ]),
+        );
+
+        await openMenu(wrapper);
+
+        expect(menuItem("Archive").getAttribute("data-testid")).toBe("archive-item");
+        expect(menuItem("Archive").classList).toContain("author-class");
+        expect(menuItem("Plain").getAttribute("data-testid")).toBeNull();
+    });
+
     it("keeps the trigger a plain button, so a bag cannot make it submit the enclosing form", () => {
         const wrapper = mountGroup(groupNode([item("Archive")], { label: "Manage", extraAttributes: { type: "submit" } }));
 

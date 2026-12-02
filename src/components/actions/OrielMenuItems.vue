@@ -131,6 +131,7 @@ function children(node: OrielNode): OrielNode[] {
 
         <OrielActionTooltip v-else-if="node.type === props.leafType" :text="actionProps(node).tooltip">
             <DropdownMenuItem
+                v-bind="actionProps(node).extraAttributes"
                 :class="['whitespace-nowrap', itemTint(node)]"
                 :variant="itemVariant(node)"
                 :disabled="Boolean(actionProps(node).disabled)"
