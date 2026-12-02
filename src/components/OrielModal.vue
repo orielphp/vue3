@@ -270,13 +270,21 @@ function load(): void {
             return;
         }
 
-        status.value = "error";
-
         const message = messageFor(result.failure, errors);
 
         if (message !== undefined) {
             toast.error(message);
         }
+
+        // A refusal is the answer, not a failed load: the toast says so, and a retry would be
+        // refused again. Any other failure keeps the retry panel.
+        if (result.failure.kind === "forbidden") {
+            closeSelf();
+
+            return;
+        }
+
+        status.value = "error";
     });
 }
 
@@ -371,18 +379,29 @@ function requestClose(): void {
         return;
     }
 
-    closeScheduled = true;
-    open.value = false;
-
     // cancelParentActionsOnClose() closes the ancestors on a dismissal, where
     // cancelParentActions() closes them on success: a reader escaping a nested confirmation
     // usually wants the whole chain gone.
     if (cancelParentActionsOnClose.value) {
+        closeScheduled = true;
+        open.value = false;
         emit("closeAll");
 
         return;
     }
 
+    closeSelf();
+}
+
+// Leaves the stack through the exit transition, without the ancestors cancelParentActionsOnClose
+// would take with it: a dismissal is the reader's choice, a refused load is not.
+function closeSelf(): void {
+    if (closeScheduled) {
+        return;
+    }
+
+    closeScheduled = true;
+    open.value = false;
     closeTimer = setTimeout(() => emit("close"), CLOSE_TRANSITION_MS);
 }
 

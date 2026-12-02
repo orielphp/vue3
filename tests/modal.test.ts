@@ -134,6 +134,42 @@ describe("OrielModal prefill failures (ADR-0035 Part B)", () => {
         expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("Too many requests"));
     });
 
+    it("closes on a 403, leaving only the refusal toast, where a 500 or a dead network keeps its retry", async () => {
+        vi.useFakeTimers();
+        // The dialogs are portalled and earlier tests leave theirs behind.
+        document.body.innerHTML = "";
+
+        try {
+            hoisted.httpGet.mockImplementation(httpFailure(403));
+
+            const refused = mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+            await vi.advanceTimersByTimeAsync(300);
+
+            expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("not allowed"));
+            expect(document.body.textContent).not.toContain("Could not load.");
+            expect(refused.emitted("close")).toHaveLength(1);
+
+            // The positive control: the same fetch failing for any other reason leaves the modal
+            // open on its retry.
+            hoisted.httpGet.mockImplementation(httpFailure(500));
+
+            const failed = mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+            await vi.advanceTimersByTimeAsync(300);
+
+            expect(document.body.textContent).toContain("Could not load.");
+            expect(failed.emitted("close")).toBeUndefined();
+
+            hoisted.httpGet.mockImplementation(() => Promise.reject(new Error("Network Error")));
+
+            const offline = mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+            await vi.advanceTimersByTimeAsync(300);
+
+            expect(offline.emitted("close")).toBeUndefined();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("stays quiet on a 500 and on a dead network, showing only the fetch-error state", async () => {
         await mountFailing(500);
 
