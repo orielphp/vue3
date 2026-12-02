@@ -104,6 +104,11 @@ async function draw(values: number[]): Promise<void> {
         // unhandled rejection that surfaces nowhere and leaves the canvas silently blank.
         const Chart = await loadChart();
 
+        // Unmounted while chart.js loaded: a chart built now would never be destroyed.
+        if (unmounted) {
+            return;
+        }
+
         sparkline.value?.destroy();
 
         // v5's defaults: gray unless the stat or its chart names a colour, a light tint below the
@@ -175,7 +180,10 @@ watch(
     { flush: "post" },
 );
 
+let unmounted = false;
+
 onUnmounted(() => {
+    unmounted = true;
     unsubscribeTheme?.();
     sparkline.value?.destroy();
     sparkline.value = undefined;

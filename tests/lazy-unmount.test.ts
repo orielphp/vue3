@@ -68,6 +68,8 @@ afterEach(() => {
  */
 describeWithFixtures.each([
     ["a chart", "nodes/chart.json", "chart"],
+    // Renderer R2-13: the stat's sparkline, from the same loader.
+    ["a stat's sparkline", "nodes/stat.json", "chart"],
     ["a markdown editor", "nodes/markdown-editor.json", "easymde"],
     ["a slider", "nodes/slider-range.json", "slider"],
 ] as const)("%s loaded lazily", (_label, fixture, kind) => {

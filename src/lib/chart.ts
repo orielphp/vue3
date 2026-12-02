@@ -24,19 +24,28 @@ export interface ChartConstructor {
 
 let loading: Promise<ChartConstructor> | undefined;
 
+/** The library once loaded, so a plugin registered after the first chart is registered at once. */
+let loaded: { register: (...items: never[]) => void } | undefined;
+
 /**
- * Chart.js plugins an application registered, applied the first time the library loads and to
- * every chart after it. A client seam rather than a prop, as in v5: a plugin is a JavaScript
- * object with hook functions, so it has no wire shape.
+ * Chart.js plugins an application registered before the library loaded, applied when it does. A
+ * client seam rather than a prop, as in v5: a plugin is a JavaScript object with hook functions, so
+ * it has no wire shape.
  */
 const plugins: unknown[] = [];
 
 /**
- * Registers Chart.js plugins for every chart this renderer draws. Call it before the first chart
- * mounts; a plugin registered later reaches the next chart rather than redrawing a drawn one,
- * which is Chart.js's own behaviour.
+ * Registers Chart.js plugins for every chart this renderer draws. A plugin registered after a chart
+ * has drawn reaches the next chart rather than redrawing a drawn one, as v5 hands its plugin list to
+ * every chart it builds.
  */
 export function registerChartPlugins(...additions: unknown[]): void {
+    if (loaded !== undefined) {
+        loaded.register(...(additions as never[]));
+
+        return;
+    }
+
     plugins.push(...additions);
 }
 
@@ -97,7 +106,15 @@ export function loadChart(): Promise<ChartConstructor> {
             Chart.register(...(plugins as Parameters<typeof Chart.register>));
         }
 
+        loaded = Chart as unknown as typeof loaded;
+
         return Chart as unknown as ChartConstructor;
+    }, (error: unknown) => {
+        // Not kept: one failed chunk fetch would leave every later chart unavailable until a hard
+        // reload, so the next chart asks again, as lazyComponent does for a failed adapter chunk.
+        loading = undefined;
+
+        throw error;
     });
 
     return loading;
