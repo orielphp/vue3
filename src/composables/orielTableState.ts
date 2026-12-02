@@ -1,6 +1,6 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
-import { hasInjectionContext, inject, ref } from "vue";
+import { hasInjectionContext, inject, onScopeDispose, ref } from "vue";
 import { orielTableSelectKey } from "./orielTableSelect";
 import { type FilterParamValue, flattenParams } from "@/lib/filterParams";
 import { countWireRules, type WireNode } from "@/lib/ruleTree";
@@ -673,7 +673,14 @@ export function useOrielTableState(props: TableStateProps) {
     // Per-column searches share the debounce constant but not one debounced function: a debounce
     // closure remembers only its last call, so a shared one would let the latest key win and drop
     // the others typed in the window. Each key gets its own memoized writer.
-    const columnSearchWriters = new Map<string, (term: string) => void>();
+    const columnSearchWriters = new Map<string, ReturnType<typeof useDebounceFn<(term: string) => void>>>();
+
+    // A term typed inside the debounce is not sent once the table has gone with its page. Silent
+    // outside a scope, where the state is called bare.
+    onScopeDispose(() => {
+        debouncedSearch.cancel();
+        columnSearchWriters.forEach((writer) => writer.cancel());
+    }, true);
 
     function setColumnSearch(key: string, term: string): void {
         let writer = columnSearchWriters.get(key);

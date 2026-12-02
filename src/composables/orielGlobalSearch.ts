@@ -1,4 +1,4 @@
-import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
+import { computed, onScopeDispose, ref, watch, type ComputedRef, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { navigableUrl } from "@/lib/navigableUrl";
@@ -201,6 +201,12 @@ export function useGlobalSearch(deps: GlobalSearchDeps): GlobalSearch {
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let requestId = 0;
+
+    // Neither the debounced search nor the answer of one in flight outlives the field.
+    onScopeDispose(() => {
+        clearTimeout(timer);
+        requestId += 1;
+    });
     let throttledUntil = 0;
 
     function fetchNow(search: string): void {

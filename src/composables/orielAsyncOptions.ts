@@ -1,4 +1,4 @@
-import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
+import { computed, onScopeDispose, ref, watch, type ComputedRef, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import type { ComboOption } from "@/composables/orielOptionsCombobox";
@@ -82,6 +82,12 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let requestId = 0;
+
+    // Neither the debounced search nor the answer of one in flight outlives the field.
+    onScopeDispose(() => {
+        clearTimeout(timer);
+        requestId += 1;
+    });
     // Whether the unsearched page has been asked for, not whether it arrived: a second open during
     // the first request must not fire again, and a failed fetch must not re-fire on every open. A
     // clear does re-fire it while it is unprimed, failed or dropped as stale (see the term watch),
