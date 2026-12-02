@@ -1,5 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
@@ -11,7 +11,6 @@ import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 /**
  * The survivors the server computed arrive on the table's own node and replace the client's

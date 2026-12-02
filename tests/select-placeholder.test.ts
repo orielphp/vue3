@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { nextTick, reactive } from "vue";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { OrielFormContext } from "@/index";
 import { orielFormKey } from "@/index";
 import OrielSelect from "@/components/OrielSelect.vue";
@@ -31,11 +31,6 @@ function select(props: Record<string, unknown>, seed: Record<string, unknown> = 
 
     return { wrapper, values };
 }
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
 describe("a select's placeholder", () => {
     it("reads v5's default when none is set, and the author's when one is", () => {
         expect(select({}).wrapper.find('[data-slot="select-trigger"]').text()).toBe("Select an option");

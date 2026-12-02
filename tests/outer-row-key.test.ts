@@ -44,7 +44,6 @@ afterEach(() => {
     }
 
     useOrielModals().stack.value.splice(0);
-    document.body.innerHTML = "";
 });
 
 function body(call: number): Record<string, unknown> {

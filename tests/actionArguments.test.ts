@@ -52,7 +52,6 @@ afterEach(() => {
 
     useOrielModals().stack.value.splice(0);
     shared.page.props.oriel.effects = [];
-    document.body.innerHTML = "";
 });
 
 async function settle(): Promise<void> {

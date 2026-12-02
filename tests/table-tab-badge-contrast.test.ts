@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
 import OrielTableTabs from "@/components/table/OrielTableTabs.vue";
 import { badgeVariants } from "@/components/ui/badge";
 import { surfaceColor } from "@/lib/colorVariant";
 
-enableAutoUnmount(afterEach);
 
 /**
  * A tab badge's text against what is drawn behind it, in both modes of the renderer's own tokens.

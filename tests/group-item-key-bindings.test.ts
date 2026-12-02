@@ -28,7 +28,6 @@ afterEach(() => {
         wrapper.unmount();
     }
 
-    document.body.innerHTML = "";
 });
 
 function group(children: OrielNode[]): OrielNode {

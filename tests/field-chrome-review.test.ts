@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -12,11 +12,6 @@ import { OrielNodeRenderer } from "@/index";
 
 // Three things the round 15 visual review saw, drawn as v5 draws them. The paint itself (a border
 // around the affixes, a clear swatch well) is the playground browser suite's; these prove the tree.
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
 const action = (key: string, props: Record<string, unknown> = {}): OrielNode => ({ type: "action", key, props: { label: key, action: `/${key}`, ...props } });
 
 async function draw(node: OrielNode) {

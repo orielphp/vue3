@@ -98,14 +98,12 @@ describe("filtersFormWidth() on the dropdown", () => {
 
         expect(panel.classList.contains("max-w-2xl")).toBe(true);
         expect(panel.classList.contains("w-72")).toBe(false);
-        document.body.innerHTML = "";
     });
 
     it("keeps w-72 when no width is declared", async () => {
         const panel = await openDropdown();
 
         expect(panel.classList.contains("w-72")).toBe(true);
-        document.body.innerHTML = "";
     });
 });
 

@@ -1,5 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
@@ -15,7 +15,6 @@ import { installConsoleGuard } from "./console-guard";
  * the entry wrapper's, so every reach below carries its opposite on the sibling element.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 const PAGINATION = { page: 1, perPage: 10, total: 1, lastPage: 1, pageOptions: [10] };

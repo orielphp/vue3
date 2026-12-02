@@ -152,7 +152,6 @@ beforeEach(() => {
 afterEach(() => {
     wrappers.forEach((wrapper) => wrapper.unmount());
     wrappers = [];
-    document.body.innerHTML = "";
 });
 
 async function open(options: ImageEditorOptions = {}, extra: { type?: string; name?: string; translations?: Record<string, string>; source?: Blob | string; sourceType?: string } = {}) {

@@ -1,6 +1,6 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { reactive } from "vue";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -11,14 +11,9 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 import type { OrielFormContext, OrielNode } from "@/index";
 import { OrielNodeRenderer, orielFormKey } from "@/index";
 
-enableAutoUnmount(afterEach);
 
 // The rich editor draws through the shared field frame, so the chrome every other field gets
 // (hint, hint icon, the extra content positions, the wrapper bag) reaches it too.
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
 const text = (key: string): OrielNode => ({ type: "text", key, props: { content: key } });
 
 describe("the rich editor's field chrome", () => {

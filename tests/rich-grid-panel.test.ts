@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -9,10 +9,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
 
 describe("the rich editor's columns panel", () => {
     it("keeps a half-made choice across closing and reopening the panel", async () => {

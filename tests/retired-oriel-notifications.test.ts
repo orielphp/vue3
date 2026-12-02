@@ -1,5 +1,5 @@
-import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
@@ -22,7 +22,6 @@ import { installConsoleGuard } from "./console-guard";
  */
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 const ROWS = [
     {

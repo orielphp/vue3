@@ -1,5 +1,5 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { h, nextTick } from "vue";
 
 const hoisted = vi.hoisted(() => ({
@@ -35,7 +35,6 @@ import { installConsoleGuard } from "./console-guard";
 // sends, and a refused bulk form modal.
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 const modals = useOrielModals();
 

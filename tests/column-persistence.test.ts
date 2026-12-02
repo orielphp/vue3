@@ -1,6 +1,6 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
     requests: [] as { method: string; url: string; data: unknown }[],
@@ -29,7 +29,6 @@ import type { TableTr } from "@/lib/tableTranslations";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 const tr: TableTr = (_key, fallback) => fallback;
 const COLUMNS: ManagerColumn[] = [{ key: "name" }, { key: "email", toggleable: true }, { key: "plan", toggleable: true }];

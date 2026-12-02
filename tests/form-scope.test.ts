@@ -179,7 +179,6 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
-    document.body.innerHTML = "";
 });
 
 describe("a page form's own re-evaluation", () => {

@@ -1,7 +1,7 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import { createSSRApp, h, nextTick } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
 
@@ -12,7 +12,6 @@ import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 function mountTable(savedViews: Record<string, unknown>, extra: Record<string, unknown> = {}) {
     return mount(OrielNodeRenderer, {

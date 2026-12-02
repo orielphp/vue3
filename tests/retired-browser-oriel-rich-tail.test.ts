@@ -1,7 +1,7 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
 import type { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -12,15 +12,10 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 
-enableAutoUnmount(afterEach);
 
 // Lower homes for properties the playground's OrielRichTailTest browser file proved in Chromium.
 // The node is the playground's tail page editor: every tail tool, its palette, custom colours,
 // resizable images and an editable alt.
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
 
 const PALETTE = {
     brand: { label: "Brand", color: "#0b5cad", darkColor: "#7ab8ff" },

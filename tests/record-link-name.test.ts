@@ -1,5 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn(), visit: vi.fn() }, usePage: () => ({ props: {} }) }));
 
@@ -10,7 +10,6 @@ import { installConsoleGuard } from "./console-guard";
 // A row whose eligible cells are all blank still draws its record link on the first of them, an
 // anchor with nothing in it. A resource's list sends each row's record title as `_label` (v5's
 // getRecordTitle()), which names that anchor.
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 const PAGINATION = { page: 1, perPage: 10, total: 2, lastPage: 1, pageOptions: [10] };

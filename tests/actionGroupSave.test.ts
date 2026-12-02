@@ -115,7 +115,6 @@ afterEach(() => {
         wrapper.unmount();
     }
 
-    document.body.innerHTML = "";
 });
 
 describe("a group whose item saves its form", () => {

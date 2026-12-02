@@ -1,6 +1,6 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import OrielFileUpload from "@/components/OrielFileUpload.vue";
 import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
@@ -16,7 +16,6 @@ import { clearXsrfCookie, settle, stubXhr, type CapturedRequest } from "./xhr-st
  * only what the field gives it and does with what it hands back is under test.
  */
 
-enableAutoUnmount(afterEach);
 
 vi.mock("vue-sonner", () => ({ toast: { error: () => undefined } }));
 

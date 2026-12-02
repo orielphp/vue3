@@ -1,6 +1,6 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, nextTick, ref } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ forms: [] as unknown[] }));
 
@@ -32,7 +32,6 @@ import { LAZY_TYPES } from "./lazy-components";
 import type { StubForm } from "./oriel-form-stub";
 
 const consoleSpies = installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 /** A chunk this test answers by hand, standing in for the network. */
 function chunk(component: Component) {

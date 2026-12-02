@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 
@@ -19,7 +19,6 @@ import { resetEffectBookkeeping } from "@/lib/effects";
 import { inlineEffects, inlineNotifications, pushInlineBag, resetInlineBag } from "@/lib/inlineBag";
 import { resetNotificationBookkeeping } from "@/lib/notifications";
 
-enableAutoUnmount(afterEach);
 
 const shown = () => sonner.toast.success.mock.calls.map((call) => (call[1] as { id: string }).id);
 

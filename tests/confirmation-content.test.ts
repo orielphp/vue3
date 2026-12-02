@@ -31,7 +31,6 @@ afterEach(() => {
         wrapper.unmount();
     }
 
-    document.body.innerHTML = "";
 });
 
 const slots = (key: string): OrielNode["slots"] => ({

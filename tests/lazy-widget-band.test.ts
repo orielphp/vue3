@@ -1,5 +1,5 @@
 import { router as coreRouter } from "@inertiajs/core";
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computed, defineComponent, h, provide, ref } from "vue";
 import { orielRegionsKey } from "@/composables/orielPage";
@@ -48,7 +48,6 @@ function intersect(entry: Observed, isIntersecting = true): void {
     entry.callback([{ isIntersecting, target: entry.element } as IntersectionObserverEntry], {} as IntersectionObserver);
 }
 
-enableAutoUnmount(afterEach);
 
 const regions = ref<Record<string, OrielNode[]>>({});
 let reload: ReturnType<typeof vi.spyOn>;

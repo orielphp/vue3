@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Sortable from "sortablejs";
 import { nextTick } from "vue";
 
@@ -49,10 +49,6 @@ async function openDeadline() {
 }
 
 const calendar = () => document.body.querySelector('[data-slot="calendar"]');
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
 
 describe("the tuned calendar", () => {
     it("opens on the focused month, Sunday first in German, with only the two blocked days blocked", async () => {

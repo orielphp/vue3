@@ -1,6 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { enableAutoUnmount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -11,7 +10,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 
-enableAutoUnmount(afterEach);
 
 const text = (key: string): OrielNode => ({ type: "text", key, props: { content: key } });
 

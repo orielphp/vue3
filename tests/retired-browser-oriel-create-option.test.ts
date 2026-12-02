@@ -68,7 +68,6 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.useRealTimers();
-    document.body.innerHTML = "";
 });
 
 /** OrielCreateOptionTest "pops exactly one level" and "shows the NEW team selected in the parent, with the parent still dirty". */

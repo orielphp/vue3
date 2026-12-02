@@ -55,7 +55,6 @@ afterEach(() => {
 
     useOrielModals().stack.value.splice(0);
     shared.page.props.oriel.effects = [];
-    document.body.innerHTML = "";
 });
 
 function textInput(name: string): OrielNode {

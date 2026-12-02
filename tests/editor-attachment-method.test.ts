@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 // The editors' attachment upload, read off the wire: fileAttachmentsUsing()'s method argument
 // must reach the request. A multipart body is sent as POST with Laravel's `_method` spoof, since
@@ -47,10 +47,6 @@ vi.mock("@tiptap/extension-details", () => ({ Details: hoisted.anything(), Detai
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { stubXhr } from "./xhr-stub";
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
 
 async function attach(type: string, method?: string) {
     const captured = stubXhr();

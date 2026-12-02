@@ -198,7 +198,6 @@ afterEach(() => {
     }
 
     vi.unstubAllGlobals();
-    document.body.innerHTML = "";
 });
 
 describe("a submit pressed before a withheld section arrives", () => {

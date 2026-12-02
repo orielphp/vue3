@@ -1,5 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", () => ({ usePage: () => ({ props: {} }) }));
 
@@ -14,7 +14,6 @@ import { installConsoleGuard } from "./console-guard";
  * included.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 const BAG = { "data-testid": "the-control", onfocus: "void 0", class: "author-class" };

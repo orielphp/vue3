@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
@@ -47,10 +47,6 @@ async function clickVisit(wrapper: ReturnType<typeof mount>, label: string): Pro
 beforeEach(() => {
     hoisted.visit.mockReset();
     window.history.replaceState({}, "", "/p");
-});
-
-afterEach(() => {
-    document.body.innerHTML = "";
 });
 
 describe("the outer rows of a table inside a row modal", () => {

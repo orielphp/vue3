@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
@@ -10,7 +10,6 @@ import { OrielNodeRenderer } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 // The group checkbox selects its whole group across every page, from the keys the server sends on
 // the descriptor; selectGroupsOnly() leaves the group checkboxes and row checkboxes; groupsOnly()

@@ -31,7 +31,6 @@ function exportNode(extra: Record<string, unknown> = {}): OrielNode {
 }
 
 afterEach(() => {
-    document.body.innerHTML = "";
     window.history.replaceState(null, "", "/");
 });
 

@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", () => ({ router: { visit: vi.fn() } }));
@@ -9,7 +9,6 @@ import type { OrielNode } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 afterEach(() => {
     document.body.querySelectorAll('[data-slot^="dropdown-menu"], [data-slot^="alert-dialog"]').forEach((node) => node.remove());

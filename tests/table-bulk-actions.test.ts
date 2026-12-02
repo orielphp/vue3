@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 
@@ -17,7 +17,6 @@ const spies = installConsoleGuard();
 
 // Each table mounts a portalled bulk-actions menu; unmount between tests so a
 // prior test's still-open menu never shadows the next one's portalled items.
-enableAutoUnmount(afterEach);
 
 const TRANSLATIONS = {
     selectedCount: ":count selected",

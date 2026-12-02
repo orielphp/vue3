@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
@@ -79,11 +79,6 @@ beforeEach(() => {
     hoisted.visit.mockReset();
     window.history.replaceState({}, "", "/oriel-users");
 });
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
 describe("users filters", () => {
     it("applies a toggle() base filter's activation token from its switch", async () => {
         const wrapper = mountTable({

@@ -6,7 +6,6 @@ import OrielTableCell from "@/components/table/OrielTableCell.vue";
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    document.body.innerHTML = "";
 });
 
 function cell(column: Record<string, unknown>, value: unknown) {

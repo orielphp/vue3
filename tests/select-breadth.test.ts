@@ -86,11 +86,6 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.useRealTimers();
-    // Attached mounts accumulate in the body, so each test starts from an empty document. The
-    // open-on-click listener binds through a template ref, not document.getElementById, so a
-    // leftover mount's duplicate id cannot swallow it; the two-mount pin at the foot of this file
-    // holds that.
-    document.body.innerHTML = "";
 });
 
 async function openCombobox(wrapper: ReturnType<typeof mount>): Promise<void> {

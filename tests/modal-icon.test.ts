@@ -22,7 +22,6 @@ afterEach(() => {
         wrapper.unmount();
     }
 
-    document.body.innerHTML = "";
 });
 
 async function open(node: OrielNode): Promise<Element> {

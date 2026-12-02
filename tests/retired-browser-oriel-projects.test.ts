@@ -66,7 +66,6 @@ beforeEach(() => {
 
 afterEach(() => {
     document.removeEventListener("click", follow);
-    document.body.innerHTML = "";
 });
 
 const mountTable = () => mount(OrielNodeRenderer, { props: { node: { type: "table", props: PROJECTS_TABLE } as OrielNode }, attachTo: document.body });

@@ -1,5 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
 import OrielTableContentHeader from "@/components/table/OrielTableContentHeader.vue";
@@ -11,7 +11,6 @@ import { installConsoleGuard } from "./console-guard";
  * viewport is stubbed through `matchMedia`, so every test names the width it draws at.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 type Listener = () => void;

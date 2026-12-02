@@ -1,4 +1,4 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 
@@ -16,7 +16,6 @@ import { installConsoleGuard } from "./console-guard";
  * derivation of what is on screen, and the group's own breakpoint flags are one more input to it.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 type Listener = () => void;

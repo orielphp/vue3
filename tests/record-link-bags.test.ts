@@ -1,5 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
@@ -15,7 +15,6 @@ import { installConsoleGuard } from "./console-guard";
  * anchor's `data-slot` identity, which the row click reads to leave the anchor alone.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 const ROWS = [

@@ -79,7 +79,6 @@ afterEach(() => {
         wrapper.unmount();
     }
 
-    document.body.innerHTML = "";
 });
 
 // The dialog teleports, so its fields live in document.body rather than under

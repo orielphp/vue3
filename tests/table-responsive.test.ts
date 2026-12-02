@@ -1,6 +1,6 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
 import OrielTable from "@/components/OrielTable.vue";
 import { useColumnManager } from "@/composables/orielColumnManager";
@@ -15,7 +15,6 @@ import { installConsoleGuard } from "./console-guard";
  * test names the width it draws at.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 type Listener = () => void;

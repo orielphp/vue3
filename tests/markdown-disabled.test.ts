@@ -1,5 +1,5 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
@@ -10,11 +10,6 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 
-enableAutoUnmount(afterEach);
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
 
 type CodeMirrorLike = { getValue(): string; getInputField(): HTMLTextAreaElement; focus(): void; state: { focused: boolean } };
 

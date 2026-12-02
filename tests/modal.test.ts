@@ -492,10 +492,11 @@ describe("OrielModal author attribute bag (ADR-0085)", () => {
     });
 
     it("changes nothing when the node carries no windowAttributes bag", async () => {
-        mount(OrielModal, { props: { node: modalNode({}), chrome } });
+        const first = mount(OrielModal, { props: { node: modalNode({}), chrome } });
         await nextTick();
         const without = document.body.querySelector('[data-slot="dialog-content"]')?.outerHTML;
-        document.body.querySelector('[data-slot="dialog-content"]')?.remove();
+        // Unmounted, not just removed from the DOM: a layer opened over another lacks the first one's pointer-events style.
+        first.unmount();
 
         mount(OrielModal, { props: { node: modalNode({ windowAttributes: {} }), chrome } });
         await nextTick();

@@ -1,7 +1,7 @@
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
 import { nextTick, reactive } from "vue";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@inertiajs/vue3", () => ({
     http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
@@ -49,11 +49,6 @@ const options = [
     { value: "free", label: "Free" },
     { value: "enterprise", label: "Enterprise", disabled: true },
 ];
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
 function findButton(wrapper: VueWrapper, text: string) {
     return wrapper.findAll("button").find((candidate) => candidate.text() === text)!;
 }

@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { orielFormKey, type OrielFormContext } from "@/composables/orielForm";
@@ -59,11 +59,6 @@ function mountRepeater(node: OrielNode) {
 }
 
 const confirmButton = () => [...document.body.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Remove");
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
 describe("item control confirmations", () => {
     it("asks before removing an item and removes it only on confirm", async () => {
         const { form, wrapper } = mountRepeater(

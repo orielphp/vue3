@@ -63,7 +63,6 @@ afterEach(() => {
     }
 
     useOrielModals().stack.value.splice(0);
-    document.body.innerHTML = "";
 });
 
 async function open(node: OrielNode): Promise<ReturnType<typeof mount>> {

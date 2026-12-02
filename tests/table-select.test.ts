@@ -1,5 +1,5 @@
-import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), reload: vi.fn() }));
@@ -16,7 +16,6 @@ import { installConsoleGuard } from "./console-guard";
 import { describeWithFixtures, loadFixture } from "./fixtures";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 function filled(mutate: (table: Record<string, unknown>) => void = () => undefined): OrielNode {
     const node = loadFixture<OrielNode>("nodes/select-modal-table-filled.json");

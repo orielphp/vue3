@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import Sortable from "sortablejs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
@@ -18,7 +18,6 @@ import { installConsoleGuard } from "./console-guard";
  * group's drawn members together.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 const tr = (_key: string, fallback: string) => fallback;

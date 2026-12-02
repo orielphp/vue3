@@ -19,7 +19,6 @@ afterEach(() => {
         wrapper.unmount();
     }
 
-    document.body.innerHTML = "";
 });
 
 async function openConfirmation(modal: Record<string, unknown>): Promise<HTMLElement> {

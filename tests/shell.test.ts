@@ -66,9 +66,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    wrapper?.unmount();
     wrapper = undefined;
-    document.body.innerHTML = "";
 });
 
 describe("OrielShell with no data", () => {

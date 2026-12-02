@@ -171,10 +171,6 @@ describe("useOrielTableState filters breadth (ADR-0030)", () => {
 
 // The deferred popover buffer and the per-type controls.
 describe("OrielTable deferred filters (ADR-0030)", () => {
-    afterEach(() => {
-        document.body.innerHTML = "";
-    });
-
     const MULTI_FILTER = { ...ROLE_FILTER, multiple: true };
     const BASE_FILTER = { name: "recent", label: "Recent signups", type: "base" };
     const TERNARY_FILTER = {
@@ -291,7 +287,6 @@ describe("OrielTable deferred filters (ADR-0030)", () => {
 describe("OrielTable searchable filters (ADR-0031)", () => {
     afterEach(() => {
         vi.useRealTimers();
-        document.body.innerHTML = "";
         // Without this the endpoint spy carries the previous test's calls, so a
         // request-count assertion reads a neighbour's fetch as its own.
         hoisted.httpGet.mockReset();

@@ -1,7 +1,7 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createSSRApp, h, nextTick, reactive } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
 
@@ -18,7 +18,6 @@ import { installConsoleGuard } from "./console-guard";
 import { settle, stubXhr } from "./xhr-stub";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 /**
  * ADR-0157: the list tab strip, a labelled navigation of links drawn from the table's `tabs`. A

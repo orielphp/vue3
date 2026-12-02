@@ -1,5 +1,5 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn(), visit: vi.fn() }));
 
@@ -15,7 +15,6 @@ import { installConsoleGuard } from "./console-guard";
  * reorder code and the row click read.
  */
 
-enableAutoUnmount(afterEach);
 installConsoleGuard();
 
 const ROWS = [

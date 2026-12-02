@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A halt() from before() or the closure of a confirming action keeps its confirmation open, as v5's
@@ -14,7 +14,6 @@ import type { OrielNode } from "@/index";
 import { installConsoleGuard } from "./console-guard";
 
 installConsoleGuard();
-enableAutoUnmount(afterEach);
 
 const HALTED: { props: Record<string, unknown> } = { props: { errors: {}, oriel: { halted: true } } };
 const DONE: { props: Record<string, unknown> } = { props: { errors: {}, oriel: {} } };
