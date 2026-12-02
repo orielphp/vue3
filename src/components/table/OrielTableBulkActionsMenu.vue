@@ -131,6 +131,8 @@ const activeConfirmSurface = computed(() =>
         <OrielConfirmDialog
             :heading="activeConfirmText.heading"
             :description="activeConfirmDescription"
+            :icon="activeConfirmText.icon"
+            :icon-color="activeConfirmText.iconColor ?? (activeConfirm ? actionProps(activeConfirm).color : undefined)"
             :submit-label="activeConfirmText.submitLabel"
             :cancel-label="activeConfirmText.cancelLabel"
             :surface="activeConfirmSurface"
