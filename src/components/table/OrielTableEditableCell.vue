@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
 import OrielTableEditableSelect, { type EditableColumn } from "@/components/table/OrielTableEditableSelect.vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { switchThumbIcon, switchTrackStyle } from "@/lib/switchAppearance";
 import { useCellEdit } from "@/composables/orielCellEdit";
-import { orielErrorMessages } from "@/composables/orielErrors";
+import { speakWriteFailure } from "@/composables/orielErrors";
 import type { CellEditEndpoint } from "@/composables/orielCellEdit";
 import { isDev } from "@/protocol";
 
@@ -58,47 +57,12 @@ function readValue(cell: unknown): unknown {
     return typeof cell === "object" && cell !== null && "value" in cell ? (cell as { value: unknown }).value : cell;
 }
 
-// The shared non-visit failure strings. expiredLabel stays a prop because it rides the table's own
-// translations bag.
-const errors = orielErrorMessages();
-
 const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
     endpoint: () => ({ ...endpoint.value, disabled: disabled.value }),
     rowKey: props.rowKey,
     column: props.column.key,
     serverValue: () => readValue(props.cell),
-    onFailure: ({ message, spokenByServer, expired, throttled, forbidden }) => {
-        // An expired session is not a rejected value: it never reached the application, so there
-        // is nothing to correct in the cell and the only useful thing to say is reload.
-        if (expired) {
-            toast.error(props.expiredLabel);
-
-            return;
-        }
-
-        // Nor is a throttled edit: the app has not looked at it yet, so waiting is the whole
-        // instruction; nothing auto-retries.
-        if (throttled) {
-            toast.error(errors.throttled);
-
-            return;
-        }
-
-        // The server's own Notification wins when it sent one; this fallback keeps a rejected edit
-        // from being silent.
-        if (spokenByServer) {
-            return;
-        }
-
-        // A refusal is the one failure where nothing else shows why the value went back.
-        if (forbidden) {
-            toast.error(errors.forbidden);
-
-            return;
-        }
-
-        toast.error(props.failedLabel, { description: message });
-    },
+    onFailure: (failure) => speakWriteFailure(failure, { expired: props.expiredLabel, failed: props.failedLabel }),
 });
 
 

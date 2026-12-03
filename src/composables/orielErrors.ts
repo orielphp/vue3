@@ -93,6 +93,44 @@ export function writeFailureMessage(response: WriteResponse, messages: OrielErro
 }
 
 /**
+ * What a cell edit or a record reorder says when its write failed: an expired session first (it
+ * never reached the application), then a throttle (the wait is the whole instruction), then
+ * nothing when the server sent its own toast, then the refusal string, else the caller's own
+ * failure label with the 422's message as its description. A 500 and a dead network get the
+ * failure label with no description: the exception text is never the reader's.
+ */
+export function speakWriteFailure(
+    failure: { message?: string; spokenByServer: boolean; expired: boolean; throttled: boolean; forbidden: boolean },
+    labels: { expired: string; failed: string },
+): void {
+    if (failure.expired) {
+        toast.error(labels.expired);
+
+        return;
+    }
+
+    const messages = orielErrorMessages();
+
+    if (failure.throttled) {
+        toast.error(messages.throttled);
+
+        return;
+    }
+
+    if (failure.spokenByServer) {
+        return;
+    }
+
+    if (failure.forbidden) {
+        toast.error(messages.forbidden);
+
+        return;
+    }
+
+    toast.error(labels.failed, { description: failure.message });
+}
+
+/**
  * onHttpException of a visit that writes (a drawn action's call, a form's submit). A refusal (403)
  * and a policy's own 404 or 409 say so in a toast and keep the page, any open modal and the form
  * as they were, in place of Inertia's error dialog: the shared forbidden string for a 403, the

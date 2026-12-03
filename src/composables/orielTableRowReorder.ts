@@ -1,8 +1,7 @@
 import { unrefElement } from "@vueuse/core";
 import { computed, nextTick, type ComputedRef, type Ref } from "vue";
-import { toast } from "vue-sonner";
 import { type RecordReorderEndpoint, useRecordReorder } from "@/composables/orielRecordReorder";
-import { orielErrorMessages } from "@/composables/orielErrors";
+import { speakWriteFailure } from "@/composables/orielErrors";
 import { useRevertingSortable } from "@/composables/orielRevertingSortable";
 import type { TableTr } from "@/lib/tableTranslations";
 
@@ -48,34 +47,16 @@ export function useOrielTableRowReorder<R extends Record<string, unknown> & { _k
         labelFor: reorderLabelFor,
         tr: state.tr,
         onFailure: (failure) => {
-            if (failure.expired) {
-                toast.error(state.tr("editExpired", "Your session has expired. Reload the page and try again."));
-
+            // Unlike a cell edit, a reorder leaves a throttle that carried the server's own
+            // toast to that toast (pinned in write-failure-toasts.test.ts).
+            if (failure.throttled && failure.spokenByServer) {
                 return;
             }
 
-            // The server's own Notification wins when it sent one, as for a cell edit: an app that
-            // speaks for itself is not spoken over.
-            if (failure.spokenByServer) {
-                return;
-            }
-
-            // Read here, not at setup: only a refusal needs the shared strings.
-            const errors = orielErrorMessages();
-
-            if (failure.throttled) {
-                toast.error(errors.throttled);
-
-                return;
-            }
-
-            if (failure.forbidden) {
-                toast.error(errors.forbidden);
-
-                return;
-            }
-
-            toast.error(state.tr("reorderRecordFailed", "Could not save the new order."), { description: failure.message });
+            speakWriteFailure(failure, {
+                expired: state.tr("editExpired", "Your session has expired. Reload the page and try again."),
+                failed: state.tr("reorderRecordFailed", "Could not save the new order."),
+            });
         },
     });
 
