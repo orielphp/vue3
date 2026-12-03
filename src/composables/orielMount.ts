@@ -1,8 +1,7 @@
 import type { Ref } from "vue";
 import { getCurrentInstance, inject, onBeforeUnmount } from "vue";
-import { router } from "@inertiajs/vue3";
-import { withPageQuery } from "@/lib/bulkActions";
 import { nestDotted } from "@/lib/dottedPath";
+import { postReactive } from "@/lib/reactiveRequest";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { ACTION_SCOPE_PROP, isDev, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_MOUNTING, REACTIVE_OPENING, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
 import type { OrielNode } from "@/protocol";
@@ -78,16 +77,12 @@ export function useOrielMount(): OrielMount {
                 [REACTIVE_OPENING]: Object.keys(seed),
                 [REACTIVE_MOUNTING]: true,
             },
-        } as unknown as Parameters<typeof router.post>[1];
+        };
 
         noteDispatch(links);
 
-        router.post(withPageQuery(url), body, {
+        postReactive(url, body, {
             only: [ACTION_SCOPE_PROP],
-            preserveState: true,
-            preserveScroll: true,
-            preserveErrors: true,
-            preserveUrl: true,
             onStart: () => {
                 processing.value = true;
             },

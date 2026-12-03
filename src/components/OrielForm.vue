@@ -25,8 +25,8 @@ import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors
 import type { OrielParentLink } from "@/composables/orielParents";
 import { orielFormActionsKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
-import { withPageQuery } from "@/lib/bulkActions";
 import { getPath } from "@/lib/dottedPath";
+import { postReactive } from "@/lib/reactiveRequest";
 import { bareTemplateNameFor, rowsWithItemWrite, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
@@ -356,28 +356,16 @@ function reevaluate(name: string | null, call?: ReactiveCall): void {
     // table in that scope keeps its order.
     deferred?.supersede(only);
 
-    router.post(
-        withPageQuery(url),
-        body,
-        {
-            only,
-            ...orielLoadedHeaders(deferred),
-            preserveState: true,
-            preserveScroll: true,
-            preserveErrors: true,
-            // The endpoint is POST-only and exists to rebuild this page, so the
-            // browser's location must stay the page's own URL: otherwise a later
-            // ValidationException redirect (which prefers Referer) would GET-follow
-            // this POST-only route and render a 405 instead of the messages.
-            preserveUrl: true,
-            onStart: () => {
-                roundTripsInFlight.value++;
-            },
-            onFinish: () => {
-                roundTripsInFlight.value--;
-            },
+    postReactive(url, body, {
+        only,
+        ...orielLoadedHeaders(deferred),
+        onStart: () => {
+            roundTripsInFlight.value++;
         },
-    );
+        onFinish: () => {
+            roundTripsInFlight.value--;
+        },
+    });
 }
 
 /**
@@ -436,7 +424,7 @@ let submittedThrough = 0;
  * the same field.
  */
 function postScoped(
-    body: () => Parameters<typeof router.post>[1],
+    body: () => Record<string, unknown>,
     headers: () => Partial<Parameters<OrielFollowUpVisit>[0]>,
     reevaluating?: string | null,
     options: Partial<Parameters<OrielFollowUpVisit>[0]> = {},
@@ -448,7 +436,7 @@ function postScoped(
         let cancel: (() => void) | undefined;
         let started = false;
 
-        router.post(withPageQuery(props.reactive ?? ""), body(), {
+        postReactive(props.reactive ?? "", body(), {
             ...options,
             ...headers(),
             onStart: () => {
@@ -456,10 +444,6 @@ function postScoped(
             },
             only: [FORM_SCOPE_PROP],
             async: true,
-            preserveState: true,
-            preserveScroll: true,
-            preserveErrors: true,
-            preserveUrl: true,
             onCancelToken: (token) => {
                 cancel = token.cancel;
 
@@ -556,11 +540,7 @@ onBeforeUnmount(() => {
     hold?.keep(null);
 });
 
-// Cast because Inertia's FormDataConvertible does not describe a nested plain
-// object, and the form's own state is exactly that: a map of field names to
-// whatever each field holds. Inertia serializes it correctly (it is the same
-// shape a submit sends); only the type is narrower than the runtime.
-function reactiveBody(name: string | null, call?: ReactiveCall): Parameters<typeof router.post>[1] {
+function reactiveBody(name: string | null, call?: ReactiveCall): Record<string, unknown> {
     return {
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,
@@ -571,7 +551,7 @@ function reactiveBody(name: string | null, call?: ReactiveCall): Parameters<type
             [REACTIVE_FORM]: reactiveNameOf(props.node),
             ...(enclosingRegion === undefined ? {} : { [REACTIVE_REGION]: enclosingRegion }),
         },
-    } as unknown as Parameters<typeof router.post>[1];
+    };
 }
 
 /**
@@ -590,7 +570,7 @@ function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
         return;
     }
 
-    router.post(withPageQuery(props.reactive ?? ""), reactiveBody(null), {
+    postReactive(props.reactive ?? "", reactiveBody(null), {
         ...options,
         onStart: () => {
             roundTripsInFlight.value++;
@@ -602,10 +582,6 @@ function followUpVisit(options: Parameters<OrielFollowUpVisit>[0]): void {
         // A follow-up never interrupts a visit the reader started, and a sync
         // visit interrupts every sync visit in flight.
         async: true,
-        preserveState: true,
-        preserveScroll: true,
-        preserveErrors: true,
-        preserveUrl: true,
     });
 }
 
@@ -631,14 +607,10 @@ function reevaluateModal(url: string, name: string | null, action: string, call?
             ...(scopeLinks.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(scopeLinks) } : {}),
             ...(opening ? { [REACTIVE_OPENING]: untouchedFields() } : {}),
         },
-    } as unknown as Parameters<typeof router.post>[1];
+    };
 
-    router.post(withPageQuery(url), body, {
+    postReactive(url, body, {
         only: [ACTION_SCOPE_PROP],
-        preserveState: true,
-        preserveScroll: true,
-        preserveErrors: true,
-        preserveUrl: true,
         onStart: () => {
             roundTripsInFlight.value++;
         },
