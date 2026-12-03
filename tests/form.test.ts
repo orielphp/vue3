@@ -462,6 +462,16 @@ describe("a create-option form's fields belong to their own request", () => {
         expect(currentForm()).not.toHaveProperty("email");
         expect(currentForm()).toHaveProperty("owner_id");
     });
+
+    it("seeds a field in the same select's error message slot, which is the form's own (D16)", () => {
+        const tree = structuredClone(FORM_WITH_CREATE_OPTION);
+        tree.children![1]!.slots!["below-error-message"] = [{ type: "text-input", props: { name: "nickname", label: "Nickname", default: "Ada" } }];
+
+        renderForm(tree);
+
+        expect(currentForm().nickname).toBe("Ada");
+        expect(currentForm()).not.toHaveProperty("email");
+    });
 });
 
 /**
