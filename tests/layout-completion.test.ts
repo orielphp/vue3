@@ -420,11 +420,11 @@ describe("OrielSection collapse persistence", () => {
         expect(storageKey()).toBeUndefined();
     });
 
-    it("drops a stored value that is not a boolean and falls back to the declared state", () => {
+    it("drops a stored value that is not a boolean and falls back to the declared state", async () => {
         // Sanitize on load: a stale shape, a hand-edited key, or another app's
         // collision must not decide whether the section is open.
         const probe = mount(OrielNodeRenderer, { props: { node: collapsibleNode() } });
-        probe.find("button").trigger("click");
+        await probe.find("button").trigger("click");
         const key = storageKey() as string;
 
         for (const raw of ['"collapsed"', "1", "{}", "null", "not json at all"]) {

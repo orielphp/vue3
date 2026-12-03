@@ -310,7 +310,7 @@ const isPending = (field: HTMLElement) => field.matches("[data-oriel-lazy]");
 // Quietly, as v5 focuses a modal's first field and opens nothing: a searchable select would
 // otherwise open its list over the fields below it.
 function focusFirstField(): void {
-    nextTick(async () => {
+    void nextTick(async () => {
         let field = firstField();
 
         let focusMoved = () => false;

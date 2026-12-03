@@ -41,6 +41,7 @@ const containerClasses = computed<string[]>(() => {
             return ["grid", ...gridColumnsClasses(props.node.columns, 2)];
         case "panel":
             return panelClasses();
+        case undefined:
         default:
             return [];
     }

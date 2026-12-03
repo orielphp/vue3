@@ -129,7 +129,7 @@ describe("per-row hidden actions (ADR-0080 D1)", () => {
         expect(rowLabels(wrapper, 1)).toEqual(["Trash"]);
     });
 
-    it("still substitutes the row key into a surviving action's url", () => {
+    it("still substitutes the row key into a surviving action's url", async () => {
         // What the client does with the action it kept, not only that it kept it: a filtered list
         // must not disturb the substitution.
         const wrapper = mount(OrielNodeRenderer, {
@@ -141,7 +141,7 @@ describe("per-row hidden actions (ADR-0080 D1)", () => {
         // Restore is gone; Delete and the keyless View survive.
         expect(remaining.map((el) => el.text().trim())).toEqual(["Delete", "View"]);
 
-        remaining[0]!.trigger("click");
+        await remaining[0]!.trigger("click");
 
         expect(hoisted.visit).toHaveBeenCalledWith("/members/7", expect.objectContaining({ method: "delete" }));
     });

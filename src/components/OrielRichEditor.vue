@@ -692,16 +692,16 @@ const suggestionAnnouncement = computed(() => {
     return item === undefined ? t("noMergeTagSearchResults") : `${item.label}, ${state.selected + 1} / ${state.items.length}`;
 });
 
-async function startSuggestion(list: SuggestionProps) {
+function startSuggestion(list: SuggestionProps): void {
     suggestion.value = { items: list.items, selected: 0 };
     chooseItem = list.command;
     describeSuggestion();
 
-    await nextTick();
-
-    if (suggestionPopup.value !== null && suggestion.value !== null) {
-        unmountSuggestion = list.mount(suggestionPopup.value);
-    }
+    void nextTick(() => {
+        if (suggestionPopup.value !== null && suggestion.value !== null) {
+            unmountSuggestion = list.mount(suggestionPopup.value);
+        }
+    });
 }
 
 function updateSuggestion(list: SuggestionProps) {

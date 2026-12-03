@@ -44,7 +44,7 @@ beforeEach(() => {
     hoisted.post.mockClear();
 });
 
-function reevaluate(region: string | undefined) {
+async function reevaluate(region: string | undefined) {
     const wrapper = mount(OrielNodeRenderer, {
         props: { node: REACTIVE_FORM },
         global: region === undefined ? {} : { provide: { [orielRegionNameKey as symbol]: region } },
@@ -52,8 +52,8 @@ function reevaluate(region: string | undefined) {
 
     const input = wrapper.find('[data-slot="input"]');
 
-    input.setValue("annual");
-    input.trigger("input");
+    await input.setValue("annual");
+    await input.trigger("input");
 
     return wrapper;
 }
@@ -61,7 +61,7 @@ function reevaluate(region: string | undefined) {
 // A page form asks for itself alone under the form scope prop, so the region rides the payload,
 // which is how the server knows to build that region's form.
 it("names the region the form sits in on its re-evaluation", async () => {
-    reevaluate("billing");
+    await reevaluate("billing");
 
     await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
 
@@ -76,7 +76,7 @@ it("names no region for a form that is in none", async () => {
     // The positive control: without it, "the scope is the region" passes on a form that scopes to
     // whatever it was last handed, and the scoping every shipped page relies on could regress
     // silently.
-    reevaluate(undefined);
+    await reevaluate(undefined);
 
     await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
 
@@ -93,7 +93,7 @@ it("names no region for a form that is in none", async () => {
 it("carries the page's query string onto the re-evaluation, so a table beside the form keeps its state", async () => {
     window.history.replaceState({}, "", "/checkout?sort=-budget&page=2");
 
-    reevaluate(undefined);
+    await reevaluate(undefined);
 
     await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
 
@@ -105,7 +105,7 @@ it("carries the page's query string onto the re-evaluation, so a table beside th
 it("posts to the bare endpoint when the page has no query", async () => {
     window.history.replaceState({}, "", "/checkout");
 
-    reevaluate(undefined);
+    await reevaluate(undefined);
 
     await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalled());
 

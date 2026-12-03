@@ -698,7 +698,7 @@ export function useOrielTableState(props: TableStateProps) {
             columnSearchWriters.set(key, writer);
         }
 
-        writer(term);
+        void writer(term);
     }
 
     return {

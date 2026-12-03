@@ -610,8 +610,7 @@ describe("saving", () => {
             },
         };
         vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-        wrapper.setProps({ options: { circle: true } });
-        await wrapper.vm.$nextTick();
+        await wrapper.setProps({ options: { circle: true } });
 
         await press();
 
