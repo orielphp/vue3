@@ -1,13 +1,13 @@
 import type { Ref } from "vue";
 import { getCurrentInstance, inject, onBeforeUnmount } from "vue";
 import { nestDotted } from "@/lib/dottedPath";
-import { postReactive } from "@/lib/reactiveRequest";
+import { modalIdentityOf, modalScopeBody, postReactive } from "@/lib/reactiveRequest";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
-import { ACTION_SCOPE_PROP, isDev, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_MOUNTING, REACTIVE_OPENING, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
+import { ACTION_SCOPE_PROP, isDev, REACTIVE_KEY, REACTIVE_MOUNTING, REACTIVE_OPENING } from "@/protocol";
 import type { OrielNode } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 import { orielRegionNameKey } from "./orielPage";
-import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, parentPayload, routeParentErrors } from "./orielParents";
+import { keyedLinks, noteDispatch, orielParentKey, PARENTS_KEY, routeParentErrors } from "./orielParents";
 
 export type OrielMount = (node: OrielNode, processing: Ref<boolean>, open: (answer: OrielNode) => void) => void;
 
@@ -60,19 +60,15 @@ export function useOrielMount(): OrielMount {
         collectFieldData({ type: "form", children: node.children ?? [] }, registry, seed);
 
         const links = keyedLinks(parent);
-        const record = node.props?.record;
-        const outerRecords = node.props?.outerRecords;
+        const identity = modalIdentityOf(node);
         let answer: OrielNode | null = null;
 
         const body = {
             [REACTIVE_KEY]: {
                 state: nestDotted(seed),
                 updated: null,
-                [REACTIVE_ACTION]: typeof node.props?.reactiveKey === "string" ? node.props.reactiveKey : node.key,
-                ...(region === undefined ? {} : { [REACTIVE_REGION]: region }),
-                ...(typeof record === "string" ? { [REACTIVE_RECORD]: record } : {}),
-                ...(Array.isArray(outerRecords) && outerRecords.length > 0 ? { [REACTIVE_OUTER_RECORDS]: outerRecords } : {}),
-                ...(links.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(links) } : {}),
+                // The node's key was checked above, so the action is named.
+                ...modalScopeBody({ ...identity, action: identity.action as string, region }, links),
                 // Nothing is typed yet, so every field still holds its seed.
                 [REACTIVE_OPENING]: Object.keys(seed),
                 [REACTIVE_MOUNTING]: true,

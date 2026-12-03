@@ -26,7 +26,7 @@ import type { OrielParentLink } from "@/composables/orielParents";
 import { orielFormActionsKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { getPath } from "@/lib/dottedPath";
-import { postReactive } from "@/lib/reactiveRequest";
+import { modalScopeBody, postReactive } from "@/lib/reactiveRequest";
 import { bareTemplateNameFor, rowsWithItemWrite, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
@@ -37,7 +37,7 @@ import { navigableUrl } from "@/lib/navigableUrl";
 import { classifyStatus, type NonVisitFailure } from "@/lib/nonVisit";
 import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
-import { ACTION_SCOPE_PROP, ANOTHER_KEY, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
+import { ACTION_SCOPE_PROP, ANOTHER_KEY, FORM_SCOPE_PROP, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
 
 const props = withDefaults(
@@ -600,11 +600,7 @@ function reevaluateModal(url: string, name: string | null, action: string, call?
             state: form.data() as Record<string, unknown>,
             updated: name,
             ...(call === undefined ? {} : { [REACTIVE_CALL]: call }),
-            [REACTIVE_ACTION]: action,
-            ...(props.reactiveRegion === undefined ? {} : { [REACTIVE_REGION]: props.reactiveRegion }),
-            ...(props.reactiveRecord === undefined ? {} : { [REACTIVE_RECORD]: props.reactiveRecord }),
-            ...(props.reactiveOuterRecords === undefined || props.reactiveOuterRecords.length === 0 ? {} : { [REACTIVE_OUTER_RECORDS]: props.reactiveOuterRecords }),
-            ...(scopeLinks.length > 0 ? { [REACTIVE_PARENTS]: parentPayload(scopeLinks) } : {}),
+            ...modalScopeBody({ action, region: props.reactiveRegion, record: props.reactiveRecord, outerRecords: props.reactiveOuterRecords ?? [] }, scopeLinks),
             ...(opening ? { [REACTIVE_OPENING]: untouchedFields() } : {}),
         },
     };

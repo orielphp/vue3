@@ -23,6 +23,7 @@ import type { OrielParentLink } from "@/composables/orielParents";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
 import { modalWidthClass } from "@/lib/modalWidth";
+import { modalIdentityOf } from "@/lib/reactiveRequest";
 import { substituteOuterRows, substituteRowActionKey, type RowActionNode } from "@/lib/rowActions";
 import { getJson, type NonVisitFailure } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
@@ -84,7 +85,8 @@ const description = computed(() => {
 // page answers with the table's template, `{key}` and all.
 const reactive = computed(() => (typeof props.node.props?.reactive === "string" ? props.node.props.reactive : undefined));
 // Core names a table's action apart where a page action shares its key, v5's table context.
-const reactiveAction = computed(() => (reactive.value !== undefined ? (typeof props.node.props?.reactiveKey === "string" ? props.node.props.reactiveKey : props.node.key) : undefined));
+const identity = computed(() => modalIdentityOf(props.node));
+const reactiveAction = computed(() => (reactive.value !== undefined ? identity.value.action : undefined));
 const answeredFields = ref<OrielNode[] | undefined>(undefined);
 const answeredWrites = ref<string[] | undefined>(undefined);
 // A row's record modal is withheld whole, so its content and footer actions arrive with its fields.
@@ -93,10 +95,10 @@ const answeredSlots = ref<OrielNode["slots"]>(undefined);
 // row and is answered with the fields drawn against that record. A content modal naming its row
 // on its mount pass says it has no form, since a record and no fields is also a withheld form's
 // shape and nothing the client holds tells the two apart.
-const record = computed(() => (typeof props.node.props?.record === "string" ? props.node.props.record : undefined));
+const record = computed(() => identity.value.record);
 const withheldForm = computed(() => record.value !== undefined && props.node.props?.formless !== true);
 // Every row on the path to the action's table inside row modals, which its answer's calls name.
-const outerRows = computed<readonly string[]>(() => (Array.isArray(props.node.props?.outerRecords) ? (props.node.props.outerRecords as string[]) : []));
+const outerRows = computed(() => identity.value.outerRecords);
 const awaitingRecord = computed(() => withheldForm.value && answeredFields.value === undefined);
 // Declared before the first answer is read, which may close the modal.
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
