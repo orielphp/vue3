@@ -3,6 +3,7 @@ import { provide } from "vue";
 import OrielPage from "@/components/OrielPage";
 import OrielShellUserMenu, { type OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
 import { orielFormActionsKey } from "@/composables/orielPage";
+import { ownEntry } from "@/lib/ownEntry";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
 
@@ -72,7 +73,7 @@ provide(orielFormActionsKey, { fullWidth: props.fullWidthFormActions, alignment:
             </div>
         </template>
         <div class="flex w-full grow items-center justify-center">
-            <main id="main-content" tabindex="-1" class="bg-card text-card-foreground ring-foreground/10 my-16 w-full px-6 py-12 shadow-xs ring-1 sm:rounded-xl sm:px-12" :class="maxWidth === undefined ? 'max-w-lg' : (WIDTHS[maxWidth] ?? maxWidth)" data-slot="simple-main">
+            <main id="main-content" tabindex="-1" class="bg-card text-card-foreground ring-foreground/10 my-16 w-full px-6 py-12 shadow-xs ring-1 sm:rounded-xl sm:px-12" :class="maxWidth === undefined ? 'max-w-lg' : (ownEntry(WIDTHS, maxWidth) ?? maxWidth)" data-slot="simple-main">
                 <div class="grid auto-cols-fr gap-y-6">
                     <header v-if="heading || subheading || (hasLogo && ($slots.brand || brandName))" class="flex flex-col items-center" data-slot="simple-header">
                         <div v-if="hasLogo && ($slots.brand || brandName)" class="mb-4 text-xl font-bold" data-slot="simple-brand">

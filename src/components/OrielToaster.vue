@@ -6,6 +6,7 @@ import { toast } from "vue-sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { inlineNotifications } from "@/lib/inlineBag";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { ownEntry } from "@/lib/ownEntry";
 import { stringifyJson } from "@/lib/json";
 import { forgetClosedNotifications, shouldShowNotification } from "@/lib/notifications";
 import { textColor } from "@/lib/colorVariant";
@@ -117,7 +118,7 @@ const STATUS_ICON: Record<NotificationStatus, string> = {
  * because the colour is a class and vue-sonner renders this through resolveDynamicComponent.
  */
 function iconFor(notification: OrielNotification): (() => unknown) | undefined {
-    const implied = notification.iconColor !== undefined && notification.status !== undefined ? STATUS_ICON[notification.status] : undefined;
+    const implied = notification.iconColor !== undefined && notification.status !== undefined ? ownEntry(STATUS_ICON, notification.status) : undefined;
     const name = notification.icon ?? implied;
 
     if (name === undefined) {
@@ -180,7 +181,7 @@ function flush(list: OrielNotification[]): void {
 
         // vue-sonner always draws its title line, so a toast with no title puts its body there
         // rather than leaving the line empty.
-        const fire = notification.status ? toastFor[notification.status] : toast;
+        const fire = (notification.status === undefined ? undefined : ownEntry(toastFor, notification.status)) ?? toast;
         fire(notification.title ?? notification.body ?? "", {
             id: notification.id,
             description: descriptionFor(notification, notification.title === undefined ? undefined : notification.body),

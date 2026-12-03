@@ -2,6 +2,7 @@
 import type { Component } from "vue";
 import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
+import { ownEntry } from "@/lib/ownEntry";
 
 /**
  * The toolbar both editor fields render. Everything in it is about toolbars rather than a
@@ -123,7 +124,12 @@ function onActivate(button: string) {
  * toggle that is off rather than a command.
  */
 function pressedFor(button: string): boolean | undefined {
-    return props.active === undefined ? undefined : (props.active[button] ?? undefined);
+    return own(props.active, button);
+}
+
+/** A button name is the server's, so the maps are read by own names only. */
+function own<T>(table: Record<string, T> | undefined, button: string): T | undefined {
+    return table === undefined ? undefined : ownEntry(table, button);
 }
 </script>
 
@@ -151,19 +157,19 @@ function pressedFor(button: string): boolean | undefined {
                     variant="ghost"
                     size="icon"
                     class="size-7 text-muted-foreground hover:text-foreground"
-                    :class="[pressedFor(button) ? 'bg-accent text-foreground' : undefined, inactive?.[button] ? 'opacity-50' : undefined]"
-                    :aria-disabled="inactive?.[button] ? true : undefined"
+                    :class="[pressedFor(button) ? 'bg-accent text-foreground' : undefined, own(inactive, button) ? 'opacity-50' : undefined]"
+                    :aria-disabled="own(inactive, button) ? true : undefined"
                     :disabled="disabled"
                     :tabindex="tabIndexFor(button)"
-                    :aria-label="labels[button] ?? button"
+                    :aria-label="own(labels, button) ?? button"
                     :aria-pressed="pressedFor(button)"
-                    :aria-expanded="expanded?.[button]"
-                    :title="labels[button] ?? button"
+                    :aria-expanded="own(expanded, button)"
+                    :title="own(labels, button) ?? button"
                     @mousedown.prevent
                     @click="onActivate(button)"
                     @keydown="onKeydown($event, button)"
                 >
-                    <component :is="icons[button]" v-if="icons[button]" class="size-4" aria-hidden="true" />
+                    <component :is="own(icons, button)" v-if="own(icons, button)" class="size-4" aria-hidden="true" />
                 </Button>
             </div>
         </template>

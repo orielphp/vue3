@@ -12,6 +12,7 @@ import { OrielSurfaceAria } from "@/components/fields/orielSurfaceAria";
 import type { OrielNode } from "@/protocol";
 import { useEditorAttachment } from "@/composables/orielEditorAttachment";
 import { useOrielField } from "@/composables/orielForm";
+import { ownEntry } from "@/lib/ownEntry";
 import { isDisplayBeltUri, withoutLinkClass } from "@/lib/richLinkBelt";
 import type { MergeTagDependencies, MergeTagItem, SuggestionProps } from "@/lib/richMergeTag";
 import { createMergeTag, MERGE_TAG, MERGE_TAG_DRAG_TYPE } from "@/lib/richMergeTag";
@@ -91,7 +92,7 @@ const props = defineProps<OrielFieldProps & {
 const id = useId();
 
 function t(key: string): string {
-    return props.translations?.[key] ?? FALLBACKS[key] ?? key;
+    return (props.translations === undefined ? undefined : ownEntry(props.translations, key)) ?? ownEntry(FALLBACKS, key) ?? key;
 }
 
 const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
@@ -459,7 +460,7 @@ function onToolbarAction(button: string) {
         return;
     }
 
-    const command = COMMANDS[button];
+    const command = ownEntry(COMMANDS, button);
 
     if (command !== undefined) {
         run(command);

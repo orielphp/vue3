@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { ATTACHMENT_FALLBACKS } from "@/lib/editorAttachments";
 import { useEditorAttachment } from "@/composables/orielEditorAttachment";
 import { useOrielField } from "@/composables/orielForm";
+import { ownEntry } from "@/lib/ownEntry";
 import { sendJson } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 
@@ -110,7 +111,7 @@ const FALLBACKS: Record<string, string> = {
 };
 
 function t(key: string): string {
-    return props.translations?.[key] ?? FALLBACKS[key] ?? key;
+    return (props.translations === undefined ? undefined : ownEntry(props.translations, key)) ?? ownEntry(FALLBACKS, key) ?? key;
 }
 const { model, error, errors, validate } = useOrielField<string>(() => props.name, props.default ?? "");
 
@@ -289,7 +290,7 @@ function onToolbarAction(button: string) {
         return;
     }
 
-    const action = actions.value[button];
+    const action = ownEntry(actions.value, button);
 
     if (action !== undefined && editor.value !== null) {
         action(editor.value);

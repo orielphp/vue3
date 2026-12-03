@@ -21,6 +21,7 @@ import { pushInlineBag } from "@/lib/inlineBag";
 import { sendJson } from "@/lib/nonVisit";
 import { decodeWrite } from "@/lib/nonVisitWrite";
 import { cn } from "@/lib/utils";
+import { ownEntry } from "@/lib/ownEntry";
 
 /**
  * The global search palette. A host-mounted component, like OrielToaster and OrielModalHost: the
@@ -403,7 +404,7 @@ function bindingLabel(binding: string): string {
                 return "⇧";
             }
 
-            const named = mac ? MAC_GLYPHS[key] : OTHER_NAMES[key];
+            const named = ownEntry(mac ? MAC_GLYPHS : OTHER_NAMES, key);
 
             return named ?? key.toUpperCase();
         })
