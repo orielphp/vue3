@@ -89,6 +89,19 @@ describe("every walk over a form's nodes, with a field in another field's slot",
         expect([...collectFieldNames(slotted, registry)].sort()).toEqual(["extra", "own", "tail", "team"]);
     });
 
+    it("leaves the edit option modal's own field out too", () => {
+        const tree: OrielNode = {
+            type: "form",
+            children: [{
+                type: "select",
+                props: { name: "team", options: [] },
+                slots: { "edit-option": [{ type: "text-input", props: { name: "edit_name", default: "" } }] },
+            }],
+        };
+
+        expect([...collectFieldNames(tree, registry)]).toEqual(["team"]);
+    });
+
     it("sees its live modifier", () => {
         expect([...collectLiveModifiers(slotted).keys()].sort()).toEqual(["extra", "tail"]);
     });
