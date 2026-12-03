@@ -2,6 +2,7 @@ import { computed, defineComponent, h, inject, onUnmounted, provide, ref, type P
 import { Deferred, usePage, WhenVisible } from "@inertiajs/vue3";
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
 import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
+import { orielShared } from "@/lib/orielShared";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielRegionError from "@/components/region/OrielRegionError.vue";
 import OrielRegionSkeleton, { type OrielRegionSkeletonShape } from "@/components/region/OrielRegionSkeleton.vue";
@@ -90,10 +91,7 @@ export default defineComponent({
         // identical on every instance, riding `always()` so a partial cannot filter it out, since
         // a region's failure state is reached on a partial. The English literals are the fallback.
         const chrome = computed(() => {
-            const shared = page.props.oriel as
-                | { regions?: { loading?: string; failed?: string; retry?: string } }
-                | undefined;
-            const strings = shared?.regions ?? {};
+            const strings = orielShared(page)?.regions ?? {};
 
             return {
                 loading: strings.loading ?? "Loading…",

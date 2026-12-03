@@ -1,4 +1,5 @@
 import { usePage } from "@inertiajs/vue3";
+import { orielShared } from "@/lib/orielShared";
 import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef } from "vue";
 
 /**
@@ -84,7 +85,7 @@ function formatterFor(locale: string | undefined): Intl.RelativeTimeFormat {
 
 function applicationLocale(): string | undefined {
     // Tolerates no page, as in a component mounted outside an Inertia app.
-    const locale = (usePage() as { props?: { oriel?: { locale?: unknown } } } | undefined)?.props?.oriel?.locale;
+    const locale = orielShared(usePage() as { props?: Record<string, unknown> } | undefined)?.locale;
 
     return typeof locale === "string" ? locale : undefined;
 }

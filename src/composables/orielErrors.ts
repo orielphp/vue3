@@ -3,6 +3,7 @@ import { toast } from "vue-sonner";
 import { inlineBagOf, pushInlineBag } from "@/lib/inlineBag";
 import type { NonVisitFailure } from "@/lib/nonVisit";
 import { failureKindOf, type WriteResponse } from "@/lib/nonVisitWrite";
+import { orielShared } from "@/lib/orielShared";
 
 /**
  * The localized messages a non-visit failure speaks. The prefill fetch, the options fetch and the
@@ -34,8 +35,7 @@ export function orielErrorMessages(): OrielErrorMessages {
     // Read defensively: a component mounted outside an Inertia page (every unit test) has no page
     // object, and a host without published translations has no bag, so both fall through to
     // English rather than throwing on the way to a toast.
-    const page = usePage() as { props?: { oriel?: unknown } } | undefined;
-    const shared = page?.props?.oriel as { errors?: Partial<OrielErrorMessages> } | undefined;
+    const shared = orielShared(usePage() as { props?: Record<string, unknown> } | undefined);
 
     return {
         expired: shared?.errors?.expired ?? FALLBACKS.expired,

@@ -34,6 +34,7 @@ import { orielLoadedHeaders, useOrielDeferredRegistry, useOrielReloadScope, type
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import { navigableUrl } from "@/lib/navigableUrl";
 import { classifyStatus, type NonVisitFailure } from "@/lib/nonVisit";
+import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
 import { ACTION_SCOPE_PROP, ANOTHER_KEY, FORM_SCOPE_PROP, REACTIVE_ACTION, REACTIVE_CALL, REACTIVE_FORM, REACTIVE_KEY, REACTIVE_OPENING, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION, type ReactiveCall } from "@/protocol";
 import { defaultRegistry, registryKey } from "@/registry";
@@ -1492,7 +1493,7 @@ function sendSubmit(done: () => void): void {
             keepOpenThisSubmit.value = false;
 
             // An action hook's halt() (ADR-0166): v5 keeps the modal open and reports no success.
-            if ((page.props.oriel as { halted?: boolean } | undefined)?.halted === true) {
+            if (orielShared(page)?.halted === true) {
                 return;
             }
 

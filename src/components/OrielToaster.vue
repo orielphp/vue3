@@ -8,28 +8,16 @@ import { inlineNotifications } from "@/lib/inlineBag";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { ownEntry } from "@/lib/ownEntry";
 import { stringifyJson } from "@/lib/json";
+import { orielShared, type SharedNotification } from "@/lib/orielShared";
 import { forgetClosedNotifications, shouldShowNotification } from "@/lib/notifications";
 import { textColor } from "@/lib/colorVariant";
-import type { OrielNode } from "@/protocol";
 import OrielToastActions from "@/components/toast/OrielToastActions.vue";
 
 // This package ships class names only, so vue-sonner's structural stylesheet is not bundled; the
 // host imports 'vue-sonner/style.css' once where it mounts <OrielToaster />.
 
-type NotificationStatus = "success" | "warning" | "danger" | "info";
-
-interface OrielNotification {
-    id: string;
-    // Optional, as in v5: a body only toast draws its body as the one line.
-    title?: string;
-    body?: string;
-    status?: NotificationStatus;
-    // Milliseconds or the 'persistent' sentinel, v5's encoding.
-    duration?: number | string;
-    icon?: string;
-    iconColor?: string;
-    actions?: OrielNode[];
-}
+type OrielNotification = SharedNotification;
+type NotificationStatus = NonNullable<SharedNotification["status"]>;
 
 // Where the toasts sit. v5 configures this globally through `Notifications::alignment()` and
 // `verticalAlignment()`; Oriel has no core surface for the toaster, so these are props on the
@@ -80,7 +68,7 @@ const page = usePage();
 // same seen-id bookkeeping whatever the transport.
 const inline = inlineNotifications();
 
-const shared = computed(() => page.props.oriel as { notifications?: OrielNotification[]; toasts?: { container?: string } } | undefined);
+const shared = computed(() => orielShared(page));
 
 const notifications = computed<OrielNotification[]>(() => [...(shared.value?.notifications ?? []), ...inline.value]);
 

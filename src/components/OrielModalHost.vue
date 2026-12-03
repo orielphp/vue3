@@ -2,39 +2,19 @@
 import { router, usePage } from "@inertiajs/vue3";
 import { computed, onMounted, watch } from "vue";
 import { isDev } from "@/protocol";
-import type { OrielNode } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { fillOpenModal } from "@/composables/orielParents";
 import { activeOrielDeferredRegistry, orielBackgroundHeaders, orielFollowUp } from "@/composables/orielDeferred";
 import { orielRegionPropPath } from "@/composables/orielPage";
 import { shouldConsumeEffect } from "@/lib/effects";
 import { inlineEffects } from "@/lib/inlineBag";
+import { orielShared, type SharedEffect } from "@/lib/orielShared";
 import { closeNotification } from "@/lib/notifications";
 import OrielModal from "./OrielModal.vue";
 
 // A flashed client transition. Effects are one-shot; the host owns the modal stack so a server
 // closeModal reaches the right one.
-interface OrielEffect {
-    id: string;
-    type: string;
-    node?: OrielNode;
-    target?: string;
-    region?: string;
-    // The window event's name and optional payload; `payload` is absent rather than empty when
-    // there is no data.
-    name?: string;
-    payload?: Record<string, unknown>;
-    // The fill-modal effect's values, by field name.
-    values?: Record<string, unknown>;
-}
-
-interface OrielModalsChrome {
-    close?: string;
-    loading?: string;
-    fetchError?: string;
-    fetchRetry?: string;
-    cancel?: string;
-}
+type OrielEffect = SharedEffect;
 
 const page = usePage();
 const { stack, open, beginClose, beginCloseAll, close, closeAll } = useOrielModals();
@@ -44,16 +24,13 @@ const { stack, open, beginClose, beginCloseAll, close, closeAll } = useOrielModa
 const inline = inlineEffects();
 
 const effects = computed<OrielEffect[]>(() => {
-    const shared = page.props.oriel as { effects?: OrielEffect[] } | undefined;
-
-    return [...(shared?.effects ?? []), ...inline.value];
+    return [...(orielShared(page)?.effects ?? []), ...inline.value];
 });
 
 // Host chrome strings, resolved server side per locale and shared under oriel.modals; the English
 // literals are the fallback.
 const chrome = computed(() => {
-    const shared = page.props.oriel as { modals?: OrielModalsChrome } | undefined;
-    const modals = shared?.modals ?? {};
+    const modals = orielShared(page)?.modals ?? {};
 
     return {
         close: modals.close ?? "Close",

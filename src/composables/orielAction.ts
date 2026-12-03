@@ -4,6 +4,7 @@ import { router } from "@inertiajs/vue3";
 
 import { withPageQuery } from "@/lib/bulkActions";
 import { navigableUrl } from "@/lib/navigableUrl";
+import { orielShared } from "@/lib/orielShared";
 import { toastRefusedCall } from "./orielErrors";
 import { orielFieldOwnerKey } from "./orielFieldOwner";
 import { orielFormKey, type OrielFormContext } from "./orielForm";
@@ -170,7 +171,7 @@ function samePage(page: { url: string }): boolean {
  * returns without unmounting the action, so its modal stays, and the page keeps its state for it.
  */
 function halted(page: { props: Record<string, unknown> }): boolean {
-    return (page.props.oriel as { halted?: boolean } | undefined)?.halted === true;
+    return orielShared(page)?.halted === true;
 }
 
 /**

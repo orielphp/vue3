@@ -14,6 +14,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import type { OrielActionModal } from "@/composables/orielAction";
 import { type OrielTableSelectContext, orielTableSelectKey } from "@/composables/orielTableSelect";
 import { modalWidthClass } from "@/lib/modalWidth";
+import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
 
 const props = defineProps<{
@@ -42,8 +43,8 @@ const hasValue = computed(() => props.values.length > 0);
 const valueLabels = computed(() => props.values.map((value) => props.labelFor(value)));
 
 // The host's shared chrome, as OrielModalHost reads it; read defensively outside an Inertia page.
-const page = usePage() as { props?: { oriel?: { modals?: { close?: string } } } } | undefined;
-const closeLabel = computed(() => page?.props?.oriel?.modals?.close ?? "Close");
+const page = usePage() as { props?: Record<string, unknown> } | undefined;
+const closeLabel = computed(() => orielShared(page)?.modals?.close ?? "Close");
 
 const open = ref(false);
 

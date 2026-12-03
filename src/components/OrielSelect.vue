@@ -62,6 +62,7 @@ import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { CreatedOptionPair } from "@/lib/optionResults";
 import { CREATED_OPTION_TOKEN_KEY } from "@/lib/optionResults";
 import { cn } from "@/lib/utils";
+import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
 
 // The select adapter. Three presentations share one wire node: the plain listbox, a combobox with
@@ -97,7 +98,7 @@ const id = useId();
 
 // v5's default placeholder and its clear button's name, shared once by core; a disabled select
 // shows no placeholder, as v5's does.
-const sharedForms = (usePage() as { props?: { oriel?: { forms?: { selectPlaceholder?: string; selectClear?: string } } } } | undefined)?.props?.oriel?.forms;
+const sharedForms = orielShared(usePage() as { props?: Record<string, unknown> } | undefined)?.forms;
 const shownPlaceholder = computed(() => props.placeholder ?? (props.disabled ? undefined : (sharedForms?.selectPlaceholder ?? "Select an option")));
 const clearLabel = sharedForms?.selectClear ?? "Clear selection";
 

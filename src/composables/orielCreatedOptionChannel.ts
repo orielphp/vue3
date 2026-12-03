@@ -1,4 +1,5 @@
 import { usePage } from "@inertiajs/vue3";
+import { orielShared } from "@/lib/orielShared";
 import { onBeforeUnmount, watch } from "vue";
 import {
     consumeOptionResults,
@@ -29,7 +30,7 @@ export function useOrielCreatedOptionChannel(handlers: {
     onRelease?: () => void;
 }): CreatedOptionChannel {
     // Read defensively: a field mounted outside an Inertia page (every unit test) has no page object.
-    const page = usePage() as { props?: { oriel?: { createdOptions?: unknown; updatedOptions?: unknown } } } | undefined;
+    const page = usePage() as { props?: Record<string, unknown> } | undefined;
 
     let pendingToken: string | undefined;
 
@@ -61,13 +62,13 @@ export function useOrielCreatedOptionChannel(handlers: {
     }
 
     watch(
-        () => page?.props?.oriel?.createdOptions,
+        () => orielShared(page)?.createdOptions,
         (arrivals) => consumeOptionResults(arrivals, "created"),
         { immediate: true },
     );
 
     watch(
-        () => page?.props?.oriel?.updatedOptions,
+        () => orielShared(page)?.updatedOptions,
         (arrivals) => consumeOptionResults(arrivals, "updated"),
         { immediate: true },
     );

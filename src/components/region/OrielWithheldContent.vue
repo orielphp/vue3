@@ -5,6 +5,7 @@ import OrielRegionSkeleton from "@/components/region/OrielRegionSkeleton.vue";
 import { useOrielDeferredRegistry, useOrielReloadScope } from "@/composables/orielDeferred";
 import { orielFormKey } from "@/composables/orielForm";
 import { useOrielOnScreen } from "@/composables/orielOnScreen";
+import { orielShared } from "@/lib/orielShared";
 import { isDev, type OrielNode } from "@/protocol";
 
 /**
@@ -29,9 +30,7 @@ const skeleton = ref<InstanceType<typeof OrielRegionSkeleton> | null>(null);
 
 // The region skeleton's shared chrome, so the two placeholders say the same thing in every locale.
 const label = computed<string>(() => {
-    const shared = page.props.oriel as { regions?: { loading?: string } } | undefined;
-
-    return shared?.regions?.loading ?? "Loading…";
+    return orielShared(page)?.regions?.loading ?? "Loading…";
 });
 
 function ask(renew: boolean): void {
