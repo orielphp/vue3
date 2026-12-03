@@ -109,7 +109,35 @@ describe("a header, row or group action call (an Inertia visit)", () => {
         expect(dialogOpen()).toBe(false);
     });
 
-    it.each([404, 409, 500])("keeps Inertia's dialog and draws no toast on a %i", async (status) => {
+    it.each([404, 409])("answers %i with the generic failure toast, no dialog, and a usable button (D22)", async (status) => {
+        const wrapper = await press();
+
+        pending[0]!.settle({ status, data: FORBIDDEN_PAGE, headers: {} });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(["Could not save your changes."]);
+        expect(dialogOpen()).toBe(false);
+        expect(wrapper.find("button").attributes("disabled")).toBeUndefined();
+    });
+
+    it.each([404, 409])("speaks the server's own toast alone when the %i carries core's bag (D22)", async (status) => {
+        await press();
+
+        pending[0]!.settle({
+            status,
+            data: JSON.stringify({ message: "Gone.", oriel: { notifications: [{ id: "n1", title: "Already handled" }] } }),
+            headers: {},
+        });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual([]);
+        expect(inlineNotifications().value.map((notification) => notification.title)).toEqual(["Already handled"]);
+        expect(dialogOpen()).toBe(false);
+    });
+
+    it.each([419, 429, 500])("keeps Inertia's dialog and draws no toast on a %i", async (status) => {
         await press();
 
         pending[0]!.settle({ status, data: FORBIDDEN_PAGE, headers: {} });
@@ -169,5 +197,136 @@ describe("a modal's submit", () => {
         expect(dialogOpen()).toBe(false);
         expect(wrapper.emitted("close")).toBeUndefined();
         expect(document.body.querySelector("form")).not.toBeNull();
+    });
+
+    it.each([
+        [404, ["Could not save your changes."], false],
+        [409, ["Could not save your changes."], false],
+        [500, [], true],
+    ])("answers %i with toasts %j, dialog %s, and the modal stays open (D22)", async (status, toasts, dialog) => {
+        const wrapper = mount(OrielModal, { attachTo: document.body, props: { node: modalAction, chrome } });
+
+        await sent();
+        await flushPromises();
+
+        document.body.querySelector("form")!.requestSubmit();
+        await sent();
+        await flushPromises();
+
+        pending[0]!.settle({ status, data: FORBIDDEN_PAGE, headers: {} });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(toasts);
+        expect(dialogOpen()).toBe(dialog);
+        expect(wrapper.emitted("close")).toBeUndefined();
+    });
+});
+
+describe("a bulk action call, failures other than a refusal (D22)", () => {
+    it.each([404, 409])("answers %i with the generic failure toast and processing off again", async (status) => {
+        const processing = ref(false);
+
+        fireOrielBulkAction({ action: "/blog/posts/bulk-destroy" }, { mode: "explicit", records: ["1"] } as never, processing);
+        await sent();
+
+        pending[0]!.settle({ status, data: FORBIDDEN_PAGE, headers: {} });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(["Could not save your changes."]);
+        expect(dialogOpen()).toBe(false);
+        expect(processing.value).toBe(false);
+    });
+
+    it("keeps Inertia's dialog on a 500", async () => {
+        const processing = ref(false);
+
+        fireOrielBulkAction({ action: "/blog/posts/bulk-destroy" }, { mode: "explicit", records: ["1"] } as never, processing);
+        await sent();
+
+        pending[0]!.settle({ status: 500, data: FORBIDDEN_PAGE, headers: {} });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual([]);
+        expect(dialogOpen()).toBe(true);
+    });
+});
+
+describe("a page form's submit (D21, D22)", () => {
+    const pageForm: OrielNode = {
+        type: "form",
+        props: { action: "/blog/posts", method: "post", submitLabel: "Save" },
+        children: [{ type: "text-input", props: { name: "title", label: "Title" } }],
+    };
+
+    async function submit() {
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node: pageForm } });
+
+        await flushPromises();
+
+        const input = wrapper.find("input");
+
+        await input.setValue("My typed title");
+        wrapper.find("form").element.requestSubmit();
+        await sent();
+        await flushPromises();
+
+        expect(pending, "the submit sent its visit").toHaveLength(1);
+
+        return { wrapper, input };
+    }
+
+    it("answers 403 with the forbidden toast, no dialog, the typed value kept and the button usable", async () => {
+        const { wrapper, input } = await submit();
+
+        pending[0]!.settle({ status: 403, data: FORBIDDEN_PAGE, headers: {} });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual([expect.stringContaining("not allowed")]);
+        expect(dialogOpen()).toBe(false);
+        expect((input.element as HTMLInputElement).value).toBe("My typed title");
+        expect(wrapper.find("button[type=submit]").attributes("disabled")).toBeUndefined();
+    });
+
+    it("speaks the server's own toast alone when the 403 carries core's bag", async () => {
+        await submit();
+
+        pending[0]!.settle({
+            status: 403,
+            data: JSON.stringify({ message: "No.", oriel: { notifications: [{ id: "n1", title: "Not yours" }] } }),
+            headers: {},
+        });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual([]);
+        expect(inlineNotifications().value.map((notification) => notification.title)).toEqual(["Not yours"]);
+        expect(dialogOpen()).toBe(false);
+    });
+
+    it.each([404, 409])("answers %i with the generic failure toast and no dialog", async (status) => {
+        const { input } = await submit();
+
+        pending[0]!.settle({ status, data: FORBIDDEN_PAGE, headers: {} });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(["Could not save your changes."]);
+        expect(dialogOpen()).toBe(false);
+        expect((input.element as HTMLInputElement).value).toBe("My typed title");
+    });
+
+    it("keeps Inertia's dialog and draws no toast on a 500", async () => {
+        await submit();
+
+        pending[0]!.settle({ status: 500, data: FORBIDDEN_PAGE, headers: {} });
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual([]);
+        expect(dialogOpen()).toBe(true);
     });
 });

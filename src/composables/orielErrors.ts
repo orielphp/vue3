@@ -93,23 +93,26 @@ export function writeFailureMessage(response: WriteResponse, messages: OrielErro
 }
 
 /**
- * onHttpException of a drawn action's call, a visit. A refused call (403) says so in a toast and
- * keeps the page and any open modal as they were, in place of Inertia's error dialog with the
- * framework's Forbidden page; the server's own toast, when the answer carries core's bag, speaks
- * alone. Every other status keeps the dialog, which is what an unexpected error should look like.
+ * onHttpException of a visit that writes (a drawn action's call, a form's submit). A refusal (403)
+ * and a policy's own 404 or 409 say so in a toast and keep the page, any open modal and the form
+ * as they were, in place of Inertia's error dialog: the shared forbidden string for a 403, the
+ * generic failure for the others, and the server's own toast alone when the answer carries core's
+ * bag. Every other status keeps the dialog, which is what an unexpected error (a 500) should look like.
  */
 export function toastRefusedCall(response: { status: number; data: unknown }): false | undefined {
-    if (response.status !== 403) {
+    if (response.status !== 403 && response.status !== 404 && response.status !== 409) {
         return undefined;
     }
 
-    // Inertia parses a JSON body; an HTML Forbidden page stays a string and carries no bag.
+    // Inertia parses a JSON body; an HTML error page stays a string and carries no bag.
     const bag = (response.data as { oriel?: InlineBag } | null | undefined)?.oriel;
 
     if ((bag?.notifications?.length ?? 0) > 0) {
         pushInlineBag(bag);
     } else {
-        toast.error(orielErrorMessages().forbidden);
+        const messages = orielErrorMessages();
+
+        toast.error(response.status === 403 ? messages.forbidden : messages.failed);
     }
 
     return false;
