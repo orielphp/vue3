@@ -96,11 +96,7 @@ export function collectWithheldKeys(node: OrielNode): Set<string> {
     const key = node.type === "table" && typeof node.props?.id === "string" ? node.props.id : node.key;
     const own = node.props?.withheld !== undefined && key !== undefined ? [key] : [];
 
-    if (endsFormScope(node)) {
-        return new Set(own);
-    }
-
-    return new Set([...own, ...childrenOf(node).flatMap((child) => [...collectWithheldKeys(child)])]);
+    return new Set([...own, ...formChildren(node).flatMap((child) => [...collectWithheldKeys(child)])]);
 }
 
 /**

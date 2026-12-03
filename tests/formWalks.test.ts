@@ -96,4 +96,8 @@ describe("every walk over a form's nodes, with a field in another field's slot",
     it("finds its save trigger", () => {
         expect([...collectSaveTriggers(slotted)].sort()).toEqual([["extra", { onBlur: false }], ["tail", { onBlur: true }]]);
     });
+
+    it("finds a withheld container there", () => {
+        expect([...collectWithheldKeys(slotted)]).toEqual(["held"]);
+    });
 });
