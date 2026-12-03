@@ -1,3 +1,4 @@
+import { getPath, setPath } from "@/lib/dottedPath";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -154,7 +155,7 @@ export function rowFromNodes(
                 // Cloned because a wire default is an object the node owns and this runs once per
                 // row built from it; by reference, every row added from one template would share
                 // one map, with each other and with the wire.
-                writeInto(into, parsed.suffix.split("."), deepCloneRow(node.props?.default ?? fallback(node)));
+                setPath(into, parsed.suffix.split("."), deepCloneRow(node.props?.default ?? fallback(node)));
             }
         }
 
@@ -386,39 +387,15 @@ export function rowsWithItemWrite(
         }
 
         const rest = segments.slice(length);
-        let value: unknown = source;
-
-        for (const segment of rest) {
-            value = typeof value === "object" && value !== null ? (value as Record<string, unknown>)[segment] : undefined;
-        }
+        const value = getPath(source, rest);
 
         const current = held(owner);
         const rows = deepCloneRow(Array.isArray(current) ? current : source);
 
-        writeInto(rows as unknown as Record<string, unknown>, rest, deepCloneRow(value));
+        setPath(rows as unknown as Record<string, unknown>, rest, deepCloneRow(value));
 
         return { owner, rows };
     }
 
     return undefined;
-}
-
-function writeInto(into: Record<string, unknown>, path: readonly string[], value: unknown): void {
-    let current: Record<string, unknown> = into;
-
-    for (const segment of path.slice(0, -1)) {
-        const next = current[segment];
-
-        if (typeof next !== "object" || next === null) {
-            current[segment] = {};
-        }
-
-        current = current[segment] as Record<string, unknown>;
-    }
-
-    const last = path[path.length - 1];
-
-    if (last !== undefined) {
-        current[last] = value;
-    }
 }
