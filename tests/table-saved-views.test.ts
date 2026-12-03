@@ -212,12 +212,30 @@ describe("saving a view", () => {
         const [url, options] = hoisted.visit.mock.calls[0]! as [string, Record<string, unknown>];
 
         // The ride-along lets the server capture the state the reader is looking at through its
-        // own resolvers. Verbatim, as fireOrielBulkAction rides it: the query string is
-        // concatenated as the browser holds it, not re-encoded, so one dialect reaches the server
-        // on both paths.
-        expect(url).toBe("/saved-views?sort=-role&filter[role][values][]=admin");
+        // own resolvers, merged by withPageQuery() as every other post site merges it.
+        const sent = new URL(url, "http://localhost");
+        expect(sent.pathname).toBe("/saved-views");
+        expect([...sent.searchParams]).toEqual([["sort", "-role"], ["filter[role][values][]", "admin"]]);
         expect(options.method).toBe("post");
         expect(options.data).toEqual({ label: "Admins only" });
+    });
+
+    it("merges the table's query into an endpoint that already carries one, with a single question mark", async () => {
+        window.history.replaceState({}, "", "/members?sort=-role");
+
+        const wrapper = await openPicker({ ...BASE, savedViews: { ...VIEWS, save: { url: "/saved-views?scope=hr" } } });
+        inPortal('[data-slot="table-saved-views-save"]')!.click();
+        await wrapper.vm.$nextTick();
+
+        const input = inPortal('[data-slot="table-saved-view-label"]') as HTMLInputElement;
+        input.value = "Admins only";
+        input.dispatchEvent(new Event("input"));
+        await wrapper.vm.$nextTick();
+        inPortal('[data-slot="table-saved-view-confirm"]')!.click();
+
+        const [url] = hoisted.visit.mock.calls[0]! as [string];
+
+        expect(url).toBe("/saved-views?scope=hr&sort=-role");
     });
 
     it("refuses to send an unnamed view", async () => {

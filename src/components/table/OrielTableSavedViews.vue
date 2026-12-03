@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { withPageQuery } from "@/lib/bulkActions";
 import type { TableTr } from "@/lib/tableTranslations";
 import type { SavedViewItem, TableSavedViews } from "@/composables/orielTableState";
 
@@ -86,7 +87,7 @@ function save(): void {
         payload.columns = props.columnState();
     }
 
-    router.visit(endpoint.url + window.location.search, {
+    router.visit(withPageQuery(endpoint.url), {
         method: (endpoint.method ?? "post") as "post" | "put" | "patch",
         data: payload,
         preserveScroll: true,
