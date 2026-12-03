@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { collectPlaceableNames, collectFieldNames as collectStepFieldNames } from "@/composables/orielConcealedErrors";
+import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { arrivedContainers, collectFieldNames, collectLiveModifiers, collectSaveTriggers, collectWithheldKeys } from "@/lib/formScan";
 import type { OrielNode } from "@/protocol";
 import { createDefaultRegistry } from "@/registry";
@@ -137,5 +138,52 @@ describe("every walk over a form's nodes, with a field in another field's slot",
 
     it("places its error on it", () => {
         expect(collectPlaceableNames(slotted.children ?? [], registry).sort()).toEqual(["extra", "own", "tail", "team"]);
+    });
+});
+
+/**
+ * D16: a repeater's or builder's own error message slots are form state of the enclosing form, as
+ * core's stateSlotComponents() reads them, while its item template and item actions stay its own:
+ * their qualified names are answered by the field's own key.
+ */
+describe.each(["repeater", "builder"] as const)("a %s's own slots", (type) => {
+    const itemType = `${type}-item`;
+    const owner: OrielNode = {
+        type: "form",
+        children: [
+            {
+                type,
+                props: { name: "items" },
+                slots: {
+                    template: [{ type: itemType, children: [{ type: "text-input", props: { name: "items.*.title", default: "" } }] }],
+                    "item-actions": [{ type: "text-input", props: { name: "in_actions", default: "" } }],
+                    "below-error-message": [{ type: "section", key: "tail", children: [{ type: "text-input", props: { name: "tail", default: "" } }] }],
+                    "above-error-message": [{ type: "text-input", props: { name: "head", default: "" } }],
+                },
+                children: [{ type: itemType, props: type === "builder" ? { type: "line" } : {}, children: [{ type: "text-input", props: { name: "items.0.title", default: "A" } }] }],
+            },
+        ],
+    };
+
+    it("seeds a field in its error message slots as outer state, and nothing of the template or the item actions", () => {
+        const into: Record<string, unknown> = {};
+
+        collectFieldData(owner, registry, into as Record<string, FieldValue>);
+
+        expect(Object.keys(into).sort()).toEqual(["head", "items", "tail"]);
+    });
+
+    it("places an error on a field in its error message slots, and on nothing of the template or the item actions", () => {
+        expect(collectPlaceableNames(owner.children ?? [], registry).sort()).toEqual(["head", "items", "tail"]);
+    });
+
+    it("seeds a field in no slot but the template as the item's own, the positive control", () => {
+        const bare: OrielNode = { type: "form", children: [{ ...owner.children![0]!, slots: { template: owner.children![0]!.slots!.template! } }] };
+        const into: Record<string, FieldValue> = {};
+
+        collectFieldData(bare, registry, into);
+
+        expect(Object.keys(into)).toEqual(["items"]);
+        expect(collectPlaceableNames(bare.children ?? [], registry)).toEqual(["items"]);
     });
 });

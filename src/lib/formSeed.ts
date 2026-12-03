@@ -26,6 +26,18 @@ export function formChildren(node: OrielNode): OrielNode[] {
     return [...(node.children ?? []), ...Object.values(slots).flat()];
 }
 
+/**
+ * What a walk enters beneath a field that owns its subtree state (a repeater, a builder): its slots
+ * that are state of the enclosing form, its error message slots, as core's stateSlotComponents()
+ * reads them. Not its item template or its item actions, whose qualified names its own key answers
+ * for, nor its children, which are its items.
+ */
+export function ownedStateSlots(node: OrielNode): OrielNode[] {
+    const { template: _template, "item-actions": _actions, ...slots } = node.slots ?? {};
+
+    return formChildren({ ...node, children: [], slots });
+}
+
 export function collectFieldData(node: OrielNode, registry: OrielRegistry, into: Record<string, FieldValue>): void {
     const resolveDefault = registry.fieldDefault(node.type);
     const name = node.props?.name;
@@ -42,6 +54,10 @@ export function collectFieldData(node: OrielNode, registry: OrielRegistry, into:
     // A modal's fields belong to a different form (they submit to their own route), so formChildren
     // never enters them.
     if (registry.ownsSubtreeState(node.type)) {
+        for (const child of ownedStateSlots(node)) {
+            collectFieldData(child, registry, into);
+        }
+
         return;
     }
 

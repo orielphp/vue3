@@ -1,7 +1,7 @@
 import type { ComputedRef } from "vue";
 import { computed, inject, watch } from "vue";
 import { orielFormKey } from "@/composables/orielForm";
-import { formChildren } from "@/lib/formSeed";
+import { formChildren, ownedStateSlots } from "@/lib/formSeed";
 import type { OrielRegistry } from "@/registry";
 import type { OrielNode } from "@/protocol";
 
@@ -82,10 +82,12 @@ export function collectPlaceableNames(
 
             // The field's name answers for what its children hold, but a field in one of its slots
             // is a field of its own (v5 reads it as form state). A repeater or builder owns its
-            // slots, whose qualified names its own key already answers for.
-            if (!registry.ownsSubtreeState(node.type)) {
-                collectPlaceableNames(formChildren({ ...node, children: [] }), registry, into);
-            }
+            // template and item actions, whose qualified names its own key already answers for.
+            collectPlaceableNames(
+                registry.ownsSubtreeState(node.type) ? ownedStateSlots(node) : formChildren({ ...node, children: [] }),
+                registry,
+                into,
+            );
 
             continue;
         }
