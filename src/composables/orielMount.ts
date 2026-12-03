@@ -2,6 +2,7 @@ import type { Ref } from "vue";
 import { getCurrentInstance, inject, onBeforeUnmount } from "vue";
 import { router } from "@inertiajs/vue3";
 import { withPageQuery } from "@/lib/bulkActions";
+import { nestDotted } from "@/lib/dottedPath";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
 import { ACTION_SCOPE_PROP, isDev, REACTIVE_ACTION, REACTIVE_KEY, REACTIVE_MOUNTING, REACTIVE_OPENING, REACTIVE_OUTER_RECORDS, REACTIVE_PARENTS, REACTIVE_RECORD, REACTIVE_REGION } from "@/protocol";
 import type { OrielNode } from "@/protocol";
@@ -131,24 +132,4 @@ export function useOrielMount(): OrielMount {
             }
         }
     };
-}
-
-/** A form's flat seed as its body posts it: `team.name` nests, as useForm's data() nests it. */
-function nestDotted(flat: Record<string, unknown>): Record<string, unknown> {
-    const nested: Record<string, unknown> = {};
-
-    for (const [name, value] of Object.entries(flat)) {
-        const segments = name.split(".");
-        let target = nested;
-
-        for (const segment of segments.slice(0, -1)) {
-            const next = target[segment];
-
-            target = (target[segment] = typeof next === "object" && next !== null ? next : {}) as Record<string, unknown>;
-        }
-
-        target[segments[segments.length - 1] as string] = value;
-    }
-
-    return nested;
 }
