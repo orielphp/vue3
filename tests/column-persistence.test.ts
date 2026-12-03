@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "vue-sonner";
 
 const hoisted = vi.hoisted(() => ({
     requests: [] as { method: string; url: string; data: unknown }[],
@@ -144,5 +145,49 @@ describe("a table that persists its columns", () => {
         expect(hoisted.requests).toEqual([
             { method: "post", url: "/members/_oriel/columns/members", data: { columns: { order: ["plan", "name", "email"], hidden: ["email"] } } },
         ]);
+    });
+
+    // What the reader is told when the save fails. Column state has its own answers: only an
+    // expired session is named, every other kind (a refusal and a throttle included) says the
+    // layout applies until the reader leaves, and a server toast is not delivered at all.
+    it.each([
+        ["validation", 422, {}, "Could not save your column layout. It applies until you leave the page."],
+        ["expired", 419, {}, "Your session has expired. Reload the page and try again."],
+        ["throttled", 429, {}, "Could not save your column layout. It applies until you leave the page."],
+        ["forbidden", 403, {}, "Could not save your column layout. It applies until you leave the page."],
+        ["forbidden with a server toast", 403, { oriel: { notifications: [{ id: "n", title: "From the server", status: "danger" }] } }, "Could not save your column layout. It applies until you leave the page."],
+        ["fatal", 500, {}, "Could not save your column layout. It applies until you leave the page."],
+    ])("says one thing on a failed save: %s", async (_kind, status, body, expected) => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        hoisted.respond = () => Promise.reject({ response: { status, data: JSON.stringify(body), headers: {} } });
+
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node: tableNode() } });
+        await flushPromises();
+
+        const grip = wrapper.find('th[data-oriel-col-key="plan"] [data-oriel-reorder-handle]');
+        await grip.trigger("keydown", { key: " " });
+        await grip.trigger("keydown", { key: "ArrowLeft" });
+        await wrapper.find('th[data-oriel-col-key="plan"] [data-oriel-reorder-handle]').trigger("keydown", { key: " " });
+        await flushPromises();
+
+        expect(error.mock.calls).toEqual([[expected]]);
+    });
+
+    it("says the layout applies until the reader leaves when the network is gone", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        hoisted.respond = () => Promise.reject(new Error("Network Error"));
+
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node: tableNode() } });
+        await flushPromises();
+
+        const grip = wrapper.find('th[data-oriel-col-key="plan"] [data-oriel-reorder-handle]');
+        await grip.trigger("keydown", { key: " " });
+        await grip.trigger("keydown", { key: "ArrowLeft" });
+        await wrapper.find('th[data-oriel-col-key="plan"] [data-oriel-reorder-handle]').trigger("keydown", { key: " " });
+        await flushPromises();
+
+        expect(error.mock.calls).toEqual([["Could not save your column layout. It applies until you leave the page."]]);
     });
 });
