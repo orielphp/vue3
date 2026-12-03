@@ -8,6 +8,7 @@ import { chartColorValue, loadChart, onOrielThemeChange, type ChartLike } from "
 import { textColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { navigableUrl } from "@/lib/navigableUrl";
+import { ownEntry } from "@/lib/ownEntry";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -53,8 +54,8 @@ const descriptionIconComponent = computed(() => (props.descriptionIcon === undef
 const iconColorClass = computed(() => textColor(props.iconColor, "stat icon"));
 const descriptionColorClass = computed(() => textColor(props.descriptionColor ?? props.color, "stat description"));
 
-const weightClass = computed(() => WEIGHTS[props.weight ?? ""] ?? "font-semibold");
-const sizeClass = computed(() => SIZES[props.size ?? ""] ?? "text-3xl");
+const weightClass = computed(() => ownEntry(WEIGHTS, props.weight ?? "") ?? "font-semibold");
+const sizeClass = computed(() => ownEntry(SIZES, props.size ?? "") ?? "text-3xl");
 
 const WEIGHTS: Record<string, string> = {
     thin: "font-thin",

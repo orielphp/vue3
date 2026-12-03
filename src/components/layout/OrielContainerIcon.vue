@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { iconSizeClass } from "@/lib/displayTuners";
+import { ownEntry } from "@/lib/ownEntry";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +34,7 @@ const COLOR_CLASS: Record<string, string> = {
     info: "text-info!",
 };
 
-const colorClass = computed(() => (props.color === undefined ? undefined : COLOR_CLASS[props.color]) ?? "text-muted-foreground");
+const colorClass = computed(() => (props.color === undefined ? undefined : ownEntry(COLOR_CLASS, props.color)) ?? "text-muted-foreground");
 </script>
 
 <template>
