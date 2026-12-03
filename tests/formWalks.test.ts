@@ -51,3 +51,41 @@ describe("every walk over a form's nodes", () => {
         expect(collectPlaceableNames(tree.children ?? [], registry)).toEqual(["own"]);
     });
 });
+
+/**
+ * D16: a field placed in another field's slot (a Select in a TextInput's belowErrorMessage) is real
+ * form state, as in v5. The option modals' slots on a select that has them stay the other form's,
+ * so a select carrying both is the sharp case: its option slot is a boundary and its error message
+ * slot is not.
+ */
+const slotted: OrielNode = {
+    type: "form",
+    children: [
+        {
+            type: "text-input",
+            props: { name: "own", default: "" },
+            slots: {
+                "below-error-message": [
+                    { type: "section", key: "slotted", children: [{ type: "text-input", props: { name: "extra", default: "", live: true, savesOnChange: true } }] },
+                ],
+            },
+        },
+        {
+            type: "select",
+            props: { name: "team", options: [], createOption: { url: "/t", label: "Create", heading: "New" } },
+            slots: {
+                "create-option": [{ type: "text-input", props: { name: "modal_name", default: "", live: true, savesOnChange: true } }],
+                "above-error-message": [
+                    { type: "section", key: "held", props: { withheld: "visible" } },
+                    { type: "text-input", props: { name: "tail", default: "", live: true, savesOnChange: true, liveOnBlur: true, savesOnBlur: true } },
+                ],
+            },
+        },
+    ],
+};
+
+describe("every walk over a form's nodes, with a field in another field's slot", () => {
+    it("seeds and posts it, and the option modal's own field stays out", () => {
+        expect([...collectFieldNames(slotted, registry)].sort()).toEqual(["extra", "own", "tail", "team"]);
+    });
+});

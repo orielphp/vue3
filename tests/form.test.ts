@@ -417,7 +417,7 @@ describe("OrielForm and a repeater's removed row", () => {
 });
 
 /**
- * A create-option form rides its select's children but belongs to a different request: its fields
+ * A create-option form rides its select's create-option slot but belongs to a different request: its fields
  * submit to the select's createOptionUrl, not the enclosing form. The observed defect is the
  * property under test: the parent's `name` must survive, not be blanked by the create form's field
  * of the same name collected last.
@@ -436,10 +436,12 @@ describe("a create-option form's fields belong to their own request", () => {
                     options: [{ value: 1, label: "Ada" }],
                     createOption: { url: "/people", label: "Create", heading: "New person" },
                 },
-                children: [
-                    { type: "text-input", props: { name: "name", label: "Name" } },
-                    { type: "text-input", props: { name: "email", label: "Email" } },
-                ],
+                slots: {
+                    "create-option": [
+                        { type: "text-input", props: { name: "name", label: "Name" } },
+                        { type: "text-input", props: { name: "email", label: "Email" } },
+                    ],
+                },
             },
         ],
     };

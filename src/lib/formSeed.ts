@@ -20,6 +20,21 @@ export function endsFormScope(node: OrielNode): boolean {
     return node.type === "action" || node.props?.createOption !== undefined || node.props?.editOption !== undefined;
 }
 
+/**
+ * What a walk over a form's nodes enters beneath `node`: its children and every slot, a field's
+ * own slots included (a field in another field's slot is form state, as in v5). Not an action's
+ * modal, nor the option modals a select's create-option and edit-option slots draw.
+ */
+export function formChildren(node: OrielNode): OrielNode[] {
+    if (node.type === "action") {
+        return [];
+    }
+
+    const { "create-option": _create, "edit-option": _edit, ...slots } = node.slots ?? {};
+
+    return [...(node.children ?? []), ...Object.values(slots).flat()];
+}
+
 export function collectFieldData(node: OrielNode, registry: OrielRegistry, into: Record<string, FieldValue>): void {
     const resolveDefault = registry.fieldDefault(node.type);
     const name = node.props?.name;
@@ -33,23 +48,13 @@ export function collectFieldData(node: OrielNode, registry: OrielRegistry, into:
     // A repeater owns every value beneath it: its own key holds the whole ordered
     // array, and its items/template carry names like `items.0.title` /
     // `items.*.title` that must not be collected as flat keys alongside it.
-    // A modal's fields belong to a different form (they submit to their own route), so they are
-    // never collected here either.
-    if (endsFormScope(node)) {
-        return;
-    }
-
+    // A modal's fields belong to a different form (they submit to their own route), so formChildren
+    // never enters them.
     if (registry.ownsSubtreeState(node.type)) {
         return;
     }
 
-    for (const child of node.children ?? []) {
+    for (const child of formChildren(node)) {
         collectFieldData(child, registry, into);
-    }
-
-    for (const region of Object.values(node.slots ?? {})) {
-        for (const child of region) {
-            collectFieldData(child, registry, into);
-        }
     }
 }
