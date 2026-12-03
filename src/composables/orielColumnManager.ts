@@ -21,8 +21,8 @@ export interface PersistedState {
 }
 
 export interface UseColumnManagerOptions {
-    // Overridable so a demo or test can pin a deterministic key; otherwise derived from the
-    // pathname, the table's wire id and the column key set.
+    // The key the server sends on the table node, or a pinned one in a demo or test; absent (an
+    // older server), derived from the pathname and the table's wire id.
     tableId?: string;
     // The table's wire `id`, folded into the derived key so two tables on one page never share
     // stored preferences.

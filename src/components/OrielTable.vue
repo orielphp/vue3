@@ -224,6 +224,9 @@ const props = defineProps<{
     // description, each absent unless asked for.
     emptyStateIcon?: string;
     columnManager?: {
+        // The key core derives from the declaring class and the table id: one stored preference for
+        // a manager's table on every record path.
+        key?: string;
         deferred?: boolean;
         layout?: string;
         resetPosition?: string;
@@ -472,6 +475,7 @@ const manager = useColumnManager(columns, tr, {
                     : tr("columnsSaveFailed", "Could not save your column layout. It applies until you leave the page."));
             }),
         },
+    tableId: props.columnManager?.key,
     wireId: props.id,
     reorderable: props.reorderableColumns && !isLayoutMode.value,
     offScreen: (key) => offScreenKeys.value.has(key),
