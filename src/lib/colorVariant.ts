@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/ownEntry";
 import { isDev } from "@/protocol";
 
 /**
@@ -41,7 +42,7 @@ const TEXT_CLASS: Record<string, string> = {
 
 /** A colour's foreground utility, or none where the context's own is right. */
 export function textColorClass(color: string | undefined): string {
-    return color === undefined ? "" : (TEXT_CLASS[color] ?? "");
+    return color === undefined ? "" : (ownEntry(TEXT_CLASS, color) ?? "");
 }
 
 export interface SurfaceColor {
@@ -60,13 +61,13 @@ export function surfaceColor(color: string | undefined, context: string): Surfac
         return { variant: "default", class: "" };
     }
 
-    const variant = SURFACE_VARIANT[color];
+    const variant = ownEntry(SURFACE_VARIANT, color);
 
     if (variant !== undefined) {
         return { variant, class: "" };
     }
 
-    const surface = SURFACE_CLASS[color];
+    const surface = ownEntry(SURFACE_CLASS, color);
 
     if (surface !== undefined) {
         return { variant: "default", class: surface };
@@ -104,7 +105,7 @@ export function textColor(color: string | undefined, context: string): string {
         return "";
     }
 
-    const text = TEXT_CLASS[color];
+    const text = ownEntry(TEXT_CLASS, color);
 
     if (text !== undefined) {
         return text;
@@ -147,7 +148,7 @@ export function calloutSurface(color: string | undefined): string {
         return "";
     }
 
-    const tint = CALLOUT_CLASS[color];
+    const tint = ownEntry(CALLOUT_CLASS, color);
 
     if (tint !== undefined) {
         return tint;
@@ -183,7 +184,7 @@ export function tagSurfaceClass(color: string | undefined): string {
         return TAG_SURFACE_CLASS.secondary as string;
     }
 
-    const surface = TAG_SURFACE_CLASS[color];
+    const surface = ownEntry(TAG_SURFACE_CLASS, color);
 
     if (surface !== undefined) {
         return surface;
@@ -207,5 +208,5 @@ export function modalIconClass(color: string | undefined): string {
         return `${CALLOUT_CLASS.primary} text-primary`;
     }
 
-    return `${CALLOUT_CLASS[resolved] ?? "bg-muted"} ${textColor(resolved, "modal icon")}`;
+    return `${ownEntry(CALLOUT_CLASS, resolved) ?? "bg-muted"} ${textColor(resolved, "modal icon")}`;
 }
