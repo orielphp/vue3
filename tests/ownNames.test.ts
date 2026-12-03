@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { consoleSpies as spies } from "./console-guard";
+import { actionSizeClass, iconSizeClass, sizeClass, weightClass } from "@/lib/displayTuners";
 import { calloutSurface, modalIconClass, surfaceColor, tagSurfaceClass, textColor, textColorClass } from "@/lib/colorVariant";
 
 /**
@@ -17,6 +18,10 @@ describe.each(INHERITED)("the inherited name %s", (name) => {
         ["calloutSurface", (n: string) => calloutSurface(n)],
         ["tagSurfaceClass", (n: string) => tagSurfaceClass(n)],
         ["modalIconClass", (n: string) => modalIconClass(n)],
+        ["weightClass", (n: string) => weightClass(n)],
+        ["sizeClass", (n: string) => sizeClass(n)],
+        ["actionSizeClass", (n: string) => actionSizeClass(n)],
+        ["iconSizeClass", (n: string) => iconSizeClass(n)],
     ])("answers %s as an unknown name does", (_site, resolve) => {
         const answer = resolve(name);
 

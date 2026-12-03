@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/ownEntry";
 import { isDev } from "@/protocol";
 
 /*
@@ -94,7 +95,7 @@ function lookup(table: Record<string, string>, value: unknown, prop: string): st
         return "";
     }
 
-    const mapped = typeof value === "string" ? table[value] : undefined;
+    const mapped = typeof value === "string" ? ownEntry(table, value) : undefined;
 
     if (mapped === undefined) {
         warnIgnored(prop, value);
