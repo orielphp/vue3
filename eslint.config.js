@@ -68,6 +68,26 @@ export default tseslint.config(
         },
     },
     {
+        // The only three type aware rules (D26), kept narrow on purpose: each is a runtime bug
+        // class the compiler cannot see, and none is in the non type aware recommended preset.
+        // On .vue they read the script block's own types, so they report what a .ts file would;
+        // a promise reached through an imported .vue resolves to an error type and is missed, not
+        // misreported. Files outside tsconfig.json (scripts, *.config.*) stay on the cheap preset.
+        files: ["src/**/*.{ts,vue}", "tests/**/*.ts"],
+        languageOptions: {
+            parserOptions: {
+                projectService: true,
+                tsconfigRootDir: import.meta.dirname,
+                extraFileExtensions: [".vue"],
+            },
+        },
+        rules: {
+            "@typescript-eslint/no-floating-promises": "error",
+            "@typescript-eslint/no-misused-promises": "error",
+            "@typescript-eslint/switch-exhaustiveness-check": "error",
+        },
+    },
+    {
         // Test specs mount several small inline `defineComponent(...)` harnesses in one file.
         files: ["tests/**/*.ts"],
         rules: {
