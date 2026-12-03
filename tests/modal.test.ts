@@ -36,6 +36,7 @@ vi.mock("@inertiajs/vue3", async () => {
 });
 
 import type { OrielNode } from "@/index";
+import OrielForm from "@/components/OrielForm.vue";
 import OrielModal from "@/components/OrielModal.vue";
 import { DialogContent } from "@/components/ui/dialog";
 import { SheetContent } from "@/components/ui/sheet";
@@ -580,5 +581,37 @@ describe("OrielModal autofocus on a select", () => {
         expect(input?.getAttribute("aria-expanded")).toBe("false");
 
         wrapper.unmount();
+    });
+});
+
+describe("OrielModal prefill answer shape", () => {
+    async function prefilledWith(answer: unknown) {
+        hoisted.httpGet.mockImplementation(() => Promise.resolve(answer as Record<string, never>));
+
+        const wrapper = mount(OrielModal, { props: { node: editNode(), prefillUrl: "/users/7", chrome } });
+        await flushPromises();
+        await nextTick();
+
+        return wrapper.findComponent(OrielForm);
+    }
+
+    it("seeds the form from a keyed object (positive control)", async () => {
+        const form = await prefilledWith({ name: "Ada" });
+
+        expect(form.exists()).toBe(true);
+        expect(form.props("prefill")).toEqual({ name: "Ada" });
+    });
+
+    it.each([
+        ["an array", ["Ada"]],
+        ["a string", "Ada"],
+        ["a number", 7],
+        ["null", null],
+    ])("opens the form empty and ready when the answer is %s", async (_shape, answer) => {
+        const form = await prefilledWith(answer);
+
+        expect(form.exists()).toBe(true);
+        expect(form.props("prefill")).toEqual({});
+        expect(document.body.textContent).not.toContain("Could not load.");
     });
 });

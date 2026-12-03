@@ -30,6 +30,20 @@ const mounted = ref(false);
 const lazy = ref<Record<string, TableTabBadge>>({});
 const lazyPending = ref(props.tabBadgesUrl !== undefined);
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value: unknown): boolean => value === undefined || typeof value === "string";
+
+/** The answer's badges by tab key; a badge without a text label, or with a colour or icon that is not text, is dropped. */
+function tabBadges(data: unknown): Record<string, TableTabBadge> | undefined {
+    if (!isRecord(data)) {
+        return undefined;
+    }
+
+    return Object.fromEntries(
+        Object.entries(data).filter(([, badge]) => isRecord(badge) && typeof badge.label === "string" && isText(badge.color) && isText(badge.icon)),
+    ) as Record<string, TableTabBadge>;
+}
+
 onMounted(() => {
     mounted.value = true;
 
@@ -40,8 +54,10 @@ onMounted(() => {
     void getJson(props.tabBadgesUrl).then((result) => {
         lazyPending.value = false;
 
-        if (result.ok && typeof result.data === "object" && result.data !== null) {
-            lazy.value = result.data as Record<string, TableTabBadge>;
+        const badges = result.ok ? tabBadges(result.data) : undefined;
+
+        if (badges !== undefined) {
+            lazy.value = badges;
         } else if (!result.ok && isDev()) {
             console.warn("[oriel] The lazy tab badges could not be loaded.", result.failure);
         }

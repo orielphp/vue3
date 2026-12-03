@@ -174,6 +174,55 @@ describe("the lazy tab badges", () => {
     });
 });
 
+describe("a wrong shaped lazy tab badges answer", () => {
+    async function answered(body: unknown) {
+        const captured = stubXhr();
+        const wrapper = mountTable({ tabBadgesUrl: "/orders/_oriel/tab-badges/orders" });
+        await settle();
+
+        captured[0]!.respond(200, body);
+        await flushPromises();
+
+        return wrapper;
+    }
+
+    const cancelled = (wrapper: Awaited<ReturnType<typeof answered>>) => wrapper.findAll('[data-slot="table-tab"]')[2]!;
+
+    it("draws the badge of a well formed answer (positive control)", async () => {
+        const wrapper = await answered({ cancelled: { label: "2", color: "danger", icon: "circle-check" } });
+
+        expect(cancelled(wrapper).find('[data-slot="badge"]').text()).toBe("2");
+    });
+
+    it.each([
+        ["an array", [{ label: "2" }]],
+        ["a string", "2"],
+        ["a number", 2],
+        ["null", null],
+        ["a badge that is a string", { cancelled: "2" }],
+        ["a badge that is a list", { cancelled: [{ label: "2" }] }],
+        ["a badge whose label is a number", { cancelled: { label: 2 } }],
+        ["a badge whose label is an object", { cancelled: { label: { text: "2" } } }],
+        ["a badge whose colour is not text", { cancelled: { label: "2", color: { name: "danger" } } }],
+        ["a badge without a label", { cancelled: { color: "danger" } }],
+    ])("draws no badge and leaves the strip usable when the answer is %s", async (_shape, body) => {
+        const wrapper = await answered(body);
+
+        expect(wrapper.findAll('[data-slot="table-tab"]')).toHaveLength(3);
+        expect(cancelled(wrapper).find('[data-slot="table-tab-badge"]').exists()).toBe(false);
+        expect(cancelled(wrapper).find('[data-slot="table-tab-badge-placeholder"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("[object Object]");
+        // The eager badges stay as sent, and a tab still selects.
+        expect(wrapper.findAll('[data-slot="table-tab"]')[1]!.find('[data-slot="badge"]').text()).toBe("7");
+    });
+
+    it("keeps a well formed badge beside a malformed one", async () => {
+        const wrapper = await answered({ cancelled: { label: "2" }, other: "x" });
+
+        expect(cancelled(wrapper).find('[data-slot="badge"]').text()).toBe("2");
+    });
+});
+
 describe("the selection across a tab change", () => {
     it("drops the selection when the active tab changes, as a filter change does", async () => {
         const props = reactive({ pagination: { total: 3 }, tabs: [{ key: "", label: "All", active: true as const }, { key: "new", label: "New" }] as { key: string; label: string; active?: true }[] });

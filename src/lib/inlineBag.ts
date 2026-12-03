@@ -31,6 +31,34 @@ export interface InlineBag {
     effects?: InlineEffect[];
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value: unknown): boolean => value === undefined || typeof value === "string";
+
+/**
+ * The bag a write's answer carries under `oriel`, or undefined when there is none worth pushing.
+ * A body that is not an object, a member that is not a list, and an entry without its string id
+ * (and type, for an effect) or with a title or body that is not text are dropped, never thrown on
+ * (ADR-0002): a wrong shaped bag speaks nothing, and the write's own failure message stands.
+ */
+export function inlineBagOf(body: unknown): InlineBag | undefined {
+    const raw = isRecord(body) ? body.oriel : undefined;
+
+    if (!isRecord(raw)) {
+        return undefined;
+    }
+
+    const notifications = (Array.isArray(raw.notifications) ? raw.notifications : []).filter(
+        (entry): entry is InlineNotification => isRecord(entry) && typeof entry.id === "string" && isText(entry.title) && isText(entry.body),
+    );
+    const effects = (Array.isArray(raw.effects) ? raw.effects : []).filter(
+        (entry): entry is InlineEffect => isRecord(entry) && typeof entry.id === "string" && typeof entry.type === "string",
+    );
+
+    return notifications.length === 0 && effects.length === 0
+        ? undefined
+        : { ...(notifications.length > 0 ? { notifications } : {}), ...(effects.length > 0 ? { effects } : {}) };
+}
+
 // Module-level rather than provide/inject: the poster is a plain function
 // called from a cell's event handler, not a component with an injection
 // context, and the consumers are singletons mounted once by the host.

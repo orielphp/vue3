@@ -243,6 +243,11 @@ const status = ref<Status>(props.prefillUrl ? "loading" : "ready");
 const prefill = ref<PrefillData>(resolvePrefillData(props.node) ?? {});
 const errors = orielErrorMessages();
 
+// A prefill is a keyed bag: a list, a scalar or null seeds nothing (the literal mode's rule, resolvePrefillData).
+function prefillBag(data: unknown): PrefillData | undefined {
+    return typeof data === "object" && data !== null && !Array.isArray(data) ? (data as PrefillData) : undefined;
+}
+
 // The read-only prefill fetch, one of the three non-visit calls. Only field values are fetched;
 // the structure is already the inline schema, and every mutation stays an Inertia visit through
 // OrielForm. A failure shows the fetch-error state, since the form has no values, and an expired
@@ -258,7 +263,7 @@ function load(): void {
 
     void getJson(props.prefillUrl).then((result) => {
         if (result.ok) {
-            prefill.value = typeof result.data === "object" && result.data !== null ? (result.data as PrefillData) : {};
+            prefill.value = prefillBag(result.data) ?? {};
             status.value = "ready";
 
             return;

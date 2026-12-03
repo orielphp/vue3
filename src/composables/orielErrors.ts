@@ -1,6 +1,6 @@
 import { usePage } from "@inertiajs/vue3";
 import { toast } from "vue-sonner";
-import { type InlineBag, pushInlineBag } from "@/lib/inlineBag";
+import { inlineBagOf, pushInlineBag } from "@/lib/inlineBag";
 import type { NonVisitFailure } from "@/lib/nonVisit";
 import { failureKindOf, type WriteResponse } from "@/lib/nonVisitWrite";
 
@@ -105,7 +105,7 @@ export function toastRefusedCall(response: { status: number; data: unknown }): f
     }
 
     // Inertia parses a JSON body; an HTML error page stays a string and carries no bag.
-    const bag = (response.data as { oriel?: InlineBag } | null | undefined)?.oriel;
+    const bag = inlineBagOf(response.data);
 
     if ((bag?.notifications?.length ?? 0) > 0) {
         pushInlineBag(bag);

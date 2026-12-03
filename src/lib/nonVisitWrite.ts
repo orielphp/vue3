@@ -1,4 +1,4 @@
-import type { InlineBag } from "@/lib/inlineBag";
+import { type InlineBag, inlineBagOf } from "@/lib/inlineBag";
 import type { NonVisitFailureKind, NonVisitMethod, NonVisitResult } from "@/lib/nonVisit";
 
 /**
@@ -75,7 +75,7 @@ export function decodeWrite(result: NonVisitResult, primaryErrorKeys: readonly s
         return {
             ok: true,
             data: isRecord(result.data) ? result.data : undefined,
-            oriel: bagOf(result.data),
+            oriel: inlineBagOf(result.data),
             expired: false,
             throttled: false,
             forbidden: false,
@@ -91,17 +91,13 @@ export function decodeWrite(result: NonVisitResult, primaryErrorKeys: readonly s
         ok: false,
         error: errors === undefined ? message : (primaryErrorKeys.map((key) => errors[key]).find((entry) => entry !== undefined) ?? Object.values(errors)[0]),
         errors,
-        oriel: bagOf(failure.body),
+        oriel: inlineBagOf(failure.body),
         expired: failure.kind === "expired",
         throttled: failure.kind === "throttled",
         forbidden: failure.kind === "forbidden",
         retryAfter: failure.retryAfter,
         status: failure.status,
     };
-}
-
-function bagOf(body: unknown): InlineBag | undefined {
-    return isRecord(body) && isRecord(body.oriel) ? (body.oriel as InlineBag) : undefined;
 }
 
 /** The kind a refused write speaks through (see messageFor); a 500 and a dead network are `fatal`, the silent one. */
