@@ -1,5 +1,6 @@
 import { computed, inject, onScopeDispose, type Ref, ref, watch } from "vue";
 import { orielFormKey, type OrielFormContext, useOrielField } from "@/composables/orielForm";
+import { getPath, setPath } from "@/lib/dottedPath";
 import { deepCloneRow, expandedItems, orphanedErrorKeys, submittedKeyFor } from "@/lib/itemFields";
 import { stringifyJson } from "@/lib/json";
 import { collectLiveModifiers } from "@/lib/formScan";
@@ -559,40 +560,6 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         return { index, path: separator === -1 ? [] : rest.slice(separator + 1).split(".") };
     }
 
-    function readPath(row: Record<string, unknown>, path: readonly string[]): unknown {
-        let current: unknown = row;
-
-        for (const segment of path) {
-            if (typeof current !== "object" || current === null) {
-                return undefined;
-            }
-
-            current = (current as Record<string, unknown>)[segment];
-        }
-
-        return current;
-    }
-
-    function writePath(row: Record<string, unknown>, path: readonly string[], value: unknown): void {
-        let current: Record<string, unknown> = row;
-
-        for (const segment of path.slice(0, -1)) {
-            const next = current[segment];
-
-            if (typeof next !== "object" || next === null) {
-                current[segment] = {};
-            }
-
-            current = current[segment] as Record<string, unknown>;
-        }
-
-        const last = path[path.length - 1];
-
-        if (last !== undefined) {
-            current[last] = value;
-        }
-    }
-
     /**
      * The nested form context every field inside an item resolves against. Reads and writes
      * address this field's array by position, so reordering the array is all a reorder does: a
@@ -613,7 +580,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
             }
 
             return typeof row === "object" && row !== null
-                ? readPath(row as Record<string, unknown>, address.path)
+                ? getPath(row as Record<string, unknown>, address.path)
                 : undefined;
         },
         setValue: (name, value) => {
@@ -633,7 +600,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
                     return;
                 }
 
-                writePath(row as Record<string, unknown>, address.path, value);
+                setPath(row as Record<string, unknown>, address.path, value);
             }
 
             // The edited field's own key is retired by useOrielField before this runs. What
