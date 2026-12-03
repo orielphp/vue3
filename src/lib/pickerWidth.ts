@@ -1,3 +1,5 @@
+import { ownEntry } from "@/lib/ownEntry";
+
 /**
  * The width tokens a dropdown picker menu speaks, shared by the Builder's block picker and the
  * rule builder's constraint picker.
@@ -36,7 +38,7 @@ export function pickerWidthClass(width: string | undefined, setter: string): str
         return undefined;
     }
 
-    const mapped = PICKER_WIDTHS[width];
+    const mapped = ownEntry(PICKER_WIDTHS, width);
 
     if (mapped === undefined) {
         console.warn(`[oriel] Ignoring an out-of-vocabulary ${setter} value:`, width);

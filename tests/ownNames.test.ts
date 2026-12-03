@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { consoleSpies as spies } from "./console-guard";
 import { columnOrderClasses, columnStartClasses, flexClasses, stackClasses } from "@/lib/gridClasses";
+import { chartColorValue } from "@/lib/chart";
+import { filtersBlockWidthClass, filtersDropdownClass, filtersModalWidthClass } from "@/lib/filterFormClasses";
+import { confirmationWidthClass, modalWidthClass } from "@/lib/modalWidth";
+import { pickerWidthClass } from "@/lib/pickerWidth";
+import { switchTrackStyle } from "@/lib/switchAppearance";
+import { cellClass } from "@/lib/tableClasses";
 import { actionSizeClass, iconSizeClass, sizeClass, weightClass } from "@/lib/displayTuners";
 import { calloutSurface, modalIconClass, surfaceColor, tagSurfaceClass, textColor, textColorClass } from "@/lib/colorVariant";
 
@@ -29,11 +35,32 @@ describe.each(INHERITED)("the inherited name %s", (name) => {
         ["flexClasses align", (n: string) => flexClasses(undefined, n, undefined)],
         ["flexClasses verticalAlignment", (n: string) => flexClasses(undefined, undefined, n)],
         ["stackClasses align", (n: string) => stackClasses(n, undefined)],
+        ["filtersBlockWidthClass", (n: string) => filtersBlockWidthClass(n)],
+        ["filtersDropdownClass", (n: string) => filtersDropdownClass(n)],
+        ["filtersModalWidthClass", (n: string) => filtersModalWidthClass(n)],
+        ["modalWidthClass", (n: string) => modalWidthClass(n, false)],
+        ["modalWidthClass as a sheet", (n: string) => modalWidthClass(n, true)],
+        ["confirmationWidthClass", (n: string) => confirmationWidthClass(n)],
+        ["pickerWidthClass", (n: string) => pickerWidthClass(n, "width")],
+        ["cellClass verticalAlignment", (n: string) => cellClass({ verticalAlignment: n }, false)],
+        ["switchTrackStyle", (n: string) => switchTrackStyle(true, { onColor: n })],
     ])("answers %s as an unknown name does", (_site, resolve) => {
         const answer = resolve(name);
 
         expect(answer).toEqual(resolve("zzz-unknown"));
         // A dev warning for the name is the same allowance an unknown name earns.
         spies.warn.mockClear();
+    });
+});
+
+describe.each(INHERITED)("the chart colour %s", (name) => {
+    it("reads the primary token, as an unknown colour does", () => {
+        const read = vi.fn(() => "");
+        vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: read } as unknown as CSSStyleDeclaration);
+
+        chartColorValue(document.body, name);
+        spies.warn.mockClear();
+
+        expect(read).toHaveBeenCalledWith("--primary");
     });
 });

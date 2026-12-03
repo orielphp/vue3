@@ -3,6 +3,7 @@
  * read the same answer for the trigger, the open/closed gate and the default column count.
  */
 
+import { ownEntry } from "@/lib/ownEntry";
 import { WIDTHS } from "@/lib/modalWidth";
 
 export type FiltersLayout =
@@ -124,7 +125,7 @@ const BLOCK_WIDTHS: Record<string, string> = {
  * author asked for no bound.
  */
 export function filtersBlockWidthClass(width: string | undefined): string | undefined {
-    return width !== undefined ? BLOCK_WIDTHS[width] : undefined;
+    return width !== undefined ? ownEntry(BLOCK_WIDTHS, width) : undefined;
 }
 
 // The dropdown's popover, bounded and scrolling inside the space reka publishes. Unset keeps
@@ -146,7 +147,7 @@ const DROPDOWN_WIDTHS: Record<string, string> = {
 
 /** The Dropdown layout's popover classes, which filtersFormWidth() bounds as v5's dropdown does. */
 export function filtersDropdownClass(width: string | undefined): string {
-    return (width !== undefined ? DROPDOWN_WIDTHS[width] : undefined) ?? DROPDOWN_DEFAULT;
+    return (width !== undefined ? ownEntry(DROPDOWN_WIDTHS, width) : undefined) ?? DROPDOWN_DEFAULT;
 }
 
 /**
@@ -154,5 +155,5 @@ export function filtersDropdownClass(width: string | undefined): string {
  * OrielModal's own `sm:max-w-lg` rather than the vendored DialogContent's narrower `sm:max-w-sm`.
  */
 export function filtersModalWidthClass(width: string | undefined): string {
-    return (width !== undefined ? WIDTHS[width] : undefined) ?? "sm:max-w-lg";
+    return (width !== undefined ? ownEntry(WIDTHS, width) : undefined) ?? "sm:max-w-lg";
 }

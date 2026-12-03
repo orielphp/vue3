@@ -1,6 +1,7 @@
 import type { Component } from "vue";
 import { surfaceColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { ownEntry } from "@/lib/ownEntry";
 
 /** The four appearance setters a Toggle field and a ToggleColumn share (HasToggleAppearance). */
 export interface SwitchAppearance {
@@ -33,7 +34,7 @@ function trackOverride(color: string, wireDefault: string, context: string): str
     // name a switch cannot use.
     surfaceColor(color, context);
 
-    return TRACK_COLOR_VAR[color];
+    return ownEntry(TRACK_COLOR_VAR, color);
 }
 
 /** The track style for the switch's current state, or none at the defaults. */

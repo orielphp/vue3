@@ -3,6 +3,8 @@
  * stacked layouts.
  */
 
+import { ownEntry } from "@/lib/ownEntry";
+
 interface ColumnClassSource {
     align?: string;
     wrap?: boolean;
@@ -47,7 +49,7 @@ export function cellClass(column: ColumnClassSource, stacked: boolean): string[]
         classes.push("whitespace-normal", "break-words");
     }
 
-    const vertical = column.verticalAlignment === undefined ? undefined : VERTICAL_ALIGN[column.verticalAlignment];
+    const vertical = column.verticalAlignment === undefined ? undefined : ownEntry(VERTICAL_ALIGN, column.verticalAlignment);
 
     if (vertical !== undefined) {
         classes.push(vertical);
