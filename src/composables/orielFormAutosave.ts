@@ -1,9 +1,8 @@
 import type { InertiaForm } from "@inertiajs/vue3";
 import { ref } from "vue";
 import { toast } from "vue-sonner";
-import { messageFor, type orielErrorMessages } from "@/composables/orielErrors";
+import { type orielErrorMessages, writeFailureMessage } from "@/composables/orielErrors";
 import { postFormSave } from "@/lib/formSave";
-import { failureKindOf } from "@/lib/nonVisitWrite";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { stringifyJson } from "@/lib/json";
 
@@ -125,11 +124,8 @@ export function useOrielFormAutosave(
 
             rollBack(sent);
 
-            // `fatal` stays silent by design.
-            const message = messageFor(
-                { kind: failureKindOf(response) },
-                state.failureMessages,
-            );
+            // A 500 and a dead network stay silent by design.
+            const message = writeFailureMessage(response, state.failureMessages);
 
             if (message !== undefined) {
                 toast.warning(message);

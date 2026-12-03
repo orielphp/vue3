@@ -1,5 +1,8 @@
 import { usePage } from "@inertiajs/vue3";
+import { toast } from "vue-sonner";
+import { type InlineBag, pushInlineBag } from "@/lib/inlineBag";
 import type { NonVisitFailure } from "@/lib/nonVisit";
+import { failureKindOf, type WriteResponse } from "@/lib/nonVisitWrite";
 
 /**
  * The localized messages a non-visit failure speaks. The prefill fetch, the options fetch and the
@@ -12,6 +15,7 @@ const FALLBACKS = {
     expired: "Your session has expired. Reload the page and try again.",
     throttled: "Too many requests. Wait a moment and try again.",
     forbidden: "You are not allowed to make that change.",
+    failed: "Could not save your changes.",
 } as const;
 
 export interface OrielErrorMessages {
@@ -22,6 +26,8 @@ export interface OrielErrorMessages {
      * back), so it most needs saying.
      */
     forbidden: string;
+    /** A write the application answered with a 4xx that is no refusal and no validation (a 404, a 409). */
+    failed: string;
 }
 
 export function orielErrorMessages(): OrielErrorMessages {
@@ -35,6 +41,7 @@ export function orielErrorMessages(): OrielErrorMessages {
         expired: shared?.errors?.expired ?? FALLBACKS.expired,
         throttled: shared?.errors?.throttled ?? FALLBACKS.throttled,
         forbidden: shared?.errors?.forbidden ?? FALLBACKS.forbidden,
+        failed: shared?.errors?.failed ?? FALLBACKS.failed,
     };
 }
 
@@ -57,4 +64,53 @@ export function messageFor(failure: NonVisitFailure, messages: OrielErrorMessage
     }
 
     return undefined;
+}
+
+/**
+ * What a write that navigates nowhere says when it failed, as the cell edit and the reorder say it:
+ * the server's own notification alone when it sent one, else the shared string for a refusal, and
+ * the generic failure for any other 4xx but a validation (a 404 is a missing record by design, so
+ * it never says "not allowed"). A 500 and a dead network stay quiet.
+ */
+export function writeFailureMessage(response: WriteResponse, messages: OrielErrorMessages): string | undefined {
+    const kind = failureKindOf(response);
+
+    if (kind === "expired" || kind === "throttled") {
+        return messageFor({ kind }, messages);
+    }
+
+    if ((response.oriel?.notifications?.length ?? 0) > 0) {
+        return undefined;
+    }
+
+    if (kind === "forbidden") {
+        return messages.forbidden;
+    }
+
+    const status = response.status ?? 0;
+
+    return status >= 400 && status < 500 && status !== 422 ? messages.failed : undefined;
+}
+
+/**
+ * onHttpException of a drawn action's call, a visit. A refused call (403) says so in a toast and
+ * keeps the page and any open modal as they were, in place of Inertia's error dialog with the
+ * framework's Forbidden page; the server's own toast, when the answer carries core's bag, speaks
+ * alone. Every other status keeps the dialog, which is what an unexpected error should look like.
+ */
+export function toastRefusedCall(response: { status: number; data: unknown }): false | undefined {
+    if (response.status !== 403) {
+        return undefined;
+    }
+
+    // Inertia parses a JSON body; an HTML Forbidden page stays a string and carries no bag.
+    const bag = (response.data as { oriel?: InlineBag } | null | undefined)?.oriel;
+
+    if ((bag?.notifications?.length ?? 0) > 0) {
+        pushInlineBag(bag);
+    } else {
+        toast.error(orielErrorMessages().forbidden);
+    }
+
+    return false;
 }

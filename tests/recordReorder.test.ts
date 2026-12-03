@@ -401,4 +401,18 @@ describe("the table's failure toast", () => {
     it("never puts a 500's message in the toast", async () => {
         expect(await refuse(500, { message: "SQLSTATE[HY000]" })).toHaveBeenCalledWith("Could not save the new order.", { description: undefined });
     });
+
+    // A policy's own 404 or 409 is the failure toast, never silence and never "not allowed" (D18).
+    it.each([404, 409])("says the generic failure on a bare %i, never that it is not allowed", async (status) => {
+        const error = await refuse(status, { message: "Gone." });
+
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(error).toHaveBeenCalledWith("Could not save the new order.", { description: undefined });
+    });
+
+    it.each([404, 409])("leaves a %i that carried its own toast to that toast", async (status) => {
+        const error = await refuse(status, { oriel: { notifications: [{ id: "n", title: "Not saved", status: "danger" }] } });
+
+        expect(error).not.toHaveBeenCalled();
+    });
 });

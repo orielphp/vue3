@@ -2,6 +2,7 @@
 import { router } from "@inertiajs/vue3";
 import { Search } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
 import {
     GLOBAL_SEARCH_DEBOUNCE_MS,
@@ -11,13 +12,14 @@ import {
     type GlobalSearchResultAction,
 } from "@/composables/orielGlobalSearch";
 import OrielBadge from "@/components/OrielBadge.vue";
-import { orielErrorMessages } from "@/composables/orielErrors";
+import { orielErrorMessages, writeFailureMessage } from "@/composables/orielErrors";
 import { matchesHotkey } from "@/composables/orielHotkeys";
 import { textColor } from "@/lib/colorVariant";
 import { actionSizeClass, iconSizeClass, weightClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { sendJson } from "@/lib/nonVisit";
+import { decodeWrite } from "@/lib/nonVisitWrite";
 import { cn } from "@/lib/utils";
 
 /**
@@ -252,16 +254,16 @@ async function runAction(action: GlobalSearchResultAction): Promise<void> {
 
     close();
 
-    const result = await sendJson(action.method ?? "post", action.action);
+    const response = decodeWrite(await sendJson(action.method ?? "post", action.action));
 
-    if (result.ok) {
-        const body = result.data;
+    pushInlineBag(response.oriel);
 
-        pushInlineBag(
-            body !== null && typeof body === "object" && "oriel" in body
-                ? ((body as { oriel?: Parameters<typeof pushInlineBag>[0] }).oriel)
-                : undefined,
-        );
+    if (!response.ok) {
+        const message = writeFailureMessage(response, orielErrorMessages());
+
+        if (message !== undefined) {
+            toast.error(message);
+        }
     }
 }
 

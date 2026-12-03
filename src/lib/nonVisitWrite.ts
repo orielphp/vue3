@@ -28,6 +28,8 @@ export interface WriteResponse {
     forbidden: boolean;
     /** Retry-After in milliseconds, when the server sent one. */
     retryAfter?: number;
+    /** The failed answer's status; absent on success and on a dead network. */
+    status?: number;
 }
 
 /** Core allows only these three for a write endpoint; anything else posts. */
@@ -94,6 +96,7 @@ export function decodeWrite(result: NonVisitResult, primaryErrorKeys: readonly s
         throttled: failure.kind === "throttled",
         forbidden: failure.kind === "forbidden",
         retryAfter: failure.retryAfter,
+        status: failure.status,
     };
 }
 

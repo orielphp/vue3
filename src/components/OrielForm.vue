@@ -19,6 +19,7 @@ import { useOrielFormPrecognition } from "@/composables/orielFormPrecognition";
 import { useOrielFormAutosave } from "@/composables/orielFormAutosave";
 import { useOrielFormDeferHold } from "@/composables/orielFormDeferHold";
 import { argumentsPayload } from "@/composables/orielAction";
+import { toastRefusedCall } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
@@ -1470,6 +1471,8 @@ function sendSubmit(done: () => void): void {
         onFinish: () => {
             done();
         },
+        // A modal's submit is an action's call: a refusal is a toast, with the modal as it was.
+        ...(drawnInModal ? { onHttpException: toastRefusedCall } : {}),
         onError: (errors) => {
             answeredOwnSubmit.value = true;
             keepOpenThisSubmit.value = false;

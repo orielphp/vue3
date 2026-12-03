@@ -321,6 +321,37 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(hoisted.toastWarning).toHaveBeenCalledWith("You are not allowed to make that change.");
     });
 
+    // A policy's own 404 or 409 on the save is a failure the reader is told of, never silence and
+    // never "not allowed" (D18).
+    it.each([404, 409])("says the generic failure on a bare %i", async (status) => {
+        hoisted.results.push({ ok: false, failure: { kind: "fatal", status, body: {} } });
+
+        const wrapper = renderSavable();
+        await wrapper.find('[data-slot="switch"]').trigger("click");
+        await settle();
+
+        expect(hoisted.toastWarning).toHaveBeenCalledTimes(1);
+        expect(hoisted.toastWarning).toHaveBeenCalledWith("Could not save your changes.");
+    });
+
+    it.each([
+        ["403", "forbidden"],
+        ["404", "fatal"],
+        ["409", "fatal"],
+    ])("leaves a %s that carried its own toast to that toast, alone", async (status, kind) => {
+        hoisted.results.push({
+            ok: false,
+            failure: { kind, status: Number(status), body: { oriel: { notifications: [{ id: "n", title: "Not saved", status: "danger" }] } } },
+        });
+
+        const wrapper = renderSavable();
+        await wrapper.find('[data-slot="switch"]').trigger("click");
+        await settle();
+
+        expect(inlineNotifications().value.map((entry) => entry.title)).toEqual(["Not saved"]);
+        expect(hoisted.toastWarning).not.toHaveBeenCalled();
+    });
+
     it("stays silent on a 500, which is the classification's own rule", async () => {
         hoisted.results.push({ ok: false, failure: { kind: "fatal", status: 500, body: {} } });
 

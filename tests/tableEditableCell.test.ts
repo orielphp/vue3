@@ -481,6 +481,34 @@ describe("failure messages", () => {
         expect(error).not.toHaveBeenCalled();
     });
 
+    // A policy's own 404 or 409 is the failure toast, never silence and never "not allowed" (D18).
+    it.each([404, 409])("says the generic failure on a bare %i, never that it is not allowed", async (status) => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(status, { message: "Gone." });
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(error).toHaveBeenCalledWith("Could not save Field", { description: undefined });
+    });
+
+    it.each([404, 409])("leaves a %i that carried its own toast to that toast", async (status) => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+        const wrapper = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: false });
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+
+        requests[0]!.respond(status, { oriel: { notifications: [{ id: "n1", title: "Not saved", status: "danger" }] } });
+        await vi.waitFor(() => expect(inlineNotifications().value).toHaveLength(1));
+
+        expect(error).not.toHaveBeenCalled();
+    });
+
     it("never puts a 500's message in a toast, which is the exception text under APP_DEBUG", async () => {
         const error = vi.spyOn(toast, "error").mockImplementation(() => "");
 

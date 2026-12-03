@@ -1,10 +1,9 @@
 import { inject, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { argumentsPayload, fireOrielAction, type OrielActionProps, stateCall } from "@/composables/orielAction";
-import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
+import { orielErrorMessages, writeFailureMessage } from "@/composables/orielErrors";
 import { orielFormKey } from "@/composables/orielForm";
 import { postFormSave } from "@/lib/formSave";
-import { failureKindOf } from "@/lib/nonVisitWrite";
 import { pushInlineBag } from "@/lib/inlineBag";
 import { stringifyJson } from "@/lib/json";
 
@@ -109,10 +108,7 @@ export function useItemActions(options: {
                 return;
             }
 
-            const message = messageFor(
-                { kind: failureKindOf(response) },
-                failureMessages,
-            );
+            const message = writeFailureMessage(response, failureMessages);
 
             if (message !== undefined) {
                 toast.warning(message);

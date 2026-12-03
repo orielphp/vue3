@@ -33,6 +33,7 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
+import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import { tolerantGroups } from "@/composables/orielGlobalSearch";
 import { consoleSpies } from "./console-guard";
 
@@ -75,6 +76,7 @@ beforeEach(() => {
     hoisted.visit.mockReset();
     hoisted.toastError.mockReset();
     hoisted.windowOpen.mockReset();
+    resetInlineBag();
     vi.stubGlobal("open", hoisted.windowOpen);
 });
 
@@ -832,6 +834,52 @@ describe("result actions (ADR-0078)", () => {
 
         // A write is not a navigation.
         expect(hoisted.visit).not.toHaveBeenCalled();
+    });
+
+    // A refused or failed write is told to the reader (D18): a 403 says so, any other 4xx but a
+    // validation says it failed, a 500 stays quiet, and the server's own toast speaks alone.
+    describe("when the write fails", () => {
+        async function fail(status: number, body: unknown = {}) {
+            hoisted.httpGet.mockImplementation((url: string) =>
+                url === "/users/1/archive"
+                    ? Promise.reject({ response: { status, data: JSON.stringify(body), headers: {} } })
+                    : Promise.resolve(actionPayload),
+            );
+
+            const wrapper = mountSearch();
+            await search(wrapper, "a");
+
+            const controls = wrapper.findAll('[data-slot="global-search-result-action-control"]');
+            await controls[1]?.trigger("click");
+            await vi.advanceTimersByTimeAsync(0);
+        }
+
+        it("says it is not allowed on a bare 403", async () => {
+            await fail(403, { message: "No." });
+
+            expect(hoisted.toastError).toHaveBeenCalledOnce();
+            expect(hoisted.toastError).toHaveBeenCalledWith(expect.stringContaining("not allowed"));
+        });
+
+        it.each([404, 409])("says it failed on a bare %i, never that it is not allowed", async (status) => {
+            await fail(status);
+
+            expect(hoisted.toastError).toHaveBeenCalledOnce();
+            expect(hoisted.toastError).toHaveBeenCalledWith(expect.not.stringContaining("not allowed"));
+        });
+
+        it("stays quiet on a 500", async () => {
+            await fail(500, { message: "SQLSTATE[HY000]" });
+
+            expect(hoisted.toastError).not.toHaveBeenCalled();
+        });
+
+        it("leaves a refusal that carried its own toast to that toast", async () => {
+            await fail(403, { oriel: { notifications: [{ id: "n1", title: "Not yours", status: "danger" }] } });
+
+            expect(hoisted.toastError).not.toHaveBeenCalled();
+            expect(inlineNotifications().value.map((entry) => entry.title)).toEqual(["Not yours"]);
+        });
     });
 
     it("honours the verb an action declares instead of always posting", async () => {

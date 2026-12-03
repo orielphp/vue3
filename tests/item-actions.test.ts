@@ -428,6 +428,8 @@ describe("the answer", () => {
         ["403", { kind: "forbidden", status: 403 }, true],
         ["419", { kind: "expired", status: 419 }, true],
         ["429", { kind: "throttled", status: 429 }, true],
+        ["404", { kind: "fatal", status: 404 }, true],
+        ["409", { kind: "fatal", status: 409 }, true],
         ["500", { kind: "fatal", status: 500 }, false],
         ["offline", { kind: "offline" }, false],
     ])("%s leaves the rows untouched (toast: %s)", async (_name, failure, toasts) => {
@@ -441,6 +443,24 @@ describe("the answer", () => {
         expect(JSON.stringify(form.state.members)).toBe(before);
         expect(inputs()).toEqual(["ada@example.test", "grace@example.test"]);
         expect(hoisted.toastWarning).toHaveBeenCalledTimes(toasts ? 1 : 0);
+    });
+});
+
+describe("a refusal that carried its own toast", () => {
+    it.each([
+        ["403", "forbidden"],
+        ["404", "fatal"],
+    ])("a %s leaves the rows untouched and speaks that toast alone", async (status, kind) => {
+        render(repeater());
+        hoisted.results.push({
+            ok: false,
+            failure: { kind, status: Number(status), body: { oriel: { notifications: [{ id: "n", title: "Not yours", status: "danger" }] } } },
+        });
+
+        await click("Send invite");
+
+        expect(inlineNotifications().value.map((entry) => entry.title)).toEqual(["Not yours"]);
+        expect(hoisted.toastWarning).not.toHaveBeenCalled();
     });
 });
 
