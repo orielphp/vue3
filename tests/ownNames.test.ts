@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { consoleSpies as spies } from "./console-guard";
+import { columnOrderClasses, columnStartClasses, flexClasses, stackClasses } from "@/lib/gridClasses";
 import { actionSizeClass, iconSizeClass, sizeClass, weightClass } from "@/lib/displayTuners";
 import { calloutSurface, modalIconClass, surfaceColor, tagSurfaceClass, textColor, textColorClass } from "@/lib/colorVariant";
 
@@ -22,6 +23,12 @@ describe.each(INHERITED)("the inherited name %s", (name) => {
         ["sizeClass", (n: string) => sizeClass(n)],
         ["actionSizeClass", (n: string) => actionSizeClass(n)],
         ["iconSizeClass", (n: string) => iconSizeClass(n)],
+        ["columnOrderClasses", (n: string) => columnOrderClasses(n)],
+        ["columnOrderClasses at a breakpoint", (n: string) => columnOrderClasses({ md: n })],
+        ["columnStartClasses", (n: string) => columnStartClasses(n)],
+        ["flexClasses align", (n: string) => flexClasses(undefined, n, undefined)],
+        ["flexClasses verticalAlignment", (n: string) => flexClasses(undefined, undefined, n)],
+        ["stackClasses align", (n: string) => stackClasses(n, undefined)],
     ])("answers %s as an unknown name does", (_site, resolve) => {
         const answer = resolve(name);
 

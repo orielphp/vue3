@@ -1,5 +1,6 @@
 /* The layout class lookups. Every class below is a literal for the reason gridClassTables.ts gives. */
 
+import { ownEntry } from "@/lib/ownEntry";
 import { BREAKPOINTS, type Breakpoint, COL_ORDER, COL_SPAN, COL_START, GRID_COLS } from "@/lib/gridClassTables";
 
 const FLEX_FROM: Record<Breakpoint, string> = {
@@ -221,7 +222,7 @@ function signedClasses(value: unknown, prop: string, table: Record<Breakpoint, R
     }
 
     if (typeof value === "number" || typeof value === "string") {
-        const mapped = lookup.lg[String(value)];
+        const mapped = ownEntry(lookup.lg, String(value));
 
         if (mapped === undefined) {
             warnIgnored(prop, value);
@@ -237,7 +238,7 @@ function signedClasses(value: unknown, prop: string, table: Record<Breakpoint, R
 
         for (const [breakpoint, entry] of Object.entries(value)) {
             const mapped = isBreakpoint(breakpoint) && (typeof entry === "number" || typeof entry === "string")
-                ? lookup[breakpoint][String(entry)]
+                ? ownEntry(lookup[breakpoint], String(entry))
                 : undefined;
 
             if (mapped === undefined) {
@@ -302,7 +303,7 @@ function pickAlignment(value: unknown, prop: string, table: Record<string, strin
         return table.start as string;
     }
 
-    const mapped = typeof value === "string" ? table[value] : undefined;
+    const mapped = typeof value === "string" ? ownEntry(table, value) : undefined;
 
     if (mapped === undefined) {
         warnIgnored(prop, value);
