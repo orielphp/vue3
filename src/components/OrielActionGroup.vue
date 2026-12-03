@@ -34,6 +34,7 @@ import { isDev } from "@/protocol";
 import { triggerSizeClass } from "@/lib/actionTrigger";
 import { confirmDialogProps } from "@/lib/confirmDialog";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { ownEntry } from "@/lib/ownEntry";
 import { confirmationSlots, type RowActionNode } from "@/lib/rowActions";
 import OrielConfirmDialog from "./OrielConfirmDialog.vue";
 
@@ -121,7 +122,7 @@ const dropdownWidthClass = computed(() => {
         return "w-auto";
     }
 
-    const resolved = DROPDOWN_WIDTHS[width];
+    const resolved = ownEntry(DROPDOWN_WIDTHS, width);
 
     if (resolved === undefined) {
         if (isDev()) {

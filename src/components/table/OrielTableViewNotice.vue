@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { TriangleAlert } from "@lucide/vue";
 import { computed } from "vue";
+import { ownEntry } from "@/lib/ownEntry";
 import type { TableTr } from "@/lib/tableTranslations";
 import type { TableSavedViews } from "@/composables/orielTableState";
 import type { TableTranslations } from "@/lib/tableTranslations";
@@ -58,9 +59,9 @@ const message = computed<string | null>(() => {
 
     const families = unresolved
         .map((family) => {
-            const key = FAMILY_KEYS[family];
+            const key = ownEntry(FAMILY_KEYS, family);
 
-            return key === undefined ? family : props.tr(key, FAMILY_FALLBACKS[family] ?? family);
+            return key === undefined ? family : props.tr(key, ownEntry(FAMILY_FALLBACKS, family) ?? family);
         })
         .join(", ");
 

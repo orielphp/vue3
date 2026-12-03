@@ -1,6 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import OrielContainerIcon from "@/components/layout/OrielContainerIcon.vue";
+import OrielTableRowActions from "@/components/table/OrielTableRowActions.vue";
+import OrielTableViewNotice from "@/components/table/OrielTableViewNotice.vue";
 import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import { OrielNodeRenderer } from "@/index";
 import { consoleSpies as spies } from "./console-guard";
@@ -21,12 +23,32 @@ describe.each(INHERITED)("the inherited name %s in an adapter's class table", (n
         ["an image's alignment", (n: string) => viaNode("image", { url: "/a.png", alt: "A", alignment: n })],
         ["a text's fontFamily", (n: string) => viaNode("text", { content: "Hello", fontFamily: n })],
         ["a container icon's colour", (n: string) => mount(OrielContainerIcon, { props: { icon: "circle-alert", color: n } }).html()],
+        ["a saved view's unresolved family", (n: string) => mount(OrielTableViewNotice, { props: { savedViews: { active: "a", items: [{ key: "a", label: "A" }], unresolved: [n] }, tr: (_key: string, fallback: string) => fallback } as never }).text()],
+        ["a table's record actions alignment", (n: string) => mount(OrielTableRowActions, { props: { actions: [], rowKey: "1", align: n } }).html()],
         ["a toggle buttons' size", (n: string) => mount(OrielToggleButtons, { props: { name: "s", label: "S", options: [{ value: "a", label: "A" }], size: n }, ...withForm(makeStubFormContext().context) }).html()],
     ])("%s draws what an unknown name draws", (_site, render) => {
         const drawn = render(name);
 
-        expect(drawn).toBe(render("zzz-unknown"));
+        // A name the site prints (a family in a notice) is the one thing allowed to differ.
+        expect(drawn).toBe(render("zzz-unknown").replaceAll("zzz-unknown", name));
         expect(drawn).not.toContain("native code");
         spies.warn.mockClear();
+    });
+});
+
+describe.each(INHERITED)("the inherited name %s as a dropdown width", (name) => {
+    it("sizes the menu to its content, as an unknown width does", async () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "action-group", props: { label: "More", dropdownWidth: name }, children: [{ type: "action", props: { label: "Save", action: "/x" } }] } },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-slot="dropdown-menu-trigger"]').trigger("click");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const panel = document.querySelector('[data-slot="dropdown-menu-content"]');
+        expect(panel?.className).toContain("w-auto");
+        spies.warn.mockClear();
+        wrapper.unmount();
     });
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
+import { ownEntry } from "@/lib/ownEntry";
 import { orielOuterRowsKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielActionGroup from "@/components/OrielActionGroup.vue";
@@ -80,7 +81,7 @@ const ALIGNMENTS: Record<string, string> = {
 };
 
 const alignClass = computed<string>(() => {
-    const declared = props.align === undefined ? undefined : ALIGNMENTS[props.align];
+    const declared = props.align === undefined ? undefined : ownEntry(ALIGNMENTS, props.align);
 
     // An unmapped member degrades to the positional default rather than no justification, so an
     // unfamiliar wire value still paints where expected.
