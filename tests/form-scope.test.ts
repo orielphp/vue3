@@ -718,6 +718,35 @@ describe("a form a host mounted by hand", () => {
 
         expect(hoisted.forms[0]!.submitted).toEqual([{ plan: "annual" }]);
     });
+
+    it("sends the loaded set on that envelope transport too, so a section the page holds is not withheld again", async () => {
+        const node = planForm("monthly");
+        const HostCard = defineComponent({
+            setup() {
+                return () => h(OrielForm, { node, action: "/billing", reactive: PLAN_URL, submitLabel: "Save" }, {
+                    default: () => h(OrielNodeRenderer, { node: node.children![0]! }),
+                });
+            },
+        });
+        const registry = createDefaultRegistry({ "host-card": HostCard });
+        const deferred = createOrielDeferredRegistry();
+
+        deferred.arrived("budget");
+
+        const wrapper = mount(OrielNodeRenderer, {
+            props: { node: { type: "host-card" } },
+            attachTo: document.body,
+            global: { provide: { [registryKey as symbol]: computed(() => registry), [orielDeferredKey as symbol]: deferred } },
+        });
+
+        const input = wrapper.find('[data-slot="input"]');
+
+        await input.setValue("annual");
+        await input.trigger("input");
+        await vi.waitFor(() => expect(hoisted.post).toHaveBeenCalledTimes(1));
+
+        expect(postOptions(0)).toMatchObject({ only: ["envelope"], headers: { "X-Oriel-Loaded": "budget" } });
+    });
 });
 
 // v5 runs a repeater's afterStateUpdated() from its add, clone, delete and reorder actions (core
