@@ -1,7 +1,7 @@
 import type { ComputedRef } from "vue";
 import { computed, inject, watch } from "vue";
 import { orielFormKey } from "@/composables/orielForm";
-import { endsFormScope } from "@/lib/formSeed";
+import { endsFormScope, formChildren } from "@/lib/formSeed";
 import type { OrielRegistry } from "@/registry";
 import type { OrielNode } from "@/protocol";
 
@@ -47,14 +47,9 @@ export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRe
         }
 
         // A modal's form rides its select's or action's subtree but belongs to another request, so
-        // its names join neither a step's validation scope nor an error-reveal match.
-        if (!endsFormScope(node)) {
-            collectFieldNames(node.children ?? [], registry, into);
-
-            for (const region of Object.values(node.slots ?? {})) {
-                collectFieldNames(region, registry, into);
-            }
-        }
+        // formChildren never enters it: its names join neither a step's validation scope nor an
+        // error-reveal match.
+        collectFieldNames(formChildren(node), registry, into);
     }
 
     return into;

@@ -117,4 +117,8 @@ describe("every walk over a form's nodes, with a field in another field's slot",
         expect(arrivedContainers(slotted, registry).get("slotted")).toEqual(["extra"]);
         expect([...arrivedContainers(tree, registry)]).toEqual([["tailBox", ["tail"]]]);
     });
+
+    it("matches its error against the region that holds it", () => {
+        expect(collectStepFieldNames(slotted.children ?? [], registry).sort()).toEqual(["extra", "own", "tail", "team"]);
+    });
 });
