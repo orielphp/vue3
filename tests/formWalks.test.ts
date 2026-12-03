@@ -92,4 +92,8 @@ describe("every walk over a form's nodes, with a field in another field's slot",
     it("sees its live modifier", () => {
         expect([...collectLiveModifiers(slotted).keys()].sort()).toEqual(["extra", "tail"]);
     });
+
+    it("finds its save trigger", () => {
+        expect([...collectSaveTriggers(slotted)].sort()).toEqual([["extra", { onBlur: false }], ["tail", { onBlur: true }]]);
+    });
 });

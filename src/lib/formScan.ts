@@ -74,12 +74,8 @@ export function collectSaveTriggers(node: OrielNode): Map<string, { onBlur: bool
         ? [[name, { onBlur: node.props.savesOnBlur === true }]]
         : [];
 
-    // A modal is a form of its own, so its fields never trigger this form's save.
-    if (endsFormScope(node)) {
-        return new Map(own);
-    }
-
-    return new Map([...own, ...childrenOf(node).flatMap((child) => [...collectSaveTriggers(child)])]);
+    // A modal is a form of its own: formChildren never enters it.
+    return new Map([...own, ...formChildren(node).flatMap((child) => [...collectSaveTriggers(child)])]);
 }
 
 /** Every field name a schema renders, for the two reactive contracts in the form. */
