@@ -12,15 +12,6 @@ import { deepCloneRow } from "@/lib/itemFields";
 export type FieldValue = string | number | boolean | Array<string | number | boolean> | Record<string, string>;
 
 /**
- * Where a form's own fields end: a select's option modals and an action's modal post to their
- * own routes, so nothing beneath them is this form's (core's seed, validation and reactive walks
- * stop at the same nodes).
- */
-export function endsFormScope(node: OrielNode): boolean {
-    return node.type === "action" || node.props?.createOption !== undefined || node.props?.editOption !== undefined;
-}
-
-/**
  * What a walk over a form's nodes enters beneath `node`: its children and every slot, a field's
  * own slots included (a field in another field's slot is form state, as in v5). Not an action's
  * modal, nor the option modals a select's create-option and edit-option slots draw.

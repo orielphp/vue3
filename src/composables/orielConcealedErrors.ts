@@ -1,7 +1,7 @@
 import type { ComputedRef } from "vue";
 import { computed, inject, watch } from "vue";
 import { orielFormKey } from "@/composables/orielForm";
-import { endsFormScope, formChildren } from "@/lib/formSeed";
+import { formChildren } from "@/lib/formSeed";
 import type { OrielRegistry } from "@/registry";
 import type { OrielNode } from "@/protocol";
 
@@ -65,8 +65,8 @@ export function collectFieldNames(nodes: readonly OrielNode[], registry: OrielRe
  * descending there could not mask a top-level key. A Select's create-option schema, though, rides
  * a `create-option` slot with bare names (a `name` field under a select `team_id`); those belong
  * to another request, and collecting them would let this form report a top-level `name` failure as
- * drawable when nothing draws it. Stopping at the field covers that without the sibling walk's
- * explicit guard.
+ * drawable when nothing draws it, so the walk never enters that slot. A field's other slots
+ * (an error message slot) hold form state and are walked.
  */
 export function collectPlaceableNames(
     nodes: readonly OrielNode[],
@@ -80,19 +80,20 @@ export function collectPlaceableNames(
         if (isField && typeof name === "string") {
             into.push(name);
 
+            // The field's name answers for what its children hold, but a field in one of its slots
+            // is a field of its own (v5 reads it as form state). A repeater or builder owns its
+            // slots, whose qualified names its own key already answers for.
+            if (!registry.ownsSubtreeState(node.type)) {
+                collectPlaceableNames(formChildren({ ...node, children: [] }), registry, into);
+            }
+
             continue;
         }
 
         // A nested form is its own error surface with its own notice, so its fields are not this
         // form's to draw on.
-        if (node.type === "form" || endsFormScope(node)) {
-            continue;
-        }
-
-        collectPlaceableNames(node.children ?? [], registry, into);
-
-        for (const region of Object.values(node.slots ?? {})) {
-            collectPlaceableNames(region, registry, into);
+        if (node.type !== "form") {
+            collectPlaceableNames(formChildren(node), registry, into);
         }
     }
 

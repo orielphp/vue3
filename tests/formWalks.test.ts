@@ -5,7 +5,7 @@ import type { OrielNode } from "@/protocol";
 import { createDefaultRegistry } from "@/registry";
 
 /**
- * Where a form's own fields end (endsFormScope): an action's modal and a select's option modals
+ * Where a form's own fields end (formChildren): an action's modal and a select's option modals
  * post to their own routes, so every walk over a form's nodes stops there, as core's walks do.
  * Each walk is read against the same tree, once with the contents beneath an action and once
  * beneath a plain section, the positive control that the walk finds them when they ARE the form's.
@@ -120,5 +120,9 @@ describe("every walk over a form's nodes, with a field in another field's slot",
 
     it("matches its error against the region that holds it", () => {
         expect(collectStepFieldNames(slotted.children ?? [], registry).sort()).toEqual(["extra", "own", "tail", "team"]);
+    });
+
+    it("places its error on it", () => {
+        expect(collectPlaceableNames(slotted.children ?? [], registry).sort()).toEqual(["extra", "own", "tail", "team"]);
     });
 });
