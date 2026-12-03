@@ -88,4 +88,8 @@ describe("every walk over a form's nodes, with a field in another field's slot",
     it("seeds and posts it, and the option modal's own field stays out", () => {
         expect([...collectFieldNames(slotted, registry)].sort()).toEqual(["extra", "own", "tail", "team"]);
     });
+
+    it("sees its live modifier", () => {
+        expect([...collectLiveModifiers(slotted).keys()].sort()).toEqual(["extra", "tail"]);
+    });
 });

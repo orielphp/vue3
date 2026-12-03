@@ -1,6 +1,6 @@
 /* Walks over a form's node tree: the reactive name, field triggers, field names and deferred containers. */
 
-import { collectFieldData, endsFormScope, type FieldValue } from "@/lib/formSeed";
+import { collectFieldData, endsFormScope, formChildren, type FieldValue } from "@/lib/formSeed";
 import type { OrielNode } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
 
@@ -61,11 +61,7 @@ export function collectLiveModifiers(node: OrielNode): Map<string, LiveModifiers
         }]);
     }
 
-    if (endsFormScope(node)) {
-        return new Map(own);
-    }
-
-    return new Map([...own, ...childrenOf(node).flatMap((child) => [...collectLiveModifiers(child)])]);
+    return new Map([...own, ...formChildren(node).flatMap((child) => [...collectLiveModifiers(child)])]);
 }
 
 /**
