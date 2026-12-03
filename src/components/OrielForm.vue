@@ -26,6 +26,7 @@ import type { OrielParentLink } from "@/composables/orielParents";
 import { orielFormActionsKey, orielRegionNameKey, orielRegionPropPath } from "@/composables/orielPage";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
+import { getPath } from "@/lib/dottedPath";
 import { bareTemplateNameFor, rowsWithItemWrite, templateNameFor } from "@/lib/itemFields";
 import { parseJson, stringifyJson } from "@/lib/json";
 import { collectFieldData, type FieldValue } from "@/lib/formSeed";
@@ -172,10 +173,7 @@ const formKeys = new Set(Object.keys(initialData));
 /** What a body carried, per flat field name: the body nests a dotted one. */
 function fieldsIn(body: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries([...formKeys].flatMap((key) => {
-        const value = key.split(".").reduce<unknown>(
-            (node, segment) => (typeof node === "object" && node !== null ? (node as Record<string, unknown>)[segment] : undefined),
-            body,
-        );
+        const value = getPath(body, key.split("."));
 
         return value === undefined ? [] : [[key, value]];
     }));
