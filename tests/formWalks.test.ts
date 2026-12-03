@@ -100,4 +100,21 @@ describe("every walk over a form's nodes, with a field in another field's slot",
     it("finds a withheld container there", () => {
         expect([...collectWithheldKeys(slotted)]).toEqual(["held"]);
     });
+
+    it("reads the containers that arrived in it, and not the option modal's", () => {
+        const tree: OrielNode = {
+            type: "form",
+            children: [{
+                type: "select",
+                props: { name: "team", options: [], createOption: { url: "/t", label: "Create", heading: "New" } },
+                slots: {
+                    "create-option": [{ type: "section", key: "modal", children: [{ type: "text-input", props: { name: "modal_name", default: "" } }] }],
+                    "below-error-message": [{ type: "section", key: "tailBox", children: [{ type: "text-input", props: { name: "tail", default: "" } }] }],
+                },
+            }],
+        };
+
+        expect(arrivedContainers(slotted, registry).get("slotted")).toEqual(["extra"]);
+        expect([...arrivedContainers(tree, registry)]).toEqual([["tailBox", ["tail"]]]);
+    });
 });

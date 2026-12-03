@@ -1,6 +1,6 @@
 /* Walks over a form's node tree: the reactive name, field triggers, field names and deferred containers. */
 
-import { collectFieldData, endsFormScope, formChildren, type FieldValue } from "@/lib/formSeed";
+import { collectFieldData, formChildren, type FieldValue } from "@/lib/formSeed";
 import type { OrielNode } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
 
@@ -41,10 +41,6 @@ function debounceMilliseconds(raw: string): number | undefined {
     }
 
     return Number(match[1]) * (match[2] === "s" ? 1000 : 1);
-}
-
-function childrenOf(node: OrielNode): OrielNode[] {
-    return [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()];
 }
 
 export function collectLiveModifiers(node: OrielNode): Map<string, LiveModifiers> {
@@ -117,11 +113,7 @@ export function arrivedContainers(root: OrielNode, registry: OrielRegistry): Map
             }
         }
 
-        if (endsFormScope(node)) {
-            return;
-        }
-
-        for (const child of childrenOf(node)) {
+        for (const child of formChildren(node)) {
             walk(child);
         }
     };
