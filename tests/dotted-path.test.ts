@@ -77,3 +77,56 @@ describe("nestDotted", () => {
         expect(nestDotted({ "a.b": 1, a: 2 })).toEqual({ a: 2 });
     });
 });
+
+// A prototype segment is plain data on the path, as the renderer reads every wire name (ownEntry):
+// it never walks into Object.prototype, and a write through it never pollutes it.
+describe.each(["__proto__", "constructor", "prototype"])("a path with a %s segment", (segment) => {
+    const polluted = () => ({}) as Record<string, unknown>;
+
+    it("setPath leaves Object.prototype and the target's prototype alone", () => {
+        const root: Record<string, unknown> = {};
+
+        setPath(root, [segment, "polluted"], "yes");
+        setPath(root, ["a", segment, "polluted"], "yes");
+
+        expect(polluted().polluted).toBeUndefined();
+        expect(Object.getPrototypeOf(root)).toBe(Object.prototype);
+        expect(Object.getPrototypeOf(root.a)).toBe(Object.prototype);
+        expect(Object.hasOwn(Object.prototype, "polluted")).toBe(false);
+        expect(Object.hasOwn(Object, "polluted")).toBe(false);
+    });
+
+    it("setPath keeps what it wrote as an own value getPath reads back", () => {
+        const root: Record<string, unknown> = {};
+
+        setPath(root, [segment, "x"], 1);
+
+        expect(Object.hasOwn(root, segment)).toBe(true);
+        expect(getPath(root, [segment, "x"])).toBe(1);
+    });
+
+    it("nestDotted leaves Object.prototype alone", () => {
+        const nested = nestDotted({ [`${segment}.polluted`]: "yes", [`a.${segment}.polluted`]: "yes", [segment]: "plain" });
+
+        expect(polluted().polluted).toBeUndefined();
+        expect(Object.getPrototypeOf(nested)).toBe(Object.prototype);
+        expect(Object.hasOwn(Object.prototype, "polluted")).toBe(false);
+        expect(Object.hasOwn(Object, "polluted")).toBe(false);
+    });
+
+    it("getPath does not read through the prototype chain", () => {
+        expect(getPath({}, [segment, "polluted"])).toBeUndefined();
+        expect(getPath({ a: {} }, ["a", segment])).toBeUndefined();
+        expect(getPath({}, [segment, "hasOwnProperty"])).toBeUndefined();
+    });
+});
+
+describe("a real field named constructor", () => {
+    it("is still written, nested and read", () => {
+        const nested = nestDotted({ "constructor.name": "n", constructor: "plain" });
+
+        expect(nested).toEqual({ constructor: "plain" });
+        expect(nestDotted({ "constructor.name": "n" })).toEqual({ constructor: { name: "n" } });
+        expect(getPath({ constructor: { name: "n" } }, ["constructor", "name"])).toBe("n");
+    });
+});

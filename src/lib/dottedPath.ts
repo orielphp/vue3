@@ -1,5 +1,18 @@
 type Bag = Record<string, unknown>;
 
+/**
+ * A segment is an own member or nothing: "__proto__", "constructor" and "prototype" are names
+ * nobody declared, not the prototype chain (as ownEntry reads a wire name). A write makes it an
+ * own data property, so the chain is never walked into or assigned.
+ */
+function ownMember(object: Bag, segment: string): unknown {
+    return Object.hasOwn(object, segment) ? object[segment] : undefined;
+}
+
+function defineMember(object: Bag, segment: string, value: unknown): void {
+    Object.defineProperty(object, segment, { value, writable: true, enumerable: true, configurable: true });
+}
+
 /** What `root` holds at `path`, undefined once a segment leaves an object. */
 export function getPath(root: unknown, path: readonly string[]): unknown {
     let current = root;
@@ -9,7 +22,7 @@ export function getPath(root: unknown, path: readonly string[]): unknown {
             return undefined;
         }
 
-        current = (current as Bag)[segment];
+        current = ownMember(current as Bag, segment);
     }
 
     return current;
@@ -20,19 +33,22 @@ export function setPath(root: Bag, path: readonly string[], value: unknown): voi
     let current = root;
 
     for (const segment of path.slice(0, -1)) {
-        const next = current[segment];
+        const next = ownMember(current, segment);
 
-        if (typeof next !== "object" || next === null) {
-            current[segment] = {};
+        if (typeof next === "object" && next !== null) {
+            current = next as Bag;
+        } else {
+            const made: Bag = {};
+
+            defineMember(current, segment, made);
+            current = made;
         }
-
-        current = current[segment] as Bag;
     }
 
     const last = path[path.length - 1];
 
     if (last !== undefined) {
-        current[last] = value;
+        defineMember(current, last, value);
     }
 }
 
