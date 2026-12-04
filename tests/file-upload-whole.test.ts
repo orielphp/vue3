@@ -422,9 +422,10 @@ describe("the image rules at the pick", () => {
                 width: 0,
                 height: 0,
                 getContext: () => ({ drawImage: () => undefined }),
-                toBlob: (done: (blob: Blob) => void, type: string) => {
+                toDataURL: (type: string) => {
                     sizes.push([canvas.width, canvas.height]);
-                    done(new Blob(["x"], { type }));
+
+                    return `data:${type};base64,eA==`;
                 },
             };
 

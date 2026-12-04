@@ -4,6 +4,8 @@
  * arrives, so this is an affordance that saves bytes and a round trip.
  */
 
+import { encodeCanvas } from "@/lib/encodeCanvas";
+
 export interface TransformOptions {
     /** Centre crop to this width over height ratio first. */
     cropRatio?: number;
@@ -120,7 +122,7 @@ export async function transformImage(file: File, options: TransformOptions): Pro
         bitmap.close();
 
         const type = OUTPUT_TYPES.has(file.type) ? file.type : "image/png";
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+        const blob = encodeCanvas(canvas, type, 0.92);
 
         if (blob === null) {
             return file;

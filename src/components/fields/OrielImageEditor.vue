@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { editedFileName } from "@/lib/editedFileName";
+import { encodeCanvas } from "@/lib/encodeCanvas";
 import type Cropper from "cropperjs";
 import type { CropperCanvas, CropperImage, CropperSelection } from "cropperjs";
 
@@ -570,18 +571,18 @@ async function save(): Promise<void> {
             canvas = roundedCanvas(canvas);
         }
 
-        canvas.toBlob((blob) => {
-            if (blob === null) {
-                fail();
+        const blob = encodeCanvas(canvas, type);
 
-                return;
-            }
+        if (blob === null) {
+            fail();
 
-            const resolved = blob.type !== "" ? blob.type : type;
+            return;
+        }
 
-            emit("save", new File([blob], editedFileName(props.name, resolved), { type: resolved }));
-            emit("update:open", false);
-        }, type);
+        const resolved = blob.type !== "" ? blob.type : type;
+
+        emit("save", new File([blob], editedFileName(props.name, resolved), { type: resolved }));
+        emit("update:open", false);
     } catch {
         fail();
     }

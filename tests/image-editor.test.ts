@@ -116,16 +116,17 @@ const spies = consoleSpies;
 interface FakeCanvas {
     width: number;
     height: number;
-    toBlob: (callback: (blob: Blob | null) => void, type?: string) => void;
+    toDataURL: (type?: string) => string;
 }
 
 function canvasYielding(blob: Blob | null): FakeCanvas & { requestedType?: string } {
     const canvas: FakeCanvas & { requestedType?: string } = {
         width: 40,
         height: 20,
-        toBlob: (callback, type) => {
+        toDataURL: (type) => {
             canvas.requestedType = type;
-            callback(blob);
+
+            return blob === null ? "data:," : `data:${blob.type};base64,eQ==`;
         },
     };
 
@@ -567,17 +568,34 @@ describe("saving", () => {
             ellipse: (...args: number[]) => calls.push(`ellipse ${args.join(",")}`),
             fill: () => calls.push("fill"),
         } as unknown as CanvasRenderingContext2D);
-        HTMLCanvasElement.prototype.toBlob = function (callback, type) {
+        HTMLCanvasElement.prototype.toDataURL = function (type) {
             requested = type;
-            callback(new Blob(["y"], { type: "image/png" }));
+
+            return "data:image/png;base64,eQ==";
         };
-        fake.state.canvas = { width: 40, height: 20, toBlob: () => {} };
+        fake.state.canvas = { width: 40, height: 20, toDataURL: () => "" };
 
         await press();
 
         expect(calls).toEqual(["drawImage", "beginPath", "ellipse 20,10,20,10,0,0,6.283185307179586", "fill"]);
         expect(requested).toBe("image/png");
         expect(saved(wrapper).map((file) => [file.name, file.type])).toEqual([["me-v1.png", "image/png"]]);
+    });
+
+    it("encodes the crop without canvas.toBlob, which Chromium leaves to idle tasks a busy page can starve for seconds", async () => {
+        const { wrapper } = await open();
+        fake.state.canvas = {
+            width: 40,
+            height: 20,
+            toBlob: () => undefined,
+            toDataURL: () => "data:image/png;base64,eQ==",
+        } as unknown as FakeCanvas;
+
+        await press();
+
+        expect(saved(wrapper).map((file) => [file.name, file.type, file.size])).toEqual([["photo-v1.png", "image/png", 1]]);
+        expect(wrapper.emitted("update:open")).toEqual([[false]]);
+        expect(wrapper.emitted("failed")).toBeUndefined();
     });
 
     it("emits failed for a null blob", async () => {
@@ -605,7 +623,7 @@ describe("saving", () => {
         fake.state.canvas = {
             width: 1,
             height: 1,
-            toBlob: () => {
+            toDataURL: () => {
                 throw new Error("tainted");
             },
         };
@@ -671,7 +689,7 @@ describe("a URL source", () => {
     it.each([
         ["$toCanvas", new DOMException("tainted", "SecurityError"), undefined],
         [
-            "toBlob",
+            "toDataURL",
             undefined,
             () => { throw new DOMException("tainted", "SecurityError"); },
         ],
@@ -681,7 +699,7 @@ describe("a URL source", () => {
         if (onCrop !== undefined) {
             fake.state.canvas = onCrop;
         } else {
-            fake.state.canvas = { width: 1, height: 1, toBlob: onBlob };
+            fake.state.canvas = { width: 1, height: 1, toDataURL: onBlob };
         }
 
         document.body.querySelector<HTMLButtonElement>('[data-slot="oriel-editor-save"]')!.click();
