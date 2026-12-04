@@ -26,6 +26,7 @@ import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 import { type ManagerColumn, type PersistedState, useColumnManager } from "@/composables/orielColumnManager";
 import { columnStateSender } from "@/lib/columnPersistence";
+import { inlineNotifications, resetInlineBag } from "@/lib/inlineBag";
 import type { TableTr } from "@/lib/tableTranslations";
 
 const tr: TableTr = (_key, fallback) => fallback;
@@ -110,6 +111,19 @@ describe("the column state sender", () => {
     });
 });
 
+describe("the column state sender's answers", () => {
+    it("delivers the server's own toast from a saved layout, as the cell edit does", async () => {
+        resetInlineBag();
+
+        hoisted.respond = () => Promise.resolve({ status: 200, data: JSON.stringify({ oriel: { notifications: [{ id: "saved", title: "Saved", status: "success" }] } }), headers: {} });
+
+        columnStateSender("/members/_oriel/columns/members", () => {})({ order: ["a"], hidden: [] });
+        await flushPromises();
+
+        expect(inlineNotifications().value.map((notification) => notification.id)).toEqual(["saved"]);
+    });
+});
+
 describe("a table that persists its columns", () => {
     function tableNode(): OrielNode {
         return {
@@ -147,17 +161,28 @@ describe("a table that persists its columns", () => {
         ]);
     });
 
-    // What the reader is told when the save fails. Column state has its own answers: only an
-    // expired session is named, every other kind (a refusal and a throttle included) says the
-    // layout applies until the reader leaves, and a server toast is not delivered at all.
+    // D37: a failed save speaks through the shared write failure function, as the cell edit and
+    // the reorder do: expired, then the server's own toast alone when it sent one, then the throttle
+    // and refusal strings, else the column save's own label with the 422's message as description.
+    const SAVE_FAILED = "Could not save your column layout. It applies until you leave the page.";
+    const EXPIRED = "Your session has expired. Reload the page and try again.";
+    const THROTTLED = "Too many requests. Wait a moment and try again.";
+    const FORBIDDEN = "You are not allowed to make that change.";
+    const SERVER_TOAST = { oriel: { notifications: [{ id: "n", title: "From the server", status: "danger" }] } };
+
     it.each([
-        ["validation", 422, {}, "Could not save your column layout. It applies until you leave the page."],
-        ["expired", 419, {}, "Your session has expired. Reload the page and try again."],
-        ["throttled", 429, {}, "Could not save your column layout. It applies until you leave the page."],
-        ["forbidden", 403, {}, "Could not save your column layout. It applies until you leave the page."],
-        ["forbidden with a server toast", 403, { oriel: { notifications: [{ id: "n", title: "From the server", status: "danger" }] } }, "Could not save your column layout. It applies until you leave the page."],
-        ["fatal", 500, {}, "Could not save your column layout. It applies until you leave the page."],
-    ])("says one thing on a failed save: %s", async (_kind, status, body, expected) => {
+        ["validation", 422, { message: "Invalid.", errors: { columns: ["Bad columns."] } }, [SAVE_FAILED, { description: "Bad columns." }], false],
+        ["expired", 419, {}, [EXPIRED], false],
+        ["expired with a server toast", 419, SERVER_TOAST, [EXPIRED], true],
+        ["throttled", 429, {}, [THROTTLED], false],
+        ["throttled with a server toast", 429, SERVER_TOAST, undefined, true],
+        ["forbidden", 403, {}, [FORBIDDEN], false],
+        ["forbidden with a server toast", 403, SERVER_TOAST, undefined, true],
+        ["fatal", 500, {}, [SAVE_FAILED, { description: undefined }], false],
+        ["fatal with a server toast", 500, SERVER_TOAST, undefined, true],
+    ])("says what the others say on a failed save: %s", async (_kind, status, body, expected, delivered) => {
+        resetInlineBag();
+
         const error = vi.spyOn(toast, "error").mockImplementation(() => "");
 
         hoisted.respond = () => Promise.reject({ response: { status, data: JSON.stringify(body), headers: {} } });
@@ -171,10 +196,11 @@ describe("a table that persists its columns", () => {
         await wrapper.find('th[data-oriel-col-key="plan"] [data-oriel-reorder-handle]').trigger("keydown", { key: " " });
         await flushPromises();
 
-        expect(error.mock.calls).toEqual([[expected]]);
+        expect(error.mock.calls).toEqual(expected === undefined ? [] : [expected]);
+        expect(inlineNotifications().value.map((notification) => notification.id)).toEqual(delivered ? ["n"] : []);
     });
 
-    it("says the layout applies until the reader leaves when the network is gone", async () => {
+    it("says the save failed, with no description, when the network is gone", async () => {
         const error = vi.spyOn(toast, "error").mockImplementation(() => "");
 
         hoisted.respond = () => Promise.reject(new Error("Network Error"));
@@ -188,6 +214,6 @@ describe("a table that persists its columns", () => {
         await wrapper.find('th[data-oriel-col-key="plan"] [data-oriel-reorder-handle]').trigger("keydown", { key: " " });
         await flushPromises();
 
-        expect(error.mock.calls).toEqual([["Could not save your column layout. It applies until you leave the page."]]);
+        expect(error.mock.calls).toEqual([["Could not save your column layout. It applies until you leave the page.", { description: undefined }]]);
     });
 });

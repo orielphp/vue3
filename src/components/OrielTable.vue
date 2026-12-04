@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
-import { toast } from "vue-sonner";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, Minus } from "@lucide/vue";
 import { computed, inject, onMounted, provide, ref, watch } from "vue";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,6 +19,7 @@ import {
     useOrielTableState,
 } from "@/composables/orielTableState";
 import { type PersistedState, useColumnManager } from "@/composables/orielColumnManager";
+import { speakWriteFailure } from "@/composables/orielErrors";
 import { columnStateSender } from "@/lib/columnPersistence";
 import { orielModalKey } from "@/composables/orielModals";
 import { orielStackedKey } from "@/composables/orielStacked";
@@ -469,11 +469,10 @@ const manager = useColumnManager(columns, tr, {
         ? undefined
         : {
             state: columnPersistence.state,
-            save: columnStateSender(columnPersistence.url, (failure) => {
-                toast.error(failure.kind === "expired"
-                    ? tr("editExpired", "Your session has expired. Reload the page and try again.")
-                    : tr("columnsSaveFailed", "Could not save your column layout. It applies until you leave the page."));
-            }),
+            save: columnStateSender(columnPersistence.url, (failure) => speakWriteFailure(failure, {
+                expired: tr("editExpired", "Your session has expired. Reload the page and try again."),
+                failed: tr("columnsSaveFailed", "Could not save your column layout. It applies until you leave the page."),
+            })),
         },
     tableId: props.columnManager?.key,
     wireId: props.id,
