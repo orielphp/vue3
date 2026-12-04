@@ -117,6 +117,9 @@ export function substituteRowActionKey(
 
     if (typeof props.action === "string") {
         props.action = props.action.replaceAll(KEY_PLACEHOLDER, encoded);
+    } else if (typeof props.action === "object" && props.action !== null) {
+        // An entry's or a stat's cell action is a node held in the prop, called with this row too.
+        (props as Record<string, unknown>).action = substituteRowActionKey(props.action as RowActionNode, key, undefined, undefined, outerRows);
     }
 
     fillOuterRows(props, action.type, outerRows);
