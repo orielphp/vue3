@@ -33,9 +33,8 @@ const KINDS: Kind[] = [
     { name: "expired", answer: { status: 419, body: {} }, cell: () => speaks(EXPIRED), reorder: () => speaks(EXPIRED) },
     { name: "expired with a server toast", answer: { status: 419, body: SERVER_TOAST }, cell: () => speaks(EXPIRED), reorder: () => speaks(EXPIRED) },
     { name: "throttled", answer: { status: 429, body: {} }, cell: () => speaks(THROTTLED), reorder: () => speaks(THROTTLED) },
-    // The one place the two ladders disagree today (AR-5): the cell says the wait on top of the
-    // server's toast, the reorder leaves it to the server's toast.
-    { name: "throttled with a server toast", answer: { status: 429, body: SERVER_TOAST }, cell: () => speaks(THROTTLED), reorder: () => silent },
+    // D36: when the server spoke, Oriel adds nothing, a throttle included.
+    { name: "throttled with a server toast", answer: { status: 429, body: SERVER_TOAST }, cell: () => silent, reorder: () => silent },
     { name: "forbidden", answer: { status: 403, body: {} }, cell: () => speaks(FORBIDDEN), reorder: () => speaks(FORBIDDEN) },
     { name: "forbidden with a server toast", answer: { status: 403, body: SERVER_TOAST }, cell: () => silent, reorder: () => silent },
     { name: "fatal", answer: { status: 500, body: { message: "SQLSTATE" } }, cell: (f) => speaks(f, { description: undefined }), reorder: (f) => speaks(f, { description: undefined }) },

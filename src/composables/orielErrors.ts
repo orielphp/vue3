@@ -94,8 +94,8 @@ export function writeFailureMessage(response: WriteResponse, messages: OrielErro
 
 /**
  * What a cell edit or a record reorder says when its write failed: an expired session first (it
- * never reached the application), then a throttle (the wait is the whole instruction), then
- * nothing when the server sent its own toast, then the refusal string, else the caller's own
+ * never reached the application), then nothing when the server sent its own toast (a throttle
+ * included), then the throttle's wait, then the refusal string, else the caller's own
  * failure label with the 422's message as its description. A 500 and a dead network get the
  * failure label with no description: the exception text is never the reader's.
  */
@@ -109,15 +109,15 @@ export function speakWriteFailure(
         return;
     }
 
+    if (failure.spokenByServer) {
+        return;
+    }
+
     const messages = orielErrorMessages();
 
     if (failure.throttled) {
         toast.error(messages.throttled);
 
-        return;
-    }
-
-    if (failure.spokenByServer) {
         return;
     }
 

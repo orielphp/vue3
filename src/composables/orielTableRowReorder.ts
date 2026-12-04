@@ -46,18 +46,11 @@ export function useOrielTableRowReorder<R extends Record<string, unknown> & { _k
         serverKeys: () => state.displayRows.value.map((row) => row._key),
         labelFor: reorderLabelFor,
         tr: state.tr,
-        onFailure: (failure) => {
-            // Unlike a cell edit, a reorder leaves a throttle that carried the server's own
-            // toast to that toast (pinned in write-failure-toasts.test.ts).
-            if (failure.throttled && failure.spokenByServer) {
-                return;
-            }
-
+        onFailure: (failure) =>
             speakWriteFailure(failure, {
                 expired: state.tr("editExpired", "Your session has expired. Reload the page and try again."),
                 failed: state.tr("reorderRecordFailed", "Could not save the new order."),
-            });
-        },
+            }),
     });
 
     // The rows in the order the reader put them, the working order while a commit is in flight and the
