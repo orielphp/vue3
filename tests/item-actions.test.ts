@@ -464,6 +464,27 @@ describe("a refusal that carried its own toast", () => {
     });
 });
 
+// D40: the server's toast alone, a throttle included. Only an expired session speaks over it.
+describe("a throttled or expired item action", () => {
+    it.each([
+        ["a bare 429", "throttled", 429, false, ["Too many requests. Wait a moment and try again."]],
+        ["a 429 with a server toast", "throttled", 429, true, []],
+        ["a bare 419", "expired", 419, false, ["Your session has expired. Reload the page and try again."]],
+        ["a 419 with a server toast", "expired", 419, true, ["Your session has expired. Reload the page and try again."]],
+    ])("answers %s with the client's own toasts %j", async (_name, kind, status, withToast, spoken) => {
+        render(repeater());
+        hoisted.results.push({
+            ok: false,
+            failure: { kind, status, body: withToast ? { oriel: { notifications: [{ id: "n", title: "From the server", status: "danger" }] } } : {} },
+        });
+
+        await click("Send invite");
+
+        expect(hoisted.toastWarning.mock.calls.map(([message]) => message)).toEqual(spoken);
+        expect(inlineNotifications().value.map((entry) => entry.title)).toEqual(withToast ? ["From the server"] : []);
+    });
+});
+
 describe("one request in flight per field", () => {
     it("a click while one is in flight sends nothing, and the next after it settles does", async () => {
         render(repeater());

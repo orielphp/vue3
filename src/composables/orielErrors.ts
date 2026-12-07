@@ -68,19 +68,24 @@ export function messageFor(failure: NonVisitFailure, messages: OrielErrorMessage
 
 /**
  * What a write that navigates nowhere says when it failed, as the cell edit and the reorder say it:
- * the server's own notification alone when it sent one, else the shared string for a refusal, and
- * the generic failure for any other 4xx but a validation (a 404 is a missing record by design, so
- * it never says "not allowed"). A 500 and a dead network stay quiet.
+ * an expired session always (the application never saw the write), else the server's own
+ * notification alone when it sent one (a throttle included, D40), else the shared string for a
+ * throttle or a refusal, and the generic failure for any other 4xx but a validation (a 404 is a
+ * missing record by design, so it never says "not allowed"). A 500 and a dead network stay quiet.
  */
 export function writeFailureMessage(response: WriteResponse, messages: OrielErrorMessages): string | undefined {
     const kind = failureKindOf(response);
 
-    if (kind === "expired" || kind === "throttled") {
-        return messageFor({ kind }, messages);
+    if (kind === "expired") {
+        return messages.expired;
     }
 
     if ((response.oriel?.notifications?.length ?? 0) > 0) {
         return undefined;
+    }
+
+    if (kind === "throttled") {
+        return messages.throttled;
     }
 
     if (kind === "forbidden") {

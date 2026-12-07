@@ -352,6 +352,27 @@ describe("the non-navigating form save (ADR-0068)", () => {
         expect(hoisted.toastWarning).not.toHaveBeenCalled();
     });
 
+    // D40: the server's toast alone on every write, a throttle included. Only an expired session
+    // speaks over it, since the application never saw that write.
+    it.each([
+        ["a bare 429", "throttled", 429, false, ["Too many requests. Wait a moment and try again."]],
+        ["a 429 with a server toast", "throttled", 429, true, []],
+        ["a bare 419", "expired", 419, false, ["Your session has expired. Reload the page and try again."]],
+        ["a 419 with a server toast", "expired", 419, true, ["Your session has expired. Reload the page and try again."]],
+    ])("answers %s with the client's own toasts %j", async (_name, kind, status, withToast, spoken) => {
+        hoisted.results.push({
+            ok: false,
+            failure: { kind, status, body: withToast ? { oriel: { notifications: [{ id: "n", title: "From the server", status: "danger" }] } } : {} },
+        });
+
+        const wrapper = renderSavable();
+        await wrapper.find('[data-slot="switch"]').trigger("click");
+        await settle();
+
+        expect(hoisted.toastWarning.mock.calls.map(([message]) => message)).toEqual(spoken);
+        expect(inlineNotifications().value.map((entry) => entry.title)).toEqual(withToast ? ["From the server"] : []);
+    });
+
     it("stays silent on a 500, which is the classification's own rule", async () => {
         hoisted.results.push({ ok: false, failure: { kind: "fatal", status: 500, body: {} } });
 

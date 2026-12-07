@@ -874,6 +874,19 @@ describe("result actions (ADR-0078)", () => {
             expect(hoisted.toastError).not.toHaveBeenCalled();
         });
 
+        // D40: the server's toast alone, a throttle included. Only an expired session speaks over it.
+        it.each([
+            ["a bare 429", 429, false, ["Too many requests. Wait a moment and try again."]],
+            ["a 429 with a server toast", 429, true, []],
+            ["a bare 419", 419, false, ["Your session has expired. Reload the page and try again."]],
+            ["a 419 with a server toast", 419, true, ["Your session has expired. Reload the page and try again."]],
+        ])("answers %s with the client's own toasts %j", async (_name, status, withToast, spoken) => {
+            await fail(status, withToast ? { oriel: { notifications: [{ id: "n1", title: "From the server", status: "danger" }] } } : {});
+
+            expect(hoisted.toastError.mock.calls.map(([message]) => message)).toEqual(spoken);
+            expect(inlineNotifications().value.map((entry) => entry.title)).toEqual(withToast ? ["From the server"] : []);
+        });
+
         it("leaves a refusal that carried its own toast to that toast", async () => {
             await fail(403, { oriel: { notifications: [{ id: "n1", title: "Not yours", status: "danger" }] } });
 
