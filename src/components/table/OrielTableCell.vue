@@ -3,6 +3,7 @@ import { isBlank } from "@/lib/entryDisplay";
 import type { FunctionalComponent } from "vue";
 import { computed, h, inject } from "vue";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import OrielTableColorCell from "@/components/table/OrielTableColorCell.vue";
 import OrielTableTextBody from "@/components/table/OrielTableTextBody.vue";
 import { useOrielClipboard } from "@/composables/orielClipboard";
@@ -11,7 +12,7 @@ import { useOrielRelativeTime } from "@/composables/orielRelativeTime";
 import { textColor } from "@/lib/colorVariant";
 import { iconSizeClass, imageLengthStyle, limitWords, overlapClass, ringClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
-import { isDev } from "@/protocol";
+import { isDev, type OrielNode } from "@/protocol";
 
 // The subset of a column a cell reads: the display type and the column-wide static decoration.
 // Per-record decoration arrives on the structured cell value and takes precedence.
@@ -54,11 +55,15 @@ interface CellColumn {
     stacked?: boolean;
     overlap?: number;
     ring?: number;
+    /** A custom column's registry key: the application component that draws the cell. */
+    component?: string;
 }
 
 const props = defineProps<{
     column: CellColumn;
     value: unknown;
+    /** The row's key, handed to a custom column's component. */
+    rowKey?: string;
     // The clipboard chrome, from the table's string resolver. Absent on a table with no copyable
     // column, so the fallbacks below are the tolerance path.
     copyLabel?: string;
@@ -83,10 +88,10 @@ const placeholderShown = computed(() => props.column.placeholder !== undefined &
 
 // The column type drives the renderer; an unknown type falls back to text with a development
 // warning.
-const kind = computed<"text" | "icon" | "image" | "color">(() => {
+const kind = computed<"text" | "icon" | "image" | "color" | "custom">(() => {
     const type = props.column.type ?? "text";
 
-    if (type === "icon" || type === "image" || type === "text" || type === "color") {
+    if (type === "icon" || type === "image" || type === "text" || type === "color" || type === "custom") {
         return type;
     }
 
@@ -282,7 +287,7 @@ const overflowClass = computed<string[]>(() => [
  * cell to become the trigger.
  */
 const visualCell = computed<boolean>(
-    () => kind.value === "icon" || kind.value === "color" || (kind.value === "image" && (stackedImages.value.length > 0 || imageSrc.value !== undefined)),
+    () => kind.value === "icon" || kind.value === "color" || kind.value === "custom" || (kind.value === "image" && (stackedImages.value.length > 0 || imageSrc.value !== undefined)),
 );
 
 // An empty colour draws nothing, so it gets no focus stop either.
@@ -307,6 +312,18 @@ const VisualTooltip: FunctionalComponent<{ text?: string; focusable: boolean }> 
               ]),
           );
 
+// The component is looked up as a Custom node's is, so an unregistered name fails the same loud
+// way. The per record props go first so the state and the key, which core refuses as prop names,
+// always win.
+const customNode = computed<OrielNode>(() => ({
+    type: props.column.component ?? "",
+    props: {
+        ...(isRecord(structured.value?.props) ? structured.value.props : {}),
+        value: structured.value?.value,
+        rowKey: props.rowKey,
+    },
+}));
+
 const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"));
 </script>
 
@@ -322,6 +339,8 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
             <component :is="iconComponent" v-if="iconComponent" :class="['inline-block align-middle', iconSizeClasses, iconColorClass]" aria-hidden="true" />
             <span class="sr-only">{{ iconLabel }}</span>
         </template>
+
+        <OrielNodeRenderer v-else-if="kind === 'custom'" :node="customNode" />
 
         <OrielTableColorCell
             v-else-if="kind === 'color'"

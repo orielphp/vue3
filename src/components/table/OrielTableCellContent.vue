@@ -76,7 +76,7 @@ function cellAriaLabel(): string {
         :rel="column.urlInNewTab ? 'noopener noreferrer' : undefined"
         class="underline-offset-4 hover:underline"
         data-slot="table-cell-link"
-    ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
+    ><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
     <!--
       A real <button>: focusability, Enter and Space and the announced role come from the
       platform. The action's label and the cell's text are the accessible name, since the cell's
@@ -87,7 +87,7 @@ function cellAriaLabel(): string {
         :action="column.action!"
         :row-key="row._key"
     >
-        <OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
+        <OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
     </OrielTableCellAction>
     <a
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'row-link'"
@@ -98,7 +98,7 @@ function cellAriaLabel(): string {
         v-bind="recordLinkAttributes"
         data-slot="table-row-link"
         @click="onRecordLinkClick($event, recordUrl(row))"
-    ><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
+    ><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
     <!--
       recordAction()'s keyboard path, as the row link's anchor is recordUrl()'s: a real <button>
       firing the row's action, named by the action's label and the cell's text. The row click finds
@@ -106,8 +106,8 @@ function cellAriaLabel(): string {
     -->
     <span v-else-if="wrapperFor(column, row, recordLinkKey) === 'row-action' && recordActionNode(row)" data-slot="table-record-action" class="contents">
         <OrielAction :node="recordActionNode(row)!" :class="ROW_ACTION_CLASS">
-            <template #content><OrielTableCell :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></template>
+            <template #content><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></template>
         </OrielAction>
     </span>
-    <OrielTableCell v-else :column="column" :value="row[column.key]" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
+    <OrielTableCell v-else :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
 </template>

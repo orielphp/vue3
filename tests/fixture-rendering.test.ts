@@ -160,6 +160,65 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(card.text()).toContain("Compared with last month");
     },
 
+    // The table cell twin of the hatch: each custom column draws its application component with
+    // the cell state as `value`, the row's key as `rowKey` and the per record props beside them,
+    // and an unregistered name lands on the same loud notice as a custom node.
+    "nodes/custom-column.json": async () => {
+        const node = loadFixture<OrielNode>("nodes/custom-column.json");
+
+        const unregistered = mount(OrielNodeRenderer, { props: { node } });
+        await flushPromises();
+
+        expect(unregistered.findAll("[data-oriel-unknown-type]").map((notice) => notice.attributes("data-oriel-unknown-type")))
+            .toEqual(["acme:progress-bar", "acme:level-dots", "acme:progress-bar", "acme:level-dots"]);
+        expect(consoleSpies.warn).toHaveBeenCalledWith('[oriel] Unknown component type "acme:progress-bar".');
+        consoleSpies.warn.mockClear();
+
+        const ProgressBar = defineComponent({
+            name: "ProgressBar",
+            props: {
+                value: { type: Number, default: 0 },
+                rowKey: { type: String, default: "" },
+                max: { type: Number, default: 100 },
+            },
+            setup: (props) => () =>
+                h("progress", { "data-slot": "acme-progress", "data-row": props.rowKey, value: props.value, max: props.max }),
+        });
+        const LevelDots = defineComponent({
+            name: "LevelDots",
+            props: {
+                value: { type: Number, default: 0 },
+                rowKey: { type: String, default: "" },
+                label: { type: String, default: "" },
+                of: { type: Number, default: 0 },
+            },
+            setup: (props) => () =>
+                h("span", { "data-slot": "acme-dots", "data-row": props.rowKey }, `${props.label}: ${props.value}/${props.of}`),
+        });
+
+        const registered = mount(OrielNodeRenderer, {
+            props: { node },
+            global: {
+                provide: {
+                    [registryKey as symbol]: computed(() =>
+                        createDefaultRegistry({ "acme:progress-bar": ProgressBar, "acme:level-dots": LevelDots }),
+                    ),
+                },
+            },
+        });
+
+        const bars = registered.findAll('[data-slot="acme-progress"]');
+        expect(bars.map((bar) => [bar.attributes("data-row"), bar.attributes("value"), bar.attributes("max")]))
+            .toEqual([["1", "40", "100"], ["2", "100", "100"]]);
+
+        const dots = registered.findAll('[data-slot="acme-dots"]');
+        expect(dots.map((cell) => [cell.attributes("data-row"), cell.text()])).toEqual([["1", "Slate stock: 2/5"], ["2", "Amber stock: 5/5"]]);
+
+        // The per record tooltip rides a focusable trigger around the component.
+        expect(registered.findAll('[data-slot="table-cell-tooltip"]').length).toBe(2);
+        expect(registered.find("[data-oriel-unknown-type]").exists()).toBe(false);
+    },
+
     // The field half of the hatch. A display node only has to arrive; a field has to bind, so it
     // is mounted inside a real OrielForm under an application component that calls
     // `useOrielField()`. Three halves of the leaf contract: the structured default seeds the
