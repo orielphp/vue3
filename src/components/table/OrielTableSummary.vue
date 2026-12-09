@@ -5,6 +5,8 @@ import { useStacked } from "@/composables/orielStacked";
 import { isDev } from "@/protocol";
 import type { TableSummaryRow } from "@/composables/orielTableState";
 import type { TableTr } from "@/lib/tableTranslations";
+import type { OrielNode } from "@/protocol";
+import OrielTableFooterRow from "./OrielTableFooterRow.vue";
 import OrielTableSummaryRow from "./OrielTableSummaryRow.vue";
 
 
@@ -12,6 +14,8 @@ interface SummaryColumn {
     key: string;
     label?: string;
     align?: string;
+    /** The column footer's nodes (ADR-0174), drawn as one more row after the summary rows. */
+    footer?: OrielNode[];
 }
 
 const props = defineProps<{
@@ -24,6 +28,8 @@ const props = defineProps<{
     // and the parent resolved the mode default.
     actionsBeforeCells: boolean;
     actionsBeforeColumns: boolean;
+    /** Whether a column footer row is drawn: false for an empty or loading table, and when no visible column carries one. */
+    hasFooter?: boolean;
     tr: TableTr;
 }>();
 
@@ -49,11 +55,13 @@ watchEffect(() => {
     }
 });
 
-const regionLabel = computed(() => props.tr("summary", "Summary"));
+// The footer row is no summary, so it takes the label with it: a group named "Summary" would
+// announce its controls as one.
+const regionLabel = computed(() => (props.hasFooter ? undefined : props.tr("summary", "Summary")));
 </script>
 
 <template>
-    <TableFooter v-if="rows.length > 0" :aria-label="regionLabel" :class="stacked ? 'block' : undefined" data-slot="table-summary">
+    <TableFooter v-if="rows.length > 0 || hasFooter" :aria-label="regionLabel" :class="stacked ? 'block' : undefined" data-slot="table-summary">
         <OrielTableSummaryRow
             v-for="row in rows"
             :key="row.heading"
@@ -64,6 +72,14 @@ const regionLabel = computed(() => props.tr("summary", "Summary"));
             :actions-before-cells="actionsBeforeCells"
             :actions-before-columns="actionsBeforeColumns"
             :data-oriel-summary-row="row.heading"
+        />
+        <OrielTableFooterRow
+            v-if="hasFooter"
+            :columns="columns"
+            :has-selection="hasSelection"
+            :has-record-actions="hasRecordActions"
+            :actions-before-cells="actionsBeforeCells"
+            :actions-before-columns="actionsBeforeColumns"
         />
     </TableFooter>
 </template>

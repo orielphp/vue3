@@ -99,6 +99,8 @@ interface TableColumn {
     urlInNewTab?: boolean;
     urlPerRecord?: boolean;
     action?: RowActionNode;
+    // Content for the table's footer row under this column (ADR-0174), not the table's own `footer` region.
+    footer?: OrielNode[];
     copyable?: boolean;
     copyMessage?: string;
     // The display tuners, column-wide statics the cell reads, listed here because this interface
@@ -793,6 +795,16 @@ const stripedRows = computed<Set<number>>(() => {
 const summaryRows = computed<TableSummaryRow[]>(() =>
     bodyLoading.value || hasNoRows.value ? [] : (props.summaries ?? []),
 );
+
+// The column footer row (ADR-0174): content, so unlike a summary it needs no settled values, but
+// it is dropped with them under a skeleton or an empty state, where a row of controls under
+// nothing reads as a stray one.
+const footerColumns = computed(() =>
+    visibleColumns.value.map((column) =>
+        column.footer === undefined ? column : { ...column, footer: column.footer.map((node) => substituteOuterRows(node, outerRows.value)) },
+    ),
+);
+const hasColumnFooter = computed(() => !bodyLoading.value && !hasNoRows.value && visibleColumns.value.some((column) => (column.footer?.length ?? 0) > 0));
 
 const {
     filters,
@@ -1628,11 +1640,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             </TableBody>
             <OrielTableSummary
                 :rows="summaryRows"
-                :columns="visibleColumns"
+                :columns="footerColumns"
                 :has-selection="hasLeadingCell"
                 :has-record-actions="hasRecordActions"
                 :actions-before-cells="actionsBeforeCells"
                 :actions-before-columns="actionsBeforeColumns"
+                :has-footer="hasColumnFooter"
                 :tr="tr"
             />
         </Table>
