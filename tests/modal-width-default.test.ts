@@ -14,4 +14,9 @@ describe("the default modal width", () => {
         expect(modalWidthClass("lg", false)).toBe("sm:max-w-lg");
         expect(modalWidthClass("md", true)).toBe("data-[side=right]:sm:max-w-md");
     });
+
+    it("takes Full, v5's no limit, as max-w-full", () => {
+        expect(modalWidthClass("full", false)).toBe("sm:max-w-full");
+        expect(modalWidthClass("full", true)).toBe("data-[side=right]:sm:max-w-full");
+    });
 });

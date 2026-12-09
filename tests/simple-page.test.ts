@@ -67,6 +67,7 @@ describe("OrielSimplePage (ADR-0171)", () => {
         expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE, maxWidth: "2xl" } }).get('[data-slot="simple-main"]').classes()).toContain("max-w-2xl");
         expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE, maxWidth: "2xl" } }).get('[data-slot="simple-main"]').classes()).not.toContain("max-w-lg");
         expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE } }).get('[data-slot="simple-main"]').classes()).toContain("max-w-lg");
+        expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE, maxWidth: "full" } }).get('[data-slot="simple-main"]').classes()).toContain("max-w-full");
     });
 
     // v5's Login: hasFullWidthFormActions() spans the page form's buttons over the card, getFormActionsAlignment() places them.

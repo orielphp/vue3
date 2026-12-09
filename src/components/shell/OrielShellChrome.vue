@@ -28,6 +28,7 @@ import { matchesHotkey } from "@/composables/orielHotkeys";
 import type { OrielBreadcrumb, OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";
 import { calloutSurface } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { maxWidthClass } from "@/lib/maxWidth";
 import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
 import OrielShellNotifications from "@/components/shell/OrielShellNotifications.vue";
@@ -51,6 +52,7 @@ const props = defineProps<{
     activeUrl: string | null;
     breadcrumbs: OrielBreadcrumb[];
     title?: string;
+    maxContentWidth: string;
     labels: OrielShellLabels;
 }>();
 
@@ -266,7 +268,9 @@ function followed(): void {
         </header>
 
         <div class="flex-1 p-6" data-slot="shell-content">
-            <slot />
+            <div class="mx-auto w-full" :class="maxWidthClass(maxContentWidth)" data-slot="shell-content-limit">
+                <slot />
+            </div>
         </div>
     </SidebarInset>
 </template>

@@ -17,6 +17,7 @@ export const WIDTHS: Record<string, string> = {
     "6xl": "sm:max-w-6xl",
     "7xl": "sm:max-w-7xl",
     screen: "sm:max-w-[calc(100vw-2rem)]",
+    full: "sm:max-w-full",
 };
 
 /**
@@ -37,6 +38,7 @@ const SHEET_WIDTHS: Record<string, string> = {
     "6xl": "data-[side=right]:sm:max-w-6xl",
     "7xl": "data-[side=right]:sm:max-w-7xl",
     screen: "data-[side=right]:sm:max-w-[calc(100vw-2rem)]",
+    full: "data-[side=right]:sm:max-w-full",
 };
 
 /** A modal's max-width class for an Action's `modal.width` token, shared by every modal surface. */
@@ -65,6 +67,7 @@ const CONFIRM_WIDTHS: Record<string, string> = {
     "6xl": "data-[size=default]:sm:max-w-6xl",
     "7xl": "data-[size=default]:sm:max-w-7xl",
     screen: "data-[size=default]:sm:max-w-[calc(100vw-2rem)]",
+    full: "data-[size=default]:sm:max-w-full",
 };
 
 /** A confirmation's max-width: its own `modal.width`, else v5's md for a confirmation. */

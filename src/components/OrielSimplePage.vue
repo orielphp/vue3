@@ -3,7 +3,7 @@ import { provide } from "vue";
 import OrielPage from "@/components/OrielPage";
 import OrielShellUserMenu, { type OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
 import { orielFormActionsKey } from "@/composables/orielPage";
-import { ownEntry } from "@/lib/ownEntry";
+import { maxWidthClass } from "@/lib/maxWidth";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
 
@@ -33,22 +33,6 @@ const props = withDefaults(defineProps<{
     registry?: OrielRegistry;
 }>(), { hasLogo: true, hasTopbar: true, labels: () => ({ userMenu: "User menu", signOut: "Sign out", skipToContent: "Skip to content" }) });
 
-// Literals, so Tailwind's scan sees them.
-const WIDTHS: Record<string, string> = {
-    xs: "max-w-xs",
-    sm: "max-w-sm",
-    md: "max-w-md",
-    lg: "max-w-lg",
-    xl: "max-w-xl",
-    "2xl": "max-w-2xl",
-    "3xl": "max-w-3xl",
-    "4xl": "max-w-4xl",
-    "5xl": "max-w-5xl",
-    "6xl": "max-w-6xl",
-    "7xl": "max-w-7xl",
-    screen: "max-w-screen",
-};
-
 function skipToContent(event: MouseEvent): void {
     event.preventDefault();
     document.getElementById("main-content")?.focus();
@@ -73,7 +57,7 @@ provide(orielFormActionsKey, { fullWidth: props.fullWidthFormActions, alignment:
             </div>
         </template>
         <div class="flex w-full grow items-center justify-center">
-            <main id="main-content" tabindex="-1" class="bg-card text-card-foreground ring-foreground/10 my-16 w-full px-6 py-12 shadow-xs ring-1 sm:rounded-xl sm:px-12" :class="maxWidth === undefined ? 'max-w-lg' : (ownEntry(WIDTHS, maxWidth) ?? maxWidth)" data-slot="simple-main">
+            <main id="main-content" tabindex="-1" class="bg-card text-card-foreground ring-foreground/10 my-16 w-full px-6 py-12 shadow-xs ring-1 sm:rounded-xl sm:px-12" :class="maxWidth === undefined ? 'max-w-lg' : maxWidthClass(maxWidth)" data-slot="simple-main">
                 <div class="grid auto-cols-fr gap-y-6">
                     <header v-if="heading || subheading || (hasLogo && ($slots.brand || brandName))" class="flex flex-col items-center" data-slot="simple-header">
                         <div v-if="hasLogo && ($slots.brand || brandName)" class="mb-4 text-xl font-bold" data-slot="simple-brand">

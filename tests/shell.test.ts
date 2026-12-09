@@ -982,3 +982,34 @@ describe("script urls in the shell", () => {
         consoleSpies.warn.mockClear();
     });
 });
+
+describe("OrielShell content width", () => {
+    const limit = (view: VueWrapper) => view.get('[data-slot="shell-content-limit"]');
+
+    it("limits the main area to 7xl by default, centred, inside the content and under a header that stays full width", () => {
+        const view = shell({}, { default: '<p data-test="content">Page</p>' });
+
+        expect(limit(view).classes()).toEqual(expect.arrayContaining(["mx-auto", "w-full", "max-w-7xl"]));
+        expect(view.get('[data-slot="shell-content"]').element.firstElementChild).toBe(limit(view).element);
+        expect(limit(view).find('[data-test="content"]').exists()).toBe(true);
+        expect(view.get('[data-slot="shell-header"]').classes().join(" ")).not.toContain("max-w");
+    });
+
+    it("takes the shell's prop, and the page's own prop over it", () => {
+        expect(limit(shell({ maxContentWidth: "3xl" })).classes()).toContain("max-w-3xl");
+        expect(limit(shell({ maxContentWidth: "3xl" }, {}, { maxContentWidth: "5xl" })).classes()).toContain("max-w-5xl");
+        expect(limit(shell({ maxContentWidth: "3xl" }, {}, { maxContentWidth: "5xl" })).classes()).not.toContain("max-w-3xl");
+    });
+
+    it("draws no limit for full", () => {
+        const classes = limit(shell({ maxContentWidth: "full" })).classes();
+
+        expect(classes).toContain("max-w-full");
+        expect(classes).not.toContain("max-w-7xl");
+        expect(limit(shell({}, {}, { maxContentWidth: "full" })).classes()).toContain("max-w-full");
+    });
+
+    it("treats a token outside the vocabulary as the class string, as the simple page does", () => {
+        expect(limit(shell({ maxContentWidth: "max-w-[40rem]" })).classes()).toContain("max-w-[40rem]");
+    });
+});

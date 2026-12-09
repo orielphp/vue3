@@ -24,6 +24,7 @@ const PICKER_WIDTHS: Record<string, string> = {
     "6xl": "w-screen max-w-6xl",
     "7xl": "w-screen max-w-7xl",
     "screen": "w-screen max-w-[calc(100vw-2rem)]",
+    "full": "w-screen max-w-full",
 };
 
 /**

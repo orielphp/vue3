@@ -86,6 +86,8 @@ const props = withDefaults(
         open?: boolean;
         navigation?: OrielNavigationGroup[];
         breadcrumbs?: OrielBreadcrumb[];
+        /** A Width token for the main area, v5's panel maxContentWidth; a page's own wins, `full` is no limit. */
+        maxContentWidth?: string;
         mountHosts?: boolean;
         toaster?: { alignment?: "start" | "left" | "center" | "end" | "right"; verticalAlignment?: "start" | "center" | "end" };
         labels?: Partial<OrielShellLabels>;
@@ -104,6 +106,7 @@ const props = withDefaults(
         open: undefined,
         navigation: undefined,
         breadcrumbs: undefined,
+        maxContentWidth: "7xl",
         mountHosts: true,
         toaster: () => ({}),
         labels: () => ({}),
@@ -136,6 +139,7 @@ const groups = computed(() => props.navigation ?? pageNavigation.groups.value);
 const activeUrl = computed(() => (props.navigation === undefined ? pageNavigation.activeUrl.value : activeNavigationUrl(props.navigation, page.url)));
 const breadcrumbs = computed(() => props.breadcrumbs ?? pageNavigation.breadcrumbs.value);
 const title = computed(() => (typeof page.props.title === "string" ? page.props.title : undefined));
+const contentWidth = computed(() => (typeof page.props.maxContentWidth === "string" ? page.props.maxContentWidth : props.maxContentWidth));
 
 // ADR-0154 Q8 (b): inside the shell the search claims Cmd and Ctrl plus K unless the host names
 // its own bindings or clears them.
@@ -202,6 +206,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
             :active-url="activeUrl"
             :breadcrumbs="breadcrumbs"
             :title="title"
+            :max-content-width="contentWidth"
             :labels="labels"
             @appearance="emit('update:appearance', $event)"
         >
