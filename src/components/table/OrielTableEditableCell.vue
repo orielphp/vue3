@@ -47,6 +47,9 @@ const props = defineProps<{
 
 defineOptions({ inheritAttrs: false });
 
+// The checkbox is a block level flex box, which the cell's text-align does not move.
+const checkboxAlignClass = computed<string | undefined>(() => (props.column.align === "center" ? "mx-auto" : props.column.align === "end" ? "ms-auto" : undefined));
+
 const endpoint = computed<CellEditEndpoint>(() => props.column.editable ?? { url: "" });
 
 // A per-row disabled() puts the flag on the locked row's cell rather than the column.
@@ -161,6 +164,7 @@ const known = computed<boolean>(() => {
             v-bind="column.extraInputAttributes"
             :disabled="disabled || pending"
             :data-oriel-pending="pending || undefined"
+            :class="checkboxAlignClass"
             data-slot="table-edit-checkbox"
             @update:model-value="commit($event === true)"
         />

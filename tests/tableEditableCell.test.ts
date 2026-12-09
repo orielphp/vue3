@@ -588,6 +588,23 @@ describe("checkbox cell", () => {
         expect(lastBody()).toEqual({ key: "7", column: "field", value: true });
     });
 
+    // The box is a block level flex box, so the cell's text-align leaves it at the start edge.
+    it.each([
+        ["center", ["mx-auto"], ["ms-auto"]],
+        ["end", ["ms-auto"], ["mx-auto"]],
+        [undefined, [], ["mx-auto", "ms-auto"]],
+    ])("places the box by the column's %s alignment", (align, present, absent) => {
+        const classes = mountCell({ type: "checkbox", align, editable: { url: "/c" } }, { value: true }).get('[data-slot="table-edit-checkbox"]').classes();
+
+        for (const name of present) {
+            expect(classes).toContain(name);
+        }
+
+        for (const name of absent) {
+            expect(classes).not.toContain(name);
+        }
+    });
+
     it("announces checkbox rather than switch, which is the whole of why it exists", () => {
         const checkbox = mountCell({ type: "checkbox", editable: { url: "/c" } }, { value: true });
         const toggle = mountCell({ type: "toggle", editable: { url: "/c" } }, { value: true });

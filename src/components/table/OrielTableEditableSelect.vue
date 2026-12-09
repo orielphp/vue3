@@ -14,6 +14,7 @@ export interface EditableColumn extends SwitchAppearance {
     key: string;
     label?: string;
     type?: string;
+    align?: string;
     editable?: CellEditEndpoint;
     options?: OptionPair[];
     /**

@@ -70,6 +70,32 @@ describe("selection without a bulk action (ADR-0040 S1)", () => {
         expect(head.className).not.toContain("[&:has([role=checkbox])]:pr-0");
     });
 
+    it("keeps the end padding of a data cell that holds a checkbox, and drops it only on the selection column", () => {
+        // The vendored cell drops the end padding around any checkbox, so a centred checkbox column
+        // sat 4px off its header text; the selection column keeps the dropped padding it was meant for.
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: selectionTableNode({
+                    columns: [
+                        { key: "name", label: "Name" },
+                        { key: "done", label: "Done", type: "checkbox", align: "center", editable: { url: "/users/cell" } },
+                    ],
+                    rows: [{ _key: "1", name: "Ada Lovelace", done: { value: true } }],
+                }),
+            },
+        });
+        const cells = wrapper.get("tbody tr").findAll("td");
+        const selection = cells[0]!.classes();
+        const done = cells[2]!.classes();
+
+        expect(cells[0]!.find('[data-slot="table-select-row"]').exists()).toBe(true);
+        expect(selection).not.toContain("[&:has([role=checkbox])]:pr-2");
+        expect(selection).toContain("[&:has([role=checkbox])]:pr-0");
+        expect(done).toContain("text-center");
+        expect(done).toContain("[&:has([role=checkbox])]:pr-2");
+        expect(done).not.toContain("[&:has([role=checkbox])]:pr-0");
+    });
+
     it("draws no checkbox column when the table asked for neither selection nor a bulk action", () => {
         // The positive control for the assertion above: the same table minus
         // selectable() renders no selection column at all.
