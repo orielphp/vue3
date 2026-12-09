@@ -209,6 +209,7 @@ function drainInline(): void {
         :region="modal.region"
         :parent="modal.parent"
         :mounted="modal.mounted"
+        :opener="modal.opener"
         :chrome="chrome"
         :closing="modal.closing"
         @close="close(modal.id)"

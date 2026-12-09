@@ -230,13 +230,13 @@ function onSelect(node: OrielNode): void {
     // does. The menu closes on select, so the modal opens outside its portal, the hoisting the
     // confirm dialog relies on.
     if (opensModal(node) && mounts) {
-        mount(node, processing, (answer) => openModal(node, undefined, undefined, undefined, parent, answer));
+        mount(node, processing, (answer) => openModal(node, undefined, undefined, undefined, parent, answer, trigger.value?.$el));
 
         return;
     }
 
     if (opensModal(node)) {
-        openModal(node, resolvePrefillUrl(node), undefined, undefined, parent);
+        openModal(node, resolvePrefillUrl(node), undefined, undefined, parent, undefined, trigger.value?.$el);
 
         return;
     }

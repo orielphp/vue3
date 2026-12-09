@@ -229,13 +229,13 @@ function onClick(): void {
     }
 
     if (opensModal(props.node) && props.node.props?.opensAfterMount === true) {
-        mount(props.node, processing, (answer) => open(props.node, undefined, undefined, undefined, parent, answer));
+        mount(props.node, processing, (answer) => open(props.node, undefined, undefined, undefined, parent, answer, trigger.value?.$el));
 
         return;
     }
 
     if (opensModal(props.node)) {
-        open(props.node, resolvePrefillUrl(props.node), undefined, undefined, parent);
+        open(props.node, resolvePrefillUrl(props.node), undefined, undefined, parent, undefined, trigger.value?.$el);
 
         return;
     }

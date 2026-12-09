@@ -61,6 +61,8 @@ const props = defineProps<{
     parent?: OrielParentLink;
     // The mount pass's answer this modal opens drawn from.
     mounted?: OrielNode;
+    // The control that opened this modal, which focus returns to on close.
+    opener?: HTMLElement;
 }>();
 
 const emit = defineEmits<{ close: []; closeAll: [] }>();
@@ -451,6 +453,14 @@ function guardClickAway(event: Event): void {
 function guardCloseAutoFocus(event: Event): void {
     if (clickThrough.value) {
         event.preventDefault();
+
+        return;
+    }
+
+    // Before reka's own return, which skips an event already prevented.
+    if (props.opener?.isConnected === true) {
+        event.preventDefault();
+        props.opener.focus();
     }
 }
 

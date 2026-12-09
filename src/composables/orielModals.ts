@@ -39,6 +39,10 @@ export interface OrielModalInstance {
     // The mount pass's answer the modal opens drawn from, so its form sends no open pass of its
     // own.
     mounted?: OrielNode;
+    // The control that opened it, which focus returns to on close. reka captures what held focus
+    // as the dialog mounts, and a trigger blurred by its own mount pass, or one a row click never
+    // focused, held none.
+    opener?: HTMLElement;
 }
 
 // A single client-side stack, shared by every OrielModalHost and the actions that open modals, the
@@ -63,6 +67,7 @@ export interface OrielModals {
         submitExtras?: Record<string, unknown>,
         parent?: OrielParentLink,
         mounted?: OrielNode,
+        opener?: HTMLElement,
     ) => string;
     beginClose: (id?: string) => void;
     beginCloseAll: () => void;
@@ -197,6 +202,7 @@ export function useOrielModals(): OrielModals {
         submitExtras?: Record<string, unknown>,
         parent?: OrielParentLink,
         mounted?: OrielNode,
+        opener?: HTMLElement,
     ): string {
         const id = `oriel-modal-${(counter += 1)}`;
 
@@ -213,6 +219,7 @@ export function useOrielModals(): OrielModals {
                 region: region ?? parent?.region,
                 parent,
                 mounted,
+                opener,
             },
         ];
 
