@@ -46,7 +46,7 @@ const REGISTRY = [
   {
     file: "src/components/ui/sidebar/SidebarProvider.vue",
     marker: "oriel edit (defect repair)",
-    ground: "defect",
+    ground: "defect-repair",
     proof: ["${SIDEBAR_COOKIE_NAME}=${value}; path=/"],
   },
   {
@@ -87,11 +87,12 @@ describe("the vendored-edit registry", () => {
   });
 
   // A third ground: a literal rem size, which draws at a host's root size rather than the
-  // theme's, restated in spacing steps. A fourth: a behavioural defect the source ships, such as
-  // writing the previous value where the one being set belongs.
+  // theme's, restated in spacing steps. A fourth, defect repair: a functional defect the source
+  // ships, repaired when a test fails without the edit, such as writing the previous value where
+  // the one being set belongs.
   it("permits an edit on one of four grounds only", () => {
     for (const { ground } of REGISTRY) {
-      expect(["channel", "accessibility", "host-root", "defect"]).toContain(ground);
+      expect(["channel", "accessibility", "host-root", "defect-repair"]).toContain(ground);
     }
   });
 });
