@@ -44,6 +44,12 @@ const REGISTRY = [
     proof: ["px-2.5 text-[calc(var(--spacing)*3.2)] in-data-[slot=button-group]"],
   },
   {
+    file: "src/components/ui/sidebar/SidebarProvider.vue",
+    marker: "oriel edit (defect repair)",
+    ground: "defect",
+    proof: ["${SIDEBAR_COOKIE_NAME}=${value}; path=/"],
+  },
+  {
     file: "src/components/ui/calendar/CalendarHeadCell.vue",
     marker: "oriel edit (ADR-0149 amendment)",
     ground: "host-root",
@@ -81,10 +87,11 @@ describe("the vendored-edit registry", () => {
   });
 
   // A third ground: a literal rem size, which draws at a host's root size rather than the
-  // theme's, restated in spacing steps.
-  it("permits an edit on one of three grounds only", () => {
+  // theme's, restated in spacing steps. A fourth: a behavioural defect the source ships, such as
+  // writing the previous value where the one being set belongs.
+  it("permits an edit on one of four grounds only", () => {
     for (const { ground } of REGISTRY) {
-      expect(["channel", "accessibility", "host-root"]).toContain(ground);
+      expect(["channel", "accessibility", "host-root", "defect"]).toContain(ground);
     }
   });
 });

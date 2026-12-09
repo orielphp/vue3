@@ -507,6 +507,54 @@ describe("the theme button (ADR-0169 amendment 2026-11-30)", () => {
 });
 
 
+const sidebarCookie = () => document.cookie.match(/sidebar_state=(\w+)/)?.[1];
+
+describe("the sidebar_state cookie", () => {
+    // A host that passes `open` and listens to `update:open` owns the value, so the provider's own
+    // model still holds the old one while the cookie is written. The cookie records the value set.
+    const controlled = (open: boolean) => {
+        const view = shell({ open, "onUpdate:open": (next: boolean) => view.setProps({ open: next }) });
+
+        return view;
+    };
+
+    it("records the new state on each click of a controlled shell's trigger", async () => {
+        const view = controlled(true);
+        const trigger = view.get('[data-slot="sidebar-trigger"]');
+
+        await trigger.trigger("click");
+        expect(sidebarState()).toBe("collapsed");
+        expect(sidebarCookie()).toBe("false");
+
+        await trigger.trigger("click");
+        expect(sidebarState()).toBe("expanded");
+        expect(sidebarCookie()).toBe("true");
+    });
+
+    it("records the new state on the keyboard shortcut of a controlled shell", async () => {
+        controlled(false);
+
+        chord(document.body);
+        await nextTick();
+        expect(sidebarState()).toBe("expanded");
+        expect(sidebarCookie()).toBe("true");
+
+        chord(document.body);
+        await nextTick();
+        expect(sidebarCookie()).toBe("false");
+    });
+
+    it("records the new state on each click of an uncontrolled shell's trigger", async () => {
+        const trigger = shell().get('[data-slot="sidebar-trigger"]');
+
+        await trigger.trigger("click");
+        expect(sidebarCookie()).toBe("false");
+
+        await trigger.trigger("click");
+        expect(sidebarCookie()).toBe("true");
+    });
+});
+
 describe("the hosts", () => {
     const stubs = { OrielModalHost: { name: "OrielModalHost", render: () => h("i", { "data-test": "modal-host" }) }, OrielToaster: { name: "OrielToaster", props: ["theme"], render: () => h("i", { "data-test": "toaster" }) } };
 
