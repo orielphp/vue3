@@ -184,43 +184,54 @@ useConcealedErrors(
             :class="cn('flex flex-row items-start gap-3', edgeClass)"
         >
             <OrielContainerIcon :icon="icon" :color="iconColor" :size="iconSize" class="mt-0.5" />
-            <div v-if="heading || description" class="grid min-w-0 flex-1 gap-1">
-                <CardTitle v-if="heading">
-                    <h2 v-if="!isCollapsible">{{ heading }}</h2>
-                    <h2 v-else>
-                        <button
-                            type="button"
-                            :class="[
-                                'flex w-full items-center gap-2 text-left',
-                                // With an after-header region beside it, a
-                                // chevron pushed to the trigger's far edge
-                                // lands in the middle of the header, orphaned
-                                // between the heading and the actions. It
-                                // hugs the heading instead, and the trigger
-                                // stays full width so the click target does.
-                                afterHeader.length > 0 ? 'justify-start' : 'justify-between',
-                            ]"
-                            :aria-expanded="open"
-                            :aria-controls="contentId"
-                            @click="open = !open"
-                        >
-                            {{ heading }}
-                            <ChevronDown
-                                class="size-4 shrink-0 transition-transform"
-                                :class="open ? '' : '-rotate-90'"
-                                aria-hidden="true"
-                            />
-                        </button>
-                    </h2>
-                </CardTitle>
-                <CardDescription v-if="description">{{ description }}</CardDescription>
-            </div>
+            <!--
+              v5's wrapping header content: the title block keeps at least 16rem (its flex basis),
+              so an after-header region that cannot fit beside it wraps below, at its own width,
+              instead of squeezing the title. It reads the header's own width, so a narrow modal
+              or grid column wraps as a phone does.
+            -->
             <div
-                v-if="afterHeader.length > 0"
-                class="flex shrink-0 items-center gap-2 self-center"
-                data-oriel-section-after-header
+                v-if="heading || description || afterHeader.length > 0"
+                class="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2"
             >
-                <OrielNodeRenderer v-for="child in afterHeader" :key="child.key" :node="child" />
+                <div v-if="heading || description" class="grid min-w-0 shrink grow basis-64 gap-1">
+                    <CardTitle v-if="heading">
+                        <h2 v-if="!isCollapsible">{{ heading }}</h2>
+                        <h2 v-else>
+                            <button
+                                type="button"
+                                :class="[
+                                    'flex w-full items-center gap-2 text-left',
+                                    // With an after-header region beside it, a
+                                    // chevron pushed to the trigger's far edge
+                                    // lands in the middle of the header, orphaned
+                                    // between the heading and the actions. It
+                                    // hugs the heading instead, and the trigger
+                                    // stays full width so the click target does.
+                                    afterHeader.length > 0 ? 'justify-start' : 'justify-between',
+                                ]"
+                                :aria-expanded="open"
+                                :aria-controls="contentId"
+                                @click="open = !open"
+                            >
+                                {{ heading }}
+                                <ChevronDown
+                                    class="size-4 shrink-0 transition-transform"
+                                    :class="open ? '' : '-rotate-90'"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </h2>
+                    </CardTitle>
+                    <CardDescription v-if="description">{{ description }}</CardDescription>
+                </div>
+                <div
+                    v-if="afterHeader.length > 0"
+                    class="flex max-w-full shrink-0 items-center gap-2 self-center"
+                    data-oriel-section-after-header
+                >
+                    <OrielNodeRenderer v-for="child in afterHeader" :key="child.key" :node="child" />
+                </div>
             </div>
         </CardHeader>
         <CardContent v-if="children.length > 0 || withheld" v-show="open" :id="contentId" :class="edgeClass">

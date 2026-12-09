@@ -102,4 +102,26 @@ describe("the section's container chrome (ADR-0086)", () => {
         expect(items[0]?.classes()).toContain("py-4");
         expect(items[0]?.classes()).toContain("first:pt-0");
     });
+
+    it("seats the after-header region beside a wrapping title block, not inside the title's own box", () => {
+        const wrapper = mount(OrielNodeRenderer, {
+            props: {
+                node: {
+                    ...section({ heading: "Delivery", description: "Where it goes" }),
+                    slots: { "after-header": [{ type: "text", props: { content: "Region" } }] },
+                },
+            },
+        });
+        const region = wrapper.get("[data-oriel-section-after-header]");
+        const row = region.element.parentElement!;
+        const title = wrapper.get('[data-slot="card-title"]').element.parentElement!;
+
+        // The row wraps and the title block holds a 16rem basis, so a region that cannot fit beside
+        // it drops below instead of squeezing it (the pixels are a browser fact).
+        expect(row.className).toContain("flex-wrap");
+        expect(title.parentElement).toBe(row);
+        expect(title.className).toContain("basis-64");
+        expect(region.classes()).toContain("shrink-0");
+        expect(region.classes()).toContain("max-w-full");
+    });
 });
