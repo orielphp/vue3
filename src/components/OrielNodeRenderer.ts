@@ -4,7 +4,7 @@ import { orielFieldOwnerKey } from "@/composables/orielFieldOwner";
 import { orielFormKey } from "@/composables/orielForm";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import { childKeys } from "@/lib/childKeys";
-import { chunksReady, lazyState, preloadTree } from "@/lib/lazyComponent";
+import { chunksReady, lazyState, preloadTree, type OrielLazyState } from "@/lib/lazyComponent";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
@@ -150,6 +150,22 @@ function renderChildren(children: OrielNode[]): VNode[] {
     return drawn.map((child, index) => h(OrielNodeRenderer, { node: child, key: keys[index] }));
 }
 
+/**
+ * What a lazy member draws until its chunk is loaded: the notice after a failure, else the
+ * placeholder, which requests the chunk.
+ */
+export function drawUnloaded(lazy: OrielLazyState, node: OrielNode): VNodeChild {
+    if (lazy.failed.value) {
+        // The chunk failed (offline, or a deploy replaced it): the same notice as an unknown
+        // type, in place of the control, and the rest of the page stands.
+        return h("div", { role: "alert", class: UNRENDERABLE_CLASS, "data-slot": "oriel-unloadable-node" }, UNRENDERABLE_MESSAGE);
+    }
+
+    void lazy.load();
+
+    return lazy.placeholder(node, () => (Array.isArray(node.children) ? renderChildren(node.children) : []));
+}
+
 function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
     if (!isRenderableNode(node)) {
         console.warn('[oriel] Ignoring a malformed node (expected an object with a string "type").');
@@ -165,15 +181,7 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
         const loaded = lazy.loaded.value;
 
         if (loaded === undefined) {
-            if (lazy.failed.value) {
-                // The chunk failed (offline, or a deploy replaced it): the same notice as an unknown
-                // type, in place of the control, and the rest of the page stands.
-                return h("div", { role: "alert", class: UNRENDERABLE_CLASS, "data-slot": "oriel-unloadable-node" }, UNRENDERABLE_MESSAGE);
-            }
-
-            void lazy.load();
-
-            return lazy.placeholder(node, () => (Array.isArray(node.children) ? renderChildren(node.children) : []));
+            return drawUnloaded(lazy, node);
         }
 
         component = loaded;

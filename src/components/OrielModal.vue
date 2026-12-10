@@ -5,7 +5,7 @@ export default { inheritAttrs: false };
 </script>
 
 <script setup lang="ts">
-import { lazyLoadsSettled } from "@/lib/lazyComponent";
+import { lazyLoadsSettled, lazyState, type OrielLazyState } from "@/lib/lazyComponent";
 import { focusQuietly } from "@/lib/quietFocus";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { LoaderCircle, X } from "@lucide/vue";
@@ -28,7 +28,7 @@ import { substituteOuterRows, substituteRowActionKey, type RowActionNode } from 
 import { getJson, type NonVisitFailure } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
 import { OrielForm } from "@/registry";
-import OrielNodeRenderer from "./OrielNodeRenderer";
+import OrielNodeRenderer, { drawUnloaded } from "./OrielNodeRenderer";
 
 /**
  * A prefill payload's values are ordinary JSON, so `unknown` is the honest type: a form holding a
@@ -237,6 +237,12 @@ const widthClass = computed(() => modalWidthClass(modal.value.width, slideOver.v
 // The synthesized form node the fields hang off, so OrielForm walks them for their registry
 // defaults as for a page form.
 const formNode = computed<OrielNode>(() => ({ type: "form", children: fields.value }));
+
+// The form is a lazy registry entry, which drawn directly shows nothing until loaded: until then
+// FormUnloaded draws what the node renderer draws for the form (notice or placeholder).
+const formLazy = lazyState(OrielForm) as OrielLazyState;
+const formLoaded = computed(() => formLazy.loaded.value !== undefined);
+const FormUnloaded = () => drawUnloaded(formLazy, formNode.value);
 
 type Status = "loading" | "ready" | "error";
 const status = ref<Status>(props.prefillUrl ? "loading" : "ready");
@@ -565,7 +571,9 @@ onMounted(load);
                 </div>
 
                 <div v-if="hasForm" v-show="!awaitingRecord" ref="formArea">
+                    <FormUnloaded v-if="!formLoaded" />
                     <OrielForm
+                        v-else
                         :node="formNode"
                         :action="submitUrl"
                         :method="method"
