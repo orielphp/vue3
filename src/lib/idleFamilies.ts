@@ -2,9 +2,9 @@ import { lazyState } from "@/lib/lazyComponent";
 import type { OrielRegistry } from "@/registry";
 
 /**
- * Requests the table and the form family when the browser is idle, so a table that arrives in a
- * deferred region, or a page an in app visit opens, finds its chunk already fetched (ADR-0175
- * amendment, 2026-12-10). A family already loaded or in flight is left alone, and a reader who
+ * Requests the table and the form family when the browser is idle after the page's first paint, so
+ * a table that arrives in a deferred region, or a page an in app visit opens, finds its chunk
+ * already fetched (ADR-0175 amendment, 2026-12-10). A family already loaded or in flight is left alone, and a reader who
  * asked the browser to save data pays for nothing the page did not carry. A family whose load failed
  * is left to the next tree that needs it, so a chunk that never arrives costs one request. Returns
  * the cancel.
@@ -26,13 +26,25 @@ export function fetchFamiliesWhenIdle(resolve: OrielRegistry["resolve"]): () => 
         }
     };
 
-    if (typeof requestIdleCallback === "function") {
-        const handle = requestIdleCallback(fetchFamilies);
+    // Idle time can come before the frame that paints the page: a callback asked for in one frame
+    // runs before that frame's paint, so the idle request waits for the second.
+    let cancel: () => void = () => undefined;
+    let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+            if (typeof requestIdleCallback === "function") {
+                const handle = requestIdleCallback(fetchFamilies);
 
-        return () => cancelIdleCallback(handle);
-    }
+                cancel = () => cancelIdleCallback(handle);
+            } else {
+                const timer = setTimeout(fetchFamilies, 1000);
 
-    const timer = setTimeout(fetchFamilies, 1000);
+                cancel = () => clearTimeout(timer);
+            }
+        });
+    });
 
-    return () => clearTimeout(timer);
+    return () => {
+        cancelAnimationFrame(frame);
+        cancel();
+    };
 }
