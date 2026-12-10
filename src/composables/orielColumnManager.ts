@@ -321,7 +321,7 @@ export function useColumnManager<T extends ManagerColumn>(
     // stored key that no longer exists is dropped, a new column is appended in declaration order
     // (hidden if hidden-by-default and the stored state predates it), and the order is sanitized
     // so a fixed column returns to the start edge. Called from the component's onMounted so the
-    // server render and first paint use the defaults.
+    // first paint uses the defaults.
     function hydrate(): void {
         hydrateFrom(readPersisted());
         hostState = JSON.stringify({ order: order.value, hidden: [...hidden.value] });

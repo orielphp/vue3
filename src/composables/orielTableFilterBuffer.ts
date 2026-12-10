@@ -67,8 +67,7 @@ export function useOrielTableFilterBuffer(props: TableFilterBufferProps, actions
     // the href carries the same address, so a modified click opens it in a new tab.
     const shortcutViews = computed(() => (props.savedViews?.items ?? []).filter((view) => view.shortcut === true));
 
-    // The address reads the live URL, which a server render does not have, so the links take it once
-    // mounted and a hydrating page never disagrees with its server markup.
+    // The address reads the live URL, so the links take it once mounted.
     const shortcutsMounted = ref(false);
 
     onMounted(() => {

@@ -1,6 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { createSSRApp, h, nextTick, reactive } from "vue";
-import { renderToString } from "vue/server-renderer";
+import { nextTick, reactive } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
@@ -113,15 +112,6 @@ describe("the list tab strip", () => {
 
     it("draws nothing for a table without tabs, which the cases above show it otherwise does", () => {
         expect(mountTable({ tabs: undefined }).find('[data-slot="table-tabs"]').exists()).toBe(false);
-    });
-
-    it("draws no address in a server render, and the labels all the same", async () => {
-        const html = await renderToString(createSSRApp({
-            render: () => h(OrielNodeRenderer, { node: { type: "table", props: { id: "orders", columns: [{ key: "number", label: "Order" }], rows: [], tabs: TABS } } as OrielNode }),
-        }));
-
-        expect(html).toContain("Cancelled");
-        expect(html).not.toContain("tab=new");
     });
 });
 

@@ -121,7 +121,7 @@ const reorderIconComponent = computed(() =>
     ),
 );
 
-// The search box is seeded from the server-rendered value; input navigates through the debounced
+// The search box is seeded from the server's value; input navigates through the debounced
 // setter.
 const { value: searchTerm, typing: searchTyping } = useSearchBox(() => props.search?.value);
 

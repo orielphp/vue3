@@ -22,8 +22,7 @@ const props = defineProps<{
     select: (key: string) => void;
 }>();
 
-// The address reads the live URL, which a server render does not have, so the links take it once
-// mounted, as the saved view shortcuts do.
+// The address reads the live URL, so the links take it once mounted, as the saved view shortcuts do.
 const mounted = ref(false);
 
 // The lazy badges, asked once after the strip draws, as v5 asks them once per page load.

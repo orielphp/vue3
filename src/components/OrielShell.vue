@@ -81,7 +81,7 @@ const props = withDefaults(
         appearance?: "light" | "dark" | "system";
         /** The signed in reader: draws v5's user menu with its items and sign out. */
         user?: OrielShellUser;
-        /** The host's reading of the sidebar_state cookie, for a server rendered first paint. */
+        /** The host's reading of the sidebar_state cookie, so the first paint matches it. */
         defaultOpen?: boolean;
         open?: boolean;
         navigation?: OrielNavigationGroup[];

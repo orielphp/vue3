@@ -5,7 +5,7 @@ import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef } from "
 /**
  * The `since()` client. The server sends both the rendered phrase (the cell's `value`, in Carbon's
  * wording) and the instant (`since`, ISO-8601). First paint uses the server phrase verbatim, so it
- * matches v5 and cannot cause a hydration mismatch; after mount the client computes its own phrase
+ * matches v5; after mount the client computes its own phrase
  * on a tick, in the application's locale (the shared `oriel.locale`) so the language does not change
  * at mount, and in the browser's default when an older server sends none.
  */

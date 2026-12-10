@@ -1,6 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { createSSRApp, h, nextTick } from "vue";
-import { renderToString } from "vue/server-renderer";
+import { nextTick } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
@@ -78,14 +77,5 @@ describe("the saved view shortcut bar", () => {
         const wrapper = mountTable(VIEWS, { reorder: { url: "/members/reorder", active: true } });
 
         expect(wrapper.find('[data-slot="table-saved-view-shortcuts"]').exists()).toBe(false);
-    });
-
-    it("draws no address in a server render, where the live URL is unknown, and the labels all the same", async () => {
-        const html = await renderToString(createSSRApp({
-            render: () => h(OrielNodeRenderer, { node: { type: "table", props: { id: "members", columns: [{ key: "name", label: "Name" }], rows: [], savedViews: VIEWS } } as OrielNode }),
-        }));
-
-        expect(html).toContain("Pro members");
-        expect(html).not.toContain("view=pro");
     });
 });

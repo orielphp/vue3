@@ -13,7 +13,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 import { relativePhrase, useOrielRelativeTime } from "@/composables/orielRelativeTime";
 
 // The server sends both the rendered phrase and the instant. First paint is the server's phrase
-// verbatim (a v5-identical first render, no hydration mismatch); the client takes over on mount
+// verbatim (a v5-identical first render); the client takes over on mount
 // and refreshes on a tick.
 
 const NOW = Date.parse("2026-07-31T12:00:00Z");
@@ -137,7 +137,7 @@ describe("useOrielRelativeTime", () => {
         const wrapper = mount(Host, { props: { since: "2026-07-31T10:00:00Z", value: "il y a 2 heures" } });
 
         // Read BEFORE the scheduler flushes: this is the markup the browser
-        // paints and, in an SSR app, the markup hydration compares against.
+        // paints.
         expect(wrapper.text()).toBe("il y a 2 heures");
 
         wrapper.unmount();

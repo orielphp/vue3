@@ -458,7 +458,7 @@ const contentGridClasses = computed(() =>
 
 // The column manager is the source of truth for column order and visibility: the header,
 // body, skeleton, colspan and manager dropdown all render from its lists. Persistence
-// rehydrates after mount, so the server render and first paint use the declared defaults.
+// rehydrates after mount, so the first paint uses the declared defaults.
 //
 // Suppressed in columns-layout mode, as v5's initTableColumnManager() returns early. Oriel goes
 // further than v5, which still renders a trigger wired to unseeded state: the server refuses
