@@ -3,6 +3,7 @@ import { computed, defineComponent, h, onUnmounted, provide, watch, type PropTyp
 import { activateOrielDeferredRegistry, createOrielDeferredRegistry, markOrielVisit, orielDeferredKey } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
+import { fetchFamiliesWhenIdle } from "@/lib/idleFamilies";
 import { chunksReady, preloadTree } from "@/lib/lazyComponent";
 import type { OrielRegistry } from "@/registry";
 import { defaultRegistry } from "@/registry";
@@ -22,7 +23,9 @@ import OrielRenderer from "./OrielRenderer";
  * With none, the tree uses `defaultRegistry()`.
  *
  * Its first draw waits for the on demand chunks the envelope and the regions carry (ADR-0175): the
- * shell has drawn, and the content draws once. After that each position holds its own draw.
+ * shell has drawn, and the content draws once. After that each position holds its own draw. Once it
+ * can draw, the browser's idle time fetches the families the page did not carry (ADR-0175 amendment,
+ * 2026-12-10).
  */
 export default defineComponent({
     name: "OrielPage",
@@ -67,6 +70,17 @@ export default defineComponent({
         const resolve = (type: string) => (props.registry ?? defaultRegistry()).resolve(type);
         const needed = [...preloadTree(props.envelope, resolve), ...preloadTree(props.regions, resolve)];
         let drawn = false;
+
+        // Once the page can draw, so the request never competes with its first draw.
+        watch(
+            () => chunksReady(needed),
+            (ready, _, onCleanup) => {
+                if (ready) {
+                    onCleanup(fetchFamiliesWhenIdle(resolve));
+                }
+            },
+            { immediate: true },
+        );
 
         return () => {
             drawn ||= chunksReady(needed);
