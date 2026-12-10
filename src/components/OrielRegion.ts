@@ -1,5 +1,5 @@
-import { computed, defineComponent, h, inject, onUnmounted, provide, ref, type PropType, type Ref, type VNode } from "vue";
-import { Deferred, usePage, WhenVisible } from "@inertiajs/vue3";
+import { computed, defineComponent, Fragment, h, inject, onUnmounted, provide, ref, watch, type PropType, type Ref, type VNode } from "vue";
+import { usePage, WhenVisible } from "@inertiajs/vue3";
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
 import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
 import { orielShared } from "@/lib/orielShared";
@@ -21,14 +21,19 @@ import OrielNodeRenderer from "./OrielNodeRenderer";
  * than the envelope, on the way in, so a table that lands late finds the same injection.
  *
  * A fragment, not a wrapper: a region is an addressing concept and must not add a box. The loading
- * and error states wrap, since they exist only while there is no content; Inertia's `<Deferred>`
- * and `WhenVisible` are fragments once resolved, so the settled DOM is unchanged.
+ * and error states wrap, since they exist only while there is no content; `WhenVisible` is a
+ * fragment once resolved, so the settled DOM is unchanged.
  *
- * Inertia's components rather than our own state machine: `<Deferred>` and `WhenVisible` are the
- * shipped readers of the two prop types `Page::regionProps()` writes. `<Deferred>` switches on
- * `page.rescuedProps` for its rescue slot, and `WhenVisible` owns an IntersectionObserver this
- * would otherwise re-implement. `WhenVisible` has no rescue slot, so the visible mode switches on
- * `rescuedProps` here: both props are rescued server side, so both modes fail the same way.
+ * `WhenVisible` owns an IntersectionObserver this would otherwise re-implement, so the visible mode
+ * keeps it. It has no rescue slot, so both modes switch on `rescuedProps` here: both props are
+ * rescued server side, so both modes fail the same way. The load mode's switch is three lines,
+ * which is why `<Deferred>` is not used: its keyed fragments would remount drawn content when the
+ * region swaps from the kept content to the new.
+ *
+ * A deferred region that has drawn content keeps it while a visit to the same page (same
+ * component, same path) answers without the region's prop, as a filter change does, and swaps when
+ * the new content arrives (ADR-0070 amendment, 2026-12-10). It is marked busy meanwhile, and a
+ * failed reload shows the failure state, never the kept content.
  */
 /**
  * Each page's lazy widget bands, their region paths in document order while mounted. Per page, since
@@ -66,6 +71,33 @@ export default defineComponent({
         provide(orielRegionNameKey, props.name);
 
         const path = computed<string>(() => orielRegionPropPath(props.name));
+
+        // The content last drawn, with the page it was drawn on. Inertia keeps this instance across
+        // a preserveState visit, whichever page answers, so the page is compared before it is kept.
+        let kept: { nodes: OrielNode[]; component: string; path: string } | undefined;
+        const pagePath = (): string => new URL(page.url, window.location.href).pathname;
+
+        if (props.deferred !== undefined) {
+            // Sync, so the content a response drops is remembered before the render that finds it gone.
+            watch(
+                () => regions?.value[props.name],
+                (nodes) => {
+                    if (nodes !== undefined) {
+                        kept = { nodes, component: page.component, path: pagePath() };
+                    }
+                },
+                { immediate: true, flush: "sync" },
+            );
+            watch(
+                () => page.rescuedProps?.includes(path.value),
+                (rescued) => {
+                    if (rescued) {
+                        kept = undefined;
+                    }
+                },
+                { flush: "sync" },
+            );
+        }
         const band = props.band;
         let members: Ref<string[]> | undefined;
 
@@ -122,6 +154,32 @@ export default defineComponent({
             return h(OrielRegionSkeleton, { ...props.skeleton, label: chrome.value.loading });
         }
 
+        // One keyed fragment for arrived and kept content alike, so the swap patches in place.
+        function drawn(nodes: OrielNode[]): VNode {
+            return h(Fragment, { key: "content" }, nodes.map((node) => h(OrielNodeRenderer, { node, key: node.key })));
+        }
+
+        // The skeleton's own busy status, beside kept content rather than around it: a wrapper
+        // would add a box to every settled region.
+        function busy(): VNode {
+            return h("div", { role: "status", "aria-busy": "true", class: "sr-only", "data-slot": "region-stale" }, chrome.value.loading);
+        }
+
+        // What a deferred region draws while its content is absent: the content kept from this
+        // page, else the skeleton (the first load, another page, another path).
+        function placeholder(): VNode | VNode[] {
+            return kept !== undefined && kept.component === page.component && kept.path === pagePath()
+                ? [drawn(kept.nodes), busy()]
+                : skeleton();
+        }
+
+        // An array whenever content is drawn, so arrived and kept content share one parent shape.
+        function arrived(): VNode[] | null {
+            const nodes = regions?.value[props.name];
+
+            return nodes === undefined ? null : [drawn(nodes)];
+        }
+
         function failure(): VNode {
             return h(OrielRegionError, {
                 path: path.value,
@@ -142,11 +200,11 @@ export default defineComponent({
 
                 if (members !== undefined) {
                     if (regions?.value[props.name] !== undefined) {
-                        return content();
+                        return arrived();
                     }
 
                     if (members.value[0] !== path.value) {
-                        return skeleton();
+                        return placeholder();
                     }
                 }
 
@@ -156,15 +214,11 @@ export default defineComponent({
                 return h(
                     WhenVisible,
                     { data: members?.value ?? path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } },
-                    { default: content, fallback: skeleton },
+                    { default: arrived, fallback: placeholder },
                 );
             }
 
-            return h(
-                Deferred,
-                { data: path.value },
-                { default: content, fallback: skeleton, rescue: failure },
-            );
+            return page.rescuedProps?.includes(path.value) ? failure() : (arrived() ?? placeholder());
         };
     },
 });
