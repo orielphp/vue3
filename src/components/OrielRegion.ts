@@ -209,30 +209,22 @@ export default defineComponent({
                     return failure();
                 }
 
-                if (members !== undefined) {
-                    const content = arrived();
-
-                    if (content !== null) {
-                        return content;
-                    }
-
-                    if (regions?.value[props.name] !== undefined) {
-                        return placeholder();
-                    }
-
-                    if (members.value[0] !== path.value) {
-                        return placeholder();
-                    }
-                }
-
                 // `data` makes the observer request this region (or its band) only; without it
                 // WhenVisible would reload the page. `params` marks the load a background read
                 // (ADR-0163 amendment 6).
-                return h(
-                    WhenVisible,
-                    { data: members?.value ?? path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } },
-                    { default: () => arrived() ?? placeholder(), fallback: placeholder },
-                );
+                const observer = { data: members?.value ?? path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } };
+
+                if (members === undefined) {
+                    return h(WhenVisible, observer, { default: () => arrived() ?? placeholder(), fallback: placeholder });
+                }
+
+                // A band's later members wait for its first member's answer. The first one's
+                // observer rides beside the content until it arrives, never around it, so the
+                // content is a keyed sibling of the same shape throughout and is patched, not
+                // remounted.
+                const shown = arrived() ?? placeholder();
+
+                return members.value[0] === path.value && regions?.value[props.name] === undefined ? [h(WhenVisible, observer), ...[shown].flat()] : shown;
             }
 
             return page.rescuedProps?.includes(path.value) ? failure() : (arrived() ?? placeholder());
