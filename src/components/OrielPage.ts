@@ -70,17 +70,20 @@ export default defineComponent({
         const resolve = (type: string) => (props.registry ?? defaultRegistry()).resolve(type);
         const needed = [...preloadTree(props.envelope, resolve), ...preloadTree(props.regions, resolve)];
         let drawn = false;
+        let cancelIdle: (() => void) | undefined;
 
-        // Once the page can draw, so the request never competes with its first draw.
+        // Once the page can draw, so the request never competes with its first draw. Scheduled once
+        // per page: a failed load flips the readiness again, and must not queue another round.
         watch(
             () => chunksReady(needed),
-            (ready, _, onCleanup) => {
-                if (ready) {
-                    onCleanup(fetchFamiliesWhenIdle(resolve));
+            (ready) => {
+                if (ready && cancelIdle === undefined) {
+                    cancelIdle = fetchFamiliesWhenIdle(resolve);
                 }
             },
             { immediate: true },
         );
+        onUnmounted(() => cancelIdle?.());
 
         return () => {
             drawn ||= chunksReady(needed);

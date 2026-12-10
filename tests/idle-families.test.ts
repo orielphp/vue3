@@ -26,7 +26,7 @@ const FORM_MEMBERS = [
 
 const mounted: Array<{ unmount: () => void }> = [];
 
-async function world() {
+async function world(rejects = false) {
     vi.resetModules();
 
     const requested = { form: 0, table: 0 };
@@ -39,11 +39,19 @@ async function world() {
         requested.form += 1;
         await gate;
 
+        if (rejects) {
+            throw new Error("chunk gone");
+        }
+
         return Object.fromEntries(FORM_MEMBERS.map((name) => [name, stub(name)]));
     });
     vi.doMock("@/families/table", async () => {
         requested.table += 1;
         await gate;
+
+        if (rejects) {
+            throw new Error("chunk gone");
+        }
 
         return { OrielTable: stub("OrielTable") };
     });
@@ -172,5 +180,23 @@ describe("the idle request for the families", () => {
 
         expect(requested).toEqual({ form: 1, table: 1 });
     });
-});
 
+    it("stays bounded when a chunk never loads: one idle request, and no retry of a family whose load failed", async () => {
+        const idle = idleQueue();
+        const { page, requested, release } = await world(true);
+        const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+        page(withTable);
+        release();
+
+        for (let round = 0; round < 5; round++) {
+            await flushPromises();
+            idle.run();
+        }
+
+        await flushPromises();
+        quiet.mockRestore();
+
+        expect(requested).toEqual({ form: 1, table: 1 });
+    });
+});
