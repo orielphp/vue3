@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { OrielActionProps } from "@/composables/orielAction";
 import { textColor } from "@/lib/colorVariant";
+import { customColorClass } from "@/lib/customColor";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
 import OrielActionTooltip from "./OrielActionTooltip.vue";
@@ -65,7 +66,7 @@ function itemTint(node: OrielNode): string | undefined {
         return "text-primary";
     }
 
-    return color === "success" || color === "warning" || color === "info" ? textColor(color, "menu item") : undefined;
+    return color === "success" || color === "warning" || color === "info" || (color !== undefined && customColorClass(color) !== undefined) ? textColor(color, "menu item") : undefined;
 }
 
 function isGroup(node: OrielNode): boolean {

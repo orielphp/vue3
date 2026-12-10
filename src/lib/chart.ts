@@ -9,6 +9,7 @@
  * axis whose labels the server formatted.
  */
 
+import { customColorToken } from "@/lib/customColor";
 import { ownEntry } from "@/lib/ownEntry";
 
 /** The minimal Chart.js surface the adapters use, enumerated rather than indexed. */
@@ -129,7 +130,7 @@ export function loadChart(): Promise<ChartConstructor> {
  * resolves.
  */
 export function chartColorValue(element: Element, color: string | undefined): string {
-    const token = color === undefined || color === "primary" ? "--primary" : ownEntry(COLOR_TOKENS, color) ?? "--primary";
+    const token = color === undefined || color === "primary" ? "--primary" : ownEntry(COLOR_TOKENS, color) ?? customColorToken(color) ?? "--primary";
     const value = getComputedStyle(element).getPropertyValue(token).trim();
 
     return value === "" ? "currentColor" : value;

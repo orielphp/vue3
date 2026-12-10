@@ -1,6 +1,7 @@
 import type { Component } from "vue";
 import { surfaceColor } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { customColorToken } from "@/lib/customColor";
 import { ownEntry } from "@/lib/ownEntry";
 
 /** The four appearance setters a Toggle field and a ToggleColumn share (HasToggleAppearance). */
@@ -24,7 +25,7 @@ const TRACK_COLOR_VAR: Record<string, string> = {
     info: "var(--color-info)",
 };
 
-function trackOverride(color: string, wireDefault: string, context: string): string | undefined {
+function trackOverride(color: string, wireDefault: string, context: string, fallback: string): string | undefined {
     if (color === wireDefault) {
         return undefined;
     }
@@ -34,14 +35,16 @@ function trackOverride(color: string, wireDefault: string, context: string): str
     // name a switch cannot use.
     surfaceColor(color, context);
 
-    return ownEntry(TRACK_COLOR_VAR, color);
+    const custom = customColorToken(color);
+
+    return ownEntry(TRACK_COLOR_VAR, color) ?? (custom === undefined ? undefined : `var(${custom}, ${fallback})`);
 }
 
 /** The track style for the switch's current state, or none at the defaults. */
 export function switchTrackStyle(on: boolean, appearance: SwitchAppearance): { backgroundColor: string } | undefined {
     const override = on
-        ? trackOverride(appearance.onColor ?? "primary", "primary", "toggle onColor")
-        : trackOverride(appearance.offColor ?? "gray", "gray", "toggle offColor");
+        ? trackOverride(appearance.onColor ?? "primary", "primary", "toggle onColor", "var(--color-primary)")
+        : trackOverride(appearance.offColor ?? "gray", "gray", "toggle offColor", "var(--color-secondary)");
 
     return override ? { backgroundColor: override } : undefined;
 }

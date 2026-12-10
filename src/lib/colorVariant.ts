@@ -1,4 +1,5 @@
 import type { ComputedRef, InjectionKey } from "vue";
+import { customColorClass } from "@/lib/customColor";
 import { ownEntry } from "@/lib/ownEntry";
 import { isDev } from "@/protocol";
 
@@ -42,9 +43,24 @@ const TEXT_CLASS: Record<string, string> = {
     info: "text-info",
 };
 
+// The custom-name utilities read the tokens customColorClass() binds; spelled in full for the host's Tailwind scan.
+const CUSTOM_TEXT = "text-(color:--oriel-color-text)";
+const CUSTOM_SURFACE = "bg-(color:--oriel-color) text-(color:--oriel-color-foreground) [a]:hover:bg-(color:--oriel-color)/80";
+const CUSTOM_TINT = "bg-(color:--oriel-color)/10 ring-(color:--oriel-color)/20";
+
+function withBinding(color: string, utilities: string): string | undefined {
+    const binding = customColorClass(color);
+
+    return binding === undefined ? undefined : `${binding} ${utilities}`;
+}
+
+function customText(color: string): string | undefined {
+    return withBinding(color, CUSTOM_TEXT);
+}
+
 /** A colour's foreground utility, or none where the context's own is right. */
 export function textColorClass(color: string | undefined): string {
-    return color === undefined ? "" : (ownEntry(TEXT_CLASS, color) ?? "");
+    return color === undefined ? "" : (ownEntry(TEXT_CLASS, color) ?? customText(color) ?? "");
 }
 
 export interface SurfaceColor {
@@ -73,6 +89,12 @@ export function surfaceColor(color: string | undefined, context: string): Surfac
 
     if (surface !== undefined) {
         return { variant: "default", class: surface };
+    }
+
+    const custom = withBinding(color, CUSTOM_SURFACE);
+
+    if (custom !== undefined) {
+        return { variant: "default", class: custom };
     }
 
     if (isDev()) {
@@ -109,7 +131,7 @@ const SOLID_FILL = ["primary", "success", "warning", "info"];
 export function solidFillColor(badgeColor: string | undefined): string | undefined {
     const fill = badgeColor ?? "primary";
 
-    if (SOLID_FILL.includes(fill)) {
+    if (SOLID_FILL.includes(fill) || customColorClass(fill) !== undefined) {
         return fill;
     }
 
@@ -134,7 +156,7 @@ export function textColor(color: string | undefined, context: string): string {
         return "";
     }
 
-    const text = ownEntry(TEXT_CLASS, color);
+    const text = ownEntry(TEXT_CLASS, color) ?? customText(color);
 
     if (text !== undefined) {
         return text;
@@ -186,7 +208,7 @@ export function calloutSurface(color: string | undefined): string {
         return "";
     }
 
-    const tint = ownEntry(CALLOUT_CLASS, color);
+    const tint = ownEntry(CALLOUT_CLASS, color) ?? withBinding(color, CUSTOM_TINT);
 
     if (tint !== undefined) {
         return tint;
@@ -222,7 +244,7 @@ export function tagSurfaceClass(color: string | undefined): string {
         return TAG_SURFACE_CLASS.secondary as string;
     }
 
-    const surface = ownEntry(TAG_SURFACE_CLASS, color);
+    const surface = ownEntry(TAG_SURFACE_CLASS, color) ?? withBinding(color, "bg-(color:--oriel-color) text-(color:--oriel-color-foreground)");
 
     if (surface !== undefined) {
         return surface;
@@ -246,5 +268,5 @@ export function modalIconClass(color: string | undefined): string {
         return `${CALLOUT_CLASS.primary} text-primary`;
     }
 
-    return `${ownEntry(CALLOUT_CLASS, resolved) ?? "bg-muted"} ${textColor(resolved, "modal icon")}`;
+    return `${ownEntry(CALLOUT_CLASS, resolved) ?? withBinding(resolved, CUSTOM_TINT) ?? "bg-muted"} ${textColor(resolved, "modal icon")}`;
 }

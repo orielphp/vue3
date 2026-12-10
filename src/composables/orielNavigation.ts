@@ -9,7 +9,7 @@ export interface OrielNavigationItem {
     /** An icon registry name. */
     icon?: string;
     /** No colour draws a neutral badge. The tooltip is plain text (ADR-0154 S4). */
-    badge?: { value: string; color?: "danger" | "gray" | "info" | "primary" | "success" | "warning"; tooltip?: string };
+    badge?: { value: string; color?: string; tooltip?: string };
 }
 
 /** The ungrouped group comes first and has no label. */
