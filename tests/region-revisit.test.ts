@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { computed, defineComponent, h, reactive } from "vue";
+import { computed, defineComponent, reactive } from "vue";
 
 // A visit to the same page with another query (a page filter) answers without a deferred region's
 // prop until its group arrives. The region keeps what it drew over that gap, busy, and swaps in
