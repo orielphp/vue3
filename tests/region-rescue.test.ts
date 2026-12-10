@@ -10,7 +10,7 @@ const page = reactive<{ props: Record<string, unknown>; rescuedProps: string[] }
 const reload = vi.fn();
 
 vi.mock("@inertiajs/vue3", () => ({
-    router: { get: vi.fn(), reload: (...args: unknown[]) => reload(...args) },
+    router: { get: vi.fn(), on: () => () => undefined, reload: (...args: unknown[]) => reload(...args) },
     usePage: () => page,
     WhenVisible: defineComponent({
         name: "WhenVisible",

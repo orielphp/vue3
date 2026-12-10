@@ -1,5 +1,5 @@
 import { computed, defineComponent, Fragment, h, inject, onUnmounted, provide, ref, watch, type PropType, type Ref, type VNode } from "vue";
-import { usePage, WhenVisible } from "@inertiajs/vue3";
+import { router, usePage, WhenVisible } from "@inertiajs/vue3";
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
 import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
 import { chunksReady, preloadTree } from "@/lib/lazyComponent";
@@ -78,6 +78,9 @@ export default defineComponent({
         // The content last drawn, with the page it was drawn on. Inertia keeps this instance across
         // a preserveState visit, whichever page answers, so the page is compared before it is kept.
         let kept: { nodes: OrielNode[]; component: string; path: string } | undefined;
+        // Whether this region has drawn content, and whether its reload ended without delivering.
+        let hadContent = false;
+        const failed = ref(false);
         // The family chunks the arrived content carries: it stays unarrived, so the skeleton or the
         // kept content stays, until they land (ADR-0175).
         let needed: ReturnType<typeof preloadTree> = [];
@@ -97,6 +100,42 @@ export default defineComponent({
                 (rescued) => {
                     if (rescued) {
                         kept = undefined;
+                    }
+                },
+                { flush: "sync" },
+            );
+
+            // Inertia reports a request that ended without delivering the prop only through its
+            // `finish` event: a dropped network, an error page and a cancelled request change no
+            // prop and set no rescue. A request that names this region and was not cancelled by a
+            // newer visit (which carries on) is the group's reload, so a region that had drawn
+            // content stops showing it as current and draws the failure, with its retry.
+            const asksForRegion = (visit: { only?: string[] }) => (visit.only ?? []).includes(path.value);
+            const stops = [
+                router.on("start", (event) => {
+                    // A page visit (no `only`) refreshes every prop, so it starts the region over too.
+                    if ((event.detail.visit.only ?? []).length === 0 || asksForRegion(event.detail.visit)) {
+                        failed.value = false;
+                    }
+                }),
+                router.on("finish", (event) => {
+                    const visit = event.detail.visit;
+
+                    if (visit.cancelled || visit.interrupted || !asksForRegion(visit) || regions?.value[props.name] !== undefined || !hadContent) {
+                        return;
+                    }
+
+                    kept = undefined;
+                    failed.value = true;
+                }),
+            ];
+
+            onUnmounted(() => stops.forEach((stop) => stop()));
+            watch(
+                () => regions?.value[props.name],
+                (nodes) => {
+                    if (nodes !== undefined) {
+                        failed.value = false;
                     }
                 },
                 { flush: "sync" },
@@ -187,6 +226,7 @@ export default defineComponent({
             }
 
             kept = { nodes, component: page.component, path: pagePath() };
+            hadContent = true;
 
             return [drawn(nodes)];
         }
@@ -205,7 +245,7 @@ export default defineComponent({
             }
 
             if (props.deferred === "visible") {
-                if (page.rescuedProps?.includes(path.value)) {
+                if (page.rescuedProps?.includes(path.value) || failed.value) {
                     return failure();
                 }
 
@@ -227,7 +267,7 @@ export default defineComponent({
                 return members.value[0] === path.value && regions?.value[props.name] === undefined ? [h(WhenVisible, observer), ...[shown].flat()] : shown;
             }
 
-            return page.rescuedProps?.includes(path.value) ? failure() : (arrived() ?? placeholder());
+            return page.rescuedProps?.includes(path.value) || failed.value ? failure() : (arrived() ?? placeholder());
         };
     },
 });

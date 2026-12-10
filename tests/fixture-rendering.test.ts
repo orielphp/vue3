@@ -39,7 +39,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => {
         http: { getClient: () => ({ request: () => Promise.resolve({ status: 200, data: "[]", headers: {} }) }) },
         usePage: () => ({ props: {} }),
         // A row action's click visits; the per-row url fixture reads the visit it makes.
-        router: { visit: hoisted.visit, post: hoisted.post },
+        router: { visit: hoisted.visit, post: hoisted.post, on: () => () => undefined },
     };
 });
 

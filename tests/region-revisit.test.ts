@@ -15,7 +15,7 @@ const page = reactive<{ component: string; url: string; props: Record<string, un
 });
 
 vi.mock("@inertiajs/vue3", () => ({
-    router: { get: vi.fn(), reload: vi.fn() },
+    router: { get: vi.fn(), on: () => () => undefined, reload: vi.fn() },
     usePage: () => page,
     WhenVisible: defineComponent({
         name: "WhenVisible",
