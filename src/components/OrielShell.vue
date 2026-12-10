@@ -50,12 +50,14 @@ export interface OrielShellLabels {
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
 import { usePreferredDark } from "@vueuse/core";
+import { ConfigProvider } from "reka-ui";
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import OrielModalHost from "@/components/OrielModalHost.vue";
 import OrielToaster from "@/components/OrielToaster.vue";
 import OrielShellChrome from "@/components/shell/OrielShellChrome.vue";
 import type { OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
+import { useInlineSides } from "@/composables/orielDirection";
 import { isTyping } from "@/composables/orielHotkeys";
 import { activeNavigationUrl, useOrielNavigation, type OrielBreadcrumb, type OrielNavigationGroup } from "@/composables/orielNavigation";
 
@@ -71,6 +73,8 @@ defineOptions({ inheritAttrs: false });
 const props = withDefaults(
     defineProps<{
         variant?: "inset" | "sidebar";
+        /** v5's `topNavigation()`: the navigation in the top bar, a labelled group as a menu. A phone keeps the sidebar sheet. */
+        topNavigation?: boolean;
         brandName?: string;
         brandSubtitle?: string;
         homeUrl?: string;
@@ -94,6 +98,7 @@ const props = withDefaults(
     }>(),
     {
         variant: "inset",
+        topNavigation: false,
         brandName: undefined,
         brandSubtitle: undefined,
         homeUrl: "/",
@@ -131,6 +136,7 @@ const slots = defineSlots<{
 // Only the slots the host filled are forwarded, since the chrome draws its own default for an absent one.
 const plainSlots = () => (["default", "brand", "search", "header", "bell"] as const).filter((name) => slots[name] !== undefined);
 
+const { dir } = useInlineSides();
 const page = usePage();
 const pageNavigation = useOrielNavigation();
 const prefersDark = usePreferredDark();
@@ -192,38 +198,41 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
 </script>
 
 <template>
-    <SidebarProvider v-bind="$attrs" :default-open="defaultOpen" :open="open" @update:open="emit('update:open', $event)">
-        <OrielShellChrome
-            :variant="variant"
-            :brand-name="brandName"
-            :brand-subtitle="brandSubtitle"
-            :home-url="homeUrl"
-            :search-url="searchUrl"
-            :search="search"
-            :appearance="appearance"
-            :user="user"
-            :groups="groups"
-            :active-url="activeUrl"
-            :breadcrumbs="breadcrumbs"
-            :title="title"
-            :max-content-width="contentWidth"
-            :labels="labels"
-            @appearance="emit('update:appearance', $event)"
-        >
-            <template v-for="name in plainSlots()" #[name]>
-                <slot :name="name" />
-            </template>
-            <template v-if="slots.user !== undefined" #user="scope">
-                <slot name="user" v-bind="scope" />
-            </template>
-            <template v-if="slots.breadcrumbs !== undefined" #breadcrumbs="scope">
-                <slot name="breadcrumbs" v-bind="scope" />
-            </template>
-        </OrielShellChrome>
-    </SidebarProvider>
+    <ConfigProvider :dir="dir">
+        <SidebarProvider v-bind="$attrs" :default-open="defaultOpen" :open="open" @update:open="emit('update:open', $event)">
+            <OrielShellChrome
+                :variant="variant"
+                :top-navigation="topNavigation"
+                :brand-name="brandName"
+                :brand-subtitle="brandSubtitle"
+                :home-url="homeUrl"
+                :search-url="searchUrl"
+                :search="search"
+                :appearance="appearance"
+                :user="user"
+                :groups="groups"
+                :active-url="activeUrl"
+                :breadcrumbs="breadcrumbs"
+                :title="title"
+                :max-content-width="contentWidth"
+                :labels="labels"
+                @appearance="emit('update:appearance', $event)"
+            >
+                <template v-for="name in plainSlots()" #[name]>
+                    <slot :name="name" />
+                </template>
+                <template v-if="slots.user !== undefined" #user="scope">
+                    <slot name="user" v-bind="scope" />
+                </template>
+                <template v-if="slots.breadcrumbs !== undefined" #breadcrumbs="scope">
+                    <slot name="breadcrumbs" v-bind="scope" />
+                </template>
+            </OrielShellChrome>
+        </SidebarProvider>
 
-    <template v-if="mountHosts">
-        <OrielModalHost />
-        <OrielToaster v-bind="toaster" :theme="appearance === undefined ? 'system' : theme" />
-    </template>
+        <template v-if="mountHosts">
+            <OrielModalHost />
+            <OrielToaster v-bind="toaster" :theme="appearance === undefined ? 'system' : theme" />
+        </template>
+    </ConfigProvider>
 </template>

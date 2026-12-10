@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { navigableUrl } from "@/lib/navigableUrl";
+import { useInlineSides } from "@/composables/orielDirection";
 import { useOrielPropPoll } from "@/composables/orielPoll";
 import type { OrielNode } from "@/protocol";
 import OrielAction from "@/components/OrielAction.vue";
@@ -47,6 +48,8 @@ const props = defineProps<{
         emptyDescription: string;
     };
 }>();
+
+const { end } = useInlineSides();
 
 const PROP = "orielDatabaseNotifications";
 const page = usePage();
@@ -171,7 +174,7 @@ function runStored(id: string, index: number, node: OrielNode): void {
                 <Badge v-if="unread > 0" class="absolute -end-1 -top-1 h-5 min-w-5 px-1 tabular-nums" aria-hidden="true" data-slot="shell-notifications-badge">{{ unread }}</Badge>
             </Button>
         </SheetTrigger>
-        <SheetContent side="right" class="flex flex-col gap-0" data-slot="shell-notifications">
+        <SheetContent :side="end" class="flex flex-col gap-0" data-slot="shell-notifications">
             <SheetHeader class="border-border border-b">
                 <SheetTitle class="flex items-center gap-2">
                     {{ props.labels.notifications }}

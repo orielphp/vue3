@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from "@inertiajs/vue3";
 import { Search, X } from "@lucide/vue";
-import { until } from "@vueuse/core";
+import { createReusableTemplate, until } from "@vueuse/core";
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots } from "vue";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/sidebar";
 import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
 import { searchShortcutYields } from "@/composables/orielGlobalSearch";
+import { useInlineSides } from "@/composables/orielDirection";
 import { matchesHotkey } from "@/composables/orielHotkeys";
 import type { OrielBreadcrumb, OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";
 import { calloutSurface } from "@/lib/colorVariant";
@@ -31,6 +32,8 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import { maxWidthClass } from "@/lib/maxWidth";
 import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
+import OrielShellTopNavigation from "@/components/shell/OrielShellTopNavigation.vue";
+import { badgeOf, tooltipOf } from "@/components/shell/navigationBadge";
 import OrielShellNotifications from "@/components/shell/OrielShellNotifications.vue";
 import OrielShellThemeSwitcher from "@/components/shell/OrielShellThemeSwitcher.vue";
 import OrielShellUserMenu, { type OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
@@ -41,6 +44,7 @@ import OrielShellUserMenu, { type OrielShellUser } from "@/components/shell/Orie
  */
 const props = defineProps<{
     variant: "inset" | "sidebar";
+    topNavigation: boolean;
     brandName?: string;
     brandSubtitle?: string;
     homeUrl: string;
@@ -61,6 +65,12 @@ const emit = defineEmits<{ appearance: [appearance: "light" | "dark" | "system"]
 const slots = useSlots();
 const { state, open, isMobile, openMobile, setOpen, setOpenMobile } = useSidebar();
 
+const { start } = useInlineSides();
+const [DefineBrand, ReuseBrand] = createReusableTemplate();
+const [DefineTrail, ReuseTrail] = createReusableTemplate();
+const [DefineActions, ReuseActions] = createReusableTemplate();
+const [DefineContent, ReuseContent] = createReusableTemplate();
+
 const sidebarId = useId();
 const mainId = useId();
 
@@ -72,17 +82,11 @@ const ownsSearch = () => props.searchUrl !== undefined && slots.search === undef
 const itemHref = (item: OrielNavigationItem) => navigableUrl(item.url, `navigation item "${item.label}"`);
 const crumbHref = (crumb: OrielBreadcrumb) => navigableUrl(crumb.url, `breadcrumb "${crumb.label}"`);
 
-// v5 draws a badge only when it is filled(), so a blank one is no badge.
-const badgeOf = (item: OrielNavigationItem): string | undefined => (item.badge?.value.trim() ? item.badge.value : undefined);
-
-// The tooltip rides a drawn badge only (ADR-0154 S4), filled() as the value is.
-const tooltipOf = (item: OrielNavigationItem): string | undefined => (badgeOf(item) !== undefined && item.badge?.tooltip?.trim() ? item.badge.tooltip : undefined);
-
 // The vendored badge's top-1.5 centres it in a 32px item; top-3 centres it in the sheet's 44px one.
 const badgeClass = (item: OrielNavigationItem): string =>
     calloutSurface(item.badge?.color) === ""
-        ? "max-md:peer-data-[size=default]/menu-button:top-3 bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
-        : `max-md:peer-data-[size=default]/menu-button:top-3 ring-1 ${calloutSurface(item.badge?.color)}`;
+        ? "max-md:peer-data-[size=default]/menu-button:top-3 rtl:right-auto rtl:left-1 bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
+        : `max-md:peer-data-[size=default]/menu-button:top-3 rtl:right-auto rtl:left-1 ring-1 ${calloutSurface(item.badge?.color)}`;
 
 /** The field is not mounted in the rail or the closed sheet, so open the sidebar, wait, then focus it. */
 async function openSearch(): Promise<void> {
@@ -123,6 +127,57 @@ function followed(): void {
 </script>
 
 <template>
+    <DefineBrand>
+        <slot name="brand">
+            <span class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground" aria-hidden="true">{{ brandName?.charAt(0) }}</span>
+            <span class="grid flex-1 text-start leading-tight">
+                <span class="truncate font-semibold text-foreground">{{ brandName }}</span>
+                <span v-if="brandSubtitle !== undefined" class="truncate text-xs text-muted-foreground group-hover/menu-button:text-sidebar-accent-foreground">{{ brandSubtitle }}</span>
+            </span>
+        </slot>
+    </DefineBrand>
+
+    <DefineTrail>
+        <slot name="breadcrumbs" :breadcrumbs="breadcrumbs">
+            <Breadcrumb v-if="breadcrumbs.length > 0" :aria-label="labels.breadcrumb" class="min-w-0 rtl:[&_svg]:rotate-180">
+                <BreadcrumbList>
+                    <template v-for="(crumb, index) in breadcrumbs" :key="index">
+                        <BreadcrumbSeparator v-if="index > 0" />
+                        <BreadcrumbItem>
+                            <BreadcrumbPage v-if="index === breadcrumbs.length - 1" class="font-medium">{{ crumb.label }}</BreadcrumbPage>
+                            <BreadcrumbLink v-else-if="crumbHref(crumb) !== undefined" as-child>
+                                <Link :href="crumbHref(crumb)">{{ crumb.label }}</Link>
+                            </BreadcrumbLink>
+                            <span v-else>{{ crumb.label }}</span>
+                        </BreadcrumbItem>
+                    </template>
+                </BreadcrumbList>
+            </Breadcrumb>
+        </slot>
+    </DefineTrail>
+
+    <DefineActions>
+        <Button v-if="isMobile && ownsSearch()" variant="ghost" size="icon" class="size-11" :aria-label="labels.search" data-slot="shell-phone-search" @click="openSearch">
+            <Search />
+        </Button>
+        <slot name="bell">
+            <OrielShellNotifications :labels="labels" />
+        </slot>
+        <OrielShellThemeSwitcher v-if="appearance !== undefined" :appearance="appearance" :labels="labels" @select="emit('appearance', $event)" />
+        <OrielShellUserMenu v-if="user !== undefined" :user="user" :labels="labels" />
+    </DefineActions>
+
+    <DefineContent>
+        <div class="flex-1 p-6" data-slot="shell-content">
+            <div class="mx-auto w-full" :class="maxWidthClass(maxContentWidth)" data-slot="shell-content-limit">
+                <div v-if="topNavigation && !isMobile && (breadcrumbs.length > 0 || slots.breadcrumbs !== undefined)" class="mb-4" data-slot="shell-trail">
+                    <ReuseTrail />
+                </div>
+                <slot />
+            </div>
+        </div>
+    </DefineContent>
+
     <a
         :href="`#${mainId}`"
         class="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm font-medium text-foreground shadow-sm focus:not-sr-only focus:fixed focus:start-2 focus:top-2"
@@ -132,21 +187,13 @@ function followed(): void {
         {{ labels.skipToContent }}
     </a>
 
-    <Sidebar :id="isMobile ? undefined : sidebarId" :variant="variant" collapsible="icon">
+    <Sidebar v-if="!topNavigation || isMobile" :id="isMobile ? undefined : sidebarId" :variant="variant" :side="start" collapsible="icon">
         <SidebarHeader>
             <SidebarMenu>
                 <SidebarMenuItem class="flex items-center gap-1">
                     <SidebarMenuButton v-if="brandName !== undefined || slots.brand !== undefined" as-child size="lg" class="gap-3">
                         <component :is="navigableUrl(homeUrl, 'homeUrl') === undefined ? 'span' : Link" :href="navigableUrl(homeUrl, 'homeUrl')" data-slot="shell-brand" @click="followed">
-                            <slot name="brand">
-                                <span class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground" aria-hidden="true">{{
-                                    brandName?.charAt(0)
-                                }}</span>
-                                <span class="grid flex-1 text-start leading-tight">
-                                    <span class="truncate font-semibold text-foreground">{{ brandName }}</span>
-                                    <span v-if="brandSubtitle !== undefined" class="truncate text-xs text-muted-foreground group-hover/menu-button:text-sidebar-accent-foreground">{{ brandSubtitle }}</span>
-                                </span>
-                            </slot>
+                            <ReuseBrand />
                         </component>
                     </SidebarMenuButton>
                     <Button v-if="isMobile" variant="ghost" size="icon" class="size-11 shrink-0" :aria-label="labels.closeSidebar" data-slot="shell-close" @click="setOpenMobile(false)">
@@ -225,11 +272,55 @@ function followed(): void {
         </SidebarFooter>
     </Sidebar>
 
-    <SidebarInset :id="mainId" tabindex="-1" class="min-w-0 outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border">
+    <div v-if="topNavigation" class="flex min-w-0 flex-1 flex-col">
+        <header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4" data-slot="shell-topbar">
+            <slot name="header">
+                <SidebarTrigger
+                    v-if="isMobile"
+                    class="size-11 aria-expanded:bg-transparent aria-expanded:hover:bg-muted rtl:[&_svg]:rotate-180"
+                    :aria-expanded="openMobile"
+                    :aria-label="labels.toggleSidebar"
+                />
+                <span v-if="isMobile" class="min-w-0 truncate font-medium text-foreground" data-slot="shell-title">{{ title }}</span>
+                <template v-else>
+                    <component
+                        :is="navigableUrl(homeUrl, 'homeUrl') === undefined ? 'span' : Link"
+                        v-if="brandName !== undefined || slots.brand !== undefined"
+                        :href="navigableUrl(homeUrl, 'homeUrl')"
+                        class="flex shrink-0 items-center gap-3 rounded-md pe-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                        data-slot="shell-brand"
+                    >
+                        <ReuseBrand />
+                    </component>
+                    <OrielShellTopNavigation :groups="groups" :active-url="activeUrl" :label="labels.main" />
+                </template>
+
+                <div class="ms-auto flex shrink-0 items-center gap-2">
+                    <template v-if="!isMobile">
+                        <slot v-if="slots.search !== undefined" name="search" />
+                        <OrielGlobalSearch v-else-if="searchUrl !== undefined" ref="field" :url="searchUrl" v-bind="search" class="w-64 max-w-none shrink-0 [&_input]:h-9" />
+                        <slot name="user" :collapsed="true" :is-mobile="false" />
+                    </template>
+                    <ReuseActions />
+                </div>
+            </slot>
+        </header>
+
+        <SidebarInset :id="mainId" tabindex="-1" class="min-w-0 outline-none">
+            <ReuseContent />
+        </SidebarInset>
+    </div>
+
+    <SidebarInset
+        v-else
+        :id="mainId"
+        tabindex="-1"
+        class="min-w-0 outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:rtl:ms-0! md:peer-data-[variant=inset]:rtl:me-2! md:peer-data-[variant=inset]:peer-data-[state=collapsed]:rtl:ms-2!"
+    >
         <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4" data-slot="shell-header">
             <slot name="header">
                 <SidebarTrigger
-                    class="size-8 aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:size-11"
+                    class="size-8 aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:size-11 rtl:[&_svg]:rotate-180"
                     :aria-expanded="isMobile ? openMobile : open"
                     :aria-controls="isMobile ? undefined : sidebarId"
                     :aria-label="labels.toggleSidebar"
@@ -237,40 +328,14 @@ function followed(): void {
                 <Separator v-if="breadcrumbs.length > 0 || slots.breadcrumbs !== undefined" orientation="vertical" class="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center max-md:hidden" />
 
                 <span v-if="isMobile" class="min-w-0 truncate font-medium text-foreground" data-slot="shell-title">{{ title }}</span>
-                <slot v-else name="breadcrumbs" :breadcrumbs="breadcrumbs">
-                    <Breadcrumb v-if="breadcrumbs.length > 0" :aria-label="labels.breadcrumb" class="min-w-0">
-                        <BreadcrumbList>
-                            <template v-for="(crumb, index) in breadcrumbs" :key="index">
-                                <BreadcrumbSeparator v-if="index > 0" />
-                                <BreadcrumbItem>
-                                    <BreadcrumbPage v-if="index === breadcrumbs.length - 1" class="font-medium">{{ crumb.label }}</BreadcrumbPage>
-                                    <BreadcrumbLink v-else-if="crumbHref(crumb) !== undefined" as-child>
-                                        <Link :href="crumbHref(crumb)">{{ crumb.label }}</Link>
-                                    </BreadcrumbLink>
-                                    <span v-else>{{ crumb.label }}</span>
-                                </BreadcrumbItem>
-                            </template>
-                        </BreadcrumbList>
-                    </Breadcrumb>
-                </slot>
+                <ReuseTrail v-else />
 
                 <div class="ms-auto flex shrink-0 items-center gap-2">
-                    <Button v-if="isMobile && ownsSearch()" variant="ghost" size="icon" class="size-11" :aria-label="labels.search" data-slot="shell-phone-search" @click="openSearch">
-                        <Search />
-                    </Button>
-                    <slot name="bell">
-                        <OrielShellNotifications :labels="labels" />
-                    </slot>
-                    <OrielShellThemeSwitcher v-if="appearance !== undefined" :appearance="appearance" :labels="labels" @select="emit('appearance', $event)" />
-                    <OrielShellUserMenu v-if="user !== undefined" :user="user" :labels="labels" />
+                    <ReuseActions />
                 </div>
             </slot>
         </header>
 
-        <div class="flex-1 p-6" data-slot="shell-content">
-            <div class="mx-auto w-full" :class="maxWidthClass(maxContentWidth)" data-slot="shell-content-limit">
-                <slot />
-            </div>
-        </div>
+        <ReuseContent />
     </SidebarInset>
 </template>

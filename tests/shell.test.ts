@@ -1061,3 +1061,209 @@ describe("OrielShell content width", () => {
         expect(limit(shell({ maxContentWidth: "max-w-[40rem]" })).classes()).toContain("max-w-[40rem]");
     });
 });
+
+describe("top navigation", () => {
+    const withTop = (props: Record<string, unknown> = {}, slots: Record<string, string> = {}, pageProps?: Record<string, unknown>) =>
+        shell({ topNavigation: true, brandName: "Acme", ...props }, slots, pageProps);
+    const bar = () => document.querySelector('[data-slot="shell-topbar"]')!;
+    const groupTrigger = () => document.querySelector<HTMLElement>('[data-slot="shell-topbar-group"]')!;
+
+    async function openGroup(): Promise<Element> {
+        groupTrigger().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        return document.querySelector('[data-slot="shell-topbar-menu"]')!;
+    }
+
+    it("draws no sidebar on a desktop, and a header with the brand and the main navigation in it", () => {
+        withTop();
+
+        expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
+        expect(document.querySelector('[data-slot="sidebar-trigger"]')).toBeNull();
+        expect(bar().tagName).toBe("HEADER");
+        expect(bar().closest("main")).toBeNull();
+        expect(bar().querySelector('[data-slot="shell-brand"]')?.textContent).toContain("Acme");
+        expect(bar().querySelector('nav[aria-label="Main"]')).not.toBeNull();
+    });
+
+    it("draws an ungrouped item as a link and a labelled group as a menu button holding its items", async () => {
+        withTop();
+        const nav = bar().querySelector("nav")!;
+
+        expect([...nav.querySelectorAll("a")].map((link) => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([["Nv Dashboard", "/nv-dashboard"]]);
+        expect(groupTrigger().tagName).toBe("BUTTON");
+        expect(groupTrigger().textContent?.trim()).toBe("Work");
+        expect(groupTrigger().getAttribute("aria-haspopup")).toBe("menu");
+        expect(document.querySelector('[data-slot="shell-topbar-menu"]')).toBeNull();
+
+        const menu = await openGroup();
+
+        expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => [item.getAttribute("aria-label") ?? item.textContent?.trim(), item.getAttribute("href")])).toEqual([
+            ["Nv Projects, 12", "/nv-projects"],
+            ["Nv Clients, 3", "/nv-clients"],
+            ["Nv Archive", "/nv-archive"],
+        ]);
+    });
+
+    it("draws the icons, the badge colours and the badge tooltip the sidebar draws", async () => {
+        withTop({}, {}, {
+            orielNavigation: { groups: [{ items: [{ label: "Nv Inbox", url: "/nv-inbox", icon: "layout-dashboard", badge: { value: "7", color: "danger", tooltip: "Unread mail" } }] }, ...navigation.groups.slice(1)] },
+        });
+        const link = bar().querySelector<HTMLElement>('a[href="/nv-inbox"]')!;
+
+        expect(link.querySelector('[data-icon="layout-dashboard"]')).not.toBeNull();
+        expect(link.getAttribute("aria-label")).toBe("Nv Inbox, 7");
+        expect(document.getElementById(link.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Unread mail");
+        expect(link.querySelector('[data-slot="shell-item-badge"]')?.className).toContain("bg-destructive/10");
+
+        const menu = await openGroup();
+
+        expect(menu.querySelector('[data-icon="folder-kanban"]')).not.toBeNull();
+        expect(menu.querySelector('[aria-label="Nv Clients, 3"] [data-slot="shell-item-badge"]')?.className).toContain("bg-warning/10");
+        expect(menu.querySelector('[aria-label="Nv Projects, 12"] [data-slot="shell-item-badge"]')?.className).not.toContain("bg-warning/10");
+    });
+
+    it("marks the current item, and the group that holds it, beside items that are not", async () => {
+        withTop();
+        expect(groupTrigger().getAttribute("data-active")).toBe("true");
+        expect(bar().querySelector('a[href="/nv-dashboard"]')?.getAttribute("aria-current")).toBeNull();
+
+        const menu = await openGroup();
+
+        expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("aria-current"))).toEqual(["page", null, null]);
+        wrapper!.unmount();
+
+        withTop({}, {}, { orielNavigation: navigation });
+        hoisted.page.url = "/nv-dashboard";
+        await nextTick();
+        expect(bar().querySelector('a[href="/nv-dashboard"]')?.getAttribute("aria-current")).toBe("page");
+        expect(groupTrigger().getAttribute("data-active")).toBeNull();
+    });
+
+    it("keeps the search field, the bell, the theme button and the user menu in the bar, and the trail above the page", () => {
+        withTop(
+            { searchUrl: "/search", appearance: "light", user: { name: "Ada Lovelace", signOutUrl: "/logout" } },
+            {},
+            { orielNavigation: navigation, orielBreadcrumbs: trail, orielDatabaseNotifications: { unread: 0, notifications: [], urls: { markAllAsRead: "/m", clear: "/c", close: "/n/{id}", markAsRead: "/r/{id}", markAsUnread: "/u/{id}", post: "/p/{id}/{action}" } } },
+        );
+
+        expect(bar().querySelector('[data-slot="global-search-input"]')).not.toBeNull();
+        expect(bar().querySelector('[data-slot="shell-notifications-trigger"]')).not.toBeNull();
+        expect(bar().querySelector('[data-slot="shell-theme-switcher"]')).not.toBeNull();
+        expect(bar().querySelector('[data-slot="shell-user-menu-trigger"]')).not.toBeNull();
+        expect(bar().querySelector('nav[aria-label="Breadcrumb"]')).toBeNull();
+        expect(document.querySelector('main nav[aria-label="Breadcrumb"]')?.textContent).toContain("Apollo");
+    });
+
+    it("draws the user slot as the rail draws it, and the header slot in place of the whole bar's content", () => {
+        withTop({}, { user: "<i data-test=\"slot-user\">Guest</i>" });
+        expect(bar().querySelector('[data-test="slot-user"]')).not.toBeNull();
+        wrapper!.unmount();
+
+        withTop({}, { header: "<b data-test=\"slot-header\">Own</b>" });
+        expect(bar().querySelector('[data-test="slot-header"]')).not.toBeNull();
+        expect(bar().querySelector("nav")).toBeNull();
+    });
+
+    it("keeps the sidebar sheet on a phone, with the trigger and the navigation in it, and no bar navigation", async () => {
+        vi.stubGlobal("matchMedia", (query: string) => ({
+            matches: query.includes("max-width: 767px"),
+            media: query,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+        }));
+
+        try {
+            withTop();
+            expect(bar().querySelector('nav[aria-label="Main"]')).toBeNull();
+
+            await wrapper!.get('[data-slot="sidebar-trigger"]').trigger("click");
+            await flushPromises();
+
+            expect(document.querySelector('[role="dialog"] nav[aria-label="Main"] a[href="/nv-projects"]')).not.toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("leaves the sidebar alone when the prop is absent", () => {
+        shell();
+        expect(document.querySelector('[data-slot="shell-topbar"]')).toBeNull();
+        expect(document.querySelector('[data-slot="sidebar"]')).not.toBeNull();
+    });
+});
+
+describe("right to left", () => {
+    beforeEach(() => {
+        document.documentElement.dir = "rtl";
+    });
+
+    afterEach(() => {
+        document.documentElement.removeAttribute("dir");
+    });
+
+    const side = () => document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-side");
+
+    it("puts the sidebar on the right, and back on the left when the direction returns, with no remount", async () => {
+        shell();
+        expect(side()).toBe("right");
+
+        document.documentElement.dir = "ltr";
+        await flushPromises();
+        expect(side()).toBe("left");
+    });
+
+    it("opens the phone sheet and the notifications panel from the inline start and end", async () => {
+        vi.stubGlobal("matchMedia", (query: string) => ({
+            matches: query.includes("max-width: 767px"),
+            media: query,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+        }));
+
+        try {
+            shell();
+            await wrapper!.get('[data-slot="sidebar-trigger"]').trigger("click");
+            await flushPromises();
+            expect(document.querySelector('[data-slot="sidebar"][data-mobile="true"]')?.getAttribute("data-side")).toBe("right");
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("opens the notifications panel on the left, as v5 does", async () => {
+        const urls = { markAllAsRead: "/m", clear: "/c", close: "/n/{id}", markAsRead: "/r/{id}", markAsUnread: "/u/{id}", post: "/p/{id}/{action}" };
+        shell({}, {}, { orielNavigation: navigation, orielDatabaseNotifications: { unread: 0, notifications: [], urls } });
+        await wrapper!.get('[data-slot="shell-notifications-trigger"]').trigger("click");
+        await flushPromises();
+
+        expect(document.querySelector('[data-slot="shell-notifications"]')?.getAttribute("data-side")).toBe("left");
+    });
+
+    it("mirrors the vendored parts that place themselves by a physical side", () => {
+        shell();
+
+        expect(document.querySelector('[data-slot="sidebar-inset"]')?.className).toContain("md:peer-data-[variant=inset]:rtl:ms-0!");
+        expect(document.querySelector('[data-slot="shell-item-badge"]')?.className).toContain("rtl:left-1");
+        expect(document.querySelector('[data-slot="sidebar-trigger"]')?.className).toContain("rtl:[&_svg]:rotate-180");
+    });
+
+    it("gives reka's menus the page's direction, so they align from the inline start", async () => {
+        shell({ topNavigation: true });
+        document.querySelector('[data-slot="shell-topbar-group"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(document.querySelector('[data-slot="shell-topbar-menu"]')?.closest("[data-reka-popper-content-wrapper]")?.getAttribute("dir")).toBe("rtl");
+    });
+
+    it("leaves a left to right page on the left", () => {
+        document.documentElement.removeAttribute("dir");
+        shell();
+
+        expect(side()).toBe("left");
+    });
+});
