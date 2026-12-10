@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject } from "vue";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import OrielTextBody from "@/components/layout/OrielTextBody.vue";
 import { useOrielClipboard } from "@/composables/orielClipboard";
-import { textColor } from "@/lib/colorVariant";
+import { badgeFillKey, colorOnFill, textColor } from "@/lib/colorVariant";
 import { sizeClass, weightClass } from "@/lib/displayTuners";
 import { cn } from "@/lib/utils";
 
@@ -34,9 +34,11 @@ const FONT_FAMILY_CLASS: Record<string, string> = {
     mono: "font-mono",
 };
 
+const badgeFill = inject(badgeFillKey, undefined);
+
 const textClass = computed(() =>
     cn(
-        textColor(props.color, "text"),
+        textColor(colorOnFill(props.color, badgeFill?.value), "text"),
         weightClass(props.weight),
         sizeClass(props.size),
         props.fontFamily === undefined ? "" : (FONT_FAMILY_CLASS[props.fontFamily] ?? ""),

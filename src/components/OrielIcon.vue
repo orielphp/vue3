@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject } from "vue";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { textColorClass } from "@/lib/colorVariant";
+import { badgeFillKey, colorOnFill, textColorClass } from "@/lib/colorVariant";
 import { iconSizeClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,8 @@ const props = defineProps<{
 }>();
 
 const component = computed(() => (props.icon ? resolveIcon(props.icon) : null));
-const iconClass = computed(() => cn("shrink-0", iconSizeClass(props.size ?? "md"), textColorClass(props.color)));
+const badgeFill = inject(badgeFillKey, undefined);
+const iconClass = computed(() => cn("shrink-0", iconSizeClass(props.size ?? "md"), textColorClass(colorOnFill(props.color, badgeFill?.value))));
 </script>
 
 <template>

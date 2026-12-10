@@ -1,3 +1,4 @@
+import type { ComputedRef, InjectionKey } from "vue";
 import { ownEntry } from "@/lib/ownEntry";
 import { isDev } from "@/protocol";
 
@@ -95,6 +96,28 @@ export function outlinedSurface(color: string | undefined, resolved: SurfaceColo
     }
 
     return { variant: "outline", class: color === "primary" ? "" : textColorClass(color) };
+}
+
+/**
+ * The colour a badge fills solid: an unset badge is `primary`, and `gray` and `danger` are
+ * tinted or neutral, so their own foreground already is the colour. Provided to a badge's content.
+ */
+export const badgeFillKey: InjectionKey<ComputedRef<string | undefined>> = Symbol("oriel-badge-fill");
+
+const SOLID_FILL = ["primary", "success", "warning", "info"];
+
+export function solidFillColor(badgeColor: string | undefined): string | undefined {
+    const fill = badgeColor ?? "primary";
+
+    return SOLID_FILL.includes(fill) ? fill : undefined;
+}
+
+/**
+ * A glyph or text colour on a solid badge: the one equal to the fill inherits the badge's
+ * foreground, since drawing it would paint the fill on itself. Any other colour stays.
+ */
+export function colorOnFill(color: string | undefined, fill: string | undefined): string | undefined {
+    return color !== undefined && color === fill ? undefined : color;
 }
 
 /**

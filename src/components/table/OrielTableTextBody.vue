@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import OrielBadge from "@/components/OrielBadge.vue";
+import { colorOnFill, solidFillColor, textColor } from "@/lib/colorVariant";
 import { sizeClass, weightClass } from "@/lib/displayTuners";
 import { resolveIcon } from "@/lib/iconRegistry";
 
@@ -22,13 +23,16 @@ const props = defineProps<{
     /** "after" puts the icon on the trailing side; anything else leads. */
     iconPosition?: string;
     iconColor?: string;
-    /** The resolved icon colour class, already mapped through textColor(). */
-    iconClass?: string;
 }>();
 
 defineOptions({ inheritAttrs: false });
 
 const iconComponent = computed(() => (props.icon === undefined ? null : resolveIcon(props.icon)));
+
+// A badge's solid fill is not drawn on itself: an icon colour equal to it inherits the foreground.
+const iconColourClass = computed(() =>
+    textColor(props.badge ? colorOnFill(props.iconColor, solidFillColor(props.color)) : props.iconColor, "icon"),
+);
 
 const iconAfter = computed(() => props.iconPosition === "after");
 
@@ -63,8 +67,8 @@ const bodyClass = computed(() => {
         :class="bodyClass"
         data-slot="table-cell-text"
     >
-        <component :is="iconComponent" v-if="iconComponent && !iconAfter" :class="[ICON_CLASS, iconClass]" aria-hidden="true" />
+        <component :is="iconComponent" v-if="iconComponent && !iconAfter" :class="[ICON_CLASS, iconColourClass]" aria-hidden="true" />
         <span>{{ text }}</span>
-        <component :is="iconComponent" v-if="iconComponent && iconAfter" :class="[ICON_CLASS, iconClass]" aria-hidden="true" />
+        <component :is="iconComponent" v-if="iconComponent && iconAfter" :class="[ICON_CLASS, iconColourClass]" aria-hidden="true" />
     </component>
 </template>

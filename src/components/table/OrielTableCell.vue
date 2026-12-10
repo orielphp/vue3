@@ -160,7 +160,6 @@ const affixIcon = computed<string | undefined>(() => asString(structured.value?.
 const affixIconColor = computed<string | undefined>(
     () => asString(structured.value?.iconColor) ?? props.column.iconColor,
 );
-const affixIconClass = computed<string>(() => textColor(affixIconColor.value, "icon"));
 
 
 const copyable = computed<boolean>(() => props.column.copyable === true);
@@ -205,7 +204,7 @@ const bodyProps = computed(() => ({
     size: props.column.size,
     icon: text.value === "" ? undefined : affixIcon.value,
     iconPosition: props.column.iconPosition,
-    iconClass: affixIconClass.value,
+    iconColor: affixIconColor.value,
 }));
 
 

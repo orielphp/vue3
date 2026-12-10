@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, type HTMLAttributes } from "vue";
+import { computed, provide, type HTMLAttributes } from "vue";
 import { Badge } from "@/components/ui/badge";
-import { surfaceColor } from "@/lib/colorVariant";
+import { badgeFillKey, solidFillColor, surfaceColor } from "@/lib/colorVariant";
 
 // inheritAttrs off so any undeclared wire prop never leaks onto the DOM.
 defineOptions({ inheritAttrs: false });
@@ -12,6 +12,8 @@ defineOptions({ inheritAttrs: false });
 const props = defineProps<{ color?: string; class?: HTMLAttributes["class"] }>();
 
 const surface = computed(() => surfaceColor(props.color, "badge"));
+
+provide(badgeFillKey, computed(() => solidFillColor(props.color)));
 </script>
 
 <template>
