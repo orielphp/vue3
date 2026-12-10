@@ -1,10 +1,10 @@
-import type { Component, PropType, VNodeChild } from "vue";
+import type { Component, PropType, VNode, VNodeChild } from "vue";
 import { defineComponent, h, inject, provide, shallowRef, watch } from "vue";
 import { orielFieldOwnerKey } from "@/composables/orielFieldOwner";
 import { orielFormKey } from "@/composables/orielForm";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
 import { childKeys } from "@/lib/childKeys";
-import { lazyState, preloadTree } from "@/lib/lazyComponent";
+import { chunksReady, lazyState, preloadTree } from "@/lib/lazyComponent";
 import type { OrielNode } from "@/protocol";
 import { isDev } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
@@ -65,23 +65,28 @@ const OrielNodeRenderer = defineComponent({
 
         const registry = () => injected?.value ?? defaultRegistry();
         // The chunks for every lazy type in the tree are requested as soon as the tree is known.
+        // What comes back is the family chunks the drawn node carries: while one is in flight the
+        // position keeps drawing what it drew (nothing, the first time), so a page never draws a
+        // placeholder it is about to replace (ADR-0175).
         const preload = (node: OrielNode) => preloadTree(node, (type) => registry().resolve(type));
 
-        preload(props.node);
-
         const shown = shallowRef<OrielNode | null>(null);
+        let needed = preload(props.node);
+        let kept: OrielNode | null = null;
         let decide: ((next: OrielNode, previous: OrielNode) => boolean) | null = null;
+
+        // The node this position draws now: the wanted one once its chunks are ready, else the last drawn.
+        const present = (): OrielNode => (chunksReady(needed) ? (shown.value ?? props.node) : (kept ?? props.node));
 
         // Sync, so the choice is made before the new node draws; a later flush would paint the
         // rebuilt node for a frame, the flash the hold prevents.
         watch(
             () => props.node,
             (next, previous) => {
-                preload(next);
-
                 const current = shown.value ?? previous;
 
                 shown.value = decide !== null && decide(next, previous) ? current : null;
+                needed = preload(shown.value ?? next);
             },
             { flush: "sync" },
         );
@@ -89,9 +94,10 @@ const OrielNodeRenderer = defineComponent({
         // Provided by every position; only the component drawn directly here reads it, since each
         // component's nearest provider is its own position's renderer.
         provide(orielNodeHoldKey, {
-            drawn: () => shown.value ?? props.node,
+            drawn: present,
             show: (node) => {
                 shown.value = node;
+                needed = preload(node ?? props.node);
             },
             keep: (next) => {
                 decide = next;
@@ -104,7 +110,7 @@ const OrielNodeRenderer = defineComponent({
         provide(orielFieldOwnerKey, {
             owner: () => parentField?.slotOwner(),
             slotOwner: () => {
-                const node = shown.value ?? props.node;
+                const node = present();
                 const name = node.props?.name;
 
                 // A group hands its members its own owner, at any depth (v5 prepareActionGroup()).
@@ -117,9 +123,32 @@ const OrielNodeRenderer = defineComponent({
         });
 
         // .value is read inside the render function so a swapped registry re-renders the tree.
-        return () => renderNode(shown.value ?? props.node, registry());
+        return () => {
+            if (chunksReady(needed)) {
+                kept = shown.value ?? props.node;
+
+                return renderNode(kept, registry());
+            }
+
+            return kept === null ? null : renderNode(kept, registry());
+        };
     },
 });
+
+function renderChildren(children: OrielNode[]): VNode[] {
+    const drawn = children.filter((child) => {
+        if (isRenderableNode(child)) {
+            return true;
+        }
+
+        console.warn("[oriel] Ignoring a malformed child node in the tree.");
+
+        return false;
+    });
+    const keys = childKeys(drawn);
+
+    return drawn.map((child, index) => h(OrielNodeRenderer, { node: child, key: keys[index] }));
+}
 
 function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
     if (!isRenderableNode(node)) {
@@ -144,7 +173,7 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
 
             void lazy.load();
 
-            return lazy.placeholder(node);
+            return lazy.placeholder(node, () => (Array.isArray(node.children) ? renderChildren(node.children) : []));
         }
 
         component = loaded;
@@ -200,20 +229,7 @@ function renderNode(node: OrielNode, registry: OrielRegistry): VNodeChild {
         componentProps.node = node;
     }
 
-    const toChildVNodes = (children: OrielNode[]) => () => {
-        const drawn = children.filter((child) => {
-            if (isRenderableNode(child)) {
-                return true;
-            }
-
-            console.warn("[oriel] Ignoring a malformed child node in the tree.");
-
-            return false;
-        });
-        const keys = childKeys(drawn);
-
-        return drawn.map((child, index) => h(OrielNodeRenderer, { node: child, key: keys[index] }));
-    };
+    const toChildVNodes = (children: OrielNode[]) => () => renderChildren(children);
 
     const slots: Record<string, () => VNodeChild> = {};
 

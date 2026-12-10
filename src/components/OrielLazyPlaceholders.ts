@@ -26,9 +26,52 @@ function frame(node: OrielNode, control: () => VNodeChild): VNodeChild {
 
 const busy = { "aria-hidden": "true", "aria-busy": "true", "data-slot": "oriel-lazy-control" } as const;
 
-/** A one line control: the date, time and colour inputs and the calendar trigger are all `h-8`. */
-export function lineFieldPlaceholder(): OrielLazyPlaceholder {
-    return (node) => frame(node, () => h(Skeleton, { ...busy, class: "h-8 w-full rounded-md" }));
+/** A one line control: the date, time and colour inputs and the calendar trigger are all `h-8`; a taller control passes its own height. */
+export function lineFieldPlaceholder(height = "h-8"): OrielLazyPlaceholder {
+    return (node) => frame(node, () => h(Skeleton, { ...busy, class: `${height} w-full rounded-md` }));
+}
+
+/**
+ * A container field (a repeater, a builder, a fused group): the field's frame around its items,
+ * each of which draws its own placeholder, so the field keeps its label and its rows keep their
+ * lines. With `framed` false it is the item itself, a column of its children.
+ */
+export function containerPlaceholder(framed = false): OrielLazyPlaceholder {
+    return (node, children) =>
+        framed
+            ? frame(node, () => h("div", { class: "flex flex-col gap-4", "data-slot": "oriel-lazy-container", "aria-busy": "true" }, children()))
+            : h("div", { class: "flex flex-col gap-4", "data-slot": "oriel-lazy-container", "aria-busy": "true" }, children());
+}
+
+/** A form: its children drawing their own placeholders in the form's column, above a submit button's box. */
+export function formPlaceholder(): OrielLazyPlaceholder {
+    return (node, children) =>
+        h("div", { class: "flex flex-col gap-4", "data-slot": "oriel-lazy-container", "aria-busy": "true" }, [
+            children(),
+            node.props?.hideSubmitAction === true ? null : h(Skeleton, { ...busy, class: "h-8 w-20 rounded-md" }),
+        ]);
+}
+
+/**
+ * A table, drawn as the rows the table itself draws while it loads (a bar per column, at most five
+ * rows) in a bordered box, so the page below keeps its place. The table's own state is not here:
+ * the box knows only the wire's column and page size.
+ */
+export function tablePlaceholder(): OrielLazyPlaceholder {
+    return (node) => {
+        const props = node.props ?? {};
+        const columns = Math.min(Array.isArray(props.columns) ? Math.max(props.columns.length, 1) : 3, 8);
+        const perPage = (props.pagination as { perPage?: unknown } | undefined)?.perPage;
+        const rows = typeof perPage === "number" ? Math.min(perPage, 5) : 5;
+
+        return h(
+            "div",
+            { class: "flex flex-col gap-4 rounded-xl border p-4", "aria-busy": "true", "data-slot": "oriel-lazy-table" },
+            Array.from({ length: rows }, (_, row) =>
+                h("div", { key: row, class: "flex gap-4", "aria-hidden": "true" }, Array.from({ length: columns }, (_, column) => h(Skeleton, { key: column, class: "h-4 flex-1" }))),
+            ),
+        );
+    };
 }
 
 /**

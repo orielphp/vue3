@@ -3,7 +3,9 @@ import { computed, defineComponent, h, onUnmounted, provide, watch, type PropTyp
 import { activateOrielDeferredRegistry, createOrielDeferredRegistry, markOrielVisit, orielDeferredKey } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
+import { chunksReady, preloadTree } from "@/lib/lazyComponent";
 import type { OrielRegistry } from "@/registry";
+import { defaultRegistry } from "@/registry";
 import OrielRenderer from "./OrielRenderer";
 
 /**
@@ -18,6 +20,9 @@ import OrielRenderer from "./OrielRenderer";
  * It forwards a `registry` too: OrielRenderer provides `registryKey` unconditionally, shadowing
  * any ancestor's provide, so this prop is how an application's own node types reach the tree.
  * With none, the tree uses `defaultRegistry()`.
+ *
+ * Its first draw waits for the on demand chunks the envelope and the regions carry (ADR-0175): the
+ * shell has drawn, and the content draws once. After that each position holds its own draw.
  */
 export default defineComponent({
     name: "OrielPage",
@@ -59,9 +64,17 @@ export default defineComponent({
 
         watch(() => page.props, () => deferred.responded());
 
-        return () => [
-            ...(props.title !== undefined ? [h(Head, { title: props.title })] : []),
-            h(OrielRenderer, { envelope: props.envelope, registry: props.registry }),
-        ];
+        const resolve = (type: string) => (props.registry ?? defaultRegistry()).resolve(type);
+        const needed = [...preloadTree(props.envelope, resolve), ...preloadTree(props.regions, resolve)];
+        let drawn = false;
+
+        return () => {
+            drawn ||= chunksReady(needed);
+
+            return [
+                ...(props.title !== undefined ? [h(Head, { title: props.title })] : []),
+                ...(drawn ? [h(OrielRenderer, { envelope: props.envelope, registry: props.registry })] : []),
+            ];
+        };
     },
 });

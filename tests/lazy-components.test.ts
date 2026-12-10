@@ -288,7 +288,7 @@ describe("the default registry", () => {
             expect((registry.resolve(type) as { name?: string }).name, type).toBe("OrielLazy");
         }
 
-        expect((registry.resolve("text-input") as { name?: string }).name).not.toBe("OrielLazy");
+        expect((registry.resolve("text") as { name?: string }).name).not.toBe("OrielLazy");
     });
 
     it("leaves only the rich editor, whose chunk carries Tiptap, out of the paint time preload", () => {
@@ -308,7 +308,7 @@ describe("the rich editor's placeholder", () => {
     ])("draws the editor's toolbar, button for button, with %s", async (_, extra) => {
         const node: OrielNode = { type: "rich-editor", props: { name: "body", label: "Body", ...extra } };
         const state = lazyState(createDefaultRegistry().resolve("rich-editor"))!;
-        const placeholder = mount(defineComponent({ setup: () => () => state.placeholder(node) }), { attachTo: document.body });
+        const placeholder = mount(defineComponent({ setup: () => () => state.placeholder(node, () => []) }), { attachTo: document.body });
         const editor = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
         await flushPromises();
 
@@ -328,7 +328,7 @@ describe("the rule builder's placeholder", () => {
     it("draws the empty note's line and the add buttons' row the empty builder draws, a gap apart", async () => {
         const node: OrielNode = { type: "rule-builder", props: { name: "rules", label: "Rules", constraints: [] } };
         const state = lazyState(createDefaultRegistry().resolve("rule-builder"))!;
-        const placeholder = mount(defineComponent({ setup: () => () => state.placeholder(node) }), { attachTo: document.body });
+        const placeholder = mount(defineComponent({ setup: () => () => state.placeholder(node, () => []) }), { attachTo: document.body });
         const builder = mount(OrielNodeRenderer, { props: { node }, attachTo: document.body });
         await flushPromises();
 

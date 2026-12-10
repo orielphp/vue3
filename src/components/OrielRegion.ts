@@ -2,10 +2,12 @@ import { computed, defineComponent, Fragment, h, inject, onUnmounted, provide, r
 import { usePage, WhenVisible } from "@inertiajs/vue3";
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
 import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
+import { chunksReady, preloadTree } from "@/lib/lazyComponent";
 import { orielShared } from "@/lib/orielShared";
 import { isDev, type OrielNode } from "@/protocol";
 import OrielRegionError from "@/components/region/OrielRegionError.vue";
 import OrielRegionSkeleton, { type OrielRegionSkeletonShape } from "@/components/region/OrielRegionSkeleton.vue";
+import { defaultRegistry, registryKey } from "@/registry";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 
 /**
@@ -66,6 +68,7 @@ export default defineComponent({
     },
     setup(props) {
         const regions = inject(orielRegionsKey, undefined);
+        const injectedRegistry = inject(registryKey, undefined);
         const page = usePage();
 
         provide(orielRegionNameKey, props.name);
@@ -75,16 +78,17 @@ export default defineComponent({
         // The content last drawn, with the page it was drawn on. Inertia keeps this instance across
         // a preserveState visit, whichever page answers, so the page is compared before it is kept.
         let kept: { nodes: OrielNode[]; component: string; path: string } | undefined;
+        // The family chunks the arrived content carries: it stays unarrived, so the skeleton or the
+        // kept content stays, until they land (ADR-0175).
+        let needed: ReturnType<typeof preloadTree> = [];
         const pagePath = (): string => new URL(page.url, window.location.href).pathname;
 
         if (props.deferred !== undefined) {
-            // Sync, so the content a response drops is remembered before the render that finds it gone.
+            // Sync, so the chunks the content needs are known before the render that draws it.
             watch(
                 () => regions?.value[props.name],
                 (nodes) => {
-                    if (nodes !== undefined) {
-                        kept = { nodes, component: page.component, path: pagePath() };
-                    }
+                    needed = nodes === undefined ? [] : preloadTree(nodes, (type) => (injectedRegistry?.value ?? defaultRegistry()).resolve(type));
                 },
                 { immediate: true, flush: "sync" },
             );
@@ -174,10 +178,17 @@ export default defineComponent({
         }
 
         // An array whenever content is drawn, so arrived and kept content share one parent shape.
+        // Null until the content has arrived and its chunks have.
         function arrived(): VNode[] | null {
             const nodes = regions?.value[props.name];
 
-            return nodes === undefined ? null : [drawn(nodes)];
+            if (nodes === undefined || !chunksReady(needed)) {
+                return null;
+            }
+
+            kept = { nodes, component: page.component, path: pagePath() };
+
+            return [drawn(nodes)];
         }
 
         function failure(): VNode {
@@ -199,8 +210,14 @@ export default defineComponent({
                 }
 
                 if (members !== undefined) {
+                    const content = arrived();
+
+                    if (content !== null) {
+                        return content;
+                    }
+
                     if (regions?.value[props.name] !== undefined) {
-                        return arrived();
+                        return placeholder();
                     }
 
                     if (members.value[0] !== path.value) {
@@ -214,7 +231,7 @@ export default defineComponent({
                 return h(
                     WhenVisible,
                     { data: members?.value ?? path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } },
-                    { default: arrived, fallback: placeholder },
+                    { default: () => arrived() ?? placeholder(), fallback: placeholder },
                 );
             }
 

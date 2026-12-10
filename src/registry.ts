@@ -4,28 +4,16 @@ import OrielActionGroup from "@/components/OrielActionGroup.vue";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielChart from "@/components/OrielChart.vue";
 import OrielAccountWidget from "@/components/OrielAccountWidget.vue";
-import OrielCheckbox from "@/components/OrielCheckbox.vue";
-import OrielCheckboxList from "@/components/OrielCheckboxList.vue";
 import OrielCodeEntry from "@/components/OrielCodeEntry.vue";
 import OrielColorEntry from "@/components/OrielColorEntry.vue";
-import OrielCurrency from "@/components/OrielCurrency.vue";
-import OrielHidden from "@/components/OrielHidden.vue";
 import OrielFieldset from "@/components/OrielFieldset.vue";
-import OrielFusedGroup from "@/components/OrielFusedGroup.vue";
 import OrielFlex from "@/components/OrielFlex.vue";
-import OrielForm from "@/components/OrielForm.vue";
 import OrielGrid from "@/components/OrielGrid.vue";
 import OrielHeading from "@/components/OrielHeading.vue";
 import OrielIconEntry from "@/components/OrielIconEntry.vue";
 import OrielImageEntry from "@/components/OrielImageEntry.vue";
 import OrielInfolist from "@/components/OrielInfolist.vue";
-import OrielKeyValue from "@/components/OrielKeyValue.vue";
-import OrielRepeater from "@/components/OrielRepeater.vue";
-import OrielRepeaterItem from "@/components/OrielRepeaterItem.vue";
 import OrielKeyValueEntry from "@/components/OrielKeyValueEntry.vue";
-import OrielPhone from "@/components/OrielPhone.vue";
-import OrielRadio from "@/components/OrielRadio.vue";
-import OrielToggleButtons from "@/components/OrielToggleButtons.vue";
 import OrielRepeatableEntry from "@/components/OrielRepeatableEntry.vue";
 import OrielCallout from "@/components/OrielCallout.vue";
 import OrielSubNavigation from "@/components/OrielSubNavigation.vue";
@@ -34,34 +22,59 @@ import OrielIcon from "@/components/OrielIcon.vue";
 import OrielImage from "@/components/OrielImage.vue";
 import OrielUnorderedList from "@/components/OrielUnorderedList.vue";
 import OrielSection from "@/components/OrielSection.vue";
-import OrielSelect from "@/components/OrielSelect.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
-import OrielWizard from "@/components/OrielWizard.vue";
-import OrielFileUpload from "@/components/OrielFileUpload.vue";
-import OrielTagsInput from "@/components/OrielTagsInput.vue";
 import OrielRegion from "@/components/OrielRegion";
 import OrielStack from "@/components/OrielStack.vue";
 import OrielStat from "@/components/OrielStat.vue";
-import OrielTable from "@/components/OrielTable.vue";
 import OrielText from "@/components/OrielText.vue";
-import OrielMarkdownEditor from "@/components/OrielMarkdownEditor.vue";
-import OrielSlider from "@/components/OrielSlider.vue";
 import { sliderSeed, type SliderConfig } from "@/lib/slider";
-import OrielTextarea from "@/components/OrielTextarea.vue";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
-import OrielBuilder from "@/components/OrielBuilder.vue";
-import OrielBuilderItem from "@/components/OrielBuilderItem.vue";
-import OrielTextInput from "@/components/OrielTextInput.vue";
-import OrielToggle from "@/components/OrielToggle.vue";
 import { expandedItems, rowFromNodes, simpleRowValue } from "@/lib/itemFields";
-import { lazyComponent } from "@/lib/lazyComponent";
-import { lineFieldPlaceholder, richEditorPlaceholder, ruleBuilderPlaceholder } from "@/components/OrielLazyPlaceholders";
+import { lazyComponent, lazyFamily } from "@/lib/lazyComponent";
+import { containerPlaceholder, formPlaceholder, lineFieldPlaceholder, richEditorPlaceholder, ruleBuilderPlaceholder, tablePlaceholder } from "@/components/OrielLazyPlaceholders";
 import type { OrielNode } from "./protocol";
 
 /*
- * The components a page pays for only when its tree carries them: the heaviest adapters
- * whose final box their props predict, each in its own chunk with a placeholder of that box. Module
- * level, so every registry shares one load.
+ * The components a page pays for only when its tree carries them, module level so every registry
+ * shares one load (ADR-0175).
+ *
+ * Two families, each one chunk: the table, and the form with every field, the wizard, the builder
+ * and the repeater. A tree that carries a member holds its draw until the chunk lands, so these
+ * placeholders show only past the bound or after a failed load.
+ */
+const tableFamily = lazyFamily(() => import("@/families/table"));
+const formFamily = lazyFamily(() => import("@/families/form"));
+
+const OrielTable = tableFamily("OrielTable", tablePlaceholder());
+// Exported for the modal, which draws a form around its fields without a node. Typed as the form it
+// draws, which receives every prop through the wrapper.
+export const OrielForm = formFamily("OrielForm", formPlaceholder()) as typeof import("@/components/OrielForm.vue").default;
+const OrielTextInput = formFamily("OrielTextInput", lineFieldPlaceholder());
+const OrielTextarea = formFamily("OrielTextarea", lineFieldPlaceholder("h-16"));
+const OrielMarkdownEditor = formFamily("OrielMarkdownEditor", lineFieldPlaceholder("h-48"));
+const OrielSelect = formFamily("OrielSelect", lineFieldPlaceholder());
+const OrielCheckbox = formFamily("OrielCheckbox", lineFieldPlaceholder("h-5"));
+const OrielToggle = formFamily("OrielToggle", lineFieldPlaceholder("h-5"));
+const OrielCurrency = formFamily("OrielCurrency", lineFieldPlaceholder());
+const OrielPhone = formFamily("OrielPhone", lineFieldPlaceholder());
+const OrielHidden = formFamily("OrielHidden", () => null);
+const OrielRadio = formFamily("OrielRadio", lineFieldPlaceholder());
+const OrielToggleButtons = formFamily("OrielToggleButtons", lineFieldPlaceholder());
+const OrielCheckboxList = formFamily("OrielCheckboxList", lineFieldPlaceholder());
+const OrielFileUpload = formFamily("OrielFileUpload", lineFieldPlaceholder("h-24"));
+const OrielTagsInput = formFamily("OrielTagsInput", lineFieldPlaceholder());
+const OrielSlider = formFamily("OrielSlider", lineFieldPlaceholder());
+const OrielKeyValue = formFamily("OrielKeyValue", lineFieldPlaceholder("h-16"));
+const OrielRepeater = formFamily("OrielRepeater", containerPlaceholder(true));
+const OrielRepeaterItem = formFamily("OrielRepeaterItem", containerPlaceholder());
+const OrielBuilder = formFamily("OrielBuilder", containerPlaceholder(true));
+const OrielBuilderItem = formFamily("OrielBuilderItem", containerPlaceholder());
+const OrielWizard = formFamily("OrielWizard", containerPlaceholder());
+const OrielFusedGroup = formFamily("OrielFusedGroup", containerPlaceholder(true));
+
+/*
+ * The heaviest adapters whose final box their props predict, each in its own chunk with a
+ * placeholder of that box, drawn at once and never held for.
  */
 // Lazy, so the entry's static graph never reaches Tiptap. Typed as the editor it draws, which
 // receives every prop through the wrapper.

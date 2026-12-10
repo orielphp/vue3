@@ -27,7 +27,7 @@ import { modalIdentityOf } from "@/lib/reactiveRequest";
 import { substituteOuterRows, substituteRowActionKey, type RowActionNode } from "@/lib/rowActions";
 import { getJson, type NonVisitFailure } from "@/lib/nonVisit";
 import type { OrielNode } from "@/protocol";
-import OrielForm from "./OrielForm.vue";
+import { OrielForm } from "@/registry";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 
 /**

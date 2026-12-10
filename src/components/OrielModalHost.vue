@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
 import { computed, onMounted, watch } from "vue";
+import { chunksReady, preloadTree, type OrielLazyState } from "@/lib/lazyComponent";
+import { defaultRegistry } from "@/registry";
 import { isDev } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { fillOpenModal } from "@/composables/orielParents";
@@ -18,6 +20,39 @@ type OrielEffect = SharedEffect;
 
 const page = usePage();
 const { stack, open, beginClose, beginCloseAll, close, closeAll } = useOrielModals();
+
+// The on demand chunks each open modal's content carries (ADR-0175). A modal is drawn once they
+// have landed, so its content draws once and its open animation is not spent on placeholders. The
+// host sits outside every registry provider, so a modal's content resolves against the default one.
+const needs = new Map<string, OrielLazyState[]>();
+
+watch(
+    () => stack.value.map((modal) => modal.id).join(),
+    () => {
+        const open = new Set(stack.value.map((modal) => modal.id));
+
+        for (const modal of stack.value) {
+            if (!needs.has(modal.id)) {
+                const resolve = (type: string) => defaultRegistry().resolve(type);
+
+                // The modal draws its form around the fields itself, so a modal with any content carries
+                // the form family whatever its fields are (a date picker has a chunk of its own).
+                const form = (modal.node.children?.length ?? 0) > 0 || typeof modal.node.props?.record === "string" ? { type: "form" } : undefined;
+
+                needs.set(modal.id, [...preloadTree(modal.node, resolve), ...preloadTree(modal.mounted, resolve), ...preloadTree(form, resolve)]);
+            }
+        }
+
+        for (const id of needs.keys()) {
+            if (!open.has(id)) {
+                needs.delete(id);
+            }
+        }
+    },
+    { immediate: true, flush: "sync" },
+);
+
+const ready = (id: string): boolean => chunksReady(needs.get(id) ?? []);
 
 // Effects from a non-navigating request arrive inline rather than on the shared prop;
 // concatenating keeps the seen-id dedupe and unknown-type tolerance as one path.
@@ -198,7 +233,7 @@ function drainInline(): void {
 
 <template>
     <OrielModal
-        v-for="modal in stack"
+        v-for="modal in stack.filter((entry) => ready(entry.id))"
         :key="modal.id"
         :node="modal.node"
         :prefill-url="modal.prefillUrl"
