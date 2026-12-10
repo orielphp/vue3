@@ -1,5 +1,5 @@
 import type { PropType } from "vue";
-import { computed, defineComponent, h, provide } from "vue";
+import { computed, defineComponent, h, inject, provide } from "vue";
 import type { OrielEnvelope } from "@/protocol";
 import { SUPPORTED_PROTOCOL, isDev } from "@/protocol";
 import type { OrielRegistry } from "@/registry";
@@ -21,7 +21,10 @@ export default defineComponent({
         },
     },
     setup(props) {
-        provide(registryKey, computed(() => props.registry ?? defaultRegistry()));
+        // An explicit prop, else the registry an `app.use(createOriel())` provided, else the core one.
+        const installed = inject(registryKey, undefined);
+
+        provide(registryKey, computed(() => props.registry ?? installed?.value ?? defaultRegistry()));
 
         return () => {
             if (props.envelope.protocol !== SUPPORTED_PROTOCOL) {

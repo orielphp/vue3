@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
-import { computed, onMounted, watch } from "vue";
+import { computed, inject, onMounted, watch } from "vue";
 import { chunksReady, preloadTree, type OrielLazyState } from "@/lib/lazyComponent";
-import { defaultRegistry } from "@/registry";
+import { defaultRegistry, registryKey } from "@/registry";
 import { isDev } from "@/protocol";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import { fillOpenModal } from "@/composables/orielParents";
@@ -23,7 +23,9 @@ const { stack, open, beginClose, beginCloseAll, close, closeAll } = useOrielModa
 
 // The on demand chunks each open modal's content carries (ADR-0175). A modal is drawn once they
 // have landed, so its content draws once and its open animation is not spent on placeholders. The
-// host sits outside every registry provider, so a modal's content resolves against the default one.
+// host sits outside every OrielRenderer, so a modal's content resolves against the registry the app
+// installed, else the default one.
+const installed = inject(registryKey, undefined);
 const needs = new Map<string, OrielLazyState[]>();
 
 watch(
@@ -33,7 +35,7 @@ watch(
 
         for (const modal of stack.value) {
             if (!needs.has(modal.id)) {
-                const resolve = (type: string) => defaultRegistry().resolve(type);
+                const resolve = (type: string) => (installed?.value ?? defaultRegistry()).resolve(type);
 
                 // The modal draws its form around the fields itself, so a modal with any content carries
                 // the form family whatever its fields are (a date picker has a chunk of its own).

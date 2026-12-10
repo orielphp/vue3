@@ -111,6 +111,11 @@ export function registerIcons(icons: Record<string, Component>): void {
     Object.assign(registry, icons);
 }
 
+/** The component a name is registered to, without the unknown-name warning resolveIcon() gives. */
+export function findIcon(name: string): Component | undefined {
+    return Object.hasOwn(registry, name) ? registry[name] : undefined;
+}
+
 export function resolveIcon(name: string): Component | null {
     // Own names only: a record's icon name must not reach Object.prototype's members.
     if (Object.hasOwn(registry, name)) {

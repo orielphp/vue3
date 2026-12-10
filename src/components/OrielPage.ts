@@ -1,12 +1,12 @@
 import { Head, router, usePage } from "@inertiajs/vue3";
-import { computed, defineComponent, h, onUnmounted, provide, watch, type PropType } from "vue";
+import { computed, defineComponent, h, inject, onUnmounted, provide, watch, type PropType } from "vue";
 import { activateOrielDeferredRegistry, createOrielDeferredRegistry, markOrielVisit, orielDeferredKey } from "@/composables/orielDeferred";
 import { orielEnvelopePropKey, orielRegionsKey } from "@/composables/orielPage";
 import type { OrielEnvelope, OrielNode } from "@/protocol";
 import { fetchFamiliesWhenIdle } from "@/lib/idleFamilies";
 import { chunksReady, preloadTree } from "@/lib/lazyComponent";
 import type { OrielRegistry } from "@/registry";
-import { defaultRegistry } from "@/registry";
+import { defaultRegistry, registryKey } from "@/registry";
 import OrielRenderer from "./OrielRenderer";
 
 /**
@@ -67,7 +67,8 @@ export default defineComponent({
 
         watch(() => page.props, () => deferred.responded());
 
-        const resolve = (type: string) => (props.registry ?? defaultRegistry()).resolve(type);
+        const installed = inject(registryKey, undefined);
+        const resolve = (type: string) => (props.registry ?? installed?.value ?? defaultRegistry()).resolve(type);
         const needed = [...preloadTree(props.envelope, resolve), ...preloadTree(props.regions, resolve)];
         let drawn = false;
         let cancelIdle: (() => void) | undefined;
