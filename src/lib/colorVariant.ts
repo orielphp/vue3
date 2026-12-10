@@ -109,7 +109,12 @@ const SOLID_FILL = ["primary", "success", "warning", "info"];
 export function solidFillColor(badgeColor: string | undefined): string | undefined {
     const fill = badgeColor ?? "primary";
 
-    return SOLID_FILL.includes(fill) ? fill : undefined;
+    if (SOLID_FILL.includes(fill)) {
+        return fill;
+    }
+
+    // An unknown colour draws surfaceColor()'s fallback, the primary fill; a known tinted one has none.
+    return ownEntry(SURFACE_VARIANT, fill) === undefined ? "primary" : undefined;
 }
 
 /**

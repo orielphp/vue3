@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { surfaceColor, textColor } from "@/lib/colorVariant";
+import { colorOnFill, solidFillColor, surfaceColor, textColor } from "@/lib/colorVariant";
 import { consoleSpies } from "./console-guard";
 
 const spies = consoleSpies;
@@ -57,5 +57,23 @@ describe("textColor", () => {
         expect(spies.warn).toHaveBeenCalledOnce();
         expect(spies.warn.mock.calls[0]?.[0]).toContain("chartreuse");
         spies.warn.mockClear();
+    });
+});
+
+describe("solidFillColor", () => {
+    it("names the colour a badge fills solid, and none for a tinted or neutral one", () => {
+        expect(solidFillColor(undefined)).toBe("primary");
+        expect(solidFillColor("success")).toBe("success");
+        expect(solidFillColor("gray")).toBeUndefined();
+        expect(solidFillColor("danger")).toBeUndefined();
+    });
+
+    it("agrees with surfaceColor for an unknown colour: the badge draws the primary fill, so a primary glyph inherits", () => {
+        expect(surfaceColor("teal", "badge")).toEqual({ variant: "default", class: "" });
+        expect(spies.warn).toHaveBeenCalledOnce();
+        spies.warn.mockClear();
+        expect(solidFillColor("teal")).toBe("primary");
+        expect(colorOnFill("primary", solidFillColor("teal"))).toBeUndefined();
+        expect(solidFillColor("constructor")).toBe("primary");
     });
 });

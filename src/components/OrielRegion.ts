@@ -34,8 +34,9 @@ import OrielNodeRenderer from "./OrielNodeRenderer";
  *
  * A deferred region that has drawn content keeps it while a visit to the same page (same
  * component, same path) answers without the region's prop, as a filter change does, and swaps when
- * the new content arrives (ADR-0070 amendment, 2026-12-10). It is marked busy meanwhile, and a
- * failed reload shows the failure state, never the kept content.
+ * the new content arrives (ADR-0070 amendment, 2026-12-10). It is marked busy meanwhile. A reload
+ * that fails shows the failure state; one the user cancelled, or a visit that does not ask for this
+ * region again interrupted, leaves the kept content on screen.
  */
 /**
  * Each page's lazy widget bands, their region paths in document order while mounted. Per page, since
