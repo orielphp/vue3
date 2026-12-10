@@ -54,7 +54,7 @@ describe("a colour painting text", () => {
     it.each([false, true])("clears 4.5 to 1 on a card, a popover and the page for every colour (dark %s)", (dark) => {
         const values = palette(dark);
 
-        for (const color of ["gray", "danger", "success", "warning", "info"]) {
+        for (const color of ["primary", "gray", "danger", "success", "warning", "info"]) {
             const token = textColor(color, "text").replace(/!$/, "").slice("text-".length);
 
             for (const surface of ["card", "popover", "background"]) {

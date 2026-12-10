@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import OrielAction from "@/components/OrielAction.vue";
-import { textColor } from "@/lib/colorVariant";
+import { textColorInheritingPrimary } from "@/lib/colorVariant";
 import { orielOuterRowsKey, type RowActionNode, substituteRowActionKey } from "@/lib/rowActions";
 
 /**
@@ -41,7 +41,7 @@ const CELL_ACTION_BASE =
  */
 // A primary (default) action keeps the cell's own text colour, as v5 draws a column action's content: the default variant's text-primary-foreground is meant for its solid fill.
 const cellActionClass = computed<string>(
-    () => `${CELL_ACTION_BASE} ${textColor(props.action.props?.color as string | undefined, "cell action") || "text-inherit"}`,
+    () => `${CELL_ACTION_BASE} ${textColorInheritingPrimary(props.action.props?.color as string | undefined, "cell action") || "text-inherit"}`,
 );
 </script>
 

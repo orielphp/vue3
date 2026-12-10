@@ -10,7 +10,7 @@ import { ownEntry } from "@/lib/ownEntry";
 import { stringifyJson } from "@/lib/json";
 import { orielShared, type SharedNotification } from "@/lib/orielShared";
 import { forgetClosedNotifications, shouldShowNotification } from "@/lib/notifications";
-import { textColor } from "@/lib/colorVariant";
+import { textColor, textColorInheritingPrimary } from "@/lib/colorVariant";
 import OrielToastActions from "@/components/toast/OrielToastActions.vue";
 
 // This package ships class names only, so vue-sonner's structural stylesheet is not bundled; the
@@ -121,8 +121,10 @@ function iconFor(notification: OrielNotification): (() => unknown) | undefined {
     }
 
     // iconColor defaults to the status colour, v5's getBaseIconColor() ?? getStatus(); an unset
-    // status leaves it inherited.
-    const colour = textColor(notification.iconColor ?? notification.status, "notification icon");
+    // status leaves it inherited. A status toast is a solid fill, where an explicit primary
+    // inherits as ADR-0035 has an in-toast action do; a plain toast draws the primary token.
+    const resolve = notification.status === undefined ? textColor : textColorInheritingPrimary;
+    const colour = resolve(notification.iconColor ?? notification.status, "notification icon");
 
     return () => h(component, { class: ["size-4", colour] });
 }

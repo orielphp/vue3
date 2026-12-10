@@ -8,7 +8,7 @@ import { resolveBulkPrefillUrl, useOrielModals } from "@/composables/orielModals
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { triggerSizeClass } from "@/lib/actionTrigger";
 import { cn } from "@/lib/utils";
-import { surfaceColor, textColor } from "@/lib/colorVariant";
+import { surfaceColor, textColorInheritingPrimary } from "@/lib/colorVariant";
 import { confirmDialogProps } from "@/lib/confirmDialog";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
@@ -39,7 +39,7 @@ const iconOnly = computed(() => actionProps.value.variant === "iconButton");
 const icon = computed(() => (actionProps.value.icon === undefined ? null : resolveIcon(actionProps.value.icon)));
 const iconAfter = computed(() => actionProps.value.iconPosition === "after" && !iconOnly.value);
 const tooltip = computed(() => actionProps.value.tooltip ?? (iconOnly.value ? label.value : undefined));
-const triggerSurface = computed(() => (iconOnly.value ? { variant: "ghost" as const, class: textColor(actionProps.value.color, "action") } : surface.value));
+const triggerSurface = computed(() => (iconOnly.value ? { variant: "ghost" as const, class: textColorInheritingPrimary(actionProps.value.color, "action") } : surface.value));
 const buttonClass = computed(() => cn(triggerSurface.value.class, triggerSizeClass(actionProps.value.size, iconOnly.value)));
 
 const confirmProps = computed(() => confirmDialogProps(props.node, { count: props.count }));

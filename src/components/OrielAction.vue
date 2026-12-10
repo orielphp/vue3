@@ -24,7 +24,7 @@ import { useOrielMount } from "@/composables/orielMount";
 import { orielParentKey } from "@/composables/orielParents";
 import type { OrielNode } from "@/protocol";
 import { triggerSizeClass } from "@/lib/actionTrigger";
-import { outlinedSurface, surfaceColor, textColor } from "@/lib/colorVariant";
+import { outlinedSurface, surfaceColor, textColorInheritingPrimary } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { confirmationSlots, type RowActionNode } from "@/lib/rowActions";
 import OrielActionTooltip from "@/components/actions/OrielActionTooltip.vue";
@@ -117,7 +117,7 @@ const badgeSurface = computed(() => surfaceColor(actionProps.value.badgeColor, "
 // An icon button is a coloured glyph on no fill, as v5's is; its confirmation keeps the colour's
 // surface.
 const triggerSurface = computed(() =>
-    actionProps.value.variant === "iconButton" ? { variant: "ghost" as const, class: textColor(actionProps.value.color, "action") } : surface.value,
+    actionProps.value.variant === "iconButton" ? { variant: "ghost" as const, class: textColorInheritingPrimary(actionProps.value.color, "action") } : surface.value,
 );
 
 // The icon is decorative beside the label. An icon button draws it alone and keeps the label as

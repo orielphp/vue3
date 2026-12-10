@@ -39,12 +39,12 @@ describe("surfaceColor", () => {
 });
 
 describe("textColor", () => {
-    it("inherits (no class) for an unset color and for primary", () => {
+    it("inherits (no class) for an unset color", () => {
         expect(textColor(undefined, "text")).toBe("");
-        expect(textColor("primary", "text")).toBe("");
     });
 
     it("maps colors to foreground utilities", () => {
+        expect(textColor("primary", "text")).toBe("text-primary");
         expect(textColor("gray", "text")).toBe("text-muted-foreground");
         expect(textColor("danger", "text")).toBe("text-destructive");
         expect(textColor("success", "text")).toBe("text-success");

@@ -29,10 +29,11 @@ const SURFACE_CLASS: Record<string, string> = {
 };
 
 /**
- * A colour name to a foreground utility. An unset color and `primary` inherit (a badge label takes
- * the variant's foreground); the rest map to a semantic text token.
+ * A colour name to a foreground utility. An unset color inherits (a badge label takes the
+ * variant's foreground); an explicit name, `primary` included, maps to its text token.
  */
 const TEXT_CLASS: Record<string, string> = {
+    primary: "text-primary",
     gray: "text-muted-foreground",
     danger: "text-destructive",
     success: "text-success",
@@ -84,7 +85,7 @@ export function surfaceColor(color: string | undefined, context: string): Surfac
  * The outlined treatment, applied over a resolved surface. v5's outlined button keeps its colour
  * and only the fill goes. This design system's `outline` variant is colour-neutral, so the colour
  * is reapplied as a foreground class, or a danger action would turn grey. `primary` inherits,
- * since the outline variant's foreground already is it.
+ * as on every action: it is the action's default look, not a colour to draw.
  */
 export function outlinedSurface(color: string | undefined, resolved: SurfaceColor): SurfaceColor {
     // A link is not a surface to outline, and v5 tolerates the pairing rather
@@ -93,15 +94,15 @@ export function outlinedSurface(color: string | undefined, resolved: SurfaceColo
         return resolved;
     }
 
-    return { variant: "outline", class: textColorClass(color) };
+    return { variant: "outline", class: color === "primary" ? "" : textColorClass(color) };
 }
 
 /**
- * Resolves a wire color for text to a foreground utility. An unset color and `primary` inherit (no
- * class). An unknown string inherits with a dev-mode warning.
+ * Resolves a wire color for text to a foreground utility. An unset color inherits (no class); an
+ * explicit `primary` draws the primary token. An unknown string inherits with a dev-mode warning.
  */
 export function textColor(color: string | undefined, context: string): string {
-    if (color === undefined || color === "primary") {
+    if (color === undefined) {
         return "";
     }
 
@@ -116,6 +117,15 @@ export function textColor(color: string | undefined, context: string): string {
     }
 
     return "";
+}
+
+/**
+ * textColor() where `primary` is the default look and not a colour to draw: an action's glyph or
+ * link text (core omits `primary` from an action, so an explicit one cannot be told from the
+ * default), and an icon on a solid status surface (ADR-0035, where text-primary fails contrast).
+ */
+export function textColorInheritingPrimary(color: string | undefined, context: string): string {
+    return color === "primary" ? "" : textColor(color, context);
 }
 
 /**
