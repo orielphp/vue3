@@ -30,8 +30,7 @@ import OrielText from "@/components/OrielText.vue";
 import { sliderSeed, type SliderConfig } from "@/lib/slider";
 import OrielTextEntry from "@/components/OrielTextEntry.vue";
 import { expandedItems, rowFromNodes, simpleRowValue } from "@/lib/itemFields";
-import { startAnnouncedFamilies } from "@/lib/announcedFamilies";
-import { lazyComponent, lazyFamily, lazyState } from "@/lib/lazyComponent";
+import { lazyComponent, lazyFamily } from "@/lib/lazyComponent";
 import { containerPlaceholder, formPlaceholder, lineFieldPlaceholder, richEditorPlaceholder, ruleBuilderPlaceholder, tablePlaceholder } from "@/components/OrielLazyPlaceholders";
 import type { OrielNode } from "./protocol";
 
@@ -72,8 +71,6 @@ const OrielBuilder = formFamily("OrielBuilder", containerPlaceholder(true));
 const OrielBuilderItem = formFamily("OrielBuilderItem", containerPlaceholder());
 const OrielWizard = formFamily("OrielWizard", containerPlaceholder());
 const OrielFusedGroup = formFamily("OrielFusedGroup", containerPlaceholder(true));
-
-startAnnouncedFamilies({ table: lazyState(OrielTable), form: lazyState(OrielForm) });
 
 /*
  * The heaviest adapters whose final box their props predict, each in its own chunk with a
