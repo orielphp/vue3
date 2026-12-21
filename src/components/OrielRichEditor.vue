@@ -776,7 +776,7 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
           The field-level class distinguishes this editor's toolbar from the markdown editor's on
           one page, since both are named "Formatting".
         -->
-        <div class="oriel-rich-field relative flex flex-col" :style="stickyStyle">
+        <div v-bind="extraAttributes" class="oriel-rich-field relative flex flex-col" :style="stickyStyle">
             <!--
               The toolbar's own wrapper carries the sticky position and an opaque background: the
               toolbar paints a translucent one, which would show the text scrolling beneath it.

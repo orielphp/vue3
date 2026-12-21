@@ -2,6 +2,7 @@
 import { computed, useId } from "vue";
 import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import OrielControlBox from "@/components/fields/OrielControlBox.vue";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrielField } from "@/composables/orielForm";
 import type { OrielNode } from "@/protocol";
@@ -48,23 +49,25 @@ const textareaStyle = computed(() =>
         :autofocus="autofocus"
     >
         <template #control="{ describedBy }">
-            <Textarea
-                :id="id"
-                v-model="model"
-                :placeholder="placeholder"
-                :disabled="disabled"
-                :rows="rows"
-                :maxlength="maxLength"
-                :minlength="minLength"
-                :autocomplete="autocomplete"
-                :class="textareaClass"
-                :style="textareaStyle"
-                :aria-required="required || undefined"
-                :aria-invalid="error ? true : undefined"
-                :aria-describedby="describedBy"
-                v-bind="extraInputAttributes"
-                @blur="blurred()"
-            />
+            <OrielControlBox :extra-attributes="extraAttributes">
+                <Textarea
+                    :id="id"
+                    v-model="model"
+                    :placeholder="placeholder"
+                    :disabled="disabled"
+                    :rows="rows"
+                    :maxlength="maxLength"
+                    :minlength="minLength"
+                    :autocomplete="autocomplete"
+                    :class="textareaClass"
+                    :style="textareaStyle"
+                    :aria-required="required || undefined"
+                    :aria-invalid="error ? true : undefined"
+                    :aria-describedby="describedBy"
+                    v-bind="extraInputAttributes"
+                    @blur="blurred()"
+                />
+            </OrielControlBox>
         </template>
     </OrielFieldFrame>
 </template>

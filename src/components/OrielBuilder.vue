@@ -10,6 +10,7 @@ import OrielBuilderPicker from "@/components/builder/OrielBuilderPicker.vue";
 import OrielItemActions from "@/components/items/OrielItemActions.vue";
 import OrielItemReorder from "@/components/items/OrielItemReorder.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import OrielControlBox from "@/components/fields/OrielControlBox.vue";
 import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, type ItemActionOverrides, useItemCollection } from "@/composables/orielItemCollection";
@@ -401,6 +402,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
         :errors="displayErrors"
     >
         <template #control>
+        <OrielControlBox :extra-attributes="extraAttributes">
         <!--
           `text-foreground` is load-bearing: the Field above carries
           `data-[invalid=true]:text-destructive`, and a field enclosing other Fields would
@@ -617,6 +619,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                 @confirm="confirm"
             />
         </AlertDialog>
+        </OrielControlBox>
         </template>
     </OrielFieldFrame>
 </template>

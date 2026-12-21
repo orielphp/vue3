@@ -39,6 +39,8 @@ const props = defineProps<{
     disabled?: boolean;
     /** The per-handle name template, `:position of :count`. */
     handleLabel?: string;
+    /** The field's base bag, v5's `extraAttributes()` on the group. */
+    extraAttributes?: Record<string, unknown>;
 }>();
 
 const emit = defineEmits<{
@@ -222,6 +224,7 @@ function onFocusOut(event: FocusEvent): void {
 
 <template>
     <div
+        v-bind="extraAttributes"
         ref="group"
         role="group"
         class="oriel-slider"

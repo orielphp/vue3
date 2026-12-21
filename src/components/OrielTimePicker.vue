@@ -83,6 +83,7 @@ function onUnits(value: string): void {
     >
         <template #control="{ describedBy }">
             <OrielAffixes
+                :extra-attributes="extraAttributes"
                 :slots="node?.slots"
                 :prefix="prefix"
                 :suffix="suffix"

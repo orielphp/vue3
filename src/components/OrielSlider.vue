@@ -62,6 +62,7 @@ function left(): void {
         <template #control="{ describedBy, labelledBy }">
             <OrielSliderControl
                 :config="props"
+                :extra-attributes="extraAttributes"
                 :model-value="model"
                 :labelled-by="labelledBy"
                 :described-by="describedBy"

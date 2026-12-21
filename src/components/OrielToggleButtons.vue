@@ -207,6 +207,7 @@ const gridStyle = computed(() => {
         -->
         <template #control="{ describedBy, labelledBy }">
             <div
+                v-bind="extraAttributes"
                 :role="multiple ? 'group' : 'radiogroup'"
                 :aria-labelledby="labelledBy"
                 :aria-describedby="describedBy"

@@ -715,6 +715,7 @@ const tileRatio = computed(() => (typeof props.itemPanelAspectRatio === "number"
               circle are v5's other shapes.
             -->
             <div
+                v-bind="extraAttributes"
                 class="flex flex-col"
                 :class="isIntegrated ? 'border-input rounded-md border' : 'gap-2'"
                 :data-panel-layout="layout"

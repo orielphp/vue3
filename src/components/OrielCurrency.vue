@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, shallowRef, useId } from "vue";
 import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import OrielControlBox from "@/components/fields/OrielControlBox.vue";
 import { Input } from "@/components/ui/input";
 import { useOrielField } from "@/composables/orielForm";
 
@@ -126,40 +127,42 @@ const CurrencyControl = defineAsyncComponent({
         :control-id="id"
     >
         <template #control="{ describedBy }">
-            <Input
-                v-if="unavailable"
-                :id="id"
-                v-model="model"
-                data-slot="currency-fallback"
-                :disabled="disabled"
-                :aria-required="required || undefined"
-                :aria-invalid="error ? true : undefined"
-                :aria-describedby="describedBy"
-                inputmode="decimal"
-                @blur="onBlur"
-            />
-            <Suspense v-else>
-                <CurrencyControl
+            <OrielControlBox :extra-attributes="extraAttributes">
+                <Input
+                    v-if="unavailable"
                     :id="id"
-                    :model-value="numberValue"
-                    :options="options"
+                    v-model="model"
+                    data-slot="currency-fallback"
                     :disabled="disabled"
-                    :required="required"
-                    :invalid="error ? true : false"
+                    :aria-required="required || undefined"
+                    :aria-invalid="error ? true : undefined"
                     :aria-describedby="describedBy"
-                    @update:model-value="onControlUpdate"
+                    inputmode="decimal"
                     @blur="onBlur"
                 />
-                <template #fallback>
-                    <Input
+                <Suspense v-else>
+                    <CurrencyControl
                         :id="id"
-                        :model-value="model"
+                        :model-value="numberValue"
+                        :options="options"
                         :disabled="disabled"
-                        inputmode="decimal"
-                        readonly
+                        :required="required"
+                        :invalid="error ? true : false"
+                        :aria-describedby="describedBy"
+                        @update:model-value="onControlUpdate"
+                        @blur="onBlur"
                     />
-                </template>
-            </Suspense>
+                    <template #fallback>
+                        <Input
+                            :id="id"
+                            :model-value="model"
+                            :disabled="disabled"
+                            inputmode="decimal"
+                            readonly
+                        />
+                    </template>
+                </Suspense>
+            </OrielControlBox>
         </template>
     </OrielFieldFrame>
 </template>

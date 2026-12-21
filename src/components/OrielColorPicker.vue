@@ -81,6 +81,7 @@ function onSwatch(event: Event): void {
     >
         <template #control="{ describedBy }">
             <OrielAffixes
+                :extra-attributes="extraAttributes"
                 :slots="node?.slots"
                 :prefix="prefix"
                 :suffix="suffix"

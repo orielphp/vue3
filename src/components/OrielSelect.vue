@@ -530,6 +530,7 @@ const throttledLabel = computed(() => orielErrorMessages().throttled);
           is the only flex child and its geometry is unchanged.
         -->
         <OrielAffixes
+            :extra-attributes="extraAttributes"
             :slots="node?.slots"
             :prefix="prefix"
             :suffix="suffix"

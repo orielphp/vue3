@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {useId} from "vue";
-import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
+import { baseThenInput, frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -54,6 +54,7 @@ function describe(value: string | number | bigint): string | undefined {
         -->
         <template #control="{ describedBy, labelledBy }">
             <RadioGroup
+                v-bind="baseThenInput(extraAttributes)"
                 v-model="model"
                 :aria-labelledby="labelledBy"
                 :aria-invalid="error ? true : undefined"

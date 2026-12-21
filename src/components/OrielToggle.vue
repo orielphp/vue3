@@ -2,7 +2,7 @@
 import { computed, useId } from "vue";
 import { Switch } from "@/components/ui/switch";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
-import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
+import { baseThenInput, frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { useOrielField } from "@/composables/orielForm";
 import { switchThumbIcon, switchTrackStyle } from "@/lib/switchAppearance";
 import type { OrielNode } from "@/protocol";
@@ -44,6 +44,7 @@ const trackStyle = computed(() => switchTrackStyle(Boolean(model.value), props))
     >
         <template #control="{ describedBy }">
             <Switch
+                v-bind="baseThenInput(extraAttributes)"
                 :id="id"
                 v-model="model"
                 :disabled="disabled"

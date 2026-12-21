@@ -161,7 +161,7 @@ function onBlur(): void {
         :control-id="id"
     >
         <template #control="{ describedBy }">
-            <div class="flex min-w-0 items-center gap-2" data-slot="phone-controls">
+            <div v-bind="extraAttributes" class="flex min-w-0 items-center gap-2" data-slot="phone-controls">
                 <!--
                   The width is capped rather than left to the content. The vendored wrapper is
                   `w-fit`, so an unconstrained select sizes to its widest option ("South Georgia &

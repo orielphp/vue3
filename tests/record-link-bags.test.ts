@@ -93,3 +93,25 @@ describe("a table's record link bag", () => {
         expect(wrapper.findAll('a[data-slot="table-row-link"][data-testid="open-record"]')).toHaveLength(2);
     });
 });
+
+describe("a row's own record link bag", () => {
+    const rows = ROWS.map((row) => ({ ...row, _linkAttributes: { "data-testid": `open-${row._key}`, class: "row-class", "data-slot": "stolen" } }));
+
+    it("reaches that row's anchor alone, its own data-slot kept", () => {
+        const wrapper = table({ rows });
+
+        expect(wrapper.findAll("a[data-testid='open-1']")).toHaveLength(1);
+        expect(wrapper.findAll("a[data-testid='open-2']")).toHaveLength(1);
+        expect(wrapper.get("a[data-testid='open-1']").classes()).toContain("row-class");
+        expect(wrapper.findAll('a[data-slot="table-row-link"]')).toHaveLength(2);
+        expect(wrapper.findAll('a[data-slot="stolen"]')).toHaveLength(0);
+    });
+
+    it("leaves the table's own bag for a row that carries none, and draws nothing extra", () => {
+        const wrapper = table({ rows: [rows[0], ROWS[1]], extraRecordLinkAttributes: { "data-table": "yes" } });
+
+        expect(wrapper.get("a[data-testid='open-1']").attributes("data-table")).toBeUndefined();
+        expect(wrapper.findAll("a[data-table='yes']")).toHaveLength(1);
+        expect(table().find("a[data-testid]").exists()).toBe(false);
+    });
+});

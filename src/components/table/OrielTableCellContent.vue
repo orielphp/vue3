@@ -101,7 +101,7 @@ function cellAriaLabel(): string {
         :target="openInNewTab ? '_blank' : undefined"
         :rel="openInNewTab ? 'noopener noreferrer' : undefined"
         :aria-label="isBlank(row[column.key]) ? row._label : undefined"
-        v-bind="recordLinkAttributes"
+        v-bind="row._linkAttributes ?? recordLinkAttributes"
         data-slot="table-row-link"
         @click="onRecordLinkClick($event, recordUrl(row))"
     ><OrielTableContentBag :bag="contentBag"><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></OrielTableContentBag></a>

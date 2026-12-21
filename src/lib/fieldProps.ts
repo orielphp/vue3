@@ -1,3 +1,4 @@
+import { mergeProps } from "vue";
 import type { OrielNode } from "@/protocol";
 
 /**
@@ -33,6 +34,13 @@ export interface OrielFieldProps {
      * declared here for the same reason as `hint`.
      */
     extraFieldWrapperAttributes?: Record<string, unknown>;
+    /**
+     * v5's base `extraAttributes()`, on the element v5 gives it for each field type (the input
+     * wrapper, the group, the control itself). Raw, like the others. Each adapter binds it ahead of
+     * its own attributes, so the adapter's `data-slot`, `id`, `name`, `dir` and ARIA win and only
+     * `class`, `style` and handlers layer.
+     */
+    extraAttributes?: Record<string, unknown>;
     /**
      * Author-supplied attributes on the field's own control, sent by the field types v5 gives the
      * setter. Raw, like the wrapper bag. Each adapter binds it on its control after its own
@@ -74,4 +82,19 @@ export function frameProps(props: OrielFieldProps & { node?: OrielNode }) {
         extraFieldWrapperAttributes: props.extraFieldWrapperAttributes,
         slots: props.node?.slots,
     };
+}
+
+/** The attributes a control owns; the base bag never sets them, so the control stays named and reachable. */
+const OWN_KEYS = new Set(["id", "name", "dir", "role", "data-slot", "aria-label", "aria-labelledby", "aria-describedby", "aria-invalid", "aria-required", "aria-checked"]);
+
+/**
+ * v5 merges the base and input bags on one element for a checkbox and the rule builder: the base
+ * first, the input bag after it, so the input bag keeps its right to override. A single
+ * `v-bind` carries both, since Vue refuses two on one element, so the base bag loses the keys the
+ * control owns here instead of by position.
+ */
+export function baseThenInput(base?: Record<string, unknown>, input?: Record<string, unknown>) {
+    const kept = Object.fromEntries(Object.entries(base ?? {}).filter(([key]) => !OWN_KEYS.has(key)));
+
+    return mergeProps(kept, input ?? {});
 }

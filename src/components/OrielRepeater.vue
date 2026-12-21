@@ -9,6 +9,7 @@ import OrielConfirmDialog from "@/components/OrielConfirmDialog.vue";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
+import OrielControlBox from "@/components/fields/OrielControlBox.vue";
 import { orielFormKey } from "@/composables/orielForm";
 import { type ItemConfirmation, useItemConfirmation } from "@/composables/orielItemConfirmation";
 import { type CollectionItem, type ItemActionOverrides, useItemCollection } from "@/composables/orielItemCollection";
@@ -443,6 +444,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
         :errors="displayErrors"
     >
         <template #control>
+        <OrielControlBox :extra-attributes="extraAttributes">
         <!--
           `text-foreground` is load-bearing: the Field puts `data-[invalid=true]:text-destructive`
           on the container, and a repeater is the one Field that encloses other Fields, so every
@@ -729,6 +731,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                 @confirm="confirm"
             />
         </AlertDialog>
+        </OrielControlBox>
         </template>
     </OrielFieldFrame>
 </template>

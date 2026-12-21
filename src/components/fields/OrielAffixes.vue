@@ -31,7 +31,10 @@ import type { OrielNode } from "@/protocol";
  */
 // `inline` is an entry's composition: the affixes follow the value as v5's formatted state reads
 // ("1.0 days") instead of holding the box's edges around a stretched control.
-const props = defineProps<OrielAffixProps & { inline?: boolean; slots?: Record<string, OrielNode[]> }>();
+// `extraAttributes` is the field's base bag, v5's input wrapper. With no affixes the wrapper is not
+// drawn, so a set bag draws a plain box for it to land on; an unset bag draws nothing.
+const props = defineProps<OrielAffixProps & { inline?: boolean; slots?: Record<string, OrielNode[]>; extraAttributes?: Record<string, unknown> }>();
+const bagged = computed(() => props.extraAttributes !== undefined && Object.keys(props.extraAttributes).length > 0);
 
 const prefixActions = computed(() => props.slots?.["prefix-actions"] ?? []);
 const suffixActions = computed(() => props.slots?.["suffix-actions"] ?? []);
@@ -69,9 +72,9 @@ const trailingColor = computed(() => textColor(props.suffixIconColor ?? "gray", 
 </script>
 
 <template>
-    <slot v-if="!affixed" />
+    <slot v-if="!affixed && !bagged" />
 
-    <div v-else data-slot="affixes" class="items-center gap-2" :class="inline ? 'inline-flex max-w-full' : BOX">
+    <div v-else v-bind="affixed ? { ...extraAttributes, 'data-slot': 'affixes' } : extraAttributes" class="items-center gap-2" :class="affixed ? (inline ? 'inline-flex max-w-full' : BOX) : 'w-full min-w-0'">
         <div v-if="hasPrefix" data-slot="affix-prefix-region" :class="inline ? 'contents' : PREFIX_REGION">
             <div v-if="prefixActions.length > 0" data-slot="affix-prefix-actions" class="flex shrink-0 items-center gap-1">
                 <OrielNodeRenderer v-for="(action, index) in prefixActions" :key="action.key ?? index" :node="action" />
@@ -91,7 +94,8 @@ const trailingColor = computed(() => textColor(props.suffixIconColor ?? "gray", 
             />
         </div>
 
-        <div class="min-w-0" :class="{ [CONTENT]: !inline }"><slot /></div>
+        <div v-if="affixed" class="min-w-0" :class="{ [CONTENT]: !inline }"><slot /></div>
+        <slot v-else />
 
         <div v-if="hasSuffix" data-slot="affix-suffix-region" :class="inline ? 'contents' : SUFFIX_REGION">
             <component

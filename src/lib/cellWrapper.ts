@@ -37,6 +37,8 @@ export interface WrappableRow {
     _url?: string;
     /** The row's name, a resource list's record title, for a row link drawn over a blank cell. */
     _label?: string;
+    /** The row's own record link bag, from an `extraRecordLinkAttributes()` closure that reads the record. */
+    _linkAttributes?: Record<string, unknown>;
     /**
      * The keys of the row actions this row hides. Declared explicitly because the columns-layout
      * row reads it, and the index signature's `unknown` would force a cast.

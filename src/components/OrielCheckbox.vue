@@ -3,7 +3,7 @@ import { useId } from "vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useOrielField } from "@/composables/orielForm";
-import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
+import { baseThenInput, frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import type { OrielNode } from "@/protocol";
 
 // inline defaults to true: the wire emits only false. Vue coerces an absent boolean prop to false,
@@ -52,7 +52,7 @@ const { model, error, errors, validate } = useOrielField<boolean>(() => props.na
                 :aria-required="required || undefined"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="describedBy"
-                v-bind="extraInputAttributes"
+                v-bind="baseThenInput(extraAttributes, extraInputAttributes)"
                 @update:model-value="live && validate()"
             />
         </template>

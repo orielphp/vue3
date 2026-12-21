@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielRuleList from "@/components/rulebuilder/OrielRuleList.vue";
 import { useOrielField } from "@/composables/orielForm";
-import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
+import { baseThenInput, frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { flattenSignature } from "@/lib/filterParams";
 import type { OrielNode } from "@/protocol";
 import {
@@ -164,7 +164,7 @@ const incompleteCount = computed(() => incompleteRules(draft.value, constraints.
                 :aria-labelledby="labelledBy"
                 :aria-describedby="describedBy"
                 class="flex flex-col gap-2"
-                v-bind="extraInputAttributes"
+                v-bind="baseThenInput(extraAttributes, extraInputAttributes)"
             >
                 <p v-if="draft.length === 0" class="text-muted-foreground text-sm" data-slot="oriel-rule-builder-empty">
                     {{ tr("empty") }}

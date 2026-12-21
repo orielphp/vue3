@@ -370,7 +370,7 @@ const { attachingLabel, attachmentError, acceptAttribute, onFileChosen } = useEd
               The field-level class distinguishes this editor's toolbar from the rich editor's on
               one page, since both are named "Formatting".
             -->
-            <div class="oriel-markdown-field flex flex-col">
+            <div v-bind="extraAttributes" class="oriel-markdown-field flex flex-col">
                 <div v-if="hasPreview" class="mb-2 flex items-center gap-1">
                     <Button
                         type="button"

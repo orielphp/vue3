@@ -18,11 +18,12 @@ import { useOrielField } from "@/composables/orielForm";
 const props = defineProps<{
     name?: string;
     default?: string | number | boolean | bigint;
+    extraAttributes?: Record<string, unknown>;
 }>();
 
 const { model } = useOrielField<string | number | boolean | bigint>(() => props.name, props.default ?? "");
 </script>
 
 <template>
-    <input type="hidden" :name="name" :value="model">
+    <input v-bind="extraAttributes" type="hidden" :name="name" :value="model">
 </template>

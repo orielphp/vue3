@@ -219,6 +219,7 @@ useRevertingSortable(() => (props.reorderable === true ? rowsContainer.value : n
         -->
         <template #control="{ describedBy, labelledBy }">
             <div
+                v-bind="extraAttributes"
                 role="group"
                 data-slot="key-value"
                 :aria-labelledby="labelledBy"

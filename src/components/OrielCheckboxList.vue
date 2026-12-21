@@ -2,7 +2,7 @@
 import { type Breakpoint, CSS_COLUMNS } from "@/lib/gridClassTables";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 import { computed, ref, useId } from "vue";
-import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
+import { baseThenInput, frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
@@ -222,6 +222,7 @@ function deselectAll(): void {
         </div>
 
         <div
+            v-bind="baseThenInput(extraAttributes)"
             role="group"
             :aria-labelledby="labelledBy"
             :aria-describedby="describedBy"
