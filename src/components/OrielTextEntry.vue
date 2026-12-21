@@ -28,6 +28,8 @@ const props = defineProps<OrielAffixProps & {
     action?: OrielNode;
     /** Forwarded to `OrielEntryFrame`'s `<dl>`; see its doc comment. */
     extraEntryWrapperAttributes?: Record<string, unknown>;
+    /** The base `extraAttributes()`, bound on the frame's value element. */
+    extraAttributes?: Record<string, unknown>;
     badge?: boolean;
     color?: string;
     limit?: number;
@@ -112,6 +114,7 @@ function toggle(): void {
         :url-in-new-tab="urlInNewTab"
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
+        :extra-attributes="extraAttributes"
     >
         <OrielAffixes
             :slots="node?.slots"

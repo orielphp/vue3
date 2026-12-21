@@ -29,6 +29,8 @@ const props = defineProps<{
     action?: OrielNode;
     /** Forwarded to `OrielEntryFrame`'s `<dl>`; see its doc comment. */
     extraEntryWrapperAttributes?: Record<string, unknown>;
+    /** The base `extraAttributes()`, bound on the frame's value element. */
+    extraAttributes?: Record<string, unknown>;
     keyLabel?: string;
     valueLabel?: string;
 }>();
@@ -52,6 +54,7 @@ const rows = computed<KeyValueRow[]>(() => (Array.isArray(props.value) ? (props.
         :url-in-new-tab="urlInNewTab"
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
+        :extra-attributes="extraAttributes"
     >
         <div
             v-if="keyLabel !== undefined || valueLabel !== undefined"

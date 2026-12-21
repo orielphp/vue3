@@ -25,6 +25,8 @@ const props = defineProps<{
     action?: OrielNode;
     /** Forwarded to `OrielEntryFrame`'s `<dl>`; see its doc comment. */
     extraEntryWrapperAttributes?: Record<string, unknown>;
+    /** The base `extraAttributes()`, bound on the frame's value element. */
+    extraAttributes?: Record<string, unknown>;
     circular?: boolean;
     /** v5's square(): with no width set, the width is the height. */
     square?: boolean;
@@ -57,6 +59,7 @@ const blank = computed(() => isBlank(props.value));
         :url-in-new-tab="urlInNewTab"
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
+        :extra-attributes="extraAttributes"
     >
         <OrielTableCell :column="{ key: label, type: 'image', entry: true, circular, square, size, imageWidth, imageHeight, tooltip, extraImgAttributes, stacked, overlap, ring }" :value="value" />
     </OrielEntryFrame>

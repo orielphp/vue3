@@ -47,6 +47,11 @@ const props = withDefaults(
          * `OrielEntryFrame`, so the bag binds here directly.
          */
         extraEntryWrapperAttributes?: Record<string, unknown>;
+        /**
+         * The base `extraAttributes()`: v5's bag on the container that holds the items, which here is
+         * the table presentation's container, the items list or the empty placeholder.
+         */
+        extraAttributes?: Record<string, unknown>;
     }>(),
     { contained: true },
 );
@@ -146,7 +151,7 @@ function headingClass(column: RepeatableTableColumn): string[] {
           An empty collection with no placeholder renders nothing, as a blank leaf entry does; a
           headed table over no rows would be worse than the empty state.
         -->
-        <div v-if="isEmpty() && placeholder !== undefined" :class="['mt-1', ...besideValue]" data-slot="repeatable-entry-placeholder">
+        <div v-if="isEmpty() && placeholder !== undefined" :class="['mt-1', ...besideValue]" data-slot="repeatable-entry-placeholder" v-bind="extraAttributes">
             {{ placeholder }}
         </div>
 
@@ -166,6 +171,7 @@ function headingClass(column: RepeatableTableColumn): string[] {
             data-slot="repeatable-entry-table"
             :class="['mt-1 overflow-hidden rounded-lg border border-border', ...besideValue]"
             :style="gridStyle"
+            v-bind="extraAttributes"
         >
             <div
                 data-slot="repeatable-entry-table-head"
@@ -199,6 +205,7 @@ function headingClass(column: RepeatableTableColumn): string[] {
             v-else-if="!isEmpty()"
             :class="itemsClass"
             data-slot="repeatable-entry-items"
+            v-bind="extraAttributes"
         >
             <slot />
         </div>

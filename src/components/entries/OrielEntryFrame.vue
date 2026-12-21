@@ -46,6 +46,12 @@ const props = defineProps<{
      */
     extraEntryWrapperAttributes?: Record<string, unknown>;
     /**
+     * The base `extraAttributes()`, v5's bag on the element that holds the entry's content, which
+     * is this value element. Bound after the data-slot and the class, so the author's key wins
+     * and `class` concatenates.
+     */
+    extraAttributes?: Record<string, unknown>;
+    /**
      * The node's named slots, carrying v5's eight entry extra-content positions. A Field has ten;
      * an entry has no error message, so the two error positions are absent, as in v5's `Entry`
      * against `Field`.
@@ -97,7 +103,7 @@ const ACTION_TRIGGER_CLASS =
             />
             <OrielNodeRenderer v-for="node in at('below-label')" :key="node.key" :node="node" />
         </dt>
-        <dd data-slot="entry-value" :class="valueClass">
+        <dd data-slot="entry-value" :class="valueClass" v-bind="extraAttributes">
             <OrielNodeRenderer v-for="node in at('above-content')" :key="node.key" :node="node" />
             <OrielNodeRenderer v-for="node in at('before-content')" :key="node.key" :node="node" />
             <!--

@@ -39,6 +39,8 @@ const props = defineProps<{
      * sink is the server-generated `value.html`, unrelated to this author-supplied bag.
      */
     extraEntryWrapperAttributes?: Record<string, unknown>;
+    /** The base `extraAttributes()`, bound on the frame's value element. */
+    extraAttributes?: Record<string, unknown>;
     copyable?: boolean;
     copyMessage?: string;
     copyLabel?: string;
@@ -73,6 +75,7 @@ const clipboard = useOrielClipboard({
         :url-in-new-tab="urlInNewTab"
         :action="action"
         :extra-entry-wrapper-attributes="extraEntryWrapperAttributes"
+        :extra-attributes="extraAttributes"
     >
         <div class="relative" data-slot="code-entry">
             <!--
