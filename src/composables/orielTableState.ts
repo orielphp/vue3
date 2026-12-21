@@ -1,6 +1,6 @@
 import { router } from "@inertiajs/vue3";
 import { useDebounceFn } from "@vueuse/core";
-import { hasInjectionContext, inject, onScopeDispose, ref } from "vue";
+import { hasInjectionContext, inject, onScopeDispose, ref, watch } from "vue";
 import { orielTableSelectKey } from "./orielTableSelect";
 import { type FilterParamValue, flattenParams } from "@/lib/filterParams";
 import { countWireRules, type WireNode } from "@/lib/ruleTree";
@@ -269,6 +269,12 @@ interface TableStateProps {
     // nests under it, so a second table on the page cannot collide; when absent, bare keys are
     // written.
     queryStringIdentifier?: string;
+    // The table's id. Its own state visits carry it, so a session-remembering server can tell a
+    // reader clearing state from an arrival.
+    id?: string;
+    // Set when the server restored remembered state inside this response, the only case where the
+    // address lacks what the table drew. Full query keys, as a query string spells them.
+    restoredQuery?: Record<string, string>;
     // The applied per-column search terms. resetFilters() clears every key in play, and reading
     // them off props avoids reversing paramName()'s namespacing on the URL.
     columnSearches?: Record<string, string>;
@@ -345,6 +351,27 @@ export function useOrielTableState(props: TableStateProps) {
             : `${identifier}[${key.slice(0, bracket)}]${key.slice(bracket)}`;
     }
 
+    // The address bar says what the reader is looking at, and every visit below is built from it.
+    // A restore inside a region or relation manager fetch could not redirect, so the address is
+    // made true here, in place: no request, no new history entry.
+    watch(
+        () => props.restoredQuery,
+        (restored) => {
+            if (restored === undefined || Object.keys(restored).length === 0 || tableSelect !== null) {
+                return;
+            }
+
+            const url = new URL(window.location.href);
+
+            for (const [key, value] of Object.entries(restored)) {
+                url.searchParams.set(key, value);
+            }
+
+            router.replace({ url: url.pathname + url.search, preserveState: true, preserveScroll: true });
+        },
+        { immediate: true },
+    );
+
     /**
      * dropPrefixes drops whole parameter subtrees before their replacements are written: a
      * filter's fields live at several keys, so narrowing or clearing a filter must remove every
@@ -409,9 +436,14 @@ export function useOrielTableState(props: TableStateProps) {
         // A poll ticking in this region is superseded the same way.
         const releasePolls = supersedeOrielPolls(only);
 
+        const headers = {
+            ...orielLoadedHeaders(deferred).headers,
+            ...(props.id !== undefined ? { "X-Oriel-Table": props.id } : {}),
+        };
+
         router.get(url.pathname + url.search, {}, {
             ...(only !== undefined ? { only } : {}),
-            ...orielLoadedHeaders(deferred),
+            ...(Object.keys(headers).length > 0 ? { headers } : {}),
             preserveState: true,
             preserveScroll: true,
             ...(tableSelect !== null ? { preserveUrl: true, replace: true } : {}),

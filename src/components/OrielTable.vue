@@ -201,6 +201,9 @@ const props = defineProps<{
     // The table's query string identity, present only when declared; its presence makes this table
     // namespace its own state instead of writing bare keys.
     queryStringIdentifier?: string;
+    // Set when the server restored the reader's remembered state inside this response (a region or
+    // relation manager table); the composable makes the address say so.
+    restoredQuery?: Record<string, string>;
     rows?: TableRowData[];
     sort?: TableSortState;
     search?: TableSearchState;
