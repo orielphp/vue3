@@ -21,6 +21,7 @@ vi.mock("@inertiajs/vue3", async () => {
 
 import { router } from "@inertiajs/vue3";
 import { OrielShell } from "@/index";
+import { useOrielModals } from "@/composables/orielModals";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import OrielShellUserMenu from "@/components/shell/OrielShellUserMenu.vue";
 
@@ -49,8 +50,8 @@ function page(points: string[]): void {
 
 const mounted: { unmount: () => void }[] = [];
 
-function shell(topNavigation: boolean, slots: Record<string, string> = {}) {
-    const wrapper = mount(OrielShell, { props: { topNavigation, brandName: "Acme", homeUrl: "/", searchUrl: "/search", user: ada, appearance: "light" }, slots: { default: "<p>Page</p>", ...slots }, attachTo: document.body });
+function shell(topNavigation: boolean, slots: Record<string, string> = {}, extra: Record<string, unknown> = {}) {
+    const wrapper = mount(OrielShell, { props: { topNavigation, brandName: "Acme", homeUrl: "/", searchUrl: "/search", user: ada, appearance: "light", ...extra }, slots: { default: "<p>Page</p>", ...slots }, attachTo: document.body });
 
     mounted.push(wrapper);
 
@@ -59,6 +60,7 @@ function shell(topNavigation: boolean, slots: Record<string, string> = {}) {
 
 // Drops the mounted shells, as a visit to another page would.
 const reset = (): void => {
+    useOrielModals().closeAll();
     mounted.splice(0).forEach((wrapper) => wrapper.unmount());
     document.body.innerHTML = "";
 };
@@ -191,6 +193,25 @@ describe("a user menu profile item", () => {
 
         expect(router.visit).toHaveBeenCalledWith("/nv-projects?region=hook-user-menu-profile-after", expect.objectContaining({ method: "post" }));
         expect(document.querySelector('[data-slot="shell-user-menu"]')).toBeNull();
+    });
+});
+
+describe("a user menu profile modal item", () => {
+    it("opens its modal naming the hook's region, so the modal re-evaluates there", async () => {
+        hoisted.page = reactive({
+            url: "/nv-projects",
+            component: "OrielPage",
+            props: { orielNavigation: navigation, regions: { "hook-user-menu-profile-before": [{ type: "action", key: "note", props: { label: "Leave a note", action: "/x" }, children: [text("modal body")] }] } },
+        });
+        // No modal host: the stack is what is read, and drawing the form needs Inertia's real useForm.
+        const wrapper = shell(false, {}, { mountHosts: false });
+
+        await wrapper.findComponent(OrielShellUserMenu).findComponent(DropdownMenu).vm.$emit("update:open", true);
+        await flushPromises();
+        document.querySelector<HTMLElement>('[data-slot="shell-user-menu-hook-item"]')!.click();
+        await flushPromises();
+
+        expect(useOrielModals().stack.value.map((modal) => modal.region)).toEqual(["hook-user-menu-profile-before"]);
     });
 });
 
