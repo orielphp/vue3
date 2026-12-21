@@ -61,7 +61,7 @@ function signOut(): void {
         <img v-if="user.avatarUrl !== undefined" :src="user.avatarUrl" alt="" class="size-8 rounded-full object-cover">
         <span v-else class="bg-muted text-foreground flex size-8 items-center justify-center rounded-full text-xs font-medium" aria-hidden="true" data-slot="shell-user-initials">{{ initials }}</span>
     </span>
-    <DropdownMenu v-else v-model:open="open">
+    <DropdownMenu v-else v-model:open="open" :modal="false">
         <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon" class="size-9 rounded-full" :aria-label="`${labels.userMenu}: ${user.name}`" data-slot="shell-user-menu-trigger">
                 <img v-if="user.avatarUrl !== undefined" :src="user.avatarUrl" alt="" class="size-8 rounded-full object-cover">

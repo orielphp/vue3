@@ -208,20 +208,20 @@ function followed(): void {
     <Sidebar v-if="!topNavigation || isMobile" :id="isMobile ? undefined : sidebarId" :variant="variant" :side="start" collapsible="icon">
         <OrielHookSlot name="sidebar-start" contained class="px-2 group-data-[collapsible=icon]:hidden" />
         <SidebarHeader>
+            <OrielHookSlot name="sidebar-logo-before" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
             <SidebarMenu>
                 <SidebarMenuItem class="flex items-center gap-1">
-                    <OrielHookSlot name="sidebar-logo-before" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
                     <SidebarMenuButton v-if="brandName !== undefined || slots.brand !== undefined" as-child size="lg" class="gap-3">
                         <component :is="navigableUrl(homeUrl, 'homeUrl') === undefined ? 'span' : Link" :href="navigableUrl(homeUrl, 'homeUrl')" data-slot="shell-brand" @click="followed">
                             <ReuseBrand />
                         </component>
                     </SidebarMenuButton>
-                    <OrielHookSlot name="sidebar-logo-after" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
                     <Button v-if="isMobile" variant="ghost" size="icon" class="size-11 shrink-0" :aria-label="labels.closeSidebar" data-slot="shell-close" @click="setOpenMobile(false)">
                         <X />
                     </Button>
                 </SidebarMenuItem>
             </SidebarMenu>
+            <OrielHookSlot name="sidebar-logo-after" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
 
             <slot v-if="slots.search !== undefined" name="search" />
             <OrielShellSearchField
@@ -328,7 +328,7 @@ function followed(): void {
                 <div class="ms-auto flex shrink-0 items-center gap-2">
                     <template v-if="!isMobile">
                         <slot v-if="slots.search !== undefined" name="search" />
-                        <OrielShellSearchField v-else-if="searchUrl !== undefined" ref="field" :url="searchUrl" :search="search" layout="row" container-class="w-64 shrink-0" field-class="max-w-none [&_input]:h-9" />
+                        <OrielShellSearchField v-else-if="searchUrl !== undefined" ref="field" :url="searchUrl" :search="search" layout="row" container-class="shrink-0" field-class="w-64 max-w-none flex-none [&_input]:h-9" />
                         <slot name="user" :collapsed="true" :is-mobile="false" />
                     </template>
                     <ReuseActions />
