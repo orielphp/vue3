@@ -32,6 +32,8 @@ const props = defineProps<{
 
 const actionProps = computed(() => (props.node.props ?? {}) as OrielActionProps);
 const label = computed(() => actionProps.value.label);
+// Raw author bag, bound last on both buttons so the author's key wins (see OrielAction.vue).
+const extraAttributes = computed(() => actionProps.value.extraAttributes);
 const confirm = computed(() => actionProps.value.confirm === true);
 const surface = computed(() => surfaceColor(actionProps.value.color, "action"));
 
@@ -88,7 +90,7 @@ function fire(): void {
     <AlertDialog v-if="confirm" v-model:open="confirmOpen">
         <OrielActionTooltip :text="tooltip">
             <AlertDialogTrigger as-child>
-                <Button :variant="triggerSurface.variant" :class="buttonClass" :disabled="disabled" data-slot="bulk-action">
+                <Button :variant="triggerSurface.variant" :class="buttonClass" :disabled="disabled" data-slot="bulk-action" v-bind="extraAttributes">
                     <LoaderCircle v-if="processing" class="size-4 animate-spin" />
                     <component :is="icon" v-else-if="icon && !iconAfter" aria-hidden="true" data-slot="action-icon" />
                     <span v-if="iconOnly" class="sr-only">{{ label }}</span><template v-else>{{ label }}</template>
@@ -105,6 +107,7 @@ function fire(): void {
             :class="buttonClass"
             :disabled="disabled"
             data-slot="bulk-action"
+            v-bind="extraAttributes"
             @click="fire"
         >
             <LoaderCircle v-if="processing" class="size-4 animate-spin" />
