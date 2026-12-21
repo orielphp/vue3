@@ -956,10 +956,12 @@ function suggestionKeydown(event: KeyboardEvent): boolean {
                 @action="onToolbarAction"
             />
 
+            <!-- extraInputAttributes() is v5's bag for the editor's main container, which is this div: Tiptap mounts its surface inside it, so the bag never touches the textbox's own attributes. -->
             <div
                 ref="surface"
                 class="oriel-rich-editor rounded-b-md border border-input"
                 :data-invalid="error ? true : undefined"
+                v-bind="extraInputAttributes"
             >
                 <!-- Holds the editor's minimum box until Tiptap, loaded on demand, mounts beside it. -->
                 <div v-if="editor === null" class="oriel-prose min-h-40 px-3 py-2" data-slot="rich-editor-pending" aria-hidden="true" />
