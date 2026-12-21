@@ -60,6 +60,15 @@ describe("the background marker", () => {
 
         expect(load).toBeDefined();
         expect(background(load!)).toBe("1");
+        // First fetch of what the page has not drawn, which a session-remembering table restores into.
+        expect((load!.headers as Record<string, string>)["X-Oriel-Mount"]).toBe("1");
+    });
+
+    it("does not mark a poll or a reader's visit as a mount", async () => {
+        router.reload({ only: ["regions.stats"], headers: { "X-Oriel-Background": "1" } });
+        await settle();
+
+        expect((sent.at(-1)!.headers as Record<string, string>)["X-Oriel-Mount"]).toBeUndefined();
     });
 
     it("marks a visit the reader makes as the reader's, even one asking for a deferred region's key", async () => {

@@ -65,7 +65,7 @@ describe("a rescued visible-triggered region", () => {
         const observer = mountRegion("visible").findComponent({ name: "WhenVisible" });
 
         expect(observer.props("data")).toBe("regions.cards");
-        expect(observer.props("params")).toEqual({ headers: { "X-Oriel-Background": "1" } });
+        expect(observer.props("params")).toEqual({ headers: { "X-Oriel-Background": "1", "X-Oriel-Mount": "1" } });
     });
 
     it("retries with the partial its observer would have sent", async () => {
@@ -74,7 +74,7 @@ describe("a rescued visible-triggered region", () => {
         await mountRegion("visible").find("[data-slot=region-retry]").trigger("click");
 
         expect(reload).toHaveBeenCalledTimes(1);
-        expect(reload.mock.calls[0]?.[0]).toMatchObject({ only: ["regions.cards"] });
+        expect(reload.mock.calls[0]?.[0]).toMatchObject({ only: ["regions.cards"], headers: { "X-Oriel-Mount": "1" } });
     });
 
     it("goes back to its observer once a retry clears the rescue", async () => {

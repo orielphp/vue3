@@ -99,7 +99,9 @@ describe("the loaded-set registry", () => {
         expect(hoisted.reload).toHaveBeenCalledTimes(2);
         expect(reloadCall(0).only).toEqual(["envelope"]);
         expect(reloadCall(1).only).toEqual(["regions.live"]);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders,activity,live-feed", "X-Oriel-Background": "1" });
+        // The keys a follow-up asks for are named, so a table already on screen in the scope is never mistaken for one being drawn.
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders,activity,live-feed", "X-Oriel-Background": "1", "X-Oriel-Mount": "orders,activity" });
+        expect(reloadCall(1).headers).toMatchObject({ "X-Oriel-Mount": "live-feed" });
         // A follow-up landing after another scope's sort must not take the sort off the address
         // bar.
         expect(reloadCall(0)).toHaveProperty("preserveUrl", true);
@@ -348,7 +350,7 @@ describe("a withheld table", () => {
 
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
         expect(reloadCall(0).only).toEqual(["envelope"]);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders", "X-Oriel-Background": "1" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders", "X-Oriel-Background": "1", "X-Oriel-Mount": "orders" });
     });
 
     it("asks through its region when it sits inside one", async () => {
@@ -591,7 +593,7 @@ describe("a withheld container", () => {
         await Promise.resolve();
 
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "activity", "X-Oriel-Background": "1" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "activity", "X-Oriel-Background": "1", "X-Oriel-Mount": "activity" });
     });
 
     it("retries on re-entry after a failed follow-up, as v5's observer does", async () => {
@@ -743,7 +745,7 @@ describe("a table withheld until it is visible (ADR-0163)", () => {
         await Promise.resolve();
 
         expect(hoisted.reload).toHaveBeenCalledTimes(1);
-        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders", "X-Oriel-Background": "1" });
+        expect(reloadCall(0).headers).toEqual({ "X-Oriel-Loaded": "orders", "X-Oriel-Background": "1", "X-Oriel-Mount": "orders" });
     });
 });
 

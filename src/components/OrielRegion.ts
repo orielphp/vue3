@@ -1,7 +1,7 @@
 import { computed, defineComponent, Fragment, h, inject, onUnmounted, provide, ref, watch, type PropType, type Ref, type VNode } from "vue";
 import { router, usePage, WhenVisible } from "@inertiajs/vue3";
 import { orielRegionNameKey, orielRegionPropPath, orielRegionsKey } from "@/composables/orielPage";
-import { ORIEL_BACKGROUND_HEADER } from "@/composables/orielDeferred";
+import { ORIEL_BACKGROUND_HEADER, ORIEL_MOUNT_HEADER } from "@/composables/orielDeferred";
 import { chunksReady, preloadTree } from "@/lib/lazyComponent";
 import { orielShared } from "@/lib/orielShared";
 import { isDev, type OrielNode } from "@/protocol";
@@ -253,7 +253,7 @@ export default defineComponent({
                 // `data` makes the observer request this region (or its band) only; without it
                 // WhenVisible would reload the page. `params` marks the load a background read
                 // (ADR-0163 amendment 6).
-                const observer = { data: members?.value ?? path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1" } } };
+                const observer = { data: members?.value ?? path.value, params: { headers: { [ORIEL_BACKGROUND_HEADER]: "1", [ORIEL_MOUNT_HEADER]: "1" } } };
 
                 if (members === undefined) {
                     return h(WhenVisible, observer, { default: () => arrived() ?? placeholder(), fallback: placeholder });

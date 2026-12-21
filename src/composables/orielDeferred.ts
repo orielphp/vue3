@@ -15,6 +15,13 @@ export const ORIEL_LOADED_HEADER = "X-Oriel-Loaded";
 export const ORIEL_BACKGROUND_HEADER = "X-Oriel-Background";
 
 /**
+ * Marks a request that draws something the page has not drawn yet: `1` for a region, or the keys
+ * of the deferred nodes it asks for. A table that remembers its state in the session restores only
+ * into such a first fetch, never into one already on screen (a poll, a reload).
+ */
+export const ORIEL_MOUNT_HEADER = "X-Oriel-Mount";
+
+/**
  * The `before` listener `OrielPage` registers, so core never guesses (ADR-0163 amendment 6): every
  * visit carries the marker, `1` for Inertia's own deferred load and `0` for anything unmarked, which
  * is a visit the reader made. `WhenVisible` and the renderer's own reads set `1` themselves.
@@ -24,7 +31,11 @@ export function markOrielVisit(event: GlobalEvent<"before">): void {
     const visit = event.detail.visit as typeof event.detail.visit & { deferredProps?: boolean };
 
     if (visit.headers[ORIEL_BACKGROUND_HEADER] === undefined) {
-        visit.headers = { ...visit.headers, [ORIEL_BACKGROUND_HEADER]: visit.deferredProps === true ? "1" : "0" };
+        visit.headers = {
+            ...visit.headers,
+            [ORIEL_BACKGROUND_HEADER]: visit.deferredProps === true ? "1" : "0",
+            ...(visit.deferredProps === true ? { [ORIEL_MOUNT_HEADER]: "1" } : {}),
+        };
     }
 }
 
@@ -95,6 +106,7 @@ const MAX_ATTEMPTS = 3;
  */
 export type OrielFollowUpVisit = (options: {
     only: string[];
+    keys: string[];
     headers: Record<string, string>;
     onCancelToken: (token: { cancel: () => void }) => void;
     onCancel: () => void;
@@ -107,7 +119,7 @@ const reload: OrielFollowUpVisit = (options) => {
     // posture: Inertia's own error handling, the node left on its loader.
     router.reload(orielFollowUp({
         ...options,
-        headers: { ...options.headers, [ORIEL_BACKGROUND_HEADER]: "1" },
+        headers: { ...options.headers, [ORIEL_BACKGROUND_HEADER]: "1", [ORIEL_MOUNT_HEADER]: options.keys.map(encodeURIComponent).join(",") },
         // The errors bag rides every partial; see orielTableState.
         preserveErrors: true,
         // Inertia writes a response's URL on arrival, so a follow-up landing after a newer visit
@@ -243,6 +255,7 @@ export function createOrielDeferredRegistry(): OrielDeferredRegistry {
 
             (visit ?? reload)({
                 only,
+                keys: [...keys],
                 headers: headers(),
                 onCancelToken: (token) => {
                     entry.cancel = token.cancel;
