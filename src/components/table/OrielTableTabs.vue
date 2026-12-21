@@ -79,6 +79,7 @@ function onClick(event: MouseEvent, key: string): void {
 
 <template>
     <nav :aria-label="label" class="mb-4 flex flex-wrap items-center gap-1" data-slot="table-tabs">
+        <div v-if="$slots.start" class="contents" data-slot="table-region" data-region="tabs-start"><slot name="start" /></div>
         <a
             v-for="tab in tabs"
             :key="tab.key"
@@ -101,5 +102,6 @@ function onClick(event: MouseEvent, key: string): void {
             </span>
             <LoaderCircle v-else-if="tab.badgeLazy === true && lazyPending" class="size-3.5 animate-spin" aria-hidden="true" data-slot="table-tab-badge-placeholder" />
         </a>
+        <div v-if="$slots.end" class="contents" data-slot="table-region" data-region="tabs-end"><slot name="end" /></div>
     </nav>
 </template>

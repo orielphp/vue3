@@ -43,7 +43,7 @@ describeWithFixtures("a record page's sub navigation", () => {
         const end = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/sub-navigation-end.json") } });
         const top = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/sub-navigation-top.json") } });
 
-        expect(end.find("nav").classes()).toContain("lg:order-last");
+        expect(end.find('[data-slot="sub-navigation-aside"]').classes()).toContain("lg:order-last");
         expect(top.find('[data-slot="sub-navigation"]').classes()).not.toContain("lg:flex-row");
     });
 });

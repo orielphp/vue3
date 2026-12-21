@@ -933,7 +933,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :label="tr('tabsLabel', 'Filter records')"
             :href="tabHref"
             :select="selectTab"
-        />
+        >
+            <template v-if="$slots['tabs-start']" #start><slot name="tabs-start" /></template>
+            <template v-if="$slots['tabs-end']" #end><slot name="tabs-end" /></template>
+        </OrielTableTabs>
 
         <!--
           First, above the toolbar and outside every branch below, so the region survives
