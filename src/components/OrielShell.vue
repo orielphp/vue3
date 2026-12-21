@@ -77,6 +77,8 @@ const props = withDefaults(
         variant?: "inset" | "sidebar";
         /** v5's `topNavigation()`: the navigation in the top bar, a labelled group as a menu. A phone keeps the sidebar sheet. */
         topNavigation?: boolean;
+        /** v5's `sidebarFullyCollapsibleOnDesktop()`: the desktop sidebar hides entirely when collapsed, rather than shrinking to an icon rail. */
+        sidebarFullyCollapsibleOnDesktop?: boolean;
         brandName?: string;
         brandSubtitle?: string;
         homeUrl?: string;
@@ -103,6 +105,7 @@ const props = withDefaults(
     {
         variant: "inset",
         topNavigation: false,
+        sidebarFullyCollapsibleOnDesktop: false,
         brandName: undefined,
         brandSubtitle: undefined,
         homeUrl: "/",
@@ -210,6 +213,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
             <OrielShellChrome
                 :variant="variant"
                 :top-navigation="topNavigation"
+                :fully-collapsible="sidebarFullyCollapsibleOnDesktop"
                 :brand-name="brandName"
                 :brand-subtitle="brandSubtitle"
                 :home-url="homeUrl"
