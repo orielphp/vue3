@@ -63,6 +63,14 @@ describe("a collapsible group", () => {
         expect(itemsIn(["/home", "/billing"])).toEqual([true, true]);
     });
 
+    it("draws a chevron and no icon for a group that declares no icon, as an application with no NavigationGroup gets", () => {
+        shell();
+
+        expect(trigger("Admin")?.querySelectorAll("svg")).toHaveLength(1);
+        expect(trigger("Admin")?.querySelector("svg")?.classList.contains("lucide-chevron-down")).toBe(true);
+        expect(trigger("Work")?.querySelectorAll("svg")).toHaveLength(2);
+    });
+
     it("closes on a click and opens again, and the content follows aria-controls", async () => {
         shell();
         const work = trigger("Work")!;
