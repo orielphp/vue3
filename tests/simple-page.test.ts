@@ -70,6 +70,16 @@ describe("OrielSimplePage (ADR-0171)", () => {
         expect(mount(OrielSimplePage, { props: { envelope: ENVELOPE, maxWidth: "full" } }).get('[data-slot="simple-main"]').classes()).toContain("max-w-full");
     });
 
+    // A resource view page with no infolist draws its form disabled, with no submit (Form::withoutSubmit()).
+    it("draws a disabled form with hideSubmitAction and no submit button", () => {
+        const form: OrielEnvelope = { protocol: 1, schema: { type: "form", props: { action: "/p/1", method: "get", submitLabel: "Save", hideSubmitAction: true }, children: [{ type: "text-input", props: { name: "title", default: "Hello", disabled: true } }] } };
+        const wrapper = mount(OrielSimplePage, { props: { envelope: form } });
+
+        expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
+        expect(wrapper.get("input").attributes("disabled")).toBeDefined();
+        expect((wrapper.get("input").element as HTMLInputElement).value).toBe("Hello");
+    });
+
     // v5's Login: hasFullWidthFormActions() spans the page form's buttons over the card, getFormActionsAlignment() places them.
     it("spans the page form's buttons over the card and aligns them as the page says, and leaves a plain page's at their own width", () => {
         const form: OrielEnvelope = { protocol: 1, schema: { type: "form", props: { action: "/login", submitLabel: "Sign in", cancelUrl: "/", cancelLabel: "Cancel" }, children: [{ type: "text-input", props: { name: "email" } }] } };
