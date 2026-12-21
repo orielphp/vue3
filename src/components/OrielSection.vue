@@ -20,6 +20,8 @@ defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 // `contained` defaults to true and is emitted only as false. Vue casts an absent boolean prop to
 // false, so the default is restored here.
 const props = withDefaults(defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the card. */
+    extraAttributes?: Record<string, unknown>;
     heading?: string;
     description?: string;
     collapsible?: boolean;
@@ -170,7 +172,7 @@ useConcealedErrors(
 </script>
 
 <template>
-    <Card :data-size="cardSize" :class="cardClass">
+    <Card :data-size="cardSize" :class="cardClass" v-bind="extraAttributes">
         <!--
           The header is a flex row rather than the vendored card's grid: v5 lays a section header
           out as icon, text container, then after-header region, and the card's two-column grid

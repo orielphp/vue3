@@ -24,6 +24,8 @@ interface FooterControl {
 }
 
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the wizard root. */
+    extraAttributes?: Record<string, unknown>;
     label?: string;
     startOnStep?: number;
     skippable?: boolean;
@@ -66,6 +68,7 @@ const steps = computed(() =>
         // The step's fields follow on view; a step that is not the current one is hidden and never
         // intersects, so it loads when the reader arrives at it.
         withheld: child.props?.withheld !== undefined,
+        extraAttributes: child.props?.extraAttributes as Record<string, unknown> | undefined,
         node: child,
     })),
 );
@@ -219,7 +222,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
 </script>
 
 <template>
-    <div class="flex flex-col gap-6" data-slot="wizard">
+    <div class="flex flex-col gap-6" data-slot="wizard" v-bind="extraAttributes">
         <!--
           An ordered list of buttons with aria-current="step", which is what v5 renders and the
           step-indicator pattern calls for. Not a tablist: APG tabs are freely navigable, and a
@@ -305,6 +308,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             :aria-labelledby="hiddenHeader ? undefined : buttonId(step.id)"
             :aria-label="hiddenHeader ? step.label : undefined"
             :data-oriel-wizard-panel="step.id"
+            v-bind="step.extraAttributes"
         >
             <OrielWithheldContent v-if="step.withheld" :node="step.node" />
             <OrielGridContext v-else :nodes="step.nodes" :columns="step.columns" :default-columns="1" />

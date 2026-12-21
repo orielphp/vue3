@@ -11,6 +11,8 @@ import type { OrielNode } from "@/protocol";
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the alert. */
+    extraAttributes?: Record<string, unknown>;
     heading?: string;
     description?: string;
     /** Free-form: `status()` accepts any string. */
@@ -52,7 +54,7 @@ const resolvedIconColor = computed(() => props.iconColor ?? props.color);
       the reader. v5's callout has no role; `note` is the passive role for ancillary content. A
       fallthrough attribute replaces the vendored one, so no vendored edit is needed.
     -->
-    <Alert role="note" :class="surface">
+    <Alert role="note" :class="surface" v-bind="extraAttributes">
         <OrielContainerIcon :icon="icon" :color="resolvedIconColor" :size="iconSize" />
         <AlertTitle v-if="heading">
             <span v-if="statusLabel" class="sr-only">{{ `${statusLabel} ` }}</span>{{ heading }}

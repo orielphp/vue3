@@ -8,6 +8,8 @@ import type { OrielNode } from "@/protocol";
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the grid. */
+    extraAttributes?: Record<string, unknown>;
     columns?: number | Record<string, unknown>;
     node: OrielNode;
 }>();
@@ -17,5 +19,5 @@ const children = computed<OrielNode[]>(() => props.node.children ?? []);
 
 <template>
     <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
-    <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="2" />
+    <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="2" v-bind="extraAttributes" />
 </template>

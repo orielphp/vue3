@@ -11,6 +11,8 @@ defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 // `contained` defaults to true, as on Section, because Vue casts an absent boolean prop to false.
 const props = withDefaults(defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the card. */
+    extraAttributes?: Record<string, unknown>;
     heading: string;
     description?: string;
     icon?: string;
@@ -42,6 +44,7 @@ const layout = computed(() =>
             contained ? '' : 'overflow-visible rounded-none bg-transparent px-0 ring-0',
         )"
         data-oriel-empty-state
+        v-bind="extraAttributes"
     >
         <div :class="layout">
             <!--

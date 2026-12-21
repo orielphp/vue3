@@ -26,6 +26,8 @@ interface TabBadge {
 // boolean prop to false, which would invert both, so withDefaults restates them.
 const props = withDefaults(
     defineProps<{
+        /** The base `extraAttributes()`: the author's bag, bound last on the tabs root. */
+        extraAttributes?: Record<string, unknown>;
         label?: string;
         activeTab?: number;
         contained?: boolean;
@@ -61,6 +63,7 @@ const tabs = computed(() =>
             // when its tab is chosen.
             node: child,
             withheld: child.props?.withheld !== undefined,
+            extraAttributes: child.props?.extraAttributes as Record<string, unknown> | undefined,
         };
     }),
 );
@@ -120,6 +123,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
         :orientation="vertical ? 'vertical' : 'horizontal'"
         :unmount-on-hide="false"
         :class="contained ? 'rounded-xl border bg-card p-4 text-card-foreground' : undefined"
+        v-bind="extraAttributes"
     >
         <!--
           Four adapter-level overrides of vendored geometry for the scroll container `scrollable`
@@ -159,6 +163,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                 :value="tab.id"
                 :data-oriel-tab-trigger="tab.id"
                 :aria-describedby="hasErrors(tab.id) ? describedById(tab.id) : undefined"
+                v-bind="tab.extraAttributes"
             >
                 <component :is="tab.icon" v-if="tab.icon && !tab.iconAfter" aria-hidden="true" />
                 {{ tab.label }}
@@ -184,6 +189,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             :value="tab.id"
             :data-oriel-tab-panel="tab.id"
             class="pt-4"
+            v-bind="tab.extraAttributes"
         >
             <OrielWithheldContent v-if="tab.withheld" :node="tab.node" />
             <OrielGridContext v-else :nodes="tab.nodes" :columns="tab.columns" :default-columns="1" />

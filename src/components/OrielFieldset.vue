@@ -10,6 +10,8 @@ import type { OrielNode } from "@/protocol";
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the fieldset. */
+    extraAttributes?: Record<string, unknown>;
     label?: string;
     columns?: number | Record<string, unknown>;
     node: OrielNode;
@@ -19,7 +21,7 @@ const children = computed<OrielNode[]>(() => props.node.children ?? []);
 </script>
 
 <template>
-    <FieldSet class="rounded-xl border px-4 py-4">
+    <FieldSet class="rounded-xl border px-4 py-4" v-bind="extraAttributes">
         <FieldLegend v-if="label" class="px-1">{{ label }}</FieldLegend>
         <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
         <OrielGridContext v-else :nodes="children" :columns="props.columns" :default-columns="2" />

@@ -16,6 +16,8 @@ import type { OrielNode } from "@/protocol";
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the group element. */
+    extraAttributes?: Record<string, unknown>;
     label?: string;
     hiddenLabel?: boolean;
     required?: boolean;
@@ -82,6 +84,7 @@ const FusedScope = defineComponent({
                     :aria-labelledby="labelledBy"
                     :aria-describedby="errorId"
                     :aria-invalid="failing.length > 0 ? true : undefined"
+                    v-bind="extraAttributes"
                 >
                     <OrielGridContext :nodes="children" :columns="columns" :default-columns="1" fused />
                 </div>

@@ -11,6 +11,8 @@ import type { OrielNode } from "@/protocol";
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the row. */
+    extraAttributes?: Record<string, unknown>;
     from?: string;
     align?: string;
     verticalAlignment?: string;
@@ -134,7 +136,7 @@ const pinnedStyle = computed(() =>
         data-slot="flex-sentinel"
         :style="pinned && pinnedHeight !== null ? { minHeight: `${pinnedHeight}px` } : undefined"
     >
-        <div data-slot="flex" :class="container" :style="pinnedStyle">
+        <div data-slot="flex" :class="container" :style="pinnedStyle" v-bind="extraAttributes">
             <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
             <template v-else>
                 <template v-for="item in items" :key="item.key">
@@ -147,7 +149,7 @@ const pinnedStyle = computed(() =>
         </div>
     </div>
 
-    <div v-else data-slot="flex" :class="container">
+    <div v-else data-slot="flex" :class="container" v-bind="extraAttributes">
         <OrielWithheldContent v-if="props.node.props?.withheld !== undefined" :node="props.node" />
         <template v-else>
             <template v-for="item in items" :key="item.key">
