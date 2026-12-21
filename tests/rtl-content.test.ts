@@ -80,11 +80,14 @@ describe("page content on a right to left page", () => {
 
         expect(numbered).toHaveLength(4);
         expect(simple.length).toBeGreaterThanOrEqual(2);
-        expect([...numbered, ...simple].every((icon) => icon.classes().includes("cn-rtl-flip"))).toBe(true);
+        expect([...numbered, ...simple].every((icon) => icon.classes().includes("rtl:rotate-180"))).toBe(true);
     });
 
-    it("mirrors the marked icons with one rule in the stylesheet", () => {
-        expect(readFileSync("styles/oriel.css", "utf8")).toMatch(/\[dir="rtl"\]\) \.cn-rtl-flip \{\s*transform: scaleX\(-1\);/);
+    it("keeps one right to left rule in the stylesheet, for the switch thumb the migration leaves physical", () => {
+        const css = readFileSync("styles/oriel.css", "utf8");
+
+        expect(css).toContain('[dir="rtl"] [data-slot="switch-thumb"]');
+        expect(css).not.toContain("cn-rtl-flip");
     });
 
     it("sizes a slide-over from either side", () => {

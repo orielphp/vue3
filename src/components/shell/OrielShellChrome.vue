@@ -88,8 +88,8 @@ const crumbHref = (crumb: OrielBreadcrumb) => navigableUrl(crumb.url, `breadcrum
 // The vendored badge's top-1.5 centres it in a 32px item; top-3 centres it in the sheet's 44px one.
 const badgeClass = (item: OrielNavigationItem): string =>
     calloutSurface(item.badge?.color) === ""
-        ? "max-md:peer-data-[size=default]/menu-button:top-3 rtl:right-auto rtl:left-1 bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
-        : `max-md:peer-data-[size=default]/menu-button:top-3 rtl:right-auto rtl:left-1 ring-1 ${calloutSurface(item.badge?.color)}`;
+        ? "max-md:peer-data-[size=default]/menu-button:top-3 bg-sidebar-foreground/9 peer-data-active/menu-button:bg-background peer-data-active/menu-button:ring-1 peer-data-active/menu-button:ring-sidebar-border"
+        : `max-md:peer-data-[size=default]/menu-button:top-3 ring-1 ${calloutSurface(item.badge?.color)}`;
 
 /** The field is not mounted in the rail or the closed sheet, so open the sidebar, wait, then focus it. */
 async function openSearch(): Promise<void> {
@@ -205,7 +205,7 @@ function followed(): void {
         {{ labels.skipToContent }}
     </a>
 
-    <Sidebar v-if="!topNavigation || isMobile" :id="isMobile ? undefined : sidebarId" :variant="variant" :side="start" collapsible="icon">
+    <Sidebar v-if="!topNavigation || isMobile" :id="isMobile ? undefined : sidebarId" :variant="variant" :side="isMobile ? start : 'left'" collapsible="icon">
         <OrielHookSlot name="sidebar-start" contained class="px-2 group-data-[collapsible=icon]:hidden" />
         <SidebarHeader>
             <OrielHookSlot name="sidebar-logo-before" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
@@ -348,7 +348,7 @@ function followed(): void {
         v-else
         :id="mainId"
         tabindex="-1"
-        class="min-w-0 outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:rtl:ms-0! md:peer-data-[variant=inset]:rtl:me-2! md:peer-data-[variant=inset]:peer-data-[state=collapsed]:rtl:ms-2!"
+        class="min-w-0 outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border"
     >
         <ReuseStart />
         <OrielHookSlot name="topbar-before" contained />

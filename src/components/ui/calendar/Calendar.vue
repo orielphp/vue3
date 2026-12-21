@@ -46,9 +46,9 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
 <template>
   <DefineMonthTemplate v-slot="{ date }">
-    <div class="**:data-[slot=native-select-icon]:right-1">
+    <div class="**:data-[slot=native-select-icon]:end-1">
       <div class="relative">
-        <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
+        <div class="absolute inset-0 flex h-full items-center text-sm ps-2 pointer-events-none">
           {{ formatter.custom(toDate(date), { month: 'short', calendar: date.calendar.identifier }) }}
         </div>
         <!-- oriel edit (ADR-0027 date amendment): aria-label so the caption
@@ -59,7 +59,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
              its <select>, so this lands on the control. -->
         <NativeSelect
           aria-label="Month"
-          class="text-xs h-8 pr-6 pl-2 text-transparent relative"
+          class="text-xs h-8 pe-6 ps-2 text-transparent relative"
           @change="(e: Event) => {
             placeholder = placeholder.set({
               month: Number((e?.target as any)?.value),
@@ -75,16 +75,16 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
   </DefineMonthTemplate>
 
   <DefineYearTemplate v-slot="{ date }">
-    <div class="**:data-[slot=native-select-icon]:right-1">
+    <div class="**:data-[slot=native-select-icon]:end-1">
       <div class="relative">
-        <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
+        <div class="absolute inset-0 flex h-full items-center text-sm ps-2 pointer-events-none">
           {{ formatter.custom(toDate(date), { year: 'numeric', calendar: date.calendar.identifier }) }}
         </div>
         <!-- oriel edit (ADR-0027 date amendment): aria-label so the caption year
              select has an accessible name (see the month select above). -->
         <NativeSelect
           aria-label="Year"
-          class="text-xs h-8 pr-6 pl-2 text-transparent relative"
+          class="text-xs h-8 pe-6 ps-2 text-transparent relative"
           @change="(e: Event) => {
             placeholder = placeholder.set({
               year: Number((e?.target as any)?.value),

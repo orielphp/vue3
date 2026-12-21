@@ -137,7 +137,7 @@ const summaryLabel = computed(() => {
                 data-slot="table-pagination-previous"
                 @click="props.onPage(previousTarget)"
             >
-                <ChevronLeftIcon class="cn-rtl-flip size-4" aria-hidden="true" />
+                <ChevronLeftIcon class="rtl:rotate-180 size-4" aria-hidden="true" />
                 {{ previousLabel }}
             </Button>
             <Button
@@ -147,7 +147,7 @@ const summaryLabel = computed(() => {
                 @click="props.onPage(nextTarget)"
             >
                 {{ nextLabel }}
-                <ChevronRightIcon class="cn-rtl-flip size-4" aria-hidden="true" />
+                <ChevronRightIcon class="rtl:rotate-180 size-4" aria-hidden="true" />
             </Button>
         </div>
 
@@ -160,10 +160,10 @@ const summaryLabel = computed(() => {
         >
             <PaginationContent v-slot="{ items }">
                 <PaginationFirst v-if="hasExtremeLinks" :aria-label="firstLabel">
-                    <ChevronsLeftIcon class="cn-rtl-flip size-4" />
+                    <ChevronsLeftIcon class="rtl:rotate-180 size-4" />
                 </PaginationFirst>
                 <PaginationPrevious :aria-label="previousLabel">
-                    <ChevronLeftIcon class="cn-rtl-flip size-4" />
+                    <ChevronLeftIcon class="rtl:rotate-180 size-4" />
                 </PaginationPrevious>
                 <template v-for="(item, index) in items" :key="index">
                     <PaginationItem
@@ -179,10 +179,10 @@ const summaryLabel = computed(() => {
                     </PaginationEllipsis>
                 </template>
                 <PaginationNext :aria-label="nextLabel">
-                    <ChevronRightIcon class="cn-rtl-flip size-4" />
+                    <ChevronRightIcon class="rtl:rotate-180 size-4" />
                 </PaginationNext>
                 <PaginationLast v-if="hasExtremeLinks" :aria-label="lastLabel">
-                    <ChevronsRightIcon class="cn-rtl-flip size-4" />
+                    <ChevronsRightIcon class="rtl:rotate-180 size-4" />
                 </PaginationLast>
             </PaginationContent>
         </Pagination>

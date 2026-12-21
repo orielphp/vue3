@@ -66,8 +66,8 @@ describe("selection without a bulk action (ADR-0040 S1)", () => {
         const wrapper = mount(OrielNodeRenderer, { props: { node: selectionTableNode() } });
         const head = wrapper.get('[data-slot="table-select-page"]').element.closest("th")!;
 
-        expect(head.className).toContain("[&:has([role=checkbox])]:pr-2");
-        expect(head.className.split(" ")).not.toContain("[&:has([role=checkbox])]:pr-0");
+        expect(head.className).toContain("[&:has([role=checkbox])]:pe-2");
+        expect(head.className.split(" ")).not.toContain("[&:has([role=checkbox])]:pe-0");
     });
 
     it("keeps the end padding of a data cell that holds a checkbox, and drops it only on the selection column", () => {
@@ -89,11 +89,11 @@ describe("selection without a bulk action (ADR-0040 S1)", () => {
         const done = cells[2]!.classes();
 
         expect(cells[0]!.find('[data-slot="table-select-row"]').exists()).toBe(true);
-        expect(selection).not.toContain("[&:has([role=checkbox])]:pr-2");
-        expect(selection).toContain("[&:has([role=checkbox])]:pr-0");
+        expect(selection).not.toContain("[&:has([role=checkbox])]:pe-2");
+        expect(selection).toContain("[&:has([role=checkbox])]:pe-0");
         expect(done).toContain("text-center");
-        expect(done).toContain("[&:has([role=checkbox])]:pr-2");
-        expect(done).not.toContain("[&:has([role=checkbox])]:pr-0");
+        expect(done).toContain("[&:has([role=checkbox])]:pe-2");
+        expect(done).not.toContain("[&:has([role=checkbox])]:pe-0");
     });
 
     it("draws no checkbox column when the table asked for neither selection nor a bulk action", () => {

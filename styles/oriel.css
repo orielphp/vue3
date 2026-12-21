@@ -1114,76 +1114,15 @@
 }
 
 /*
- * The marker shadcn's RTL migration puts on icons that point along the inline axis. The vendored
- * files ship it unconverted (the migration would turn it into `rtl:rotate-180`), so the one rule
- * here mirrors every such icon, vendored or Oriel's own, on a right to left page.
+ * The vendored files are the output of `shadcn-vue add` plus `shadcn-vue migrate rtl`, so they draw
+ * in logical directions and mirror themselves. The one part the migration leaves physical is the
+ * switch thumb's travel (`translate-x`), which this rule restores on a right to left page. Unlayered,
+ * so it wins over the utility it mirrors.
  */
-:where([dir="rtl"]) .cn-rtl-flip {
-    transform: scaleX(-1);
-}
-
-/*
- * The vendored files draw some parts on a physical side (`pr-8`, `right-2`, `translate-x`,
- * `text-left`). On a right to left page the rules below put those parts on the inline sides they
- * stand for, by their `data-slot`, so no vendored file is edited. Unlayered, so they win over the
- * utility classes they mirror.
- */
-[data-slot="field-description"],
-[data-slot="alert"],
-[data-slot="sidebar-menu-button"] {
-    text-align: start;
-}
-
-[dir="rtl"] :is([data-slot="select-item"], [data-slot="dropdown-menu-checkbox-item"], [data-slot="dropdown-menu-radio-item"]) {
-    padding-right: 0.375rem;
-    padding-left: 2rem;
-}
-
-[dir="rtl"] :is([data-slot="select-item"], [data-slot="dropdown-menu-checkbox-item"], [data-slot="dropdown-menu-radio-item"]) > span:first-child {
-    right: auto;
-    left: 0.5rem;
-}
-
 [dir="rtl"] [data-slot="switch-thumb"] {
     --tw-translate-x: 0;
 }
 
 [dir="rtl"] [data-slot="switch-thumb"]:is([data-checked], [data-state="checked"]) {
     --tw-translate-x: calc((100% - 2px) * -1);
-}
-
-[dir="rtl"] [data-slot="alert-action"] {
-    right: auto;
-    left: 0.5rem;
-}
-
-[dir="rtl"] [data-slot="alert"]:has([data-slot="alert-action"]) {
-    padding-right: 0.625rem;
-    padding-left: 4.5rem;
-}
-
-[dir="rtl"] [data-slot="native-select"] {
-    padding-right: 0.625rem;
-    padding-left: 2rem;
-}
-
-[dir="rtl"] [data-slot="native-select-icon"] {
-    right: auto;
-    left: 0.625rem;
-}
-
-[dir="rtl"] [data-slot="dropdown-menu-shortcut"] {
-    margin-left: 0;
-    margin-right: auto;
-}
-
-[dir="rtl"] [data-slot="field-error"] ul {
-    margin-left: 0;
-    margin-right: 1rem;
-}
-
-/* The calendar's caption draws the visible month and year over a transparent select, padded on the physical left. */
-[dir="rtl"] [data-slot="calendar"] div.absolute.inset-0.items-center {
-    padding-left: 0;
-    padding-right: 0.5rem;
 }

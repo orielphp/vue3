@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils"
 const props = defineProps<AlertDialogTitleProps & { class?: HTMLAttributes["class"] }>()
 
 const delegatedProps = reactiveOmit(props, "class")
+
+// oriel edit (ADR-0177 amendment): `migrate rtl` rewrote the title class below and dropped its
+// `/alert-dialog-content:col-start-2` tail, which moves the title beside the media. Restored.
 </script>
 
 <template>

@@ -23,12 +23,12 @@ const forwarded = useForwardProps(delegatedProps)
 <template>
   <PaginationNext
     data-slot="pagination-next"
-    :class="cn(buttonVariants({ variant: 'ghost', size }), 'pr-1.5!', props.class)"
+    :class="cn(buttonVariants({ variant: 'ghost', size }), 'pe-1.5!', props.class)"
     v-bind="forwarded"
   >
     <slot>
       <span class="hidden sm:block">Next</span>
-      <ChevronRightIcon data-icon="inline-end" class="cn-rtl-flip" />
+      <ChevronRightIcon data-icon="inline-end" class="rtl:rotate-180" />
     </slot>
   </PaginationNext>
 </template>

@@ -104,7 +104,7 @@ const emit = defineEmits<{ confirm: [] }>();
 
 <template>
     <AlertDialogContent :class="widthClass">
-        <AlertDialogHeader>
+        <AlertDialogHeader class="sm:group-data-[size=default]/alert-dialog-content:text-start">
             <OrielModalIcon v-if="props.icon" :icon="props.icon" :color="props.iconColor" />
             <AlertDialogTitle>{{ props.heading ?? "Are you sure?" }}</AlertDialogTitle>
             <AlertDialogDescription v-if="props.description">{{ props.description }}</AlertDialogDescription>

@@ -1300,7 +1300,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
                     <TableHead v-if="isReordering" class="w-10" data-slot="table-reorder-header" />
-                    <TableHead v-else-if="hasSelection" class="w-10 [&:has([role=checkbox])]:pr-2 rtl:[&:has([role=checkbox])]:pr-0! rtl:[&:has([role=checkbox])]:pl-2!">
+                    <TableHead v-else-if="hasSelection" class="w-10 [&:has([role=checkbox])]:pe-2">
                         <Checkbox
                             v-if="hasPageCheckbox"
                             :model-value="headerState"

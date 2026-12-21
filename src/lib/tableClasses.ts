@@ -45,7 +45,7 @@ export const STACKED_ROW_CLASS =
 export function cellClass(column: ColumnClassSource, stacked: boolean): string[] {
     // The vendored cell drops its end padding around any checkbox, which is meant for the selection
     // column; a data cell holding one keeps it, so the box centres under a header that has it.
-    const classes = stacked ? ["block", "px-4", "py-1", "whitespace-normal", "break-words"] : [...alignClass(column), "[&:has([role=checkbox])]:pr-2", "rtl:[&:has([role=checkbox])]:pr-0! rtl:[&:has([role=checkbox])]:pl-2!"];
+    const classes = stacked ? ["block", "px-4", "py-1", "whitespace-normal", "break-words"] : [...alignClass(column), "[&:has([role=checkbox])]:pe-2"];
 
     if (column.wrap && !stacked) {
         classes.push("whitespace-normal", "break-words");

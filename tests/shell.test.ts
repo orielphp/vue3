@@ -1206,9 +1206,9 @@ describe("right to left", () => {
 
     const side = () => document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-side");
 
-    it("puts the sidebar on the right, and back on the left when the direction returns, with no remount", async () => {
+    it("draws the desktop sidebar from the inline start in both directions, with no remount", async () => {
         shell();
-        expect(side()).toBe("right");
+        expect(side()).toBe("left");
 
         document.documentElement.dir = "ltr";
         await flushPromises();
@@ -1244,12 +1244,13 @@ describe("right to left", () => {
         expect(document.querySelector('[data-slot="shell-notifications"]')?.getAttribute("data-side")).toBe("left");
     });
 
-    it("mirrors the vendored parts that place themselves by a physical side", () => {
+    it("leaves the vendored parts to their own logical classes", () => {
         shell();
 
-        expect(document.querySelector('[data-slot="sidebar-inset"]')?.className).toContain("md:peer-data-[variant=inset]:rtl:ms-0!");
-        expect(document.querySelector('[data-slot="shell-item-badge"]')?.className).toContain("rtl:left-1");
-        expect(document.querySelector('[data-slot="sidebar-trigger"] svg')?.classList.contains("cn-rtl-flip")).toBe(true);
+        expect(document.querySelector('[data-slot="sidebar-inset"]')?.className).toContain("md:peer-data-[variant=inset]:ms-0");
+        expect(document.querySelector('[data-slot="shell-item-badge"]')?.className).toContain("end-1");
+        expect(document.querySelector('[data-slot="shell-item-badge"]')?.className).not.toContain("left-1");
+        expect(document.querySelector('[data-slot="sidebar-trigger"] svg')?.classList.contains("rtl:rotate-180")).toBe(true);
     });
 
     it("gives reka's menus the page's direction, so they align from the inline start", async () => {

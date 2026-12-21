@@ -173,7 +173,7 @@ function own<T>(table: Record<string, T> | undefined, button: string): T | undef
                     @click="onActivate(button)"
                     @keydown="onKeydown($event, button)"
                 >
-                    <component :is="own(icons, button)" v-if="own(icons, button)" class="size-4" :class="MIRRORED.has(button) ? 'cn-rtl-flip' : undefined" aria-hidden="true" />
+                    <component :is="own(icons, button)" v-if="own(icons, button)" class="size-4" :class="MIRRORED.has(button) ? 'rtl:-scale-x-100' : undefined" aria-hidden="true" />
                 </Button>
             </div>
         </template>

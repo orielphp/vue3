@@ -111,7 +111,7 @@ function children(node: OrielNode): OrielNode[] {
         />
 
         <DropdownMenuSub v-else-if="isGroup(node)">
-            <DropdownMenuSubTrigger class="whitespace-nowrap [&>svg:last-child]:ml-0 [&>svg:last-child]:ms-auto" v-bind="actionProps(node).extraAttributes">
+            <DropdownMenuSubTrigger class="whitespace-nowrap" v-bind="actionProps(node).extraAttributes">
                 <component :is="iconOf(node)" v-if="iconOf(node)" aria-hidden="true" data-slot="action-icon" />
                 {{ actionProps(node).label }}
             </DropdownMenuSubTrigger>

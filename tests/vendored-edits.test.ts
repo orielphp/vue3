@@ -55,6 +55,12 @@ const REGISTRY = [
     ground: "host-root",
     proof: ["font-normal text-[calc(var(--spacing)*3.2)]"],
   },
+  {
+    file: "src/components/ui/alert-dialog/AlertDialogTitle.vue",
+    marker: "oriel edit (ADR-0177 amendment)",
+    ground: "defect-repair",
+    proof: ["group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2"],
+  },
 ] as const;
 
 const root = resolve(__dirname, "..");

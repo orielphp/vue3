@@ -23,11 +23,11 @@ const forwarded = useForwardProps(delegatedProps)
 <template>
   <PaginationPrev
     data-slot="pagination-previous"
-    :class="cn(buttonVariants({ variant: 'ghost', size }), 'pl-1.5!', props.class)"
+    :class="cn(buttonVariants({ variant: 'ghost', size }), 'ps-1.5!', props.class)"
     v-bind="forwarded"
   >
     <slot>
-      <ChevronLeftIcon data-icon="inline-start" class="cn-rtl-flip" />
+      <ChevronLeftIcon data-icon="inline-start" class="rtl:rotate-180" />
       <span class="hidden sm:block">Previous</span>
     </slot>
   </PaginationPrev>
