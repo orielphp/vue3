@@ -11,6 +11,9 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import OrielHookSlot from "@/components/OrielHookSlot";
+import OrielShellProfileItems from "@/components/shell/OrielShellProfileItems.vue";
+import { orielHookRegion, useOrielHooks } from "@/composables/orielHooks";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { navigableUrl } from "@/lib/navigableUrl";
 
@@ -30,6 +33,7 @@ const props = defineProps<{
 }>();
 
 const open = ref(false);
+const hooks = useOrielHooks();
 
 const itemHref = (item: { label: string; url: string }) => navigableUrl(item.url, `user menu item "${item.label}"`);
 
@@ -51,6 +55,7 @@ function signOut(): void {
 </script>
 
 <template>
+    <OrielHookSlot name="user-menu-before" />
     <!-- A menu holding only the name has no menu items, an empty role="menu": the avatar draws alone. -->
     <span v-if="(user.items ?? []).length === 0 && user.signOutUrl === undefined" role="img" :aria-label="user.name" class="flex size-9 items-center justify-center" data-slot="shell-user-avatar">
         <img v-if="user.avatarUrl !== undefined" :src="user.avatarUrl" alt="" class="size-8 rounded-full object-cover">
@@ -64,7 +69,9 @@ function signOut(): void {
             </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-56" data-slot="shell-user-menu">
+            <OrielShellProfileItems :nodes="hooks.nodes('user-menu-profile-before')" :region="orielHookRegion('user-menu-profile-before')" @select="open = false" />
             <DropdownMenuLabel class="truncate">{{ user.name }}</DropdownMenuLabel>
+            <OrielShellProfileItems :nodes="hooks.nodes('user-menu-profile-after')" :region="orielHookRegion('user-menu-profile-after')" @select="open = false" />
             <template v-if="(user.items ?? []).length > 0">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem v-for="item in user.items" :key="item.url" as-child>
@@ -83,4 +90,5 @@ function signOut(): void {
             </template>
         </DropdownMenuContent>
     </DropdownMenu>
+    <OrielHookSlot name="user-menu-after" />
 </template>

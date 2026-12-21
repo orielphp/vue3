@@ -22,7 +22,6 @@ import {
     SidebarTrigger,
     useSidebar,
 } from "@/components/ui/sidebar";
-import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
 import OrielHookSlot from "@/components/OrielHookSlot";
 import { searchShortcutYields } from "@/composables/orielGlobalSearch";
 import { useInlineSides } from "@/composables/orielDirection";
@@ -33,6 +32,7 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import { maxWidthClass } from "@/lib/maxWidth";
 import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
+import OrielShellSearchField from "@/components/shell/OrielShellSearchField.vue";
 import OrielShellTopNavigation from "@/components/shell/OrielShellTopNavigation.vue";
 import { badgeOf, tooltipOf } from "@/components/shell/navigationBadge";
 import OrielShellNotifications from "@/components/shell/OrielShellNotifications.vue";
@@ -77,7 +77,7 @@ const [DefineEnd, ReuseEnd] = createReusableTemplate();
 const sidebarId = useId();
 const mainId = useId();
 
-const field = ref<InstanceType<typeof OrielGlobalSearch> | null>(null);
+const field = ref<InstanceType<typeof OrielShellSearchField> | null>(null);
 
 // The shell draws its own field, rail button and phone button only when the host left search to it.
 const ownsSearch = () => props.searchUrl !== undefined && slots.search === undefined;
@@ -206,14 +206,17 @@ function followed(): void {
     </a>
 
     <Sidebar v-if="!topNavigation || isMobile" :id="isMobile ? undefined : sidebarId" :variant="variant" :side="start" collapsible="icon">
+        <OrielHookSlot name="sidebar-start" contained class="px-2 group-data-[collapsible=icon]:hidden" />
         <SidebarHeader>
             <SidebarMenu>
                 <SidebarMenuItem class="flex items-center gap-1">
+                    <OrielHookSlot name="sidebar-logo-before" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
                     <SidebarMenuButton v-if="brandName !== undefined || slots.brand !== undefined" as-child size="lg" class="gap-3">
                         <component :is="navigableUrl(homeUrl, 'homeUrl') === undefined ? 'span' : Link" :href="navigableUrl(homeUrl, 'homeUrl')" data-slot="shell-brand" @click="followed">
                             <ReuseBrand />
                         </component>
                     </SidebarMenuButton>
+                    <OrielHookSlot name="sidebar-logo-after" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
                     <Button v-if="isMobile" variant="ghost" size="icon" class="size-11 shrink-0" :aria-label="labels.closeSidebar" data-slot="shell-close" @click="setOpenMobile(false)">
                         <X />
                     </Button>
@@ -221,13 +224,14 @@ function followed(): void {
             </SidebarMenu>
 
             <slot v-if="slots.search !== undefined" name="search" />
-            <OrielGlobalSearch
+            <OrielShellSearchField
                 v-else-if="searchUrl !== undefined && (state === 'expanded' || isMobile)"
                 ref="field"
                 :url="searchUrl"
-                v-bind="search"
+                :search="search"
+                layout="column"
                 :results-min-width="isMobile ? undefined : 'calc(var(--spacing) * 96)'"
-                class="max-w-none [&_input]:h-9 [&_input]:border-sidebar-border [&_input]:bg-background"
+                field-class="max-w-none [&_input]:h-9 [&_input]:border-sidebar-border [&_input]:bg-background"
             />
             <SidebarMenu v-else-if="searchUrl !== undefined">
                 <SidebarMenuItem>
@@ -241,6 +245,7 @@ function followed(): void {
 
         <SidebarContent>
             <nav :aria-label="labels.main" class="mt-2 flex flex-col gap-4" data-slot="shell-navigation">
+                <OrielHookSlot name="sidebar-nav-start" contained class="px-2 group-data-[collapsible=icon]:hidden" />
                 <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0">
                     <SidebarGroupLabel v-if="group.label !== undefined" class="text-muted-foreground">{{ group.label }}</SidebarGroupLabel>
                     <SidebarMenu class="gap-1">
@@ -282,18 +287,22 @@ function followed(): void {
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroup>
+                <OrielHookSlot name="sidebar-nav-end" contained class="px-2 group-data-[collapsible=icon]:hidden" />
             </nav>
         </SidebarContent>
 
         <SidebarFooter v-if="slots.user !== undefined">
             <slot name="user" :collapsed="state === 'collapsed' && !isMobile" :is-mobile="isMobile" />
         </SidebarFooter>
+        <OrielHookSlot name="sidebar-footer" contained class="px-2 group-data-[collapsible=icon]:hidden" />
     </Sidebar>
 
     <div v-if="topNavigation" class="flex min-w-0 flex-1 flex-col">
         <ReuseStart />
+        <OrielHookSlot name="topbar-before" contained />
         <header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4" data-slot="shell-topbar">
             <slot name="header">
+                <OrielHookSlot name="topbar-start" />
                 <SidebarTrigger
                     v-if="isMobile"
                     class="size-11 aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
@@ -302,6 +311,7 @@ function followed(): void {
                 />
                 <span v-if="isMobile" class="min-w-0 truncate font-medium text-foreground" data-slot="shell-title">{{ title }}</span>
                 <template v-else>
+                    <OrielHookSlot name="topbar-logo-before" />
                     <component
                         :is="navigableUrl(homeUrl, 'homeUrl') === undefined ? 'span' : Link"
                         v-if="brandName !== undefined || slots.brand !== undefined"
@@ -311,19 +321,22 @@ function followed(): void {
                     >
                         <ReuseBrand />
                     </component>
+                    <OrielHookSlot name="topbar-logo-after" />
                     <OrielShellTopNavigation :groups="groups" :active-url="activeUrl" :label="labels.main" />
                 </template>
 
                 <div class="ms-auto flex shrink-0 items-center gap-2">
                     <template v-if="!isMobile">
                         <slot v-if="slots.search !== undefined" name="search" />
-                        <OrielGlobalSearch v-else-if="searchUrl !== undefined" ref="field" :url="searchUrl" v-bind="search" class="w-64 max-w-none shrink-0 [&_input]:h-9" />
+                        <OrielShellSearchField v-else-if="searchUrl !== undefined" ref="field" :url="searchUrl" :search="search" layout="row" container-class="w-64 shrink-0" field-class="max-w-none [&_input]:h-9" />
                         <slot name="user" :collapsed="true" :is-mobile="false" />
                     </template>
                     <ReuseActions />
                 </div>
+                <OrielHookSlot name="topbar-end" />
             </slot>
         </header>
+        <OrielHookSlot name="topbar-after" contained />
 
         <SidebarInset :id="mainId" tabindex="-1" class="min-w-0 outline-none">
             <ReuseContent />
@@ -338,8 +351,10 @@ function followed(): void {
         class="min-w-0 outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:rtl:ms-0! md:peer-data-[variant=inset]:rtl:me-2! md:peer-data-[variant=inset]:peer-data-[state=collapsed]:rtl:ms-2!"
     >
         <ReuseStart />
+        <OrielHookSlot name="topbar-before" contained />
         <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4" data-slot="shell-header">
             <slot name="header">
+                <OrielHookSlot name="topbar-start" />
                 <SidebarTrigger
                     class="size-8 aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:size-11"
                     :aria-expanded="isMobile ? openMobile : open"
@@ -354,8 +369,10 @@ function followed(): void {
                 <div class="ms-auto flex shrink-0 items-center gap-2">
                     <ReuseActions />
                 </div>
+                <OrielHookSlot name="topbar-end" />
             </slot>
         </header>
+        <OrielHookSlot name="topbar-after" contained />
 
         <ReuseContent />
         <ReuseEnd />

@@ -1,7 +1,8 @@
-import { computed, defineComponent, h, inject, provide, type PropType } from "vue";
+import { computed, defineComponent, h, inject, provide, type HTMLAttributes, type PropType } from "vue";
 import { orielRegionNameKey, orielRegionsKey } from "@/composables/orielPage";
 import { orielHookRegion, useOrielHooks, type OrielHookPoint } from "@/composables/orielHooks";
 import { chunksReady, preloadTree } from "@/lib/lazyComponent";
+import { cn } from "@/lib/utils";
 import { defaultRegistry, registryKey } from "@/registry";
 import OrielNodeRenderer from "./OrielNodeRenderer";
 
@@ -22,6 +23,8 @@ export default defineComponent({
         name: { type: String as PropType<OrielHookPoint>, required: true },
         /** Wraps the nodes in a padded, wrapping row, for a point drawn at the edge of a column: nodes keep their natural width. */
         contained: { type: Boolean, default: false },
+        /** Merged onto the `contained` row, to adjust its padding or hide it (the sidebar's icon rail). */
+        class: { type: [String, Array, Object] as PropType<HTMLAttributes["class"]>, default: undefined },
     },
     setup(props) {
         const hooks = useOrielHooks();
@@ -42,7 +45,7 @@ export default defineComponent({
 
             const drawn = nodes.value.map((node) => h(OrielNodeRenderer, { node, key: node.key }));
 
-            return props.contained ? h("div", { class: "flex flex-wrap items-center gap-2 px-6 py-2", "data-slot": "hook-slot", "data-hook": props.name }, drawn) : drawn;
+            return props.contained ? h("div", { class: cn("flex flex-wrap items-center gap-2 px-6 py-2", props.class), "data-slot": "hook-slot", "data-hook": props.name }, drawn) : drawn;
         };
     },
 });

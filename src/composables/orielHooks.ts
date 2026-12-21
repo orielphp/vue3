@@ -18,7 +18,27 @@ export type OrielHookPoint =
     | "content-after"
     | "content-start"
     | "content-end"
-    | "footer";
+    | "footer"
+    | "sidebar-start"
+    | "sidebar-logo-before"
+    | "sidebar-logo-after"
+    | "sidebar-nav-start"
+    | "sidebar-nav-end"
+    | "sidebar-footer"
+    | "topbar-before"
+    | "topbar-after"
+    | "topbar-start"
+    | "topbar-end"
+    | "topbar-logo-before"
+    | "topbar-logo-after"
+    | "user-menu-before"
+    | "user-menu-after"
+    | "user-menu-profile-before"
+    | "user-menu-profile-after"
+    | "global-search-before"
+    | "global-search-after"
+    | "global-search-start"
+    | "global-search-end";
 
 export interface OrielHooks {
     /** The nodes the server sent for a point, empty when no hook is registered for this page. */
