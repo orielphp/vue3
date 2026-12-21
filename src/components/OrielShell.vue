@@ -53,7 +53,6 @@ import { usePreferredDark } from "@vueuse/core";
 import { ConfigProvider } from "reka-ui";
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import OrielHookSlot from "@/components/OrielHookSlot";
 import OrielModalHost from "@/components/OrielModalHost.vue";
 import OrielToaster from "@/components/OrielToaster.vue";
 import OrielShellChrome from "@/components/shell/OrielShellChrome.vue";
@@ -207,7 +206,6 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
 
 <template>
     <ConfigProvider :dir="dir">
-        <OrielHookSlot name="body-start" />
         <SidebarProvider v-bind="$attrs" :default-open="defaultOpen" :open="open" @update:open="emit('update:open', $event)">
             <OrielShellChrome
                 :variant="variant"
@@ -238,7 +236,6 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
                 </template>
             </OrielShellChrome>
         </SidebarProvider>
-        <OrielHookSlot name="body-end" />
 
         <template v-if="mountHosts">
             <OrielModalHost />

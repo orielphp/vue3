@@ -71,6 +71,8 @@ const [DefineBrand, ReuseBrand] = createReusableTemplate();
 const [DefineTrail, ReuseTrail] = createReusableTemplate();
 const [DefineActions, ReuseActions] = createReusableTemplate();
 const [DefineContent, ReuseContent] = createReusableTemplate();
+const [DefineStart, ReuseStart] = createReusableTemplate();
+const [DefineEnd, ReuseEnd] = createReusableTemplate();
 
 const sidebarId = useId();
 const mainId = useId();
@@ -168,8 +170,18 @@ function followed(): void {
         <OrielShellUserMenu v-if="user !== undefined" :user="user" :labels="labels" />
     </DefineActions>
 
+    <DefineStart>
+        <OrielHookSlot name="body-start" contained />
+        <OrielHookSlot name="layout-start" contained />
+    </DefineStart>
+
+    <DefineEnd>
+        <OrielHookSlot name="layout-end" contained />
+        <OrielHookSlot name="body-end" contained />
+    </DefineEnd>
+
     <DefineContent>
-        <OrielHookSlot name="content-before" />
+        <OrielHookSlot name="content-before" contained />
         <div class="flex-1 p-6" data-slot="shell-content">
             <div class="mx-auto w-full" :class="maxWidthClass(maxContentWidth)" data-slot="shell-content-limit">
                 <div v-if="topNavigation && !isMobile && (breadcrumbs.length > 0 || slots.breadcrumbs !== undefined)" class="mb-4" data-slot="shell-trail">
@@ -180,11 +192,9 @@ function followed(): void {
                 <OrielHookSlot name="content-end" />
             </div>
         </div>
-        <OrielHookSlot name="content-after" />
-        <OrielHookSlot name="footer" />
+        <OrielHookSlot name="content-after" contained />
+        <OrielHookSlot name="footer" contained />
     </DefineContent>
-
-    <OrielHookSlot name="layout-start" />
 
     <a
         :href="`#${mainId}`"
@@ -281,6 +291,7 @@ function followed(): void {
     </Sidebar>
 
     <div v-if="topNavigation" class="flex min-w-0 flex-1 flex-col">
+        <ReuseStart />
         <header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4" data-slot="shell-topbar">
             <slot name="header">
                 <SidebarTrigger
@@ -317,6 +328,7 @@ function followed(): void {
         <SidebarInset :id="mainId" tabindex="-1" class="min-w-0 outline-none">
             <ReuseContent />
         </SidebarInset>
+        <ReuseEnd />
     </div>
 
     <SidebarInset
@@ -325,6 +337,7 @@ function followed(): void {
         tabindex="-1"
         class="min-w-0 outline-none md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:rtl:ms-0! md:peer-data-[variant=inset]:rtl:me-2! md:peer-data-[variant=inset]:peer-data-[state=collapsed]:rtl:ms-2!"
     >
+        <ReuseStart />
         <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4" data-slot="shell-header">
             <slot name="header">
                 <SidebarTrigger
@@ -345,7 +358,6 @@ function followed(): void {
         </header>
 
         <ReuseContent />
+        <ReuseEnd />
     </SidebarInset>
-
-    <OrielHookSlot name="layout-end" />
 </template>

@@ -13,11 +13,16 @@ import OrielNodeRenderer from "./OrielNodeRenderer";
  * It provides the region name and the page's regions as `OrielRegion` does, so an action in a hook
  * addresses its call through `?region=hook-<point>` and a modal it opens re-evaluates there. It
  * waits for the on demand chunks its nodes carry, as the page does, so a point never flashes
- * unresolved.
+ * unresolved. A `contained` slot wraps them in a padded row, so a point at a column's edge has the
+ * content's padding and its nodes keep their natural width.
  */
 export default defineComponent({
     name: "OrielHookSlot",
-    props: { name: { type: String as PropType<OrielHookPoint>, required: true } },
+    props: {
+        name: { type: String as PropType<OrielHookPoint>, required: true },
+        /** Wraps the nodes in a padded, wrapping row, for a point drawn at the edge of a column: nodes keep their natural width. */
+        contained: { type: Boolean, default: false },
+    },
     setup(props) {
         const hooks = useOrielHooks();
         const installed = inject(registryKey, undefined);
@@ -30,6 +35,14 @@ export default defineComponent({
         // The chunks of the nodes now held: a point whose nodes changed with the page asks again.
         const ready = computed(() => chunksReady(preloadTree(nodes.value, resolve)));
 
-        return () => (nodes.value.length === 0 || !ready.value ? null : nodes.value.map((node) => h(OrielNodeRenderer, { node, key: node.key })));
+        return () => {
+            if (nodes.value.length === 0 || !ready.value) {
+                return null;
+            }
+
+            const drawn = nodes.value.map((node) => h(OrielNodeRenderer, { node, key: node.key }));
+
+            return props.contained ? h("div", { class: "flex flex-wrap items-center gap-2 px-6 py-2", "data-slot": "hook-slot", "data-hook": props.name }, drawn) : drawn;
+        };
     },
 });

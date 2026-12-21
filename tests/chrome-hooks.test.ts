@@ -62,9 +62,10 @@ describe.each([["sidebar", false], ["top navigation", true]])("the shell in %s m
 
         expect(POINTS.every((point) => find(point).length === 0)).toBe(true);
         expect(wrapper.html()).not.toContain("hook-");
+        expect(document.querySelector('[data-slot="hook-slot"]')).toBeNull();
     });
 
-    it.each([false, true])("draws each shell point where v5 draws the hook (rtl %s)", (rtl) => {
+    it.each([false, true])("draws every shell point inside the content column, in order, never as a flex item beside it (rtl %s)", (rtl) => {
         page(POINTS.filter((point) => !point.startsWith("simple-")));
         if (rtl) document.documentElement.setAttribute("dir", "rtl");
         shell(topNavigation);
@@ -78,35 +79,50 @@ describe.each([["sidebar", false], ["top navigation", true]])("the shell in %s m
         };
         const root = document.querySelector('[data-slot="sidebar-wrapper"]')!;
         const inset = document.querySelector('[data-slot="sidebar-inset"]')!;
+        const header = document.querySelector(topNavigation ? '[data-slot="shell-topbar"]' : '[data-slot="shell-header"]')!;
         const limit = document.querySelector('[data-slot="shell-content-limit"]')!;
         const content = document.querySelector('[data-slot="shell-content"]')!;
         const pageNode = document.querySelector('[data-test="page"]')!;
+        // The column is the one flex item beside the sidebar: the inset, or the top navigation's wrapper around it.
+        const column = topNavigation ? inset.parentElement! : inset;
 
-        // body: the start and the end of the app root, around the sidebar provider.
-        expect(before(at("body-start"), root)).toBe(true);
-        expect(before(root, at("body-end"))).toBe(true);
-        expect(root.contains(at("body-start"))).toBe(false);
-        expect(root.contains(at("body-end"))).toBe(false);
+        // None of the points is a child of the flex row, so none changes the content column's width.
+        for (const point of POINTS.filter((candidate) => !candidate.startsWith("simple-"))) {
+            const box = at(point).closest('[data-slot="hook-slot"], [data-slot="shell-content-limit"]') ?? at(point);
 
-        // layout: first and last inside the provider's box.
-        expect(root.contains(at("layout-start")) && root.contains(at("layout-end"))).toBe(true);
-        expect(before(at("layout-start"), document.querySelector('[data-slot="shell-skip-link"]')!)).toBe(true);
-        expect(inset.contains(at("layout-end"))).toBe(false);
-        expect(before(inset, at("layout-end"))).toBe(true);
+            expect(box.parentElement === root, point).toBe(false);
+        }
 
-        // content: before and after sit outside the width limit, start and end inside it around the page.
-        expect(inset.contains(at("content-before")) && inset.contains(at("content-after"))).toBe(true);
-        expect(content.contains(at("content-before")) || content.contains(at("content-after"))).toBe(false);
+        // Start points above the header, end points below the content, all inside the column.
+        for (const point of ["body-start", "layout-start", "layout-end", "body-end", "footer"]) {
+            expect(column.contains(at(point)), point).toBe(true);
+        }
+
+        expect(before(at("body-start"), at("layout-start"))).toBe(true);
+        expect(before(at("layout-start"), header)).toBe(true);
+        expect(before(header, at("content-before"))).toBe(true);
         expect(before(at("content-before"), content)).toBe(true);
-        expect(before(content, at("content-after"))).toBe(true);
+        expect(content.contains(at("content-before")) || content.contains(at("content-after"))).toBe(false);
         expect(limit.contains(at("content-start")) && limit.contains(at("content-end"))).toBe(true);
         expect(before(at("content-start"), pageNode)).toBe(true);
         expect(before(pageNode, at("content-end"))).toBe(true);
-
-        // footer: last in the inset.
-        expect(inset.contains(at("footer"))).toBe(true);
+        expect(before(content, at("content-after"))).toBe(true);
         expect(before(at("content-after"), at("footer"))).toBe(true);
         expect(before(at("footer"), at("layout-end"))).toBe(true);
+        expect(before(at("layout-end"), at("body-end"))).toBe(true);
+    });
+
+    it("gives the outer points the content's horizontal padding and keeps their nodes at natural width", () => {
+        page(POINTS.filter((point) => !point.startsWith("simple-")));
+        shell(topNavigation);
+
+        for (const point of ["body-start", "layout-start", "content-before", "content-after", "footer", "layout-end", "body-end"]) {
+            const box = find(point)[0]!.closest('[data-slot="hook-slot"]')!;
+
+            expect(box.className, point).toContain("px-6");
+            expect(box.className, point).toContain("flex-wrap");
+            expect(box.className, point).not.toContain("flex-col");
+        }
     });
 
     it("drops the hooked nodes when the page that carried them is replaced", async () => {
