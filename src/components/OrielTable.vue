@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cellBag } from "@/lib/cellBag";
 import { router } from "@inertiajs/vue3";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, ChevronUp, GripVertical, Minus } from "@lucide/vue";
 import { computed, inject, onMounted, provide, ref, watch } from "vue";
@@ -1615,7 +1616,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             v-for="column in visibleColumns"
                             :key="column.key"
                             :class="cellClass(column, isStacked)"
-                            v-bind="column.extraCellAttributes"
+                            v-bind="cellBag(row[column.key], 'extraCellAttributes', column.extraCellAttributes)"
                             :data-oriel-editable-cell="isEditableCell(column) ? '' : undefined"
                         >
                             <div v-if="isStacked" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">

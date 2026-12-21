@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cellBag } from "@/lib/cellBag";
 import { isBlank } from "@/lib/entryDisplay";
 import type { FunctionalComponent } from "vue";
 import { computed, h, inject } from "vue";
@@ -82,6 +83,8 @@ function asString(value: unknown): string | undefined {
 }
 
 const structured = computed<Record<string, unknown> | null>(() => (isRecord(props.value) ? props.value : null));
+// The row's own bag when a closure read the record, else the column's.
+const imageBag = computed(() => cellBag(props.value, "extraImgAttributes", props.column.extraImgAttributes));
 
 // The cell's state stays blank on the wire, so a sort or an export never reads the placeholder.
 const placeholderShown = computed(() => props.column.placeholder !== undefined && isBlank(props.value));
@@ -365,12 +368,12 @@ const iconSizeClasses = computed(() => iconSizeClass(props.column.size ?? "md"))
                 :style="imageStyle"
                 :loading="imageLoading"
                 decoding="async"
-                v-bind="column.extraImgAttributes"
+                v-bind="imageBag"
             >
             <span v-if="overflow > 0" :class="overflowClass" :style="imageStyle" data-slot="table-image-stack-overflow">+{{ overflow }}</span>
         </div>
 
-        <img v-else :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" :loading="imageLoading" decoding="async" v-bind="column.extraImgAttributes">
+        <img v-else :src="imageSrc" :alt="imageAlt" :class="imageClass" :style="imageStyle" :loading="imageLoading" decoding="async" v-bind="imageBag">
     </VisualTooltip>
 
     <!--

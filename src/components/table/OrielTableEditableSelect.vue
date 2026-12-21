@@ -1,4 +1,5 @@
 <script lang="ts">
+import { cellBag } from "@/lib/cellBag";
 import type { CellEditEndpoint } from "@/composables/orielCellEdit";
 import type { SwitchAppearance } from "@/lib/switchAppearance";
 import type { OrielNode } from "@/protocol";
@@ -143,6 +144,8 @@ const selectCell = computed<SelectCell>(() => {
 
     return typeof cell === "object" && cell !== null ? (cell as SelectCell) : {};
 });
+
+const inputBag = computed(() => cellBag(props.serverCell ?? props.cell, "extraInputAttributes", props.column.extraInputAttributes));
 
 const lazyOptionsUrl = computed<string | undefined>(() => {
     const url = props.column.optionsUrl;
@@ -525,7 +528,7 @@ function onSelect(next: unknown): void {
                 :placeholder="column.placeholder ?? ''"
                 :aria-label="controlLabel"
                 :aria-busy="pending || undefined"
-                v-bind="column.extraInputAttributes"
+                v-bind="inputBag"
                 :disabled="disabled || pending"
                 :data-oriel-pending="pending || undefined"
                 data-slot="table-edit-select-search"
@@ -662,7 +665,7 @@ function onSelect(next: unknown): void {
         :model-value="nativeValue"
         :aria-label="controlLabel"
         :aria-busy="pending || undefined"
-        v-bind="column.extraInputAttributes"
+        v-bind="inputBag"
         :disabled="disabled || pending"
         :data-oriel-pending="pending || undefined"
         size="sm"
@@ -696,7 +699,7 @@ function onSelect(next: unknown): void {
         <SelectTrigger
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
-            v-bind="column.extraInputAttributes"
+            v-bind="inputBag"
             :data-oriel-pending="pending || undefined"
             data-slot="table-edit-select"
             size="sm"

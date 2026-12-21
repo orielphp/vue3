@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cellBag } from "@/lib/cellBag";
 import { computed, ref } from "vue";
 import { Input } from "@/components/ui/input";
 import OrielTableEditableSelect, { type EditableColumn } from "@/components/table/OrielTableEditableSelect.vue";
@@ -68,6 +69,9 @@ const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
     onFailure: (failure) => speakWriteFailure(failure, { expired: props.expiredLabel, failed: props.failedLabel }),
 });
 
+
+// The row's own bag when a closure read the record (an edit's answer carries it too), else the column's.
+const inputBag = computed(() => cellBag(serverCell.value ?? props.cell, "extraInputAttributes", props.column.extraInputAttributes));
 
 const switchValue = computed<boolean>(() => value.value === true);
 // A ToggleColumn's onIcon, offIcon, onColor and offColor, drawn as the form's toggle draws them.
@@ -161,7 +165,7 @@ const known = computed<boolean>(() => {
             :name="column.editable?.name"
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
-            v-bind="column.extraInputAttributes"
+            v-bind="inputBag"
             :disabled="disabled || pending"
             :data-oriel-pending="pending || undefined"
             :class="checkboxAlignClass"
@@ -205,7 +209,7 @@ const known = computed<boolean>(() => {
             :placeholder="column.placeholder"
             :aria-label="controlLabel"
             :aria-busy="pending || undefined"
-            v-bind="column.extraInputAttributes"
+            v-bind="inputBag"
             :disabled="disabled || pending"
             :data-oriel-pending="pending || undefined"
             data-slot="table-edit-input"
