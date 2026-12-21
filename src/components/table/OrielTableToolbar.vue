@@ -251,6 +251,10 @@ function onTriggerClick(): void {
                 :on-completed="props.clearSelection"
             />
 
+            <template v-if="props.search?.enabled || hasFiltersTrigger || props.columnManagerActive">
+                <div v-if="$slots['search-before']" class="contents" data-slot="table-region" data-region="search-before"><slot name="search-before" /></div>
+            </template>
+
             <div v-if="props.search?.enabled" data-slot="table-search" class="w-full sm:w-64">
                 <Input
                     :model-value="searchTerm"
@@ -264,6 +268,10 @@ function onTriggerClick(): void {
                     @keydown.enter.prevent="onSearchCommit"
                 />
             </div>
+
+            <template v-if="props.search?.enabled || hasFiltersTrigger || props.columnManagerActive">
+                <div v-if="$slots['search-after']" class="contents" data-slot="table-region" data-region="search-after"><slot name="search-after" /></div>
+            </template>
 
             <!--
               The trigger family: the dropdown's popover and the modal's dialog share one trigger
@@ -328,6 +336,7 @@ function onTriggerClick(): void {
               state; v5's trigger swaps its label, saying the state twice and disagreeing with
               itself mid-swap.
             -->
+<div v-if="$slots['reorder-before']" class="contents" data-slot="table-region" data-region="reorder-before"><slot name="reorder-before" /></div>
             <Button
                 v-if="props.reorderable"
                 type="button"
@@ -340,12 +349,14 @@ function onTriggerClick(): void {
                 <component :is="reorderIconComponent" v-if="reorderIconComponent" class="size-4" aria-hidden="true" />
                 {{ props.reorderActive ? props.tr('reorderRecordsDone', 'Done reordering') : props.tr('reorderRecords', 'Reorder rows') }}
             </Button>
+            <div v-if="$slots['reorder-after']" class="contents" data-slot="table-region" data-region="reorder-after"><slot name="reorder-after" /></div>
 
             <!--
               The grouping selector, before the column manager: both are table chrome, and this
               one changes what the reader sees far more. Hidden while reordering, as v5 hides it,
               since the server stops resolving a grouping then and the control would do nothing.
             -->
+<div v-if="$slots['grouping-before']" class="contents" data-slot="table-region" data-region="grouping-before"><slot name="grouping-before" /></div>
             <OrielTableGroupControl
                 v-if="props.groupOptions !== undefined && props.groupOptions.length > 0 && !props.reorderActive"
                 :options="props.groupOptions"
@@ -354,6 +365,7 @@ function onTriggerClick(): void {
                 :set-group="props.setGroup"
                 :tr="props.tr"
             />
+            <div v-if="$slots['grouping-after']" class="contents" data-slot="table-region" data-region="grouping-after"><slot name="grouping-after" /></div>
 
             <!--
               The saved views picker sits ahead of the column manager: it names what the reader is
@@ -369,6 +381,9 @@ function onTriggerClick(): void {
                 :tr="props.tr"
             />
 
+            <template v-if="hasFiltersTrigger || props.columnManagerActive">
+                <div v-if="$slots['column-manager-before']" class="contents" data-slot="table-region" data-region="column-manager-before"><slot name="column-manager-before" /></div>
+            </template>
             <OrielColumnManager
                 v-if="props.columnManagerActive"
                 :columns="props.columnManagerColumns"
@@ -379,6 +394,9 @@ function onTriggerClick(): void {
                 :chrome="props.columnManagerChrome"
                 :tr="props.tr"
             />
+            <template v-if="hasFiltersTrigger || props.columnManagerActive">
+                <div v-if="$slots['column-manager-after']" class="contents" data-slot="table-region" data-region="column-manager-after"><slot name="column-manager-after" /></div>
+            </template>
 
             <!--
               The toolbar-end region, v5's TOOLBAR_END: last, inside the trailing group so it keeps

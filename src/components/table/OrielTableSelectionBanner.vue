@@ -41,6 +41,7 @@ const clearLabel = computed(() => props.tr("clearSelection", "Clear selection"))
     >
         <span data-slot="table-selection-count" class="text-muted-foreground">{{ selectedLabel }}</span>
         <div class="flex items-center gap-1">
+            <div v-if="$slots['selection-actions-before']" class="contents" data-slot="table-region" data-region="selection-actions-before"><slot name="selection-actions-before" /></div>
             <Button
                 v-if="props.canSelectAll"
                 variant="ghost"
@@ -53,6 +54,7 @@ const clearLabel = computed(() => props.tr("clearSelection", "Clear selection"))
             <Button variant="ghost" size="sm" data-slot="table-clear-selection" @click="props.clearSelection">
                 {{ clearLabel }}
             </Button>
+            <div v-if="$slots['selection-actions-after']" class="contents" data-slot="table-region" data-region="selection-actions-after"><slot name="selection-actions-after" /></div>
         </div>
     </div>
 </template>

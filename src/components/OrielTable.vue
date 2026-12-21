@@ -939,6 +939,8 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
           First, above the toolbar and outside every branch below, so the region survives
           columns-layout mode and an empty table: it is chrome, not the row model.
         -->
+<div v-if="$slots['header-before']" class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-region" data-region="header-before"><slot name="header-before" /></div>
+
         <OrielTableHeader
             v-if="heading !== undefined || description !== undefined || headerActions.length > 0"
             :heading="heading"
@@ -950,6 +952,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :selection-count="selection.count.value"
             :clear-selection="selection.clear"
         />
+        <div v-if="$slots['header-after']" class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-region" data-region="header-after"><slot name="header-after" /></div>
 
         <!--
           above-content and above-content-collapsible, between the header region and the toolbar.
@@ -986,8 +989,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
 
         <OrielTableViewNotice v-if="props.savedViews !== undefined" :saved-views="props.savedViews" :tr="tr" />
 
+<div v-if="$slots['toolbar-before']" class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-region" data-region="toolbar-before"><slot name="toolbar-before" /></div>
+
         <OrielTableToolbar
-            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || props.reorder !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined || $slots['toolbar-start'] || $slots['toolbar-end']"
+            v-if="search?.enabled || filters.length > 0 || toolbarActions.length > 0 || isManageable || props.reorder !== undefined || (groupOptions?.length ?? 0) > 0 || props.savedViews !== undefined || $slots['toolbar-start'] || $slots['toolbar-end'] || $slots['reorder-before'] || $slots['reorder-after'] || $slots['grouping-before'] || $slots['grouping-after']"
             :search="search"
             :filters="panelFilters"
             :active-filter-count="activeFilterCount"
@@ -1042,7 +1047,16 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                 <OrielTableFilters v-if="placedFilters('toolbar-end').length > 0" v-bind="placedFiltersProps('toolbar-end')" />
                 <slot name="toolbar-end" />
             </template>
+            <template v-if="$slots['search-before']" #search-before><slot name="search-before" /></template>
+            <template v-if="$slots['search-after']" #search-after><slot name="search-after" /></template>
+            <template v-if="$slots['reorder-before']" #reorder-before><slot name="reorder-before" /></template>
+            <template v-if="$slots['reorder-after']" #reorder-after><slot name="reorder-after" /></template>
+            <template v-if="$slots['grouping-before']" #grouping-before><slot name="grouping-before" /></template>
+            <template v-if="$slots['grouping-after']" #grouping-after><slot name="grouping-after" /></template>
+            <template v-if="$slots['column-manager-before']" #column-manager-before><slot name="column-manager-before" /></template>
+            <template v-if="$slots['column-manager-after']" #column-manager-after><slot name="column-manager-after" /></template>
         </OrielTableToolbar>
+        <div v-if="$slots['toolbar-after']" class="flex flex-wrap items-center gap-2 pb-4" data-slot="table-region" data-region="toolbar-after"><slot name="toolbar-after" /></div>
 
         <!--
           hiddenFilterIndicators() suppresses the chip row only; the trigger's active count stays.
@@ -1067,7 +1081,10 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :select-all-matching="selection.selectAllMatching"
             :clear-selection="selection.clear"
             :tr="tr"
-        />
+        >
+            <template v-if="$slots['selection-actions-before']" #selection-actions-before><slot name="selection-actions-before" /></template>
+            <template v-if="$slots['selection-actions-after']" #selection-actions-after><slot name="selection-actions-after" /></template>
+        </OrielTableSelectionBanner>
 
         <!--
           The host's regions are named slots: above-content is v5's CONTENT_BEFORE, after the
