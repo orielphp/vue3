@@ -17,7 +17,7 @@ vi.mock("@inertiajs/vue3", async () => {
     };
 });
 
-import { OrielShell, registerIcons } from "@/index";
+import { OrielShell, isNavigationItemActive, registerIcons } from "@/index";
 import { activeNavigationUrl } from "@/composables/orielNavigation";
 import type { OrielNavigationGroup } from "@/index";
 
@@ -57,6 +57,14 @@ afterEach(() => {
 describe("activeNavigationUrl", () => {
     it("leaves an item with a server answer out of the prefix match", () => {
         expect(activeNavigationUrl(groups, "/reports/custom/1")).toBe("/reports");
+    });
+});
+
+describe("isNavigationItemActive", () => {
+    it("is exported for a host that draws its own chrome, and answers the server's key before the url", () => {
+        expect(isNavigationItemActive({ label: "A", url: "/a", active: false }, "/a")).toBe(false);
+        expect(isNavigationItemActive({ label: "A", url: "/a", active: true }, "/b")).toBe(true);
+        expect(isNavigationItemActive({ label: "A", url: "/a" }, "/a")).toBe(true);
     });
 });
 

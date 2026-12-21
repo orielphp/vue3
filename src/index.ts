@@ -35,7 +35,7 @@ export type { GlobalSearchResult } from "@/composables/orielGlobalSearch";
 export type { OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";
 export { useOrielModals } from "@/composables/orielModals";
-export { useOrielNavigation } from "@/composables/orielNavigation";
+export { isNavigationItemActive, useOrielNavigation } from "@/composables/orielNavigation";
 // The shell's render hook points (ADR-0179): a host with its own chrome draws them with the slot.
 export { default as OrielHookSlot } from "@/components/OrielHookSlot";
 export { useOrielHooks } from "@/composables/orielHooks";

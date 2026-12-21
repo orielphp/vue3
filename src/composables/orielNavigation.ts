@@ -24,6 +24,12 @@ export interface OrielNavigationItem {
 /** The ungrouped group comes first and has no label. */
 export interface OrielNavigationGroup {
     label?: string;
+    /** An icon registry name, drawn before the label (ADR-0181). */
+    icon?: string;
+    /** Starts closed for a reader who never toggled the group. */
+    collapsed?: true;
+    /** False draws the group open with no toggle. Absent means collapsible, as in v5. */
+    collapsible?: false;
     items: OrielNavigationItem[];
 }
 

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Link } from "@inertiajs/vue3";
-import { Search, X } from "@lucide/vue";
-import { createReusableTemplate, until } from "@vueuse/core";
-import { nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots } from "vue";
+import { ChevronDown, Search, X } from "@lucide/vue";
+import { createReusableTemplate, until, useStorage } from "@vueuse/core";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots } from "vue";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -28,6 +29,7 @@ import { useInlineSides } from "@/composables/orielDirection";
 import { matchesHotkey } from "@/composables/orielHotkeys";
 import { isNavigationItemActive, type OrielBreadcrumb, type OrielNavigationGroup, type OrielNavigationItem } from "@/composables/orielNavigation";
 import { calloutSurface } from "@/lib/colorVariant";
+import { resolveIcon } from "@/lib/iconRegistry";
 import { maxWidthClass } from "@/lib/maxWidth";
 import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
@@ -68,11 +70,24 @@ const { state, open, isMobile, openMobile, setOpen, setOpenMobile } = useSidebar
 
 const { start } = useInlineSides();
 const [DefineBrand, ReuseBrand] = createReusableTemplate();
+const [DefineGroupItems, ReuseGroupItems] = createReusableTemplate<{ group: OrielNavigationGroup; index: number }>({ inheritAttrs: false });
 const [DefineTrail, ReuseTrail] = createReusableTemplate();
 const [DefineActions, ReuseActions] = createReusableTemplate();
 const [DefineContent, ReuseContent] = createReusableTemplate();
 const [DefineStart, ReuseStart] = createReusableTemplate();
 const [DefineEnd, ReuseEnd] = createReusableTemplate();
+
+// What the reader toggled, by group label. A group missing here follows the server's `collapsed`
+// flag. localStorage is read when this component is set up, and the host draws in the browser only,
+// so a closed group never paints open first.
+const toggled = useStorage<Record<string, boolean>>("oriel.shell.collapsedGroups", {});
+const railed = computed(() => state.value === "collapsed" && !isMobile.value);
+// The rail has no room for a group header, so every item stays reachable there whatever was folded.
+const foldable = (group: OrielNavigationGroup) => group.label !== undefined && group.collapsible !== false && !railed.value;
+const isFolded = (group: OrielNavigationGroup) => toggled.value[group.label ?? ""] ?? group.collapsed === true;
+const setGroupOpen = (group: OrielNavigationGroup, open: boolean) => {
+    toggled.value = { ...toggled.value, [group.label ?? ""]: !open };
+};
 
 const sidebarId = useId();
 const mainId = useId();
@@ -141,6 +156,48 @@ function followed(): void {
             </span>
         </slot>
     </DefineBrand>
+
+    <DefineGroupItems v-slot="{ group, index }">
+        <SidebarMenu class="gap-1">
+            <SidebarMenuItem v-for="(item, itemIndex) in group.items" :key="`${item.label}|${item.url}`">
+                <SidebarMenuButton as-child :is-active="isCurrent(item)" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
+                    <component
+                        :is="linkOf(item)"
+                        :href="itemHref(item)"
+                        v-bind="externalAttrs(item)"
+                        :aria-current="isCurrent(item) ? 'page' : undefined"
+                        :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
+                        :aria-describedby="tooltipOf(item) === undefined ? undefined : `${sidebarId}-tip-${index}-${itemIndex}`"
+                        data-slot="shell-item"
+                        @click="followed"
+                    >
+                        <component :is="iconComponent(item, isCurrent(item))" v-if="iconComponent(item, isCurrent(item)) !== null" aria-hidden="true" />
+                        <span
+                            v-else
+                            class="invisible flex size-4 shrink-0 items-center justify-center text-xs font-medium group-data-[collapsible=icon]:visible"
+                            aria-hidden="true"
+                            data-slot="shell-item-letter"
+                        >
+                            {{ item.label.charAt(0) }}
+                        </span>
+                        <span>{{ item.label }}</span>
+                        <!--
+                            The vendored badge ignores the pointer, so the hover trigger is this span over the
+                            link's reserved trailing space: inside the link, a click on it still follows the
+                            link and the item keeps its hover. Stopping pointermove keeps the rail tooltip's
+                            trigger, the link, from opening and closing this one.
+                        -->
+                        <Tooltip v-if="tooltipOf(item) !== undefined">
+                            <TooltipTrigger as="span" class="absolute inset-y-0 end-0 w-8 group-data-[collapsible=icon]:hidden" data-slot="shell-item-badge-tooltip" @pointermove.stop />
+                            <TooltipContent>{{ tooltipOf(item) }}</TooltipContent>
+                        </Tooltip>
+                    </component>
+                </SidebarMenuButton>
+                <SidebarMenuBadge v-if="badgeOf(item) !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ badgeOf(item) }}</SidebarMenuBadge>
+                <span v-if="tooltipOf(item) !== undefined" :id="`${sidebarId}-tip-${index}-${itemIndex}`" hidden>{{ tooltipOf(item) }}</span>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    </DefineGroupItems>
 
     <DefineTrail>
         <slot name="breadcrumbs" :breadcrumbs="breadcrumbs">
@@ -249,46 +306,23 @@ function followed(): void {
             <nav :aria-label="labels.main" class="mt-2 flex flex-col gap-4" data-slot="shell-navigation">
                 <OrielHookSlot name="sidebar-nav-start" contained class="px-2 group-data-[collapsible=icon]:hidden" />
                 <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0">
-                    <SidebarGroupLabel v-if="group.label !== undefined" class="text-muted-foreground">{{ group.label }}</SidebarGroupLabel>
-                    <SidebarMenu class="gap-1">
-                        <SidebarMenuItem v-for="(item, itemIndex) in group.items" :key="`${item.label}|${item.url}`">
-                            <SidebarMenuButton as-child :is-active="isCurrent(item)" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
-                                <component
-                                    :is="linkOf(item)"
-                                    :href="itemHref(item)"
-                                    v-bind="externalAttrs(item)"
-                                    :aria-current="isCurrent(item) ? 'page' : undefined"
-                                    :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
-                                    :aria-describedby="tooltipOf(item) === undefined ? undefined : `${sidebarId}-tip-${index}-${itemIndex}`"
-                                    data-slot="shell-item"
-                                    @click="followed"
-                                >
-                                    <component :is="iconComponent(item, isCurrent(item))" v-if="iconComponent(item, isCurrent(item)) !== null" aria-hidden="true" />
-                                    <span
-                                        v-else
-                                        class="invisible flex size-4 shrink-0 items-center justify-center text-xs font-medium group-data-[collapsible=icon]:visible"
-                                        aria-hidden="true"
-                                        data-slot="shell-item-letter"
-                                    >
-                                        {{ item.label.charAt(0) }}
-                                    </span>
-                                    <span>{{ item.label }}</span>
-                                    <!--
-                                        The vendored badge ignores the pointer, so the hover trigger is this span over the
-                                        link's reserved trailing space: inside the link, a click on it still follows the
-                                        link and the item keeps its hover. Stopping pointermove keeps the rail tooltip's
-                                        trigger, the link, from opening and closing this one.
-                                    -->
-                                    <Tooltip v-if="tooltipOf(item) !== undefined">
-                                        <TooltipTrigger as="span" class="absolute inset-y-0 end-0 w-8 group-data-[collapsible=icon]:hidden" data-slot="shell-item-badge-tooltip" @pointermove.stop />
-                                        <TooltipContent>{{ tooltipOf(item) }}</TooltipContent>
-                                    </Tooltip>
-                                </component>
-                            </SidebarMenuButton>
-                            <SidebarMenuBadge v-if="badgeOf(item) !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ badgeOf(item) }}</SidebarMenuBadge>
-                            <span v-if="tooltipOf(item) !== undefined" :id="`${sidebarId}-tip-${index}-${itemIndex}`" hidden>{{ tooltipOf(item) }}</span>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
+                    <SidebarGroupLabel v-if="group.label !== undefined && !foldable(group)" class="gap-2 text-muted-foreground">
+                        <component :is="resolveIcon(group.icon)" v-if="group.icon !== undefined && resolveIcon(group.icon) !== null" aria-hidden="true" />
+                        <span class="min-w-0 truncate">{{ group.label }}</span>
+                    </SidebarGroupLabel>
+                    <Collapsible v-if="foldable(group)" :open="!isFolded(group)" class="group/collapsible" @update:open="setGroupOpen(group, $event)">
+                        <SidebarGroupLabel as-child class="text-muted-foreground">
+                            <CollapsibleTrigger class="w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                                <component :is="resolveIcon(group.icon)" v-if="group.icon !== undefined && resolveIcon(group.icon) !== null" aria-hidden="true" />
+                                <span class="min-w-0 flex-1 truncate text-start">{{ group.label }}</span>
+                                <ChevronDown class="transition-transform group-data-[state=open]/collapsible:rotate-180" aria-hidden="true" />
+                            </CollapsibleTrigger>
+                        </SidebarGroupLabel>
+                        <CollapsibleContent>
+                            <ReuseGroupItems :group="group" :index="index" />
+                        </CollapsibleContent>
+                    </Collapsible>
+                    <ReuseGroupItems v-else :group="group" :index="index" />
                 </SidebarGroup>
                 <OrielHookSlot name="sidebar-nav-end" contained class="px-2 group-data-[collapsible=icon]:hidden" />
             </nav>
