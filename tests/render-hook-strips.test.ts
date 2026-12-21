@@ -55,8 +55,8 @@ describe("the sub navigation hook slots", () => {
     it("keeps the column's width and order on the aside holding the nav and its hooks", () => {
         const end = subNavigation("end");
 
-        expect(end.get('[data-slot="sub-navigation-aside"]').classes()).toEqual(expect.arrayContaining(["lg:order-last", "lg:w-56"]));
-        expect(end.get("nav").classes()).not.toContain("lg:w-56");
+        expect(end.get('[data-slot="sub-navigation-aside"]').classes()).toEqual(expect.arrayContaining(["md:order-last", "md:w-56"]));
+        expect(end.get("nav").classes()).not.toContain("md:w-56");
     });
 
     it("draws the sidebar hooks inside the nav, around the list", () => {
@@ -70,19 +70,20 @@ describe("the sub navigation hook slots", () => {
         expect(follows(region("sidebar-after"), list)).toBe(true);
     });
 
-    it("draws the phone menu hooks below lg only, ahead of everything", () => {
+    it("draws the phone menu hooks below md only, ahead of everything", () => {
         const wrapper = subNavigation("top");
         const phone = wrapper.get('[data-region="mobile"]');
 
-        expect(phone.classes()).toContain("lg:hidden");
-        expect(phone.text()).toBe("mobile-beforemobile-after");
+        expect(phone.classes()).toContain("md:hidden");
+        expect(phone.get('[data-region="mobile-before"]').text()).toBe("mobile-before");
+        expect(phone.get('[data-region="mobile-after"]').text()).toBe("mobile-after");
         expect(follows(wrapper.get('[data-slot="sub-navigation-aside"]').element, phone.element)).toBe(true);
     });
 
-    it("draws no region and keeps one nav and its links when no slot is filled", () => {
+    it("draws no hook region and keeps one nav and its links when no slot is filled", () => {
         const wrapper = subNavigation(undefined, []);
 
-        expect(wrapper.findAll("[data-region]")).toHaveLength(0);
+        expect(wrapper.findAll("[data-region]").map((node) => node.attributes("data-region"))).toEqual(["mobile"]);
         expect(wrapper.findAll("nav")).toHaveLength(1);
         expect(wrapper.findAll('[data-slot="sub-navigation-item"]')).toHaveLength(2);
     });

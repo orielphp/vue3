@@ -39,11 +39,11 @@ describeWithFixtures("a record page's sub navigation", () => {
         expect(wrapper.findAll('[aria-current="page"]').map((link) => link.text())).toEqual(["Edit"]);
     });
 
-    it("lays the end position's nav after the content from lg, and the top's above it", () => {
+    it("lays the end position's nav after the content from md, and the top's above it", () => {
         const end = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/sub-navigation-end.json") } });
         const top = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/sub-navigation-top.json") } });
 
-        expect(end.find('[data-slot="sub-navigation-aside"]').classes()).toContain("lg:order-last");
-        expect(top.find('[data-slot="sub-navigation"]').classes()).not.toContain("lg:flex-row");
+        expect(end.find('[data-slot="sub-navigation-aside"]').classes()).toContain("md:order-last");
+        expect(top.find('[data-slot="sub-navigation"]').classes()).not.toContain("md:flex-row");
     });
 });
