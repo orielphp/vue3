@@ -122,7 +122,7 @@ function alignClass(column: SummaryColumn): string[] {
             data-oriel-summary-heading
         >
             {{ row.heading }}
-            <div v-for="entry in sharedEntries()" :key="entry.label ?? entry.value">
+            <div v-for="entry in sharedEntries()" :key="entry.label ?? entry.value" v-bind="entry.extraAttributes">
                 <span v-if="entry.label" class="text-muted-foreground me-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </th>
@@ -134,7 +134,7 @@ function alignClass(column: SummaryColumn): string[] {
             data-oriel-summary-heading
         >
             {{ row.heading }}
-            <div v-for="entry in sharedEntries()" :key="entry.label ?? entry.value" class="text-foreground font-medium">
+            <div v-for="entry in sharedEntries()" :key="entry.label ?? entry.value" class="text-foreground font-medium" v-bind="entry.extraAttributes">
                 <span v-if="entry.label" class="text-muted-foreground me-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </TableCell>
@@ -148,7 +148,7 @@ function alignClass(column: SummaryColumn): string[] {
             <div v-if="stacked && entriesFor(column.key).length > 0" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
                 {{ column.label ?? column.key }}
             </div>
-            <div v-for="entry in entriesFor(column.key)" :key="entry.label ?? entry.value">
+            <div v-for="entry in entriesFor(column.key)" :key="entry.label ?? entry.value" v-bind="entry.extraAttributes">
                 <span v-if="entry.label" class="text-muted-foreground me-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </TableCell>

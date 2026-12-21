@@ -39,6 +39,8 @@ export interface TableGroupState {
 export interface TableSummaryEntry {
     label?: string;
     value: string;
+    /** The summarizer's base `extraAttributes()`, bound on its element. */
+    extraAttributes?: Record<string, unknown>;
 }
 
 /** One summary row: its heading and the values keyed by column. */
