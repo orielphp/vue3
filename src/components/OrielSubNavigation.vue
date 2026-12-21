@@ -151,7 +151,7 @@ const linkClass = (top: boolean) =>
                                 </component>
                             </li>
                         </template>
-                        <li v-else :class="position === 'top' ? 'flex items-center gap-1' : 'mt-2 flex flex-col gap-1'">
+                        <li v-else :class="position === 'top' ? 'flex items-center gap-1 not-first:border-s not-first:border-border not-first:ms-1 not-first:ps-2' : 'mt-2 flex flex-col gap-1'">
                             <p :id="`${id}-${section.key}`" class="text-muted-foreground px-3 text-xs font-medium" data-slot="sub-navigation-group-label">
                                 {{ section.label }}
                             </p>
