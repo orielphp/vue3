@@ -2,7 +2,11 @@
 import type { Component } from "vue";
 import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
+import { isRtl } from "@/composables/orielDirection";
 import { ownEntry } from "@/lib/ownEntry";
+
+// Icons that point along the inline axis: mirrored on a right to left page.
+const MIRRORED = new Set(["alignStart", "alignEnd", "undo", "redo", "tableAddColumnBefore", "tableAddColumnAfter"]);
 
 /**
  * The toolbar both editor fields render. Everything in it is about toolbars rather than a
@@ -88,12 +92,12 @@ function onKeydown(event: KeyboardEvent, button: string) {
         case "ArrowRight":
         case "ArrowDown":
             event.preventDefault();
-            focusAt(index + 1);
+            focusAt(index + (event.key === "ArrowRight" && isRtl(event.target as Element) ? -1 : 1));
             break;
         case "ArrowLeft":
         case "ArrowUp":
             event.preventDefault();
-            focusAt(index - 1);
+            focusAt(index + (event.key === "ArrowLeft" && isRtl(event.target as Element) ? 1 : -1));
             break;
         case "Home":
             event.preventDefault();
@@ -169,7 +173,7 @@ function own<T>(table: Record<string, T> | undefined, button: string): T | undef
                     @click="onActivate(button)"
                     @keydown="onKeydown($event, button)"
                 >
-                    <component :is="own(icons, button)" v-if="own(icons, button)" class="size-4" aria-hidden="true" />
+                    <component :is="own(icons, button)" v-if="own(icons, button)" class="size-4" :class="MIRRORED.has(button) ? 'cn-rtl-flip' : undefined" aria-hidden="true" />
                 </Button>
             </div>
         </template>

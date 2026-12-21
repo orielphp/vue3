@@ -26,25 +26,25 @@ export const WIDTHS: Record<string, string> = {
  * because the host's Tailwind scan cannot follow a constructed class name.
  */
 const SHEET_WIDTHS: Record<string, string> = {
-    xs: "data-[side=right]:sm:max-w-xs",
-    sm: "data-[side=right]:sm:max-w-sm",
-    md: "data-[side=right]:sm:max-w-md",
-    lg: "data-[side=right]:sm:max-w-lg",
-    xl: "data-[side=right]:sm:max-w-xl",
-    "2xl": "data-[side=right]:sm:max-w-2xl",
-    "3xl": "data-[side=right]:sm:max-w-3xl",
-    "4xl": "data-[side=right]:sm:max-w-4xl",
-    "5xl": "data-[side=right]:sm:max-w-5xl",
-    "6xl": "data-[side=right]:sm:max-w-6xl",
-    "7xl": "data-[side=right]:sm:max-w-7xl",
-    screen: "data-[side=right]:sm:max-w-[calc(100vw-2rem)]",
-    full: "data-[side=right]:sm:max-w-full",
+    xs: "data-[side=right]:sm:max-w-xs data-[side=left]:sm:max-w-xs",
+    sm: "data-[side=right]:sm:max-w-sm data-[side=left]:sm:max-w-sm",
+    md: "data-[side=right]:sm:max-w-md data-[side=left]:sm:max-w-md",
+    lg: "data-[side=right]:sm:max-w-lg data-[side=left]:sm:max-w-lg",
+    xl: "data-[side=right]:sm:max-w-xl data-[side=left]:sm:max-w-xl",
+    "2xl": "data-[side=right]:sm:max-w-2xl data-[side=left]:sm:max-w-2xl",
+    "3xl": "data-[side=right]:sm:max-w-3xl data-[side=left]:sm:max-w-3xl",
+    "4xl": "data-[side=right]:sm:max-w-4xl data-[side=left]:sm:max-w-4xl",
+    "5xl": "data-[side=right]:sm:max-w-5xl data-[side=left]:sm:max-w-5xl",
+    "6xl": "data-[side=right]:sm:max-w-6xl data-[side=left]:sm:max-w-6xl",
+    "7xl": "data-[side=right]:sm:max-w-7xl data-[side=left]:sm:max-w-7xl",
+    screen: "data-[side=right]:sm:max-w-[calc(100vw-2rem)] data-[side=left]:sm:max-w-[calc(100vw-2rem)]",
+    full: "data-[side=right]:sm:max-w-full data-[side=left]:sm:max-w-full",
 };
 
 /** A modal's max-width class for an Action's `modal.width` token, shared by every modal surface. */
 export function modalWidthClass(width: string | undefined, slideOver: boolean): string {
     if (slideOver) {
-        return (width ? ownEntry(SHEET_WIDTHS, width) : undefined) ?? "data-[side=right]:sm:max-w-4xl";
+        return (width ? ownEntry(SHEET_WIDTHS, width) : undefined) ?? "data-[side=right]:sm:max-w-4xl data-[side=left]:sm:max-w-4xl";
     }
 
     return (width ? ownEntry(WIDTHS, width) : undefined) ?? "sm:max-w-4xl";

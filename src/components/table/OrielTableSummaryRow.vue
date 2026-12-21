@@ -116,14 +116,14 @@ function alignClass(column: SummaryColumn): string[] {
             v-if="headingIsRowHeader"
             scope="row"
             :colspan="headingSpan()"
-            class="p-2 text-left align-middle font-medium whitespace-nowrap"
+            class="p-2 text-start align-middle font-medium whitespace-nowrap"
             :class="stacked ? 'block px-0' : undefined"
             data-slot="table-cell"
             data-oriel-summary-heading
         >
             {{ row.heading }}
             <div v-for="entry in sharedEntries()" :key="entry.label ?? entry.value">
-                <span v-if="entry.label" class="text-muted-foreground mr-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
+                <span v-if="entry.label" class="text-muted-foreground me-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </th>
         <TableCell
@@ -135,7 +135,7 @@ function alignClass(column: SummaryColumn): string[] {
         >
             {{ row.heading }}
             <div v-for="entry in sharedEntries()" :key="entry.label ?? entry.value" class="text-foreground font-medium">
-                <span v-if="entry.label" class="text-muted-foreground mr-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
+                <span v-if="entry.label" class="text-muted-foreground me-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </TableCell>
         <TableCell
@@ -149,7 +149,7 @@ function alignClass(column: SummaryColumn): string[] {
                 {{ column.label ?? column.key }}
             </div>
             <div v-for="entry in entriesFor(column.key)" :key="entry.label ?? entry.value">
-                <span v-if="entry.label" class="text-muted-foreground mr-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
+                <span v-if="entry.label" class="text-muted-foreground me-1 font-normal">{{ entry.label }}</span>{{ entry.value }}
             </div>
         </TableCell>
         <TableCell v-if="hasRecordActions && !actionsBeforeCells && !actionsBeforeColumns" :class="stacked ? 'sr-only' : undefined" />

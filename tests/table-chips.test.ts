@@ -139,7 +139,7 @@ describe("OrielTable toolbar layout", () => {
 
         const actions = wrapper.find('[data-slot="table-toolbar-actions"]');
         expect(actions.exists()).toBe(true);
-        expect(actions.classes()).toContain("ml-auto");
+        expect(actions.classes()).toContain("ms-auto");
         expect(actions.find('[data-slot="table-filters-trigger"]').exists()).toBe(true);
     });
 });

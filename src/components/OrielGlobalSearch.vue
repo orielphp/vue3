@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import { Search } from "@lucide/vue";
+import { isRtl } from "@/composables/orielDirection";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { toast } from "vue-sonner";
 import { Input } from "@/components/ui/input";
@@ -304,7 +305,7 @@ function onKeydown(event: KeyboardEvent): void {
     if (event.key === "ArrowRight") {
         if (gridFocused.value) {
             event.preventDefault();
-            moveCell(1);
+            moveCell(isRtl() ? -1 : 1);
         }
 
         return;
@@ -313,7 +314,7 @@ function onKeydown(event: KeyboardEvent): void {
     if (event.key === "ArrowLeft") {
         if (gridFocused.value) {
             event.preventDefault();
-            moveCell(-1);
+            moveCell(isRtl() ? 1 : -1);
         }
 
         return;

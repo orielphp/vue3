@@ -483,7 +483,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                     :class="[hasItemActions ? 'flex-wrap' : undefined, collapsible && entry.item.collapsed ? undefined : 'border-b border-input pb-2']"
                     data-slot="oriel-repeater-item-header"
                 >
-                    <ItemReorderControl v-if="hasReorder" class="-ml-1" :entry="entry" />
+                    <ItemReorderControl v-if="hasReorder" class="-ms-1" :entry="entry" />
 
                     <p
                         class="min-w-0 flex-1 text-sm font-medium"

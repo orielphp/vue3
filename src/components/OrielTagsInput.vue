@@ -282,7 +282,7 @@ function onKeydownCapture(event: KeyboardEvent): void {
                                 <span v-if="tagPrefix" class="ps-2 text-sm" aria-hidden="true">{{ tagPrefix }}</span>
                                 <TagsInputItemText :class="cn('py-0.5 text-sm', tagPrefix ? 'ps-0.5' : 'ps-2', tagSuffix ? 'pe-0.5' : 'pe-2')" />
                                 <span v-if="tagSuffix" class="pe-2 text-sm" aria-hidden="true">{{ tagSuffix }}</span>
-                                <TagsInputItemDelete :aria-label="removeLabel(tag)" class="mr-1 flex" />
+                                <TagsInputItemDelete :aria-label="removeLabel(tag)" class="me-1 flex" />
                             </TagsInputItem>
 
                             <ComboboxInput v-model="query" as-child>

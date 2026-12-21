@@ -251,14 +251,14 @@ onUnmounted(() => {
                 <button
                     v-else
                     type="button"
-                    class="flex w-full items-center justify-between gap-2 text-left"
+                    class="flex w-full items-center justify-between gap-2 text-start"
                     data-slot="chart-collapse-trigger"
                     :aria-expanded="open"
                     :aria-controls="bodyId"
                     @click="open = !open"
                 >
                     {{ heading }}
-                    <ChevronDown class="size-4 shrink-0 transition-transform" :class="open ? '' : '-rotate-90'" aria-hidden="true" />
+                    <ChevronDown class="size-4 shrink-0 transition-transform" :class="open ? '' : '-rotate-90 rtl:rotate-90'" aria-hidden="true" />
                 </button>
             </CardTitle>
             <CardDescription v-if="description !== undefined" data-slot="chart-description">{{ description }}</CardDescription>

@@ -16,7 +16,7 @@ defineProps<{ label: string; icon: Component | null; count: number }>();
         <span
             v-if="count > 0"
             data-slot="table-filters-count"
-            class="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground"
+            class="absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none text-primary-foreground"
         >
             {{ count }}
         </span>

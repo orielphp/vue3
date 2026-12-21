@@ -596,7 +596,7 @@ const throttledLabel = computed(() => orielErrorMessages().throttled);
                             type="button"
                             :aria-label="removeLabelFor(value)"
                             :disabled="disabled"
-                            class="mr-1 flex rounded p-0.5 hover:bg-secondary-foreground/10"
+                            class="me-1 flex rounded p-0.5 hover:bg-secondary-foreground/10"
                             @click="removeValue(value)"
                         >
                             <X class="size-3.5" aria-hidden="true" />

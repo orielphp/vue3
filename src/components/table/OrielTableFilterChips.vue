@@ -84,7 +84,7 @@ function removeFilterAria(chip: FilterChip): string {
             v-for="chip in chips"
             :key="chip.key"
             :variant="chipSurface(chip).variant"
-            :class="['gap-1', chip.indicator.removable === false ? '' : 'pr-1', chipSurface(chip).class]"
+            :class="['gap-1', chip.indicator.removable === false ? '' : 'pe-1', chipSurface(chip).class]"
             data-slot="table-filter-chip"
             :data-filter-chip="chip.key"
         >
@@ -92,7 +92,7 @@ function removeFilterAria(chip: FilterChip): string {
             <button
                 v-if="chip.indicator.removable !== false"
                 type="button"
-                class="ml-0.5 inline-flex size-4 items-center justify-center rounded-full hover:bg-muted-foreground/20"
+                class="ms-0.5 inline-flex size-4 items-center justify-center rounded-full hover:bg-muted-foreground/20"
                 :aria-label="removeFilterAria(chip)"
                 data-slot="table-filter-chip-remove"
                 @click="removeChip(chip)"

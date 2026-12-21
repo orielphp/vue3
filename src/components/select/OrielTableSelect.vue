@@ -10,12 +10,15 @@ import OrielBadge from "@/components/OrielBadge.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useInlineSides } from "@/composables/orielDirection";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
 import { type OrielTableSelectContext, orielTableSelectKey } from "@/composables/orielTableSelect";
 import { modalWidthClass } from "@/lib/modalWidth";
 import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
+
+const { end } = useInlineSides();
 
 const props = defineProps<{
     action: OrielNode;
@@ -144,6 +147,7 @@ function guardClickAway(event: Event): void {
         <component
             :is="slideOver ? SheetContent : DialogContent"
             :show-close-button="false"
+            v-bind="slideOver ? { side: end } : {}"
             :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
             data-oriel-table-select-modal
             @escape-key-down="guardEscape"
@@ -171,7 +175,7 @@ function guardClickAway(event: Event): void {
             </div>
 
             <component :is="slideOver ? SheetClose : DialogClose" v-if="modal.closeButton !== false" as-child>
-                <Button variant="ghost" size="icon-sm" class="absolute top-2 right-2" :aria-label="closeLabel">
+                <Button variant="ghost" size="icon-sm" class="absolute top-2 end-2" :aria-label="closeLabel">
                     <X class="size-4" />
                 </Button>
             </component>

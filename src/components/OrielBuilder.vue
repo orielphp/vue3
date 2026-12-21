@@ -437,7 +437,7 @@ useRevertingSortable(() => (showGrip.value && props.disabled !== true ? list.val
                     <OrielItemReorder
                         v-if="hasReorder"
                         kind="builder"
-                        class="-ml-1"
+                        class="-ms-1"
                         :position="entry.position"
                         :count="renderedItems.length"
                         :grip="showGrip"

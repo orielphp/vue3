@@ -137,7 +137,7 @@ const containerClass = computed(() => {
     if (props.grouped === true) {
         // One segmented bar: the buttons share edges, so only the outer corners round and inner
         // borders collapse into one.
-        return cn("flex flex-row items-stretch [&>*>label]:rounded-none [&>*:first-child>label]:rounded-l-md [&>*:last-child>label]:rounded-r-md [&>*:not(:first-child)>label]:-ms-px", props.fullWidth ? "w-full [&>*]:grow [&>*>label]:w-full" : "w-fit");
+        return cn("flex flex-row items-stretch [&>*>label]:rounded-none [&>*:first-child>label]:rounded-s-md [&>*:last-child>label]:rounded-e-md [&>*:not(:first-child)>label]:-ms-px", props.fullWidth ? "w-full [&>*]:grow [&>*>label]:w-full" : "w-fit");
     }
 
     if (props.inline === true) {

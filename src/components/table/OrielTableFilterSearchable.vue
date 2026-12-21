@@ -183,7 +183,7 @@ function pressSingle(value: string): void {
                     :data-oriel-filter-option="String(option.value)"
                     :class="
                         cn(
-                            'flex w-full items-center rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground',
+                            'flex w-full items-center rounded-sm px-2 py-1.5 text-start text-sm hover:bg-accent hover:text-accent-foreground',
                             pending === String(option.value) && 'bg-accent font-medium',
                         )
                     "

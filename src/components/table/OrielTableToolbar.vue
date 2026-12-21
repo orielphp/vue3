@@ -231,7 +231,7 @@ function onTriggerClick(): void {
           projects page's scroll-extent tests pin this). `justify-end` keeps wrapped rows
           trailing.
         -->
-        <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="table-toolbar-actions">
+        <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="table-toolbar-actions">
             <template v-for="(node, index) in props.reorderActive ? [] : plainActions" :key="node.key ?? `toolbar-${index}`">
                 <OrielActionGroup v-if="node.type === 'action-group'" :node="node" />
                 <OrielAction v-else :node="node" />

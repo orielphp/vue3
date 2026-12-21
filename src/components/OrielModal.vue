@@ -13,6 +13,7 @@ import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import OrielModalIcon from "@/components/OrielModalIcon.vue";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useInlineSides } from "@/composables/orielDirection";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
@@ -36,6 +37,8 @@ import OrielNodeRenderer, { drawUnloaded } from "./OrielNodeRenderer";
  * shapes.
  */
 type PrefillData = Record<string, unknown>;
+
+const { end } = useInlineSides();
 
 const props = defineProps<{
     node: OrielNode;
@@ -529,7 +532,7 @@ onMounted(load);
             :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
             :data-oriel-click-through="clickThrough ? '' : undefined"
             :overlay-attributes="overlayAttributes"
-            v-bind="windowAttributes"
+            v-bind="slideOver ? { side: end, ...windowAttributes } : windowAttributes"
             @escape-key-down="guardEscape"
             @interact-outside="guardClickAway"
             @open-auto-focus="onOpenAutoFocus"
@@ -629,7 +632,7 @@ onMounted(load);
             </template>
 
             <component :is="slideOver ? SheetClose : DialogClose" v-if="hasCloseButton" as-child>
-                <Button variant="ghost" size="icon-sm" class="absolute top-2 right-2" :aria-label="chrome.close">
+                <Button variant="ghost" size="icon-sm" class="absolute top-2 end-2" :aria-label="chrome.close">
                     <X class="size-4" />
                 </Button>
             </component>

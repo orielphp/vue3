@@ -7,16 +7,16 @@ import { modalWidthClass } from "@/lib/modalWidth";
 describe("the default modal width", () => {
     it("is 4xl for a dialog and a slide-over with no width", () => {
         expect(modalWidthClass(undefined, false)).toBe("sm:max-w-4xl");
-        expect(modalWidthClass(undefined, true)).toBe("data-[side=right]:sm:max-w-4xl");
+        expect(modalWidthClass(undefined, true)).toBe("data-[side=right]:sm:max-w-4xl data-[side=left]:sm:max-w-4xl");
     });
 
     it("still takes the width the action names", () => {
         expect(modalWidthClass("lg", false)).toBe("sm:max-w-lg");
-        expect(modalWidthClass("md", true)).toBe("data-[side=right]:sm:max-w-md");
+        expect(modalWidthClass("md", true)).toBe("data-[side=right]:sm:max-w-md data-[side=left]:sm:max-w-md");
     });
 
     it("takes Full, v5's no limit, as max-w-full", () => {
         expect(modalWidthClass("full", false)).toBe("sm:max-w-full");
-        expect(modalWidthClass("full", true)).toBe("data-[side=right]:sm:max-w-full");
+        expect(modalWidthClass("full", true)).toBe("data-[side=right]:sm:max-w-full data-[side=left]:sm:max-w-full");
     });
 });

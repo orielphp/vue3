@@ -253,7 +253,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                     :disabled="!isAccessible(index)"
                     :data-oriel-wizard-step="step.id"
                     :data-state="index === activeIndex ? 'active' : index < activeIndex ? 'complete' : 'upcoming'"
-                    class="group flex min-w-0 flex-col gap-1 border-t-2 pt-3 text-left transition-colors data-[state=active]:border-primary data-[state=complete]:border-primary/40 data-[state=upcoming]:border-border disabled:cursor-default"
+                    class="group flex min-w-0 flex-col gap-1 border-t-2 pt-3 text-start transition-colors data-[state=active]:border-primary data-[state=complete]:border-primary/40 data-[state=upcoming]:border-border disabled:cursor-default"
                     @click="goTo(step.id)"
                 >
                     <span class="flex items-center gap-2">

@@ -1,5 +1,6 @@
 import type { Component, PropType, VNode, VNodeChild } from "vue";
 import { defineComponent, h, inject, provide, shallowRef, watch } from "vue";
+import { provideDirection } from "@/composables/orielDirection";
 import { orielFieldOwnerKey } from "@/composables/orielFieldOwner";
 import { orielFormKey } from "@/composables/orielForm";
 import { orielNodeHoldKey } from "@/composables/orielNodeHold";
@@ -121,6 +122,8 @@ const OrielNodeRenderer = defineComponent({
                 return registry().fieldDefault(node.type) !== undefined && typeof name === "string" ? { name, form } : undefined;
             },
         });
+
+        provideDirection();
 
         // .value is read inside the render function so a swapped registry re-renders the tree.
         return () => {

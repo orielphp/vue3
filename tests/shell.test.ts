@@ -1249,7 +1249,7 @@ describe("right to left", () => {
 
         expect(document.querySelector('[data-slot="sidebar-inset"]')?.className).toContain("md:peer-data-[variant=inset]:rtl:ms-0!");
         expect(document.querySelector('[data-slot="shell-item-badge"]')?.className).toContain("rtl:left-1");
-        expect(document.querySelector('[data-slot="sidebar-trigger"]')?.className).toContain("rtl:[&_svg]:rotate-180");
+        expect(document.querySelector('[data-slot="sidebar-trigger"] svg')?.classList.contains("cn-rtl-flip")).toBe(true);
     });
 
     it("gives reka's menus the page's direction, so they align from the inline start", async () => {

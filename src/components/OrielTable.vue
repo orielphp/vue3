@@ -1246,7 +1246,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 <button
                                     v-if="isReorderableGroup(cell.groupIndex)"
                                     type="button"
-                                    class="-ml-1 inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    class="-ms-1 inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                     data-oriel-group-reorder-handle
                                     :aria-label="reorderAriaFor(cell.group.label)"
                                     :aria-pressed="grabbedGroup === cell.groupIndex"
@@ -1277,7 +1277,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         <span class="sr-only">{{ tr('actions', 'Actions') }}</span>
                     </TableHead>
                     <TableHead v-if="isReordering" class="w-10" data-slot="table-reorder-header" />
-                    <TableHead v-else-if="hasSelection" class="w-10 [&:has([role=checkbox])]:pr-2">
+                    <TableHead v-else-if="hasSelection" class="w-10 [&:has([role=checkbox])]:pr-2 rtl:[&:has([role=checkbox])]:pr-0! rtl:[&:has([role=checkbox])]:pl-2!">
                         <Checkbox
                             v-if="hasPageCheckbox"
                             :model-value="headerState"
@@ -1311,7 +1311,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                             <button
                                 v-if="isReorderableColumn(column.key)"
                                 type="button"
-                                class="-ml-1 inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                class="-ms-1 inline-flex cursor-grab items-center rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                 data-oriel-reorder-handle
                                 :aria-label="reorderAria(column)"
                                 :aria-pressed="grabbedKey === column.key"

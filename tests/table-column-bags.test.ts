@@ -43,7 +43,7 @@ describe("a column's header bag", () => {
         expect(name.attributes("onclick")).toBe("void 0");
         expect(name.attributes("style")).toContain("outline");
         expect(name.classes()).toContain("author-class");
-        expect(name.classes()).toContain("text-left");
+        expect(name.classes()).toContain("text-start");
 
         // POSITIVE CONTROL: a column with no bag draws none of it.
         expect(head(wrapper, "plan").attributes("data-testid")).toBeUndefined();

@@ -201,7 +201,7 @@ useConcealedErrors(
                             <button
                                 type="button"
                                 :class="[
-                                    'flex w-full items-center gap-2 text-left',
+                                    'flex w-full items-center gap-2 text-start',
                                     // With an after-header region beside it, a
                                     // chevron pushed to the trigger's far edge
                                     // lands in the middle of the header, orphaned
@@ -217,7 +217,7 @@ useConcealedErrors(
                                 {{ heading }}
                                 <ChevronDown
                                     class="size-4 shrink-0 transition-transform"
-                                    :class="open ? '' : '-rotate-90'"
+                                    :class="open ? '' : '-rotate-90 rtl:rotate-90'"
                                     aria-hidden="true"
                                 />
                             </button>

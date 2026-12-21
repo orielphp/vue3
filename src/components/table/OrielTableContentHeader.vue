@@ -48,7 +48,7 @@ defineProps<{
             :sort="sort"
             :set-sort="setSort"
             :tr="tr"
-            :class="hasSelection ? 'sm:border-l sm:border-border sm:pl-4' : undefined"
+            :class="hasSelection ? 'sm:border-s sm:border-border sm:ps-4' : undefined"
         />
     </div>
 </template>

@@ -67,7 +67,7 @@ describe("selection without a bulk action (ADR-0040 S1)", () => {
         const head = wrapper.get('[data-slot="table-select-page"]').element.closest("th")!;
 
         expect(head.className).toContain("[&:has([role=checkbox])]:pr-2");
-        expect(head.className).not.toContain("[&:has([role=checkbox])]:pr-0");
+        expect(head.className.split(" ")).not.toContain("[&:has([role=checkbox])]:pr-0");
     });
 
     it("keeps the end padding of a data cell that holds a checkbox, and drops it only on the selection column", () => {

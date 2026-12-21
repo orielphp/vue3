@@ -1,4 +1,5 @@
 import { computed, type ComputedRef, ref, type Ref, watch } from "vue";
+import { isRtl } from "@/composables/orielDirection";
 import { arraysEqual } from "@/lib/arraysEqual";
 import { hashString } from "@/lib/hashString";
 import type { TableTr } from "@/lib/tableTranslations";
@@ -743,10 +744,10 @@ export function useColumnManager<T extends ManagerColumn>(
 
         if (event.key === "ArrowLeft") {
             event.preventDefault();
-            actions.step(-1);
+            actions.step(isRtl() ? 1 : -1);
         } else if (event.key === "ArrowRight") {
             event.preventDefault();
-            actions.step(1);
+            actions.step(isRtl() ? -1 : 1);
         } else if (event.key === "Escape") {
             event.preventDefault();
             actions.cancel();

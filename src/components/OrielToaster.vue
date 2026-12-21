@@ -9,6 +9,7 @@ import { resolveIcon } from "@/lib/iconRegistry";
 import { ownEntry } from "@/lib/ownEntry";
 import { stringifyJson } from "@/lib/json";
 import { orielShared, type SharedNotification } from "@/lib/orielShared";
+import { useInlineSides } from "@/composables/orielDirection";
 import { forgetClosedNotifications, shouldShowNotification } from "@/lib/notifications";
 import { textColor, textColorInheritingPrimary } from "@/lib/colorVariant";
 import OrielToastActions from "@/components/toast/OrielToastActions.vue";
@@ -37,24 +38,25 @@ const props = withDefaults(
         alignment?: ToasterAlignment;
         verticalAlignment?: ToasterVerticalAlignment;
     }>(),
-    // v5's defaults: right, top.
-    { theme: "system", alignment: "right", verticalAlignment: "start" },
+    // v5's defaults: end (right in left to right), top.
+    { theme: "system", alignment: "end", verticalAlignment: "start" },
 );
 
 // vue-sonner carries both axes in one `position` prop with six members and no vertically centred
 // one. The horizontal axis maps straight through and the vertical picks the edge toasts slide in
 // from; the centred case is placed by one rule in `styles/oriel.css` keyed on the class below,
 // keeping the top slide-in a reader knows from the default.
-const HORIZONTAL: Record<ToasterAlignment, "left" | "center" | "right"> = {
-    start: "left",
-    left: "left",
-    center: "center",
-    end: "right",
-    right: "right",
-};
+// `start` and `end` follow the page direction; `left` and `right` stay physical, as v5's do.
+const { dir, start, end } = useInlineSides();
+
+const horizontal = computed<"left" | "center" | "right">(() => {
+    const named = { start: start.value, left: "left", center: "center", end: end.value, right: "right" } as const;
+
+    return named[props.alignment];
+});
 
 const position = computed(
-    () => `${props.verticalAlignment === "end" ? "bottom" : "top"}-${HORIZONTAL[props.alignment]}` as const,
+    () => `${props.verticalAlignment === "end" ? "bottom" : "top"}-${horizontal.value}` as const,
 );
 
 // vue-sonner puts a `class` prop on the `[data-sonner-toaster]` list element, which the rule in
@@ -196,5 +198,5 @@ watch(notifications, flush);
       take the Oriel tokens through vue-sonner's `--normal-*` hooks in oriel.css, keyed on each
       toast's `data-type`.
     -->
-    <Toaster :theme="theme" :position="position" :class="positionClass" :container-aria-label="containerLabel" />
+    <Toaster :theme="theme" :position="position" :dir="dir" :class="positionClass" :container-aria-label="containerLabel" />
 </template>

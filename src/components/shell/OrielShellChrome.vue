@@ -139,7 +139,7 @@ function followed(): void {
 
     <DefineTrail>
         <slot name="breadcrumbs" :breadcrumbs="breadcrumbs">
-            <Breadcrumb v-if="breadcrumbs.length > 0" :aria-label="labels.breadcrumb" class="min-w-0 rtl:[&_svg]:rotate-180">
+            <Breadcrumb v-if="breadcrumbs.length > 0" :aria-label="labels.breadcrumb" class="min-w-0">
                 <BreadcrumbList>
                     <template v-for="(crumb, index) in breadcrumbs" :key="index">
                         <BreadcrumbSeparator v-if="index > 0" />
@@ -277,7 +277,7 @@ function followed(): void {
             <slot name="header">
                 <SidebarTrigger
                     v-if="isMobile"
-                    class="size-11 aria-expanded:bg-transparent aria-expanded:hover:bg-muted rtl:[&_svg]:rotate-180"
+                    class="size-11 aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
                     :aria-expanded="openMobile"
                     :aria-label="labels.toggleSidebar"
                 />
@@ -320,7 +320,7 @@ function followed(): void {
         <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4" data-slot="shell-header">
             <slot name="header">
                 <SidebarTrigger
-                    class="size-8 aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:size-11 rtl:[&_svg]:rotate-180"
+                    class="size-8 aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:size-11"
                     :aria-expanded="isMobile ? openMobile : open"
                     :aria-controls="isMobile ? undefined : sidebarId"
                     :aria-label="labels.toggleSidebar"
