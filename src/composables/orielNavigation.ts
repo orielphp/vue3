@@ -19,6 +19,11 @@ export interface OrielNavigationItem {
     external?: true;
     /** No colour draws a neutral badge. The tooltip is plain text (ADR-0154 S4). */
     badge?: { value: string; color?: string; tooltip?: string };
+    /**
+     * Items nested one level under this one (ADR-0181 slice 3). The sidebar draws them while this
+     * item or one of them is current; the top bar lists them in this item's menu.
+     */
+    children?: OrielNavigationItem[];
 }
 
 /** The ungrouped group comes first and has no label. */
@@ -55,7 +60,7 @@ export function activeNavigationUrl(groups: OrielNavigationGroup[], url: string)
     const path = url.split(/[?#]/)[0] ?? "";
     let active: string | null = null;
 
-    for (const { url: candidate, active: declared } of groups.flatMap((group) => group.items)) {
+    for (const { url: candidate, active: declared } of groups.flatMap((group) => group.items.flatMap((item) => [item, ...(item.children ?? [])]))) {
         if (declared === undefined && ((path === candidate || path.startsWith(`${candidate}/`)) && candidate.length > (active?.length ?? -1))) {
             active = candidate;
         }
@@ -67,6 +72,11 @@ export function activeNavigationUrl(groups: OrielNavigationGroup[], url: string)
 /** Whether an item is the current one: the server's `active` answer when it sent one, else the url match. */
 export function isNavigationItemActive(item: OrielNavigationItem, activeUrl: string | null): boolean {
     return item.active ?? item.url === activeUrl;
+}
+
+/** Whether one of an item's children is the current one. */
+export function holdsActiveChild(item: OrielNavigationItem, activeUrl: string | null): boolean {
+    return (item.children ?? []).some((child) => isNavigationItemActive(child, activeUrl));
 }
 
 /**

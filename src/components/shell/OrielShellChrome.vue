@@ -20,6 +20,9 @@ import {
     SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
     SidebarTrigger,
     useSidebar,
 } from "@/components/ui/sidebar";
@@ -27,7 +30,7 @@ import OrielHookSlot from "@/components/OrielHookSlot";
 import { searchShortcutYields } from "@/composables/orielGlobalSearch";
 import { useInlineSides } from "@/composables/orielDirection";
 import { matchesHotkey } from "@/composables/orielHotkeys";
-import { isNavigationItemActive, type OrielBreadcrumb, type OrielNavigationGroup, type OrielNavigationItem } from "@/composables/orielNavigation";
+import { holdsActiveChild, isNavigationItemActive, type OrielBreadcrumb, type OrielNavigationGroup, type OrielNavigationItem } from "@/composables/orielNavigation";
 import { calloutSurface } from "@/lib/colorVariant";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { maxWidthClass } from "@/lib/maxWidth";
@@ -35,7 +38,7 @@ import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
 import OrielShellSearchField from "@/components/shell/OrielShellSearchField.vue";
 import OrielShellTopNavigation from "@/components/shell/OrielShellTopNavigation.vue";
-import { badgeOf, tooltipOf } from "@/components/shell/navigationBadge";
+import { badgeOf, inlineBadgeClass, tooltipOf } from "@/components/shell/navigationBadge";
 import { externalAttrs, iconComponent } from "@/components/shell/navigationItem";
 import OrielShellNotifications from "@/components/shell/OrielShellNotifications.vue";
 import OrielShellThemeSwitcher from "@/components/shell/OrielShellThemeSwitcher.vue";
@@ -98,7 +101,10 @@ const field = ref<InstanceType<typeof OrielShellSearchField> | null>(null);
 const ownsSearch = () => props.searchUrl !== undefined && slots.search === undefined;
 
 const itemHref = (item: OrielNavigationItem) => navigableUrl(item.url, `navigation item "${item.label}"`);
-const isCurrent = (item: OrielNavigationItem) => isNavigationItemActive(item, props.activeUrl);
+// A parent holding the current child is not itself current, as in v5.
+const isCurrent = (item: OrielNavigationItem) => isNavigationItemActive(item, props.activeUrl) && !holdsActiveChild(item, props.activeUrl);
+// A parent shows its children while it or one of them is the current page, as v5 does.
+const opened = (item: OrielNavigationItem) => item.children !== undefined && (isNavigationItemActive(item, props.activeUrl) || holdsActiveChild(item, props.activeUrl));
 const linkOf = (item: OrielNavigationItem) => (itemHref(item) === undefined ? "span" : item.external === true ? "a" : Link);
 const crumbHref = (crumb: OrielBreadcrumb) => navigableUrl(crumb.url, `breadcrumb "${crumb.label}"`);
 
@@ -168,6 +174,8 @@ function followed(): void {
                         :aria-current="isCurrent(item) ? 'page' : undefined"
                         :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
                         :aria-describedby="tooltipOf(item) === undefined ? undefined : `${sidebarId}-tip-${index}-${itemIndex}`"
+                        :data-has-active-child="holdsActiveChild(item, activeUrl) ? 'true' : undefined"
+                        class="data-[has-active-child=true]:font-medium"
                         data-slot="shell-item"
                         @click="followed"
                     >
@@ -195,6 +203,32 @@ function followed(): void {
                 </SidebarMenuButton>
                 <SidebarMenuBadge v-if="badgeOf(item) !== undefined" :class="badgeClass(item)" data-slot="shell-item-badge">{{ badgeOf(item) }}</SidebarMenuBadge>
                 <span v-if="tooltipOf(item) !== undefined" :id="`${sidebarId}-tip-${index}-${itemIndex}`" hidden>{{ tooltipOf(item) }}</span>
+                <SidebarMenuSub v-if="opened(item)">
+                    <SidebarMenuSubItem v-for="(child, childIndex) in item.children" :key="`${child.label}|${child.url}`">
+                        <SidebarMenuSubButton as-child :is-active="isCurrent(child)" class="max-md:h-10">
+                            <component
+                                :is="linkOf(child)"
+                                :href="itemHref(child)"
+                                v-bind="externalAttrs(child)"
+                                :aria-current="isCurrent(child) ? 'page' : undefined"
+                                :aria-label="badgeOf(child) === undefined ? undefined : `${child.label}, ${badgeOf(child)}`"
+                                :aria-describedby="tooltipOf(child) === undefined ? undefined : `${sidebarId}-tip-${index}-${itemIndex}-${childIndex}`"
+                                data-slot="shell-item"
+                                @click="followed"
+                            >
+                                <component :is="iconComponent(child, isCurrent(child))" v-if="iconComponent(child, isCurrent(child)) !== null" aria-hidden="true" />
+                                <span>{{ child.label }}</span>
+                                <Tooltip v-if="badgeOf(child) !== undefined" :disabled="tooltipOf(child) === undefined">
+                                    <TooltipTrigger as-child>
+                                        <span :class="inlineBadgeClass(child, true)" data-slot="shell-item-badge">{{ badgeOf(child) }}</span>
+                                    </TooltipTrigger>
+                                    <TooltipContent v-if="tooltipOf(child) !== undefined">{{ tooltipOf(child) }}</TooltipContent>
+                                </Tooltip>
+                            </component>
+                        </SidebarMenuSubButton>
+                        <span v-if="tooltipOf(child) !== undefined" :id="`${sidebarId}-tip-${index}-${itemIndex}-${childIndex}`" hidden>{{ tooltipOf(child) }}</span>
+                    </SidebarMenuSubItem>
+                </SidebarMenuSub>
             </SidebarMenuItem>
         </SidebarMenu>
     </DefineGroupItems>

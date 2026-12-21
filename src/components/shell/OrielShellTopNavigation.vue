@@ -4,12 +4,11 @@ import { ChevronDown } from "@lucide/vue";
 import { createReusableTemplate } from "@vueuse/core";
 import { useId } from "vue";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { isNavigationItemActive, type OrielNavigationGroup, type OrielNavigationItem } from "@/composables/orielNavigation";
-import { calloutSurface } from "@/lib/colorVariant";
+import { holdsActiveChild, isNavigationItemActive, type OrielNavigationGroup, type OrielNavigationItem } from "@/composables/orielNavigation";
 import { navigableUrl } from "@/lib/navigableUrl";
-import { badgeOf, tooltipOf } from "@/components/shell/navigationBadge";
+import { badgeOf, inlineBadgeClass, tooltipOf } from "@/components/shell/navigationBadge";
 import { externalAttrs, iconComponent } from "@/components/shell/navigationItem";
 
 /**
@@ -21,17 +20,15 @@ const props = defineProps<{ groups: OrielNavigationGroup[]; activeUrl: string | 
 
 const id = useId();
 const [DefineItem, ReuseItem] = createReusableTemplate<{ item: OrielNavigationItem; menu: boolean }>();
+const [DefineEntry, ReuseEntry] = createReusableTemplate<{ item: OrielNavigationItem }>();
 
 const itemHref = (item: OrielNavigationItem) => navigableUrl(item.url, `navigation item "${item.label}"`);
-const isCurrent = (item: OrielNavigationItem) => isNavigationItemActive(item, props.activeUrl);
-const holdsActive = (group: OrielNavigationGroup) => group.items.some(isCurrent);
+const holdsCurrent = (item: OrielNavigationItem) => isNavigationItemActive(item, props.activeUrl) || holdsActiveChild(item, props.activeUrl);
+// A parent holding the current child is not itself current, as in v5.
+const isCurrent = (item: OrielNavigationItem) => isNavigationItemActive(item, props.activeUrl) && !holdsActiveChild(item, props.activeUrl);
+const holdsActive = (group: OrielNavigationGroup) => group.items.some(holdsCurrent);
 const linkOf = (item: OrielNavigationItem) => (itemHref(item) === undefined ? "span" : item.external === true ? "a" : Link);
 const tipId = (item: OrielNavigationItem) => `${id}-tip-${encodeURIComponent(`${item.label}|${item.url}`)}`;
-
-const badgeClass = (item: OrielNavigationItem, menu: boolean): string =>
-    `${menu ? "ms-auto" : "ms-1"} flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-medium tabular-nums ring-1 ${
-        calloutSurface(item.badge?.color) === "" ? "bg-foreground/9 text-foreground ring-border" : calloutSurface(item.badge?.color)
-    }`;
 </script>
 
 <template>
@@ -40,12 +37,28 @@ const badgeClass = (item: OrielNavigationItem, menu: boolean): string =>
         <span>{{ item.label }}</span>
         <Tooltip v-if="badgeOf(item) !== undefined" :disabled="tooltipOf(item) === undefined">
             <TooltipTrigger as-child>
-                <span :class="badgeClass(item, menu)" data-slot="shell-item-badge">{{ badgeOf(item) }}</span>
+                <span :class="inlineBadgeClass(item, menu)" data-slot="shell-item-badge">{{ badgeOf(item) }}</span>
             </TooltipTrigger>
             <TooltipContent v-if="tooltipOf(item) !== undefined">{{ tooltipOf(item) }}</TooltipContent>
         </Tooltip>
         <span v-if="tooltipOf(item) !== undefined" :id="tipId(item)" hidden>{{ tooltipOf(item) }}</span>
     </DefineItem>
+
+    <DefineEntry v-slot="{ item }">
+        <DropdownMenuItem as-child class="aria-[current=page]:bg-muted aria-[current=page]:font-medium">
+            <component
+                :is="linkOf(item)"
+                :href="itemHref(item)"
+                v-bind="externalAttrs(item)"
+                :aria-current="isCurrent(item) ? 'page' : undefined"
+                :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
+                :aria-describedby="tooltipOf(item) === undefined ? undefined : tipId(item)"
+                data-slot="shell-item"
+            >
+                <ReuseItem :item="item" :menu="true" />
+            </component>
+        </DropdownMenuItem>
+    </DefineEntry>
 
     <nav :aria-label="label" class="min-w-0 flex-1 overflow-x-auto p-1" data-slot="shell-topbar-navigation">
         <ul class="flex items-center gap-1 [&>li]:shrink-0">
@@ -59,24 +72,31 @@ const badgeClass = (item: OrielNavigationItem, menu: boolean): string =>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" class="w-auto min-w-48" data-slot="shell-topbar-menu">
-                            <DropdownMenuItem v-for="item in group.items" :key="`${item.label}|${item.url}`" as-child class="aria-[current=page]:bg-muted aria-[current=page]:font-medium">
-                                <component
-                                    :is="linkOf(item)"
-                                    :href="itemHref(item)"
-                                    v-bind="externalAttrs(item)"
-                                    :aria-current="isCurrent(item) ? 'page' : undefined"
-                                    :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
-                                    :aria-describedby="tooltipOf(item) === undefined ? undefined : tipId(item)"
-                                    data-slot="shell-item"
-                                >
-                                    <ReuseItem :item="item" :menu="true" />
-                                </component>
-                            </DropdownMenuItem>
+                            <template v-for="(item, position) in group.items" :key="`${item.label}|${item.url}`">
+                                <DropdownMenuSeparator v-if="item.children !== undefined && position > 0" />
+                                <ReuseEntry :item="item" />
+                                <ReuseEntry v-for="child in item.children ?? []" :key="`${child.label}|${child.url}`" :item="child" />
+                                <DropdownMenuSeparator v-if="item.children !== undefined && position < group.items.length - 1" />
+                            </template>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </li>
                 <li v-for="item in group.label === undefined ? group.items : []" :key="`${item.label}|${item.url}`">
+                    <DropdownMenu v-if="item.children !== undefined">
+                        <DropdownMenuTrigger as-child>
+                            <Button variant="ghost" class="h-9 gap-1.5 px-3 data-[active=true]:bg-muted data-[active=true]:font-medium" :data-active="holdsCurrent(item) ? 'true' : undefined" data-slot="shell-topbar-parent">
+                                <component :is="iconComponent(item, isCurrent(item))" v-if="iconComponent(item, isCurrent(item)) !== null" aria-hidden="true" />
+                                {{ item.label }}
+                                <ChevronDown aria-hidden="true" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" class="w-auto min-w-48" data-slot="shell-topbar-menu">
+                            <ReuseEntry :item="item" />
+                            <ReuseEntry v-for="child in item.children" :key="`${child.label}|${child.url}`" :item="child" />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                     <Button
+                        v-else
                         as-child
                         variant="ghost"
                         class="h-9 gap-1.5 px-3 aria-[current=page]:bg-muted aria-[current=page]:font-medium"
