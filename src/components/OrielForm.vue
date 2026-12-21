@@ -43,6 +43,11 @@ import { defaultRegistry, registryKey } from "@/registry";
 const props = withDefaults(
     defineProps<{
         node: OrielNode;
+        /**
+         * The base `extraAttributes()` on the form element. Bound ahead of `id`, which the submit
+         * buttons of a modal name, so the form keeps its own; `class` concatenates.
+         */
+        extraAttributes?: Record<string, unknown>;
         action?: string;
         method?: string;
         submitLabel?: string;
@@ -1501,7 +1506,7 @@ function sendSubmit(done: () => void): void {
 </script>
 
 <template>
-    <form :id="id" ref="formElement" class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
+    <form v-bind="extraAttributes" :id="id" ref="formElement" class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
         <slot />
         <!--
           The footer row: the form's own submit, then whatever the consumer puts

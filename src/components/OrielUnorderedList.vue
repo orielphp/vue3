@@ -18,6 +18,8 @@ defineOptions({ inheritAttrs: false, orielReceivesNode: true });
  * `grid-flow-col` would need and could not compose into a class the host's scan would generate.
  */
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the list. */
+    extraAttributes?: Record<string, unknown>;
     size?: string;
     columns?: number | Record<string, unknown>;
     node: OrielNode;
@@ -41,7 +43,7 @@ const listClass = computed(() =>
 </script>
 
 <template>
-    <ul :class="listClass" data-oriel-unordered-list>
+    <ul :class="listClass" data-oriel-unordered-list v-bind="extraAttributes">
         <li v-for="child in children" :key="child.key">
             <OrielNodeRenderer :node="child" />
         </li>

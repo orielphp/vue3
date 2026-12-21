@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 // and block layout comes from the containers. Colour is inherited by default so context decides it
 // (a badge label takes the variant foreground); an explicit colour maps to a semantic text token.
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the text element. */
+    extraAttributes?: Record<string, unknown>;
     content?: string;
     color?: string;
     /** The tuners that complete v5's Text on a stateless node. */
@@ -82,6 +84,7 @@ const clipboard = useOrielClipboard({
                 :tabindex="copyable ? undefined : 0"
                 :class="textClass"
                 v-on="copyable ? { click: () => clipboard.copy() } : {}"
+                v-bind="extraAttributes"
             >
                 <OrielTextBody v-bind="body" />
             </TooltipTrigger>
@@ -94,6 +97,7 @@ const clipboard = useOrielClipboard({
         :type="copyable ? 'button' : undefined"
         :class="textClass"
         v-on="copyable ? { click: () => clipboard.copy() } : {}"
+        v-bind="extraAttributes"
     >
         <OrielTextBody v-bind="body" />
     </component>

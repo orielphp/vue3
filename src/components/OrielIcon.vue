@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
  * the same rule to an icon column.
  */
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the svg. */
+    extraAttributes?: Record<string, unknown>;
     icon?: string;
     color?: string;
     size?: string;
@@ -20,6 +22,9 @@ const props = defineProps<{
     tooltip?: string;
 }>();
 
+// v5 moves an `aria-label` off the svg, whose own aria-hidden would drop it, into a text
+// alternative; here the label names the icon through role="img", the same effect.
+const name = computed(() => props.label ?? (typeof props.extraAttributes?.["aria-label"] === "string" ? props.extraAttributes["aria-label"] : undefined));
 const component = computed(() => (props.icon ? resolveIcon(props.icon) : null));
 const badgeFill = inject(badgeFillKey, undefined);
 const iconClass = computed(() => cn("shrink-0", iconSizeClass(props.size ?? "md"), textColorClass(colorOnFill(props.color, badgeFill?.value))));
@@ -32,9 +37,10 @@ const iconClass = computed(() => cn("shrink-0", iconSizeClass(props.size ?? "md"
                 <component
                     :is="component"
                     :class="iconClass"
-                    :role="label ? 'img' : undefined"
-                    :aria-label="label"
-                    :aria-hidden="label ? undefined : 'true'"
+                    :role="name ? 'img' : undefined"
+                    :aria-label="name"
+                    :aria-hidden="name ? undefined : 'true'"
+                    v-bind="extraAttributes"
                 />
             </TooltipTrigger>
             <TooltipContent>{{ tooltip }}</TooltipContent>
@@ -44,8 +50,9 @@ const iconClass = computed(() => cn("shrink-0", iconSizeClass(props.size ?? "md"
         :is="component"
         v-else-if="component"
         :class="iconClass"
-        :role="label ? 'img' : undefined"
-        :aria-label="label"
-        :aria-hidden="label ? undefined : 'true'"
+        :role="name ? 'img' : undefined"
+        :aria-label="name"
+        :aria-hidden="name ? undefined : 'true'"
+                    v-bind="extraAttributes"
     />
 </template>

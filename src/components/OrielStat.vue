@@ -17,6 +17,8 @@ import type { OrielNode } from "@/protocol";
  * Grid and the card belongs to the tile. `ui/card` is the primitive OrielSection builds on.
  */
 const props = defineProps<{
+    /** The base `extraAttributes()`: the author's bag, bound last on the card. */
+    extraAttributes?: Record<string, unknown>;
     label?: string;
     value?: string | number;
     description?: string;
@@ -196,7 +198,7 @@ onUnmounted(() => {
       h-full so tiles in one grid row share a height; a sparkline on one tile would otherwise make
       the row ragged.
     -->
-    <Card data-slot="stat" class="h-full gap-0 py-4">
+    <Card data-slot="stat" class="h-full gap-0 py-4" v-bind="extraAttributes">
         <CardContent class="px-4">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">

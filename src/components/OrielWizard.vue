@@ -302,13 +302,13 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
         <div
             v-for="step in steps"
             v-show="step.id === active"
+            v-bind="step.extraAttributes"
             :id="panelId(step.id)"
             :key="step.id"
             role="group"
             :aria-labelledby="hiddenHeader ? undefined : buttonId(step.id)"
             :aria-label="hiddenHeader ? step.label : undefined"
             :data-oriel-wizard-panel="step.id"
-            v-bind="step.extraAttributes"
         >
             <OrielWithheldContent v-if="step.withheld" :node="step.node" />
             <OrielGridContext v-else :nodes="step.nodes" :columns="step.columns" :default-columns="1" />

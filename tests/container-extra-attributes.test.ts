@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OrielNode } from "@/index";
 import { OrielNodeRenderer } from "@/index";
 
-// v5's base extraAttributes() on the non-form layout containers: the bag lands on the element each
+// v5's base extraAttributes() on the layout containers, the form root and the display primes: the bag lands on the element each
 // container draws as its own, once, bound after the component's own attributes so the author's key
 // wins and `class` concatenates. A tab's bag also lands on its trigger, as v5 binds it on both.
 const text: OrielNode = { type: "text", props: { content: "Hi" } };
@@ -21,6 +21,16 @@ const CONTAINERS: Array<[string, OrielNode, string]> = [
     ["empty-state", { type: "empty-state", props: { heading: "E" } }, "card"],
     ["fused-group", { type: "fused-group", props: { label: "G" }, children: [text] }, "fused-group"],
     ["infolist", { type: "infolist", children: [text] }, "infolist"],
+    ["form", { type: "form", props: { action: "/x", method: "post" }, children: [text] }, ""],
+    ["text", { type: "text", props: { content: "Hi" } }, ""],
+    ["text with tooltip", { type: "text", props: { content: "Hi", tooltip: "Tip" } }, ""],
+    ["badge", { type: "badge", children: [text] }, "badge"],
+    ["icon", { type: "icon", props: { icon: "check" } }, ""],
+    ["icon with tooltip", { type: "icon", props: { icon: "check", tooltip: "Tip" } }, ""],
+    ["image", { type: "image", props: { url: "/a.png", alt: "A" } }, ""],
+    ["image with tooltip", { type: "image", props: { url: "/a.png", alt: "A", tooltip: "Tip" } }, ""],
+    ["unordered-list", { type: "unordered-list", children: [text] }, ""],
+    ["stat", { type: "stat", props: { label: "L", value: "V" } }, "stat"],
 ];
 
 const withBag = (node: OrielNode, bag: Record<string, unknown>): OrielNode => ({ ...node, props: { ...node.props, extraAttributes: bag } });
@@ -68,6 +78,30 @@ describe("a tab and a step", () => {
     });
 });
 
-it("covers every container the server gives the setter", () => {
-    expect(CONTAINERS.filter(([name]) => name !== "sticky flex")).toHaveLength(10);
+it("covers every builder that uses the concern", () => {
+    expect(CONTAINERS.filter(([name]) => !name.includes("sticky") && !name.includes("tooltip"))).toHaveLength(17);
+});
+
+describe("identity attributes the renderer reads", () => {
+    it("keeps a wizard panel's own id when the bag names one", () => {
+        const node: OrielNode = { type: "wizard", children: [withBag({ type: "step", key: "one", props: { label: "One" }, children: [text] }, { id: "hijacked" })] };
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find("#hijacked").exists()).toBe(false);
+        expect(wrapper.get("[role='group']").attributes("id")).toContain("one");
+    });
+
+    it("keeps the form's own id, which its submit buttons name", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: withBag({ type: "form", props: { id: "real" }, children: [text] }, { id: "hijacked" }) } });
+
+        expect(wrapper.get("form").attributes("id")).toBe("real");
+    });
+
+    it("names an icon from an aria-label in the bag, as v5 moves it to a text alternative", () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: withBag({ type: "icon", props: { icon: "check" } }, { "aria-label": "Done" }) } });
+
+        expect(wrapper.get("svg").attributes("aria-label")).toBe("Done");
+        expect(wrapper.get("svg").attributes("role")).toBe("img");
+        expect(wrapper.get("svg").attributes("aria-hidden")).toBeUndefined();
+    });
 });
