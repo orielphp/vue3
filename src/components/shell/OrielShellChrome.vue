@@ -23,6 +23,7 @@ import {
     useSidebar,
 } from "@/components/ui/sidebar";
 import OrielGlobalSearch from "@/components/OrielGlobalSearch.vue";
+import OrielHookSlot from "@/components/OrielHookSlot";
 import { searchShortcutYields } from "@/composables/orielGlobalSearch";
 import { useInlineSides } from "@/composables/orielDirection";
 import { matchesHotkey } from "@/composables/orielHotkeys";
@@ -168,15 +169,22 @@ function followed(): void {
     </DefineActions>
 
     <DefineContent>
+        <OrielHookSlot name="content-before" />
         <div class="flex-1 p-6" data-slot="shell-content">
             <div class="mx-auto w-full" :class="maxWidthClass(maxContentWidth)" data-slot="shell-content-limit">
                 <div v-if="topNavigation && !isMobile && (breadcrumbs.length > 0 || slots.breadcrumbs !== undefined)" class="mb-4" data-slot="shell-trail">
                     <ReuseTrail />
                 </div>
+                <OrielHookSlot name="content-start" />
                 <slot />
+                <OrielHookSlot name="content-end" />
             </div>
         </div>
+        <OrielHookSlot name="content-after" />
+        <OrielHookSlot name="footer" />
     </DefineContent>
+
+    <OrielHookSlot name="layout-start" />
 
     <a
         :href="`#${mainId}`"
@@ -338,4 +346,6 @@ function followed(): void {
 
         <ReuseContent />
     </SidebarInset>
+
+    <OrielHookSlot name="layout-end" />
 </template>

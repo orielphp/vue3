@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { provide } from "vue";
+import OrielHookSlot from "@/components/OrielHookSlot";
 import OrielPage from "@/components/OrielPage";
 import OrielShellUserMenu, { type OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
 import { orielFormActionsKey } from "@/composables/orielPage";
@@ -43,6 +44,7 @@ provide(orielFormActionsKey, { fullWidth: props.fullWidthFormActions, alignment:
 
 <template>
     <div class="bg-background flex min-h-dvh flex-col items-center" data-slot="simple-layout">
+        <OrielHookSlot name="simple-layout-start" />
         <template v-if="user !== undefined && hasTopbar">
             <a
                 href="#main-content"
@@ -70,5 +72,6 @@ provide(orielFormActionsKey, { fullWidth: props.fullWidthFormActions, alignment:
                 </div>
             </main>
         </div>
+        <OrielHookSlot name="simple-layout-end" />
     </div>
 </template>

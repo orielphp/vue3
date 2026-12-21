@@ -4,7 +4,7 @@ import { createDefaultRegistry } from "@/index";
 
 // ADR-0052 D2: only a host-mounted surface is exported; a registered component is reached through
 // the registry, so its props never become public contract.
-const HOST_MOUNTED = ["OrielGlobalSearch", "OrielModalHost", "OrielNodeRenderer", "OrielPage", "OrielRenderer", "OrielShell", "OrielSimplePage", "OrielToaster"];
+const HOST_MOUNTED = ["OrielGlobalSearch", "OrielHookSlot", "OrielModalHost", "OrielNodeRenderer", "OrielPage", "OrielRenderer", "OrielShell", "OrielSimplePage", "OrielToaster"];
 
 describe("the package's exported components", () => {
     it("are the host-mounted surfaces only", () => {

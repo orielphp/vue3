@@ -36,6 +36,10 @@ export type { OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";
 export { useOrielModals } from "@/composables/orielModals";
 export { useOrielNavigation } from "@/composables/orielNavigation";
+// The shell's render hook points (ADR-0179): a host with its own chrome draws them with the slot.
+export { default as OrielHookSlot } from "@/components/OrielHookSlot";
+export { useOrielHooks } from "@/composables/orielHooks";
+export type { OrielHookPoint, OrielHooks } from "@/composables/orielHooks";
 export { useOrielBroadcast } from "@/composables/orielBroadcast";
 export type { OrielBroadcastOptions } from "@/composables/orielBroadcast";
 export type { OrielEcho, OrielEchoChannel } from "@/lib/echo";
