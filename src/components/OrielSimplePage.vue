@@ -44,6 +44,7 @@ provide(orielFormActionsKey, { fullWidth: props.fullWidthFormActions, alignment:
 
 <template>
     <div class="bg-background flex min-h-dvh flex-col items-center" data-slot="simple-layout">
+        <OrielHookSlot name="body-start" />
         <OrielHookSlot name="simple-layout-start" />
         <template v-if="user !== undefined && hasTopbar">
             <a
@@ -72,6 +73,8 @@ provide(orielFormActionsKey, { fullWidth: props.fullWidthFormActions, alignment:
                 </div>
             </main>
         </div>
+        <OrielHookSlot name="footer" />
         <OrielHookSlot name="simple-layout-end" />
+        <OrielHookSlot name="body-end" />
     </div>
 </template>

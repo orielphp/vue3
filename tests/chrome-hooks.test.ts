@@ -125,15 +125,21 @@ describe.each([["sidebar", false], ["top navigation", true]])("the shell in %s m
 });
 
 describe("the simple page", () => {
-    it("draws its two points first and last in the layout, and not the shell's", () => {
-        page(["simple-layout-start", "simple-layout-end", "layout-start", "footer"]);
+    // v5's simple layout draws the body hooks and the footer too, in this order: body start, simple
+    // layout start, the card, footer, simple layout end, body end.
+    it("draws the body, simple layout and footer points around the card, and not the shell's", () => {
+        page(["body-start", "simple-layout-start", "footer", "simple-layout-end", "body-end", "layout-start", "content-start"]);
         const wrapper = mount(OrielSimplePage, { props: { envelope: { protocol: 1, schema: text("The form") } as never }, attachTo: document.body });
         const root = wrapper.get('[data-slot="simple-layout"]').element;
+        const order = [...root.children].map((child) => child.textContent?.trim() ?? "");
+        const card = order.findIndex((content) => content.includes("The form"));
 
-        expect(root.firstElementChild?.textContent).toBe("hook simple-layout-start");
-        expect(root.lastElementChild?.textContent).toBe("hook simple-layout-end");
+        expect(order[0]).toBe("hook body-start");
+        expect(order[1]).toBe("hook simple-layout-start");
+        expect(card).toBeGreaterThan(1);
+        expect(order.slice(card + 1)).toEqual(["hook footer", "hook simple-layout-end", "hook body-end"]);
         expect(find("layout-start")).toHaveLength(0);
-        expect(find("footer")).toHaveLength(0);
+        expect(find("content-start")).toHaveLength(0);
     });
 });
 
