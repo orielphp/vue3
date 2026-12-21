@@ -83,8 +83,8 @@ const clipboard = useOrielClipboard({
                 :type="copyable ? 'button' : undefined"
                 :tabindex="copyable ? undefined : 0"
                 :class="textClass"
-                v-on="copyable ? { click: () => clipboard.copy() } : {}"
                 v-bind="extraAttributes"
+                v-on="copyable ? { click: () => clipboard.copy() } : {}"
             >
                 <OrielTextBody v-bind="body" />
             </TooltipTrigger>
@@ -96,8 +96,8 @@ const clipboard = useOrielClipboard({
         v-else
         :type="copyable ? 'button' : undefined"
         :class="textClass"
-        v-on="copyable ? { click: () => clipboard.copy() } : {}"
         v-bind="extraAttributes"
+        v-on="copyable ? { click: () => clipboard.copy() } : {}"
     >
         <OrielTextBody v-bind="body" />
     </component>

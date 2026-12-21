@@ -57,7 +57,7 @@ import OrielModalHost from "@/components/OrielModalHost.vue";
 import OrielToaster from "@/components/OrielToaster.vue";
 import OrielShellChrome from "@/components/shell/OrielShellChrome.vue";
 import type { OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
-import { useInlineSides } from "@/composables/orielDirection";
+import { useInlineSides, useTeleportTarget } from "@/composables/orielDirection";
 import { isTyping } from "@/composables/orielHotkeys";
 import { useOrielBroadcast } from "@/composables/orielBroadcast";
 import type { OrielEcho } from "@/lib/echo";
@@ -147,6 +147,7 @@ const plainSlots = () => (["default", "brand", "search", "header", "bell"] as co
 useOrielBroadcast({ echo: () => props.echo });
 
 const { dir } = useInlineSides();
+const teleportTo = useTeleportTarget();
 const page = usePage();
 const pageNavigation = useOrielNavigation();
 const prefersDark = usePreferredDark();
@@ -208,7 +209,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", yieldChordToFields
 </script>
 
 <template>
-    <ConfigProvider :dir="dir">
+    <ConfigProvider :dir="dir" :teleport-to="teleportTo">
         <SidebarProvider v-bind="$attrs" :default-open="defaultOpen" :open="open" @update:open="emit('update:open', $event)">
             <OrielShellChrome
                 :variant="variant"

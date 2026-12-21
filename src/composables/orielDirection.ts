@@ -1,6 +1,21 @@
 import { useTextDirection } from "@vueuse/core";
 import { ConfigProvider, injectConfigProviderContext } from "reka-ui";
-import { computed, reactive } from "vue";
+import { computed, inject, reactive, type InjectionKey } from "vue";
+
+/** Where reka sends dialogs, popovers, menus, selects and tooltips: `createOriel({ teleportTo })`. */
+export const teleportToKey: InjectionKey<string | HTMLElement> = Symbol("oriel-teleport-to");
+
+/**
+ * The teleport target for the provider this component is about to render: the app's own option,
+ * else an outer reka provider's, so a shell mounted inside one does not reset it to the body. A
+ * nearer provider replaces the context wholesale rather than merging with it.
+ */
+export function useTeleportTarget() {
+    const own = inject(teleportToKey, undefined);
+    const outer = injectConfigProviderContext(null)?.teleportTo;
+
+    return computed(() => own ?? outer?.value);
+}
 
 /**
  * The document's direction (`dir` on `<html>`, followed at run time) and the physical side each
@@ -36,6 +51,7 @@ export function provideDirection(): void {
     }
 
     const { dir } = useInlineSides();
+    const teleportTo = useTeleportTarget();
 
-    (ConfigProvider as unknown as { setup(props: object): unknown }).setup(reactive({ dir }));
+    (ConfigProvider as unknown as { setup(props: object): unknown }).setup(reactive({ dir, teleportTo }));
 }

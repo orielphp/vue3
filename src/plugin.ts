@@ -1,5 +1,6 @@
 import type { App, Component, Ref } from "vue";
 import { shallowRef } from "vue";
+import { teleportToKey } from "@/composables/orielDirection";
 import { registerChartPlugins } from "@/lib/chart";
 import { findIcon, registerIcons } from "@/lib/iconRegistry";
 import { isDev } from "@/protocol";
@@ -29,6 +30,12 @@ export interface OrielOptions {
     plugins?: OrielPlugin[];
     /** The application's own components. They win over every plugin and over the core types, without a warning. */
     components?: Components;
+    /**
+     * Where dialogs, popovers, menus, selects and tooltips are drawn: a selector or an element
+     * inside the app's themed wrapper, instead of the body, which sits outside it. The target must
+     * exist when an overlay opens. Left unset, everything goes to the body as before.
+     */
+    teleportTo?: string | HTMLElement;
 }
 
 const NAMESPACED_TYPE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -75,6 +82,10 @@ export function createOriel(options: OrielOptions = {}): OrielInstance {
         registry,
         install(app) {
             app.provide(registryKey, provided);
+
+            if (options.teleportTo !== undefined) {
+                app.provide(teleportToKey, options.teleportTo);
+            }
 
             for (const plugin of plugins) {
                 for (const [name, icon] of Object.entries(plugin.icons ?? {})) {
