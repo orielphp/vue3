@@ -111,6 +111,14 @@ describe("the phone dropdown", () => {
         expect(phone().textContent).toContain("Settings");
     });
 
+    it("draws a group label on the top tab strip in the strip's own contrast, and muted elsewhere", () => {
+        const label = (position: string) => draw({ position }).find('[data-slot="sub-navigation-group-label"]').classes();
+
+        expect(label("top")).toContain("text-foreground/60");
+        expect(label("top")).not.toContain("text-muted-foreground");
+        expect(label("start")).toContain("text-muted-foreground");
+    });
+
     it("hides the desktop list below md and lays the start, end and top out from md", () => {
         const start = draw();
 
