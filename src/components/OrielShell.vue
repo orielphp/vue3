@@ -59,6 +59,8 @@ import OrielShellChrome from "@/components/shell/OrielShellChrome.vue";
 import type { OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
 import { useInlineSides } from "@/composables/orielDirection";
 import { isTyping } from "@/composables/orielHotkeys";
+import { useOrielBroadcast } from "@/composables/orielBroadcast";
+import type { OrielEcho } from "@/lib/echo";
 import { activeNavigationUrl, useOrielNavigation, type OrielBreadcrumb, type OrielNavigationGroup } from "@/composables/orielNavigation";
 
 /**
@@ -93,6 +95,8 @@ const props = withDefaults(
         /** A Width token for the main area, v5's panel maxContentWidth; a page's own wins, `full` is no limit. */
         maxContentWidth?: string;
         mountHosts?: boolean;
+        /** The application's Laravel Echo (2.x), so notifications arrive live. Absent, `window.Echo` is used, and with neither nothing happens. */
+        echo?: OrielEcho;
         toaster?: { alignment?: "start" | "left" | "center" | "end" | "right"; verticalAlignment?: "start" | "center" | "end" };
         labels?: Partial<OrielShellLabels>;
     }>(),
@@ -113,6 +117,7 @@ const props = withDefaults(
         breadcrumbs: undefined,
         maxContentWidth: "7xl",
         mountHosts: true,
+        echo: undefined,
         toaster: () => ({}),
         labels: () => ({}),
     },
@@ -135,6 +140,8 @@ const slots = defineSlots<{
 
 // Only the slots the host filled are forwarded, since the chrome draws its own default for an absent one.
 const plainSlots = () => (["default", "brand", "search", "header", "bell"] as const).filter((name) => slots[name] !== undefined);
+
+useOrielBroadcast({ echo: () => props.echo });
 
 const { dir } = useInlineSides();
 const page = usePage();

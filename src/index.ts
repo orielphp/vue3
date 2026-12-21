@@ -36,4 +36,7 @@ export type { OrielFormContext } from "@/composables/orielForm";
 export { orielFormKey, useOrielField } from "@/composables/orielForm";
 export { useOrielModals } from "@/composables/orielModals";
 export { useOrielNavigation } from "@/composables/orielNavigation";
+export { useOrielBroadcast } from "@/composables/orielBroadcast";
+export type { OrielBroadcastOptions } from "@/composables/orielBroadcast";
+export type { OrielEcho, OrielEchoChannel } from "@/lib/echo";
 export type { OrielBreadcrumb, OrielNavigation, OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";

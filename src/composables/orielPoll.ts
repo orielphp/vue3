@@ -188,6 +188,44 @@ function release(path: string, poll: RegionPoll, id: symbol): void {
     polls.delete(path);
 }
 
+/** Reloads in flight by prop, each remembering whether another request arrived meanwhile. */
+const reloads = new Map<string, { dirty: boolean }>();
+
+/**
+ * One background reload of a shared prop now, for a push (a socket event) rather than a timer, with
+ * the same request options as a poll tick. Requests that arrive while one is in flight collapse
+ * into one more, sent when it finishes, so a burst of events costs two requests at most.
+ *
+ * shortcut: does not look at a poll's own in flight tick on the same prop, so a push and a tick can
+ * overlap once, upgrade if a host sees duplicate bell requests.
+ */
+export function reloadOrielProp(prop: string): void {
+    const running = reloads.get(prop);
+
+    if (running !== undefined) {
+        running.dirty = true;
+
+        return;
+    }
+
+    const state = { dirty: false };
+    reloads.set(prop, state);
+
+    router.reload(orielFollowUp({
+        only: [prop],
+        headers: orielBackgroundHeaders(activeOrielDeferredRegistry()),
+        preserveErrors: true,
+        preserveUrl: true,
+        onFinish: () => {
+            reloads.delete(prop);
+
+            if (state.dirty) {
+                reloadOrielProp(prop);
+            }
+        },
+    }));
+}
+
 /**
  * Subscribes a widget's declared interval to its region's timer for as long as
  * the widget is mounted.

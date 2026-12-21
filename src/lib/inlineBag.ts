@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import type { Ref } from "vue";
+import type { SharedNotification } from "@/lib/orielShared";
 
 /**
  * The client side of the inline oriel bag. Notifications normally ride the session flash as the
@@ -12,13 +13,8 @@ import type { Ref } from "vue";
  * unknown effect types.
  */
 
-export interface InlineNotification {
-    id: string;
-    title?: string;
-    body?: string;
-    status?: "success" | "warning" | "danger" | "info";
-    duration?: number;
-}
+/** The toast shape core sends everywhere, so a broadcast toast with actions and an icon fits the store. */
+export type InlineNotification = SharedNotification;
 
 export interface InlineEffect {
     id: string;

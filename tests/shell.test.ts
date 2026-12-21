@@ -1267,3 +1267,48 @@ describe("right to left", () => {
         expect(side()).toBe("left");
     });
 });
+
+describe("OrielShell live notifications", () => {
+    const channelProps = { orielNavigation: navigation, orielBroadcast: { channel: "App.Models.User.1" } };
+    const echoOf = (listening: string[]) => ({
+        private: (name: string) => ({
+            listen: (event: string) => (listening.push(`${name} ${event}`), undefined),
+            stopListening: (event: string) => (listening.push(`stop ${name} ${event}`), undefined),
+        }),
+    });
+
+    afterEach(() => {
+        delete (window as { Echo?: unknown }).Echo;
+    });
+
+    it("subscribes to the shared channel with the echo prop, and unsubscribes on unmount", () => {
+        const log: string[] = [];
+        shell({ echo: echoOf(log) }, {}, channelProps);
+
+        expect(log).toEqual(["App.Models.User.1 .Illuminate\\Notifications\\Events\\BroadcastNotificationCreated", "App.Models.User.1 .database-notifications.sent"]);
+
+        wrapper!.unmount();
+
+        expect(log.filter((line) => line.startsWith("stop "))).toHaveLength(2);
+    });
+
+    it("prefers the echo prop to window.Echo, and falls back to it", () => {
+        const own: string[] = [];
+        const ambient: string[] = [];
+        (window as { Echo?: unknown }).Echo = echoOf(ambient);
+        shell({ echo: echoOf(own) }, {}, channelProps);
+        wrapper!.unmount();
+        shell({}, {}, channelProps);
+
+        expect(own).toHaveLength(4);
+        expect(ambient.filter((line) => !line.startsWith("stop "))).toHaveLength(2);
+    });
+
+    it("draws the shell as before with no Echo and no channel", () => {
+        const log: string[] = [];
+
+        expect(() => shell({ echo: echoOf(log) })).not.toThrow();
+        expect(log).toEqual([]);
+        expect(() => shell({}, {}, channelProps)).not.toThrow();
+    });
+});
