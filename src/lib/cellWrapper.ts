@@ -28,6 +28,8 @@ export interface WrappableColumn extends RecordLinkColumn {
      * layer is where the real type belongs.
      */
     action?: RowActionNode;
+    /** The base `extraAttributes()`, for the element that holds the column's content. */
+    extraAttributes?: Record<string, unknown>;
 }
 
 export interface WrappableRow {

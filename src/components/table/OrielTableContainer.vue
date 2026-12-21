@@ -83,7 +83,7 @@ function columnOf(node: LayoutNode): (WrappableColumn & { label?: string; type?:
 </script>
 
 <template>
-    <div :id="regionId" :class="containerClasses" :data-oriel-container="node.type">
+    <div v-bind="node.extraAttributes" :id="regionId" :class="containerClasses" :data-oriel-container="node.type">
         <template v-for="(child, index) in node.children" :key="index">
             <!--
               A known container recurses; an unknown one resolved to undefined above, having

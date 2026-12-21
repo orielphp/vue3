@@ -1,4 +1,4 @@
-export type CellBagProp = "extraCellAttributes" | "extraInputAttributes" | "extraImgAttributes";
+export type CellBagProp = "extraCellAttributes" | "extraInputAttributes" | "extraImgAttributes" | "extraAttributes";
 
 /**
  * The author's bag for one cell: the row's own when a closure that reads the record resolved one

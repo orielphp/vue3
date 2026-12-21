@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { inject } from "vue";
+import { computed, inject } from "vue";
+import { cellBag } from "@/lib/cellBag";
 import { isBlank } from "@/lib/entryDisplay";
 import { cellUrl, isEditableCell, recordUrl, wrapperFor, type WrappableColumn, type WrappableRow } from "@/lib/cellWrapper";
 import { recordActionNodeKey, recordLinkAttributesKey } from "@/lib/recordLink";
@@ -7,6 +8,7 @@ import type { TableTranslations } from "@/lib/tableTranslations";
 import OrielAction from "@/components/OrielAction.vue";
 import OrielTableCell from "@/components/table/OrielTableCell.vue";
 import OrielTableCellAction from "@/components/table/OrielTableCellAction.vue";
+import OrielTableContentBag from "@/components/table/OrielTableContentBag.vue";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 
 /**
@@ -26,6 +28,9 @@ const props = defineProps<{
     /** Same-tab row navigation, intercepted by the table for an Inertia visit. */
     onRecordLinkClick: (event: MouseEvent, url: string | undefined) => void;
 }>();
+
+// The column's base bag, from this row when a closure resolved one onto the cell, else the column's.
+const contentBag = computed(() => cellBag(props.row[props.column.key], "extraAttributes", props.column.extraAttributes));
 
 // The table's raw bag for the row anchor, absent outside a table that set one.
 const recordLinkAttributes = inject(recordLinkAttributesKey, undefined);
@@ -56,19 +61,20 @@ function cellAriaLabel(): string {
 </script>
 
 <template>
-    <OrielTableEditableCell
-        v-if="isEditableCell(column)"
-        :column="column"
-        :cell="row[column.key]"
-        :row-key="row._key"
-        :control-label="cellAriaLabel()"
-        :saving-label="tr('editSaving', 'Saving')"
-        :failed-label="tr('editFailed', 'Could not save :label').replace(':label', column.label ?? column.key)"
-        :expired-label="tr('editExpired', 'Your session has expired. Reload the page and try again.')"
-        :options-loading-label="tr('editOptionsLoading', 'Loading…')"
-        :options-empty-label="tr('editOptionsEmpty', 'No options')"
-        :options-no-results-label="tr('editOptionsNoResults', 'No results found')"
-    />
+    <OrielTableContentBag v-if="isEditableCell(column)" :bag="contentBag">
+        <OrielTableEditableCell
+            :column="column"
+            :cell="row[column.key]"
+            :row-key="row._key"
+            :control-label="cellAriaLabel()"
+            :saving-label="tr('editSaving', 'Saving')"
+            :failed-label="tr('editFailed', 'Could not save :label').replace(':label', column.label ?? column.key)"
+            :expired-label="tr('editExpired', 'Your session has expired. Reload the page and try again.')"
+            :options-loading-label="tr('editOptionsLoading', 'Loading…')"
+            :options-empty-label="tr('editOptionsEmpty', 'No options')"
+            :options-no-results-label="tr('editOptionsNoResults', 'No results found')"
+        />
+    </OrielTableContentBag>
     <a
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'cell-link'"
         :href="cellUrl(column, row)"
@@ -76,7 +82,7 @@ function cellAriaLabel(): string {
         :rel="column.urlInNewTab ? 'noopener noreferrer' : undefined"
         class="underline-offset-4 hover:underline"
         data-slot="table-cell-link"
-    ><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
+    ><OrielTableContentBag :bag="contentBag"><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></OrielTableContentBag></a>
     <!--
       A real <button>: focusability, Enter and Space and the announced role come from the
       platform. The action's label and the cell's text are the accessible name, since the cell's
@@ -87,7 +93,7 @@ function cellAriaLabel(): string {
         :action="column.action!"
         :row-key="row._key"
     >
-        <OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
+        <OrielTableContentBag :bag="contentBag"><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></OrielTableContentBag>
     </OrielTableCellAction>
     <a
         v-else-if="wrapperFor(column, row, recordLinkKey) === 'row-link'"
@@ -98,7 +104,7 @@ function cellAriaLabel(): string {
         v-bind="recordLinkAttributes"
         data-slot="table-row-link"
         @click="onRecordLinkClick($event, recordUrl(row))"
-    ><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></a>
+    ><OrielTableContentBag :bag="contentBag"><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></OrielTableContentBag></a>
     <!--
       recordAction()'s keyboard path, as the row link's anchor is recordUrl()'s: a real <button>
       firing the row's action, named by the action's label and the cell's text. The row click finds
@@ -106,8 +112,8 @@ function cellAriaLabel(): string {
     -->
     <span v-else-if="wrapperFor(column, row, recordLinkKey) === 'row-action' && recordActionNode(row)" data-slot="table-record-action" class="contents">
         <OrielAction :node="recordActionNode(row)!" :class="ROW_ACTION_CLASS">
-            <template #content><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></template>
+            <template #content><OrielTableContentBag :bag="contentBag"><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></OrielTableContentBag></template>
         </OrielAction>
     </span>
-    <OrielTableCell v-else :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" />
+    <OrielTableContentBag v-else :bag="contentBag"><OrielTableCell :column="column" :value="row[column.key]" :row-key="row._key" :copy-label="tr('copy', 'Copy :label')" :copy-failed-label="tr('copyFailed', 'Could not copy to the clipboard.')" /></OrielTableContentBag>
 </template>

@@ -135,6 +135,8 @@ interface TableColumn {
     // code or hide an editable cell from the row click.
     extraHeaderAttributes?: Record<string, unknown>;
     extraCellAttributes?: Record<string, unknown>;
+    // The base bag, for the element that holds the column's content inside the cell.
+    extraAttributes?: Record<string, unknown>;
 }
 
 // A simple table carries no total or last page, and a cursor one no page number; the pagination

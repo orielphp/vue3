@@ -25,6 +25,8 @@ export interface LayoutContainer {
     collapsed?: boolean;
     /** Any child of a Split: growing is the default, so only false is sent. */
     grow?: boolean;
+    /** The base `extraAttributes()`, bound on the container's own element. */
+    extraAttributes?: Record<string, unknown>;
 }
 
 /**
