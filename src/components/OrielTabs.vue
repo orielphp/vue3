@@ -3,7 +3,7 @@ import { TriangleAlert } from "@lucide/vue";
 import { computed, inject, nextTick, ref, useId, watch } from "vue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
-import OrielBadge from "@/components/OrielBadge.vue";
+import OrielTabBadge from "@/components/OrielTabBadge.vue";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { useConcealedErrors } from "@/composables/orielConcealedErrors";
@@ -17,9 +17,11 @@ import { defaultRegistry, registryKey } from "@/registry";
 defineOptions({ inheritAttrs: false, orielReceivesNode: true });
 
 interface TabBadge {
-    label?: string;
+    label: string;
     color?: string;
     icon?: string;
+    iconPosition?: "after";
+    tooltip?: string;
 }
 
 // contained and scrollable default to true and are minimised off the wire. Vue coerces an absent
@@ -167,10 +169,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
             >
                 <component :is="tab.icon" v-if="tab.icon && !tab.iconAfter" aria-hidden="true" />
                 {{ tab.label }}
-                <OrielBadge v-if="tab.badge?.label" :color="tab.badge.color">
-                    <component :is="resolveIcon(tab.badge.icon)" v-if="tab.badge.icon" aria-hidden="true" />
-                    {{ tab.badge.label }}
-                </OrielBadge>
+                <OrielTabBadge v-if="tab.badge?.label" :badge="tab.badge" />
                 <component :is="tab.icon" v-if="tab.icon && tab.iconAfter" aria-hidden="true" />
                 <!--
                   The error marker: an icon plus text, because WCAG 1.4.1 forbids colour alone,

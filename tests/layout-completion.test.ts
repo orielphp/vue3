@@ -259,6 +259,18 @@ describe("OrielTabs", () => {
         expect(wrapper.find('[role="tabpanel"] .grid').exists()).toBe(true);
         expect(wrapper.text()).toContain("inner");
     });
+
+    it("draws a tab badge tooltip around the badge and reads it after the badge text", () => {
+        const node: OrielNode = {
+            type: "tabs",
+            children: [{ type: "tab", key: "one", props: { label: "One", badge: { label: "3", tooltip: "Unread" } }, children: [] }],
+        };
+
+        const wrapper = mount(OrielNodeRenderer, { props: { node } });
+
+        expect(wrapper.find('[role="tab"] [data-slot="tab-badge-tooltip"]').exists()).toBe(true);
+        expect(wrapper.find('[role="tab"]').text()).toContain("3 (Unread)");
+    });
 });
 
 describe("OrielTabs URL persistence", () => {

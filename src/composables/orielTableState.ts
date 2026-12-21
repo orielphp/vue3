@@ -123,6 +123,8 @@ export interface TableTabBadge {
     label: string;
     color?: string;
     icon?: string;
+    iconPosition?: "after";
+    tooltip?: string;
 }
 
 /** One list tab. `key` is the `tab` parameter's value; the empty string is the unscoped tab. */

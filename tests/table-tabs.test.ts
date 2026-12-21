@@ -51,6 +51,25 @@ beforeEach(() => {
 });
 
 describe("the list tab strip", () => {
+    it("draws a badge icon after the badge label when its position is after", async () => {
+        const wrapper = mountTable({ tabs: [{ key: "", label: "All", active: true, badge: { label: "10", icon: "circle-check", iconPosition: "after" } }, { key: "new", label: "New", badge: { label: "7", icon: "circle-check" } }] });
+        await nextTick();
+        const badges = wrapper.findAll('[data-slot="table-tab-badge"]');
+
+        expect(badges[0]!.html().indexOf("<svg")).toBeGreaterThan(badges[0]!.html().indexOf("10"));
+        expect(badges[1]!.html().indexOf("<svg")).toBeLessThan(badges[1]!.html().indexOf("7"));
+    });
+
+    it("draws a badge tooltip around the badge and reads it after the badge text", async () => {
+        const wrapper = mountTable({ tabs: [{ key: "", label: "All", active: true, badge: { label: "10", tooltip: "Every order" } }, { key: "new", label: "New", badge: { label: "7" } }] });
+        await nextTick();
+        const tabs = wrapper.findAll('a[data-slot="table-tab"]');
+
+        expect(tabs[0]!.find('[data-slot="tab-badge-tooltip"]').exists()).toBe(true);
+        expect(tabs[0]!.find('[data-slot="table-tab-badge"]').text()).toBe("10 (Every order)");
+        expect(tabs[1]!.find('[data-slot="tab-badge-tooltip"]').exists()).toBe(false);
+    });
+
     it("draws a labelled navigation of links in declaration order, before the table, the active one current", async () => {
         const wrapper = mountTable();
         await nextTick();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { LoaderCircle } from "@lucide/vue";
 import { onMounted, ref } from "vue";
-import OrielBadge from "@/components/OrielBadge.vue";
+import OrielTabBadge from "@/components/OrielTabBadge.vue";
 import type { TableTab, TableTabBadge } from "@/composables/orielTableState";
 import { resolveIcon } from "@/lib/iconRegistry";
 import { getJson } from "@/lib/nonVisit";
@@ -95,10 +95,7 @@ function onClick(event: MouseEvent, key: string): void {
             <component :is="resolveIcon(tab.icon)" v-if="tab.icon && tab.iconPosition === 'after'" class="size-4" aria-hidden="true" />
             <!-- Seated on the page background: the danger badge is a tint, and over the current or hovered tab's muted fill its text falls below 4.5 to 1. -->
             <span v-if="badgeOf(tab)?.label" class="inline-flex rounded-4xl bg-background" data-slot="table-tab-badge">
-                <OrielBadge :color="badgeOf(tab)?.color">
-                    <component :is="resolveIcon(badgeOf(tab)?.icon ?? '')" v-if="badgeOf(tab)?.icon" aria-hidden="true" />
-                    {{ badgeOf(tab)?.label }}
-                </OrielBadge>
+                <OrielTabBadge :badge="badgeOf(tab)!" />
             </span>
             <LoaderCircle v-else-if="tab.badgeLazy === true && lazyPending" class="size-3.5 animate-spin" aria-hidden="true" data-slot="table-tab-badge-placeholder" />
         </a>
