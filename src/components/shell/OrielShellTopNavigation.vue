@@ -6,11 +6,11 @@ import { useId } from "vue";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";
+import { isNavigationItemActive, type OrielNavigationGroup, type OrielNavigationItem } from "@/composables/orielNavigation";
 import { calloutSurface } from "@/lib/colorVariant";
-import { resolveIcon } from "@/lib/iconRegistry";
 import { navigableUrl } from "@/lib/navigableUrl";
 import { badgeOf, tooltipOf } from "@/components/shell/navigationBadge";
+import { externalAttrs, iconComponent } from "@/components/shell/navigationItem";
 
 /**
  * The navigation in the top bar (v5's `topNavigation()`): an ungrouped item is a link, a labelled
@@ -23,8 +23,10 @@ const id = useId();
 const [DefineItem, ReuseItem] = createReusableTemplate<{ item: OrielNavigationItem; menu: boolean }>();
 
 const itemHref = (item: OrielNavigationItem) => navigableUrl(item.url, `navigation item "${item.label}"`);
-const holdsActive = (group: OrielNavigationGroup) => group.items.some((item) => item.url === props.activeUrl);
-const tipId = (item: OrielNavigationItem) => `${id}-tip-${encodeURIComponent(item.url)}`;
+const isCurrent = (item: OrielNavigationItem) => isNavigationItemActive(item, props.activeUrl);
+const holdsActive = (group: OrielNavigationGroup) => group.items.some(isCurrent);
+const linkOf = (item: OrielNavigationItem) => (itemHref(item) === undefined ? "span" : item.external === true ? "a" : Link);
+const tipId = (item: OrielNavigationItem) => `${id}-tip-${encodeURIComponent(`${item.label}|${item.url}`)}`;
 
 const badgeClass = (item: OrielNavigationItem, menu: boolean): string =>
     `${menu ? "ms-auto" : "ms-1"} flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-medium tabular-nums ring-1 ${
@@ -34,7 +36,7 @@ const badgeClass = (item: OrielNavigationItem, menu: boolean): string =>
 
 <template>
     <DefineItem v-slot="{ item, menu }">
-        <component :is="resolveIcon(item.icon)" v-if="item.icon !== undefined && resolveIcon(item.icon) !== null" aria-hidden="true" />
+        <component :is="iconComponent(item, isCurrent(item))" v-if="iconComponent(item, isCurrent(item)) !== null" aria-hidden="true" />
         <span>{{ item.label }}</span>
         <Tooltip v-if="badgeOf(item) !== undefined" :disabled="tooltipOf(item) === undefined">
             <TooltipTrigger as-child>
@@ -57,11 +59,12 @@ const badgeClass = (item: OrielNavigationItem, menu: boolean): string =>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" class="w-auto min-w-48" data-slot="shell-topbar-menu">
-                            <DropdownMenuItem v-for="item in group.items" :key="item.url" as-child class="aria-[current=page]:bg-muted aria-[current=page]:font-medium">
+                            <DropdownMenuItem v-for="item in group.items" :key="`${item.label}|${item.url}`" as-child class="aria-[current=page]:bg-muted aria-[current=page]:font-medium">
                                 <component
-                                    :is="itemHref(item) === undefined ? 'span' : Link"
+                                    :is="linkOf(item)"
                                     :href="itemHref(item)"
-                                    :aria-current="item.url === activeUrl ? 'page' : undefined"
+                                    v-bind="externalAttrs(item)"
+                                    :aria-current="isCurrent(item) ? 'page' : undefined"
                                     :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
                                     :aria-describedby="tooltipOf(item) === undefined ? undefined : tipId(item)"
                                     data-slot="shell-item"
@@ -72,16 +75,17 @@ const badgeClass = (item: OrielNavigationItem, menu: boolean): string =>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </li>
-                <li v-for="item in group.label === undefined ? group.items : []" :key="item.url">
+                <li v-for="item in group.label === undefined ? group.items : []" :key="`${item.label}|${item.url}`">
                     <Button
                         as-child
                         variant="ghost"
                         class="h-9 gap-1.5 px-3 aria-[current=page]:bg-muted aria-[current=page]:font-medium"
                     >
                         <component
-                            :is="itemHref(item) === undefined ? 'span' : Link"
+                            :is="linkOf(item)"
                             :href="itemHref(item)"
-                            :aria-current="item.url === activeUrl ? 'page' : undefined"
+                            v-bind="externalAttrs(item)"
+                            :aria-current="isCurrent(item) ? 'page' : undefined"
                             :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
                             :aria-describedby="tooltipOf(item) === undefined ? undefined : tipId(item)"
                             data-slot="shell-item"

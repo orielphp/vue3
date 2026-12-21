@@ -26,15 +26,15 @@ import OrielHookSlot from "@/components/OrielHookSlot";
 import { searchShortcutYields } from "@/composables/orielGlobalSearch";
 import { useInlineSides } from "@/composables/orielDirection";
 import { matchesHotkey } from "@/composables/orielHotkeys";
-import type { OrielBreadcrumb, OrielNavigationGroup, OrielNavigationItem } from "@/composables/orielNavigation";
+import { isNavigationItemActive, type OrielBreadcrumb, type OrielNavigationGroup, type OrielNavigationItem } from "@/composables/orielNavigation";
 import { calloutSurface } from "@/lib/colorVariant";
-import { resolveIcon } from "@/lib/iconRegistry";
 import { maxWidthClass } from "@/lib/maxWidth";
 import { navigableUrl } from "@/lib/navigableUrl";
 import type { OrielShellLabels, OrielShellSearch } from "@/components/OrielShell.vue";
 import OrielShellSearchField from "@/components/shell/OrielShellSearchField.vue";
 import OrielShellTopNavigation from "@/components/shell/OrielShellTopNavigation.vue";
 import { badgeOf, tooltipOf } from "@/components/shell/navigationBadge";
+import { externalAttrs, iconComponent } from "@/components/shell/navigationItem";
 import OrielShellNotifications from "@/components/shell/OrielShellNotifications.vue";
 import OrielShellThemeSwitcher from "@/components/shell/OrielShellThemeSwitcher.vue";
 import OrielShellUserMenu, { type OrielShellUser } from "@/components/shell/OrielShellUserMenu.vue";
@@ -83,6 +83,8 @@ const field = ref<InstanceType<typeof OrielShellSearchField> | null>(null);
 const ownsSearch = () => props.searchUrl !== undefined && slots.search === undefined;
 
 const itemHref = (item: OrielNavigationItem) => navigableUrl(item.url, `navigation item "${item.label}"`);
+const isCurrent = (item: OrielNavigationItem) => isNavigationItemActive(item, props.activeUrl);
+const linkOf = (item: OrielNavigationItem) => (itemHref(item) === undefined ? "span" : item.external === true ? "a" : Link);
 const crumbHref = (crumb: OrielBreadcrumb) => navigableUrl(crumb.url, `breadcrumb "${crumb.label}"`);
 
 // The vendored badge's top-1.5 centres it in a 32px item; top-3 centres it in the sheet's 44px one.
@@ -249,18 +251,19 @@ function followed(): void {
                 <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0">
                     <SidebarGroupLabel v-if="group.label !== undefined" class="text-muted-foreground">{{ group.label }}</SidebarGroupLabel>
                     <SidebarMenu class="gap-1">
-                        <SidebarMenuItem v-for="(item, itemIndex) in group.items" :key="item.url">
-                            <SidebarMenuButton as-child :is-active="item.url === activeUrl" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
+                        <SidebarMenuItem v-for="(item, itemIndex) in group.items" :key="`${item.label}|${item.url}`">
+                            <SidebarMenuButton as-child :is-active="isCurrent(item)" :tooltip="item.label" :class="badgeOf(item) === undefined ? 'max-md:h-11' : 'pe-8 max-md:h-11'">
                                 <component
-                                    :is="itemHref(item) === undefined ? 'span' : Link"
+                                    :is="linkOf(item)"
                                     :href="itemHref(item)"
-                                    :aria-current="item.url === activeUrl ? 'page' : undefined"
+                                    v-bind="externalAttrs(item)"
+                                    :aria-current="isCurrent(item) ? 'page' : undefined"
                                     :aria-label="badgeOf(item) === undefined ? undefined : `${item.label}, ${badgeOf(item)}`"
                                     :aria-describedby="tooltipOf(item) === undefined ? undefined : `${sidebarId}-tip-${index}-${itemIndex}`"
                                     data-slot="shell-item"
                                     @click="followed"
                                 >
-                                    <component :is="resolveIcon(item.icon)" v-if="item.icon !== undefined && resolveIcon(item.icon) !== null" aria-hidden="true" />
+                                    <component :is="iconComponent(item, isCurrent(item))" v-if="iconComponent(item, isCurrent(item)) !== null" aria-hidden="true" />
                                     <span
                                         v-else
                                         class="invisible flex size-4 shrink-0 items-center justify-center text-xs font-medium group-data-[collapsible=icon]:visible"

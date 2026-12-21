@@ -8,6 +8,15 @@ export interface OrielNavigationItem {
     url: string;
     /** An icon registry name. */
     icon?: string;
+    /** Drawn instead of `icon` while the item is active (ADR-0181). */
+    activeIcon?: string;
+    /**
+     * The server's answer from `isActiveWhen()`, present only when the item declared one: it is then
+     * active exactly when this is true and takes no part in the url match.
+     */
+    active?: boolean;
+    /** Opens in a new tab as a plain link, never an Inertia visit. */
+    external?: true;
     /** No colour draws a neutral badge. The tooltip is plain text (ADR-0154 S4). */
     badge?: { value: string; color?: string; tooltip?: string };
 }
@@ -40,13 +49,18 @@ export function activeNavigationUrl(groups: OrielNavigationGroup[], url: string)
     const path = url.split(/[?#]/)[0] ?? "";
     let active: string | null = null;
 
-    for (const { url: candidate } of groups.flatMap((group) => group.items)) {
-        if ((path === candidate || path.startsWith(`${candidate}/`)) && candidate.length > (active?.length ?? -1)) {
+    for (const { url: candidate, active: declared } of groups.flatMap((group) => group.items)) {
+        if (declared === undefined && ((path === candidate || path.startsWith(`${candidate}/`)) && candidate.length > (active?.length ?? -1))) {
             active = candidate;
         }
     }
 
     return active;
+}
+
+/** Whether an item is the current one: the server's `active` answer when it sent one, else the url match. */
+export function isNavigationItemActive(item: OrielNavigationItem, activeUrl: string | null): boolean {
+    return item.active ?? item.url === activeUrl;
 }
 
 /**
