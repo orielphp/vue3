@@ -158,4 +158,23 @@ describe("an async select inside a repeater item", () => {
 
         expect((items(wrapper)[0]!.find("input").element as HTMLInputElement).value).toBe("Product One");
     });
+
+    it("asks again on each open, keeping no first page a changed row would make wrong", async () => {
+        const stub = makeStubFormContext({ items: [{ category: "a" }] });
+        stub.context.searchState = () => ({ _oriel_reactive: { state: { items: stub.values.items } } });
+        const node = repeater([{ category: "a" }]);
+        node.children = [{ type: "repeater-item", children: [select("0", { lazyOptions: true })] }];
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, ...withForm(stub.context, { attachTo: document.body }) });
+        const input = () => items(wrapper)[0]!.find("input");
+
+        for (let open = 1; open <= 2; open++) {
+            await input().trigger("click");
+            await flushPromises();
+            expect(sent.requests).toHaveLength(open);
+            sent.requests[open - 1]!.answer([{ value: open, label: `Page ${open}` }]);
+            await flushPromises();
+            await input().trigger("keydown", { key: "Escape" });
+            await vi.advanceTimersByTimeAsync(20);
+        }
+    });
 });
