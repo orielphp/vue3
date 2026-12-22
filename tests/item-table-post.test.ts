@@ -133,6 +133,13 @@ describeWithFixtures("a posted picker table", () => {
         // Another row never shows the first row's table while its own is on the way.
         expect(hoisted.sent[1]!.data.path).toBe("lines.0.project_id");
         expect(modal()!.textContent).not.toContain("Row two");
+
+        // Nor does reopening a row show the answer it had, which its state may no longer allow.
+        await close();
+        await open(1);
+
+        expect(modal()!.textContent).not.toContain("Row two");
+        expect(modal()!.querySelector("[data-oriel-table-select-loading]")).not.toBeNull();
         wrapper.unmount();
     });
 
