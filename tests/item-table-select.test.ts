@@ -18,7 +18,7 @@ import { makeStubFormContext, withForm } from "./oriel-form-context";
 
 // The table is another family's: what matters is the node it is handed, and the pick it reports.
 const stubTable = defineComponent({
-    props: ["node"],
+    props: { node: { type: Object, required: true } },
     setup() {
         return { context: inject(orielTableSelectKey)! };
     },
