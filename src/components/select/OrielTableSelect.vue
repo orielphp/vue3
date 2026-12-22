@@ -14,6 +14,7 @@ import { useInlineSides } from "@/composables/orielDirection";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
 import { type OrielTableSelectContext, orielTableSelectKey } from "@/composables/orielTableSelect";
+import { graftLiveTables } from "@/lib/modalTables";
 import { modalWidthClass } from "@/lib/modalWidth";
 import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
@@ -41,12 +42,19 @@ const triggerLabel = computed(() => (props.action.props?.label as string | undef
 const heading = computed(() => modal.value.heading ?? triggerLabel.value);
 const slideOver = computed(() => modal.value.slideOver === true);
 const widthClass = computed(() => modalWidthClass(modal.value.width, slideOver.value));
-const content = computed<OrielNode[]>(() => props.action.slots?.["modal-content"] ?? []);
 const hasValue = computed(() => props.values.length > 0);
 const valueLabels = computed(() => props.values.map((value) => props.labelFor(value)));
 
 // The host's shared chrome, as OrielModalHost reads it; read defensively outside an Inertia page.
 const page = usePage() as { props?: Record<string, unknown> } | undefined;
+
+// A row's node holds the table it was drawn from, the template's for a row added in the browser,
+// so the page's table of the same id, which the follow-up fills, is what draws.
+const content = computed<OrielNode[]>(() => {
+    const live = [(page?.props?.envelope as { schema?: OrielNode } | undefined)?.schema, ...Object.values((page?.props?.regions ?? {}) as Record<string, OrielNode[]>)];
+
+    return (props.action.slots?.["modal-content"] ?? []).map((node) => graftLiveTables(node, live));
+});
 const closeLabel = computed(() => orielShared(page)?.modals?.close ?? "Close");
 
 const open = ref(false);
