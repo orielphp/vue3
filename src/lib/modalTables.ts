@@ -1,16 +1,24 @@
 import type { OrielNode } from "@/protocol";
 
-/** The tables of the given trees by id, a later one replacing an earlier. */
-function tablesById(roots: Array<OrielNode | OrielNode[] | undefined>, found: Map<string, OrielNode> = new Map()): Map<string, OrielNode> {
-    for (const root of roots) {
-        for (const node of root === undefined ? [] : Array.isArray(root) ? root : [root]) {
-            if (node.type === "table" && typeof node.props?.id === "string") {
-                found.set(node.props.id, node);
-            }
+const isTable = (value: Record<string, unknown>): boolean => value.type === "table" && typeof (value.props as { id?: unknown } | undefined)?.id === "string";
+const tableId = (value: Record<string, unknown>): string => (value.props as { id: string }).id;
 
-            tablesById([node.children, ...Object.values(node.slots ?? {})], found);
-        }
+/**
+ * The tables of the given trees by id, a later one replacing an earlier. Every object is walked, not
+ * only children and slots: a table's header actions carry their modals in its props.
+ */
+function tablesById(value: unknown, found: Map<string, unknown> = new Map()): Map<string, unknown> {
+    if (typeof value !== "object" || value === null) {
+        return found;
     }
+
+    const record = value as Record<string, unknown>;
+
+    if (isTable(record)) {
+        found.set(tableId(record), record);
+    }
+
+    Object.values(record).forEach((child) => tablesById(child, found));
 
     return found;
 }
@@ -28,20 +36,25 @@ export function graftLiveTables(node: OrielNode, live: Array<OrielNode | OrielNo
         return node;
     }
 
-    const graft = (current: OrielNode): OrielNode => {
-        const replacement = current.type === "table" && typeof current.props?.id === "string" ? tables.get(current.props.id) : undefined;
-
-        if (replacement !== undefined) {
-            return replacement;
+    const graft = (value: unknown): unknown => {
+        if (typeof value !== "object" || value === null) {
+            return value;
         }
 
-        const children = current.children?.map(graft);
-        const slots = current.slots === undefined ? undefined : Object.fromEntries(Object.entries(current.slots).map(([name, nodes]) => [name, nodes.map(graft)]));
-        const changed = (children !== undefined && children.some((child, index) => child !== current.children?.[index]))
-            || (slots !== undefined && Object.entries(slots).some(([name, nodes]) => nodes.some((child, index) => child !== current.slots?.[name]?.[index])));
+        const record = value as Record<string, unknown>;
 
-        return changed ? { ...current, ...(children === undefined ? {} : { children }), ...(slots === undefined ? {} : { slots }) } : current;
+        if (isTable(record) && tables.has(tableId(record))) {
+            return tables.get(tableId(record));
+        }
+
+        const entries = Object.entries(record).map(([key, child]) => [key, graft(child)] as const);
+
+        if (entries.every(([key, child]) => child === record[key])) {
+            return record;
+        }
+
+        return Array.isArray(record) ? entries.map(([, child]) => child) : Object.fromEntries(entries);
     };
 
-    return graft(node);
+    return graft(node) as OrielNode;
 }

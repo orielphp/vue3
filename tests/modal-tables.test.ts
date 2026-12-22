@@ -33,4 +33,11 @@ describe("graftLiveTables", () => {
 
         expect(graftLiveTables(opened, [shared])).toBe(opened);
     });
+
+    it("finds a table the page holds under a table's header actions, not under children or slots", () => {
+        const live = table([{ _key: "1" }]);
+        const page: OrielNode = { type: "table", props: { id: "outer", headerActions: [modal(live)] } };
+
+        expect(pickerContent(graftLiveTables(modal(table()), [page]))).toBe(live);
+    });
 });
