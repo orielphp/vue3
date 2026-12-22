@@ -63,7 +63,7 @@ const tipId = (item: OrielNavigationItem) => `${id}-tip-${encodeURIComponent(`${
     <nav :aria-label="label" class="min-w-0 flex-1 overflow-x-auto p-1" data-slot="shell-topbar-navigation">
         <ul class="flex items-center gap-1 [&>li]:shrink-0">
             <template v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`">
-                <li v-if="group.label !== undefined">
+                <li v-if="group.label !== undefined" v-bind="group.extraTopbarAttributes">
                     <DropdownMenu>
                         <DropdownMenuTrigger as-child>
                             <Button variant="ghost" class="h-9 gap-1.5 px-3 data-[active=true]:bg-muted data-[active=true]:font-medium" :data-active="holdsActive(group) ? 'true' : undefined" data-slot="shell-topbar-group">

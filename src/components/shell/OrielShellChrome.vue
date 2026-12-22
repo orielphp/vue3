@@ -340,7 +340,7 @@ function followed(): void {
         <SidebarContent>
             <nav :aria-label="labels.main" class="mt-2 flex flex-col gap-4" data-slot="shell-navigation">
                 <OrielHookSlot name="sidebar-nav-start" contained class="px-2 group-data-[collapsible=icon]:hidden" />
-                <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0">
+                <SidebarGroup v-for="(group, index) in groups" :key="group.label ?? `ungrouped-${index}`" class="py-0" v-bind="group.extraSidebarAttributes">
                     <SidebarGroupLabel v-if="group.label !== undefined && !foldable(group)" class="gap-2 text-muted-foreground">
                         <component :is="resolveIcon(group.icon)" v-if="group.icon !== undefined && resolveIcon(group.icon) !== null" aria-hidden="true" />
                         <span class="min-w-0 truncate">{{ group.label }}</span>

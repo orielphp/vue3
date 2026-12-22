@@ -162,3 +162,31 @@ describe("the icon rail and top navigation", () => {
         expect(document.querySelectorAll('[data-slot="shell-topbar-group"]').length).toBeGreaterThan(0);
     });
 });
+
+describe("a group's extra attribute bags", () => {
+    const bagged: OrielNavigationGroup[] = [
+        { label: "Work", extraSidebarAttributes: { "data-sidebar-flag": "yes", class: "featured-sidebar-group" }, extraTopbarAttributes: { "data-topbar-flag": "yes" }, items: [{ label: "Projects", url: "/projects" }] },
+        { label: "Plain", items: [{ label: "Tasks", url: "/tasks" }] },
+    ];
+
+    it("binds the sidebar bag on the group's own element and never the topbar bag", () => {
+        shell("/home", {}, bagged);
+
+        const group = document.querySelector('[data-sidebar-flag="yes"]');
+
+        expect(group?.getAttribute("data-slot")).toBe("sidebar-group");
+        expect(group?.classList.contains("featured-sidebar-group")).toBe(true);
+        expect(document.querySelectorAll("[data-sidebar-flag]")).toHaveLength(1);
+        expect(document.querySelector("[data-topbar-flag]")).toBeNull();
+    });
+
+    it("binds the topbar bag on the group's element in the top navigation and never the sidebar bag", () => {
+        shell("/home", { topNavigation: true }, bagged);
+
+        const group = document.querySelector('[data-topbar-flag="yes"]');
+
+        expect(group?.tagName).toBe("LI");
+        expect(group?.querySelector('[data-slot="shell-topbar-group"]')?.textContent).toContain("Work");
+        expect(document.querySelector("[data-sidebar-flag]")).toBeNull();
+    });
+});

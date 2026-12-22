@@ -35,6 +35,10 @@ export interface OrielNavigationGroup {
     collapsed?: true;
     /** False draws the group open with no toggle. Absent means collapsible, as in v5. */
     collapsible?: false;
+    /** v5's `extraSidebarAttributes()`, bound raw on the group's element in the sidebar. */
+    extraSidebarAttributes?: Record<string, unknown>;
+    /** v5's `extraTopbarAttributes()`, bound raw on the group's element in the top navigation. */
+    extraTopbarAttributes?: Record<string, unknown>;
     items: OrielNavigationItem[];
 }
 
