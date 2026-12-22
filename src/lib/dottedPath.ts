@@ -6,11 +6,20 @@ type Bag = Record<string, unknown>;
  * own data property, so the chain is never walked into or assigned.
  */
 function ownMember(object: Bag, segment: string): unknown {
-    return Object.hasOwn(object, segment) ? object[segment] : undefined;
+    // Read before asking, so a reactive object tracks the key even while it is absent.
+    const value = object[segment];
+
+    return Object.hasOwn(object, segment) ? value : undefined;
 }
 
 function defineMember(object: Bag, segment: string, value: unknown): void {
-    Object.defineProperty(object, segment, { value, writable: true, enumerable: true, configurable: true });
+    // Only `__proto__` has a setter to step around; defining any other key would skip a reactive
+    // object's set trap, and nothing reading it would hear of the write.
+    if (segment === "__proto__") {
+        Object.defineProperty(object, segment, { value, writable: true, enumerable: true, configurable: true });
+    } else {
+        object[segment] = value;
+    }
 }
 
 /** What `root` holds at `path`, undefined once a segment leaves an object. */
