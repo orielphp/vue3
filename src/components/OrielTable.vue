@@ -47,6 +47,7 @@ import { findRowAction, orielOuterRowsKey, type RowActionNode, substituteOuterRo
 import { isInteractiveDescendant } from "@/lib/rowNavigation";
 import type { TableTranslations } from "@/lib/tableTranslations";
 import type { OrielNode } from "@/protocol";
+import { filtersFormSchemaKey } from "@/composables/orielTableFilterSlot";
 import OrielTableFilterChips from "@/components/table/OrielTableFilterChips.vue";
 import OrielTableColumnSearch from "@/components/table/OrielTableColumnSearch.vue";
 import OrielTableEmptyState from "@/components/table/OrielTableEmptyState.vue";
@@ -286,6 +287,8 @@ const props = defineProps<{
     filtersLayout?: string;
     filtersFormColumns?: number | Record<string, number>;
     filtersFormWidth?: string;
+    filtersFormMaxHeight?: string;
+    filtersFormSchema?: OrielNode[];
     // The applied per-column search terms, keyed by column. useOrielTableState (resetFilters) and
     // useOrielSelection (the query signature that clears a selection) read them too, through the
     // whole `props` object each is passed.
@@ -452,6 +455,7 @@ const offScreenSearches = computed(() =>
 // where v5 would ignore it.
 const isStacked = computed(() => props.stackedOnMobile === true && !isLayoutMode.value && !viewport.reached("sm"));
 provide(orielStackedKey, isStacked);
+provide(filtersFormSchemaKey, computed(() => props.filtersFormSchema));
 provide(recordLinkAttributesKey, computed(() => props.extraRecordLinkAttributes));
 provide(recordActionNodeKey, (row) => {
     const action = row._recordAction === undefined ? undefined : findRowAction(props.recordActions ?? [], row._recordAction);
@@ -1013,6 +1017,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
             :on-reset-filters="onResetFiltersBuffer"
             :filters-form-columns="resolvedFiltersFormColumns"
             :filters-form-width="filtersFormWidth"
+            :filters-form-max-height="filtersFormMaxHeight"
             :set-search="setSearch"
             :commit-search="commitSearch"
             :tr="tr"

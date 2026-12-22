@@ -61,6 +61,7 @@ const props = defineProps<{
     onResetFilters: () => void;
     filtersFormColumns: number | Record<string, number>;
     filtersFormWidth?: string;
+    filtersFormMaxHeight?: string;
     setSearch: (term: string) => void;
     columnManagerChrome?: Record<string, unknown>;
     commitSearch: (term: string) => void;
@@ -293,6 +294,7 @@ function onTriggerClick(): void {
                     -->
                     <PopoverContent
                         :class="dropdownClass"
+                        :style="props.filtersFormMaxHeight ? { maxHeight: props.filtersFormMaxHeight } : undefined"
                         data-slot="table-filters"
                         align="end"
                         :collision-padding="5"

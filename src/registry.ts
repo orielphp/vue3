@@ -23,6 +23,7 @@ import OrielImage from "@/components/OrielImage.vue";
 import OrielUnorderedList from "@/components/OrielUnorderedList.vue";
 import OrielSection from "@/components/OrielSection.vue";
 import OrielTabs from "@/components/OrielTabs.vue";
+import OrielTableFilterSlot from "@/components/table/OrielTableFilterSlot.vue";
 import OrielRegion from "@/components/OrielRegion";
 import OrielStack from "@/components/OrielStack.vue";
 import OrielStat from "@/components/OrielStat.vue";
@@ -242,6 +243,7 @@ export function createDefaultRegistry(components: Record<string, Component | Ori
         fieldset: OrielFieldset,
         "fused-group": OrielFusedGroup,
         tabs: OrielTabs,
+        "table-filter-slot": OrielTableFilterSlot,
         wizard: OrielWizard,
         flex: OrielFlex,
         heading: OrielHeading,

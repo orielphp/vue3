@@ -1,5 +1,5 @@
 /*
- * The nine filtersLayout placements as pure lookups, so OrielTable.vue and OrielTableToolbar.vue
+ * The ten filtersLayout placements as pure lookups, so OrielTable.vue and OrielTableToolbar.vue
  * read the same answer for the trigger, the open/closed gate and the default column count.
  */
 
@@ -15,7 +15,8 @@ export type FiltersLayout =
     | "before-content"
     | "before-content-collapsible"
     | "after-content"
-    | "after-content-collapsible";
+    | "after-content-collapsible"
+    | "hidden";
 
 const KNOWN_LAYOUTS: readonly string[] = [
     "dropdown",
@@ -27,6 +28,7 @@ const KNOWN_LAYOUTS: readonly string[] = [
     "before-content-collapsible",
     "after-content",
     "after-content-collapsible",
+    "hidden",
 ];
 
 /**

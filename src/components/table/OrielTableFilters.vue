@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject, provide } from "vue";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { FilterFields, TableFilterState } from "@/composables/orielTableState";
-import { columnSpanClasses, gridColumnsClasses } from "@/lib/gridClasses";
+import { createReusableTemplate } from "@vueuse/core";
+import { columnSpanClasses, columnStartClasses, gridColumnsClasses } from "@/lib/gridClasses";
+import OrielGridContext from "@/components/layout/OrielGridContext";
+import type { OrielNode } from "@/protocol";
+import { filterSlotKey, filtersFormSchemaKey } from "@/composables/orielTableFilterSlot";
 import type { TableTr } from "@/lib/tableTranslations";
 import OrielTableFilterSchema from "./OrielTableFilterSchema.vue";
 import OrielTableFilterSearchable from "./OrielTableFilterSearchable.vue";
@@ -51,13 +55,42 @@ const resetInFooter = computed(() => props.resetPosition === "footer");
 // A filter's cell in the controls' grid. The server sends a span only when it differs from
 // the type's default: one cell, or the whole row for a query builder, as in v5.
 function filterSpanClasses(filter: TableFilterState): string[] {
+    const start = filter.columnStart !== undefined ? columnStartClasses(filter.columnStart) : [];
+
     if (filter.columnSpan !== undefined) {
-        return columnSpanClasses(filter.columnSpan);
+        return [...columnSpanClasses(filter.columnSpan), ...start];
     }
 
-    return filter.type === "query-builder" ? ["col-span-full"] : [];
+    return [...(filter.type === "query-builder" ? ["col-span-full"] : []), ...start];
 }
 const showsReset = computed(() => props.appliedFilterCount > 0);
+
+// v5's filtersFormSchema(): the author's layout tree, which names each filter by a slot node. A
+// placement in a table region (inline) never takes it, since that draws a filter or two on their own.
+const injectedSchema = inject(filtersFormSchemaKey, undefined);
+const formSchema = computed(() => (props.inline ? undefined : injectedSchema?.value));
+
+// A grid item's span and start belong to the wrapper the grid draws around each child, which reads
+// them off the raw node, so each slot node takes its filter's own before the tree is drawn.
+function withFilterCells(nodes: OrielNode[]): OrielNode[] {
+    return nodes.map((node) => {
+        if (node.type === "table-filter-slot") {
+            const filter = props.filters.find((candidate) => candidate.name === node.props?.name);
+
+            return filter === undefined ? node : { ...node, props: { ...node.props, columnSpan: filter.columnSpan, columnStart: filter.columnStart } };
+        }
+
+        return node.children === undefined ? node : { ...node, children: withFilterCells(node.children) };
+    });
+}
+
+const schemaNodes = computed(() => (formSchema.value === undefined ? undefined : withFilterCells(formSchema.value)));
+
+// The one cell a filter draws, defined once below and reused by the flat grid and by every slot node
+// of the author's tree, which render inside this component's reactive scope through it.
+const [DefineCell, ReuseCell] = createReusableTemplate<{ filter: TableFilterState }>();
+
+provide(filterSlotKey, { cell: ReuseCell, filters: computed(() => props.filters) });
 
 // The sentinel for a filter's "Any" option: the vendored select forbids an empty item value, so
 // this stands in for no selection and maps back to clearing the filter.
@@ -158,12 +191,10 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
           gridColumnsClasses puts one filter per cell, and the heading and Apply and Reset row
           stay full width outside it.
         -->
-        <div :class="props.inline ? 'flex flex-wrap items-end gap-2' : ['grid gap-3', ...gridColumnsClasses(props.columns, 1)]" data-oriel-table-filters-grid>
+        <DefineCell v-slot="{ filter }">
         <div
-            v-for="filter in props.filters"
-            :key="filter.name"
             class="flex flex-col gap-1.5"
-            :class="props.inline ? 'min-w-40' : filterSpanClasses(filter)"
+            :class="props.inline ? 'min-w-40' : formSchema === undefined ? filterSpanClasses(filter) : undefined"
             :data-slot="`table-filter-${filter.name}`"
         >
             <!--
@@ -273,7 +304,11 @@ function setSearchablePending(filter: TableFilterState, value: string | string[]
                 </Select>
             </template>
         </div>
+        </DefineCell>
+        <div v-if="schemaNodes === undefined" :class="props.inline ? 'flex flex-wrap items-end gap-2' : ['grid gap-3', ...gridColumnsClasses(props.columns, 1)]" data-oriel-table-filters-grid>
+        <ReuseCell v-for="filter in props.filters" :key="filter.name" :filter="filter" />
         </div>
+        <OrielGridContext v-else :nodes="schemaNodes" :columns="props.columns" :default-columns="1" data-oriel-table-filters-grid />
 
         <div v-if="!props.liveFilters || (!props.inline && resetInFooter && showsReset)" class="flex items-center gap-2" data-slot="table-filters-footer">
             <Button
