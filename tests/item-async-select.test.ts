@@ -177,4 +177,29 @@ describe("an async select inside a repeater item", () => {
             await vi.advanceTimersByTimeAsync(20);
         }
     });
+
+    // A reactive round trip redraws the list and a failed submit paints errors on it; neither may
+    // leave a row's search asking the old way or about the wrong row.
+    it("keeps posting its row, its value and its error through a server redraw and a failed submit", async () => {
+        const stub = makeStubFormContext({ items: [{ category: "a", product: 7 }] });
+        stub.context.searchState = () => ({ _oriel_reactive: { state: { items: stub.values.items } } });
+        const node = repeater([{ product: 7 }]);
+        node.children = [{ type: "repeater-item", children: [select("0", { selectedOptions: [{ value: 7, label: "Desk" }] })] }];
+        const wrapper = mount(OrielNodeRenderer, { props: { node }, ...withForm(stub.context, { attachTo: document.body }) });
+        await flushPromises();
+
+        await wrapper.setProps({ node: { ...node, children: [{ type: "repeater-item", children: [select("0", { helperText: "Redrawn", selectedOptions: [{ value: 7, label: "Desk" }] })] }] } });
+        stub.beforeSubmit.forEach((callback) => callback());
+        stub.errors["items.0.product"] = "Pick another one.";
+        await nextTick();
+        await flushPromises();
+
+        expect(wrapper.text()).toContain("Pick another one.");
+        expect((items(wrapper)[0]!.find("input").element as HTMLInputElement).value).toBe("Desk");
+
+        await type(wrapper, 0, "chair");
+
+        expect(sent.requests.at(-1)!.data).toMatchObject({ path: "items.0.product", search: "chair", _oriel_reactive: { state: { items: [{ category: "a", product: 7 }] } } });
+        wrapper.unmount();
+    });
 });

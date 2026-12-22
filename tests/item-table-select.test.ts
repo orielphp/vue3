@@ -4,8 +4,9 @@ import { defineComponent, inject, nextTick, reactive } from "vue";
 import { orielTableSelectKey } from "@/composables/orielTableSelect";
 
 /**
- * A ModalTableSelect in a repeater item holds the table node its row was drawn from, or the
- * template's for a row added in the browser. The page's current table of that id is what draws.
+ * A ModalTableSelect outside a list holds the table node it was drawn from, and the page's current
+ * table of that id is what draws. Inside one, the node names where to post for it instead
+ * (item-table-post.test.ts).
  */
 const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
 
