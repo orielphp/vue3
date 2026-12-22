@@ -37,6 +37,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
 }));
 
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
+import OrielTableSelect from "@/components/select/OrielTableSelect.vue";
 import type { OrielNode } from "@/protocol";
 import { describeWithFixtures, loadFixture } from "./fixtures";
 import { makeStubFormContext, withForm } from "./oriel-form-context";
@@ -231,6 +232,32 @@ describeWithFixtures("a posted picker table", () => {
         await open(2);
 
         expect(hoisted.sent[0]!.data.path).toBe("lines.2.project_id");
+        wrapper.unmount();
+    });
+
+    // A row added beside it redraws the list, which hands the field a new action node; the posted
+    // table is no part of that node, so its parameters are not the node's to reset.
+    it("keeps a row's parameters when the list redraws the field", async () => {
+        const action = select("0").slots!["select-action"]![0]!;
+        const wrapper = mount(OrielTableSelect, {
+            attachTo: document.body,
+            props: { action, values: [], labelFor: String, tablePost: "/o/x", tableBody: () => ({ path: "lines.0.project_id" }) },
+        });
+        const open = async (): Promise<void> => {
+            await wrapper.find("[data-oriel-table-select-trigger]").trigger("click");
+            await nextTick();
+        };
+
+        await open();
+        await answer(table("Name"));
+        await sortByName();
+        await answer(table("Name"));
+        document.body.querySelector<HTMLElement>("[data-oriel-table-select-cancel]")!.click();
+        await wrapper.setProps({ action: { ...action } });
+        await flushPromises();
+        await open();
+
+        expect(decodeURIComponent(hoisted.sent[2]!.url)).toContain("project_id_table_select[sort]=name");
         wrapper.unmount();
     });
 });

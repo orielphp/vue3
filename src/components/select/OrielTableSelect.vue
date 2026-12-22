@@ -111,13 +111,14 @@ const pending = ref<string[]>([]);
 const pendingLabels = ref(new Map<string, string>());
 
 // A redraw that is not the table's own visit (a save, another table, a follow-up) shows the table's
-// default state again, so its remembered parameters go with it.
+// default state again, so its remembered parameters go with it. A posted table is no part of the
+// redraw, and keeps its own for as long as the field lives.
 const visits: OrielTableSelectContext["visits"] = { params: [], inFlight: false };
 
 watch(
     () => props.action,
     () => {
-        if (!visits.inFlight) {
+        if (!visits.inFlight && props.tablePost === undefined) {
             visits.params = [];
         }
     },
