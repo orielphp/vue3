@@ -6,16 +6,20 @@
 import { computed, nextTick, provide, ref, watch } from "vue";
 import { SquarePen, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
+import { toast } from "vue-sonner";
 import OrielBadge from "@/components/OrielBadge.vue";
 import OrielNodeRenderer from "@/components/OrielNodeRenderer";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useInlineSides } from "@/composables/orielDirection";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { OrielActionModal } from "@/composables/orielAction";
+import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { type OrielTableSelectContext, orielTableSelectKey } from "@/composables/orielTableSelect";
 import { graftLiveTables } from "@/lib/modalTables";
 import { modalWidthClass } from "@/lib/modalWidth";
+import { sendJson } from "@/lib/nonVisit";
 import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
 
@@ -33,6 +37,10 @@ const props = defineProps<{
     disabled?: boolean;
     labelledBy?: string;
     describedBy?: string;
+    /** Where the table is posted for, in place of one the action carries. */
+    tablePost?: string;
+    /** What that request says: the field's path and the form state, read as it is sent. */
+    tableBody?: () => Record<string, unknown>;
 }>();
 
 const emit = defineEmits<{ pick: [keys: string[], labels: Map<string, string>] }>();
@@ -51,10 +59,49 @@ const page = usePage() as { props?: Record<string, unknown> } | undefined;
 // A row's node holds the table it was drawn from, the template's for a row added in the browser,
 // so the page's table of the same id, which the follow-up fills, is what draws.
 const content = computed<OrielNode[]>(() => {
+    if (props.tablePost !== undefined) {
+        return answered.value === undefined ? [] : [answered.value];
+    }
+
     const live = [(page?.props?.envelope as { schema?: OrielNode } | undefined)?.schema, ...Object.values((page?.props?.regions ?? {}) as Record<string, OrielNode[]>)];
 
     return (props.action.slots?.["modal-content"] ?? []).map((node) => graftLiveTables(node, live));
 });
+const answered = ref<OrielNode>();
+const errors = orielErrorMessages();
+let request = 0;
+
+async function load(): Promise<void> {
+    if (props.tablePost === undefined) {
+        return;
+    }
+
+    const url = new URL(props.tablePost, window.location.origin);
+
+    for (const [key, value] of visits.params) {
+        url.searchParams.append(key, value);
+    }
+
+    const id = ++request;
+    const result = await sendJson("post", url.pathname + url.search, props.tableBody?.());
+
+    if (id !== request) {
+        return;
+    }
+
+    if (result.ok) {
+        answered.value = (result.data as { table: OrielNode }).table;
+
+        return;
+    }
+
+    const message = messageFor(result.failure, errors);
+
+    if (message !== undefined) {
+        toast.error(message);
+    }
+}
+
 const closeLabel = computed(() => orielShared(page)?.modals?.close ?? "Close");
 
 const open = ref(false);
@@ -78,6 +125,7 @@ watch(
 
 provide(orielTableSelectKey, {
     visits,
+    ...(props.tablePost !== undefined ? { load } : {}),
     initialKeys: () => props.values.map(String),
     // A row on another page keeps the label it was picked with; one never seen keeps the field's.
     changed: (keys, labels) => {
@@ -89,7 +137,11 @@ provide(orielTableSelectKey, {
 function show(): void {
     pending.value = props.values.map(String);
     pendingLabels.value = new Map(props.values.map((value) => [String(value), props.labelFor(value)]));
+    // Asked again each time: the row's state may have changed since the last answer, which may
+    // belong to a scope it no longer has.
+    answered.value = undefined;
     open.value = true;
+    void load();
 }
 
 function confirm(): void {
@@ -182,6 +234,7 @@ function guardClickAway(event: Event): void {
             </component>
 
             <div class="flex min-w-0 flex-col gap-4" data-slot="modal-content">
+                <Skeleton v-if="tablePost !== undefined && answered === undefined" class="h-48 w-full" aria-busy="true" data-oriel-table-select-loading />
                 <OrielNodeRenderer v-for="(contentNode, index) in content" :key="contentNode.key ?? index" :node="contentNode" />
             </div>
 

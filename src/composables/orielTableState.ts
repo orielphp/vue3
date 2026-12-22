@@ -428,6 +428,16 @@ export function useOrielTableState(props: TableStateProps) {
 
         if (tableSelect !== null) {
             tableSelect.visits.params = [...url.searchParams].filter(([key]) => key.startsWith(own));
+
+            if (tableSelect.load !== undefined) {
+                loading.value = true;
+                void tableSelect.load().finally(() => {
+                    loading.value = false;
+                });
+
+                return;
+            }
+
             tableSelect.visits.inFlight = true;
         }
 

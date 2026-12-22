@@ -83,6 +83,7 @@ const props = withDefaults(defineProps<OrielFieldProps & OrielAffixProps & {
     optionsUrl?: string;
     /** A select in a repeater item or builder block: its options requests POST the form state. */
     optionsPost?: boolean;
+    tablePost?: string;
     lazyOptions?: boolean;
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
@@ -219,6 +220,11 @@ const form = inject(orielFormKey, undefined);
 /** The body of an item select's options request: its path in the form as it stands now. */
 function postBody(): Record<string, unknown> | undefined {
     return props.optionsPost === true ? { path: props.name, ...form?.searchState?.() } : undefined;
+}
+
+/** The body of a posted picker's table request. */
+function tableBody(): Record<string, unknown> {
+    return { path: props.name, table: true, ...form?.searchState?.() };
 }
 
 const async = useAsyncOptions({
@@ -593,6 +599,8 @@ const throttledLabel = computed(() => orielErrorMessages().throttled);
             :labelled-by="labelledBy"
             :described-by="describedBy"
             :name="name"
+            :table-post="tablePost"
+            :table-body="tableBody"
             @pick="onTablePick"
         />
         <div v-else class="flex items-start gap-2">

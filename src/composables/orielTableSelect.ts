@@ -11,6 +11,9 @@ export interface OrielTableSelectContext {
     // The table's own query parameters, kept by the field so they outlive the slide-over's
     // content, and whether one of its visits is in flight.
     visits: { params: Array<[string, string]>; inFlight: boolean };
+    // Present for a picker whose table is posted for: asks for it again under `visits.params`,
+    // in place of a page visit.
+    load?: () => Promise<void>;
 }
 
 export const orielTableSelectKey: InjectionKey<OrielTableSelectContext> = Symbol("oriel-table-select");
