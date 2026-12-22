@@ -3,7 +3,7 @@
 // link or pencil button, and a modal drawn from the select action's own chrome around the table
 // the action carries. Under multiple() the value is a list and the trigger always a link, as in
 // v5. Internal to OrielSelect, never registered.
-import { computed, provide, ref, watch } from "vue";
+import { computed, nextTick, provide, ref, watch } from "vue";
 import { SquarePen, X } from "@lucide/vue";
 import { usePage } from "@inertiajs/vue3";
 import OrielBadge from "@/components/OrielBadge.vue";
@@ -89,6 +89,15 @@ function confirm(): void {
     open.value = false;
 }
 
+// A pick swaps the link for the pencil button, so the element reka would return focus to is gone:
+// focus the trigger drawn now, whichever it is.
+const root = ref<HTMLElement | null>(null);
+
+function returnFocus(event: Event): void {
+    event.preventDefault();
+    void nextTick(() => root.value?.querySelector<HTMLElement>("[data-oriel-table-select-trigger]")?.focus());
+}
+
 function guardEscape(event: Event): void {
     if (modal.value.closeByEscaping === false) {
         event.preventDefault();
@@ -104,6 +113,7 @@ function guardClickAway(event: Event): void {
 
 <template>
     <div
+        ref="root"
         role="group"
         :aria-labelledby="labelledBy"
         :aria-describedby="describedBy"
@@ -151,6 +161,7 @@ function guardClickAway(event: Event): void {
             :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
             data-oriel-table-select-modal
             @escape-key-down="guardEscape"
+            @close-auto-focus="returnFocus"
             @interact-outside="guardClickAway"
         >
             <component

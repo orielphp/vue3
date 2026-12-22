@@ -349,7 +349,7 @@ describe("a modal opened with content the page did not carry", () => {
         page.props = { oriel: { effects: [] } };
         modals.closeAll();
 
-        const wrapper = shallowMount(OrielModalHost);
+        const wrapper = shallowMount(OrielModalHost, { global: { stubs: { OrielModalScope: { template: "<div><slot /></div>" } } } });
 
         modals.open({ type: "action", props: { label: "Edit", action: "/x" }, children: [field("text-input", "title")] });
         await flushPromises();

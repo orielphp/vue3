@@ -12,7 +12,10 @@ import { shouldConsumeEffect } from "@/lib/effects";
 import { inlineEffects } from "@/lib/inlineBag";
 import { orielShared, type SharedEffect } from "@/lib/orielShared";
 import { closeNotification } from "@/lib/notifications";
+import { graftLiveTables } from "@/lib/modalTables";
+import type { OrielNode } from "@/protocol";
 import OrielModal from "./OrielModal.vue";
+import OrielModalScope from "./OrielModalScope";
 
 // A flashed client transition. Effects are one-shot; the host owns the modal stack so a server
 // closeModal reaches the right one.
@@ -55,6 +58,11 @@ watch(
 );
 
 const ready = (id: string): boolean => chunksReady(needs.get(id) ?? []);
+
+// The tables a page answered since a modal opened (a picker's follow-up, its search, its page) are
+// grafted into the modal's own node; the page's envelope and regions are where they arrive.
+const live = (node: OrielNode): OrielNode =>
+    graftLiveTables(node, [(page.props.envelope as { schema?: OrielNode } | undefined)?.schema, ...Object.values((page.props.regions ?? {}) as Record<string, OrielNode[]>)]);
 
 // Effects from a non-navigating request arrive inline rather than on the shared prop;
 // concatenating keeps the seen-id dedupe and unknown-type tolerance as one path.
@@ -234,10 +242,9 @@ function drainInline(): void {
 </script>
 
 <template>
+    <OrielModalScope v-for="modal in stack.filter((entry) => ready(entry.id))" :key="modal.id" :region="modal.region">
     <OrielModal
-        v-for="modal in stack.filter((entry) => ready(entry.id))"
-        :key="modal.id"
-        :node="modal.node"
+        :node="live(modal.node)"
         :prefill-url="modal.prefillUrl"
         :selection="modal.selection"
         :count="modal.count"
@@ -252,4 +259,5 @@ function drainInline(): void {
         @close="close(modal.id)"
         @close-all="beginCloseAll()"
     />
+    </OrielModalScope>
 </template>
