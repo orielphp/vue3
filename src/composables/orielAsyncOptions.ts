@@ -3,7 +3,8 @@ import type { ComboOption } from "@/composables/orielOptionsCombobox";
 import { useSearchTransport } from "@/composables/orielSearchTransport";
 import { isDev } from "@/protocol";
 
-// The client side of the async options contract: a read-only GET to the optionsUrl with ?search=,
+// The client side of the async options contract: a read-only GET to the optionsUrl with ?search=
+// (a POST for a select in an item, carrying its path and the form state),
 // debounced (v5's default 1000ms), firing from one typed character (an empty query shows the
 // static options and never fetches). The response is the pairs encoding, tolerated entry-wise: a
 // malformed body dev-warns and renders the valid remainder, never throws. Mutations stay Inertia
@@ -16,6 +17,9 @@ export interface AsyncOptionsDeps {
     // page too. Absent means the options rode the node and nothing is fetched until the user
     // types.
     lazy?: () => boolean;
+    // An item's select: every request posts this, and no answer is kept, since the row it was
+    // computed from may since have changed.
+    post?: () => Record<string, unknown> | undefined;
 }
 
 export interface AsyncOptions {
@@ -71,6 +75,7 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
 
     const term = computed(() => deps.query.value.trim());
     const lazy = computed(() => deps.lazy?.() === true && deps.url() !== undefined);
+    const stateful = (): boolean => deps.post?.() !== undefined;
     // The unsearched first page, held so clearing the search restores it without re-fetching.
     // Undefined until the first open primes it.
     const primed = ref<ComboOption[] | undefined>(undefined);
@@ -87,6 +92,7 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     // (`throttled`), rather than looking like "no matches".
     const { fetchNow, schedule, clearTimer, invalidate, throttled } = useSearchTransport({
         url: deps.url,
+        body: deps.post,
         loading,
         parse: tolerantPairs,
         onAnswer: (pairs, search) => {
@@ -107,7 +113,7 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
         // A search that overtook the first page in flight dropped it as stale, so a clear has no
         // primed page to restore and asks for it again. A first page that failed is asked for
         // again too, on every clear: each try is one request, and the throttle cool-off holds.
-        if (search.length === 0 && openFetched && lazy.value && primed.value === undefined) {
+        if (search.length === 0 && openFetched && lazy.value && (primed.value === undefined || stateful())) {
             // A table cell serves results under lazy whatever `active` is, so the last search's
             // matches go now rather than when the refetch lands.
             results.value = [];
@@ -154,7 +160,7 @@ export function useAsyncOptions(deps: AsyncOptionsDeps): AsyncOptions {
     );
 
     function open(): void {
-        if (!lazy.value || openFetched) {
+        if (!lazy.value || (openFetched && !stateful())) {
             return;
         }
 

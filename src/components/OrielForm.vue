@@ -851,6 +851,7 @@ const context: OrielFormContext = {
     },
     reevaluate: (name) => reevaluate(name ?? null),
     callAction: (action, at) => reevaluate(null, { action, ...(at === undefined ? {} : { field: at.field }), ...(at?.index === undefined ? {} : { item: at.index }) }),
+    searchState: () => ({ [REACTIVE_KEY]: { state: form.data() as Record<string, unknown> } }),
     callState: (item) => ({
         [REACTIVE_KEY]: {
             state: form.data() as Record<string, unknown>,

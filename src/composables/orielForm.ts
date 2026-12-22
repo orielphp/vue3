@@ -39,6 +39,11 @@ export interface OrielFormContext {
      */
     callState?(item?: { field: string; index: number }): Record<string, unknown>;
     /**
+     * The form state an item's options search posts, so its closure reads the row. A collection
+     * forwards it, so a field in an item reaches the form's.
+     */
+    searchState?(): Record<string, unknown>;
+    /**
      * The field was left, by its own name. Two features want the blur and each has its own rule:
      * `live()` asks Precognition to validate, and `savesOnChange(onBlur: true)` commits the form.
      * The adapter reports the blur and the form decides what it means, as for the change event in

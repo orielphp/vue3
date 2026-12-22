@@ -1,14 +1,14 @@
 import { onScopeDispose, ref, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
-import { getJson } from "@/lib/nonVisit";
+import { getJson, sendJson } from "@/lib/nonVisit";
 
 // The wait when a 429 carries no Retry-After; Laravel's throttle always sends one, so this covers
 // a proxy that strips it.
 const DEFAULT_THROTTLE_COOL_OFF_MS = 10_000;
 
 /**
- * The read-only `?search=` GET that async options and global search share: a debounce timer,
+ * The read-only `?search=` GET (or, for an item's select, POST) that async options and global search share: a debounce timer,
  * answers ordered by a request id so a stale one is ignored, and the failure handling. The caller
  * owns what an answer means (`onAnswer`, `onFailed`) and the state it writes.
  *
@@ -25,6 +25,8 @@ export function useSearchTransport<T>(deps: {
     parse: (data: unknown) => T;
     onAnswer: (value: T, search: string) => void;
     onFailed: () => void;
+    /** A search that posts, naming what it asks about; absent for the plain GET. */
+    body?: () => Record<string, unknown> | undefined;
 }) {
     const errors = orielErrorMessages();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -72,7 +74,12 @@ export function useSearchTransport<T>(deps: {
 
         const separator = url.includes("?") ? "&" : "?";
 
-        void getJson(`${url}${separator}search=${encodeURIComponent(search)}`).then((result) => {
+        const body = deps.body?.();
+        const request = body === undefined
+            ? getJson(`${url}${separator}search=${encodeURIComponent(search)}`)
+            : sendJson("post", url, { ...body, search });
+
+        void request.then((result) => {
             if (id !== requestId) {
                 return;
             }

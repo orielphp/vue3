@@ -45,6 +45,7 @@ export function makeStubFormContext(initial: Record<string, unknown> = {}, overr
             actionCalls.push({ action, at });
         },
         callState: () => ({ state: { ...values } }),
+        searchState: () => ({ state: { ...values } }),
         blurred: (name) => {
             blurred.push(name);
         },

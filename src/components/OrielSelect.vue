@@ -45,18 +45,19 @@ import {
 } from "reka-ui";
 import { ChevronDown, Pencil, Plus, X } from "@lucide/vue";
 import type { ComponentPublicInstance } from "vue";
-import { computed, ref, useId, watch } from "vue";
+import { computed, inject, ref, useId, watch } from "vue";
 import { frameProps, type OrielAffixProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielAffixes from "@/components/fields/OrielAffixes.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import OrielTableSelect from "@/components/select/OrielTableSelect.vue";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAsyncOptions } from "@/composables/orielAsyncOptions";
+import { tolerantPairs, useAsyncOptions } from "@/composables/orielAsyncOptions";
 import { orielErrorMessages } from "@/composables/orielErrors";
 import { useOrielCreatedOptionChannel } from "@/composables/orielCreatedOptionChannel";
 import { useOptionsCombobox, type ComboOption } from "@/composables/orielOptionsCombobox";
-import { useOrielField } from "@/composables/orielForm";
+import { orielFormKey, useOrielField } from "@/composables/orielForm";
+import { sendJson } from "@/lib/nonVisit";
 import { usePage } from "@inertiajs/vue3";
 import { resolvePrefillUrl, useOrielModals } from "@/composables/orielModals";
 import type { CreatedOptionPair } from "@/lib/optionResults";
@@ -80,6 +81,8 @@ const props = withDefaults(defineProps<OrielFieldProps & OrielAffixProps & {
     multiple?: boolean;
     searchable?: boolean;
     optionsUrl?: string;
+    /** A select in a repeater item or builder block: its options requests POST the form state. */
+    optionsPost?: boolean;
     lazyOptions?: boolean;
     searchDebounce?: number;
     translations?: { search_prompt?: string; loading?: string; no_results?: string; no_options?: string; remove?: string };
@@ -211,7 +214,15 @@ const isOpen = ref(false);
 // close, so only an open list's text is a search.
 const searchTerm = computed(() => (isOpen.value ? query.value : ""));
 
+const form = inject(orielFormKey, undefined);
+
+/** The body of an item select's options request: its path in the form as it stands now. */
+function postBody(): Record<string, unknown> | undefined {
+    return props.optionsPost === true ? { path: props.name, ...form?.searchState?.() } : undefined;
+}
+
 const async = useAsyncOptions({
+    post: postBody,
     url: () => props.optionsUrl,
     query: searchTerm,
     debounceMs: () => props.searchDebounce ?? 1000,
@@ -251,6 +262,36 @@ learn(props.selectedOptions);
 watch(async.results, learn);
 watch(() => props.options, learn);
 watch(() => props.selectedOptions, learn);
+
+// A value an item's select has no label for, a cloned row's or a reordered round trip's, is named
+// by the server, which reads the row.
+const askedLabels = new Set<string | number | bigint>();
+
+function learnLabels(): void {
+    const unknown = values.value.filter((value) => !knownLabels.value.has(value) && !askedLabels.has(value) && !availableOptions.value.some((option) => option.value === value));
+    const body = unknown.length === 0 ? undefined : postBody();
+    const url = props.optionsUrl;
+
+    if (body === undefined || url === undefined) {
+        return;
+    }
+
+    unknown.forEach((value) => askedLabels.add(value));
+
+    void sendJson("post", url, { ...body, labels: true }).then((result) => {
+        if (result.ok) {
+            learn(tolerantPairs(result.data));
+
+            // reka's input re-reads its text only on a selection or a close, so a closed one is
+            // remounted to show the label.
+            if (!isOpen.value) {
+                displayRevision.value += 1;
+            }
+        }
+    });
+}
+
+watch(() => values.value.join("\u0000"), learnLabels, { immediate: true });
 
 function labelFor(value: string | number | bigint): string {
     return knownLabels.value.get(value) ?? String(value);

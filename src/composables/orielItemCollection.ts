@@ -642,6 +642,7 @@ export function useItemCollection<TRow = Record<string, unknown>>(
         blurred: (name) => parent?.blurred?.(name),
         validateOnly: (patterns, outcome) => parent?.validateOnly(patterns, outcome),
         onBeforeSubmit: (callback) => parent?.onBeforeSubmit?.(callback),
+        searchState: () => parent?.searchState?.() ?? {},
         trackWork: () => parent?.trackWork?.() ?? (() => {}),
     };
 
