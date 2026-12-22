@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TriangleAlert } from "@lucide/vue";
+import { LoaderCircle, TriangleAlert } from "@lucide/vue";
 import { computed, inject, nextTick, ref, useId, watch } from "vue";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import OrielWithheldContent from "@/components/region/OrielWithheldContent.vue";
@@ -7,6 +7,7 @@ import OrielTabBadge from "@/components/OrielTabBadge.vue";
 import OrielGridContext from "@/components/layout/OrielGridContext";
 import type { ConcealableRegion } from "@/composables/orielConcealedErrors";
 import { useConcealedErrors } from "@/composables/orielConcealedErrors";
+import { useOrielDeferredRegistry, useOrielReloadScope } from "@/composables/orielDeferred";
 import { useQueryStringChoice } from "@/composables/orielQueryStringChoice";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { OrielNode } from "@/protocol";
@@ -65,10 +66,30 @@ const tabs = computed(() =>
             // when its tab is chosen.
             node: child,
             withheld: child.props?.withheld !== undefined,
+            badgeWithheld: child.props?.badgeWithheld === true,
             extraAttributes: child.props?.extraAttributes as Record<string, unknown> | undefined,
         };
     }),
 );
+
+// A lazy badge is asked once the strip is drawn, by its own name beside the tab's content key, so
+// loading one never loads the other. A newer response that still withholds it, or a follow-up that
+// was cancelled, asks again.
+const deferred = useOrielDeferredRegistry();
+const reloadScope = useOrielReloadScope();
+
+function askBadges(renew: boolean): void {
+    for (const tab of tabs.value) {
+        const key = `badge:${tab.node.key}`;
+
+        if (tab.badgeWithheld && tab.node.key !== undefined && reloadScope !== undefined && (renew || deferred?.isOwed(key) === true)) {
+            deferred?.request(key, reloadScope, renew);
+        }
+    }
+}
+
+watch(() => tabs.value.filter((tab) => tab.badgeWithheld).map((tab) => tab.node), () => askBadges(true), { immediate: true });
+watch(() => deferred?.responses.value, () => askBadges(false));
 
 // activeTab is v5's 1-indexed position, defaulting to the first tab.
 const active = useQueryStringChoice(
@@ -170,6 +191,7 @@ const describedById = (id: string) => `${instance}-${id}-errors`;
                 <component :is="tab.icon" v-if="tab.icon && !tab.iconAfter" aria-hidden="true" />
                 {{ tab.label }}
                 <OrielTabBadge v-if="tab.badge?.label" :badge="tab.badge" />
+                    <LoaderCircle v-else-if="tab.badgeWithheld" class="size-3.5 animate-spin" aria-hidden="true" data-slot="tab-badge-placeholder" />
                 <component :is="tab.icon" v-if="tab.icon && tab.iconAfter" aria-hidden="true" />
                 <!--
                   The error marker: an icon plus text, because WCAG 1.4.1 forbids colour alone,

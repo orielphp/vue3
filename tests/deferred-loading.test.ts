@@ -749,3 +749,37 @@ describe("a table withheld until it is visible (ADR-0163)", () => {
     });
 });
 
+
+describe("a layout tab's lazy badge", () => {
+    const tabs = (props: Record<string, unknown>): OrielNode => ({
+        type: "tabs",
+        props: {},
+        children: [{ type: "tab", key: "open", props: { label: "Open", ...props } }],
+    });
+
+    it("asks once by badge:{key}, spins until it arrives, then draws it", async () => {
+        const wrapper = mountInPage(tabs({ badgeWithheld: true }), createOrielDeferredRegistry());
+
+        await flushPromises();
+
+        expect(hoisted.reload).toHaveBeenCalledOnce();
+        expect(reloadCall(0).only).toEqual(["envelope"]);
+        expect(reloadCall(0).headers).toMatchObject({ "X-Oriel-Loaded": "badge%3Aopen" });
+        expect(wrapper.find('[data-slot="tab-badge-placeholder"]').exists()).toBe(true);
+
+        land(0);
+        await wrapper.setProps({ node: tabs({ badge: { label: "3" } }) });
+        await flushPromises();
+
+        expect(wrapper.find('[data-slot="tab-badge-placeholder"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain("3");
+        expect(hoisted.reload).toHaveBeenCalledOnce();
+    });
+
+    it("asks nothing for a badge the page already carries", async () => {
+        mountInPage(tabs({ badge: { label: "3" } }), createOrielDeferredRegistry());
+        await flushPromises();
+
+        expect(hoisted.reload).not.toHaveBeenCalled();
+    });
+});
