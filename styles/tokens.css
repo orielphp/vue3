@@ -5,6 +5,7 @@
 
 /* Scan the built renderer for class literals, relative to this file (see oriel.css). */
 @source "../dist";
+@source not "../dist/**/*.map";
 
 @custom-variant dark (&:is(.dark *));
 

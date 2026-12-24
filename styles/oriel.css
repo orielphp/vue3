@@ -21,6 +21,8 @@
  * resolved relative to this file, points at the shipped dist beside it.
  */
 @source "../dist";
+/* The sourcemaps hold the sources as escaped strings, which scan as broken class names. Needs Tailwind 4.1. */
+@source not "../dist/**/*.map";
 
 /*
  * Tailwind 4's preflight gives a button the default cursor. Filament v5's base layer gives every
