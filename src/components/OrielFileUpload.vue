@@ -423,7 +423,8 @@ async function prepare(file: File, placement: Placement = {}): Promise<number | 
     const edited = placement.keepOriginal === true;
 
     if (refuse(file, props, tr) === undefined && (await mismatchesRatio(file, ratios.value))) {
-        if (!edited && props.automaticallyOpenImageEditorForAspectRatio === true && svgGate(file.type) === "open") {
+        // One held file at a time: a second would replace the first, which then vanished unsaid.
+        if (!edited && editing.value === null && props.automaticallyOpenImageEditorForAspectRatio === true && svgGate(file.type) === "open") {
             editing.value = { source: file, name: file.name, sourceType: file.type, pending: file };
 
             return undefined;
@@ -680,6 +681,9 @@ function onEditorFailed(): void {
 
     if (current?.row !== undefined) {
         editorNotice.value = { id: current.row.id, message: tr("editor_failed") };
+    } else if (current?.pending !== undefined) {
+        // A file held for its ratio has no row yet, so it is refused as one rather than dropped.
+        rows.value = [...rows.value, { id: nextRowId++, name: current.name, state: "failed", message: tr("editor_failed") }];
     }
 }
 

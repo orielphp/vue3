@@ -557,6 +557,32 @@ describe("the image rules at the pick", () => {
         expect(editorProps.current!.source).toBe("/storage/ok.png");
     });
 
+    it("refuses a file held for its ratio, and says so, when the editor cannot open", async () => {
+        vi.stubGlobal("createImageBitmap", async () => ({ width: 1000, height: 1000, close: () => undefined }));
+        const captured = stubXhr();
+        const { wrapper } = mountField({ multiple: false, imageAspectRatio: ["16:9"], automaticallyOpenImageEditorForAspectRatio: true, imageEditor: true });
+
+        await choose(wrapper, file("square.png"));
+        editorEmit!("failed");
+        await flush();
+
+        expect(captured).toHaveLength(0);
+        expect(wrapper.find("li").text()).toContain("square.png");
+        expect(wrapper.find("li").text()).toContain("That image could not be opened for editing.");
+    });
+
+    it("keeps the first file held and refuses a second that also needs the editor", async () => {
+        vi.stubGlobal("createImageBitmap", async () => ({ width: 1000, height: 1000, close: () => undefined }));
+        stubXhr();
+        const { wrapper } = mountField({ imageAspectRatio: ["16:9"], automaticallyOpenImageEditorForAspectRatio: true, imageEditor: true });
+
+        await choose(wrapper, file("one.png"), file("two.png"));
+
+        expect(editorProps.current!.name).toBe("one.png");
+        expect(wrapper.find("li").text()).toContain("two.png");
+        expect(wrapper.find("li").text()).toContain("That image does not have the required aspect ratio.");
+    });
+
     it("sends nothing when the editor opened for a ratio is closed without saving", async () => {
         vi.stubGlobal("createImageBitmap", async () => ({ width: 1000, height: 1000, close: () => undefined }));
         const captured = stubXhr();
