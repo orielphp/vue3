@@ -2,5 +2,8 @@
  * Chart.js and the colour helper v5 darkens outlines with, behind one on-demand import: two
  * imports of the two subpaths become separate host chunks, and a chart waits one round trip more.
  */
+import * as helpers from "chart.js/helpers";
+
 export * from "chart.js";
-export { color } from "chart.js/helpers";
+// Not a re-export by name: that fails a consumer's build when the optional peer is missing.
+export const color = helpers.color;

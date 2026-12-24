@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef, watch } from "vue";
-import { useCurrencyInput } from "vue-currency-input";
+import * as currencyInput from "vue-currency-input";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -44,8 +44,8 @@ const emit = defineEmits<{
 
 // `useCurrencyInput` reads `modelValue` off the instance's props and emits `update:modelValue`
 // itself, so those two names are fixed.
-const { inputRef, formattedValue, setOptions, setValue } = useCurrencyInput(
-    props.options as unknown as Parameters<typeof useCurrencyInput>[0],
+const { inputRef, formattedValue, setOptions, setValue } = currencyInput.useCurrencyInput(
+    props.options as unknown as Parameters<typeof currencyInput.useCurrencyInput>[0],
 );
 
 const control = useTemplateRef<{ $el?: HTMLElement } | HTMLInputElement | null>("control");
@@ -63,7 +63,7 @@ onMounted(() => {
 // place.
 watch(
     () => props.options,
-    (options) => setOptions(options as unknown as Parameters<typeof useCurrencyInput>[0]),
+    (options) => setOptions(options as unknown as Parameters<typeof currencyInput.useCurrencyInput>[0]),
     { deep: true },
 );
 

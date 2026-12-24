@@ -21,7 +21,7 @@ import type { GridBreakpoint } from "@/lib/richContentBelt";
 import { createGrid, createLead, createSmall, createTextColor, imageAttributes } from "@/lib/richTail";
 import type { TailDependencies, TextColorEntry } from "@/lib/richTail";
 import * as core from "@tiptap/core";
-import { StarterKit } from "@tiptap/starter-kit";
+import * as starterKit from "@tiptap/starter-kit";
 import * as subscript from "@tiptap/extension-subscript";
 import * as superscript from "@tiptap/extension-superscript";
 import * as textAlign from "@tiptap/extension-text-align";
@@ -29,9 +29,9 @@ import * as image from "@tiptap/extension-image";
 import * as table from "@tiptap/extension-table";
 import * as highlight from "@tiptap/extension-highlight";
 import * as details from "@tiptap/extension-details";
-import { Placeholder } from "@tiptap/extensions";
-import { Suggestion } from "@tiptap/suggestion";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import * as extensions from "@tiptap/extensions";
+import * as tiptapSuggestion from "@tiptap/suggestion";
+import * as pmState from "@tiptap/pm/state";
 
 /**
  * The rich text editor.
@@ -267,7 +267,7 @@ onMounted(() => {
 
     // The stylesheet paints the hint from `.is-editor-empty[data-placeholder]`, which only this
     // extension writes; StarterKit does not include it.
-    const placeholderExtension = props.placeholder === undefined ? null : Placeholder.configure({ placeholder: props.placeholder });
+    const placeholderExtension = props.placeholder === undefined ? null : extensions.Placeholder.configure({ placeholder: props.placeholder });
 
     /**
      * TextAlign, re-declared to render a class rather than an inline style. The values are the CSS
@@ -324,7 +324,7 @@ onMounted(() => {
         content: model.value ?? "",
         extensions: [
             withoutLinkClass(
-                StarterKit.configure({
+                starterKit.StarterKit.configure({
                     heading: { levels: [1, 2, 3, 4, 5, 6] },
                     // The narrowed link belt, configured through StarterKit, which provides the
                     // Link extension.
@@ -545,7 +545,7 @@ const { attachingLabel, attachmentError, acceptAttribute, onFileChosen } = useEd
 
 function mergeTag(): unknown {
     return createMergeTag(
-        { Node: core.Node, mergeAttributes: core.mergeAttributes, Plugin, PluginKey, Suggestion } as unknown as MergeTagDependencies,
+        { Node: core.Node, mergeAttributes: core.mergeAttributes, Plugin: pmState.Plugin, PluginKey: pmState.PluginKey, Suggestion: tiptapSuggestion.Suggestion } as unknown as MergeTagDependencies,
         () => mergeTags.value,
         { onStart: startSuggestion, onUpdate: updateSuggestion, onKeyDown: suggestionKeydown, onExit: endSuggestion },
         "mx-0.5 inline-block whitespace-nowrap rounded-sm bg-muted px-1 font-medium text-foreground",
