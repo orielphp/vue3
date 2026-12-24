@@ -4,13 +4,13 @@ The Vue 3 renderer for Oriel, a server driven UI framework for Laravel. It rende
 
 ## Documentation
 
-The canonical guide for using Oriel lives in the core repository, under [`../oriel/docs`](../oriel/docs/README.md). It covers rendering schemas, the components and form fields, actions, notifications, theming, and extending the renderer. This README covers only installing and locally developing the renderer package itself.
+The guide for using Oriel is the documentation site at [oriel.mintlify.site](https://oriel.mintlify.site). It covers installation, pages, tables, forms, actions, notifications, theming and extending the renderer. This README covers only installing and developing the renderer package itself.
 
 ## Installation
 
-The renderer is not yet published to npm; the steps below are the consumer contract it ships. A host application on Tailwind CSS v4 with the shadcn-vue token convention needs three things.
+This is a pre 1.0 release, and the API can still change before 1.0. A host application needs Vue 3, Inertia and Tailwind CSS 4.1 or newer with the shadcn-vue token convention, and takes three steps.
 
-Install the package and its runtime peers (`vue`, `@inertiajs/vue3`).
+Install the package. It needs `vue` and `@inertiajs/vue3`, which a Vue and Inertia application already has.
 
 ```bash
 npm install @orielphp/vue3
@@ -50,7 +50,7 @@ A button that draws custom content (a copyable cell, a cell or record action, an
 
 ## Local development / linked packages
 
-This package is developed through a local link from the oriel-playground application, which consumes the built `dist` output via the npm `file:` protocol while `npm run dev` keeps rebuilding it. Consumers use the built `dist`, never `src`, so a source change is only visible after a rebuild (`npm run build`, or `npm run dev` for watch). When the package's own dependencies change, the linked host re-runs `npm install` so the `file:` link re-resolves. The playground's `vite.config.ts` dedupes the shared runtime singletons (`vue`, `reka-ui`, `@inertiajs/vue3`, `vue-sonner`) across the app and the linked renderer; a second copy of any of them breaks Inertia's page context or drops toasts.
+Installing from npm needs none of this section. To work on the renderer, clone this repository and link it into an application. This package is developed through a local link from the oriel-playground application, which consumes the built `dist` output via the npm `file:` protocol while `npm run dev` keeps rebuilding it. Consumers use the built `dist`, never `src`, so a source change is only visible after a rebuild (`npm run build`, or `npm run dev` for watch). When the package's own dependencies change, the linked host re-runs `npm install` so the `file:` link re-resolves. The playground's `vite.config.ts` dedupes the shared runtime singletons (`vue`, `reka-ui`, `@inertiajs/vue3`, `vue-sonner`) across the app and the linked renderer; a second copy of any of them breaks Inertia's page context or drops toasts.
 
 ## Licence
 

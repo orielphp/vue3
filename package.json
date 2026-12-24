@@ -1,6 +1,6 @@
 {
     "name": "@orielphp/vue3",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "description": "Vue 3 renderer for the Oriel server driven UI framework",
     "type": "module",
     "license": "MIT",
@@ -33,8 +33,12 @@
         "./oriel.css": "./styles/oriel.css",
         "./tokens.css": "./styles/tokens.css"
     },
+    "publishConfig": {
+        "access": "public"
+    },
     "scripts": {
         "dev": "vite build --watch",
+        "prepack": "npm run build",
         "build": "vite build && npm run check:alias && npm run check:classes && npm run check:externals && npm run check:exports && npm run check:families",
         "check:externals": "! grep -rlq 'node_modules/\\(prosemirror\\|@tiptap\\|cropperjs\\|@cropper\\)' dist",
         "check:exports": "node scripts/check-exports.mjs",
