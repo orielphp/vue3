@@ -23,6 +23,7 @@ import { frameProps, type OrielFieldProps } from "@/lib/fieldProps";
 import OrielEditorToolbar from "@/components/editor/OrielEditorToolbar.vue";
 import OrielFieldFrame from "@/components/fields/OrielFieldFrame.vue";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { ATTACHMENT_FALLBACKS } from "@/lib/editorAttachments";
 import { useEditorAttachment } from "@/composables/orielEditorAttachment";
 import { useOrielField } from "@/composables/orielForm";
@@ -146,7 +147,9 @@ const buttonLabels = computed<Record<string, string>>(() =>
     Object.fromEntries(groups.value.flat().map((button) => [button, t(button)])),
 );
 
-const textarea = ref<HTMLTextAreaElement | null>(null);
+const textarea = ref<InstanceType<typeof Textarea> | null>(null);
+/** EasyMDE did not load, so the textarea stays the field. */
+const unavailable = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
 // Typed as unknown rather than EasyMDE: the package is an optional peer dependency whose types may
@@ -192,7 +195,16 @@ onMounted(async () => {
         return;
     }
 
-    const module = await import("easymde");
+    let module: { default?: unknown };
+
+    try {
+        module = await import("easymde");
+    } catch (error) {
+        console.error("[oriel] The markdown editor could not load easymde, an optional peer dependency of @orielphp/vue3. If it is not installed: npm install easymde@^2.21", error);
+        unavailable.value = true;
+
+        return;
+    }
 
     // Unmounted while EasyMDE loaded, so there is nothing to attach to.
     if (unmounted) {
@@ -203,7 +215,7 @@ onMounted(async () => {
     };
 
     const instance = new EasyMDE({
-        element: textarea.value,
+        element: textarea.value.$el as HTMLTextAreaElement,
         initialValue: model.value ?? "",
         // Ours; see the component docblock.
         toolbar: false,
@@ -395,6 +407,7 @@ const { attachingLabel, attachmentError, acceptAttribute, onFileChosen } = useEd
                 </div>
 
                 <OrielEditorToolbar
+                    v-if="!unavailable"
                     v-show="mode === 'write'"
                     :groups="groups"
                     :icons="ICONS"
@@ -409,14 +422,20 @@ const { attachingLabel, attachmentError, acceptAttribute, onFileChosen } = useEd
                   in preview mode would destroy the editor and its undo history on every toggle.
                 -->
                 <div v-show="mode === 'write'" class="oriel-markdown" :data-invalid="error ? true : undefined">
-                    <textarea
+                    <!-- Bound from the start, so nothing typed before or without EasyMDE is lost. -->
+                    <Textarea
                         :id="id"
                         ref="textarea"
+                        :model-value="model ?? ''"
+                        :placeholder="placeholder"
+                        :style="unavailable ? { minHeight: minHeight ?? DEFAULT_MIN_HEIGHT, maxHeight } : undefined"
                         :disabled="disabled"
                         :aria-required="required || undefined"
                         :aria-invalid="error ? true : undefined"
                         :aria-label="label && hiddenLabel ? label : undefined"
                         :aria-describedby="describedBy"
+                        @update:model-value="model = String($event)"
+                        @blur="unavailable && props.live === true && validate()"
                     />
                 </div>
 
