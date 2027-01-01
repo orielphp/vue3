@@ -127,12 +127,13 @@ async function draw(): Promise<void> {
 
     let Chart;
     let color;
+    let merge;
 
     try {
         // Guarded around the whole construction, not only the import: a throw inside an async
         // draw() is an unhandled rejection, and a silently blank canvas passes presence, axe and
         // the data table alike.
-        [Chart, { color }] = await Promise.all([loadChart(), import("@/lib/chartRuntime")]);
+        [Chart, { color, merge }] = await Promise.all([loadChart(), import("@/lib/chartRuntime")]);
     } catch {
         // chart.js is an optional peer dependency; without it the table remains.
         unavailable.value = true;
@@ -149,6 +150,7 @@ async function draw(): Promise<void> {
     chart.value?.destroy();
 
     const chrome = chartChromeColors(box);
+    const own = props.options ?? {};
     const sliced = props.type === "pie" || props.type === "doughnut" || props.type === "polarArea";
     // A slice chart colours each data point, since one fill per dataset paints every slice alike.
     const fills = series.value.map((dataset, index) =>
@@ -158,6 +160,20 @@ async function draw(): Promise<void> {
     );
 
     const type = props.type ?? "bar";
+    // Every axis the chart draws takes the theme's colours, one the author names (y1, r) included.
+    // v5's: no axis borders and no x grid, the themed grid on every chart with x and y axes.
+    const axes = [...new Set([...(sliced ? [] : ["x", "y"]), ...Object.keys(own.scales ?? {})])];
+    const themedScales = Object.fromEntries(
+        axes.map((axis) => [
+            axis,
+            {
+                ticks: { color: chrome.text },
+                title: { color: chrome.text },
+                grid: { color: chrome.grid, ...(axis === "x" ? { display: false } : {}) },
+                ...(axis === "x" || axis === "y" ? { border: { display: false } } : {}),
+            },
+        ]),
+    );
     const darken = (value: unknown, amount: number): unknown => {
         if (Array.isArray(value)) {
             return value.map((entry) => darken(entry, amount));
@@ -194,7 +210,8 @@ async function draw(): Promise<void> {
                 };
             }),
         },
-        options: {
+        // Merged deep, so an author setting one key of an axis or the legend keeps the theme on the rest.
+        options: merge({
             responsive: true,
             maintainAspectRatio: false,
             // The canvas is decorative beside the table, so hover affordances stay but nothing
@@ -204,15 +221,8 @@ async function draw(): Promise<void> {
                 legend: { display: true, position: "bottom", labels: { color: chrome.text } },
                 tooltip: { enabled: true },
             },
-            // v5's: no axis borders and no x grid, the themed grid on every chart with x and y axes.
-            scales: sliced
-                ? undefined
-                : {
-                      x: { ticks: { color: chrome.text }, border: { display: false }, grid: { display: false, color: chrome.grid } },
-                      y: { ticks: { color: chrome.text }, border: { display: false }, grid: { color: chrome.grid } },
-                  },
-            ...props.options,
-        },
+            scales: axes.length === 0 ? undefined : themedScales,
+        }, own),
     });
 }
 
@@ -247,19 +257,20 @@ onUnmounted(() => {
     <Card data-slot="chart" class="gap-0">
         <CardHeader>
             <CardTitle data-slot="chart-heading">
-                <span v-if="!isCollapsible">{{ heading }}</span>
-                <button
-                    v-else
-                    type="button"
-                    class="flex w-full items-center justify-between gap-2 text-start"
-                    data-slot="chart-collapse-trigger"
-                    :aria-expanded="open"
-                    :aria-controls="bodyId"
-                    @click="open = !open"
-                >
-                    {{ heading }}
-                    <ChevronDown class="size-4 shrink-0 transition-transform" :class="open ? '' : '-rotate-90 rtl:rotate-90'" aria-hidden="true" />
-                </button>
+                <h2 v-if="!isCollapsible">{{ heading }}</h2>
+                <h2 v-else>
+                    <button
+                        type="button"
+                        class="flex w-full items-center justify-between gap-2 text-start"
+                        data-slot="chart-collapse-trigger"
+                        :aria-expanded="open"
+                        :aria-controls="bodyId"
+                        @click="open = !open"
+                    >
+                        {{ heading }}
+                        <ChevronDown class="size-4 shrink-0 transition-transform" :class="open ? '' : '-rotate-90 rtl:rotate-90'" aria-hidden="true" />
+                    </button>
+                </h2>
             </CardTitle>
             <CardDescription v-if="description !== undefined" data-slot="chart-description">{{ description }}</CardDescription>
         </CardHeader>
