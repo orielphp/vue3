@@ -18,7 +18,7 @@ import type { OrielActionModal } from "@/composables/orielAction";
 import { messageFor, orielErrorMessages } from "@/composables/orielErrors";
 import { type OrielTableSelectContext, orielTableSelectKey } from "@/composables/orielTableSelect";
 import { graftLiveTables } from "@/lib/modalTables";
-import { modalWidthClass } from "@/lib/modalWidth";
+import { DIALOG_SCROLL, modalWidthClass } from "@/lib/modalWidth";
 import { sendJson } from "@/lib/nonVisit";
 import { orielShared } from "@/lib/orielShared";
 import type { OrielNode } from "@/protocol";
@@ -219,7 +219,7 @@ function guardClickAway(event: Event): void {
             :is="slideOver ? SheetContent : DialogContent"
             :show-close-button="false"
             v-bind="slideOver ? { side: end } : {}"
-            :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
+            :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : DIALOG_SCROLL]"
             data-oriel-table-select-modal
             @escape-key-down="guardEscape"
             @close-auto-focus="returnFocus"

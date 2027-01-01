@@ -23,7 +23,7 @@ import { orielParentKey, registerOpenLink } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import { withPageQuery } from "@/lib/bulkActions";
-import { modalWidthClass } from "@/lib/modalWidth";
+import { DIALOG_SCROLL, modalWidthClass } from "@/lib/modalWidth";
 import { modalIdentityOf } from "@/lib/reactiveRequest";
 import { substituteOuterRows, substituteRowActionKey, type RowActionNode } from "@/lib/rowActions";
 import { getJson, type NonVisitFailure } from "@/lib/nonVisit";
@@ -529,7 +529,7 @@ onMounted(load);
         <component
             :is="slideOver ? SheetContent : DialogContent"
             :show-close-button="false"
-            :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : '']"
+            :class="[widthClass, 'shadow-lg', slideOver ? 'overflow-y-auto p-6' : DIALOG_SCROLL]"
             :data-oriel-click-through="clickThrough ? '' : undefined"
             :overlay-attributes="overlayAttributes"
             v-bind="slideOver ? { side: end, ...windowAttributes } : windowAttributes"

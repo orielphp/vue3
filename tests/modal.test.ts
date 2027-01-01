@@ -253,6 +253,15 @@ describe("OrielModal presentation and dismissal (ADR-0040 M1)", () => {
         expect(dialog.findComponent(DialogContent).props("class")).toContain("sm:max-w-3xl");
     });
 
+    it("bounds a centred dialog to the viewport and scrolls it, as the full height slide-over already does", () => {
+        const dialog = mount(OrielModal, { props: { node: modalNode({}), chrome } });
+        const slideOver = mount(OrielModal, { props: { node: modalNode({ slideOver: true }), chrome } });
+
+        expect(dialog.findComponent(DialogContent).props("class")).toContain("max-h-[calc(100dvh-var(--spacing)*8)] overflow-y-auto");
+        expect(slideOver.findComponent(SheetContent).props("class")).toContain("overflow-y-auto p-6");
+        expect(slideOver.findComponent(SheetContent).props("class")).not.toContain("max-h-[calc(100dvh-var(--spacing)*8)] overflow-y-auto");
+    });
+
     it("prevents an outside click only when the author turned that dismissal off", async () => {
         const guarded = mount(OrielModal, { props: { node: modalNode({ closeByClickingAway: false }), chrome } });
         const open = mount(OrielModal, { props: { node: modalNode({}), chrome } });

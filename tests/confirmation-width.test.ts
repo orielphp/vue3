@@ -42,3 +42,9 @@ it("honours the confirmation's modalWidth()", async () => {
     expect(dialog.className).toContain("data-[size=default]:sm:max-w-2xl");
     expect(dialog.className).not.toContain("data-[size=default]:sm:max-w-md");
 });
+
+it("bounds a confirmation to the viewport and scrolls one whose content is taller", async () => {
+    const dialog = await openConfirmation({});
+
+    expect([...dialog.classList]).toEqual(expect.arrayContaining(["max-h-[calc(100dvh-var(--spacing)*8)]", "overflow-y-auto"]));
+});

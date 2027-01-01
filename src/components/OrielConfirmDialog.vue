@@ -13,7 +13,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { SurfaceColor } from "@/lib/colorVariant";
-import { confirmationWidthClass } from "@/lib/modalWidth";
+import { confirmationWidthClass, DIALOG_SCROLL } from "@/lib/modalWidth";
 import type { OrielNode } from "@/protocol";
 import OrielModalIcon from "./OrielModalIcon.vue";
 import OrielNodeRenderer from "./OrielNodeRenderer";
@@ -103,7 +103,7 @@ const emit = defineEmits<{ confirm: [] }>();
 </script>
 
 <template>
-    <AlertDialogContent :class="widthClass">
+    <AlertDialogContent :class="[widthClass, DIALOG_SCROLL]">
         <AlertDialogHeader class="sm:group-data-[size=default]/alert-dialog-content:text-start">
             <OrielModalIcon v-if="props.icon" :icon="props.icon" :color="props.iconColor" />
             <AlertDialogTitle>{{ props.heading ?? "Are you sure?" }}</AlertDialogTitle>
