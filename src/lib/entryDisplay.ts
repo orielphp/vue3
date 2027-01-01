@@ -18,7 +18,7 @@ export function alignWrapClasses(align?: string, wrap?: boolean): string[] {
     }
 
     if (wrap === true) {
-        classes.push("whitespace-normal", "break-words");
+        classes.push("whitespace-normal");
     }
 
     return classes;

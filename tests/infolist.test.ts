@@ -461,6 +461,15 @@ describe("OrielRepeatableEntry", () => {
     });
 });
 
+describe("a long unbroken value", () => {
+    it.each([{}, { copyable: true }])("wraps inside the entry rather than running out of it (%o)", (props) => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: { type: "text-entry", props: { label: "Token", value: "a".repeat(540), ...props } } } });
+
+        // anywhere, not break-word: only it shortens the min-content width a copy button is sized from.
+        expect(wrapper.get('[data-slot="entry-value"]').classes()).toContain("wrap-anywhere");
+    });
+});
+
 describe("hiddenLabel on an entry", () => {
     // As in v5, the label stays in the DOM with the dt/dd association and goes visually hidden (v5
     // emits `fi-sr-only`), so a suppressed label still names its value; dropping the <dt> would
