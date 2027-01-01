@@ -79,11 +79,104 @@ describe("a live GET form", () => {
         expect(current().submitted).toHaveLength(0);
     });
 
-    it("sends a cleared list as an empty value, since a query string drops an empty list and the page would read the session's filters back", () => {
+    it("sends only the fields that hold something, a toggle's false included", () => {
         mount(OrielNodeRenderer, { props: { node: filters({ live: true, statePath: "filters" }) } });
 
-        const body = (current().transformer as (data: Record<string, unknown>) => unknown)({ statuses: [], startDate: null, tags: ["a"] });
+        const body = (current().transformer as (data: Record<string, unknown>) => unknown)({ statuses: [], startDate: null, name: "", team: { code: "" }, tags: ["a"], compare: false, page: 0 });
 
-        expect(body).toEqual({ filters: { statuses: "", startDate: null, tags: ["a"] } });
+        expect(body).toEqual({ filters: { tags: ["a"], compare: false, page: 0 } });
+    });
+
+    it("sends a cleared list as an empty value when nothing else is set, since a query naming no filters would make the page read the session's back", () => {
+        mount(OrielNodeRenderer, { props: { node: filters({ live: true, statePath: "filters" }) } });
+
+        const body = (current().transformer as (data: Record<string, unknown>) => unknown)({ statuses: [], startDate: null });
+
+        expect(body).toEqual({ filters: { statuses: "" } });
+    });
+
+    it("sends a change made while the previous visit is still in flight", async () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: filters({ live: true, statePath: "filters" }) } });
+
+        current().processing = true;
+        await wrapper.find("input").setValue("second");
+        vi.advanceTimersByTime(150);
+        await flushPromises();
+
+        expect(current().submitted).toHaveLength(1);
+    });
+});
+
+describe("a live GET form's native date", () => {
+    async function dateForm(type: "date-picker" | "date-time-picker") {
+        const node = filters({ live: true, statePath: "filters" });
+        node.children = [{ type, props: { name: "from", label: "From" } }];
+
+        const wrapper = mount(OrielNodeRenderer, { attachTo: document.body, props: { node } });
+        await flushPromises();
+        const input = wrapper.find("input");
+        input.element.focus();
+
+        return { wrapper, input };
+    }
+
+    async function settle(): Promise<void> {
+        vi.advanceTimersByTime(150);
+        await flushPromises();
+    }
+
+    it.each([["date-picker", ""], ["date-time-picker", "T10:00"]] as const)("holds the visit while a %s year is half typed, and sends the finished date once", async (type, time) => {
+        const { wrapper, input } = await dateForm(type);
+
+        for (const year of ["0002", "0020", "0202"]) {
+            await input.setValue(`${year}-12-03${time}`);
+            await settle();
+        }
+
+        expect(current().submitted).toHaveLength(0);
+
+        await input.setValue(`2025-12-03${time}`);
+        await settle();
+
+        expect(current().submitted).toHaveLength(1);
+        input.element.blur();
+        await settle();
+        expect(current().submitted).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("sends an early year once the reader leaves the field", async () => {
+        const { wrapper, input } = await dateForm("date-picker");
+
+        await input.setValue("0800-12-25");
+        await settle();
+        expect(current().submitted).toHaveLength(0);
+
+        input.element.blur();
+        await settle();
+
+        expect(current().submitted).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("holds the empty value of a date with a part missing, and sends a date the reader cleared", async () => {
+        const { wrapper, input } = await dateForm("date-picker");
+
+        await input.setValue("2025-12-03");
+        await settle();
+        expect(current().submitted).toHaveLength(1);
+
+        const validity = vi.spyOn(input.element, "validity", "get").mockReturnValue({ badInput: true } as ValidityState);
+        await input.setValue("");
+        await settle();
+        expect(current().submitted).toHaveLength(1);
+
+        validity.mockReturnValue({ badInput: false } as ValidityState);
+        await input.setValue("2025-12-04");
+        await settle();
+        await input.setValue("");
+        await settle();
+        expect(current().submitted).toHaveLength(3);
+        wrapper.unmount();
     });
 });
