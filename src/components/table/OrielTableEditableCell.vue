@@ -85,7 +85,6 @@ function commitKeepingFocus(next: unknown): void {
     }
 }
 
-
 // The row's own bag when a closure read the record (an edit's answer carries it too), else the column's.
 const inputBag = computed(() => cellBag(serverCell.value ?? props.cell, "extraInputAttributes", props.column.extraInputAttributes));
 
