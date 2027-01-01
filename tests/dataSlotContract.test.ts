@@ -26,10 +26,11 @@ import { OrielNodeRenderer, OrielShell } from "@/index";
 import type { OrielNode } from "@/index";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { fixturesDir } from "./fixtures";
 
 /** Every `data-slot` selector the theming page's table names, read from the page itself. */
 function documented(): string[] {
-    const page = readFileSync(join(__dirname, "../../oriel/docs/advanced/theming.mdx"), "utf8");
+    const page = readFileSync(join(fixturesDir, "../docs/advanced/theming.mdx"), "utf8");
     const names = new Set([...page.split("Each drawn part carries")[1]!.split("A `data-slot` hook is")[0]!.matchAll(/\[data-slot="([a-z-]+)"\]|`([a-z]+(?:-[a-z]+)+)`/g)].map((match) => (match[1] ?? match[2])!));
 
     names.delete("data-slot");
