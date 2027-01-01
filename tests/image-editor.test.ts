@@ -200,7 +200,7 @@ describe("the editor's construction", () => {
     it("opens a labelled dialog and builds cropper's elements with v5's options", async () => {
         const { cropper } = await open();
 
-        expect(document.body.querySelector('[data-slot="oriel-image-editor"]')).not.toBeNull();
+        expect([...element('[data-slot="oriel-image-editor"]').classList]).toEqual(expect.arrayContaining(["max-h-[calc(100dvh-var(--spacing)*8)]", "overflow-y-auto"]));
         expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Edit image");
         expect(cropper.image.getAttribute("src")).toBe("blob:oriel-test");
         expect(element(".oriel-image-editor-stage > cropper-canvas")).toBe(cropper.canvas);

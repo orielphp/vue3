@@ -68,4 +68,10 @@ describe("the column manager's reset position (ADR-0097)", () => {
             "table-column-manager-reset",
         ]);
     });
+
+    it("scrolls a modal taller than the viewport, so a long column list still reaches Apply", async () => {
+        await open({ layout: "modal" });
+
+        expect([...document.querySelector('[data-slot="table-column-manager"]')!.classList]).toEqual(expect.arrayContaining(["max-h-[calc(100dvh-var(--spacing)*8)]", "overflow-y-auto"]));
+    });
 });

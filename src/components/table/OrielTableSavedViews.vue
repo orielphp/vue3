@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toastRefusedCall, toastUnsentCall } from "@/composables/orielErrors";
 import { withPageQuery } from "@/lib/bulkActions";
+import { DIALOG_SCROLL } from "@/lib/modalWidth";
 import type { TableTr } from "@/lib/tableTranslations";
 import type { SavedViewItem, TableSavedViews } from "@/composables/orielTableState";
 
@@ -217,7 +218,7 @@ function remove(key: string): void {
     </DropdownMenu>
 
     <Dialog v-model:open="saving">
-        <DialogContent data-slot="table-saved-view-dialog">
+        <DialogContent data-slot="table-saved-view-dialog" :class="DIALOG_SCROLL">
             <DialogHeader>
                 <DialogTitle>{{ props.tr('savedViewsSaveHeading', 'Save this view') }}</DialogTitle>
                 <DialogDescription>
