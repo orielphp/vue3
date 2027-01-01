@@ -593,6 +593,17 @@ describe("chrome and accessibility", () => {
         expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-variant")).toBe("inset");
     });
 
+    it("holds the brand, the navigation and the user slot in one complementary landmark", () => {
+        const view = shell({ brandName: "Acme", searchUrl: "/search" }, { user: "<p data-test='user'>Ada</p>" });
+        const landmark = view.get('[role="complementary"]');
+
+        for (const part of ['[data-slot="sidebar-header"]', '[data-slot="shell-navigation"]', '[data-slot="sidebar-footer"]']) {
+            expect(landmark.find(part).exists()).toBe(true);
+        }
+
+        expect(landmark.find("main").exists()).toBe(false);
+    });
+
     it("names the trigger's state and the element it controls", async () => {
         const view = shell();
         const trigger = view.get('[data-slot="sidebar-trigger"]');

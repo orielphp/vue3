@@ -299,7 +299,7 @@ function followed(): void {
         {{ labels.skipToContent }}
     </a>
 
-    <Sidebar v-if="!topNavigation || isMobile" :id="isMobile ? undefined : sidebarId" :variant="variant" :side="isMobile ? start : 'left'" :collapsible="fullyCollapsible ? 'offcanvas' : 'icon'">
+    <Sidebar v-if="!topNavigation || isMobile" :id="isMobile ? undefined : sidebarId" :role="isMobile ? undefined : 'complementary'" :variant="variant" :side="isMobile ? start : 'left'" :collapsible="fullyCollapsible ? 'offcanvas' : 'icon'">
         <OrielHookSlot name="sidebar-start" contained class="px-2 group-data-[collapsible=icon]:hidden" />
         <SidebarHeader>
             <OrielHookSlot name="sidebar-logo-before" contained class="px-0 py-0 group-data-[collapsible=icon]:hidden" />
