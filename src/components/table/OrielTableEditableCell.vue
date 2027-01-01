@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { switchThumbIcon, switchTrackStyle } from "@/lib/switchAppearance";
 import { useCellEdit } from "@/composables/orielCellEdit";
 import { speakWriteFailure } from "@/composables/orielErrors";
+import { useFocusReturn } from "@/composables/orielFocusReturn";
 import type { CellEditEndpoint } from "@/composables/orielCellEdit";
 import { isDev } from "@/protocol";
 
@@ -69,6 +70,21 @@ const { value, pending, commit, revert, serverCell } = useCellEdit<unknown>({
     onFailure: (failure) => speakWriteFailure(failure, { expired: props.expiredLabel, failed: props.failedLabel }),
 });
 
+// Saving disables the control, which drops its focus to the page body.
+let focusedControl: HTMLElement | null = null;
+const { afterDispatch } = useFocusReturn(() => focusedControl, pending);
+
+function commitKeepingFocus(next: unknown): void {
+    const active = document.activeElement;
+
+    commit(next);
+
+    if (pending.value && active instanceof HTMLElement && active !== document.body) {
+        focusedControl = active;
+        afterDispatch();
+    }
+}
+
 
 // The row's own bag when a closure read the record (an edit's answer carries it too), else the column's.
 const inputBag = computed(() => cellBag(serverCell.value ?? props.cell, "extraInputAttributes", props.column.extraInputAttributes));
@@ -101,7 +117,7 @@ function onCommit(): void {
     }
 
     editing.value = false;
-    commit(draft.value);
+    commitKeepingFocus(draft.value);
 }
 
 /** Escape abandons an uncommitted edit; v5 offers no way out of a cell. */
@@ -145,7 +161,7 @@ const known = computed<boolean>(() => {
             :data-oriel-pending="pending || undefined"
             :style="switchStyle"
             data-slot="table-edit-toggle"
-            @update:model-value="commit($event)"
+            @update:model-value="commitKeepingFocus($event)"
         >
             <template v-if="switchIcon" #thumb>
                 <component :is="switchIcon" aria-hidden="true" class="size-2.5 text-muted-foreground" />
@@ -170,7 +186,7 @@ const known = computed<boolean>(() => {
             :data-oriel-pending="pending || undefined"
             :class="checkboxAlignClass"
             data-slot="table-edit-checkbox"
-            @update:model-value="commit($event === true)"
+            @update:model-value="commitKeepingFocus($event === true)"
         />
         <span v-if="pending" class="sr-only">{{ savingLabel }}</span>
     </template>
