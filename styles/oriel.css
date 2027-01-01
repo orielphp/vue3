@@ -1116,6 +1116,37 @@
 }
 
 /*
+ * A table's pinned column. Its cells slide over the row's others, so each paints the surface the
+ * table sits on, under the tint its row draws. In a layer, so an author's cell class wins.
+ * shortcut: a row's own recordClasses() background is not followed, give the column the same class
+ * through extraCellAttributes() when it has one.
+ */
+@layer components {
+    :is([data-slot="card"]:not(.bg-transparent), [data-slot="table-widget"]) {
+        --oriel-sticky-surface: var(--card);
+    }
+
+    :is([data-slot="dialog-content"], [data-slot="sheet-content"]) {
+        --oriel-sticky-surface: var(--popover);
+    }
+
+    [data-oriel-sticky] {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        background: linear-gradient(var(--oriel-sticky-tint, transparent) 0 0) var(--oriel-sticky-surface, var(--background));
+    }
+
+    tr:is(.bg-muted\/40, [data-state="selected"]) > [data-oriel-sticky] {
+        --oriel-sticky-tint: color-mix(in oklab, var(--muted) 40%, transparent);
+    }
+
+    tr:is(:hover, :has([aria-expanded="true"])) > [data-oriel-sticky] {
+        --oriel-sticky-tint: color-mix(in oklab, var(--muted) 50%, transparent);
+    }
+}
+
+/*
  * The vendored files are the output of `shadcn-vue add` plus `shadcn-vue migrate rtl`, so they draw
  * in logical directions and mirror themselves. The one part the migration leaves physical is the
  * switch thumb's travel (`translate-x`), which this rule restores on a right to left page. Unlayered,

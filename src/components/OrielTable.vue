@@ -136,6 +136,10 @@ interface TableColumn {
     // code or hide an editable cell from the row click.
     extraHeaderAttributes?: Record<string, unknown>;
     extraCellAttributes?: Record<string, unknown>;
+    // The column names its row: its body cells are row headers.
+    rowHeader?: boolean;
+    // Pinned to the inline start while the table scrolls sideways.
+    sticky?: boolean;
     // The base bag, for the element that holds the column's content inside the cell.
     extraAttributes?: Record<string, unknown>;
 }
@@ -754,6 +758,9 @@ const groupHeaderCells = computed(() => {
 
     return cells;
 });
+// One pinned column, the first that asks: two would sit on the same edge, one over the other. A
+// stacked table does not scroll sideways, so it pins none.
+const stickyKey = computed(() => (isStacked.value ? undefined : visibleColumns.value.find((column) => column.sticky === true)?.key));
 // Not on a stacked table, whose header row is gone too.
 const hasGroupHeaderRow = computed(() => !isStacked.value && groupHeaderCells.value.some((cell) => cell.group !== undefined));
 
@@ -1336,6 +1343,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         v-bind="column.extraHeaderAttributes"
                         data-oriel-col
                         :data-oriel-col-key="column.key"
+                        :data-oriel-sticky="column.key === stickyKey ? '' : undefined"
                         :data-oriel-reorderable="isReorderableColumn(column.key) ? '' : undefined"
                     >
                         <div class="items-center gap-1" :class="headerContentClass(column)">
@@ -1418,6 +1426,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                     <TableCell
                         v-for="column in visibleColumns"
                         :key="`search-${column.key}`"
+                        :data-oriel-sticky="column.key === stickyKey ? '' : undefined"
                         :class="isStacked ? (column.individuallySearchable ? 'block p-0 pb-2' : 'sr-only') : undefined"
                     >
                         <div v-if="isStacked && column.individuallySearchable" class="pb-1 text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
@@ -1451,7 +1460,12 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                         <TableCell v-if="actionsBeforeColumns" :class="isStacked ? 'sr-only' : 'w-0'">
                             <Skeleton class="h-4 w-10" />
                         </TableCell>
-                        <TableCell v-for="column in visibleColumns" :key="column.key" :class="isStacked ? 'block px-4 py-1' : undefined">
+                        <TableCell
+                            v-for="column in visibleColumns"
+                            :key="column.key"
+                            :class="isStacked ? 'block px-4 py-1' : undefined"
+                            :data-oriel-sticky="column.key === stickyKey ? '' : undefined"
+                        >
                             <Skeleton class="h-4 w-full" />
                         </TableCell>
                         <TableCell v-if="actionsAfterColumns" :class="isStacked ? 'sr-only' : undefined">
@@ -1619,12 +1633,16 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                           already excluded linked and acting columns from the row anchor, so no
                           wire shape can nest an <a> or <button> inside another.
                         -->
-                        <TableCell
+                        <component
+                            :is="column.rowHeader ? TableHead : TableCell"
                             v-for="column in visibleColumns"
                             :key="column.key"
+                            :scope="column.rowHeader ? 'row' : undefined"
+                            data-slot="table-cell"
                             :class="cellClass(column, isStacked)"
                             v-bind="cellBag(row[column.key], 'extraCellAttributes', column.extraCellAttributes)"
                             :data-oriel-editable-cell="isEditableCell(column) ? '' : undefined"
+                            :data-oriel-sticky="column.key === stickyKey ? '' : undefined"
                         >
                             <div v-if="isStacked" class="text-sm font-semibold text-muted-foreground" data-slot="table-cell-label">
                                 {{ column.label ?? column.key }}
@@ -1638,7 +1656,7 @@ function onRowClick(event: MouseEvent, row: TableRowData): void {
                                 :tr="tr"
                                 :on-record-link-click="onRecordLinkClick"
                             />
-                        </TableCell>
+                        </component>
                         <OrielTableRowActionsCell
                             v-if="actionsAfterColumns"
                             :align="recordActionsAlignment"
