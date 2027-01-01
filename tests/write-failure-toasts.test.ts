@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { computed, ref } from "vue";
 import { toast } from "vue-sonner";
+import OrielTableCellContent from "@/components/table/OrielTableCellContent.vue";
 import OrielTableEditableCell from "@/components/table/OrielTableEditableCell.vue";
 import { useOrielTableRowReorder } from "@/composables/orielTableRowReorder";
 import { resetInlineBag } from "@/lib/inlineBag";
@@ -62,6 +63,25 @@ function answer(request: CapturedRequest, given: Answer): void {
 }
 
 describe("a failed cell edit", () => {
+    it("names the row as well as the column", async () => {
+        const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+        const wrapper = mount(OrielTableCellContent, {
+            props: {
+                column: { key: "field", label: "Field", type: "toggle", editable: { url: "/c" } },
+                row: { _key: "7", name: "Apollo", field: { value: false } },
+                identityKey: "name",
+                tr: (_key, fallback) => fallback,
+                onRecordLinkClick: () => {},
+            },
+        });
+
+        await wrapper.get('[data-slot="table-edit-toggle"]').trigger("click");
+        await settle();
+        requests[0]!.fail();
+
+        await vi.waitFor(() => expect(error.mock.calls[0]?.[0]).toBe("Could not save Field for Apollo"));
+    });
+
     it.each(KINDS)("$name", async ({ answer: given, cell }) => {
         const error = vi.spyOn(toast, "error").mockImplementation(() => "");
         const wrapper = mount(OrielTableEditableCell, {
