@@ -19,7 +19,7 @@ import { useOrielFormPrecognition } from "@/composables/orielFormPrecognition";
 import { useOrielFormAutosave } from "@/composables/orielFormAutosave";
 import { useOrielFormDeferHold } from "@/composables/orielFormDeferHold";
 import { argumentsPayload } from "@/composables/orielAction";
-import { toastRefusedCall } from "@/composables/orielErrors";
+import { toastRefusedCall, toastUnsentCall } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
@@ -1444,8 +1444,8 @@ function sendSubmit(done: () => void): void {
         onFinish: () => {
             done();
         },
-        // A write's refusal or policy 404/409 is a toast, with the page, modal and form as they were. A GET (a filters form) writes nothing.
-        ...(props.method === "get" ? {} : { onHttpException: toastRefusedCall }),
+        // A write's refusal, policy 404/409 or lost connection is a toast, with the page, modal and form as they were. A GET (a filters form) writes nothing.
+        ...(props.method === "get" ? {} : { onHttpException: toastRefusedCall, onNetworkError: toastUnsentCall }),
         onError: (errors) => {
             answeredOwnSubmit.value = true;
             keepOpenThisSubmit.value = false;

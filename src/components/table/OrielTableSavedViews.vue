@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toastRefusedCall } from "@/composables/orielErrors";
+import { toastRefusedCall, toastUnsentCall } from "@/composables/orielErrors";
 import { withPageQuery } from "@/lib/bulkActions";
 import type { TableTr } from "@/lib/tableTranslations";
 import type { SavedViewItem, TableSavedViews } from "@/composables/orielTableState";
@@ -93,6 +93,7 @@ function save(): void {
         data: payload,
         preserveScroll: true,
         onHttpException: toastRefusedCall,
+        onNetworkError: toastUnsentCall,
         onStart: () => {
             processing.value = true;
         },
@@ -124,6 +125,7 @@ function remove(key: string): void {
         method: (endpoint.method ?? "delete") as "delete" | "post",
         preserveScroll: true,
         onHttpException: toastRefusedCall,
+        onNetworkError: toastUnsentCall,
     });
 }
 </script>

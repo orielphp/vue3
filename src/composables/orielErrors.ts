@@ -27,7 +27,7 @@ export interface OrielErrorMessages {
      * back), so it most needs saying.
      */
     forbidden: string;
-    /** A write the application answered with a 4xx that is no refusal and no validation (a 404, a 409). */
+    /** A write the application answered with a 4xx that is no refusal and no validation (a 404, a 409), or a visit that writes and got no answer. */
     failed: string;
 }
 
@@ -157,6 +157,21 @@ export function toastRefusedCall(response: { status: number; data: unknown }): f
 
         toast.error(response.status === 403 ? messages.forbidden : messages.failed);
     }
+
+    return false;
+}
+
+/**
+ * onNetworkError of a visit that writes: the request never got an answer, so the generic failure says
+ * so, and the page, any open modal and the form stay as they were to try again. Inertia hands this
+ * callback every error of the visit, and one that is not the network's keeps its own course.
+ */
+export function toastUnsentCall(error: Error): false | undefined {
+    if (error.name !== "HttpNetworkError") {
+        return undefined;
+    }
+
+    toast.error(orielErrorMessages().failed);
 
     return false;
 }

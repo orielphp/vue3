@@ -1,4 +1,4 @@
-import { HttpCancelledError, http, router } from "@inertiajs/core";
+import { HttpCancelledError, HttpNetworkError, http, router } from "@inertiajs/core";
 import type { HttpRequestConfig, HttpResponse } from "@inertiajs/core";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -254,6 +254,61 @@ describe("a bulk action call, failures other than a refusal (D22)", () => {
     });
 });
 
+describe("a call made with no connection", () => {
+    const dropped = () => Promise.reject(new HttpNetworkError("Network error", "/blog")) as never;
+    let leaked = 0;
+    let stop = () => {};
+
+    // An application's own networkError listener must not speak a second time.
+    beforeEach(() => {
+        leaked = 0;
+        stop = router.on("networkError", (event) => {
+            leaked += 1;
+            event.preventDefault();
+        });
+    });
+
+    afterEach(() => stop());
+
+    it("says a bulk action failed, with processing off again", async () => {
+        const processing = ref(false);
+
+        fireOrielBulkAction({ action: "/blog/posts/bulk-destroy" }, { mode: "explicit", records: ["1"] } as never, processing);
+        await sent();
+
+        pending[0]!.settle(dropped());
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(["Could not save your changes."]);
+        expect(leaked).toBe(0);
+        expect(processing.value).toBe(false);
+    });
+
+    it("says an action failed and leaves its button usable", async () => {
+        const wrapper = await press();
+
+        pending[0]!.settle(dropped());
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(["Could not save your changes."]);
+        expect(leaked).toBe(0);
+        expect(wrapper.find("button").attributes("disabled")).toBeUndefined();
+    });
+
+    it("leaves an error that is not the network's to Inertia", async () => {
+        await press();
+
+        pending[0]!.settle(Promise.reject(new TypeError("broken page")) as never);
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual([]);
+        expect(leaked).toBe(1);
+    });
+});
+
 describe("a page form's submit (D21, D22)", () => {
     const pageForm: OrielNode = {
         type: "form",
@@ -316,6 +371,17 @@ describe("a page form's submit (D21, D22)", () => {
 
         expect(toasted()).toEqual(["Could not save your changes."]);
         expect(dialogOpen()).toBe(false);
+        expect((input.element as HTMLInputElement).value).toBe("My typed title");
+    });
+
+    it("says the submit failed with no connection, the typed value kept", async () => {
+        const { input } = await submit();
+
+        pending[0]!.settle(Promise.reject(new HttpNetworkError("Network error", "/blog/posts")) as never);
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(["Could not save your changes."]);
         expect((input.element as HTMLInputElement).value).toBe("My typed title");
     });
 
