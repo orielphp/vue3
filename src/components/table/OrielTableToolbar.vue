@@ -21,6 +21,7 @@ import {
 } from "@/lib/filterFormClasses";
 import { useSearchBox } from "@/composables/orielSearchBox";
 import { carriesSelection, groupMembers, nodeHasBulkAction } from "@/lib/bulkActions";
+import { DIALOG_SCROLL } from "@/lib/modalWidth";
 import { resolveIcon } from "@/lib/iconRegistry";
 import type { SelectionPayload } from "@/composables/orielSelection";
 import type { TableTr } from "@/lib/tableTranslations";
@@ -307,7 +308,7 @@ function onTriggerClick(): void {
                     <DialogTrigger as-child>
                         <OrielTableFiltersTrigger :label="filtersLabel" :icon="filtersIconComponent" :count="props.activeFilterCount" />
                     </DialogTrigger>
-                    <DialogContent data-slot="table-filters" :class="modalWidthClass">
+                    <DialogContent data-slot="table-filters" :class="[modalWidthClass, DIALOG_SCROLL]">
                         <DialogHeader>
                             <DialogTitle>{{ filtersLabel }}</DialogTitle>
                             <DialogDescription class="sr-only">{{ filtersLabel }}</DialogDescription>

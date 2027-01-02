@@ -72,9 +72,11 @@ function at(position: string): OrielNode[] {
 const href = computed(() => navigableUrl(props.url, `entry "${props.label}"`));
 
 const valueClass = computed(() => {
-    const aligned = alignWrapClasses(props.align, props.wrap);
+    // Anywhere rather than break-word: a copyable value sits in a button, which takes its width from
+    // its longest unbreakable run, and only anywhere shortens that run.
+    const aligned = ["wrap-anywhere", ...alignWrapClasses(props.align, props.wrap)];
 
-    return props.inlineLabel === true ? [aligned, BESIDE_VALUE] : aligned;
+    return props.inlineLabel === true ? [...aligned, BESIDE_VALUE] : aligned;
 });
 
 /**

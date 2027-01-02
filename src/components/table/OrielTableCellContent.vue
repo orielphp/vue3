@@ -68,7 +68,7 @@ function cellAriaLabel(): string {
             :row-key="row._key"
             :control-label="cellAriaLabel()"
             :saving-label="tr('editSaving', 'Saving')"
-            :failed-label="tr('editFailed', 'Could not save :label').replace(':label', column.label ?? column.key)"
+            :failed-label="tr('editFailed', 'Could not save :label').replace(':label', cellAriaLabel())"
             :expired-label="tr('editExpired', 'Your session has expired. Reload the page and try again.')"
             :options-loading-label="tr('editOptionsLoading', 'Loading…')"
             :options-empty-label="tr('editOptionsEmpty', 'No options')"

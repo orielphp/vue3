@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import OrielChart from "@/components/OrielChart.vue";
 
 type Axis = { grid?: { display?: boolean; color?: unknown }; border?: { display?: boolean }; ticks?: { color?: unknown } };
-type DrawnConfig = { options: { scales?: { x: Axis; y: Axis } } };
+type DrawnConfig = { options: { scales?: { x: Axis; y: Axis } & Record<string, Axis>; plugins: { legend: unknown; tooltip: unknown } } };
 
 const hoisted = vi.hoisted(() => ({ configs: [] as DrawnConfig[] }));
 
@@ -22,13 +22,15 @@ vi.mock("@/lib/chart", async (importOriginal) => ({
         ),
 }));
 
-async function drawnScales(type: string): Promise<DrawnConfig["options"]["scales"]> {
+async function drawnOptions(type: string, options?: Record<string, unknown>): Promise<DrawnConfig["options"]> {
     hoisted.configs.length = 0;
-    mount(OrielChart, { props: { heading: "Revenue", type, labels: ["A", "B"], datasets: [{ label: "Series", data: [1, 2] }] as never } });
+    mount(OrielChart, { props: { heading: "Revenue", type, labels: ["A", "B"], datasets: [{ label: "Series", data: [1, 2] }] as never, options } });
     await vi.waitUntil(() => hoisted.configs.length > 0);
 
-    return hoisted.configs[0]?.options.scales;
+    return hoisted.configs[0]!.options;
 }
+
+const drawnScales = async (type: string) => (await drawnOptions(type)).scales;
 
 // v5's chart.js (widgets/resources/js/components/chart.js:120-134, 277-278): no axis borders, no x
 // grid, and the themed grid colour on every chart with x and y axes, scatter and bubble included.
@@ -45,6 +47,42 @@ describe("chart scales", () => {
 
     it("leaves a slice chart's scales to Chart.js", async () => {
         expect(await drawnScales("doughnut")).toBeUndefined();
+    });
+});
+
+// A page setting one key of an axis used to replace every axis, so its labels fell back to Chart.js's
+// own gray, unreadable on a dark card.
+describe("a chart's own options", () => {
+    it("merge into the themed axes, the page's keys winning", async () => {
+        const themed = await drawnScales("bar");
+        const scales = (await drawnOptions("bar", { indexAxis: "y", scales: { x: { beginAtZero: true, grid: { display: true } } } })).scales;
+
+        expect(scales?.x).toMatchObject({ beginAtZero: true, grid: { display: true, color: themed?.x.grid?.color }, ticks: themed?.x.ticks, border: { display: false } });
+        expect(scales?.y).toEqual(themed?.y);
+    });
+
+    it("theme an axis the page adds, on a slice chart too", async () => {
+        const themed = await drawnScales("bar");
+
+        expect((await drawnOptions("bar", { scales: { y1: { position: "right" } } })).scales?.y1).toMatchObject({ position: "right", ticks: themed?.y.ticks });
+        expect((await drawnOptions("polarArea", { scales: { r: { min: 0 } } })).scales).toMatchObject({ r: { min: 0, ticks: themed?.y.ticks } });
+    });
+
+    it("merge into the legend, and can still turn it off", async () => {
+        expect((await drawnOptions("bar", { plugins: { legend: { position: "top" } } })).plugins).toMatchObject({
+            legend: { display: true, position: "top", labels: { color: expect.anything() } },
+            tooltip: { enabled: true },
+        });
+        expect((await drawnOptions("bar", { plugins: { legend: false } })).plugins.legend).toBe(false);
+    });
+});
+
+describe("chart heading", () => {
+    it.each([{}, { collapsible: true }])("is a heading, as a section's is (%o)", (props) => {
+        const wrapper = mount(OrielChart, { props: { heading: "Revenue", type: "bar", labels: [], datasets: [], ...props } });
+
+        expect(wrapper.get("h2").text()).toBe("Revenue");
+        expect(wrapper.find("h2 button[aria-expanded]").exists()).toBe("collapsible" in props);
     });
 });
 

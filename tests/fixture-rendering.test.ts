@@ -3660,6 +3660,14 @@ const fixtureAssertions: Record<string, () => void | Promise<void>> = {
         expect(toggles[0]!.attributes("aria-label")).toBe("Toggle Role: owner");
     },
 
+    "nodes/table-row-header.json": () => {
+        const wrapper = mount(OrielNodeRenderer, { props: { node: loadFixture<OrielNode>("nodes/table-row-header.json") } });
+
+        // One row header per row, and the same column pinned, heading included.
+        expect(wrapper.findAll('tbody th[scope="row"]').map((cell) => cell.text())).toEqual(["Ada Lovelace", "Grace Hopper"]);
+        expect(wrapper.findAll("[data-oriel-sticky]").map((cell) => cell.text())).toEqual(["Name", "Ada Lovelace", "Grace Hopper"]);
+    },
+
     "nodes/table-selection.json": () => {
         const node = loadFixture<OrielNode>("nodes/table-selection.json");
         const wrapper = mount(OrielNodeRenderer, { props: { node } });

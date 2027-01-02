@@ -19,7 +19,7 @@ import { useOrielFormPrecognition } from "@/composables/orielFormPrecognition";
 import { useOrielFormAutosave } from "@/composables/orielFormAutosave";
 import { useOrielFormDeferHold } from "@/composables/orielFormDeferHold";
 import { argumentsPayload } from "@/composables/orielAction";
-import { toastRefusedCall } from "@/composables/orielErrors";
+import { toastRefusedCall, toastUnsentCall } from "@/composables/orielErrors";
 import { orielModalKey } from "@/composables/orielModals";
 import { keyedLinks, noteDispatch, PARENTS_KEY, parentPayload, routeParentErrors } from "@/composables/orielParents";
 import type { OrielParentLink } from "@/composables/orielParents";
@@ -248,11 +248,23 @@ const parentLinks = props.method === "get" ? [] : scopeLinks;
 // answered.
 const pressExtras = ref<Record<string, unknown>>({});
 
+/** Whether a query parameter would say nothing: a cleared field, or a group of them. A toggle's false is a value. */
+function isBlank(value: unknown): boolean {
+    if (typeof value === "object" && value !== null) {
+        return Object.values(value).every(isBlank);
+    }
+
+    return value === null || value === undefined || value === "";
+}
+
 function bodyFrom(data: Record<string, unknown>): Record<string, unknown> {
     if (props.statePath !== undefined) {
-        // A query string drops an empty list, so a cleared multiple select would leave no filters
-        // at all and the page would read the session's back; it goes as an empty value instead.
-        return { [props.statePath]: Object.fromEntries(Object.entries(fieldBody(data)).map(([key, value]) => [key, Array.isArray(value) && value.length === 0 ? "" : value])) };
+        const entries = Object.entries(fieldBody(data));
+        const filled = entries.filter(([, value]) => !isBlank(value));
+
+        // Only the fields that hold something, so the address stays short. With none, one goes as an
+        // empty value: a query naming no filters at all would make the page read the session's back.
+        return { [props.statePath]: Object.fromEntries(filled.length > 0 ? filled : entries.slice(0, 1).map(([key]) => [key, ""])) };
     }
 
     return {
@@ -285,15 +297,43 @@ if (props.statePath !== undefined || props.selection !== undefined || props.subm
 const LIVE_VISIT_DEBOUNCE = 150;
 const liveVisit = props.live === true && props.method === "get";
 let liveTimer: ReturnType<typeof setTimeout> | undefined;
+let liveVisitHeld = false;
+
+/**
+ * Whether the reader is still typing into a native date. Each digit of its year makes a whole date
+ * (0002, 0020, 0202 on the way to 2025), and a part not typed yet makes the value empty.
+ */
+function typingDate(): boolean {
+    const control = document.activeElement;
+
+    return (
+        control instanceof HTMLInputElement &&
+        (control.type === "date" || control.type === "datetime-local") &&
+        formElement.value?.contains(control) === true &&
+        (control.validity.badInput || control.value.startsWith("0"))
+    );
+}
+
+function scheduleLiveVisit(): void {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+        liveVisitHeld = typingDate();
+
+        if (!liveVisitHeld) {
+            submitNow();
+        }
+    }, LIVE_VISIT_DEBOUNCE);
+}
+
+/** Leaving the date sends what it holds, so a year before 1000 still goes. */
+function releaseLiveVisit(): void {
+    if (liveVisitHeld) {
+        scheduleLiveVisit();
+    }
+}
 
 if (liveVisit) {
-    watch(
-        () => stringifyJson(form.data()),
-        () => {
-            clearTimeout(liveTimer);
-            liveTimer = setTimeout(() => submitNow(), LIVE_VISIT_DEBOUNCE);
-        },
-    );
+    watch(() => stringifyJson(form.data()), scheduleLiveVisit);
 
     onBeforeUnmount(() => clearTimeout(liveTimer));
 }
@@ -1382,7 +1422,8 @@ onBeforeUnmount(() => {
 function submitNow(done: () => void = () => {}): void {
     submitQueued.value = false;
 
-    if (waitingToSubmit.value || form.processing) {
+    // A live visit in flight is replaced, not waited for: it left without the change being sent now.
+    if (waitingToSubmit.value || (form.processing && !liveVisit)) {
         done();
 
         return;
@@ -1444,8 +1485,8 @@ function sendSubmit(done: () => void): void {
         onFinish: () => {
             done();
         },
-        // A write's refusal or policy 404/409 is a toast, with the page, modal and form as they were. A GET (a filters form) writes nothing.
-        ...(props.method === "get" ? {} : { onHttpException: toastRefusedCall }),
+        // A write's refusal, policy 404/409 or lost connection is a toast, with the page, modal and form as they were. A GET (a filters form) writes nothing.
+        ...(props.method === "get" ? {} : { onHttpException: toastRefusedCall, onNetworkError: toastUnsentCall }),
         onError: (errors) => {
             answeredOwnSubmit.value = true;
             keepOpenThisSubmit.value = false;
@@ -1507,7 +1548,7 @@ function sendSubmit(done: () => void): void {
 </script>
 
 <template>
-    <form v-bind="extraAttributes" :id="id" ref="formElement" class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit">
+    <form v-bind="extraAttributes" :id="id" ref="formElement" class="flex flex-col gap-4" novalidate @submit.prevent="onSubmit" @focusout="releaseLiveVisit">
         <slot />
         <!--
           The footer row: the form's own submit, then whatever the consumer puts

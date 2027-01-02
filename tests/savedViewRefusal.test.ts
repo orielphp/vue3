@@ -1,4 +1,4 @@
-import { HttpCancelledError, http, router } from "@inertiajs/core";
+import { HttpCancelledError, HttpNetworkError, http, router } from "@inertiajs/core";
 import type { HttpRequestConfig, HttpResponse } from "@inertiajs/core";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -179,6 +179,18 @@ describe("saving a view", () => {
         expect(toasted()).toEqual([]);
         expect(dialogs).toBe(1);
         expect(confirmDisabled()).toBe(false);
+    });
+});
+
+describe("a saved view call with no connection", () => {
+    it.each([["save", startSave], ["delete", startDelete]] as const)("says the %s failed", async (_call, start) => {
+        await start();
+
+        pending[0]!.settle(Promise.reject(new HttpNetworkError("Network error", "/saved-views")) as never);
+        await sent();
+        await flushPromises();
+
+        expect(toasted()).toEqual(["Could not save your changes."]);
     });
 });
 

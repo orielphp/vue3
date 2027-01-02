@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { gridColumnsClasses } from "@/lib/gridClasses";
 import { resolveIcon } from "@/lib/iconRegistry";
+import { DIALOG_SCROLL } from "@/lib/modalWidth";
 import type { TableTr } from "@/lib/tableTranslations";
 
 // The column manager: visibility checkboxes for the toggleable columns and a reset. Reordering is
@@ -192,7 +193,7 @@ const applyLabel = computed(() => props.tr("filtersApply", "Apply"));
                 <component :is="triggerIcon ?? SlidersHorizontal" class="size-4" />
             </Button>
         </DialogTrigger>
-        <DialogContent data-slot="table-column-manager" class="sm:max-w-lg">
+        <DialogContent data-slot="table-column-manager" :class="['sm:max-w-lg', DIALOG_SCROLL]">
             <DialogHeader>
                 <DialogTitle>{{ managerLabel }}</DialogTitle>
                 <DialogDescription class="sr-only">{{ managerLabel }}</DialogDescription>

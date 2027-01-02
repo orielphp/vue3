@@ -39,6 +39,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { editedFileName } from "@/lib/editedFileName";
 import { encodeCanvas } from "@/lib/encodeCanvas";
+import { DIALOG_SCROLL } from "@/lib/modalWidth";
 import type Cropper from "cropperjs";
 import type { CropperCanvas, CropperImage, CropperSelection } from "cropperjs";
 
@@ -591,7 +592,7 @@ async function save(): Promise<void> {
 
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
-        <DialogContent data-slot="oriel-image-editor" class="sm:max-w-3xl">
+        <DialogContent data-slot="oriel-image-editor" :class="['sm:max-w-3xl', DIALOG_SCROLL]">
             <DialogHeader>
                 <DialogTitle>{{ text("editor_title", "Edit image") }}</DialogTitle>
                 <DialogDescription class="sr-only">{{ name }}</DialogDescription>

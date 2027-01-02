@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
 import { toast } from "vue-sonner";
@@ -652,6 +652,73 @@ describe("checkbox cell", () => {
         expect(wrapper.get('[data-slot="table-edit-checkbox"]').attributes("data-oriel-pending")).toBe("true");
 
         await settle();
+    });
+});
+
+describe("focus across a save", () => {
+    // A browser drops a control's focus to the body the moment it is disabled; happy-dom does not, and
+    // refuses to blur a disabled control, so focus is moved to a button that is then removed.
+    function dropFocus(): void {
+        const elsewhere = document.body.appendChild(document.createElement("button"));
+        elsewhere.focus();
+        elsewhere.remove();
+        expect(document.activeElement).toBe(document.body);
+    }
+
+    function mountFocused(type: string, value: unknown, selector: string) {
+        const wrapper = mountCell({ type, editable: { url: "/c" } }, { value });
+        document.body.append(wrapper.element.parentElement ?? wrapper.element);
+        const control = wrapper.get<HTMLElement>(selector);
+        control.element.focus();
+        expect(document.activeElement).toBe(control.element);
+
+        return { wrapper, control };
+    }
+
+    it.each([
+        ["checkbox", '[data-slot="table-edit-checkbox"]'],
+        ["toggle", '[data-slot="table-edit-toggle"]'],
+    ])("returns to a %s once the save frees it", async (type, selector) => {
+        const { control } = mountFocused(type, false, selector);
+
+        await control.trigger("click");
+        dropFocus();
+
+        requests[0]!.respond(200, { value: true });
+        await flushPromises();
+
+        expect(document.activeElement).toBe(control.element);
+    });
+
+    it("returns to a text input committed with Enter, and never to one the reader left", async () => {
+        const { control } = mountFocused("text-input", "a", '[data-slot="table-edit-input"]');
+
+        await control.setValue("b");
+        await control.trigger("keydown", { key: "Enter" });
+        dropFocus();
+        requests[0]!.respond(200, { value: "b" });
+        await flushPromises();
+        expect(document.activeElement).toBe(control.element);
+
+        await control.setValue("c");
+        control.element.blur();
+        await flushPromises();
+        expect(requests).toHaveLength(2);
+        requests[1]!.respond(200, { value: "c" });
+        await flushPromises();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it("stays where the reader moved it meanwhile", async () => {
+        const { control } = mountFocused("checkbox", false, '[data-slot="table-edit-checkbox"]');
+        const other = document.body.appendChild(document.createElement("button"));
+
+        await control.trigger("click");
+        other.focus();
+        requests[0]!.respond(200, { value: true });
+        await flushPromises();
+
+        expect(document.activeElement).toBe(other);
     });
 });
 

@@ -9,6 +9,7 @@ interface ColumnClassSource {
     align?: string;
     wrap?: boolean;
     wrapHeader?: boolean;
+    rowHeader?: boolean;
     verticalAlignment?: string;
 }
 
@@ -46,6 +47,11 @@ export function cellClass(column: ColumnClassSource, stacked: boolean): string[]
     // The vendored cell drops its end padding around any checkbox, which is meant for the selection
     // column; a data cell holding one keeps it, so the box centres under a header that has it.
     const classes = stacked ? ["block", "px-4", "py-1", "whitespace-normal", "break-words"] : [...alignClass(column), "[&:has([role=checkbox])]:pe-2"];
+
+    // A row header is a <th>, drawn as the <td>s beside it.
+    if (column.rowHeader) {
+        classes.unshift("h-auto p-2 font-normal");
+    }
 
     if (column.wrap && !stacked) {
         classes.push("whitespace-normal", "break-words");

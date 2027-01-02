@@ -41,6 +41,9 @@ const SHEET_WIDTHS: Record<string, string> = {
     full: "data-[side=right]:sm:max-w-full data-[side=left]:sm:max-w-full",
 };
 
+/** A centred dialog taller than the viewport scrolls within itself, since it is fixed and the page behind it cannot move. */
+export const DIALOG_SCROLL = "max-h-[calc(100dvh-var(--spacing)*8)] overflow-y-auto";
+
 /** A modal's max-width class for an Action's `modal.width` token, shared by every modal surface. */
 export function modalWidthClass(width: string | undefined, slideOver: boolean): string {
     if (slideOver) {

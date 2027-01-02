@@ -5,7 +5,7 @@ import { router } from "@inertiajs/vue3";
 import { withPageQuery } from "@/lib/bulkActions";
 import { navigableUrl } from "@/lib/navigableUrl";
 import { orielShared } from "@/lib/orielShared";
-import { toastRefusedCall } from "./orielErrors";
+import { toastRefusedCall, toastUnsentCall } from "./orielErrors";
 import { orielFieldOwnerKey } from "./orielFieldOwner";
 import { orielFormKey, type OrielFormContext } from "./orielForm";
 import { orielItemActionKey } from "./orielItemAction";
@@ -222,6 +222,7 @@ export function fireOrielAction(props: OrielActionProps, processing: Ref<boolean
                 processing.value = false;
             },
             onHttpException: toastRefusedCall,
+            onNetworkError: toastUnsentCall,
             // A parent's failed validation is painted on the parent's own fields.
             onError: (errors) => {
                 if (links.length > 0) {
@@ -321,6 +322,7 @@ export function fireOrielBulkAction(
             processing.value = false;
         },
         onHttpException: toastRefusedCall,
+        onNetworkError: toastUnsentCall,
     });
 }
 
